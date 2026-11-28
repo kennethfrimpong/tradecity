@@ -56,10 +56,103 @@
         "e7453132b233.mp3"
       ]
     },
+    "car-engine": {
+      "loop": true,
+      "files": [
+        "db2641be6f51.mp3"
+      ]
+    },
+    "trotro-engine": {
+      "loop": true,
+      "files": [
+        "8025e3b56b7f.mp3"
+      ]
+    },
+    "car-horn": {
+      "loop": false,
+      "files": [
+        "1d89dab77009.mp3",
+        "d8f248750381.mp3"
+      ]
+    },
+    "van-door": {
+      "loop": false,
+      "files": [
+        "3ae18d701dce.mp3"
+      ]
+    },
+    "car-door": {
+      "loop": false,
+      "files": [
+        "f31d6e5c83ab.mp3"
+      ]
+    },
+    "goat": {
+      "loop": false,
+      "files": [
+        "66f933678cf6.mp3",
+        "d6751780cd31.mp3"
+      ]
+    },
+    "sheep": {
+      "loop": false,
+      "files": [
+        "056a6a13ece2.mp3",
+        "8ca1c49dc74d.mp3"
+      ]
+    },
+    "rooster": {
+      "loop": false,
+      "files": [
+        "2ff741c618ba.mp3"
+      ]
+    },
+    "far-horn": {
+      "loop": false,
+      "files": [
+        "e7d6714178fa.mp3",
+        "583781652dc0.mp3",
+        "9b276fbd6da9.mp3"
+      ]
+    },
+    "far-moto": {
+      "loop": false,
+      "files": [
+        "369c06e2c8ba.mp3",
+        "555be245c7ca.mp3"
+      ]
+    },
+    "far-dog": {
+      "loop": false,
+      "files": [
+        "a97bf5453ba8.mp3",
+        "e1763ab4908e.mp3"
+      ]
+    },
     "pay": {
       "loop": false,
       "files": [
+        "44175fb6cd8d.mp3"
+      ]
+    },
+    "cash": {
+      "loop": false,
+      "files": [
         "86e6f9da5c76.mp3"
+      ]
+    },
+    "scoop": {
+      "loop": false,
+      "files": [
+        "9e81a499026e.mp3",
+        "a3a5bc81971e.mp3",
+        "2f8c7b716adb.mp3"
+      ]
+    },
+    "lift-hum": {
+      "loop": true,
+      "files": [
+        "105e71bb3d39.mp3"
       ]
     },
     "stamp": {

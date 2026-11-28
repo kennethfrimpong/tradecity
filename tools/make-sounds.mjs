@@ -39,8 +39,26 @@ const SOUNDS = {
   'step-pavement': ['A single footstep in canvas sneakers on dusty concrete pavement, close and dry, no reverb.', .5, { variants: 4 }],
   'step-tile': ['A single footstep in canvas sneakers on a polished tile floor indoors, close, slight room echo.', .5, { variants: 4 }],
 
+  // Traffic, played from each vehicle's position. Engines loop and follow the vehicle's speed.
+  'car-engine': ['Engine of a small petrol saloon car cruising slowly past, steady low hum and tyre roll on asphalt, close.' + NO_MUSIC, 8, { loop: true }],
+  'trotro-engine': ['Engine of an old diesel minibus driving slowly, loud rattling diesel clatter and loose panels, close.' + NO_MUSIC, 8, { loop: true }],
+  'car-horn': ['A short double toot of a small car horn, two quick beeps, outdoors.', .8, { variants: 2 }],
+  'van-door': ['The sliding side door of an old minibus rolled along its track and banged into place.', 1.6],
+  'car-door': ['A car door closing with a solid thunk, outdoors.', .8],
+
+  // Animals and the town around you, scattered so the looping beds never sound repetitive
+  'goat': ['A single goat bleating once, outdoors, mid distance.', 1.4, { variants: 2 }],
+  'sheep': ['A single sheep baaing once, outdoors, mid distance.', 1.4, { variants: 2 }],
+  'rooster': ['A rooster crowing once in the early morning, a little distant, outdoors.', 2.5],
+  'far-horn': ['A car horn honking twice far away down a busy town street, distant and soft.', 1.5, { variants: 3 }],
+  'far-moto': ['A small motorbike accelerating past at a distance down a town street, then fading away.', 2.5, { variants: 2 }],
+  'far-dog': ['A dog barking a few times far away at night, distant, outdoors.', 2, { variants: 2 }],
+
   // Game events
-  'pay': ['Paper cedi notes and a few coins handed over a shop counter, then a small cash register ding.', 1.5],
+  'pay': ['A phone tapped on a contactless card reader: a tiny soft tap, then a clean, bright two-note payment approved chime, the second note higher, short and pleasant.', 1],
+  'cash': ['Paper cedi notes and a few coins handed over a shop counter, then a small cash register ding.', 1.5],
+  'scoop': ['A metal spoon scooping rice and stew onto a ceramic plate, one scoop, close.', .7, { variants: 3 }],
+  'lift-hum': ['Inside a small elevator car while it moves: a steady low electric motor hum and soft cable whir.' + NO_MUSIC, 6, { loop: true }],
   'stamp': ['A rubber stamp thumped firmly onto a paper passport, one single stamp.', .8],
   'errand': ['A short bright cheerful marimba flourish of three rising notes, a reward jingle for a game.', 1.6],
   'tick': ['A soft wooden click, like ticking a box with a pencil.', .5],

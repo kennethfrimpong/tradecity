@@ -169,6 +169,8 @@ let world;
 let playing = false;
 let nightAmount = 0;
 let lastLiftPhase = 'idle';
+let gameHour = 12;
+const listenDirection = new THREE.Vector3();
 let drag;
 let lastHint = null;
 
@@ -497,7 +499,7 @@ async function run() {
   mapButton.disabled=false;
   controls.hidden = false;
   loader.done();
-  const cueFor={stamp:'stamp',paid:'pay',cash:'pay',step:'tick',errand:'errand'};
+  const cueFor={stamp:'stamp',paid:'pay',cash:'cash',step:'tick',errand:'errand'};
   progress.subscribe(news=>{for(const n of news)if(cueFor[n.kind])audio.cue(cueFor[n.kind]);});
   mountProgressHud({ hud: document.querySelector('.visit-hud'), stage: document.querySelector('.visit'), routeTo: id => atlas.routeTo(id) });
   playing = true;
@@ -523,6 +525,7 @@ async function run() {
       const [hr,min]=value.split(':').map(Number);
       world.setHour(hr+min/60);
       const hour=hr+min/60;
+      gameHour=hour;
       nightAmount=hour>=19.5||hour<5.5?1:hour>=18.5?hour-18.5:hour<6.5?6.5-hour:0;
       clockText=value;
       lastMinute=minute;
@@ -558,10 +561,13 @@ async function run() {
     // Lift: a chime and the doors whenever the car opens at a floor.
     const liftPhase=liftControl.info().phase;
     if(liftPhase!==lastLiftPhase){if(liftPhase==='open'||liftPhase==='arrive'){audio.cue('lift-ding');audio.cue('lift-doors');}lastLiftPhase=liftPhase;}
+    // Traffic, animals and the town around you, heard from where the player stands and facing the camera's way.
+    camera.getWorldDirection(listenDirection);
+    audio.update(dt,{x:player.x,z:player.z,fx:listenDirection.x,fz:listenDirection.z,hour:gameHour,lift:liftPhase==='ride'||liftPhase==='call',...world.soundState()});
     renderer.render(scene, camera);
   });
 
-  if (import.meta.env.DEV) globalThis.__TC_DEBUG__ = { renderer, scene, camera, player,
+  if (import.meta.env.DEV) globalThis.__TC_DEBUG__ = { renderer, scene, camera, player, audio,
     teleport(x, z, y = 0) { player.x = x; player.y = y; player.z = z; capsule.place(x, y, z); } };
   if (new URLSearchParams(location.search).has('ohmygamePlaytest')) {
     const posePoint = new THREE.Vector3();

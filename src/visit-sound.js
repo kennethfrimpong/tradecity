@@ -8,10 +8,17 @@ const urlOf = file => urls['./assets/sound/' + file];
 const clip = name => { const c = manifest.clips?.[name]; return c && c.files.every(urlOf) ? c : null; };
 const PREF = 'tradecity.sound';
 // Clips are normalised when made (beds by loudness, one-shots by peak); these set the balance.
+// Positional sounds are the level heard right next to the source; distance takes them down.
 const LEVELS = {
-  bed: .8, 'step-pavement': .42, 'step-tile': .36, pay: .7, stamp: .9, errand: .55, tick: .9, serve: .8,
-  'shop-door': .5, 'frozy-bell': .5, 'lift-ding': .32, 'lift-doors': .55, map: .7,
+  bed: .8, 'step-pavement': .42, 'step-tile': .36, pay: .6, cash: .7, stamp: .9, errand: .55, tick: .9, serve: .8, scoop: .7,
+  'shop-door': .5, 'frozy-bell': .5, 'lift-ding': .32, 'lift-doors': .55, 'lift-hum': .9, map: .7,
+  'car-engine': 1.6, 'trotro-engine': 1.8, 'car-horn': .75, 'van-door': .7, 'car-door': .6,
+  goat: .55, sheep: .5, rooster: .3, 'far-horn': .2, 'far-moto': .3, 'far-dog': .22,
 };
+// How busy the distant town sounds from each area.
+const TOWN = { street: 1, market: .8, garden: .5, arcade: .5, kitchen: .6 };
+const FROZY_CART = [7.75, 6.65];
+const spread = (min, max) => min + Math.random() * (max - min);
 
 // Which beds play, and how loud, in each area. Street splits into day and night by the clock.
 const BEDS = {
@@ -23,16 +30,19 @@ const BEDS = {
 };
 
 export function createVisitSound() {
-  let context, output, beds, sfx, noise, fallback;
+  let context, output, beds, sfx, world, muffle, noise, fallback;
   let enabled = false, indoor = false, zone = 'street', night = 0, started = false;
-  const buffers = new Map();
+  const buffers = new Map(), ready = new Map();
   const bedGains = new Map();
+  const loops = new Map(), vehicles = new Map(), timers = {}, recent = [];
+  // The listener: the player's position and the camera's facing, flattened onto the ground.
+  const ear = { x: 0, z: 0, fx: 0, fz: -1 };
 
   async function load(name) {
     if (buffers.has(name)) return buffers.get(name);
     const c = clip(name);
     const pending = c ? Promise.all(c.files.map(f => fetch(urlOf(f)).then(r => r.arrayBuffer()).then(b => context.decodeAudioData(b))))
-      .catch(() => null) : Promise.resolve(null);
+      .then(list => { ready.set(name, list); return list; }).catch(() => null) : Promise.resolve(null);
     buffers.set(name, pending);
     return pending;
   }
@@ -55,6 +65,9 @@ export function createVisitSound() {
     output.gain.setTargetAtTime(enabled ? .9 : 0, now, .05);
     const levels = targetLevels();
     for (const [name, gain] of bedGains) gain.gain.setTargetAtTime((levels[name] ?? 0) * LEVELS.bed, now, .8);
+    // Walls take the top off traffic and the town outside.
+    muffle.frequency.setTargetAtTime(indoor ? 650 : 16000, now, .3);
+    world.gain.setTargetAtTime(indoor ? .55 : 1, now, .3);
     if (fallback) {
       fallback.outdoor.setTargetAtTime(indoor ? .028 : .10, now, .28);
       fallback.indoor.setTargetAtTime(indoor ? .115 : .005, now, .23);
@@ -110,8 +123,13 @@ export function createVisitSound() {
     output.connect(context.destination);
     beds = context.createGain();
     sfx = context.createGain();
+    world = context.createGain();
+    muffle = context.createBiquadFilter();
+    muffle.type = 'lowpass';
+    muffle.frequency.value = 16000;
     beds.connect(output);
     sfx.connect(output);
+    world.connect(muffle).connect(output);
     return true;
   }
 
@@ -124,20 +142,100 @@ export function createVisitSound() {
     return enabled;
   }
 
-  function play(name, { gain = 1, rate = 1 } = {}) {
+  function play(name, { gain = 1, rate = 1, pan = 0, bus = sfx } = {}) {
     if (!enabled || context?.state !== 'running') return false;
     const loaded = buffers.get(name);
     if (!loaded) { if (clip(name)) load(name); return false; }
     loaded.then(list => {
       if (!list?.length) return;
-      const source = context.createBufferSource(), level = context.createGain();
+      const source = context.createBufferSource(), level = context.createGain(), panner = context.createStereoPanner();
       source.buffer = list[Math.floor(Math.random() * list.length)];
       source.playbackRate.value = rate;
       level.gain.value = gain * (LEVELS[name] ?? .7);
-      source.connect(level).connect(sfx);
+      panner.pan.value = pan;
+      source.connect(level).connect(panner).connect(bus);
       source.start();
+      recent.push(name); if (recent.length > 24) recent.shift();
     });
     return true;
+  }
+
+  // Loudness and left-right position of a sound at (x, z) for the listener; silent beyond `reach` metres.
+  function placement(x, z, reach) {
+    const dx = x - ear.x, dz = z - ear.z, distance = Math.hypot(dx, dz);
+    const near = Math.max(0, 1 - distance / reach);
+    const pan = distance < .5 ? 0 : Math.max(-1, Math.min(1, (dz * ear.fx - dx * ear.fz) / distance)) * .85;
+    return { gain: near * near, pan };
+  }
+  function playAt(name, x, z, { reach = 30, ...options } = {}) {
+    const where = placement(x, z, reach);
+    return where.gain > .003 && play(name, { ...options, gain: (options.gain ?? 1) * where.gain, pan: where.pan, bus: world });
+  }
+
+  // A looping sound that keeps running and is steered every frame (engines, the lift motor).
+  function steer(key, name, level, { pan = 0, rate = 1, bus = world } = {}) {
+    let loop = loops.get(key);
+    if (!loop) {
+      const list = ready.get(name);
+      if (level < .002 || !list?.length) { if (!buffers.has(name) && clip(name)) load(name); return; }
+      const source = context.createBufferSource(), gain = context.createGain(), panner = context.createStereoPanner();
+      source.buffer = list[0];
+      source.loop = true;
+      gain.gain.value = 0;
+      source.connect(gain).connect(panner).connect(bus);
+      source.start(0, Math.random() * list[0].duration);
+      loops.set(key, loop = { source, gain, panner });
+    }
+    const now = context.currentTime;
+    loop.gain.gain.setTargetAtTime(level * (LEVELS[name] ?? .7), now, .12);
+    loop.panner.pan.setTargetAtTime(pan, now, .12);
+    loop.source.playbackRate.setTargetAtTime(rate, now, .25);
+  }
+
+  // Runs `fire` at random intervals between min and max seconds while called each frame.
+  function every(key, dt, min, max, fire) {
+    let left = timers[key] ?? spread(0, max);
+    left -= dt;
+    if (left <= 0) { fire(); left = spread(min, max); }
+    timers[key] = left;
+  }
+
+  function update(dt, s) {
+    if (!started || !enabled || context.state !== 'running') return;
+    const facing = Math.hypot(s.fx, s.fz) || 1;
+    Object.assign(ear, { x: s.x, z: s.z, fx: s.fx / facing, fz: s.fz / facing });
+
+    for (const t of s.traffic ?? []) {
+      const where = placement(t.x, t.z, 38), effort = Math.min(1, t.speed / (t.pace || 4.5));
+      steer('vehicle' + t.id, t.trotro ? 'trotro-engine' : 'car-engine', where.gain * (.32 + .68 * effort),
+        { pan: where.pan, rate: .8 + .32 * effort });
+      const v = vehicles.get(t.id) ?? { held: 0, honked: 0, door: 0 };
+      vehicles.set(t.id, v);
+      // Stood in front of a car for a moment: the driver toots, then waits a while before tooting again.
+      v.held = t.blocked && t.speed < .6 ? v.held + dt : 0;
+      v.honked = Math.max(0, v.honked - dt);
+      if (v.held > 1.1 && !v.honked) { playAt('car-horn', t.x, t.z, { reach: 50 }); v.honked = spread(6, 10); }
+      // The trotro's sliding door rolls open and shut; a taxi door thunks closed.
+      if (t.trotro && (t.door > .06 && v.door <= .06 || t.door < .94 && v.door >= .94)) playAt('van-door', t.x, t.z, { reach: 26 });
+      if (!t.trotro && t.door < .12 && v.door >= .12) playAt('car-door', t.x, t.z, { reach: 22 });
+      v.door = t.door;
+    }
+
+    for (const a of s.animals ?? [])
+      every(a.kind + a.id, dt, night > .5 ? 25 : 9, night > .5 ? 60 : 22, () => playAt(a.kind, a.x, a.z, { reach: 24, rate: spread(.94, 1.06) }));
+    const hour = s.hour ?? 12;
+    if (hour > 9 && hour < 18.5)
+      every('frozy', dt, 22, 45, () => playAt('frozy-bell', FROZY_CART[0], FROZY_CART[1], { reach: 28 }));
+
+    // The rest of town, out of sight: far horns and motorbikes by day, dogs at night, roosters at dawn.
+    const town = TOWN[zone] ?? 1, far = name => play(name, { gain: town, pan: spread(-.8, .8), bus: world, rate: spread(.95, 1.05) });
+    if (night < .7) {
+      every('far-horn', dt, 5 / town, 13 / town, () => far('far-horn'));
+      every('far-moto', dt, 14 / town, 32 / town, () => far('far-moto'));
+    } else every('far-dog', dt, 14, 38, () => far('far-dog'));
+    if (hour > 5 && hour < 8.5) every('rooster', dt, 18, 40, () => far('rooster'));
+
+    steer('lift', 'lift-hum', s.lift ? 1 : 0, { bus: sfx });
   }
 
   function synthStep() {
@@ -168,6 +266,10 @@ export function createVisitSound() {
       if (!play(indoor ? 'step-tile' : 'step-pavement', { gain: .8 + Math.random() * .25, rate: .92 + Math.random() * .16 })) synthStep();
     },
     cue: (name, options) => play(name, options),
-    serve() { play('serve'); },
+    update,
+    // For checking the mix from the dev console.
+    info: () => ({ ready: ready.size, recent: [...recent], loops: [...loops].map(([key, l]) => [key, +l.gain.gain.value.toFixed(3), +l.panner.pan.value.toFixed(2), +l.source.playbackRate.value.toFixed(2)]) }),
+    // Kitchen steps: a scoop of food onto the plate, with the plate clink as a stand-in.
+    serve() { if (!play('scoop', { rate: spread(.95, 1.05) })) play('serve'); },
   };
 }

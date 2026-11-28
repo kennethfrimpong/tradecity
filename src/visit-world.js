@@ -810,6 +810,7 @@ export async function buildVisitWorld(scene, anisotropy) {
   const otherPedestrians=[...people.pedestrianPositions,...companions.positions];
   const companionNeighbors=[...crowd.positions,...streetPositions];
   return { ...collision, ...people, fan, findRoute, mallLift, setHour, trackLight, ambientCount:mallCast.ambientCount,
+    soundState:life.sound,
     streetState:()=>({...life.state(),crowd:crowd.state(),companions:companions.state(),mall:mallCast.state()}),
     start(physics){people.start(physics);life.start(physics);crowd.start(physics,findRoute);companions.start(physics);mallCast.start(physics,findRoute);},
     tick(dt,p,remote=[]){

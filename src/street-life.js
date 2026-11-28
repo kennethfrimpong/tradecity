@@ -171,7 +171,8 @@ export async function loadStreetLife(scene){
     const crossingActive=crossing.requested();
     for(const t of traffic){
       const ahead=visitor=>{const gap=(visitor.x-t.x)*t.dir;return Math.abs(visitor.z-t.z)<t.w*.5+.53 && gap>-.4 && gap<t.length*.5+2+t.speed*.72;};
-      const braking=ahead(p)||otherPositions.some(ahead);
+      t.blocked=ahead(p);
+      const braking=t.blocked||otherPositions.some(ahead);
       const gapToStop=(t.taxi?23.9:-10.63)-t.x;
       const serving=(t.service || t.taxi && traders.needsTaxi(t) && gapToStop>-.25) && !t.served;
       t.atStop=serving && gapToStop<.08;
@@ -219,5 +220,10 @@ export async function loadStreetLife(scene){
   }
   const state=()=>({market:traders.state(),traffic:traffic.map(t=>[+t.x.toFixed(2),t.z,+t.speed.toFixed(2)]),animals:animals.map(a=>[a.group.position.x,a.group.position.z]),
     crossing:crossing.state(),crossingActive:crossing.requested()});
-  return {start,update,state,crossing,setNight:value=>{night=value;}};
+  // What the sound engine needs: where each vehicle and animal is, and what it is doing.
+  const sound=()=>({
+    traffic:traffic.map((t,i)=>({id:i,x:t.x,z:t.z,speed:t.speed,pace:t.pace,trotro:Boolean(t.service),door:t.opening??0,blocked:Boolean(t.blocked)})),
+    animals:animals.map((a,i)=>({id:i,kind:i?'sheep':'goat',x:a.group.position.x,z:a.group.position.z})),
+  });
+  return {start,update,state,sound,crossing,setNight:value=>{night=value;}};
 }
