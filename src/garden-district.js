@@ -205,7 +205,7 @@ export function buildGardenDistrict(b,m,paintedSign) {
       }
     } else if(display==='prints'){
       for(const [i,dx] of [-2.34,0,2.34].entries()){
-        const panels=[['OSU','CITY ROUTES','#406c65'],['ACCRA','MARKET SERIES','#9c543e'],['PALM COURT','STREET PRINTS','#59516d']];
+        const panels=[['JUNCTION','CITY ROUTES','#406c65'],['TRADECITY','MARKET SERIES','#9c543e'],['PALM COURT','STREET PRINTS','#59516d']];
         box(x+dx,1.94,rear+frontSide*.129,1.38,1.77,.102,m.oak,flat);
         sign(panels[i][0],panels[i][1],x+dx,1.94,rear+frontSide*.183,1.30,1.67,panels[i][2],yaw);
       }

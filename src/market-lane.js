@@ -51,7 +51,7 @@ export function buildMarketLane(b,m,sign){
   // Family-run businesses behind the vendors break up the line of metal shutters.
   for(const [x,width,wall,title,ink,lettering] of [
     [17.7,6.7,m.peach,'Naa’s Alterations','#653c32','Fraunces, Georgia, serif'],
-    [22.35,3.85,m.chalk,'OSU HARDWARE','#334d4a','"Barlow Condensed", sans-serif'],
+    [22.35,3.85,m.chalk,'JUNCTION HARDWARE','#334d4a','"Barlow Condensed", sans-serif'],
     [30.95,5.7,m.green,'Prints & Cloth','#48364d','"DM Sans", sans-serif'],
   ]){
     b.wall(x,2.55,41.4,width,5.1,1.6,wall);

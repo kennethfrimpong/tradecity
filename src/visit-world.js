@@ -678,7 +678,7 @@ export async function buildVisitWorld(scene, anisotropy) {
   sun.shadow.radius = 2;
   scene.add(sun, sun.target);
 
-  await Promise.all([document.fonts.load('700 32px "Barlow Condensed"'),document.fonts.load('650 32px Fraunces'),document.fonts.load('800 32px "DM Sans"')]);
+  await Promise.all([document.fonts.load('700 32px "Barlow Condensed"'),document.fonts.load('650 32px Fraunces'),document.fonts.load('800 32px "DM Sans"'),document.fonts.load('800 32px Manrope'),document.fonts.load('900 32px Unbounded')]);
   const builder = sceneBuilder(scene);
   ground(builder, m);
   storefront(builder, m);

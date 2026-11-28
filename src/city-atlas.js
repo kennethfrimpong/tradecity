@@ -1,5 +1,6 @@
 import './game-ui.css';
 import './city-atlas.css';
+import './theme.css';
 import cityMark from './assets/brand/tradecity-city-blocks.png';
 import { cities } from './cities.js';
 import { createWorldMap } from './world-map.js';
@@ -62,14 +63,19 @@ const pins = cityView.querySelector('.arrival-pins');
 const form = cityView.querySelector('form');
 const title = cityView.querySelector('h2');
 const worldChrome = [surface, ...page.querySelectorAll('.world-title, .atlas-city-dock, .world-footer')];
-const map = createWorldMap({ surface, cities, onPick: openCity, onReset: reset, selected: () => current });
+// TradeCity is a single invented city, so there is no real-world globe to fly across:
+// the page opens straight onto its arrival picker. The world map returns once there are more cities.
+const singleCity = cities.length === 1;
+const map = singleCity ? { focus() {}, reset() {} }
+  : createWorldMap({ surface, cities, onPick: openCity, onReset: reset, selected: () => current });
+page.classList.toggle('single-city', singleCity);
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 function showCity(city) {
   cityView.hidden = false;
   for (const element of worldChrome) element.inert = true;
   title.textContent = city.name;
-  cityView.querySelector('.atlas-mode').textContent = `${city.district} · ${city.country}`;
+  cityView.querySelector('.atlas-mode').textContent = singleCity ? `${city.district} · pick where you arrive` : `${city.district} · ${city.country}`;
   pins.innerHTML = city.arrivals.map((stop, index) => `<button type="button" class="arrival-pin" data-stop="${stop.id}" aria-label="${stop.name} on the map">
     <i aria-hidden="true">${index + 1}</i><span>${stop.name}</span>
   </button>`).join('');
@@ -146,8 +152,15 @@ form.addEventListener('submit', event => {
   location.assign(url.href);
 });
 cityView.querySelector('.atlas-back').onclick = reset;
+cityView.querySelector('.atlas-back').hidden = singleCity;
 page.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && current) reset();
+  if (event.key === 'Escape' && current && !singleCity) reset();
 });
+if (singleCity) {
+  for (const element of worldChrome) element.hidden = true;
+  current = cities[0];
+  arrival = current.arrivals[0];
+  showCity(current);
+}
 new ResizeObserver(drawArrival).observe(canvas);
 document.fonts.ready.then(drawArrival);

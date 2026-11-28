@@ -86,7 +86,7 @@ export function createMallLift({visual,player,dialog,position,resetInputs,onClos
   function open(){
     if(!atLobby()||journey)return;
     const from=floorNumber(player.y);
-    dialog.innerHTML=`<header class="atlas-head"><div><small>Osu Arcade</small><h1>Lift</h1></div><button class="district-close" data-close aria-label="Close lift">×</button></header>
+    dialog.innerHTML=`<header class="atlas-head"><div><small>Junction Arcade</small><h1>Lift</h1></div><button class="district-close" data-close aria-label="Close lift">×</button></header>
       <div class="lift-options">${mallLevels.slice().reverse().map(l=>`<button type="button" data-floor="${l.number}" ${l.number===from?'disabled':''}><b>${l.mark}</b><span>${title(l.number)}${l.number===from?'<small>You are here</small>':''}</span></button>`).join('')}</div>`;
     resetInputs();
     dialog.showModal();

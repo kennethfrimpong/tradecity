@@ -1,16 +1,50 @@
 import * as THREE from 'three';
 
-const fanIce = new URL('./assets/streetlife/fanice.png',import.meta.url).href;
-const fanMilk = new URL('./assets/streetlife/fanmilk.png',import.meta.url).href;
-const mtn = new URL('./assets/streetlife/mtn.png',import.meta.url).href;
+// TradeCity's own street brands, painted on canvas so no real logos end up in the world.
+const NIGHT='#14112B',MAGENTA='#FF3D8B',SUN='#FFD43B',CYAN='#2DD4E8',WHITE='#FFFFFF';
+function canvasBoard(w,h,draw){
+  const c=document.createElement('canvas');c.width=w;c.height=h;
+  const ctx=c.getContext('2d');ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
+  draw(ctx,w,h);
+  const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;
+  return map;
+}
+function shaded(ctx,text,x,y,size,fill,maxWidth=ctx.canvas.width*.8,shade=NIGHT){
+  ctx.font='900 '+size+'px Unbounded, sans-serif';
+  ctx.lineWidth=size*.16;ctx.strokeStyle=NIGHT;
+  ctx.fillStyle=shade;ctx.fillText(text,x+size*.07,y+size*.07,maxWidth);
+  ctx.strokeText(text,x,y,maxWidth);ctx.fillStyle=fill;ctx.fillText(text,x,y,maxWidth);
+}
+// Frozy: the ice-cream cart brand. kind 'mark' is the round badge, 'band' the long strip.
+function frozy(kind){
+  if(kind==='mark')return canvasBoard(512,486,(ctx,w,h)=>{
+    ctx.fillStyle=SUN;ctx.strokeStyle=NIGHT;ctx.lineWidth=18;
+    ctx.beginPath();ctx.ellipse(w/2,h/2,w/2-14,h/2-14,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+    shaded(ctx,'FROZY',w/2,h/2-30,116,MAGENTA,w*.72);
+    ctx.font='800 40px Manrope, sans-serif';ctx.fillStyle=NIGHT;ctx.fillText('ICE · YOGHURT',w/2,h/2+70);
+    ctx.font='800 30px Manrope, sans-serif';ctx.fillText('KEEP IT COLD',w/2,h/2+120);
+  });
+  return canvasBoard(640,330,(ctx,w,h)=>{
+    ctx.fillStyle=CYAN;ctx.fillRect(0,0,w,h);
+    ctx.fillStyle=NIGHT;ctx.fillRect(0,h-78,w,78);
+    ctx.lineWidth=14;ctx.strokeStyle=NIGHT;ctx.strokeRect(7,7,w-14,h-14);
+    shaded(ctx,'FROZY',w/2,(h-78)/2+6,150,WHITE);
+    ctx.font='800 40px Manrope, sans-serif';ctx.fillStyle=SUN;ctx.fillText('COLD ICE  ·  ₵5',w/2,h-40);
+  });
+}
+function cashMark(){
+  return canvasBoard(512,256,(ctx,w,h)=>{
+    ctx.fillStyle=NIGHT;ctx.beginPath();ctx.ellipse(w/2,h/2,w/2-8,h/2-8,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle=WHITE;ctx.beginPath();ctx.ellipse(w/2,h/2,w/2-26,h/2-26,0,0,Math.PI*2);ctx.fill();
+    shaded(ctx,'₵',w/2,h/2+4,150,MAGENTA,w*.5);
+  });
+}
 
 export function streetFixtures(b,m,paintedSign) {
   const {box,block,mesh,cylinder,line}=b;
-  const loader=new THREE.TextureLoader();
   const finish=color=>new THREE.MeshStandardMaterial({color,roughness:.62});
-  const yellow=finish(0xffcb05), navy=finish(0x143e60),white=finish(0xf2eee1);
-  function picture(src,x,y,z,w,h){
-    const texture=loader.load(src);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;
+  const yellow=finish(0x2dc6d8), navy=finish(0x143e60),white=finish(0xf2eee1);
+  function picture(texture,x,y,z,w,h){
     const material=new THREE.MeshStandardMaterial({map:texture,transparent:true,roughness:.75});
     mesh(new THREE.PlaneGeometry(w,h),material,x,y,z,{shadow:false});
   }
@@ -36,14 +70,14 @@ export function streetFixtures(b,m,paintedSign) {
   lettering('Deposits  /  Withdrawals',x+.47,1.61,3.17,.83,.13,'#fff6cf','#171d23');
   for(let i=0;i<27;i++)box(x-1.22+i*.094,2.66,3.99,.097,.062+(i%2)*.04,2.04,m.zinc);
   box(x,2.59,5.24,2.51,.48,.10,yellow);
-  picture(mtn,x-.76,2.59,5.30,.60,.30);
-  lettering('MoMo',x+.27,2.59,5.30,1.32,.43,'#ffcb05','#202022');
-  lettering('CASH IN  •  CASH OUT',x,.58,4.746,2.04,.36,'#ffcb05','#28231c');
-  lettering('MOBILE MONEY AGENT',x,.25,4.747,1.79,.21,'#232726','#fff0bc');
+  picture(cashMark(),x-.76,2.59,5.30,.60,.30);
+  lettering('CASH POINT',x+.27,2.59,5.30,1.32,.43,CYAN,NIGHT,'Unbounded, sans-serif');
+  lettering('CASH IN  •  CASH OUT',x,.58,4.746,2.04,.36,CYAN,NIGHT,'Manrope, sans-serif');
+  lettering("ABENA'S MOBILE MONEY",x,.25,4.747,1.79,.21,NIGHT,SUN,'Manrope, sans-serif');
   for(const xx of [x-.99,x+.99])line([xx,2.15,4.73],[xx,2.38,5.27],.018,m.iron);
   box(x,2.40,5.02,2.53,.055,.66,yellow,{rotation:[.13,0,0]});
 
-  // Insulated FanMilk handcart with spoke wheels and a hinged cooler lid.
+  // Insulated Frozy handcart with spoke wheels and a hinged cooler lid.
   const cx=7.75,cz=5.07;
   const torus=(xx,y,z,r,tube,mat)=>mesh(new THREE.TorusGeometry(r,tube,8,28),mat,xx,y,z,{rotation:[0,Math.PI/2,0]});
   block(cx,cz,1.32,1.48,0,1.21,true);
@@ -60,9 +94,9 @@ export function streetFixtures(b,m,paintedSign) {
     line([cx+s*.48,.51,cz-.43],[cx+s*.48,1.03,cz-1.02],.025,m.iron);
   }
   line([cx-.48,1.03,cz-1.02],[cx+.48,1.03,cz-1.02],.028,m.iron);
-  picture(fanIce,cx,.846,cz+.553,1.08,.55);
-  picture(fanMilk,cx-.45,1.45,2.645,1.16,1.10);
-  picture(fanIce,10.14,2.22,2.652,2.0,1.19);
+  picture(frozy('band'),cx,.846,cz+.553,1.08,.55);
+  picture(frozy('mark'),cx-.45,1.45,2.645,1.16,1.10);
+  picture(frozy('band'),10.14,2.22,2.652,2.0,1.19);
 
   const poleX=cx+.49;
   cylinder(poleX,1.54,cz-.25,.024,.024,2.35,m.silver);

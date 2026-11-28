@@ -2,7 +2,7 @@ import { exchange, exchangeShop, exchangeShops, garden, inExchange } from './gar
 import { floorShop, insideMall, mallEntrances, mallShops } from './mall-layout.js';
 
 const displays=import.meta.glob('./assets/arcade/*.jpg',{eager:true,query:'?url',import:'default'});
-export const districtRoad = 'Osu Main Road';
+export const districtRoad = 'Junction Road';
 export const displayPhoto=id=>displays['./assets/arcade/'+id+'.jpg'];
 export { insideMall };
 export const shops=mallShops.filter(store=>store.level===0);
@@ -23,9 +23,9 @@ export const inCourtyard = (x,z) => x>courtyardBounds.left && x<courtyardBounds.
 export const places = [
   {id:'ama',name:'Aunty Ama’s Waakye',category:'Kitchen',point:[.5,-3.9],keywords:'restaurant food egg rice plantain lunch'},
   ...mallEntrances,
-  ...mallShops.map(shop=>({...shop,keywords:shop.products.flat().join(' ')+' Osu Arcade mall floor level '+shop.level})),
-  {id:'momo',name:'MTN MoMo agent',category:'Street services',point:[-7.4,5.5],keywords:'agent mobile money cash'},
-  {id:'fanmilk',name:'FanMilk hawker',category:'Ice cream cart',point:[7.75,6.65],keywords:'FanIce cold snacks vendor'},
+  ...mallShops.map(shop=>({...shop,keywords:shop.products.flat().join(' ')+' Junction Arcade mall floor level '+shop.level})),
+  {id:'momo',name:"Abena's Cash Point",category:'Street services',point:[-7.4,5.5],keywords:'agent mobile money cash'},
+  {id:'fanmilk',name:'Frozy ice-cream cart',category:'Ice cream cart',point:[7.75,6.65],keywords:'ice cream cold snacks vendor'},
   ...stalls.map(s=>({...s,keywords:'market lane stall trader '+s.products.flat().join(' ')})),
   {id:'taxi-rank',name:'Market Lane taxi rank',category:'Transport',point:[23.52,20.24],keywords:'taxi pickup cab transport market lane'},
   {id:'stop',name:'Arcade trotro stop',category:'Transport',point:[-8.15,19.95],keywords:'bus tro tro station transport'},

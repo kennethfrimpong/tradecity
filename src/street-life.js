@@ -107,7 +107,7 @@ function trotro() {
     geos.forEach(g=>g.dispose());
   }
   const canvas=document.createElement('canvas');canvas.width=512;canvas.height=96;
-  const ctx=canvas.getContext('2d');ctx.fillStyle='#ecead2';ctx.fillRect(0,0,512,96);ctx.textAlign='center';ctx.font='bold 60px Arial';ctx.fillStyle='#222b28';ctx.fillText('OSU   •   CIRCLE',256,69);
+  const ctx=canvas.getContext('2d');ctx.fillStyle='#ecead2';ctx.fillRect(0,0,512,96);ctx.textAlign='center';ctx.font='bold 60px Arial';ctx.fillStyle='#222b28';ctx.fillText('JUNCTION   •   CIRCLE',256,69);
   const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;
   const route=new THREE.Mesh(new THREE.PlaneGeometry(1.03,.20),new THREE.MeshStandardMaterial({map:tex}));
   route.rotation.x=-.51;route.position.set(0,1.83,1.967);group.add(route);

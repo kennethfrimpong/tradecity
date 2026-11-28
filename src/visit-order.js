@@ -67,7 +67,7 @@ export function createVisitOrder(dialog, onClose, feedback) {
   function reviewMenu() {
     return `${orderLines()}
       <div class="ticket-delivery-quote">
-        <div><strong>Delivery to</strong><span>Demo address in Osu, Accra</span></div>
+        <div><strong>Delivery to</strong><span>Demo address · Mango Junction, TradeCity</span></div>
         <div><strong>Estimated arrival</strong><span>${kitchen.eta}</span></div>
       </div>
       <p class="ticket-description">This order runs a delivery simulation.</p>

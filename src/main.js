@@ -60,7 +60,7 @@ function chooserView() {
         </div>
       </article>`).join('')}
     </div>
-    <footer class="chooser-footer"><span>Accra-inspired kitchens</span><span>Sample menus · Simulated delivery</span></footer>
+    <footer class="chooser-footer"><span>TradeCity kitchens</span><span>Sample menus · Simulated delivery</span></footer>
   </main>`;
 }
 
@@ -198,7 +198,7 @@ function receipt(includeDestination) {
       <div><dt>Delivery fee</dt><dd>${money(kitchen.fee)}</dd></div>
       <div class="receipt-total"><dt>Total</dt><dd>${money(subtotal(meal) + kitchen.fee)}</dd></div>
     </dl>
-    ${includeDestination ? '<p class="destination"><strong>Deliver to</strong><span>Demo address · Osu, Accra</span></p>' : ''}
+    ${includeDestination ? '<p class="destination"><strong>Deliver to</strong><span>Demo address · Mango Junction, TradeCity</span></p>' : ''}
   </section>`;
 }
 

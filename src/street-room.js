@@ -15,7 +15,7 @@ function nameTag(name) {
   sprite.scale.set(1.12,.23,1);sprite.position.y=2.01;return sprite;
 }
 export function setupStreetRoom({scene,world,dialog,button,player}) {
-  dialog.innerHTML=`<header class="atlas-head"><div><small>OSU · ACCRA</small><h1>Shared street</h1></div><button class="district-close" aria-label="Close people panel">×</button></header>
+  dialog.innerHTML=`<header class="atlas-head"><div><small>MANGO JUNCTION · TRADECITY</small><h1>Shared street</h1></div><button class="district-close" aria-label="Close people panel">×</button></header>
    <p data-status role="status">Connecting to player services…</p>
    <div data-join-form><label>Display name <input data-name maxlength="20" placeholder="Street visitor"></label>
    <fieldset class="street-looks"><legend>Character</legend>

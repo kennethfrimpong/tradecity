@@ -21,7 +21,7 @@ export const garden = {
 const entries = [
   ['volt-cycle','Volt Cycle Works','Bikes & cycling','bikes','#24645e',34.2,73.75,1,[['City helmet','Adjustable',165],['Bike bell','Alloy',35],['Bottle cage','One mount',38]]],
   ['clay-cane','Clay & Cane','Ceramics & woven goods','craft','#925440',43.25,73.75,1,[['Woven fruit basket','Medium',115],['Glazed mug','One mug',68],['Incense dish','Stoneware',48]]],
-  ['sankofa-print','Sankofa Print Lab','Prints & stationery','prints','#534b72',34.2,86.31,-1,[['Osu route print','A3',85],['Market postcards','Set of four',32],['Pocket sketchbook','A6',42]]],
+  ['sankofa-print','Sankofa Print Lab','Prints & stationery','prints','#534b72',34.2,86.31,-1,[['Junction route print','A3',85],['Market postcards','Set of four',32],['Pocket sketchbook','A6',42]]],
   ['greenroom','Greenroom Plants','Plants & pots','plants','#5d6541',43.25,86.31,-1,[['Snake plant','Small pot',68],['Terracotta pot','15 cm',32],['Potting mix','2 L',26]]],
 ];
 export const exchangeShops = entries.map(([id,name,category,display,color,x,z,front,products]) => ({

@@ -21,15 +21,15 @@ export function createAtlas({dialog,player,findRoute,resetInputs,onClose,liftCon
 
   dialog.innerHTML=`<div class="atlas-shell">
     <header class="atlas-head">
-      <div><span class="atlas-location"></span><h1>Osu map</h1></div>
-      <div class="atlas-head-actions"><a class="city-back" href="${atlasUrl()}">World Atlas ↗</a><button class="district-close" aria-label="Close map" data-close>×</button></div>
+      <div><span class="atlas-location"></span><h1>Mango Junction</h1></div>
+      <div class="atlas-head-actions"><a class="city-back" href="${atlasUrl()}">Change arrival ↗</a><button class="district-close" aria-label="Close map" data-close>×</button></div>
     </header>
     <div class="atlas-body">
       <section class="atlas-map" aria-label="Neighborhood map view">
         <div class="map-toolbar">
           <select data-map-view aria-label="Map view">
-            <option value="street">Osu streets</option>
-            ${mallLevels.map(f=>`<option value="${f.number}">Osu Arcade · ${f.mark} ${f.name}</option>`).join('')}
+            <option value="street">Junction streets</option>
+            ${mallLevels.map(f=>`<option value="${f.number}">Junction Arcade · ${f.mark} ${f.name}</option>`).join('')}
           </select>
           <span class="map-key"><i aria-hidden="true"></i> You <b aria-hidden="true"></b> Route</span>
         </div>
@@ -177,7 +177,7 @@ export function createAtlas({dialog,player,findRoute,resetInputs,onClose,liftCon
     }else results.forEach(addPlace);
     if(!query&&filter==='nearby'){
       const label=document.createElement('h3');
-      label.textContent='Around Osu';
+      label.textContent='Around Mango Junction';
       list.append(label);
       landmarkPlaces.filter(place=>!results.includes(place)).forEach(addPlace);
     }
@@ -219,10 +219,10 @@ export function createAtlas({dialog,player,findRoute,resetInputs,onClose,liftCon
   }
 
   function nextInstruction(stage) {
-    if(stage.ride&&!insideMall(player.x,player.z))return 'Enter Osu Arcade, then take the lift';
+    if(stage.ride&&!insideMall(player.x,player.z))return 'Enter Junction Arcade, then take the lift';
     if(stage.ride)return waitingAtLift?`Take the lift to Level ${mallLevels[stage.target].mark}`:`Head to the lift for Level ${mallLevels[stage.target].mark}`;
     if(insideMall(player.x,player.z))return active.mall?mallLevels[stage.level].name:'Head to the arcade exit';
-    if(active.mall || active.id==='mall')return 'Enter Osu Arcade from the main road';
+    if(active.mall || active.id==='mall')return 'Enter Junction Arcade from Junction Road';
     if(inGardenDistrict(player.x,player.z))return active.point[1]>=gardenDistrict.front?active.location:'Head through the Palm Court gateway';
     if(inCourtyard(player.x,player.z))return active.point[1]>=gardenDistrict.front?'Use the Garden Exchange gateway':courtyardName;
     if(active.point[1]>40 && player.z>21 && player.x>14)return 'Use the Palm Court gateway';

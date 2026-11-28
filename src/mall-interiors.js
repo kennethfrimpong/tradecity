@@ -449,7 +449,7 @@ export function makeMallInteriors(b, m, plaque) {
           box(11.463,h+.124,v+d,.017,.075,.128,i%2?teal:tint);
         }
       }
-      sign(['OSU COFFEE','ESPRESSO · FILTER · SOBOLO'],11.65,2.23,0,2.18,.63,'#3d3931');
+      sign(['JUNCTION COFFEE','ESPRESSO · FILTER · SOBOLO'],11.65,2.23,0,2.18,.63,'#3d3931');
       counter(walnut,oak,2.62);
       fixture(11.52,-.96,.50,1.28,.96,walnut,steel);
       box(11.42,1.33,-.97,.52,.49,1.02,steel);

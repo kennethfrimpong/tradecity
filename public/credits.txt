@@ -208,13 +208,8 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
-Street and shop references
-MTN Ghana logo: https://mtn.com.gh/
-FanMilk Ghana, FanIce product artwork and FanMilk logo: https://fanmilk.danone.com/our-footprint/ghana/fmg-brands/fanice.html
-Woodin logo: https://woodinfashion.com/
-Telefonika logo: https://telefonika.com/
-Melcom and EPP Books Services refer to the Ghanaian retailers: https://melcom.com/ and https://eppbookservices.com/
-Logos and product artwork belong to their respective owners. These are independent demo depictions. Locations, inventory and prices in the game are illustrative.
+Street and shop names
+TradeCity, Mango Junction and every shop, brand and sign in the game are invented for TradeCity. Any resemblance to real businesses is unintended.
 
 Street shade tree uses a reduced mesh and resized bark and leaf textures from Poly Haven, CC0.
 https://polyhaven.com/a/tree_small_02
@@ -329,10 +324,6 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
 CITY ATLAS AND MARKET LANE
-OsuGhana.jpg, by finnish eye with derivative work by Fogster, CC BY-SA 2.0.
-https://commons.wikimedia.org/wiki/File:OsuGhana.jpg
-https://creativecommons.org/licenses/by-sa/2.0/
-Original image served locally, cropped to the viewport by CSS.
 World Atlas terrain uses Natural Earth public-domain 1:50m Cross-blended Hypsometric Tints with Shaded Relief and 1:110m Admin 0 land boundary lines. Restyled and projected for TradeCity.
 https://www.naturalearthdata.com/downloads/50m-raster-data/50m-cross-blended-hypso/
 https://www.naturalearthdata.com/downloads/110m-cultural-vectors/

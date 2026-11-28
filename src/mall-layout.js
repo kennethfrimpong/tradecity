@@ -10,17 +10,17 @@ export const mallLevels = [
 ];
 
 const entries = [
-  [0,-1,0,'provisions','Melcom','Groceries','#204d88','grocery',[['Local rice','1 kg bag',24],['Groundnut paste','350 g jar',22],['Hibiscus tea','20 bags',18]]],
-  [0,1,0,'cloth','Woodin','Textiles','#88482f','fabric',[['Wax print','One yard',38],['Woven scarf','Cotton',55],['Market tote','Lined cotton',45]]],
-  [0,-1,1,'books','EPP Books Services','Books & stationery','#985f36','books',[['Pocket notebook','Ruled pages',14],['Sketchbook','A5 paper',28],['Pencil set','Six pencils',12]]],
-  [0,1,1,'tech','Telefonika','Phone accessories','#364a50','tech',[['Charging cable','USB-C',35],['Phone stand','Foldable',25],['Earphones','Wired',55]]],
-  [1,-1,0,'kiki','KIKI Clothing','Fashion','#a8424e','fashion',[['Printed cotton dress','One garment',380],['Wrap skirt','One garment',210],['Printed headband','One accessory',45]]],
-  [1,1,0,'skin-gourmet','Skin Gourmet','Skincare','#75543b','beauty',[['Raw shea butter','120 g jar',76],['Cocoa body scrub','One jar',104],['Raw black soap','One bar',54]]],
-  [1,-1,1,'casa-trasacco','Casa Trasacco','Home & living','#775b4e','home',[['Woven side basket','One basket',260],['Ceramic bowl','One bowl',155],['Linen cushion cover','45 × 45 cm',195]]],
-  [1,1,1,'decathlon','Decathlon','Sport & outdoors','#2555a0','sport',[['Running shoes','One pair',440],['Training football','Size 5',125],['Sports bottle','650 mL',62]]],
-  [2,-1,0,'papaye','Papaye','Grill & takeaway','#9c402c','food',[['Jollof & grilled chicken','One plate',64],['Fried rice & chicken','One plate',63],['Fresh juice','One cup',18]]],
-  [2,1,0,'pizzaman','Pizzaman Chickenman','Pizza & chicken','#8e3a51','food',[['Chicken pizza','Medium',95],['Hot wings','Six pieces',54],['Kelewele','One bowl',24]]],
-  [2,-1,1,'osu-coffee','Osu Coffee Bar','Coffee & pastries','#83623d','coffee',[['Iced coffee','One glass',30],['Butter croissant','One pastry',22],['Sobolo','One bottle',18]]],
+  [0,-1,0,'provisions','Junction Mart','Groceries','#204d88','grocery',[['Local rice','1 kg bag',24],['Groundnut paste','350 g jar',22],['Hibiscus tea','20 bags',18]]],
+  [0,1,0,'cloth','Wax & Weave','Textiles','#88482f','fabric',[['Wax print','One yard',38],['Woven scarf','Cotton',55],['Market tote','Lined cotton',45]]],
+  [0,-1,1,'books','Page Turner Books','Books & stationery','#985f36','books',[['Pocket notebook','Ruled pages',14],['Sketchbook','A5 paper',28],['Pencil set','Six pencils',12]]],
+  [0,1,1,'tech','Ring Ring Mobile','Phone accessories','#364a50','tech',[['Charging cable','USB-C',35],['Phone stand','Foldable',25],['Earphones','Wired',55]]],
+  [1,-1,0,'kiki','Adjoa Studio','Fashion','#a8424e','fashion',[['Printed cotton dress','One garment',380],['Wrap skirt','One garment',210],['Printed headband','One accessory',45]]],
+  [1,1,0,'skin-gourmet','Shea Kitchen','Skincare','#75543b','beauty',[['Raw shea butter','120 g jar',76],['Cocoa body scrub','One jar',104],['Raw black soap','One bar',54]]],
+  [1,-1,1,'casa-trasacco','Casa Mango','Home & living','#775b4e','home',[['Woven side basket','One basket',260],['Ceramic bowl','One bowl',155],['Linen cushion cover','45 × 45 cm',195]]],
+  [1,1,1,'decathlon','Stride Sports','Sport & outdoors','#2555a0','sport',[['Running shoes','One pair',440],['Training football','Size 5',125],['Sports bottle','650 mL',62]]],
+  [2,-1,0,'papaye','Golden Fry','Grill & takeaway','#9c402c','food',[['Jollof & grilled chicken','One plate',64],['Fried rice & chicken','One plate',63],['Fresh juice','One cup',18]]],
+  [2,1,0,'pizzaman','Slice & Wing','Pizza & chicken','#8e3a51','food',[['Chicken pizza','Medium',95],['Hot wings','Six pieces',54],['Kelewele','One bowl',24]]],
+  [2,-1,1,'osu-coffee','Junction Coffee','Coffee & pastries','#83623d','coffee',[['Iced coffee','One glass',30],['Butter croissant','One pastry',22],['Sobolo','One bottle',18]]],
 ];
 
 export const mallShops = entries.map(([level,wing,bay,id,name,category,color,display,products])=>{
@@ -29,11 +29,11 @@ export const mallShops = entries.map(([level,wing,bay,id,name,category,color,dis
     food:display==='food'||display==='coffee',mall:true };
 });
 export const mallEntrances = [
-  {id:'mall',name:'Osu Arcade',category:'Shopping centre',point:[0,24.4],keywords:'mall entrance galleria shops food terrace high street',level:0},
+  {id:'mall',name:'Junction Arcade',category:'Shopping centre',point:[0,24.4],keywords:'mall entrance galleria shops food terrace high street',level:0},
   ...mallLevels.map(floor=>({id:'mall-stairs-'+floor.number,mall:true,level:floor.number,name:'Stairs · '+floor.name,
     category:floor.number===2?'Down to Style & Home':floor.number===1?'Up to the Food Terrace':'Up to Style & Home',
     point:[1.48,floor.number===2?stairs.upLane:stairs.downLane],look:[-2.8,floor.number===2?stairs.upLane:stairs.downLane],
-    keywords:'osua arcade steps staircase stairs level '+floor.number})),
+    keywords:'junction arcade steps staircase stairs level '+floor.number})),
 ];
 
 const within=(x,z,bounds)=>x>bounds.left&&x<bounds.right&&z>bounds.front&&z<bounds.back;

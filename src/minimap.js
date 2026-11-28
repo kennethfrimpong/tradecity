@@ -3,7 +3,7 @@ import { playerArea } from './atlas-catalog.js';
 import { floorNumber, insideMall, lift, mallLevels, stairs } from './mall-layout.js';
 import './minimap.css';
 
-const gold = '#ffe09a';
+const gold = '#FFD43B';
 const pad = 12;
 const streetSize = { width: 832, height: 960 };
 const floorSize = { width: 488, height: 520 };
@@ -42,13 +42,13 @@ export function createMinimap({ button, player, atlas, liftControl, walkObjectiv
   }
 
   function verticalMarker(x, y, glyph) {
-    ctx.fillStyle = '#20332d';
-    ctx.strokeStyle = '#ead8a790';
+    ctx.fillStyle = '#14112B';
+    ctx.strokeStyle = '#FFFFFF90';
     ctx.lineWidth = 1;
     ctx.fillRect(x-6,y-6,12,12);
     ctx.strokeRect(x-6,y-6,12,12);
-    ctx.fillStyle = '#f1e8c8';
-    ctx.font = '700 9px system-ui';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '800 9px Manrope, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(glyph,x,y+3);
   }
@@ -59,7 +59,7 @@ export function createMinimap({ button, player, atlas, liftControl, walkObjectiv
     const nextLayer = insideMall(player.x, player.z) ? floorNumber(player.y) : 'street';
     if (nextLayer !== layer) {
       layer = nextLayer;
-      caption.textContent = layer === 'street' ? 'Osu streets' : 'Osu Arcade · ' + mallLevels[layer].mark;
+      caption.textContent = layer === 'street' ? 'Junction streets' : 'Junction Arcade · ' + mallLevels[layer].mark;
     }
     if(layer==='street'){
       const district=playerArea(player);
@@ -83,7 +83,7 @@ export function createMinimap({ button, player, atlas, liftControl, walkObjectiv
     const cx = w / 2, cy = h / 2 + 2;
     const X = x => cx + (x - player.x) * scale;
     const Z = z => cy + (z - player.z) * scale;
-    ctx.fillStyle = '#182c2a';
+    ctx.fillStyle = '#1E1A40';
     ctx.fillRect(0, 0, w, h);
     ctx.drawImage(map.bitmap, cx - map.X(player.x) * zoom, cy - map.Z(player.z) * zoom, map.width * zoom, map.height * zoom);
     if (layer !== 'street') {
@@ -100,7 +100,7 @@ export function createMinimap({ button, player, atlas, liftControl, walkObjectiv
       ctx.moveTo(cx,cy);
       for (const [x,z] of points.slice(1)) ctx.lineTo(X(x),Z(z));
       ctx.lineCap = ctx.lineJoin = 'round';
-      ctx.strokeStyle = '#2b2523';
+      ctx.strokeStyle = '#14112B';
       ctx.lineWidth = 5;
       ctx.stroke();
       ctx.strokeStyle = gold;
@@ -110,7 +110,7 @@ export function createMinimap({ button, player, atlas, liftControl, walkObjectiv
       ctx.setLineDash([]);
       const x = X(stop[0]), y = Z(stop[1]);
       if (x >= pad && x <= w - pad && y >= pad && y <= h - pad) {
-        dot(x,y,waitingAtLift ? 6 : 4,gold,'#29261f');
+        dot(x,y,waitingAtLift ? 6 : 4,gold,'#14112B');
       } else {
         const [gx,gz] = points.find(([px,pz]) => Math.abs(X(px)-cx) > cx-pad || Math.abs(Z(pz)-cy) > h/2-pad) ?? stop;
         const dx = X(gx) - cx, dy = Z(gz) - cy;
@@ -122,28 +122,28 @@ export function createMinimap({ button, player, atlas, liftControl, walkObjectiv
         ctx.moveTo(5,0);ctx.lineTo(-3,-4);ctx.lineTo(-3,4);ctx.closePath();
         ctx.fillStyle = gold;
         ctx.fill();
-        ctx.strokeStyle = '#29261f';
+        ctx.strokeStyle = '#14112B';
         ctx.lineWidth = 1.4;
         ctx.stroke();
         ctx.restore();
       }
     }
-    dot(cx,cy,12,'#192b2777','#fff3d16c');
+    dot(cx,cy,12,'#14112B99','#FFFFFF99');
     ctx.save();
     ctx.translate(cx,cy);
     ctx.rotate(player.facing);
     ctx.beginPath();
     ctx.moveTo(0,-9);ctx.lineTo(6.6,6);ctx.lineTo(0,3);ctx.lineTo(-6.6,6);ctx.closePath();
-    ctx.strokeStyle = '#152621';
+    ctx.strokeStyle = '#14112B';
     ctx.lineWidth = 2;
-    ctx.fillStyle = '#fff0c8';
+    ctx.fillStyle = '#FFFFFF';
     ctx.fill();
     ctx.stroke();
     ctx.restore();
 
-    ctx.fillStyle = '#18312e';
+    ctx.fillStyle = '#14112B';
     ctx.fillRect(w/2-11,0,22,14);
-    ctx.font = '700 9px system-ui';
+    ctx.font = '800 9px Manrope, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillStyle = gold;
     ctx.fillText('N',w/2,10);

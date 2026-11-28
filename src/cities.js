@@ -2,10 +2,8 @@ import { drawDistrictMap } from './district-map.js';
 
 // Each city owns its world entry point, local settings and legal arrival points.
 export const cities=[{
-  id:'accra',name:'Accra',country:'Ghana',district:'Osu',coordinates:[-.187,5.56],
-  timeZone:'Africa/Accra',locale:'en-GH',currency:'GHS',symbol:'GH₵',
-  cover:new URL('./assets/cities/osu.jpg',import.meta.url).href,coverAlt:'Osu rooftops and the Accra coastline from the air',
-  credit:'Photo by finnish eye / Fogster · CC BY-SA 2.0',creditUrl:'https://commons.wikimedia.org/wiki/File:OsuGhana.jpg',
+  id:'tradecity',aliases:['accra'],name:'TradeCity',country:'Our own city',district:'Mango Junction',coordinates:[-.187,5.56],
+  timeZone:'Africa/Accra',locale:'en-GH',currency:'GHS',symbol:'₵',
   load:()=>import('./visit.js'),
   drawMap:drawDistrictMap,
   arrivals:[
@@ -16,7 +14,8 @@ export const cities=[{
   ],
 }];
 const query=new URLSearchParams(location.search);
-export const selectedCity=cities.find(city=>city.id===query.get('city'))??cities[0];
+export const findCity=id=>cities.find(city=>city.id===id||city.aliases?.includes(id));
+export const selectedCity=findCity(query.get('city'))??cities[0];
 export const arrival=selectedCity.arrivals.find(a=>a.id===query.get('arrival'))??selectedCity.arrivals[1]??selectedCity.arrivals[0];
 export function atlasUrl(){
   const u=new URL(location.href);u.searchParams.delete('city');u.searchParams.delete('arrival');u.searchParams.set('atlas','1');return u.href;

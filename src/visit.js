@@ -16,14 +16,15 @@ import { createVisitPhysics, fixedStep } from './visit-physics.js';
 import { createVisitSound } from './visit-sound.js';
 import { createMallLift } from './mall-lift.js';
 import { floorNumber, mallLevels } from './mall-layout.js';
+import './theme.css';
 
 const app = document.querySelector('#app');
-document.title = `TradeCity | ${selectedCity.district}, ${selectedCity.name}`;
+document.title = `${selectedCity.district} · TradeCity`;
 app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} business district">
   <canvas id="visit-canvas" tabindex="-1" aria-label="Walkable business district"></canvas>
   <header class="visit-hud">
     <div class="visit-location">
-      <span id="visit-area" class="visit-area game-display">Osu</span>
+      <span id="visit-area" class="visit-area game-display">Mango Junction</span>
       <span class="visit-district">${selectedCity.district} · ${selectedCity.name}</span>
     </div>
     <div class="hud-actions"><button class="visit-sound" id="people-button" type="button" disabled>People</button><button class="visit-sound" id="atlas-button" type="button" disabled><i class="street-map-icon" aria-hidden="true"></i>Map <kbd>M</kbd></button>
@@ -52,7 +53,7 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
   <dialog class="district-dialog" id="district-atlas" aria-label="Neighborhood map"></dialog>
   <dialog class="district-dialog" id="street-room" aria-label="Shared street"></dialog>
   <dialog class="district-dialog" id="shop-counter" aria-label="Shopping counter"></dialog>
-  <dialog class="district-dialog" id="mall-lift-dialog" aria-label="Osu Arcade lift"></dialog>
+  <dialog class="district-dialog" id="mall-lift-dialog" aria-label="Junction Arcade lift"></dialog>
   <dialog id="visit-ticket" class="visit-ticket" aria-labelledby="ticket-title"></dialog>
 </main>`;
 
@@ -101,8 +102,8 @@ let speechUntil = 0;
 function vendor(){
   const fruit=world?.fruitPosition();
   if(fruit && Math.hypot(player.x-fruit.x,player.z-fruit.z)<1.45)return {id:'fruit',name:'Akosua · Fruit seller',label:'Greet the fruit seller',line:'Fresh oranges. Do you want one peeled?'};
-  if(Math.hypot(player.x+7.4,player.z-5.43)<1.38)return {id:'momo',name:'Abena · MTN MoMo',label:'Greet the MoMo agent',line:'Akwaaba. Cash in or cash out?'};
-  if(Math.hypot(player.x-7.75,player.z-6.6)<1.3)return {id:'fanmilk',name:'Yaw · FanMilk',label:'Talk to the FanMilk hawker',line:'Cold FanIce here! Vanilla or chocolate?'};
+  if(Math.hypot(player.x+7.4,player.z-5.43)<1.38)return {id:'momo',name:"Abena · Cash Point",label:'Greet the mobile money agent',line:'Akwaaba. Cash in or cash out?'};
+  if(Math.hypot(player.x-7.75,player.z-6.6)<1.3)return {id:'fanmilk',name:'Yaw · Frozy',label:'Talk to the ice-cream seller',line:'Cold Frozy here! Vanilla or chocolate?'};
 }
 function speak() {
   const seller=vendor();
@@ -200,10 +201,10 @@ function updateHint() {
     lastHint = next;
   }
   orderButton.hidden = !atCounter;
-  const location = inLift?'Osu Arcade':shop?shop.name:floor?floor.name:inside?'Aunty Ama’s Waakye':
+  const location = inLift?'Junction Arcade':shop?shop.name:floor?floor.name:inside?'Aunty Ama’s Waakye':
     inExchange(player.x,player.z)?exchange.name:inGarden(player.x,player.z)?garden.name:inGardenDistrict(player.x,player.z)?'Garden District':inCourtyard(player.x,player.z)?courtyardName:player.x>17&&player.z>20?'Market Lane':districtRoad;
   if (locationLabel.textContent !== location) locationLabel.textContent = location;
-  const caption=(floor?`Osu Arcade · ${floor.mark}`:`${selectedCity.district} · ${selectedCity.name}`)+(clockText?' · '+clockText:'');
+  const caption=(floor?`Junction Arcade · ${floor.mark}`:`${selectedCity.district} · ${selectedCity.name}`)+(clockText?' · '+clockText:'');
   if(districtLabel.textContent!==caption)districtLabel.textContent=caption;
   audio.setRoom(inside || inArcade);
 }
