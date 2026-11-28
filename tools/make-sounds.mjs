@@ -1,0 +1,110 @@
+// TradeCity's sounds, made once with ElevenLabs sound effects (model SFX v3) and kept in the repo.
+//   node tools/make-sounds.mjs --dry     what would be made and roughly what it costs
+//   node tools/make-sounds.mjs           make missing clips, write src/sound-manifest.json and tools/out/sound-review.html
+// Needs ELEVENLABS_API_KEY in the environment or in .env.local (git-ignored).
+// Each clip is named by a hash of its prompt and settings, so editing a prompt makes a new clip
+// and re-running only pays for what is missing.
+import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync, unlinkSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const root = new URL('../', import.meta.url);
+const audioDir = new URL('src/assets/sound/', root);
+const outDir = new URL('tools/out/', root);
+for (const f of ['.env.local', '.env']) {
+  if (!existsSync(new URL(f, root))) continue;
+  for (const line of readFileSync(new URL(f, root), 'utf8').split('\n')) {
+    const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*)$/.exec(line);
+    if (m && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^['"]|['"]$/g, '');
+  }
+}
+const KEY = process.env.ELEVENLABS_API_KEY;
+const dry = process.argv.includes('--dry');
+const MODEL = 'eleven_text_to_sound_v3';
+const NO_MUSIC = ' No music, no speech in a recognisable language.';
+
+// name: [prompt, seconds, { loop, variants, influence }]
+// Ambience beds loop seamlessly and crossfade by area; one-shots play on game events.
+const SOUNDS = {
+  // Ambience beds
+  'amb-street-day': ['Busy daytime street in a West African town: steady traffic and minibus engines idling, occasional distant car horns, people chatting as they pass, footsteps on dusty pavement, a hawker calling far away.' + NO_MUSIC, 22, { loop: true }],
+  'amb-street-night': ['Warm tropical town street at night: crickets and frogs, a car passing slowly in the distance, faint chatter and pots from a roadside kitchen, a dog barking far away.' + NO_MUSIC, 22, { loop: true }],
+  'amb-arcade': ['Inside a small, busy shopping arcade: soft crowd murmur, footsteps echoing on tile floors, a shop door chime now and then, air conditioning hum, a trolley wheel rolling.' + NO_MUSIC, 22, { loop: true }],
+  'amb-kitchen': ['Inside a small roadside restaurant at lunchtime: a big pot of rice simmering, a ladle scraping a metal pot, oil sizzling, plates clinking, quiet customers chatting, a ceiling fan turning.' + NO_MUSIC, 22, { loop: true }],
+  'amb-market': ['Open-air market lane in the morning: traders talking and bargaining softly, plastic bags rustling, a wooden crate set down, a motorbike passing in the distance, birds overhead.' + NO_MUSIC, 22, { loop: true }],
+  'amb-garden': ['A city park with tall palm trees in the afternoon: tropical birds singing, wind moving through palm leaves, distant traffic, children playing far away.' + NO_MUSIC, 22, { loop: true }],
+
+  // Footsteps, a few takes each so walking never sounds like one sample on repeat
+  'step-pavement': ['A single footstep in canvas sneakers on dusty concrete pavement, close and dry, no reverb.', .5, { variants: 4 }],
+  'step-tile': ['A single footstep in canvas sneakers on a polished tile floor indoors, close, slight room echo.', .5, { variants: 4 }],
+
+  // Game events
+  'pay': ['Paper cedi notes and a few coins handed over a shop counter, then a small cash register ding.', 1.5],
+  'stamp': ['A rubber stamp thumped firmly onto a paper passport, one single stamp.', .8],
+  'errand': ['A short bright cheerful marimba flourish of three rising notes, a reward jingle for a game.', 1.6],
+  'tick': ['A soft wooden click, like ticking a box with a pencil.', .5],
+  'serve': ['A ceramic plate of rice set down on a wooden counter, a spoon clinking.', .9],
+  'shop-door': ['A glass shop door opening with a small brass bell chiming above it.', 1.2],
+  'frozy-bell': ['A small brass hand bell rung twice on an ice cream cart outdoors.', 1.2],
+  'lift-ding': ['A single soft elevator arrival chime.', 1],
+  'lift-doors': ['Small elevator doors sliding open smoothly, a light mechanical rumble.', 1.6],
+  'map': ['A folded paper map being opened and smoothed flat.', 1],
+};
+
+const hash = (...parts) => createHash('sha256').update(parts.join('\n')).digest('hex').slice(0, 12);
+const plan = Object.entries(SOUNDS).flatMap(([name, [prompt, seconds, opts = {}]]) =>
+  Array.from({ length: opts.variants ?? 1 }, (_, take) => ({
+    name, take, prompt, seconds, loop: Boolean(opts.loop), influence: opts.influence ?? .55,
+    id: hash('tradecity', MODEL, prompt.trim(), `seconds=${seconds}`, `loop=${Boolean(opts.loop)}`, `take=${take}`),
+  })));
+const file = x => new URL(`${x.id}.mp3`, audioDir);
+const todo = plan.filter(x => !existsSync(file(x)));
+const seconds = todo.reduce((n, x) => n + x.seconds, 0);
+console.log(`${plan.length} clips, ${todo.length} to make (${seconds.toFixed(1)} s of audio, roughly ${Math.round(seconds * 40)} credits at most)`);
+if (dry) { for (const x of todo) console.log(`  ${x.name}${x.take ? ' #' + (x.take + 1) : ''}  ${x.seconds}s${x.loop ? ' loop' : ''}`); process.exit(0); }
+if (todo.length && !KEY) { console.error('Needs ELEVENLABS_API_KEY (environment or .env.local).'); process.exit(1); }
+mkdirSync(audioDir, { recursive: true });
+
+async function generate(x, loop) {
+  const body = { text: x.prompt, model_id: MODEL, prompt_influence: x.influence, duration_seconds: x.seconds };
+  if (loop) body.loop = true;
+  return fetch('https://api.elevenlabs.io/v1/sound-generation?output_format=mp3_44100_128', {
+    method: 'POST', headers: { 'xi-api-key': KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+}
+for (const x of todo) {
+  let r = await generate(x, x.loop);
+  // If this model refuses the loop flag, fall back to a plain clip; the engine crossfades its ends.
+  if (!r.ok && x.loop && r.status === 422) r = await generate(x, false);
+  if (!r.ok) { console.error(x.name, r.status, (await r.text()).slice(0, 200)); process.exit(1); }
+  writeFileSync(file(x), Buffer.from(await r.arrayBuffer()));
+  console.log('made', x.name, x.take ? '#' + (x.take + 1) : '');
+}
+
+// Loudness: measure each clip and store a gain that brings it near a common level.
+const ff = args => spawnSync('ffmpeg', ['-v', 'info', '-nostats', ...args], { encoding: 'utf8' });
+const meanDb = path => { const m = /mean_volume: (-?[0-9.]+) dB/.exec(ff(['-i', path, '-af', 'volumedetect', '-f', 'null', '-']).stderr || ''); return m ? +m[1] : -23; };
+const gainOf = (path, target) => +Math.min(1.6, Math.max(.2, Math.pow(10, (target - meanDb(path)) / 20))).toFixed(2);
+
+const manifest = { version: 1, model: MODEL, clips: {} };
+for (const x of plan) {
+  const entry = manifest.clips[x.name] ??= { loop: x.loop, files: [], gain: 1 };
+  entry.files.push(`${x.id}.mp3`);
+  entry.gain = gainOf(fileURLToPath(file(x)), x.loop ? -24 : -20);
+}
+writeFileSync(new URL('src/sound-manifest.json', root), JSON.stringify(manifest, null, 2) + '\n');
+console.log('wrote src/sound-manifest.json');
+
+// Remove clips no longer in the plan (old prompts).
+const keep = new Set(plan.map(x => `${x.id}.mp3`));
+for (const f of readdirSync(audioDir)) if (f.endsWith('.mp3') && !keep.has(f)) { unlinkSync(new URL(f, audioDir)); console.log('removed stale', f); }
+
+// A page to listen to every clip.
+mkdirSync(outDir, { recursive: true });
+const rows = plan.map(x => `<button data-src="../../src/assets/sound/${x.id}.mp3" data-loop="${x.loop}">${x.name}${x.take ? ' #' + (x.take + 1) : ''}</button>`).join('');
+writeFileSync(new URL('sound-review.html', outDir), `<!doctype html><meta charset="utf-8"><title>TradeCity sounds</title>
+<style>body{margin:0;padding:24px;background:#1E1A40;color:#fff;font:600 15px system-ui}h1{margin:0 0 16px;color:#FFD43B}button{margin:5px;padding:10px 14px;border:3px solid #14112B;background:#fff;box-shadow:4px 4px 0 #14112B;font:800 14px system-ui;cursor:pointer}button.on{background:#FF3D8B}</style>
+<h1>TradeCity sounds</h1><p>Click to play; loops play until clicked again.</p>${rows}
+<script>let a,cur;document.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(a){a.pause();cur.classList.remove('on');if(cur===b){a=cur=null;return}}a=new Audio(b.dataset.src);cur=b;a.loop=b.dataset.loop==='true';a.onended=()=>b.classList.remove('on');a.play();b.classList.add('on')}</script>`);
+console.log('wrote tools/out/sound-review.html');
