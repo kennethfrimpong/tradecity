@@ -4,7 +4,7 @@
 // Needs ELEVENLABS_API_KEY in the environment or in .env.local (git-ignored).
 // Each clip is named by a hash of its prompt and settings, so editing a prompt makes a new clip
 // and re-running only pays for what is missing.
-import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync, unlinkSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync, unlinkSync, renameSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -82,23 +82,28 @@ for (const x of todo) {
   console.log('made', x.name, x.take ? '#' + (x.take + 1) : '');
 }
 
-// Loudness: measure each clip and store a gain that brings it near a common level.
-const ff = args => spawnSync('ffmpeg', ['-v', 'info', '-nostats', ...args], { encoding: 'utf8' });
-const meanDb = path => { const m = /mean_volume: (-?[0-9.]+) dB/.exec(ff(['-i', path, '-af', 'volumedetect', '-f', 'null', '-']).stderr || ''); return m ? +m[1] : -23; };
-const gainOf = (path, target) => +Math.min(1.6, Math.max(.2, Math.pow(10, (target - meanDb(path)) / 20))).toFixed(2);
+// Loudness: ElevenLabs clips arrive at very different levels, so each new clip is normalised in
+// place once: ambience loops to a common loudness, short one-shots to a common peak. The engine
+// then sets the balance between categories. `--normalize-all` redoes every clip.
+const ff = args => spawnSync('ffmpeg', ['-v', 'info', '-nostats', '-y', ...args], { encoding: 'utf8' });
+const maxDb = path => { const m = /max_volume: (-?[0-9.]+) dB/.exec(ff(['-i', path, '-af', 'volumedetect', '-f', 'null', '-']).stderr || ''); return m ? +m[1] : 0; };
+const normalizeAll = process.argv.includes('--normalize-all');
+for (const x of plan.filter(x => normalizeAll || todo.includes(x))) {
+  const path = fileURLToPath(file(x)), tmp = path.replace(/\.mp3$/, '.tmp.mp3');
+  const filter = x.loop ? 'loudnorm=I=-28:TP=-3:LRA=11' : `volume=${(-3 - maxDb(path)).toFixed(2)}dB`;
+  const r = ff(['-i', path, '-af', filter, '-ar', '44100', '-c:a', 'libmp3lame', '-b:a', '128k', tmp]);
+  if (r.status !== 0) { console.error('normalise failed', x.name, (r.stderr || '').slice(-300)); process.exit(1); }
+  renameSync(tmp, path);
+}
 
 const manifest = { version: 1, model: MODEL, clips: {} };
-for (const x of plan) {
-  const entry = manifest.clips[x.name] ??= { loop: x.loop, files: [], gain: 1 };
-  entry.files.push(`${x.id}.mp3`);
-  entry.gain = gainOf(fileURLToPath(file(x)), x.loop ? -24 : -20);
-}
+for (const x of plan) (manifest.clips[x.name] ??= { loop: x.loop, files: [] }).files.push(`${x.id}.mp3`);
 writeFileSync(new URL('src/sound-manifest.json', root), JSON.stringify(manifest, null, 2) + '\n');
 console.log('wrote src/sound-manifest.json');
 
 // Remove clips no longer in the plan (old prompts).
 const keep = new Set(plan.map(x => `${x.id}.mp3`));
-for (const f of readdirSync(audioDir)) if (f.endsWith('.mp3') && !keep.has(f)) { unlinkSync(new URL(f, audioDir)); console.log('removed stale', f); }
+for (const f of readdirSync(audioDir)) if (f.endsWith('.mp3') && !keep.has(f) && !f.endsWith('.tmp.mp3')) { unlinkSync(new URL(f, audioDir)); console.log('removed stale', f); }
 
 // A page to listen to every clip.
 mkdirSync(outDir, { recursive: true });

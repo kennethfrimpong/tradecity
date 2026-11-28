@@ -7,6 +7,11 @@ const urls = import.meta.glob('./assets/sound/*.mp3', { query: '?url', import: '
 const urlOf = file => urls['./assets/sound/' + file];
 const clip = name => { const c = manifest.clips?.[name]; return c && c.files.every(urlOf) ? c : null; };
 const PREF = 'tradecity.sound';
+// Clips are normalised when made (beds by loudness, one-shots by peak); these set the balance.
+const LEVELS = {
+  bed: .8, 'step-pavement': .42, 'step-tile': .36, pay: .7, stamp: .9, errand: .55, tick: .9, serve: .8,
+  'shop-door': .5, 'frozy-bell': .5, 'lift-ding': .32, 'lift-doors': .55, map: .7,
+};
 
 // Which beds play, and how loud, in each area. Street splits into day and night by the clock.
 const BEDS = {
@@ -49,7 +54,7 @@ export function createVisitSound() {
     const now = context.currentTime;
     output.gain.setTargetAtTime(enabled ? .9 : 0, now, .05);
     const levels = targetLevels();
-    for (const [name, gain] of bedGains) gain.gain.setTargetAtTime((levels[name] ?? 0) * .5 * (clip(name)?.gain ?? 1), now, .8);
+    for (const [name, gain] of bedGains) gain.gain.setTargetAtTime((levels[name] ?? 0) * LEVELS.bed, now, .8);
     if (fallback) {
       fallback.outdoor.setTargetAtTime(indoor ? .028 : .10, now, .28);
       fallback.indoor.setTargetAtTime(indoor ? .115 : .005, now, .23);
@@ -128,7 +133,7 @@ export function createVisitSound() {
       const source = context.createBufferSource(), level = context.createGain();
       source.buffer = list[Math.floor(Math.random() * list.length)];
       source.playbackRate.value = rate;
-      level.gain.value = gain * (clip(name)?.gain ?? 1);
+      level.gain.value = gain * (LEVELS[name] ?? .7);
       source.connect(level).connect(sfx);
       source.start();
     });
@@ -160,7 +165,7 @@ export function createVisitSound() {
       zone = nextZone; night = n; mix();
     },
     step() {
-      if (!play(indoor ? 'step-tile' : 'step-pavement', { gain: .55 + Math.random() * .3, rate: .92 + Math.random() * .16 })) synthStep();
+      if (!play(indoor ? 'step-tile' : 'step-pavement', { gain: .8 + Math.random() * .25, rate: .92 + Math.random() * .16 })) synthStep();
     },
     cue: (name, options) => play(name, options),
     serve() { play('serve'); },

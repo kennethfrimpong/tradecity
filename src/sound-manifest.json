@@ -1,5 +1,120 @@
 {
   "version": 1,
   "model": "eleven_text_to_sound_v3",
-  "clips": {}
+  "clips": {
+    "amb-street-day": {
+      "loop": true,
+      "files": [
+        "d00be20810cc.mp3"
+      ]
+    },
+    "amb-street-night": {
+      "loop": true,
+      "files": [
+        "ac6ec4f467ca.mp3"
+      ]
+    },
+    "amb-arcade": {
+      "loop": true,
+      "files": [
+        "01cab9d74e4a.mp3"
+      ]
+    },
+    "amb-kitchen": {
+      "loop": true,
+      "files": [
+        "9c080d801652.mp3"
+      ]
+    },
+    "amb-market": {
+      "loop": true,
+      "files": [
+        "f2e379fe0364.mp3"
+      ]
+    },
+    "amb-garden": {
+      "loop": true,
+      "files": [
+        "a9cefc9bebac.mp3"
+      ]
+    },
+    "step-pavement": {
+      "loop": false,
+      "files": [
+        "953ac864497d.mp3",
+        "9376760cb62a.mp3",
+        "88b31cfb1c43.mp3",
+        "9f0ea5f3c5c0.mp3"
+      ]
+    },
+    "step-tile": {
+      "loop": false,
+      "files": [
+        "5dd28d66fa17.mp3",
+        "f8406951464e.mp3",
+        "5679b3b3ccc4.mp3",
+        "e7453132b233.mp3"
+      ]
+    },
+    "pay": {
+      "loop": false,
+      "files": [
+        "86e6f9da5c76.mp3"
+      ]
+    },
+    "stamp": {
+      "loop": false,
+      "files": [
+        "5e70fff190d2.mp3"
+      ]
+    },
+    "errand": {
+      "loop": false,
+      "files": [
+        "51c508dcaa33.mp3"
+      ]
+    },
+    "tick": {
+      "loop": false,
+      "files": [
+        "7ab9bf0995d5.mp3"
+      ]
+    },
+    "serve": {
+      "loop": false,
+      "files": [
+        "478fb01514cd.mp3"
+      ]
+    },
+    "shop-door": {
+      "loop": false,
+      "files": [
+        "d5e21699412d.mp3"
+      ]
+    },
+    "frozy-bell": {
+      "loop": false,
+      "files": [
+        "4006d316ed9e.mp3"
+      ]
+    },
+    "lift-ding": {
+      "loop": false,
+      "files": [
+        "a16203460cce.mp3"
+      ]
+    },
+    "lift-doors": {
+      "loop": false,
+      "files": [
+        "e96663902a1d.mp3"
+      ]
+    },
+    "map": {
+      "loop": false,
+      "files": [
+        "2a8dee358dce.mp3"
+      ]
+    }
+  }
 }

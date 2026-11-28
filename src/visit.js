@@ -111,10 +111,10 @@ function resumeWalk() { resetInputs(); canvas.focus({preventScroll:true}); }
 const retail = createShopCounter(shopDialog,resumeWalk);
 function browse() {
   const shop=currentShop(player.x,player.z,player.y);
-  if(shop && !modalOpen()) { resetInputs(); atlas.manual(); if(shop.mall||shop.centre)audio.cue('shop-door',{gain:.7}); retail.open(shop); }
+  if(shop && !modalOpen()) { resetInputs(); atlas.manual(); if(shop.mall||shop.centre)audio.cue('shop-door'); retail.open(shop); }
 }
 shopButton.onclick=browse;
-mapButton.onclick=()=>{if(!liftControl?.busy()){audio.cue('map',{gain:.6});atlas?.open();}};
+mapButton.onclick=()=>{if(!liftControl?.busy()){audio.cue('map');atlas?.open();}};
 liftButton.onclick=()=>{atlas?.manual();liftControl?.open();};
 const orderButton = document.querySelector('#visit-order');
 const hint = document.querySelector('#visit-hint');
@@ -137,7 +137,7 @@ function speak() {
   if(seller){
     world.greetVendor(seller.id,player);
     const reply=progress.greet(seller.id);
-    if(seller.id==='fanmilk')audio.cue('frozy-bell',{gain:.8});
+    if(seller.id==='fanmilk')audio.cue('frozy-bell');
     speech.innerHTML='<strong>'+seller.name+'</strong><span>'+(reply??seller.line)+'</span>';
     speechUntil=performance.now()+4800;updateHint();return;
   }
@@ -351,7 +351,7 @@ window.addEventListener('keydown', event => {
   if (mapDialog.open && event.key.toLowerCase()==='m' && event.target.tagName!=='INPUT') {mapDialog.close();return;}
   if (!world || modalOpen() || liftControl?.busy() || event.altKey || event.metaKey || event.ctrlKey) return;
   const key = event.key.toLowerCase();
-  if(key==='m' && !event.repeat){event.preventDefault();if(!mapDialog.open)audio.cue('map',{gain:.6});atlas?.open();return;}
+  if(key==='m' && !event.repeat){event.preventDefault();if(!mapDialog.open)audio.cue('map');atlas?.open();return;}
   if (moveKeys.has(key)) {
     atlas?.manual();
     event.preventDefault();
@@ -498,7 +498,7 @@ async function run() {
   controls.hidden = false;
   loader.done();
   const cueFor={stamp:'stamp',paid:'pay',cash:'pay',step:'tick',errand:'errand'};
-  progress.subscribe(news=>{for(const n of news)if(cueFor[n.kind])audio.cue(cueFor[n.kind],{gain:n.kind==='step'?.6:.85});});
+  progress.subscribe(news=>{for(const n of news)if(cueFor[n.kind])audio.cue(cueFor[n.kind]);});
   mountProgressHud({ hud: document.querySelector('.visit-hud'), stage: document.querySelector('.visit'), routeTo: id => atlas.routeTo(id) });
   playing = true;
   lastHint = null; locationLabel.textContent = '';
@@ -557,7 +557,7 @@ async function run() {
     world.trackLight(player.x,player.z,player.y);
     // Lift: a chime and the doors whenever the car opens at a floor.
     const liftPhase=liftControl.info().phase;
-    if(liftPhase!==lastLiftPhase){if(liftPhase==='open'||liftPhase==='arrive'){audio.cue('lift-ding',{gain:.7});audio.cue('lift-doors',{gain:.6});}lastLiftPhase=liftPhase;}
+    if(liftPhase!==lastLiftPhase){if(liftPhase==='open'||liftPhase==='arrive'){audio.cue('lift-ding');audio.cue('lift-doors');}lastLiftPhase=liftPhase;}
     renderer.render(scene, camera);
   });
 
