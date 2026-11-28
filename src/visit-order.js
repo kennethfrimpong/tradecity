@@ -162,7 +162,7 @@ export function createVisitOrder(dialog, onClose, feedback) {
     reset,
     confirm: () => {
       if (view !== 'review') return;
-      if (!progress.purchase('ama', subtotal(reviewedMeal) + kitchen.fee)) return;
+      if (!progress.purchase('ama', subtotal(reviewedMeal) + kitchen.fee, [{ name: kitchen.dish, qty: 1 }, ...[...reviewedMeal.sides].map(id => ({ name: sides[id].name, qty: 1 }))])) return;
       order++;
       delivery = -1;
       view = 'tracking';

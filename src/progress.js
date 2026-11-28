@@ -4,57 +4,85 @@ import { money } from './menu.js';
 // chain of small errands that send you around Mango Junction. Everything is play money
 // and lives in this browser only.
 
-const KEY = 'tradecity.progress.v1';
-const START_WALLET = 150;
+const KEY = 'tradecity.progress.v2';
+const START_WALLET = 100;
+const ADVANCE = 60;          // Abena's mobile-money advance when you run low
+const LOW_WALLET = 40;
 
-// Each errand is a short checklist. A step is ticked by a game event:
-//   {type:'place', name, mall}    the visitor walked into a named spot
-//   {type:'greet', id}            the visitor greeted a vendor
-//   {type:'purchase', place, where, total}
-// `route` is a map destination the errand card can guide to.
+// Errands are paid runs for people around the Junction. You front the money, they pay
+// you back on delivery plus a tip, so the wallet grows steadily and nobody gets stuck.
+// A step is ticked by a game event:
+//   {type:'place', name, mall}               the visitor walked into a named spot
+//   {type:'greet', id}                       the visitor greeted a vendor
+//   {type:'purchase', place, total, items}   items: [{name, qty}]
+// Steps run in order unless the errand says `anyOrder`. `route` is a map destination.
+const at = name => e => e.type === 'place' && e.name === name;
+const greet = id => e => e.type === 'greet' && e.id === id;
+const buy = (place, ...wanted) => e => e.type === 'purchase' && e.place === place &&
+  wanted.every(w => { const [name, qty = 1] = Array.isArray(w) ? w : [w]; return e.items?.some(i => i.name === name && i.qty >= qty); });
+
 export const errands = [
-  { id: 'lunch-run', title: 'Lunch run', reward: 40,
-    blurb: 'Kofi is starving. Get to Aunty Ama’s and order before the waakye runs out.',
+  { id: 'welcome', title: 'Meet the Junction', client: 'The street', tip: 20, anyOrder: true,
+    blurb: 'New in Mango Junction? Say hello to the regulars on Junction Road.',
     steps: [
-      { label: 'Walk to Aunty Ama’s', route: 'ama', done: e => e.type === 'place' && e.name === 'Aunty Ama’s Waakye' },
-      { label: 'Order at the counter', route: 'ama', done: e => e.type === 'purchase' && e.place === 'ama' },
+      { label: 'Greet Abena at the Cash Point', route: 'momo', done: greet('momo') },
+      { label: 'Greet Yaw at the Frozy cart', route: 'fanmilk', done: greet('fanmilk') },
+      { label: 'Greet Akosua the fruit seller', route: 'mall', done: greet('fruit') },
     ] },
-  { id: 'cool-down', title: 'Cool down', reward: 15,
-    blurb: 'It’s hot on Junction Road. Find Yaw’s Frozy cart and say hello.',
+  { id: 'lunch-run', title: 'Lunch run', client: 'Kofi', tip: 15,
+    blurb: 'Kofi is stuck at the barber’s in Palm Court. Bring him a waakye from Aunty Ama’s.',
     steps: [
-      { label: 'Greet Yaw at the Frozy cart', route: 'fanmilk', done: e => e.type === 'greet' && e.id === 'fanmilk' },
+      { label: 'Order a waakye at Aunty Ama’s', route: 'ama', done: buy('ama', 'Waakye') },
+      { label: 'Take it to Kofi in Palm Court', route: 'cedi-barber', done: at('Palm Court') },
     ] },
-  { id: 'phone-trouble', title: 'Phone trouble', reward: 50,
-    blurb: 'Your charger just died. Ring Ring Mobile in the arcade sells cables.',
+  { id: 'phone-trouble', title: 'Phone trouble', client: 'Efua', tip: 20,
+    blurb: 'Efua’s phone won’t charge. Get a new cable, then have the port cleaned.',
     steps: [
-      { label: 'Head into Junction Arcade', route: 'tech', done: e => e.type === 'place' && e.mall },
-      { label: 'Buy at Ring Ring Mobile', route: 'tech', done: e => e.type === 'purchase' && e.place === 'tech' },
+      { label: 'Buy a charging cable at Ring Ring Mobile', route: 'tech', done: buy('tech', 'Charging cable') },
+      { label: 'Charging port clean at Kofi’s Phone Repair', route: 'kofi-repairs', done: buy('kofi-repairs', 'Charging port clean') },
     ] },
-  { id: 'cash-point', title: 'Top up', reward: 20,
-    blurb: 'Abena runs the Cash Point by the waakye joint. Stop by and say hello.',
+  { id: 'market-day', title: 'Market day', client: 'Naa', tip: 15,
+    blurb: 'Naa is cooking garden-egg stew. Get the vegetables from Afia on Market Lane.',
     steps: [
-      { label: 'Greet Abena at the Cash Point', route: 'momo', done: e => e.type === 'greet' && e.id === 'momo' },
+      { label: 'Buy garden eggs and tomatoes from Afia', route: 'produce-mat', done: buy('produce-mat', 'Garden eggs', 'Tomatoes') },
+      { label: 'Drop them at Naa’s Kitchen', route: 'naa-kitchen', done: at('Naa’s Kitchen') },
     ] },
-  { id: 'market-day', title: 'Market day', reward: 30,
-    blurb: 'Afia has fresh garden eggs on Market Lane. Pick some up for dinner.',
+  { id: 'coffee-run', title: 'Coffee run', client: 'The arcade guards', tip: 15,
+    blurb: 'The arcade guards are flagging. Two iced coffees, carried down to the High Street.',
     steps: [
-      { label: 'Walk to Market Lane', route: 'produce-mat', done: e => e.type === 'place' && e.name === 'Market Lane' },
-      { label: 'Buy from Afia’s produce', route: 'produce-mat', done: e => e.type === 'purchase' && e.place === 'produce-mat' },
+      { label: 'Buy 2 iced coffees at Junction Coffee', route: 'osu-coffee', done: buy('osu-coffee', ['Iced coffee', 2]) },
+      { label: 'Carry them down to the High Street', route: 'provisions', done: at('High Street') },
     ] },
-  { id: 'garden-stroll', title: 'Garden stroll', reward: 25,
-    blurb: 'Take a break. Walk down to Palm Gardens past the Garden Exchange.',
+  { id: 'hem-job', title: 'Hem job', client: 'Kwame', tip: 12,
+    blurb: 'Kwame’s trousers drag on the ground. Get them hemmed and buy him a cold sobolo.',
     steps: [
-      { label: 'Reach the Garden Exchange', route: 'garden-exchange', done: e => e.type === 'place' && e.name === 'Garden Exchange' },
-      { label: 'Find Palm Gardens', route: 'palm-gardens', done: e => e.type === 'place' && e.name === 'Palm Gardens' },
+      { label: 'Hem a trouser at Abla’s Alterations', route: 'abla-tailor', done: buy('abla-tailor', 'Hem a trouser') },
+      { label: 'Buy a sobolo at Kojo’s Grill', route: 'kojo-grill', done: buy('kojo-grill', 'Sobolo') },
+    ] },
+  { id: 'birthday', title: 'Birthday surprise', client: 'Maame', tip: 30,
+    blurb: 'It’s Maame’s birthday. Pick up two presents at the Garden Exchange and meet her in the park.',
+    steps: [
+      { label: 'Buy a snake plant at Greenroom Plants', route: 'greenroom', done: buy('greenroom', 'Snake plant') },
+      { label: 'Buy a glazed mug at Clay & Cane', route: 'clay-cane', done: buy('clay-cane', 'Glazed mug') },
+      { label: 'Meet Maame at Palm Gardens', route: 'palm-gardens', done: at('Palm Gardens') },
+    ] },
+  { id: 'office-lunch', title: 'Office lunch', client: 'Abena', tip: 25,
+    blurb: 'Abena and the Cash Point crew want lunch from the Food Terrace.',
+    steps: [
+      { label: 'Hot wings and a chicken pizza at Slice & Wing', route: 'pizzaman', done: buy('pizzaman', 'Hot wings', 'Chicken pizza') },
+      { label: 'Hand it to Abena at the Cash Point', route: 'momo', done: greet('momo') },
     ] },
 ];
 
+function blank() {
+  return { wallet: START_WALLET, stamps: {}, done: [], errand: 0, ticks: [], spent: 0 };
+}
 function load() {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY));
-    if (saved && typeof saved.wallet === 'number') return { stamps: {}, done: [], errand: 0, step: 0, ...saved };
+    if (saved && typeof saved.wallet === 'number') return { ...blank(), ...saved };
   } catch {}
-  return { wallet: START_WALLET, stamps: {}, done: [], errand: 0, step: 0 };
+  return blank();
 }
 
 const state = load();
@@ -63,24 +91,31 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } c
 const emit = news => { save(); for (const fn of listeners) fn(news); };
 
 const current = () => errands[state.errand % errands.length];
+const ticked = i => Boolean(state.ticks[i]);
+const nextStep = errand => errand.steps.findIndex((_, i) => !ticked(i));
 
 function advance(event) {
   const errand = current();
-  const step = errand.steps[state.step];
-  if (!step?.done(event)) return null;
-  state.step++;
-  if (state.step < errand.steps.length) return { kind: 'step', errand, label: step.label };
-  state.wallet += errand.reward;
+  const open = errand.anyOrder ? errand.steps.map((_, i) => i).filter(i => !ticked(i)) : [nextStep(errand)];
+  const index = open.find(i => i >= 0 && errand.steps[i].done(event));
+  if (index === undefined) return null;
+  state.ticks[index] = true;
+  if (event.type === 'purchase') state.spent += event.total;
+  if (nextStep(errand) >= 0) return { kind: 'step', errand, label: errand.steps[index].label };
+  const payback = state.spent, pay = payback + errand.tip;
+  state.wallet += pay;
   state.done.push(errand.id);
   state.errand = (state.errand + 1) % errands.length;
-  state.step = 0;
-  return { kind: 'errand', errand };
+  state.ticks = [];
+  state.spent = 0;
+  return { kind: 'errand', errand, payback, pay };
 }
 
 export const progress = {
   get wallet() { return state.wallet; },
   get stampCount() { return Object.keys(state.stamps).length; },
-  errand: () => ({ ...current(), step: state.step }),
+  get completed() { return state.done.length; },
+  errand: () => { const e = current(); return { ...e, ticks: e.steps.map((_, i) => ticked(i)), now: nextStep(e), spent: state.spent }; },
   canAfford: total => total <= state.wallet,
   subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
 
@@ -96,23 +131,25 @@ export const progress = {
   greet(id) {
     const news = [];
     let line = null;
-    // Abena cashes out a little play money whenever the wallet runs low.
-    if (id === 'momo' && state.wallet < 60) {
-      state.wallet += 100;
-      line = `Akwaaba! Here’s ${money(100)} from your mobile money.`;
-      news.push({ kind: 'cash', amount: 100 });
-    }
     const step = advance({ type: 'greet', id });
+    if (step?.kind === 'errand' && step.errand.id === 'office-lunch') line = `Ei, lunch! Here’s ${money(step.pay)}, keep the change.`;
+    // Abena advances a little play money from your mobile money when you run low.
+    else if (id === 'momo' && state.wallet < LOW_WALLET) {
+      state.wallet += ADVANCE;
+      line = `Running low? Here’s ${money(ADVANCE)} from your mobile money.`;
+      news.push({ kind: 'cash', amount: ADVANCE });
+    }
     if (step) news.push(step);
     if (news.length) emit(news);
     return line;
   },
 
-  purchase(place, total, where = '') {
+  // items: [{name, qty}] of what was bought
+  purchase(place, total, items = []) {
     if (!this.canAfford(total)) return false;
     state.wallet -= total;
     const news = [{ kind: 'paid', amount: total }];
-    const step = advance({ type: 'purchase', place, where, total });
+    const step = advance({ type: 'purchase', place, total, items });
     if (step) news.push(step);
     emit(news);
     return true;
@@ -149,16 +186,17 @@ export function mountProgressHud({ hud, stage, routeTo }) {
 
   function renderCard() {
     const errand = progress.errand();
-    const steps = errand.steps.map((s, i) => `<li class="${i < errand.step ? 'is-done' : i === errand.step ? 'is-now' : ''}">
-      <span class="errand-check">${i < errand.step ? icon.tick : ''}</span><span>${s.label}</span></li>`).join('');
+    const steps = errand.steps.map((st, i) => `<li class="${errand.ticks[i] ? 'is-done' : i === errand.now || (errand.anyOrder && !errand.ticks[i]) ? 'is-now' : ''}">
+      <span class="errand-check">${errand.ticks[i] ? icon.tick : ''}</span><span>${st.label}</span></li>`).join('');
     card.classList.toggle('is-open', open);
     card.innerHTML = `<button class="errand-tag" type="button" aria-expanded="${open}">Today’s errand</button>
       <div class="errand-body">
+        <span class="errand-client">For ${errand.client}</span>
         <strong class="errand-title">${errand.title}</strong>
         <p>${errand.blurb}</p>
         <ul>${steps}</ul>
         <div class="errand-foot">
-          <span class="errand-reward">+${money(errand.reward)}</span>
+          <span class="errand-reward">${errand.spent ? 'Owed ' + money(errand.spent) + ' + ' : ''}${money(errand.tip)} tip</span>
           <span class="errand-stamps">${progress.stampCount} stamp${progress.stampCount === 1 ? '' : 's'}</span>
           <button type="button" class="errand-go">Show the way</button>
         </div>
@@ -183,7 +221,7 @@ export function mountProgressHud({ hud, stage, routeTo }) {
     if (e.target.closest('.errand-tag')) { open = !open; renderCard(); return; }
     if (e.target.closest('.errand-go')) {
       const errand = progress.errand();
-      const step = errand.steps[errand.step];
+      const step = errand.steps[errand.now];
       if (step?.route) routeTo(step.route);
       e.target.closest('button').blur();
     }
@@ -199,7 +237,7 @@ export function mountProgressHud({ hud, stage, routeTo }) {
       if (n.kind === 'step') announce('step', `${icon.tick}<span>${n.label}</span>`);
       if (n.kind === 'errand') {
         wallet.classList.remove('is-bump'); void wallet.offsetWidth; wallet.classList.add('is-bump');
-        announce('errand', `${icon.star}<span>Errand done · ${n.errand.title}</span><b>+${money(n.errand.reward)}</b>`);
+        announce('errand', `${icon.star}<span>${n.errand.client} paid you${n.payback ? ' back' : ''}</span><b>+${money(n.pay)}</b>`);
       }
     }
   });

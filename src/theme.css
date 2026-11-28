@@ -855,6 +855,7 @@ body:has(.city-atlas) { background: var(--tc-wall); }
   border: var(--tc-line); box-shadow: var(--tc-shadow);
   transform: rotate(-.6deg);
 }
+.errand-client { display: inline-block; margin-bottom: 5px; padding: 3px 7px; background: var(--tc-cyan); border: 2px solid var(--tc-night); font: 800 10px/1 var(--tc-body); letter-spacing: .1em; text-transform: uppercase; }
 .errand-title { display: block; font: 900 19px/1.05 var(--tc-display); text-transform: uppercase; color: var(--tc-magenta); -webkit-text-stroke: .8px var(--tc-night); paint-order: stroke fill; }
 .errand-body p { margin: 6px 0 10px; font: 600 13px/1.4 var(--tc-body); color: var(--tc-muted); }
 .errand-body ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }

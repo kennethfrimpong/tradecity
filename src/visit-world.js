@@ -640,7 +640,7 @@ function interior(b, m, scene) {
   const board = paintedSign([
     { text: 'TODAY AT THE COUNTER', y: 67, size: 48, color: '#e3c895', weight: 760 },
     { text: 'WAAKYE', y: 169, size: 110, color: '#fff0d3', family:'Georgia, serif', weight: 900 },
-    { text: 'Regular  GH₵32   /   Large  GH₵42', y: 268, size: 49, color: '#eed8b1', weight: 720 },
+    { text: 'Regular  ₵32   /   Large  ₵42', y: 268, size: 49, color: '#eed8b1', weight: 720 },
   ], '#253f36', 940, 330);
   box(.26, 2.64, -7.64, 4.96, .98, .08, m.oak);
   mesh(new THREE.PlaneGeometry(4.82, .88), board, .26, 2.64, -7.595, flat);

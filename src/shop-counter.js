@@ -34,7 +34,8 @@ export function createShopCounter(dialog,onClose) {
     else if(b.hasAttribute('data-edit')){view='browse';render(true);}
     else if(b.hasAttribute('data-buy')&&view==='review'){
       const cart=baskets.get(shop.id),total=shop.products.reduce((sum,p,i)=>sum+p[2]*cart[i],0);
-      if(!progress.purchase(shop.id,total))return render();
+      const items=shop.products.map(([name],i)=>({name,qty:cart[i]})).filter(item=>item.qty);
+      if(!progress.purchase(shop.id,total,items))return render();
       view='receipt';receiptNumber++;render(true);
     }
   });
