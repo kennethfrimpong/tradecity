@@ -128,15 +128,16 @@ export const progress = {
     if (news.length) emit(news);
   },
 
+  // Returns the id of a spoken reply (src/voice-lines.js), if the vendor says something special.
   greet(id) {
     const news = [];
     let line = null;
     const step = advance({ type: 'greet', id });
-    if (step?.kind === 'errand' && step.errand.id === 'office-lunch') line = `Ei, lunch! Here’s ${money(step.pay)}, keep the change.`;
+    if (step?.kind === 'errand' && step.errand.id === 'office-lunch') line = 'abena-lunch';
     // Abena advances a little play money from your mobile money when you run low.
     else if (id === 'momo' && state.wallet < LOW_WALLET) {
       state.wallet += ADVANCE;
-      line = `Running low? Here’s ${money(ADVANCE)} from your mobile money.`;
+      line = 'abena-advance';
       news.push({ kind: 'cash', amount: ADVANCE });
     }
     if (step) news.push(step);

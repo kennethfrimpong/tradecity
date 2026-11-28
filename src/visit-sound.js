@@ -1,4 +1,5 @@
 import manifest from './sound-manifest.json';
+import { LINES } from './voice-lines.js';
 
 // TradeCity's mix: looping ambience beds that crossfade with where you are and the time of
 // day, footsteps that change with the floor, and one-shots for game events. The clips are
@@ -11,13 +12,13 @@ const PREF = 'tradecity.sound';
 // Positional sounds are the level heard right next to the source; distance takes them down.
 const LEVELS = {
   bed: .8, 'step-pavement': .42, 'step-tile': .36, pay: .6, cash: .7, stamp: .9, errand: .55, tick: .9, serve: .8, scoop: .7,
-  'shop-door': .5, 'frozy-bell': .5, 'lift-ding': .32, 'lift-doors': .55, 'lift-hum': .9, map: .7,
+  'shop-door': .5, voice: .75, 'frozy-bell': .5, 'lift-ding': .32, 'lift-doors': .55, 'lift-hum': .9, map: .7,
   'car-engine': 1.6, 'trotro-engine': 1.8, 'car-horn': .75, 'van-door': .7, 'car-door': .6,
   goat: .55, sheep: .5, rooster: .3, 'far-horn': .2, 'far-moto': .3, 'far-dog': .22,
 };
 // How busy the distant town sounds from each area.
 const TOWN = { street: 1, market: .8, garden: .5, arcade: .5, kitchen: .6 };
-const FROZY_CART = [7.75, 6.65];
+const FROZY_CART = [7.75, 6.65], HAWKER = [20.35, 33.88];
 const spread = (min, max) => min + Math.random() * (max - min);
 
 // Which beds play, and how loud, in each area. Street splits into day and night by the clock.
@@ -142,7 +143,8 @@ export function createVisitSound() {
     return enabled;
   }
 
-  function play(name, { gain = 1, rate = 1, pan = 0, bus = sfx } = {}) {
+  let talking = null;
+  function play(name, { gain = 1, rate = 1, pan = 0, bus = sfx, solo = false } = {}) {
     if (!enabled || context?.state !== 'running') return false;
     const loaded = buffers.get(name);
     if (!loaded) { if (clip(name)) load(name); return false; }
@@ -151,11 +153,13 @@ export function createVisitSound() {
       const source = context.createBufferSource(), level = context.createGain(), panner = context.createStereoPanner();
       source.buffer = list[Math.floor(Math.random() * list.length)];
       source.playbackRate.value = rate;
-      level.gain.value = gain * (LEVELS[name] ?? .7);
+      level.gain.value = gain * (LEVELS[name] ?? (LINES[name] ? LEVELS.voice : .7));
       panner.pan.value = pan;
       source.connect(level).connect(panner).connect(bus);
       source.start();
       recent.push(name); if (recent.length > 24) recent.shift();
+      // A new line of dialogue cuts off the one before it.
+      if (solo) { try { talking?.stop(); } catch {} talking = source; }
     });
     return true;
   }
@@ -224,8 +228,17 @@ export function createVisitSound() {
     for (const a of s.animals ?? [])
       every(a.kind + a.id, dt, night > .5 ? 25 : 9, night > .5 ? 60 : 22, () => playAt(a.kind, a.x, a.z, { reach: 24, rate: spread(.94, 1.06) }));
     const hour = s.hour ?? 12;
-    if (hour > 9 && hour < 18.5)
-      every('frozy', dt, 22, 45, () => playAt('frozy-bell', FROZY_CART[0], FROZY_CART[1], { reach: 28 }));
+    const pick = (...names) => names[Math.floor(Math.random() * names.length)];
+    if (hour > 9 && hour < 18.5) {
+      every('frozy', dt, 22, 45, () => {
+        playAt('frozy-bell', FROZY_CART[0], FROZY_CART[1], { reach: 28 });
+        if (Math.random() < .5) setTimeout(() => playAt('yaw-call', FROZY_CART[0], FROZY_CART[1], { reach: 30 }), 1300);
+      });
+      every('hawker', dt, 12, 26, () => playAt(pick('hawker-call-1', 'hawker-call-2'), HAWKER[0], HAWKER[1], { reach: 26 }));
+    }
+    // The trotro's mate calls the route while the door is open at the stop.
+    for (const t of s.traffic ?? []) if (t.trotro && t.door > .5)
+      every('mate', dt, 3.5, 7, () => playAt(pick('mate-call-1', 'mate-call-2'), t.x, t.z, { reach: 32 }));
 
     // The rest of town, out of sight: far horns and motorbikes by day, dogs at night, roosters at dawn.
     const town = TOWN[zone] ?? 1, far = name => play(name, { gain: town, pan: spread(-.8, .8), bus: world, rate: spread(.95, 1.05) });
@@ -266,6 +279,8 @@ export function createVisitSound() {
       if (!play(indoor ? 'step-tile' : 'step-pavement', { gain: .8 + Math.random() * .25, rate: .92 + Math.random() * .16 })) synthStep();
     },
     cue: (name, options) => play(name, options),
+    // A line of dialogue (src/voice-lines.js), close by and centred.
+    say: name => play(name, { solo: true }),
     update,
     // For checking the mix from the dev console.
     info: () => ({ ready: ready.size, recent: [...recent], loops: [...loops].map(([key, l]) => [key, +l.gain.gain.value.toFixed(3), +l.panner.pan.value.toFixed(2), +l.source.playbackRate.value.toFixed(2)]) }),

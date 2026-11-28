@@ -1,0 +1,62 @@
+// Every spoken line in TradeCity, and who says it. The game shows `text` (the line without its
+// [directions]); tools/make-sounds.mjs speaks `say` with ElevenLabs v4 in the speaker's voice.
+// Voices are ElevenLabs community voices, usable without adding them to the account; swap an id
+// here and re-run the tool to recast someone.
+export const VOICES = {
+  abena: 'sR34GJdHBDjDlecWZUFt',   // Nhyira: young Ghanaian woman, soft
+  akosua: 'QQswKXAu7aQVNxKFmOP8',  // Nana: warm middle-aged West African woman
+  ama: 'y47FZICqt6oFf4Z89DXT',     // Pastie: warm middle-aged West African woman
+  naa: 'D9xwB6HNBJ9h4YvQFWuE',     // Tobi: calm middle-aged West African woman
+  adwoa: 'v411uyEKbaj63pTJHHbK',   // Rho: young West African woman
+  esi: 'Y4Xi1YBz9HedbrvzwylK',     // Okoyé: young West African woman
+  maame: 'Kd8dIzBuJvT1diS5oAPR',   // Christiania: gentle young woman
+  hawker: '2vbhUP8zyKg4dEZaTWGn',  // Stella: warm young woman
+  shopF: 'eOHsvebhdtt0XFeHVMQY',   // Olabisi: friendly young woman
+  yaw: 'rfBxmoWuHgAsuCL8TK4F',     // Kwabena: young Ghanaian man, casual
+  kwame: 'wmiJT1Zvn57mFFHkEXsq',   // Aswad: young Ghanaian man
+  kofi: 'WieROso4QtSyVNa9XQtA',    // Kofi: middle-aged Ghanaian man
+  guard: 'dInDfi2rwzYkrgMV18kn',   // Richard: deep, calm Ghanaian man
+  mate: 'NWCYzEZIRjKG9C8z4tSK',    // Leonard: natural Ghanaian man
+  shopM: 'm2aLp3TuimlUi7bUPZ1Z',   // Dela: friendly Ghanaian man
+};
+
+// id: [speaker, say]
+const SCRIPT = {
+  // Vendors on Junction Road
+  'abena-hello': ['abena', '[warmly] Akwaaba. Cash in or cash out?'],
+  'abena-advance': ['abena', '[kindly] Running low? Here’s sixty cedis from your mobile money.'],
+  'abena-lunch': ['abena', '[delighted] Ei, lunch! Thank you, keep the change.'],
+  'yaw-hello': ['yaw', '[cheerfully] Cold Frozy here! Vanilla or chocolate?'],
+  'yaw-call': ['yaw', '[calling out loudly, outdoors] Frozy! Ice cold Frozy!'],
+  'akosua-hello': ['akosua', '[friendly] Fresh oranges. Do you want one peeled?'],
+  'ama-hello': ['ama', '[warmly] You’re welcome, my dear. What will you eat today?'],
+
+  // Customers in Aunty Ama’s queue
+  'adwoa-order': ['adwoa', 'One scoop, egg and plantain. Just a little shito, please.'],
+  'kwame-order': ['kwame', 'Two scoops for me, with spaghetti, wele and hot shito.'],
+  'esi-order': ['esi', 'One scoop with gari and egg, please. I’ll skip the shito today.'],
+
+  // Errand clients, when you deliver
+  'kofi-thanks': ['kofi', '[relieved] Ah, my waakye! Thank you, you’ve saved me.'],
+  'naa-thanks': ['naa', '[pleased] Garden eggs and tomatoes! My stew will be sweet today. Thank you.'],
+  'guard-thanks': ['guard', '[laughing] Ei, iced coffee! God bless you, my friend.'],
+  'maame-thanks': ['maame', '[surprised and happy] For me? Ah, thank you! You’ve made my birthday.'],
+
+  // Street calls, heard from where the caller stands
+  'mate-call-1': ['mate', '[shouting, outdoors] Junction! Junction! Station, station!'],
+  'mate-call-2': ['mate', '[shouting, outdoors] One more, one more! Junction, let’s go!'],
+  'hawker-call-1': ['hawker', '[calling out, outdoors] Fresh tomatoes, fresh pepper! Come and buy!'],
+  'hawker-call-2': ['hawker', '[calling out, outdoors] Garden eggs, garden eggs! Cheap, cheap!'],
+
+  // Shop staff when you step up to a counter
+  'shopF-1': ['shopF', '[friendly] You’re welcome! Take your time.'],
+  'shopF-2': ['shopF', '[friendly] Hello! What are you looking for today?'],
+  'shopF-food': ['shopF', '[friendly] You’re welcome! What will you have?'],
+  'shopM-1': ['shopM', '[friendly] Akwaaba, feel free to look around.'],
+  'shopM-2': ['shopM', '[friendly] Hello! What can I get for you?'],
+  'shopM-food': ['shopM', '[friendly] You’re welcome! What will you have?'],
+};
+
+export const LINES = Object.fromEntries(Object.entries(SCRIPT).map(([id, [speaker, say]]) =>
+  [id, { speaker, voice: VOICES[speaker], say, text: say.replace(/\[[^\]]*\]\s*/g, '').trim() }]));
+export const line = id => LINES[id]?.text ?? '';

@@ -14,6 +14,7 @@ import { buildVisitWorld, counter, doorway } from './visit-world.js';
 import { createVisitOrder } from './visit-order.js';
 import { createVisitPhysics, fixedStep } from './visit-physics.js';
 import { createVisitSound } from './visit-sound.js';
+import { line } from './voice-lines.js';
 import { createMallLift } from './mall-lift.js';
 import { floorNumber, mallLevels } from './mall-layout.js';
 import './theme.css';
@@ -111,7 +112,7 @@ function resumeWalk() { resetInputs(); canvas.focus({preventScroll:true}); }
 const retail = createShopCounter(shopDialog,resumeWalk);
 function browse() {
   const shop=currentShop(player.x,player.z,player.y);
-  if(shop && !modalOpen()) { resetInputs(); atlas.manual(); if(shop.mall||shop.centre)audio.cue('shop-door'); retail.open(shop); }
+  if(shop && !modalOpen()) { resetInputs(); atlas.manual(); if(shop.mall||shop.centre)audio.cue('shop-door'); retail.open(shop); greetShopper(shop); }
 }
 shopButton.onclick=browse;
 mapButton.onclick=()=>{if(!liftControl?.busy()){audio.cue('map');atlas?.open();}};
@@ -120,17 +121,21 @@ const orderButton = document.querySelector('#visit-order');
 const hint = document.querySelector('#visit-hint');
 const talkButton = document.querySelector('#visit-talk');
 const speech = document.querySelector('#visit-speech');
-const requests = {
-  Adwoa:'One scoop, egg and plantain. Just a little shito, please.',
-  Kwame:'Two scoops for me, with spaghetti, wele and hot shito.',
-  Esi:'One scoop with gari and egg, please. I’ll skip the shito today.',
-};
+// Aunty Ama's queue: what each customer asks for (spoken lines in voice-lines.js).
+const requests = { Adwoa:'adwoa-order', Kwame:'kwame-order', Esi:'esi-order' };
+// Who thanks you, and in which words, when an errand is delivered.
+const thanks = { 'lunch-run':'kofi-thanks', 'market-day':'naa-thanks', 'coffee-run':'guard-thanks', birthday:'maame-thanks' };
+function talk(name, id, ms=4800) {
+  speech.innerHTML='<strong>'+name+'</strong><span>'+line(id)+'</span>';
+  speechUntil=performance.now()+ms;
+  audio.say(id);
+}
 let speechUntil = 0;
 function vendor(){
   const fruit=world?.fruitPosition();
-  if(fruit && Math.hypot(player.x-fruit.x,player.z-fruit.z)<1.45)return {id:'fruit',name:'Akosua · Fruit seller',label:'Greet the fruit seller',line:'Fresh oranges. Do you want one peeled?'};
-  if(Math.hypot(player.x+7.4,player.z-5.43)<1.38)return {id:'momo',name:"Abena · Cash Point",label:'Greet the mobile money agent',line:'Akwaaba. Cash in or cash out?'};
-  if(Math.hypot(player.x-7.75,player.z-6.6)<1.3)return {id:'fanmilk',name:'Yaw · Frozy',label:'Talk to the ice-cream seller',line:'Cold Frozy here! Vanilla or chocolate?'};
+  if(fruit && Math.hypot(player.x-fruit.x,player.z-fruit.z)<1.45)return {id:'fruit',name:'Akosua · Fruit seller',label:'Greet the fruit seller',line:'akosua-hello'};
+  if(Math.hypot(player.x+7.4,player.z-5.43)<1.38)return {id:'momo',name:"Abena · Cash Point",label:'Greet the mobile money agent',line:'abena-hello'};
+  if(Math.hypot(player.x-7.75,player.z-6.6)<1.3)return {id:'fanmilk',name:'Yaw · Frozy',label:'Talk to the ice-cream seller',line:'yaw-hello'};
 }
 function speak() {
   const seller=vendor();
@@ -138,14 +143,12 @@ function speak() {
     world.greetVendor(seller.id,player);
     const reply=progress.greet(seller.id);
     if(seller.id==='fanmilk')audio.cue('frozy-bell');
-    speech.innerHTML='<strong>'+seller.name+'</strong><span>'+(reply??seller.line)+'</span>';
-    speechUntil=performance.now()+4800;updateHint();return;
+    talk(seller.name,reply??seller.line);updateHint();return;
   }
   const local = world?.nearby(player.x,player.z);
   if (!local || !ticket.takeTicket(local.name)) return;
   world.greet(local,player.x,player.z);
-  speech.innerHTML = `<strong>${local.name}</strong><span>${requests[local.name]}</span>`;
-  speechUntil = performance.now()+5500;
+  talk(local.name,requests[local.name],5500);
   updateHint();
 }
 const locationLabel = document.querySelector('#visit-area');
@@ -196,8 +199,14 @@ const ticket = createVisitOrder(dialog, () => {
   canvas.focus({ preventScroll: true });
 }, audio.serve);
 
+// Shop staff say hello as the counter opens; each shop keeps the same person.
+function greetShopper(shop){
+  const staff=[...shop.id].reduce((n,c)=>n+c.charCodeAt(0),0)%2?'shopM':'shopF';
+  setTimeout(()=>audio.say(staff+(shop.food?'-food':Math.random()<.5?'-1':'-2')),450);
+}
 function orderHere() {
   if (!world || !counterRange() || dialog.open) return;
+  audio.say('ama-hello');
   world.greetVendor('kitchen', player);
   player.vx = 0;
   player.vz = 0;
@@ -500,7 +509,10 @@ async function run() {
   controls.hidden = false;
   loader.done();
   const cueFor={stamp:'stamp',paid:'pay',cash:'cash',step:'tick',errand:'errand'};
-  progress.subscribe(news=>{for(const n of news)if(cueFor[n.kind])audio.cue(cueFor[n.kind]);});
+  progress.subscribe(news=>{for(const n of news){
+    if(cueFor[n.kind])audio.cue(cueFor[n.kind]);
+    if(n.kind==='errand'&&thanks[n.errand.id])setTimeout(()=>talk(n.errand.client,thanks[n.errand.id]),900);
+  }});
   mountProgressHud({ hud: document.querySelector('.visit-hud'), stage: document.querySelector('.visit'), routeTo: id => atlas.routeTo(id) });
   playing = true;
   lastHint = null; locationLabel.textContent = '';

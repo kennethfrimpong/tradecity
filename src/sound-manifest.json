@@ -208,6 +208,150 @@
       "files": [
         "2a8dee358dce.mp3"
       ]
+    },
+    "abena-hello": {
+      "loop": false,
+      "files": [
+        "fdea335587b1.mp3"
+      ]
+    },
+    "abena-advance": {
+      "loop": false,
+      "files": [
+        "a0beb2932cfb.mp3"
+      ]
+    },
+    "abena-lunch": {
+      "loop": false,
+      "files": [
+        "9fd660464312.mp3"
+      ]
+    },
+    "yaw-hello": {
+      "loop": false,
+      "files": [
+        "2698fca9eda0.mp3"
+      ]
+    },
+    "yaw-call": {
+      "loop": false,
+      "files": [
+        "d829a2212e9d.mp3"
+      ]
+    },
+    "akosua-hello": {
+      "loop": false,
+      "files": [
+        "3fcd9f369004.mp3"
+      ]
+    },
+    "ama-hello": {
+      "loop": false,
+      "files": [
+        "c99d18d719cf.mp3"
+      ]
+    },
+    "adwoa-order": {
+      "loop": false,
+      "files": [
+        "e917b1f3a0b7.mp3"
+      ]
+    },
+    "kwame-order": {
+      "loop": false,
+      "files": [
+        "7fdc3bbd827e.mp3"
+      ]
+    },
+    "esi-order": {
+      "loop": false,
+      "files": [
+        "dbd3ea80985f.mp3"
+      ]
+    },
+    "kofi-thanks": {
+      "loop": false,
+      "files": [
+        "9850b768a951.mp3"
+      ]
+    },
+    "naa-thanks": {
+      "loop": false,
+      "files": [
+        "2281e99b9c4a.mp3"
+      ]
+    },
+    "guard-thanks": {
+      "loop": false,
+      "files": [
+        "9e1bb804edb3.mp3"
+      ]
+    },
+    "maame-thanks": {
+      "loop": false,
+      "files": [
+        "b694eb952d3a.mp3"
+      ]
+    },
+    "mate-call-1": {
+      "loop": false,
+      "files": [
+        "117c556412b4.mp3"
+      ]
+    },
+    "mate-call-2": {
+      "loop": false,
+      "files": [
+        "d270926dd981.mp3"
+      ]
+    },
+    "hawker-call-1": {
+      "loop": false,
+      "files": [
+        "e8fe5f09db21.mp3"
+      ]
+    },
+    "hawker-call-2": {
+      "loop": false,
+      "files": [
+        "3c1ba9b6e534.mp3"
+      ]
+    },
+    "shopF-1": {
+      "loop": false,
+      "files": [
+        "149960d09edb.mp3"
+      ]
+    },
+    "shopF-2": {
+      "loop": false,
+      "files": [
+        "d3246d536658.mp3"
+      ]
+    },
+    "shopF-food": {
+      "loop": false,
+      "files": [
+        "6c72509749ff.mp3"
+      ]
+    },
+    "shopM-1": {
+      "loop": false,
+      "files": [
+        "12aa4ff4b7d6.mp3"
+      ]
+    },
+    "shopM-2": {
+      "loop": false,
+      "files": [
+        "7f1066094e97.mp3"
+      ]
+    },
+    "shopM-food": {
+      "loop": false,
+      "files": [
+        "d476ea6fd863.mp3"
+      ]
     }
   }
 }
