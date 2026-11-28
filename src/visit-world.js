@@ -727,6 +727,26 @@ export async function buildVisitWorld(scene, anisotropy) {
 
   const daylightSky = scene.background;
   const nightSky = new THREE.Color(0x26344b);
+  // The HDR sky is a midday photo, so at dawn and dusk a dome just inside the far plane multiplies
+  // it: the horizon warms toward the sun and the sky overhead cools. Anything in front hides it.
+  const skyTint = new THREE.Mesh(new THREE.SphereGeometry(118, 32, 16), new THREE.ShaderMaterial({
+    uniforms: { horizon: { value: new THREE.Color(1, 1, 1) }, zenith: { value: new THREE.Color(1, 1, 1) }, sunDir: { value: new THREE.Vector3(1, 0, 0) } },
+    vertexShader: 'varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform vec3 horizon, zenith, sunDir; varying vec3 vDir;
+      void main(){
+        vec3 d = normalize(vDir);
+        float low = 1.0 - smoothstep(-0.05, 0.55, d.y);
+        float toward = 0.3 + 0.7 * max(0.0, dot(normalize(vec3(d.x, 0.0, d.z) + 1e-5), normalize(vec3(sunDir.x, 0.0, sunDir.z) + 1e-5)));
+        gl_FragColor = vec4(mix(zenith, horizon, low * toward), 1.0);
+      }`,
+    side: THREE.BackSide, depthWrite: false, fog: false, transparent: true,
+    blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.DstColorFactor, blendDst: THREE.ZeroFactor,
+  }));
+  skyTint.renderOrder = 10;
+  skyTint.frustumCulled = false;
+  skyTint.visible = false;
+  scene.add(skyTint);
+  const white = new THREE.Color(1, 1, 1), duskHorizon = new THREE.Color(1, .66, .42), duskZenith = new THREE.Color(.74, .7, .9);
   const streetLamps = [[-7,7.2],[7,7.2],[24,33.5],[25.5,49.3],[25.6,59.5]].map(([x,z]) => {
     const lamp = new THREE.PointLight(0xffcd89,0,20,1.75);
     lamp.position.set(x,3.6,z);
@@ -766,6 +786,7 @@ export async function buildVisitWorld(scene, anisotropy) {
   const noonHaze=new THREE.Color(0xdacbb7), goldenHaze=new THREE.Color(0xe8b48a), nightHaze=new THREE.Color(0x354052);
   function trackLight(x,z,y){
     poolLights(x,y,z);
+    skyTint.position.set(x,y,z);
     sun.target.position.set(x,0,z);
     sun.position.copy(sun.target.position).add(lightDirection);
     const level = floorNumber(y);
@@ -802,6 +823,11 @@ export async function buildVisitWorld(scene, anisotropy) {
     lightDirection.set(15*Math.cos((hour-6)*Math.PI/12),5+19*Math.max(0,elevation),9);
     sun.color.copy(noonSun).lerp(goldenSun, golden);
     scene.fog.color.copy(elevation < -.09 ? nightHaze : noonHaze.clone().lerp(goldenHaze, golden));
+    // Sky colour follows the sun: orange low toward it, lavender overhead, deeper as the light goes.
+    skyTint.visible = golden > .01 && elevation >= -.09;
+    skyTint.material.uniforms.sunDir.value.copy(lightDirection);
+    skyTint.material.uniforms.horizon.value.copy(white).lerp(duskHorizon, golden);
+    skyTint.material.uniforms.zenith.value.copy(white).lerp(duskZenith, golden).multiplyScalar(.55 + .45 * light);
     nightStrength=1-light;
     for (const lamp of streetLamps) lamp.intensity=40*nightStrength;
   }

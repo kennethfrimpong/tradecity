@@ -4,7 +4,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { registration, roadCar, seatDriver } from './traffic-vehicle.js';
 import { marketPeople } from './trade-people.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { approachSpeed, distanceToStopLine, streetCrossing } from './street-crossing.js';
+import { approachSpeed, distanceToStopLine, streetCrossing, zebra } from './street-crossing.js';
 
 const assets={
   sedan:new URL('./assets/streetlife/sedan.glb',import.meta.url).href,
@@ -168,7 +168,9 @@ export async function loadStreetLife(scene){
   }
   function update(dt,p,otherPositions,nearby){
     crossing.update(dt,p,traffic,nearby);
-    const crossingActive=crossing.requested();
+    // Drivers also stop at the line for the player waiting at, or walking over, the zebra.
+    const playerCrossing=Math.abs(p.x-zebra.x)<zebra.halfWidth+.45 && p.z>zebra.firstStripe-1.3 && p.z<zebra.lastStripe+1.3;
+    const crossingActive=crossing.requested()||playerCrossing;
     for(const t of traffic){
       const ahead=visitor=>{const gap=(visitor.x-t.x)*t.dir;return Math.abs(visitor.z-t.z)<t.w*.5+.53 && gap>-.4 && gap<t.length*.5+2+t.speed*.72;};
       t.blocked=ahead(p);

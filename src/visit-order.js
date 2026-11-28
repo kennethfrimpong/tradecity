@@ -3,13 +3,20 @@ import { createKitchenLine } from './kitchen-line.js';
 import { createPlateView } from './plate-view.js';
 import { createPlating } from './plating.js';
 import { progress } from './progress.js';
-import { deliverySteps, freshMeal, heatLevels, kitchens, kitchenTickets, mealForTicket, mealLines, money, sides, subtotal } from './menu.js';
+import { freshMeal, heatLevels, kitchens, kitchenTickets, mealForTicket, mealLines, money, sides, subtotal } from './menu.js';
 
 const kitchen = kitchens.ama;
 const methods = [
   { id: 'menu', title: 'Menu Picks', description: 'Choose a house combo with the sides and shito already set.', icon: 'menu' },
   { id: 'plate', title: 'Build a Plate', description: 'Scoop your own portion and arrange each side by hand.', icon: 'plate' },
   { id: 'line', title: 'Kitchen Line', description: 'Move a tray through the stations and match a meal ticket.', icon: 'line' },
+];
+
+// You're standing at Aunty Ama's counter, so the order is served there: no rider, no delivery fee.
+const counterSteps = [
+  { title: 'Order taken', detail: 'Aunty Ama has your ticket.' },
+  { title: 'Dishing up', detail: 'Rice, stew and your sides are going onto the plate.' },
+  { title: 'Ready at the counter', detail: 'Here’s your waakye. Eat inside or take it away.' },
 ];
 
 export function createVisitOrder(dialog, onClose, feedback) {
@@ -60,31 +67,30 @@ export function createVisitOrder(dialog, onClose, feedback) {
     return `<dl class="ticket-lines">
       ${mealLines(reviewedMeal).map(({ label, amount }) => `<div><dt>${label}</dt><dd>${money(amount)}</dd></div>`).join('')}
       <div><dt>${reviewedMeal.heat === 'none' ? 'No shito' : heatLevels[reviewedMeal.heat] + ' shito'}</dt><dd>Included</dd></div>
-      <div><dt>Delivery fee</dt><dd>${money(kitchen.fee)}</dd></div>
-      <div class="ticket-total"><dt>Total</dt><dd>${money(subtotal(reviewedMeal) + kitchen.fee)}</dd></div>
+      <div class="ticket-total"><dt>Total</dt><dd>${money(subtotal(reviewedMeal))}</dd></div>
     </dl>`;
   }
 
   function reviewMenu() {
     return `${orderLines()}
       <div class="ticket-delivery-quote">
-        <div><strong>Delivery to</strong><span>Demo address · Mango Junction, TradeCity</span></div>
-        <div><strong>Estimated arrival</strong><span>${kitchen.eta}</span></div>
+        <div><strong>Served at</strong><span>The counter · eat in or take away</span></div>
+        <div><strong>Ready in</strong><span>About 5 min</span></div>
       </div>
       <p class="ticket-description">Wallet ${money(progress.wallet)} · play money, nothing is charged.</p>
       <footer class="ticket-actions">
         <button type="button" class="ticket-link" data-ticket="edit">Edit meal</button>
-        ${progress.canAfford(subtotal(reviewedMeal) + kitchen.fee)
-          ? `<button type="button" class="ticket-primary" data-ticket="confirm">Pay ${money(subtotal(reviewedMeal) + kitchen.fee)}</button>`
+        ${progress.canAfford(subtotal(reviewedMeal))
+          ? `<button type="button" class="ticket-primary" data-ticket="confirm">Pay ${money(subtotal(reviewedMeal))}</button>`
           : '<button type="button" class="ticket-primary" disabled>Not enough cedis</button>'}
       </footer>`;
   }
 
   function trackingMenu() {
-    const complete = delivery === deliverySteps.length - 1;
-    return `<p class="ticket-description">${deliverySteps[delivery].detail}</p>
-      <ol class="ticket-progress" aria-label="Demo delivery progress">
-        ${deliverySteps.map(({ title }, i) => `<li ${i === delivery ? 'aria-current="step"' : ''} class="${i <= delivery ? 'reached' : ''}"><span aria-hidden="true">${i <= delivery ? '✓' : ''}</span>${title}</li>`).join('')}
+    const complete = delivery === counterSteps.length - 1;
+    return `<p class="ticket-description">${counterSteps[delivery].detail}</p>
+      <ol class="ticket-progress" aria-label="Order progress">
+        ${counterSteps.map(({ title }, i) => `<li ${i === delivery ? 'aria-current="step"' : ''} class="${i <= delivery ? 'reached' : ''}"><span aria-hidden="true">${i <= delivery ? '✓' : ''}</span>${title}</li>`).join('')}
       </ol>
       ${orderLines()}
       ${complete ? `<footer class="ticket-actions"><button type="button" class="ticket-link" data-ticket="reset">Start another order</button>
@@ -102,7 +108,7 @@ export function createVisitOrder(dialog, onClose, feedback) {
 
   function render(focus = false) {
     const { title, markup, mount } = views[view];
-    const detail = view === 'tracking' ? 'Demo order ' + String(order).padStart(3, '0') : kitchen.name;
+    const detail = view === 'tracking' ? 'Ticket ' + String(order).padStart(3, '0') : kitchen.name;
     dialog.classList.toggle('plating', view === 'plate');
     dialog.classList.toggle('order-lab', view === 'line' || view === 'methods');
     tray?.hide();
@@ -110,7 +116,7 @@ export function createVisitOrder(dialog, onClose, feedback) {
       <span>${detail}</span>
       <button type="button" class="ticket-close" data-ticket="close" aria-label="Close order menu">×</button>
     </div>
-    <h1 id="ticket-title" tabindex="-1" ${view === 'tracking' ? 'aria-live="polite"' : ''}>${title ?? deliverySteps[delivery].title}</h1>
+    <h1 id="ticket-title" tabindex="-1" ${view === 'tracking' ? 'aria-live="polite"' : ''}>${title ?? counterSteps[delivery].title}</h1>
     ${markup()}`;
     if (dialog.open) {
       mount?.();
@@ -124,7 +130,8 @@ export function createVisitOrder(dialog, onClose, feedback) {
   function advanceDelivery() {
     delivery++;
     render();
-    if (delivery < deliverySteps.length - 1) window.setTimeout(advanceDelivery, 1350);
+    if (delivery < counterSteps.length - 1) window.setTimeout(advanceDelivery, 1600);
+    else feedback();
   }
 
   function review(meal) {
@@ -162,7 +169,7 @@ export function createVisitOrder(dialog, onClose, feedback) {
     reset,
     confirm: () => {
       if (view !== 'review') return;
-      if (!progress.purchase('ama', subtotal(reviewedMeal) + kitchen.fee, [{ name: kitchen.dish, qty: 1 }, ...[...reviewedMeal.sides].map(id => ({ name: sides[id].name, qty: 1 }))])) return;
+      if (!progress.purchase('ama', subtotal(reviewedMeal), [{ name: kitchen.dish, qty: 1 }, ...[...reviewedMeal.sides].map(id => ({ name: sides[id].name, qty: 1 }))])) return;
       order++;
       delivery = -1;
       view = 'tracking';
@@ -186,9 +193,9 @@ export function createVisitOrder(dialog, onClose, feedback) {
   dialog.addEventListener('close', () => { tray?.hide(); onClose(); });
 
   return {
-    canTakeTicket: () => view !== 'tracking' || delivery === deliverySteps.length - 1,
+    canTakeTicket: () => view !== 'tracking' || delivery === counterSteps.length - 1,
     takeTicket(name) {
-      if (view === 'tracking' && delivery < deliverySteps.length - 1) return false;
+      if (view === 'tracking' && delivery < counterSteps.length - 1) return false;
       line.reset(name);
       view = 'line';
       return true;

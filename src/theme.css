@@ -289,17 +289,19 @@ kbd {
   padding: 5px 10px;
   background: var(--tc-night);
   color: var(--tc-white);
-  font: 800 11px/1 var(--tc-body);
+  font: 800 11px/1.25 var(--tc-body);
   letter-spacing: .1em;
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  /* Long places ("Junction Arcade · First floor") wrap onto a second line instead of being cut off. */
+  white-space: normal;
+  text-align: center;
+  text-wrap: balance;
 }
 .minimap kbd { position: absolute; top: 4px; right: 4px; margin: 0; }
 @media (pointer: coarse), (max-width: 700px) {
   .minimap { width: clamp(112px, 26vw, 140px); padding: 10px; }
   .minimap canvas { outline-width: 6px; box-shadow: 0 0 0 9px var(--tc-night), 5px 5px 0 9px var(--tc-night); }
-  .minimap-caption { margin-top: 10px; font-size: 10px; }
+  .minimap-caption { margin-top: 10px; font-size: 10px; letter-spacing: .06em; padding-inline: 7px; }
   .visit:has(.minimap:not([hidden])) .visit-stage-note {
     bottom: calc(max(14px, env(safe-area-inset-bottom)) + 170px);
   }
