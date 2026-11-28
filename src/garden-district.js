@@ -125,7 +125,7 @@ export function buildGardenDistrict(b,m,paintedSign) {
   bench(38.72,78.16,0);
   bench(38.72,81.97,Math.PI);
   box(29.61,3.13,80.02,.175,.69,5.55,forest,flat);
-  sign('GARDEN EXCHANGE','SHOPS & WORKSHOPS',29.51,3.15,80.02,5.18,.57,'#2f5144',-Math.PI/2);
+  mesh(new THREE.PlaneGeometry(5.18,.57),paintedSign.wayfinding(['GARDEN EXCHANGE','SHOPS & WORKSHOPS'],Math.round(200*5.18/.57),200),29.51,3.15,80.02,{rotation:[0,-Math.PI/2,0],shadow:false});
 
   function tray(u,z,depth) {
     const v=1.23;

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { arm, fitBasin, pivotSteps, standingPose } from './character-poses.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { dressStreetPerson } from './street-wardrobe.js';
 import { turnToward, walkVelocity } from './pedestrian-motion.js';
 import { npcWalk } from './npc-gait.js';
@@ -17,7 +18,7 @@ const models = {
   customer: new URL('./assets/people/customer.glb', import.meta.url).href,
   neighbor: new URL('./assets/people/neighbor.glb', import.meta.url).href,
 };
-const loader = new GLTFLoader();
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
 const loaded = new Map();
 const shade=document.createElement('canvas');shade.width=shade.height=64;

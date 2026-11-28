@@ -234,6 +234,39 @@ function paintedSign(lines, background, width = 1024, height = 256) {
   return new THREE.MeshStandardMaterial({ map, roughness: .91, emissive: 0x473222, emissiveIntensity: .12 });
 }
 
+// TradeCity wayfinding boards share the UI's paint: night board, sun keyline,
+// Unbounded title and Manrope subtitle, so the street and the screen read as one place.
+paintedSign.wayfinding = function (lines, width = 1024, height = 256) {
+  const items = typeof lines === 'string' ? [lines] : lines;
+  const c = document.createElement('canvas');
+  c.width = width; c.height = height;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#14112B'; ctx.fillRect(0, 0, width, height);
+  const inset = Math.round(height * .07), key = Math.max(4, Math.round(height * .035));
+  ctx.strokeStyle = '#FFD43B'; ctx.lineWidth = key;
+  ctx.strokeRect(inset, inset, width - inset * 2, height - inset * 2);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const maxWidth = width - inset * 4;
+  if (items.length === 1) {
+    ctx.font = '900 ' + Math.round(height * .44) + 'px Unbounded, sans-serif';
+    ctx.fillStyle = '#FFFFFF'; ctx.fillText(items[0].toUpperCase(), width / 2, height * .53, maxWidth);
+  } else {
+    ctx.font = '900 ' + Math.round(height * .36) + 'px Unbounded, sans-serif';
+    ctx.fillStyle = '#FFFFFF'; ctx.fillText(items[0].toUpperCase(), width / 2, height * .38, maxWidth);
+    ctx.font = '800 ' + Math.round(height * .17) + 'px Manrope, sans-serif';
+    ctx.fillStyle = '#FFD43B'; ctx.fillText(items[1].toUpperCase().split('').join(String.fromCharCode(8202)), width / 2, height * .72, maxWidth);
+  }
+  const random = seeded(29);
+  for (let i = 0; i < width * height / 60; i++) {
+    ctx.globalAlpha = random() * .12;
+    ctx.fillStyle = i % 2 ? '#14112B' : '#3A3466';
+    ctx.fillRect(random() * width, random() * height, .6 + random() * 3, .6 + random() * 2);
+  }
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
+  return new THREE.MeshStandardMaterial({ map, roughness: .8, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: .16 });
+};
+
 function seeded(seed) {
   return () => {
     seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
@@ -704,9 +737,35 @@ export async function buildVisitWorld(scene, anisotropy) {
   scene.add(shopFill);
   const gardenLight = new THREE.PointLight(0xffdeaa,0,15,1.75);
   scene.add(gardenLight);
+  // Light pool: phones pay per pixel for every point light in the scene, so the fixed lamps
+  // become anchors and only the few nearest the visitor are actually lit. The pool size never
+  // changes, so three.js never has to recompile shaders as the visitor walks around.
+  const anchors=[];
+  scene.traverse(o=>{if(o.isPointLight&&o!==shopFill&&o!==gardenLight)anchors.push({source:o,point:o.getWorldPosition(new THREE.Vector3())});});
+  for(const anchor of anchors)anchor.source.removeFromParent();
+  const pool=Array.from({length:4},()=>{const light=new THREE.PointLight(0xffffff,0,10,2);scene.add(light);return {light,anchor:null};});
+  const visitor=new THREE.Vector3();
+  function poolLights(x,y,z){
+    visitor.set(x,y+1.4,z);
+    const wanted=anchors.filter(a=>a.source.intensity>0&&a.point.distanceTo(visitor)<a.source.distance+14)
+      .sort((a,b)=>a.point.distanceToSquared(visitor)-b.point.distanceToSquared(visitor)).slice(0,pool.length);
+    for(const slot of pool)if(slot.anchor&&!wanted.includes(slot.anchor))slot.anchor=null;
+    for(const anchor of wanted){
+      if(pool.some(slot=>slot.anchor===anchor))continue;
+      const slot=pool.find(s=>!s.anchor);
+      const {light}=slot;slot.anchor=anchor;
+      light.position.copy(anchor.point);light.color.copy(anchor.source.color);
+      light.distance=anchor.source.distance;light.decay=anchor.source.decay;light.intensity=0;
+    }
+    for(const {light,anchor} of pool)light.intensity=anchor?THREE.MathUtils.lerp(light.intensity,anchor.source.intensity,.1):0;
+  }
   let nightStrength=0;
   const lightDirection=new THREE.Vector3();
+  const noonSun=new THREE.Color(0xfff0d8), goldenSun=new THREE.Color(0xff9a57);
+  const noonSky=new THREE.Color(0xf0f3f7), warmSky=new THREE.Color(0xffd9b8);
+  const noonHaze=new THREE.Color(0xdacbb7), goldenHaze=new THREE.Color(0xe8b48a), nightHaze=new THREE.Color(0x354052);
   function trackLight(x,z,y){
+    poolLights(x,y,z);
     sun.target.position.set(x,0,z);
     sun.position.copy(sun.target.position).add(lightDirection);
     const level = floorNumber(y);
@@ -733,13 +792,16 @@ export async function buildVisitWorld(scene, anisotropy) {
     life.setNight(elevation<.08);
     const light = THREE.MathUtils.smoothstep(elevation,-.09,.27);
     scene.background = elevation < -.09 ? nightSky : daylightSky;
+    // Golden hour: the low sun warms up and the haze picks up its colour; midday stays crisp.
+    const golden = elevation > -.09 ? 1 - THREE.MathUtils.smoothstep(elevation, .04, .42) : 0;
     scene.backgroundIntensity = .11 + .68*light;
-    scene.environmentIntensity = .22 + .26*light;
-    skyFill.intensity = .45 + .42*light;
-    sun.intensity = .10 + 2.27*light;
+    scene.environmentIntensity = .18 + .24*light;
+    skyFill.intensity = .30 + .34*light;
+    skyFill.color.copy(noonSky).lerp(warmSky, golden);
+    sun.intensity = .10 + 2.95*light;
     lightDirection.set(15*Math.cos((hour-6)*Math.PI/12),5+19*Math.max(0,elevation),9);
-    sun.color.set(elevation<.28 ? 0xffc793 : 0xffe3bd);
-    scene.fog.color.set(elevation<-.09 ? 0x354052 : 0xdacbb7);
+    sun.color.copy(noonSun).lerp(goldenSun, golden);
+    scene.fog.color.copy(elevation < -.09 ? nightHaze : noonHaze.clone().lerp(goldenHaze, golden));
     nightStrength=1-light;
     for (const lamp of streetLamps) lamp.intensity=40*nightStrength;
   }

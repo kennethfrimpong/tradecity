@@ -25,13 +25,19 @@ export function buildArcade(b,m,scene,paintedSign) {
   const lightBar=new THREE.MeshStandardMaterial({color:0xffedcc,emissive:0xffc680,emissiveIntensity:.52});
 
   function plaque(lines,x,y,z,w,h,bg,rotation=0,family='"Barlow Condensed", sans-serif'){
+    const c=new THREE.Color(bg),light=.2126*c.r+.7152*c.g+.0722*c.b>.42;
     const items=(typeof lines==='string'?[lines]:lines).map((text,i,all)=>({
       text,y:all.length===1?91:i===0?56:134,size:all.length===1?110:i===0?91:39,
-      color:i?'#ead39b':'#fff3dc',weight:i?650:850,family:i?'"DM Sans", sans-serif':family,
+      color:light?(i?'#3A3466':'#14112B'):(i?'#FFE89A':'#FFFFFF'),weight:i?700:850,family:i?'Manrope, sans-serif':family,
     }));
     const mat=paintedSign(items,bg,Math.round(180*w/h),180);
     mat.emissive.set(0x776450);
     mat.emissiveIntensity=.12;
+    mesh(new THREE.PlaneGeometry(w,h),mat,x,y,z,{rotation:[0,rotation,0],shadow:false});
+  }
+
+  function wayfinding(lines,x,y,z,w,h,rotation=0){
+    const mat=paintedSign.wayfinding(lines,Math.round(200*w/h),200);
     mesh(new THREE.PlaneGeometry(w,h),mat,x,y,z,{rotation:[0,rotation,0],shadow:false});
   }
 
@@ -125,14 +131,14 @@ export function buildArcade(b,m,scene,paintedSign) {
     }
     const stairSign=level.number<2?'STAIRS  /  UP TO '+(level.number+1):'STAIRS  /  DOWN TO 1';
     box(1.08,y+2.55,44.11,.11,.54,2.11,teal);
-    plaque(stairSign,1.14,y+2.55,44.11,2.03,.47,'#28443e',Math.PI/2);
-    plaque(floorBoards[level.number],0,y+3.05,24.56,5.80,.96,level.shade,Math.PI);
-    plaque(floorBoards[level.number],0,y+3.05,24.71,5.80,.96,level.shade,0);
+    wayfinding(stairSign,1.14,y+2.55,44.11,2.03,.47,Math.PI/2);
+    wayfinding(floorBoards[level.number],0,y+3.05,24.56,5.80,.96,Math.PI);
+    wayfinding(floorBoards[level.number],0,y+3.05,24.71,5.80,.96,0);
     box(0,y+3.05,24.64,5.84,.98,.11,teal);
     for(const x of [-2.26,2.26])line([x,y+3.51,24.64],[x,y+4.0,24.64],.011,teal,flat);
     box(2.53,y+2.77,42.35,4.82,.43,.112,teal);
-    plaque('←   STAIRS             LIFT   →',2.53,y+2.77,42.284,4.69,.36,level.shade,Math.PI);
-    plaque([level.mark,level.name],-7.05,y+2.29,48.443,2.34,1.44,level.shade,Math.PI);
+    wayfinding('←   STAIRS             LIFT   →',2.53,y+2.77,42.284,4.69,.36,Math.PI);
+    wayfinding([level.mark,level.name],-7.05,y+2.29,48.443,2.34,1.44,Math.PI);
   }
 
   for(const level of mallLevels)deck(level);
@@ -169,7 +175,7 @@ export function buildArcade(b,m,scene,paintedSign) {
   box(0,3.26,20.27,24.3,.115,.072,bronze);
   for(let i=-20;i<=20;i++)box(i*.57,3.171,21.22,.022,.093,1.82,m.oak,flat);
   box(0,6.74,21.82,10.45,1.28,.19,teal);
-  plaque(['JUNCTION ARCADE','SHOPPING CENTRE'],0,6.74,21.703,10.23,1.16,'#274c42',Math.PI);
+  wayfinding(['JUNCTION ARCADE','SHOPPING CENTRE'],0,6.74,21.703,10.23,1.16,Math.PI);
   box(0,12.47,22,24.39,.39,.31,teal);
   floor(0,24.23,24.2,4.72,12.72,ivory);
   floor(0,47.07,24.2,3.2,12.72,ivory);
@@ -254,7 +260,7 @@ export function buildArcade(b,m,scene,paintedSign) {
   }
   const tintForSeat=finish(0xa06642);
   for(const [x,z] of [[8.25,37.05],[10.18,37.13],[8.25,39.18],[10.18,39.26],[8.28,41.11],[10.21,41.18]])terraceTable(x,z,3);
-  plaque(['FOOD TERRACE','OPEN SEATING'],7.12,10.93,38.38,5.62,.74,'#42647d',-Math.PI/2);
+  wayfinding(['FOOD TERRACE','OPEN SEATING'],7.12,10.93,38.38,5.62,.74,-Math.PI/2);
   box(7.21,10.93,38.38,.117,.78,5.69,teal);
   for(const z of [29.05,32.48,37.55,40.93]){
     const x=z<35?1.04:-1.06;
@@ -262,7 +268,7 @@ export function buildArcade(b,m,scene,paintedSign) {
     b.cylinder(x,10.90,z,.058,.256,.19,bronze,flat,18);
     b.cylinder(x,10.801,z,.245,.245,.020,lightBar,flat,18);
   }
-  plaque(['JUNCTION ARCADE','G HIGH STREET   /   1 STYLE & HOME   /   2 FOOD TERRACE'],11.67,1.90,24.97,3.28,1.28,'#30524a',-Math.PI/2);
+  wayfinding(['JUNCTION ARCADE','G HIGH STREET  ·  1 STYLE & HOME  ·  2 FOOD TERRACE'],11.67,1.90,24.97,3.28,1.28,-Math.PI/2);
   photo(displayPhoto('cloth'),-11.78,2.04,24.82,2.20,2.04,Math.PI/2);
 
   for(const [x,y,z,intensity] of [[0,3.46,25.8,18],[-3.5,3.5,38,14],[3.8,7.48,34.2,13],[4.05,11.55,39.20,21]]){
@@ -282,6 +288,6 @@ export function buildArcade(b,m,scene,paintedSign) {
   box(-10,2.33,20.65,3.18,.13,1.6,m.green);
   box(-10,.235,20.86,2.51,.47,.43,m.oak);
   block(-10,20.86,2.51,.43,0,.47,true);
-  plaque('TROTRO  /  JUNCTION',-10,2.13,20.12,2.75,.33,'#254a40',Math.PI);
+  wayfinding('TROTRO  ·  JUNCTION',-10,2.13,20.12,2.75,.33,Math.PI);
   return buildMallLift(b,m,scene,paintedSign);
 }

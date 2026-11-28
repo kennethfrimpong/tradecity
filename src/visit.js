@@ -8,8 +8,8 @@ import { createAtlas } from './atlas.js';
 import { createMinimap } from './minimap.js';
 import { exchange, garden, inExchange, inGarden, inGardenDistrict } from './garden-layout.js';
 import { createGardenWalk } from './garden-walk.js';
-import { setupStreetRoom } from './street-room.js';
 import { createShopCounter } from './shop-counter.js';
+import { progress, mountProgressHud } from './progress.js';
 import { buildVisitWorld, counter, doorway } from './visit-world.js';
 import { createVisitOrder } from './visit-order.js';
 import { createVisitPhysics, fixedStep } from './visit-physics.js';
@@ -22,6 +22,16 @@ const app = document.querySelector('#app');
 document.title = `${selectedCity.district} · TradeCity`;
 app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} business district">
   <canvas id="visit-canvas" tabindex="-1" aria-label="Walkable business district"></canvas>
+  <section class="visit-loader" role="status" aria-live="polite">
+    <div class="loader-board">
+      <span class="loader-kicker">${selectedCity.district} · TradeCity</span>
+      <strong class="loader-place">${spawn.name}</strong>
+      <span class="loader-note">${spawn.description}</span>
+      <div class="loader-bar" aria-hidden="true"><i></i></div>
+      <span class="loader-step">Painting the street…</span>
+    </div>
+    <p class="loader-tip"></p>
+  </section>
   <header class="visit-hud">
     <div class="visit-location">
       <span id="visit-area" class="visit-area game-display">Mango Junction</span>
@@ -56,6 +66,23 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
   <dialog class="district-dialog" id="mall-lift-dialog" aria-label="Junction Arcade lift"></dialog>
   <dialog id="visit-ticket" class="visit-ticket" aria-labelledby="ticket-title"></dialog>
 </main>`;
+
+// Loading screen: real progress from three.js loaders, plus a few street tips while models arrive.
+const loader=(()=>{
+  const root=document.querySelector('.visit-loader');
+  const bar=root.querySelector('.loader-bar i'),step=root.querySelector('.loader-step'),tip=root.querySelector('.loader-tip');
+  const tips=['Walk up to a vendor and press E to say hello.','Press M for the map. Pick a place and follow the route.','Junction Arcade has three floors. Take the lift or the stairs.','Prices are in cedis (₵). Nothing you buy here is charged.','Drag to look around. Hold Shift to jog.'];
+  let shown=Math.floor(Math.random()*tips.length),floor=0,finished=false;
+  tip.textContent=tips[shown];
+  const rotate=setInterval(()=>{shown=(shown+1)%tips.length;tip.textContent=tips[shown];},4200);
+  const set=f=>{floor=Math.max(floor,f);bar.style.transform=`scaleX(${floor})`;};
+  THREE.DefaultLoadingManager.onProgress=(_,loaded,total)=>{if(!finished)set(.08+.84*loaded/Math.max(total,1));};
+  set(.04);
+  return {
+    step(text,f){step.textContent=text;set(f);},
+    done(){finished=true;set(1);clearInterval(rotate);root.classList.add('is-done');setTimeout(()=>root.remove(),520);},
+  };
+})();
 
 const canvas = document.querySelector('#visit-canvas');
 const joystick = document.querySelector('#visit-stick');
@@ -109,7 +136,8 @@ function speak() {
   const seller=vendor();
   if(seller){
     world.greetVendor(seller.id,player);
-    speech.innerHTML='<strong>'+seller.name+'</strong><span>'+seller.line+'</span>';
+    const reply=progress.greet(seller.id);
+    speech.innerHTML='<strong>'+seller.name+'</strong><span>'+(reply??seller.line)+'</span>';
     speechUntil=performance.now()+4800;updateHint();return;
   }
   const local = world?.nearby(player.x,player.z);
@@ -137,6 +165,7 @@ const gardenWalk=createGardenWalk(gardenButton,player,()=>{
   canvas.focus({preventScroll:true});
 });
 let world;
+let playing = false;
 let drag;
 let lastHint = null;
 
@@ -203,7 +232,10 @@ function updateHint() {
   orderButton.hidden = !atCounter;
   const location = inLift?'Junction Arcade':shop?shop.name:floor?floor.name:inside?'Aunty Ama’s Waakye':
     inExchange(player.x,player.z)?exchange.name:inGarden(player.x,player.z)?garden.name:inGardenDistrict(player.x,player.z)?'Garden District':inCourtyard(player.x,player.z)?courtyardName:player.x>17&&player.z>20?'Market Lane':districtRoad;
-  if (locationLabel.textContent !== location) locationLabel.textContent = location;
+  if (locationLabel.textContent !== location) {
+    locationLabel.textContent = location;
+    if (playing) progress.place(location, { mall: inArcade });
+  }
   const caption=(floor?`Junction Arcade · ${floor.mark}`:`${selectedCity.district} · ${selectedCity.name}`)+(clockText?' · '+clockText:'');
   if(districtLabel.textContent!==caption)districtLabel.textContent=caption;
   audio.setRoom(inside || inArcade);
@@ -421,6 +453,7 @@ async function run() {
   fit();
 
   world = await buildVisitWorld(scene, Math.min(renderer.capabilities.getMaxAnisotropy(), 6));
+  loader.step('Opening the shops…', .96);
   physics = await createVisitPhysics(world.obstacles,world.slabs,world.slopes);
   capsule = physics.character(player.x,player.z);
   world.start(physics);
@@ -428,14 +461,30 @@ async function run() {
   world.player.group.position.set(player.x, player.y, player.z);
   world.player.group.rotation.y = -player.facing;
   updateCamera(1 / 60, true);
+  // Compile every shader and draw one frame behind the loading screen, so the street
+  // appears fully lit instead of as a blank wall while the GPU catches up.
+  loader.step('Lighting the lamps…', .98);
+  world.trackLight(player.x,player.z,player.y);
+  await renderer.compileAsync(scene, camera).catch(() => {});
+  renderer.render(scene, camera);
+  await new Promise(done => { requestAnimationFrame(done); setTimeout(done, 120); });
   liftControl=createMallLift({visual:world.mallLift,player,dialog:liftDialog,resetInputs,onClose:resumeWalk,
     position(x,y,z){player.x=x;player.y=y;player.z=z;capsule.place(x,y,z);}});
   atlas=createAtlas({dialog:mapDialog,player,findRoute:world.findRoute,resetInputs,onClose:resumeWalk,liftControl});
   const minimap=createMinimap({button:document.querySelector('.minimap'),player,atlas,liftControl,walkObjective:gardenWalk.objective});
-  const social=setupStreetRoom({scene,world,dialog:peopleDialog,button:peopleButton,player});
-  peopleButton.disabled=false;
+  // The shared-street client is large and not needed to walk, so it loads after the street is up.
+  let social={tick(){},info(){return null;}};
+  import('./street-room.js').then(({setupStreetRoom})=>{
+    social=setupStreetRoom({scene,world,dialog:peopleDialog,button:peopleButton,player});
+    peopleButton.disabled=false;
+  });
   mapButton.disabled=false;
   controls.hidden = false;
+  loader.done();
+  mountProgressHud({ hud: document.querySelector('.visit-hud'), stage: document.querySelector('.visit'), routeTo: id => atlas.routeTo(id) });
+  playing = true;
+  lastHint = null; locationLabel.textContent = '';
+  updateHint();
   updateHint();
 
   let previous = 0;
@@ -450,7 +499,9 @@ async function run() {
     if (document.hidden) return;
     const minute=Math.floor(Date.now()/60000);
     if(minute!==lastMinute){
-      const value=clock.format(new Date());
+      // ?hour=7.5 pins the in-game clock, handy for checking light at any time of day.
+      const pinned=new URLSearchParams(location.search).get('hour');
+      const value=pinned!==null&&!isNaN(+pinned)?`${String(Math.floor(+pinned)%24).padStart(2,'0')}:${String(Math.round((+pinned%1)*60)).padStart(2,'0')}`:clock.format(new Date());
       const [hr,min]=value.split(':').map(Number);
       world.setHour(hr+min/60);
       clockText=value;
@@ -487,6 +538,8 @@ async function run() {
     renderer.render(scene, camera);
   });
 
+  if (import.meta.env.DEV) globalThis.__TC_DEBUG__ = { renderer, scene, camera, player,
+    teleport(x, z, y = 0) { player.x = x; player.y = y; player.z = z; capsule.place(x, y, z); } };
   if (new URLSearchParams(location.search).has('ohmygamePlaytest')) {
     const posePoint = new THREE.Vector3();
     globalThis.__OHMYGAME_PLAYTEST__ = {

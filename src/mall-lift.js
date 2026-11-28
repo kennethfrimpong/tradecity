@@ -27,7 +27,7 @@ export function buildMallLift(b,m,scene,sign){
     b.floor(lift.x,z-.185,2.30,.53,y+.018,m.silver,.16);
     b.box(lift.x+1.34,y+1.11,z-.04,.16,.36,.071,frame);
     b.box(lift.x+1.34,y+1.208,z-.082,.079,.067,.01,warm,{shadow:false});
-    const label=sign([{text:'LIFT    '+level.mark,y:69,size:65,weight:850,family:'"Barlow Condensed"',color:'#fff1d4'}],'#234640',320,135);
+    const label=sign.wayfinding('LIFT  ·  '+level.mark,500,200);
     b.mesh(new THREE.PlaneGeometry(1.03,.41),label,lift.x,y+2.51,z-.15,{rotation:[0,Math.PI,0],shadow:false});
     for(let i=-5;i<=5;i++)b.box(lift.x+i*.20,y+.026,z-.26,.085,.008,.026,m.iron,{shadow:false});
   }

@@ -1,5 +1,6 @@
 import { displayPhoto } from './district.js';
 import { money } from './menu.js';
+import { progress } from './progress.js';
 export function createShopCounter(dialog,onClose) {
   const baskets=new Map();
   let shop,view,receiptNumber=0;
@@ -17,9 +18,9 @@ export function createShopCounter(dialog,onClose) {
     dialog.innerHTML=`<header class="atlas-head"><div><small>${shop.food?'DEMO MENU':service?'DEMO SERVICE':'DEMO SHOP'} · ${view==='browse'?shop.category:shop.name}</small><h1 tabindex="-1">${title}</h1></div><button class="district-close" data-close aria-label="Close shop">×</button></header>
       ${view==='browse'&&displayPhoto(shop.id)?`<div class="stock-window"><img src="${displayPhoto(shop.id)}" alt=""/></div>`:''}
       ${view==='receipt'?`<p>Demo receipt ${String(receiptNumber).padStart(3,'0')} · ${receipt}</p>`:''}
-      <ul class="stock-list">${rows}</ul><footer class="atlas-foot"><div><small>Demo total</small><strong>${money(total)}</strong></div>
+      <ul class="stock-list">${rows}</ul><footer class="atlas-foot"><div><small>Total · wallet ${money(progress.wallet)}</small><strong>${money(total)}</strong></div>
       ${view==='browse'?`<button data-review class="district-primary" ${total?'':'disabled'}>Review basket</button>`:view==='review'?
-      '<div class="sale-choices"><button data-edit>Edit basket</button><button data-buy class="district-primary">Confirm demo purchase</button></div>':`<button data-close class="district-primary">${shop.mall||shop.centre?'Back to the mall':shop.side?'Back to Palm Court':'Back to the market'}</button>`}</footer>`;
+      `<div class="sale-choices"><button data-edit>Edit basket</button><button data-buy class="district-primary" ${progress.canAfford(total)?'':'disabled'}>${progress.canAfford(total)?'Pay '+money(total):'Not enough cedis'}</button></div>`:`<button data-close class="district-primary">${shop.mall||shop.centre?'Back to the mall':shop.side?'Back to Palm Court':'Back to the market'}</button>`}</footer>`;
     if(focus)dialog.querySelector('h1').focus();
   }
   dialog.addEventListener('click',e=>{
@@ -31,7 +32,11 @@ export function createShopCounter(dialog,onClose) {
       render();const reused=dialog.querySelector('[aria-label="'+b.getAttribute('aria-label')+'"]');if(!reused.disabled)reused.focus();
     }else if(b.hasAttribute('data-review')){view='review';render(true);}
     else if(b.hasAttribute('data-edit')){view='browse';render(true);}
-    else if(b.hasAttribute('data-buy')&&view==='review'){view='receipt';receiptNumber++;render(true);}
+    else if(b.hasAttribute('data-buy')&&view==='review'){
+      const cart=baskets.get(shop.id),total=shop.products.reduce((sum,p,i)=>sum+p[2]*cart[i],0);
+      if(!progress.purchase(shop.id,total))return render();
+      view='receipt';receiptNumber++;render(true);
+    }
   });
   dialog.addEventListener('close',()=>{if(view==='receipt')baskets.delete(shop.id);onClose();});
   return {open(store){shop=store;view='browse';if(!baskets.has(shop.id))baskets.set(shop.id,shop.products.map(()=>0));dialog.showModal();render(true);}};

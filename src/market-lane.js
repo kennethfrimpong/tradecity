@@ -38,8 +38,8 @@ export function buildMarketLane(b,m,sign){
   b.wall(19.15,1.65,40.65,10.3,3.3,.32,m.yellow);
   b.wall(30.95,1.65,40.65,5.9,3.3,.32,m.yellow);
   b.box(26.15,3.23,40.62,3.75,.61,.30,m.darkGreen);
-  label('PALM COURT',26.15,3.23,40.455,3.55,.47,'#2c5147');
-  const returnSign=sign([{text:'MARKET LANE',y:84,size:88,color:'#fff2d4',family:'"Barlow Condensed"',weight:700}],'#2c5147',960,160);
+  b.mesh(new THREE.PlaneGeometry(3.55,.47),sign.wayfinding('PALM COURT',1360,180),26.15,3.23,40.455,{rotation:[0,Math.PI,0],shadow:false});
+  const returnSign=sign.wayfinding('MARKET LANE',1360,180);
   b.mesh(new THREE.PlaneGeometry(3.53,.47),returnSign,26.15,3.23,40.778,{shadow:false});
   b.wall(33.7,1.6,35.4,.32,3.2,10.4,m.cream);
   b.block(19.9,6.92,7.3,23,0,3);

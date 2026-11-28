@@ -15,7 +15,7 @@ export function buildPalmCourt(b,m,sign) {
     b.box((a+end)/2,3.12,back,end-a+.25,.10,.44,m.zinc);
   }
   b.box(gardenGate.x,2.95,back,gardenGate.width,.41,.32,m.darkGreen,flat);
-  const gardenSign=sign([{text:'GARDEN EXCHANGE  ·  PALM GARDENS',y:63,size:76,color:'#fff2cc',family:'"Barlow Condensed"',weight:700}],'#344e40',1440,128);
+  const gardenSign=sign.wayfinding('GARDEN EXCHANGE  ·  PALM GARDENS',2160,160);
   for(const direction of [-1,1])b.mesh(new THREE.PlaneGeometry(gardenGate.width-.15,.31),gardenSign,gardenGate.x,2.96,back+direction*.167,
     {rotation:[0,direction===1?0:Math.PI,0],shadow:false});
   for(const side of [left+.6,right-.6]){

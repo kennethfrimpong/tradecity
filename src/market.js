@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { grove } from './garden-layout.js';
 
 const files = {
@@ -12,7 +13,7 @@ const files = {
 };
 
 export async function furnishMarket(scene) {
-  const loader = new GLTFLoader();
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const models = new Map(await Promise.all(Object.entries(files).map(async ([id,url])=>{
     const { scene: model } = await loader.loadAsync(url);
     model.traverse(obj=>{

@@ -2,6 +2,7 @@ import './order-lab.css';
 import { createKitchenLine } from './kitchen-line.js';
 import { createPlateView } from './plate-view.js';
 import { createPlating } from './plating.js';
+import { progress } from './progress.js';
 import { deliverySteps, freshMeal, heatLevels, kitchens, kitchenTickets, mealForTicket, mealLines, money, sides, subtotal } from './menu.js';
 
 const kitchen = kitchens.ama;
@@ -70,10 +71,12 @@ export function createVisitOrder(dialog, onClose, feedback) {
         <div><strong>Delivery to</strong><span>Demo address · Mango Junction, TradeCity</span></div>
         <div><strong>Estimated arrival</strong><span>${kitchen.eta}</span></div>
       </div>
-      <p class="ticket-description">This order runs a delivery simulation.</p>
+      <p class="ticket-description">Wallet ${money(progress.wallet)} · play money, nothing is charged.</p>
       <footer class="ticket-actions">
         <button type="button" class="ticket-link" data-ticket="edit">Edit meal</button>
-        <button type="button" class="ticket-primary" data-ticket="confirm">Confirm demo order</button>
+        ${progress.canAfford(subtotal(reviewedMeal) + kitchen.fee)
+          ? `<button type="button" class="ticket-primary" data-ticket="confirm">Pay ${money(subtotal(reviewedMeal) + kitchen.fee)}</button>`
+          : '<button type="button" class="ticket-primary" disabled>Not enough cedis</button>'}
       </footer>`;
   }
 
@@ -159,6 +162,7 @@ export function createVisitOrder(dialog, onClose, feedback) {
     reset,
     confirm: () => {
       if (view !== 'review') return;
+      if (!progress.purchase('ama', subtotal(reviewedMeal) + kitchen.fee)) return;
       order++;
       delivery = -1;
       view = 'tracking';

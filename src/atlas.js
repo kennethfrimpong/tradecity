@@ -311,7 +311,18 @@ export function createAtlas({dialog,player,findRoute,resetInputs,onClose,liftCon
   };
   dialog.addEventListener('close',onClose);
 
-  return {open,update,cancel:stop,manual(){following=false;lookPoint=null;},look:()=>lookPoint,
+  // Start guidance to a place without opening the map (used by errands).
+  function routeTo(id){
+    const place=destinations.find(place=>place.id===id);
+    if(!place)return false;
+    selected=place;preview=stageFor(place);
+    if(!preview?.path.length)return false;
+    active=place;arrivalUntil=0;following=false;
+    update(true);
+    return true;
+  }
+
+  return {open,update,routeTo,cancel:stop,manual(){following=false;lookPoint=null;},look:()=>lookPoint,
     radarRoute:()=>({points:path,stop:routeStop,waitingAtLift}),
     target:()=>following&&!waitingAtLift?path[1]:null,
     info:()=>({destination:active?.id??null,distance:Math.round(distance),following,
