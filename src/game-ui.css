@@ -1,0 +1,28 @@
+@font-face {
+  font-family: 'Barlow Condensed';
+  src: url('@fontsource/barlow-condensed/files/barlow-condensed-latin-700-normal.woff2?inline') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Barlow Condensed';
+  src: url('@fontsource/barlow-condensed/files/barlow-condensed-latin-900-italic.woff2?inline') format('woff2');
+  font-style: italic;
+  font-weight: 900;
+  font-display: swap;
+}
+
+:root {
+  --game-display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --game-ink: #f8f0d8;
+  --game-muted: #aec3b4;
+  --game-gold: #ffcc69;
+  --game-dark: #112523;
+  --game-line: #90b1a34d;
+}
+
+.game-display {
+  font: italic 900 1em/.84 var(--game-display);
+  letter-spacing: -.015em;
+  text-transform: uppercase;
+}

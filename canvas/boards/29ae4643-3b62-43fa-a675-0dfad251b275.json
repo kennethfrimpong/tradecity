@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "viewport": {
+    "width": 1280,
+    "height": 720
+  },
+  "nodes": [
+    {
+      "id": "prototype-design",
+      "type": "document",
+      "data": {
+        "documentId": "chop-street"
+      },
+      "title": "TradeCity · Restaurant prototypes"
+    },
+    {
+      "id": "street-art",
+      "type": "image",
+      "data": {
+        "prompt": "Wide landscape illustration for a contemporary Ghanaian food game, Accra neighborhood open-air local food businesses and street, engaging distinctive modern editorial travel poster meets richly rendered illustrated video game scene, tactile fine screenprint grain and confident stylized brushwork, excellent sense of place. Side-on game composition. Two very clearly distinct small adjacent eateries, each with a visible entrance on the ground floor, left storefront painted rich moss/jade green and cream with a market awning, right storefront painted baked red ochre and yellow with a modest charcoal grill by the entrance; authentic contemporary Ghanaian architecture. Add planted clay pots, a simple power line, and accents of bougainvillea. Keep an uncluttered, continuous slightly elevated warm terracotta pedestrian sidewalk across full bottom fifth for the player's avatar. Storefronts are at approximately 27 and 76 percent across the canvas. Late afternoon buttery sunlight, pastel melon sky, olive foliage, deep green shadows. Pixel-free, appealing graphic realism with lively composition and painted detail. No text, no lettering, no signs with words, no interface, no borders. No foreground people or vehicles; the sidewalk is playable.",
+        "model": {
+          "provider": "codex-cli",
+          "id": "codex-image"
+        },
+        "resolution": "1K",
+        "aspectRatio": "3:2",
+        "images": [],
+        "assetId": "00bd0104-d545-4064-8b91-c0cb82bae7d6"
+      },
+      "title": "Street Walk · Production scene",
+      "description": "Side-on world and preview tile. Runtime destination is src/assets/street.jpg."
+    },
+    {
+      "id": "plate-art",
+      "type": "image",
+      "data": {
+        "prompt": "Editorial still life illustration of Ghanaian waakye, a real traditional rice and black-eyed pea dish, stylized with gorgeous tactile fine print texture, gouache highlights, bold warm shapes and dark green linework. Landscape 3:2. Absolute straight overhead 90 degree camera, a single large pale glazed enamel plate with a dark green double rim placed exactly centered and occupying about 62 percent of the landscape width and 85 percent of height. The plate already has a small neat mound of reddish brown Ghanaian waakye rice and visible black eyed peas at dead center with a tiny fresh herb garnish. The rest of the inside of the plate is EMPTY ivory with space on all sides to add digital sides later. There should be NO extra food inside the empty perimeter of the plate. Dark forest green and jade woven table runner beneath the plate. A folded warm muslin napkin and brass spoon on far left edge, small red chili on table at far right edge. Cozy golden light, contemporary Ghanaian culinary magazine cover, appetizing texture and polished concept art. No letters, no numbers, no hands, no interface, seamless full bleed.",
+        "model": {
+          "provider": "codex-cli",
+          "id": "codex-image"
+        },
+        "resolution": "1K",
+        "aspectRatio": "3:2",
+        "images": [],
+        "assetId": "3d533b39-e900-4513-b55f-f7b57672e3a3"
+      },
+      "title": "Build a Plate · Production scene",
+      "description": "Overhead waakye artwork for the customization surface and preview tile. Runtime destination is src/assets/plate.jpg."
+    },
+    {
+      "id": "map-art",
+      "type": "image",
+      "data": {
+        "prompt": "Wide landscape oblique aerial illustrated map of a friendly contemporary Accra, Ghana neighborhood, drawn like a beautiful vintage screen-printed guide map with painterly fine texture, mint and dark forest green landscaping, mustard walls, cream streets, reddish clay roofs, small palms. Strong visual hierarchy, miniature architectural detail, delightful small courtyards, mostly low rise concrete buildings with painted facades and a simple diagonal network of footpaths. A green roof and green courtyard around x25% y45% and a red roof around x73% y57% can support separately added map pins. A few rooftops are turquoise. No ocean; it is a compact inland neighborhood. Vintage warm vanilla parchment palette at street level, dense playfully designed greenery, strong depth and enough brightness to see interactive map markers. Fill the entire canvas with the neighborhood illustration. No lettering, no text, no icons, no route pins, no interface, no legend, no borders.",
+        "model": {
+          "provider": "codex-cli",
+          "id": "codex-image"
+        },
+        "resolution": "1K",
+        "aspectRatio": "3:2",
+        "images": [],
+        "assetId": "8f4b8655-42d0-47c3-b2e1-787151107ec7"
+      },
+      "title": "Food Passport · Production map",
+      "description": "Illustrated neighborhood map and preview tile. Runtime destination is src/assets/map.jpg."
+    },
+    {
+      "id": "ingredients-art",
+      "type": "image",
+      "data": {
+        "prompt": "Create a flat game asset atlas in a 4 columns by 2 rows perfectly regular grid, intended for precise CSS crop, landscape 2:1. In each cell put one overhead appetizing still life of a Ghanaian food ingredient or side on identical uniform light ivory #f5ebcf background. Exactly centered in each of 8 cells. Leave ample blank ivory margin around every recognizable ingredient, it should occupy only 60 percent of its cell and never overlap another cell. Top row from left to right: two halves of a hard-boiled egg yolk up, a small mound of thin golden spaghetti, a small heap of textured pale-yellow gari flour, a small heap of dark brown honeycomb wele cow skin pieces. Bottom row left to right: three golden fried ripe plantain slices with dark caramel edges, a rounded dark scoop of shito chili sauce, a mound of moist purple-brown Ghanaian waakye rice and beans, a small textured grilled tilapia portion. Detailed warm digital gouache aligned with contemporary Ghanaian illustrated food magazine, food is appetizing and clearly recognizable, tactile print texture. View from directly overhead, no plates, no containers, no shadows beyond a tiny contact shadow. There MUST be no letters, grid lines, outlines, icons, or frames. Only the 8 well-spaced food illustrations on one single flat solid light ivory background.",
+        "model": {
+          "provider": "codex-cli",
+          "id": "codex-image"
+        },
+        "resolution": "1K",
+        "aspectRatio": "3:2",
+        "images": [],
+        "assetId": "08b6741f-d9c4-421b-9699-a5956d5755cd"
+      },
+      "title": "Menu sides · Production thumbnails",
+      "description": "Eight overhead food illustrations for buttons and visual plate toppings. Runtime destination is src/assets/sides.jpg."
+    },
+    {
+      "id": "restaurant-order-modes",
+      "type": "asset",
+      "title": "Three ways to order at Aunty Ama’s",
+      "description": "The in-game counter lets you choose Menu Picks, Build a Plate or Kitchen Line.",
+      "data": {
+        "assetId": "restaurant-order-modes",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "kitchen-line",
+      "type": "asset",
+      "title": "Kitchen Line · Ticket matched",
+      "description": "The phone-sized kitchen conveyor with the completed waakye tray ready to review.",
+      "data": {
+        "assetId": "kitchen-line",
+        "mediaType": "image"
+      }
+    }
+  ],
+  "edges": [],
+  "id": "29ae4643-3b62-43fa-a675-0dfad251b275"
+}

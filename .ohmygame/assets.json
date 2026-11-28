@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "prompts": {
+    ".ohmygame/media/generated/image-665b9670-282a-4988-8e04-e7c67bbd94db.png": "Create one 1536x1024 contact sheet of six photorealistic retail campaign photographs separated into a precise 3 columns by 2 rows of equally sized square images (512 pixels each), no gutters, no border. They will be cropped into individual backlit shop posters in a contemporary shopping mall in Accra Ghana. CROP SAFE: keep each hero subject within the middle 65% of each square. Distinct real studio camera imagery, sophisticated natural light. No lettering, logos, people’s faces, collages, or split within any square. TOP LEFT: knee-length contemporary Ghanaian tailored cotton dress with rich mixed paprika cream indigo printed fabric on neutral mannequin, warm cream textured wall. TOP MIDDLE: two simple amber cosmetic jars of unbranded Ghanaian shea butter with pale cream, dried cacao and brown botanical elements, charcoal wood background. TOP RIGHT: low tan lounge chair, woven seat and black metal reading lamp with small ceramic bowl, sunlight in quiet contemporary apartment. BOTTOM LEFT: white and blue running shoes, one on cobalt pedestal, cobalt track wall and soft directional light. BOTTOM MIDDLE: Ghanaian takeaway plate of golden jollof rice, roasted chicken leg, cucumber and small pot of dark shito on terracotta table, close camera. BOTTOM RIGHT: overhead baked large chicken pizza with roasted onion and peppers on cast iron plate, backlit dark plum table, herbs and fabric edge."
+  },
+  "previews": {},
+  "libraryAssets": {
+    ".ohmygame/media/imported/Editorial-still-life-illustration-of-Gha.png": "3d533b39-e900-4513-b55f-f7b57672e3a3",
+    ".ohmygame/media/imported/Create-a-flat-game-asset-atlas-in-a-4-co.png": "08b6741f-d9c4-421b-9699-a5956d5755cd",
+    ".ohmygame/media/imported/Wide-landscape-illustration-for-a-contem.png": "00bd0104-d545-4064-8b91-c0cb82bae7d6",
+    ".ohmygame/media/imported/Wide-landscape-oblique-aerial-illustrate.png": "8f4b8655-42d0-47c3-b2e1-787151107ec7",
+    ".ohmygame/media/imported/A-square-contact-sheet-for-physical-shop.png": "030a0af9-7d47-4928-afe9-c612c4f66ab0",
+    ".ohmygame/media/generated/compose_gif-f3230649-cbf9-4b39-a789-78cbba30aad9-composed.gif": "15d1da14-4641-4874-9b69-f50eccf435e0",
+    ".ohmygame/media/generated/composed-5e97c05b-715c-4474-a5b3-174f4643e435.mp4": "b243f094-f3f2-4051-8cb3-8952554214f1",
+    ".ohmygame/media/generated/image-665b9670-282a-4988-8e04-e7c67bbd94db.png": "d1b2a3ca-dc38-4c98-bdac-389963153656",
+    ".ohmygame/media/generated/crop_image-573f45b2-5932-4000-9743-fb5faa14b741-cropped.jpg": "7b9f54f3-9169-4c83-80c4-7c1f34dc4ffb",
+    ".ohmygame/media/generated/crop_image-54877553-eef0-4c1e-80ca-ac6e0fed3726-cropped.jpg": "42428f64-cd6e-453a-b69e-ac4ab3f1a025",
+    ".ohmygame/media/generated/crop_image-e20a860a-9148-4de4-953d-421a2b3eb04f-cropped.jpg": "17b19303-d6da-4382-b173-6c6b165155ff",
+    ".ohmygame/media/generated/crop_image-f1bb05e3-6bce-4db8-8c91-e02618ae3329-cropped.jpg": "861be3f3-f8dd-4de4-9657-aef614eeb6a1",
+    ".ohmygame/media/generated/crop_image-9ac32a78-5469-42b4-9a90-b5fefeb34a6d-cropped.jpg": "53340eec-eb9d-421e-9541-7c0e28c2a4ac",
+    ".ohmygame/media/generated/crop_image-6a485822-b493-497e-b84e-53b8070fb3b9-cropped.jpg": "6e70f527-cbda-4ceb-af1e-041ad4cd2eca"
+  },
+  "origins": {
+    ".ohmygame/media/imported/Editorial-still-life-illustration-of-Gha.png": "generated",
+    ".ohmygame/media/imported/Create-a-flat-game-asset-atlas-in-a-4-co.png": "generated",
+    ".ohmygame/media/imported/Wide-landscape-illustration-for-a-contem.png": "generated",
+    ".ohmygame/media/imported/Wide-landscape-oblique-aerial-illustrate.png": "generated",
+    ".ohmygame/media/imported/A-square-contact-sheet-for-physical-shop.png": "generated",
+    ".ohmygame/media/generated/compose_gif-f3230649-cbf9-4b39-a789-78cbba30aad9-composed.gif": "generated",
+    ".ohmygame/media/generated/composed-5e97c05b-715c-4474-a5b3-174f4643e435.mp4": "generated",
+    ".ohmygame/media/generated/image-665b9670-282a-4988-8e04-e7c67bbd94db.png": "generated",
+    ".ohmygame/media/generated/crop_image-573f45b2-5932-4000-9743-fb5faa14b741-cropped.jpg": "generated",
+    ".ohmygame/media/generated/crop_image-54877553-eef0-4c1e-80ca-ac6e0fed3726-cropped.jpg": "generated",
+    ".ohmygame/media/generated/crop_image-e20a860a-9148-4de4-953d-421a2b3eb04f-cropped.jpg": "generated",
+    ".ohmygame/media/generated/crop_image-f1bb05e3-6bce-4db8-8c91-e02618ae3329-cropped.jpg": "generated",
+    ".ohmygame/media/generated/crop_image-9ac32a78-5469-42b4-9a90-b5fefeb34a6d-cropped.jpg": "generated",
+    ".ohmygame/media/generated/crop_image-6a485822-b493-497e-b84e-53b8070fb3b9-cropped.jpg": "generated"
+  },
+  "purposes": {
+    ".ohmygame/media/imported/Editorial-still-life-illustration-of-Gha.png": "asset",
+    ".ohmygame/media/imported/Create-a-flat-game-asset-atlas-in-a-4-co.png": "asset",
+    ".ohmygame/media/imported/Wide-landscape-illustration-for-a-contem.png": "asset",
+    ".ohmygame/media/imported/Wide-landscape-oblique-aerial-illustrate.png": "asset",
+    ".ohmygame/media/imported/A-square-contact-sheet-for-physical-shop.png": "asset",
+    ".ohmygame/media/generated/compose_gif-f3230649-cbf9-4b39-a789-78cbba30aad9-composed.gif": "asset",
+    ".ohmygame/media/generated/composed-5e97c05b-715c-4474-a5b3-174f4643e435.mp4": "asset",
+    ".ohmygame/media/generated/image-665b9670-282a-4988-8e04-e7c67bbd94db.png": "asset",
+    ".ohmygame/media/generated/crop_image-573f45b2-5932-4000-9743-fb5faa14b741-cropped.jpg": "asset",
+    ".ohmygame/media/generated/crop_image-54877553-eef0-4c1e-80ca-ac6e0fed3726-cropped.jpg": "asset",
+    ".ohmygame/media/generated/crop_image-e20a860a-9148-4de4-953d-421a2b3eb04f-cropped.jpg": "asset",
+    ".ohmygame/media/generated/crop_image-f1bb05e3-6bce-4db8-8c91-e02618ae3329-cropped.jpg": "asset",
+    ".ohmygame/media/generated/crop_image-9ac32a78-5469-42b4-9a90-b5fefeb34a6d-cropped.jpg": "asset",
+    ".ohmygame/media/generated/crop_image-6a485822-b493-497e-b84e-53b8070fb3b9-cropped.jpg": "asset"
+  }
+}

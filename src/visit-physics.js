@@ -1,0 +1,113 @@
+import RAPIER from '@dimforge/rapier3d-compat';
+import { courtyardBounds } from './district.js';
+
+export const fixedStep = 1 / 60;
+
+export async function createVisitPhysics(obstacles,slabs=[],slopes=[]) {
+  await RAPIER.init();
+  const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+  world.timestep = fixedStep;
+
+  function box(x, y, z, w, h, d) {
+    world.createCollider(RAPIER.ColliderDesc.cuboid(w / 2, h / 2, d / 2).setTranslation(x, y, z));
+  }
+
+  function floor(x, z, w, d, top) {
+    box(x, top - .16, z, w, .32, d);
+  }
+
+  // The collision floor follows the modeled asphalt, pavers and two kerbs.
+  floor(0, 7, 80, 65, -.093);
+  floor(0, 13.68, 40, 11.20, -.068);
+  floor(0, 5.27, 42, 4.83, .004);
+  floor(0, 7.72, 41.5, .19, .043);
+  floor(0, 8.26, 41.5, .14, -.0015);
+  floor(.41, 7.99, 2.42, .36, .017);
+  floor(0, 20.53, 43, 3.20, -.0065);
+  floor(0, 19.0, 41.5, .14, .0335);
+  floor(.24, 4.88, 3.81, .40, .015);
+  floor(.24, 4.49, 3.41, .49, .11);
+  floor(.457, 2.79, 2.57, .39, .038);
+  floor(.25, -2.57, 10.64, 10.72, -.003);
+  floor(24,29.8,19.8,22,.003);
+  const {left,right,front,back}=courtyardBounds;
+  floor((left+right)/2,(front+back)/2,right-left,back-front,.003);
+  const borders = [
+    [-16.07, 1.3, 13, .26, 3.2, 43],
+    [16.37, 1.3, 5.2, .26, 3.2, 26.6],
+    [33.86,1.3,29.5,.26,3.2,23],
+    [25.1,1.3,18.49,17.7,3.2,.22],
+    [-14.2, 1.3, 34.31, 4.6, 3.2, .26],
+    [14.2, 1.3, 34.31, 4.6, 3.2, .26],
+    [0, 1.3, -8.00, 32.55, 3.2, .26],
+  ];
+  for (const [x,y,z,w,h,d] of borders) box(x,y,z,w,h,d);
+
+  for (const { min, max } of obstacles) {
+    box((min.x + max.x) / 2, (min.y + max.y) / 2, (min.z + max.z) / 2,
+      max.x - min.x, max.y - min.y, max.z - min.z);
+  }
+  for(const {x,z,w,d,y,thickness} of slabs)box(x,y-thickness/2,z,w,thickness,d);
+  for(const {x0,y0,x1,y1,z,width} of slopes){
+    const tilt=Math.atan((y1-y0)/(x1-x0)), thickness=.20;
+    const desc=RAPIER.ColliderDesc.cuboid(Math.hypot(x1-x0,y1-y0)/2,thickness/2,width/2)
+      .setTranslation((x0+x1)/2+Math.sin(tilt)*thickness/2,(y0+y1)/2-Math.cos(tilt)*thickness/2,z)
+      .setRotation({x:0,y:0,z:Math.sin(tilt/2),w:Math.cos(tilt/2)});
+    world.createCollider(desc);
+  }
+
+  function character(x, z, y = .035, radius = .25, pedestrian = false) {
+    const center = .84;
+    // Pedestrians respect the visitor's capsule. They avoid one another in
+    // steering and cannot push a stationary visitor away from a counter.
+    const membership=pedestrian?4:2;
+    const movementGroups=(membership<<16)|(pedestrian?3:1);
+    const body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(x, y + center, z));
+    const shape = world.createCollider(RAPIER.ColliderDesc.capsule(center - radius, radius).setCollisionGroups((membership<<16)|0xffff), body);
+    const controller = world.createCharacterController(.018);
+    controller.enableAutostep(.18, .27, false);
+    controller.enableSnapToGround(.20);
+    controller.setMaxSlopeClimbAngle(Math.PI * .24);
+    controller.setMinSlopeSlideAngle(Math.PI * .29);
+    let verticalSpeed = 0;
+    let grounded = false;
+
+    return {
+      place(x,y,z){
+        const next={x,y:y+center+.017,z};
+        body.setTranslation(next,true);
+        body.setNextKinematicTranslation(next);
+        verticalSpeed=0;
+      },
+      move(xSpeed, zSpeed) {
+        verticalSpeed = Math.max(-6.2, verticalSpeed - 9.81 * fixedStep);
+        controller.computeColliderMovement(shape, {
+          x: xSpeed * fixedStep,
+          y: verticalSpeed * fixedStep,
+          z: zSpeed * fixedStep,
+        },undefined,movementGroups);
+        const translated = controller.computedMovement();
+        const old = body.translation();
+        const next = { x: old.x + translated.x, y: old.y + translated.y, z: old.z + translated.z };
+        body.setNextKinematicTranslation(next);
+        grounded = controller.computedGrounded();
+        if (grounded) verticalSpeed = -.20;
+        return { x: next.x, y: next.y - center - .017, z: next.z, grounded };
+      },
+    };
+  }
+
+  function movingObstacle(x,z,length,width,height,{visitorOnly=false}={}){
+    const y=height/2;
+    const body=world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(x,y,z));
+    const shape=RAPIER.ColliderDesc.cuboid(length/2,height/2,width/2);
+    if(visitorOnly)shape.setCollisionGroups((1<<16)|2);
+    world.createCollider(shape,body);
+    return (nextX,nextZ,wrap=false)=>{
+      const next={x:nextX,y,z:nextZ};
+      if(wrap)body.setTranslation(next,true);
+      body.setNextKinematicTranslation(next);
+    };
+  }
+  return { character, movingObstacle, step: () => world.step() };
+}

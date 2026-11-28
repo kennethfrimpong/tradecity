@@ -1,0 +1,303 @@
+import * as THREE from 'three';
+import { arm } from './character-poses.js';
+import { exchangeShops, inGardenDistrict } from './garden-layout.js';
+import { insideMall, mallLevels, mallShops } from './mall-layout.js';
+import { gazeAt, turnToward, walkVelocity } from './pedestrian-motion.js';
+import { handGrip, shoppingBag } from './street-props.js';
+import { dressStreetPerson } from './street-wardrobe.js';
+import { actor } from './visit-people.js';
+
+const shops=[...mallShops,...exchangeShops];
+const staffModels=['agent','hawker','neighbor','ama','customer','agent','neighbor','hawker','ama','hawker','agent','neighbor','customer','reader','hawker'];
+const uniforms=['#447477','#be8960','#7f6950','#546364','#763949','#a18461','#4d6566','#386b9e','#d0ad63','#91465d','#685346','#416768','#c08463','#695884','#9da283'];
+const visits=[
+  ['Nana','reader','measured','#395d70','#443d58','puff',['books','provisions']],
+  ['Abena','customer','quick','#ad6848','#595647','wrap',['cloth','tech']],
+  ['Kweku','browser','long','#426259','#494650','crop',['provisions','books']],
+  ['Afi','visitor','stroll','#74718a','#50463e','cap',['tech','cloth'],[2.05,24.96]],
+  ['Adjoa','reader','measured','#b46754','#4b514b','wrap',['kiki','casa-trasacco']],
+  ['Yaw','visitor','long','#637fa0','#514d48','cap',['decathlon','skin-gourmet']],
+  ['Esi','customer','quick','#aa7299','#4d5552','braids',['skin-gourmet','decathlon']],
+  ['Yawson','neighbor','stroll','#b19763','#424e55','crop',['casa-trasacco','kiki'],[-4.60,35.11]],
+  ['Kofi','neighbor','stroll','#a18442','#434d55','crop',['pizzaman','papaye']],
+  ['Maame','customer','measured','#b47850','#4c6267','puff',['osu-coffee','pizzaman']],
+  ['Kojo','browser','long','#577368','#5c5045','crop',['papaye','osu-coffee']],
+  ['Ama','reader','quick','#a96977','#504c50','braids',['pizzaman','osu-coffee'],[5.85,33.16]],
+  ['Fiifi','visitor','long','#65829c','#535146','cap',['volt-cycle','sankofa-print']],
+  ['Efua','customer','quick','#aa5c65','#6a565d','braids',['clay-cane','greenroom']],
+  ['Naa','reader','measured','#8a6949','#4a5654','wrap',['greenroom','volt-cycle']],
+  ['Ebo','neighbor','stroll','#ab8d68','#4f5750','crop',['sankofa-print','clay-cane'],[31.05,80.50]],
+];
+
+// The side aisle points leave the shop entrance and the player's counter approach clear.
+const browsing={
+  grocery:[8.52,-1.07,8.60,-2.14], fabric:[8.48,1.38,8.52,2.92],
+  books:[8.27,-1.08,8.29,-2.16], tech:[8.42,1.02,8.32,2.04],
+  fashion:[8.69,1.24,8.63,2.70], beauty:[8.24,-1.01,8.08,-2.03],
+  home:[8.30,-.67,8.77,-2.00], sport:[8.62,-.87,8.26,-2.25],
+  food:[8.54,-.83,11.30,-.30], coffee:[8.40,.78,10.02,.73],
+};
+const { smoothstep }=THREE.MathUtils;
+const posePoint=new THREE.Vector3(), fromHand=new THREE.Vector3(), toHand=new THREE.Vector3();
+const shopperParcelGeometry=new THREE.BoxGeometry(.151,.063,.128);
+const shopperParcelPaper=new THREE.MeshStandardMaterial({color:0xd6ae75,roughness:.87});
+
+function shoppingStops(shop){
+  const level=shop.level??0, y=mallLevels[level].y;
+  const at=(name,point,look)=>({id:shop.id+'-'+name,point,look});
+  if(shop.centre){
+    const {x,z,front}=shop, side=front===1?-1:1;
+    return {
+      shop,level,zone:'garden',y,
+      browse:at('display',[x+side*.87,z+front*1.02],[x+side*2.14,z+front*.31]),
+      checkout:at('till',[x+.34,z-front*.58],[x+.18,z-front*1.96]),
+      leave:at('concourse',[x+side*.73,80.06],[x+side*2.8,80.06]),
+      clerk:[x,y+.025,z-front*1.96],heading:front===1?Math.PI:0,
+      handover:new THREE.Vector3(x+.35,y+1.35,z-front*1.28),
+      pitch:.24,
+    };
+  }
+  const {wing,z}=shop;
+  const [u,v,lookU,lookV]=browsing[shop.display];
+  return {
+    shop,level,zone:'arcade',y,
+    browse:at('display',[wing*u,z+v],[wing*lookU,z+lookV]),
+    checkout:at('till',[wing*9.45,z+.43],[wing*10.84,z+.18]),
+    leave:at('concourse',[wing*4.89,z+1.00],[0,z+1.50]),
+    clerk:[wing*10.84,y+.004,z+.18],heading:wing*Math.PI/2,
+    handover:new THREE.Vector3(wing*10.13,y+1.35,z+.43),
+    pitch:shop.display==='food'?-.26:shop.display==='fashion'?.02:.25,
+  };
+}
+
+function queueClaim(reservations,shop,npc){
+  if(reservations.has(shop.id)&&reservations.get(shop.id)!==npc)return false;
+  reservations.set(shop.id,npc);
+  return true;
+}
+
+export async function mallPeople(scene){
+  const stops=new Map(shops.map(shop=>[shop.id,shoppingStops(shop)]));
+  const [staff,shoppers,diners]=await Promise.all([
+    Promise.all(shops.map(async (shop,index)=>{
+      const layout=stops.get(shop.id);
+      const model=staffModels[index];
+      const person=await actor(scene,model,model==='agent'||model==='hawker'||shop.food?'Serve':'Idle');
+      const palette={top:uniforms[index],bottom:'#3d4545',hair:index%2?'crop':'wrap',hairColor:0x463b30};
+      if(shop.food)palette.apron=shop.color;
+      dressStreetPerson(person,palette);
+      person.group.position.set(...layout.clerk);
+      person.group.rotation.y=layout.heading;
+      return {person,layout,hand:arm(person,'Right'),grip:handGrip(person)};
+    })),
+    Promise.all(visits.map(async ([name,model,gait,top,bottom,hair,itinerary,start],index)=>{
+      const person=await actor(scene,model,'Idle',{gait});
+      const accessories=index%3===0?['satchel']:index%3===1?['earrings']:['backpack'];
+      dressStreetPerson(person,{top,bottom,hair,print:index%4===1?1:0,hairColor:0x8d623c,accessories});
+      const layout=stops.get(itinerary[0]);
+      const mode=index===1||index===9||index===12?'checkout':'browse';
+      const first=layout[mode];
+      const [x,z]=start??first.point;
+      person.group.position.set(x,layout.y+.035,z);
+      person.group.rotation.y=Math.atan2(x-first.look[0],z-first.look[1]);
+      const bag=shoppingBag(index%4===0?'tote':'paper');
+      bag.shape(0,1);
+      bag.group.visible=false;
+      scene.add(bag.group);
+      const parcel=new THREE.Mesh(shopperParcelGeometry,shopperParcelPaper);
+      parcel.visible=false;scene.add(parcel);
+      return {name,person,itinerary,layout,mode,bag,parcel,ownsBag:false,hadBag:false,received:false,
+        receive:arm(person,'Right'),stow:arm(person,'Left'),grip:handGrip(person),leftGrip:handGrip(person,'Left'),
+        step:0,path:[],index:0,elapsed:start?null:mode==='checkout'?.15:index%3,
+        stuck:0,visits:0,purchases:0,strideOffset:index*1.32,pace:.96+(index%5)*.077};
+    })),
+    Promise.all([[8.25,37.73,0,'#8e594e'],[10.18,39.91,0,'#467984']].map(async ([x,z,yaw,top])=>{
+      const person=await actor(scene,'diner','Seated');
+      dressStreetPerson(person,{top,bottom:'#404144',hair:'puff'});
+      person.group.position.set(x,8.247,z);
+      person.group.rotation.y=yaw;
+      return person;
+    })),
+  ]);
+  for(const person of [...staff.map(entry=>entry.person),...shoppers.map(entry=>entry.person),...diners]){
+    person.body.traverse(node=>{if(node.isMesh)node.castShadow=false;});
+  }
+
+  const reservations=new Map();
+  const groups=['arcade:0','arcade:1','arcade:2','garden:0'].map(key=>
+    shoppers.filter(({layout})=>layout.zone+':'+layout.level===key));
+  let route;
+  function start(physics,findRoute){
+    route=findRoute;
+    for(const npc of shoppers){
+      const p=npc.person.group.position;
+      npc.capsule=physics.character(p.x,p.z,p.y,.20,true);
+      if(npc.mode==='checkout')queueClaim(reservations,npc.layout.shop,npc);
+    }
+  }
+
+  const closeBy=(p,visitor)=>Math.hypot(p.x-visitor.x,p.z-visitor.z)<30&&Math.abs(p.y-visitor.y)<8.85;
+
+  function setMode(npc,mode){
+    npc.mode=mode;
+    npc.elapsed=null;
+    npc.path=[];
+    npc.vx=npc.vz=0;
+    npc.stuck=0;
+    npc.arc=null;
+    npc.hadBag=npc.ownsBag;
+    npc.received=false;
+  }
+
+  function standing(npc,dt){
+    const {person,mode,layout}=npc,p=person.group.position;
+    const {shop}=layout;
+    const stop=layout[mode];
+    npc.elapsed+=dt;
+    const frame=npc.elapsed;
+    turnToward(person,stop.look[0]-p.x,stop.look[1]-p.z,dt,3.4);
+    const pitch=mode==='browse'?layout.pitch*(.68+.32*Math.sin(frame*1.13+npc.strideOffset)):mode==='checkout'?.11:.03;
+    const glance=mode==='browse'?Math.sin(frame*.95+npc.strideOffset)*.26:0;
+    person.animate(dt,0,glance,0,pitch,npc.ownsBag);
+    if(mode==='browse'){
+      // Look from shelf to shelf, then gesture toward the display before moving to the till.
+      const inspect=smoothstep(frame,1.1,1.85)*(1-smoothstep(frame,2.75,3.6));
+      const dx=stop.look[0]-p.x,dz=stop.look[1]-p.z;
+      const lookDistance=Math.hypot(dx,dz)||1;
+      posePoint.set(p.x+dx*.50/lookDistance,layout.y+(shop.food?1.23:1.06),p.z+dz*.50/lookDistance);
+      npc.stow(posePoint,inspect*.57);
+      if(frame>4.4+(npc.strideOffset%3.6) && queueClaim(reservations,shop,npc))setMode(npc,'checkout');
+    }else if(mode==='checkout'){
+      if(frame>3.42){
+        reservations.delete(shop.id);
+        setMode(npc,'leave');
+      }
+    }else if(frame>1.45+(npc.strideOffset%2.0)){
+      npc.step=(npc.step+1)%npc.itinerary.length;
+      npc.layout=stops.get(npc.itinerary[npc.step]);
+      npc.visits++;
+      setMode(npc,'browse');
+    }
+  }
+
+  function walking(npc,dt,visitor,nearby){
+    const {person,layout,mode}=npc,p=person.group.position;
+    const stop=layout[mode];
+    if(!npc.path.length){
+      npc.path=route([p.x,p.z],stop,true,layout.level);
+      npc.index=1;
+    }
+    const goal=npc.path[npc.index]??stop.point;
+    const last=npc.index>=npc.path.length-1;
+    const distance=Math.hypot(goal[0]-p.x,goal[1]-p.z);
+    if(distance<(last?.17:.32)){
+      if(last){
+        npc.elapsed=0;
+        npc.vx=npc.vz=0;
+        npc.path=[];
+        person.animate(dt,0,0,0,0,npc.ownsBag);
+        return;
+      }
+      npc.index++;
+    }
+    const target=npc.path[npc.index]??stop.point;
+    const ending=npc.index>=npc.path.length-1;
+    const speed=walkVelocity(npc,p,...target,npc.pace,dt,nearby,ending,
+      {person,next:npc.path[npc.index+1],freedom:ending?.06:mode==='leave'?.27:.13,precision:ending});
+    // Keep concourse traffic outside the player's body, using the same collision floor as the player.
+    const position=npc.capsule.move(npc.vx,npc.vz);
+    const travelled=Math.hypot(position.x-p.x,position.z-p.z);
+    p.set(position.x,position.y,position.z);
+    person.animate(dt,travelled/dt,gazeAt(person,visitor)*.32,0,0,npc.ownsBag);
+    npc.stuck=travelled<.0011&&speed>.12?npc.stuck+dt:0;
+    if(npc.stuck>.85){npc.path=[];npc.vx=npc.vz=0;npc.stuck=0;npc.arc=null;}
+  }
+
+  function handover(clerk,npc,dt){
+    const t=npc.elapsed;
+    const mark=clerk.layout.handover;
+    const reach=smoothstep(t,.42,1.33)*(1-smoothstep(t,2.18,2.94));
+    const accept=smoothstep(t,.92,1.84)*(1-smoothstep(t,2.20,2.89));
+    clerk.hand(mark,reach*.98);
+    const receive=npc.hadBag?npc.stow:npc.receive;
+    receive(mark,accept);
+
+    clerk.grip(fromHand);
+    const grip=npc.hadBag?npc.leftGrip:npc.grip;
+    grip(toHand);
+    const transfer=smoothstep(t,1.61,2.12);
+    if(!npc.hadBag){
+      if(t>.48 && !npc.ownsBag){
+        posePoint.copy(mark).lerp(fromHand,smoothstep(t,.48,1.23)).lerp(toHand,transfer);
+        npc.bag.group.visible=true;
+        npc.bag.rest(posePoint.x,posePoint.y,posePoint.z,npc.person.group.rotation.y);
+      }
+    }else if(t>.72&&t<2.78){
+      npc.parcel.visible=true;
+      npc.parcel.rotation.y=npc.person.group.rotation.y;
+      npc.grip(posePoint);
+      posePoint.y-=.12;
+      npc.parcel.position.copy(fromHand).lerp(toHand,transfer).lerp(posePoint,smoothstep(t,2.10,2.78));
+      npc.parcel.position.y-=.029;
+    }
+    if(transfer>=1&&!npc.received){
+      npc.received=true;
+      npc.ownsBag=true;
+      npc.purchases++;
+    }
+  }
+
+  function tick(dt,visitor){
+    const inArcade=insideMall(visitor.x,visitor.z);
+    const inGarden=inGardenDistrict(visitor.x,visitor.z);
+    for(const group of groups){
+      const positions=group.map(npc=>npc.person.group.position);
+      const sameFloor=Math.abs(group[0].layout.y-visitor.y)<.73;
+      const nearby=sameFloor?[visitor,...positions]:positions;
+      for(const npc of group){
+        const p=npc.person.group.position;
+        const visible=closeBy(p,visitor);
+        npc.person.group.visible=visible;
+        npc.bag.group.visible=false;
+        npc.parcel.visible=false;
+        if(!visible)continue;
+        const active=npc.layout.zone==='arcade'?inArcade:inGarden && visitor.z>68;
+        if(!active)npc.person.animate(dt,0,0,0,0,npc.ownsBag);
+        else if(npc.elapsed!==null)standing(npc,dt);
+        else walking(npc,dt,visitor,nearby);
+      }
+    }
+    for(const clerk of staff){
+      const {person,layout}=clerk;
+      const p=person.group.position;
+      person.group.visible=closeBy(p,visitor);
+      if(!person.group.visible)continue;
+      const npc=reservations.get(layout.shop.id);
+      const serving=npc?.mode==='checkout' && npc.elapsed!==null &&
+        (layout.zone==='arcade'?inArcade:inGarden&&visitor.z>68);
+      const guest=serving?npc.person.group.position:
+        Math.abs(visitor.y-p.y)<.65&&Math.hypot(visitor.x-p.x,visitor.z-p.z)<2.55?visitor:null;
+      turnToward(person,guest?guest.x-p.x:-Math.sin(layout.heading),guest?guest.z-p.z:-Math.cos(layout.heading),dt,3);
+      person.animate(dt,0,guest?gazeAt(person,guest)*.34:0);
+      if(serving)handover(clerk,npc,dt);
+    }
+    for(const npc of shoppers){
+      if(!npc.ownsBag||!npc.person.group.visible)continue;
+      npc.bag.group.visible=true;
+      npc.bag.carry(npc.grip(posePoint),npc.person.group.rotation.y,dt);
+    }
+    for(const person of diners){
+      person.group.visible=closeBy(person.group.position,visitor);
+      if(person.group.visible)person.animate(dt,0);
+    }
+  }
+
+  return {start,tick,ambientCount:()=>groups[0].filter(npc=>npc.person.group.visible).length,
+    state:()=>shoppers.map(npc=>({
+      name:npc.name,zone:npc.layout.zone,level:npc.layout.level,shop:npc.layout.shop.id,
+      activity:npc.elapsed===null?'walking to '+npc.mode:npc.mode,visits:npc.visits,purchases:npc.purchases,
+      bag:npc.bag.group.visible,visible:npc.person.group.visible,elapsed:npc.elapsed===null?null:+npc.elapsed.toFixed(1),
+      x:+npc.person.group.position.x.toFixed(2),y:+npc.person.group.position.y.toFixed(2),z:+npc.person.group.position.z.toFixed(2),
+    })),
+  };
+}

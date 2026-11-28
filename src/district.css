@@ -1,0 +1,118 @@
+.hud-actions{display:flex;gap:7px;pointer-events:auto}
+#atlas-button{font-weight:700;background:#244d40ec}
+.district-dialog{color-scheme:light;color:#273a30;background:#f4efdf;border:1px solid #b7ab91;border-radius:10px;box-shadow:0 16px 70px #101d16a8;padding:clamp(14px,2.1vw,26px);max-width:calc(100% - 18px);max-height:94dvh;overflow:auto}
+.district-dialog::backdrop{background:#11201899;backdrop-filter:blur(2px)}
+#shop-counter{width:min(500px,94vw)}
+.atlas-head,.atlas-foot{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.atlas-head{margin-bottom:14px}
+.atlas-head small{color:#65745c;letter-spacing:.13em;text-transform:uppercase;font-weight:800;font-size:10px}
+.atlas-head h1{font:550 clamp(26px,3vw,39px)/1.12 Fraunces,Georgia,serif;letter-spacing:-.045em;margin:3px 0 0}
+.district-close{border:1px solid #c9bda7;width:35px;height:35px;background:transparent;color:#304a3c;border-radius:50%;font-size:23px;line-height:1}
+.atlas-foot small,.stock-list small{display:block;font-weight:500;font-size:11px;color:#59644e;margin-top:2px}
+.atlas-foot{border-top:1px solid #c9bea9;margin-top:13px;padding-top:12px}
+.district-primary,.sale-choices button,.quantity button{min-height:38px;border-radius:4px;border:1px solid #acac96;font-weight:650}
+.district-primary,.sale-choices .district-primary{padding:8px 13px;color:#fff6db;background:#285a45;border-color:#285a45}
+.quantity button { min-width: 44px; min-height: 44px; }
+#shop-counter .district-close, #shop-counter .district-primary { min-height: 44px; }
+#shop-counter .district-close { min-width: 44px; }
+.district-dialog button:disabled{opacity:.4;cursor:default}
+.stock-list{list-style:none;padding:0;margin:15px 0}
+.stock-list li{display:flex;justify-content:space-between;align-items:center;gap:7px;padding:12px 0;border-top:1px solid #d4cab7}
+.quantity,.sale-choices{display:flex;align-items:center;gap:8px}
+.quantity button,.sale-choices [data-edit]{padding:5px 9px;color:#324e3f;background:#faf6e9}
+.quantity span{min-width:16px;text-align:center;font-variant-numeric:tabular-nums}
+#nav-guide{position:absolute;z-index:2;top:calc(var(--hud-pad) + 88px);left:var(--hud-pad);display:grid;grid-template-columns:28px 1fr auto;max-width:min(310px,calc(100% - 30px));align-items:center;gap:2px 7px;padding:8px 10px;background:#1e392fee;color:#fff4db;border:1px solid #c6b47c80;border-radius:5px}
+#nav-guide .nav-arrow{font-size:25px;text-align:center;color:#f0c47f}
+#nav-guide strong,#nav-guide small{display:block}
+#nav-guide strong{font-size:13px}#nav-guide small{font-size:11px;color:#e1ddc9}
+#nav-guide button{color:#fff4db;background:transparent;border:0}
+#nav-guide [data-follow]{grid-column:2;text-align:left;text-decoration:underline;font-weight:650;font-size:12px;padding:4px 0}
+#nav-guide [data-cancel]{grid-column:3;grid-row:1;padding:5px;font-size:18px}
+@media(max-width:610px){.atlas-head{margin-bottom:8px}.atlas-foot{margin-top:7px}.hud-actions{gap:4px}.visit-hud{inset-inline:10px}}
+#street-room{width:min(425px,calc(100% - 24px))}
+#street-room label{display:grid;gap:4px;margin:12px 0;font-weight:650;font-size:13px}
+#street-room input{width:100%;font:inherit;padding:10px;border:1px solid #bcb39e;border-radius:4px;color:#293b30;background:#fffbed}
+#street-room [data-status],#street-room [data-room]{font-size:14px;line-height:1.45}
+@media(max-width:440px){.hud-actions .visit-sound{padding:7px 9px}.hud-actions #visit-sound-status,.hud-actions kbd{display:none}.hud-actions #visit-sound{min-width:38px;justify-content:center}}
+.stock-window{height:clamp(68px,15dvh,126px);position:relative;overflow:hidden;border-radius:3px;background:#283d31}
+.stock-window img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 55%}
+#street-room .street-looks{border:0;padding:0;margin:12px 0;display:flex;flex-wrap:wrap;gap:4px}
+.street-looks legend{font-size:13px;font-weight:650;margin-bottom:5px}
+#street-room .street-looks label{margin:0;display:inline-flex;align-items:center;position:relative;cursor:pointer}
+.street-looks span{padding:6px 8px;border:1px solid #bcb39e;border-radius:4px;font-size:12px}
+.street-looks input{position:absolute;opacity:0;inset:0;cursor:pointer}
+.street-looks input:checked+span{background:#285a45;color:#fff6db}
+.street-looks input:focus-visible+span{outline:2px solid #b58326;outline-offset:1px}
+.phone-share{border-top:1px solid #c9bea9;margin-top:16px;padding-top:12px}
+.phone-share p,.street-credits{font-size:12px}
+.phone-share img{display:block;width:124px;height:124px;margin:6px auto;image-rendering:pixelated}
+.street-credits{display:inline-block;margin-top:10px;color:#355a48}
+
+.city-back {color:inherit;font-weight:650;font-size:.82rem;text-underline-offset:.2em}
+
+.district-dialog .atlas-head h1 {
+  margin: 4px 0 0;
+  font: 900 italic clamp(29px, 4vw, 52px)/.93 var(--game-display);
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+#nav-guide { border-radius: 0; border-left: 3px solid var(--game-gold); background: #132722ef; }
+#nav-guide strong { font: 700 19px/.98 var(--game-display); text-transform: uppercase; }
+#nav-guide [data-follow] { justify-self: start; min-height: 32px; color: var(--game-gold); }
+
+#mall-lift-dialog {
+  width:min(374px,calc(100% - 24px));
+  color:var(--game-ink);
+  background:#142b25;
+  color-scheme:dark;
+  border-color:var(--game-line);
+  border-top:3px solid var(--game-gold);
+  border-radius:0;
+}
+#mall-lift-dialog .atlas-head small {
+  color:var(--game-muted);
+}
+#mall-lift-dialog .district-close {
+  border-radius:0;
+  color:var(--game-ink);
+  border-color:var(--game-line);
+  width:44px;
+  height:44px;
+}
+.lift-options {
+  display:grid;
+  gap:7px;
+}
+.lift-options button {
+  display:grid;
+  grid-template-columns:42px 1fr;
+  align-items:center;
+  gap:12px;
+  padding:8px 10px;
+  min-height:54px;
+  color:var(--game-ink);
+  background:#1e3d32;
+  border:1px solid var(--game-line);
+  text-align:left;
+  font:750 19px/1.05 var(--game-display);
+  text-transform:uppercase;
+}
+.lift-options button:not(:disabled):focus-visible,
+.lift-options button:not(:disabled):hover {
+  outline:2px solid var(--game-gold);
+  outline-offset:-2px;
+}
+.lift-options b {
+  color:#15251c;
+  background:var(--game-gold);
+  text-align:center;
+  padding:5px;
+  font-size:22px;
+}
+.lift-options small {
+  display:block;
+  margin-top:2px;
+  color:var(--game-muted);
+  font:600 11px/1 "DM Sans",sans-serif;
+  text-transform:none;
+}

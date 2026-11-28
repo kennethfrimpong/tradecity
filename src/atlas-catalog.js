@@ -1,0 +1,105 @@
+import { courtyard, courtyardName, inCourtyard, places, stalls } from './district.js';
+import { exchange, garden, inExchange, inGarden, inGardenDistrict } from './garden-layout.js';
+import { floorNumber, insideMall, mallLevels } from './mall-layout.js';
+
+export const filters = [
+  ['nearby','Nearby'], ['shops','Shop'], ['food','Eat'], ['services','Services'], ['activities','Things to do'], ['transit','Transport'],
+];
+
+export const symbols = {
+  area:'◆', shops:'▣', food:'◒', services:'+', activities:'★', transit:'↔', stairs:'↕',
+};
+
+const areaInfo = {
+  mall:{purpose:'Browse 11 shops and food counters across three floors.',mapPoint:[0,32.0]},
+  'market-lane':{purpose:'Shop for produce or printed cotton at the pavement stalls.',mapPoint:[24.6,35.4]},
+  'palm-court':{purpose:'Find hot meals, alterations, a barber and phone repair.',mapPoint:[25.8,56.3]},
+  [exchange.id]:{purpose:'Browse four walk-in shops for bikes, ceramics, prints and plants.',mapPoint:[42,80.1]},
+  [garden.id]:{purpose:'Follow five checkpoints around the park or meet friends by the benches.',mapPoint:[19.6,83.9],labelLeft:true,
+    activity:'Walk the garden loop',arrival:'Use Start garden loop by the park sign.'},
+};
+
+const ownDetails = {
+  ama:{purpose:'Choose a meal, build a waakye plate, or try the Kitchen Line.',activity:'Build a waakye plate',
+    arrival:'Walk up to the serving counter to order.',extra:'restaurant build plate cook chicken shito cooking kitchen line'},
+  momo:{purpose:'Greet the agent at the yellow mobile money kiosk.',arrival:'Use the greeting prompt at the window.',extra:'cash out cash in money transfer'},
+  fanmilk:{purpose:'Visit the FanMilk cart and talk to the hawker.',arrival:'Use the greeting prompt at the cart.',extra:'icecream cold dessert'},
+  'taxi-rank':{purpose:'Watch taxis pick up and drop off shoppers.',arrival:'The taxi pickup is beside Market Lane.'},
+  stop:{purpose:'Watch passengers board the trotro at the arcade stop.',arrival:'The stop is on the arcade pavement.'},
+  'kofi-repairs':{extra:'fix phone mobile repair'},
+  'cedi-barber':{extra:'hair haircut cut grooming fade shave'},
+  'abla-tailor':{extra:'sewing tailor alterations clothes trousers dress'},
+  cloth:{extra:'wax cloth textile african print fabric'},
+  'cotton-mat':{extra:'wax cloth textile african print fabric'},
+};
+
+const marketLane={id:'market-lane',name:'Market Lane',category:'Pavement market',
+  point:[25.14,32.10],look:[25.14,35.7],keywords:'market fruit produce vegetables cloth stalls traders'};
+const palmCourt={id:'palm-court',name:courtyardName,category:'Food & services',
+  point:[25.72,44.8],look:[25.83,53.0],keywords:'courtyard court shops businesses food services'};
+const stallIds=new Set(stalls.map(place=>place.id));
+const courtyardIds=new Set(courtyard.map(place=>place.id));
+
+export function playerArea({x,z,y}) {
+  if (insideMall(x,z)) return 'Osu Arcade · '+mallLevels[floorNumber(y)].name;
+  if (inExchange(x,z)) return exchange.name;
+  if (inGarden(x,z)) return garden.name;
+  if (inGardenDistrict(x,z)) return 'Garden District';
+  if (inCourtyard(x,z)) return courtyardName;
+  if (x>17 && z>21) return marketLane.name;
+  return 'Osu Main Road';
+}
+
+const tokens = value => String(value??'').normalize('NFD').replace(/\p{Diacritic}/gu,'')
+  .toLowerCase().replace(/[’']/g,'').split(/[^a-z0-9]+/).filter(Boolean);
+const stopWords = new Set(['a','an','at','buy','can','do','find','for','get','how','i','in','is','me','my','near','please','some','the','to','want','where']);
+const contains=(list,word)=>list.some(term=>term===word || (word.length>=3 && term.startsWith(word)));
+
+export const destinations = [...places,marketLane,palmCourt].map(place=>{
+  const area=areaInfo[place.id], own=ownDetails[place.id];
+  const kind=place.id===garden.id?'activities':area?'area':
+    place.mall && !place.products?'stairs':place.food || place.id==='ama' || place.id==='fanmilk'?'food':
+    place.category==='Transport'?'transit':place.side || place.id==='momo'?'services':'shops';
+  const location=place.mall?'Osu Arcade · Level '+mallLevels[place.level].mark:
+    place.centre??(stallIds.has(place.id)?marketLane.name:courtyardIds.has(place.id)?courtyardName:
+      place.id===garden.id || place.id===exchange.id?'Garden District':'Osu');
+  const products=place.products?.map(([name])=>name)??[];
+  const purpose=own?.purpose??area?.purpose??(
+    products.length ? `${kind==='food'?'Order':kind==='services'?'Request':'Browse'} ${products.slice(0,2).join(' or ').toLowerCase()}.` : place.category
+  );
+  const arrival=own?.arrival??area?.arrival??(products.length?
+    kind==='food'?'Use the order prompt at the counter.':kind==='services'?'Open the service menu at the counter.':'Use the browse prompt to see what’s for sale.':purpose);
+  const activity=own?.activity??area?.activity;
+  return {
+    ...place, kind, location, purpose, arrival, activity, area:Boolean(area), labelLeft:area?.labelLeft, mapPoint:area?.mapPoint??place.point,
+    searchName:tokens(place.name),
+    searchAction:tokens([place.category,activity,...products].filter(Boolean).join(' ')),
+    searchExtra:tokens([place.keywords,own?.extra,location,kind].filter(Boolean).join(' ')),
+  };
+});
+export const landmarkPlaces = destinations.filter(place=>place.area);
+export const mapLayer = place => place.mall?String(place.level):'street';
+
+function nearest(a,b,player,layer) {
+  const score = place => Math.hypot(place.point[0]-player.x,place.point[1]-player.z) + (mapLayer(place)===layer?0:130);
+  return score(a)-score(b);
+}
+
+export function findDestinations(filter,value,player,layer) {
+  const query = tokens(value).filter(word=>!stopWords.has(word));
+  const matching=destinations.filter(place=>filter==='nearby' || (filter==='activities'?place.activity:place.kind===filter));
+  const score = place => query.reduce((n,word)=>{
+    if(n<0)return n;
+    if(contains(place.searchName,word))return n+7;
+    if(contains(place.searchAction,word))return n+4;
+    if(contains(place.searchExtra,word))return n+1;
+    return -1;
+  },0);
+  if(query.length){
+    return matching.map(place=>({place,score:score(place)})).filter(hit=>hit.score>=0)
+      .sort((a,b)=>b.score-a.score||nearest(a.place,b.place,player,layer)).map(hit=>hit.place);
+  }
+  const sorted=matching.slice().sort((a,b)=>nearest(a,b,player,layer));
+  if(filter!=='nearby')return sorted;
+  return sorted.filter(place=>place.kind!=='stairs').slice(0,5);
+}

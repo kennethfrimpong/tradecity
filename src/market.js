@@ -1,0 +1,64 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { grove } from './garden-layout.js';
+
+const files = {
+  acacia:new URL('./assets/market/shade-tree.glb',import.meta.url).href,
+  palm:new URL('./assets/market/palm.glb',import.meta.url).href,
+  plant: new URL('./assets/market/potted_plant_02.glb',import.meta.url).href,
+  crate: new URL('./assets/market/plastic_crate_02.glb',import.meta.url).href,
+  fruit: new URL('./assets/market/bananas.glb',import.meta.url).href,
+  chair: new URL('./assets/market/plastic_monobloc_chair_01.glb',import.meta.url).href,
+};
+
+export async function furnishMarket(scene) {
+  const loader = new GLTFLoader();
+  const models = new Map(await Promise.all(Object.entries(files).map(async ([id,url])=>{
+    const { scene: model } = await loader.loadAsync(url);
+    model.traverse(obj=>{
+      if (!obj.isMesh) return;
+      obj.castShadow = obj.receiveShadow = true;
+      if (obj.material.map) obj.material.map.anisotropy = 4;
+    });
+    const bounds = new THREE.Box3().setFromObject(model);
+    const center = bounds.getCenter(new THREE.Vector3());
+    model.position.set(-center.x,-bounds.min.y,-center.z);
+    const pivot = new THREE.Group();
+    pivot.add(model);
+    return [id,{pivot,height:bounds.max.y-bounds.min.y}];
+  })));
+  function place(id,x,y,z,height,angle,shadows=true) {
+    const {pivot,height:original} = models.get(id);
+    const copy = pivot.clone(true);
+    copy.position.set(x,y,z);
+    copy.rotation.y=angle;
+    copy.scale.setScalar(height/original);
+    if(!shadows)copy.traverse(obj=>{if(obj.isMesh)obj.castShadow=false;});
+    scene.add(copy);
+  }
+  for(const [id,x,z,h,angle] of [['acacia',-10.5,5.85,5.4,.6],['acacia',14.7,6.6,5.35,-.8],['palm',-17,1.8,5.2,-1.55],['acacia',-19,-8.9,7.6,1],['palm',9,-8.6,8.3,-.8],['palm',22,19.4,6.7,-.3],['acacia',-23,15.7,6.4,2.3]])place(id,x,0,z,h,angle);
+  for(const [i,[x,z]] of grove.entries()){
+    const palm=i%3===1||i>9;
+    place(palm?'palm':'acacia',x,.055,z,palm?5.7+(i%3)*.44:4.1+(i%4)*.36,i*2.39,false);
+  }
+  for (const [x,z,h,a] of [[-4.64,3.45,1.29,.1],[4.84,3.44,1.46,2],[-4.44,-1.32,.8,1.4],[4.89,-3.52,1.11,.6],[-8.52,3.46,.91,2.4]]) place('plant',x,0,z,h,a);
+  for(const [x,z,h,angle] of [[-6.66,20.31,1.68,1.3],[5,20.11,1.51,2.5],[11.01,20.8,1.84,.4]]) place('plant',x,0,z,h,angle);
+  place('acacia',16.7,0,37.4,5.7,2.18);
+  place('palm',33.4,0,39.1,7.1,-.9);
+  for(const [x,z,height,rotation] of [[16.15,42.6,5.7,.8],[35.4,53.4,6.8,-1.1],[33.75,64.1,5.8,2.2]])place('palm',x,.31,z,height,rotation);
+  for(const [x,z] of [[18.8,36.9],[19.47,37.05],[30.28,36.65]]){
+    place('crate',x,.01,z,.30,.13*x);place('fruit',x,.29,z,.21,.5*z);
+  }
+  for(const [z,height,angle] of [[33.59,3.53,.29],[36.53,3.73,-1.20]])place('palm',0,.45,z,height,angle);
+  for(const [x,y,z,height,angle] of [[-.54,.45,34.67,.84,1.2],[.39,.45,35.63,1.11,2.6],[-3.3,4.58,25.91,.86,.47],
+    [3.3,4.58,25.91,.93,-.4],[-10.37,8.71,44.97,1.20,.83],[10.37,8.71,44.97,1.21,-.76]])place('plant',x,y,z,height,angle);
+  for (const [x,z] of [[-3.35,.58],[-3.38,-2.25],[3.57,.64],[3.70,-2.1]]) {
+    place('chair',x,0,z+.76,.86,Math.PI);
+    place('chair',x,0,z-.76,.86,0);
+  }
+  for(const [x,y,z,angle] of [[5.9,.01,4.43,.14],[6.62,.01,4.32,-.08],[6.62,.32,4.32,-.1],[-5.25,.0,4.39,.36]]) {
+    place('crate',x,y,z,.31,angle);
+    place('fruit',x,y+.26,z,.155,angle+.45);
+  }
+  for (const [x,z,a] of [[5.69,3.78,.2],[6.1,3.73,-.5],[6.54,3.69,.54]]) place('fruit',x,.81,z,.19,a);
+}

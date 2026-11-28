@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "nodes": {
+    "visit-design": {
+      "x": 96,
+      "y": 96
+    },
+    "roaming-street": {
+      "x": 96,
+      "y": 576
+    },
+    "serving-counter": {
+      "x": 96,
+      "y": 1056
+    },
+    "waakye-plating": {
+      "x": 656,
+      "y": 96
+    },
+    "street-cast": {
+      "x": 656,
+      "y": 576
+    },
+    "market-props": {
+      "x": 656,
+      "y": 1056
+    },
+    "arcade-merchandise": {
+      "x": 1216,
+      "y": 96
+    }
+  },
+  "viewport": {
+    "x": 64,
+    "y": 32,
+    "zoom": 1
+  },
+  "view": "canvas"
+}

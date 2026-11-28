@@ -1,0 +1,229 @@
+{
+  "version": 1,
+  "assets": {
+    "3d533b39-e900-4513-b55f-f7b57672e3a3": {
+      "name": "Editorial-still-life-illustration-of-Gha.png",
+      "path": ".ohmygame/media/imported/Editorial-still-life-illustration-of-Gha.png",
+      "libraryAssetId": "3d533b39-e900-4513-b55f-f7b57672e3a3",
+      "prompt": "Editorial still life illustration of Ghanaian waakye, a real traditional rice and black-eyed pea dish, stylized with gorgeous tactile fine print texture, gouache highlights, bold warm shapes and dark green linework. Landscape 3:2. Absolute straight overhead 90 degree camera, a single large pale glazed enamel plate with a dark green double rim placed exactly centered and occupying about 62 percent of the landscape width and 85 percent of height. The plate already has a small neat mound of reddish brown Ghanaian waakye rice and visible black eyed peas at dead center with a tiny fresh herb garnish. The rest of the inside of the plate is EMPTY ivory with space on all sides to add digital sides later. There should be NO extra food inside the empty perimeter of the plate. Dark forest green and jade woven table runner beneath the plate. A folded warm muslin napkin and brass spoon on far left edge, small red chili on table at far right edge. Cozy golden light, contemporary Ghanaian culinary magazine cover, appetizing texture and polished concept art. No letters, no numbers, no hands, no interface, seamless full bleed."
+    },
+    "08b6741f-d9c4-421b-9699-a5956d5755cd": {
+      "name": "Create-a-flat-game-asset-atlas-in-a-4-co.png",
+      "path": ".ohmygame/media/imported/Create-a-flat-game-asset-atlas-in-a-4-co.png",
+      "libraryAssetId": "08b6741f-d9c4-421b-9699-a5956d5755cd",
+      "prompt": "Create a flat game asset atlas in a 4 columns by 2 rows perfectly regular grid, intended for precise CSS crop, landscape 2:1. In each cell put one overhead appetizing still life of a Ghanaian food ingredient or side on identical uniform light ivory #f5ebcf background. Exactly centered in each of 8 cells. Leave ample blank ivory margin around every recognizable ingredient, it should occupy only 60 percent of its cell and never overlap another cell. Top row from left to right: two halves of a hard-boiled egg yolk up, a small mound of thin golden spaghetti, a small heap of textured pale-yellow gari flour, a small heap of dark brown honeycomb wele cow skin pieces. Bottom row left to right: three golden fried ripe plantain slices with dark caramel edges, a rounded dark scoop of shito chili sauce, a mound of moist purple-brown Ghanaian waakye rice and beans, a small textured grilled tilapia portion. Detailed warm digital gouache aligned with contemporary Ghanaian illustrated food magazine, food is appetizing and clearly recognizable, tactile print texture. View from directly overhead, no plates, no containers, no shadows beyond a tiny contact shadow. There MUST be no letters, grid lines, outlines, icons, or frames. Only the 8 well-spaced food illustrations on one single flat solid light ivory background."
+    },
+    "00bd0104-d545-4064-8b91-c0cb82bae7d6": {
+      "name": "Wide-landscape-illustration-for-a-contem.png",
+      "path": ".ohmygame/media/imported/Wide-landscape-illustration-for-a-contem.png",
+      "libraryAssetId": "00bd0104-d545-4064-8b91-c0cb82bae7d6",
+      "prompt": "Wide landscape illustration for a contemporary Ghanaian food game, Accra neighborhood open-air local food businesses and street, engaging distinctive modern editorial travel poster meets richly rendered illustrated video game scene, tactile fine screenprint grain and confident stylized brushwork, excellent sense of place. Side-on game composition. Two very clearly distinct small adjacent eateries, each with a visible entrance on the ground floor, left storefront painted rich moss/jade green and cream with a market awning, right storefront painted baked red ochre and yellow with a modest charcoal grill by the entrance; authentic contemporary Ghanaian architecture. Add planted clay pots, a simple power line, and accents of bougainvillea. Keep an uncluttered, continuous slightly elevated warm terracotta pedestrian sidewalk across full bottom fifth for the player's avatar. Storefronts are at approximately 27 and 76 percent across the canvas. Late afternoon buttery sunlight, pastel melon sky, olive foliage, deep green shadows. Pixel-free, appealing graphic realism with lively composition and painted detail. No text, no lettering, no signs with words, no interface, no borders. No foreground people or vehicles; the sidewalk is playable."
+    },
+    "8f4b8655-42d0-47c3-b2e1-787151107ec7": {
+      "name": "Wide-landscape-oblique-aerial-illustrate.png",
+      "path": ".ohmygame/media/imported/Wide-landscape-oblique-aerial-illustrate.png",
+      "libraryAssetId": "8f4b8655-42d0-47c3-b2e1-787151107ec7",
+      "prompt": "Wide landscape oblique aerial illustrated map of a friendly contemporary Accra, Ghana neighborhood, drawn like a beautiful vintage screen-printed guide map with painterly fine texture, mint and dark forest green landscaping, mustard walls, cream streets, reddish clay roofs, small palms. Strong visual hierarchy, miniature architectural detail, delightful small courtyards, mostly low rise concrete buildings with painted facades and a simple diagonal network of footpaths. A green roof and green courtyard around x25% y45% and a red roof around x73% y57% can support separately added map pins. A few rooftops are turquoise. No ocean; it is a compact inland neighborhood. Vintage warm vanilla parchment palette at street level, dense playfully designed greenery, strong depth and enough brightness to see interactive map markers. Fill the entire canvas with the neighborhood illustration. No lettering, no text, no icons, no route pins, no interface, no legend, no borders."
+    },
+    "roaming-street": {
+      "name": "Street at the start of the visit",
+      "path": ".ohmygame/media/files/chop-street-3d/street.jpg",
+      "description": "From the playable street, you can see straight through the open door."
+    },
+    "serving-counter": {
+      "name": "At the waakye counter",
+      "path": ".ohmygame/media/files/chop-street-3d/counter.jpg",
+      "description": "The order prompt appears when the player reaches the serving counter."
+    },
+    "waakye-plating": {
+      "name": "Serving Adwoa’s waakye",
+      "path": ".ohmygame/media/files/chop-street-3d/plating.jpg",
+      "description": "A matched ticket made in the playable serving station."
+    },
+    "030a0af9-7d47-4928-afe9-c612c4f66ab0": {
+      "name": "A-square-contact-sheet-for-physical-shop.png",
+      "path": ".ohmygame/media/imported/A-square-contact-sheet-for-physical-shop.png",
+      "libraryAssetId": "030a0af9-7d47-4928-afe9-c612c4f66ab0",
+      "prompt": "A square contact sheet for physical shop posters. Four equal square edge-to-edge photographs in a precise two by two grid. No borders, gutters, lettering or typography. Refined product photographs taken in a contemporary Accra shopping arcade for four independent stores. Each quadrant must be its own distinct realistic camera photograph and its own independent composition. TOP LEFT: open shallow carved wooden calabash of dark red dried hibiscus flowers, with a few dried petals nearby, a clear tumbler of ruby sobolo catching a slant of sunlight, rich olive green seamless backdrop. TOP RIGHT: close-up of bold black, deep indigo, mustard yellow and burnt orange Ghanaian wax print cotton draped from upper left to lower right in a dramatic fold, tactile cotton weave, the graphic pattern in tight focus; edge of terracotta studio backdrop. BOTTOM LEFT: stack of colorful clothbound pocket notebooks in ivory, saffron and rust, one open to cream blank ruled paper with a sharp pencil resting on it, on an ochre wood desk. BOTTOM RIGHT: macro product still life of a white fabric-braided USB-C cable neatly coiled on a midnight teal blue tabletop, connector in sharp focus, directional cyan light. Premium analog still life campaign photography with tactile texture, realistic product scale, tight detailed framing, shadows with volume, rich color and optical depth."
+    },
+    "osu-arcade": {
+      "name": "Osu Arcade · High Street atrium",
+      "path": ".ohmygame/media/files/chop-street-3d/osu-arcade-atrium.jpg",
+      "description": "The planted ground-floor concourse with the upper gallery, bridge, and stairs visible during play."
+    },
+    "osu-arcade-bridge": {
+      "name": "Osu Arcade · Level 1 bridge",
+      "path": ".ohmygame/media/files/chop-street-3d/osu-arcade-bridge.jpg",
+      "description": "A gameplay capture on the bridge between the shops on Level 1."
+    },
+    "osu-arcade-terrace": {
+      "name": "Osu Arcade · Food Terrace",
+      "path": ".ohmygame/media/files/chop-street-3d/osu-arcade-food-terrace.jpg",
+      "description": "The shared seating and diners beside the Pizzaman shop during play."
+    },
+    "osu-arcade-floor-plan": {
+      "name": "Osu Arcade · Mall directory",
+      "path": ".ohmygame/media/files/chop-street-3d/osu-arcade-floor-plan.jpg",
+      "description": "The Level 2 floor plan and walking directions from the street to Pizzaman Chickenman."
+    },
+    "osu-arcade-campaigns": {
+      "name": "Osu Arcade · Upper-floor merchandise artwork",
+      "path": ".ohmygame/media/generated/image-665b9670-282a-4988-8e04-e7c67bbd94db.png",
+      "description": "The production contact sheet cut into six storefront and menu photographs in src/assets/arcade."
+    },
+    "district-map": {
+      "name": "Finding Efe’s textile stall with item search",
+      "path": ".ohmygame/media/files/chop-street-3d/district-map.jpg",
+      "description": "A phone-sized Osu map showing two matches for printed cotton and the highlighted walking route to Efe’s stall."
+    },
+    "active-street": {
+      "name": "Fruit hawker at the crossing",
+      "path": ".ohmygame/media/files/chop-street-3d/active-street.jpg",
+      "description": "The arcade pavement and the trotro lane opposite the restaurant."
+    },
+    "osu-zebra-crossing": {
+      "name": "Pedestrians on Osu Main Road",
+      "path": ".ohmygame/media/files/chop-street-3d/osu-zebra-crossing.jpg",
+      "description": "A live gameplay capture of two pedestrians on the zebra crossing as the trotro waits behind the line."
+    },
+    "momo-window": {
+      "name": "Abena at the MTN MoMo window",
+      "path": ".ohmygame/media/files/chop-street-3d/momo-window.jpg",
+      "description": "Follow the marker and greet the agent at her counter."
+    },
+    "fanmilk-cart": {
+      "name": "FanMilk cart on a phone-sized screen",
+      "path": ".ohmygame/media/files/chop-street-3d/fanmilk-cart.jpg",
+      "description": "A visit to Yaw and the FanIce cart."
+    },
+    "city-atlas": {
+      "name": "TradeCity World Atlas",
+      "path": ".ohmygame/media/files/chop-street-3d/city-atlas.jpg",
+      "description": "The opening world map with Accra marked as a playable city."
+    },
+    "accra-arrivals": {
+      "name": "Accra arrival choices",
+      "path": ".ohmygame/media/files/chop-street-3d/accra-arrivals.jpg",
+      "description": "The Osu street plan on a phone-sized screen, with three arrival points and Palm Court selected."
+    },
+    "market-lane": {
+      "name": "market-lane.jpg",
+      "path": ".ohmygame/media/files/chop-street-3d/market-lane.jpg"
+    },
+    "palm-court": {
+      "name": "Palm Court food counters",
+      "path": ".ohmygame/media/files/chop-street-3d/palm-court.jpg",
+      "description": "Kojo’s Grill and Naa’s Kitchen flank the walkway to Market Lane."
+    },
+    "palm-court-families": {
+      "name": "Families and shoppers in Palm Court",
+      "path": ".ohmygame/media/files/chop-street-3d/palm-court-families.jpg",
+      "description": "A gameplay capture of a parent with a pram and a couple walking past the food counters."
+    },
+    "palm-court-walking": {
+      "name": "Walking and turning in Palm Court",
+      "path": ".ohmygame/media/files/chop-street-3d/palm-court-walking.mp4",
+      "description": "A gameplay clip showing shoppers approach the counters and pedestrians take different lines through the court."
+    },
+    "trotro-boarding": {
+      "name": "Trotro boarding at Osu Arcade",
+      "path": ".ohmygame/media/files/chop-street-3d/trotro-boarding.jpg",
+      "description": "In-game capture from the Arcade trotro stop."
+    },
+    "taxi-boarding": {
+      "name": "Taxi boarding at Market Lane",
+      "path": ".ohmygame/media/files/chop-street-3d/taxi-boarding.jpg",
+      "description": "In-game capture of a passenger stepping through the open rear door."
+    },
+    "osu-traffic-fleet": {
+      "name": "Taxi and trotro at the arcade stop",
+      "path": ".ohmygame/media/files/chop-street-3d/osu-traffic-fleet.jpg",
+      "description": "The two-tone hatchback waits behind the trotro, showing the new livery, wheels and front bodywork."
+    },
+    "crossover-driver": {
+      "name": "Seated driver on Osu Main Road",
+      "path": ".ohmygame/media/files/chop-street-3d/crossover-driver.jpg",
+      "description": "The private crossover passes the zebra crossing with its driver visible."
+    },
+    "restaurant-order-modes": {
+      "name": "Three ways to order at Aunty Ama’s",
+      "path": ".ohmygame/media/files/chop-street-3d/restaurant-order-modes.jpg",
+      "description": "The in-game counter lets you choose Menu Picks, Build a Plate or Kitchen Line."
+    },
+    "kitchen-line": {
+      "name": "Kitchen Line · Ticket matched",
+      "path": ".ohmygame/media/files/chop-street-3d/kitchen-line.jpg",
+      "description": "The phone-sized kitchen conveyor with the completed waakye tray ready to review."
+    },
+    "osu-arcade-woodin": {
+      "name": "Woodin textile shop",
+      "path": ".ohmygame/media/files/chop-street-3d/osu-arcade-woodin.jpg",
+      "description": "Gameplay capture of the wax print shelves, cloth samples and cutting counter on the ground floor."
+    },
+    "osu-arcade-casa-trasacco": {
+      "name": "Casa Trasacco showroom",
+      "path": ".ohmygame/media/files/chop-street-3d/osu-arcade-casa-trasacco.jpg",
+      "description": "Gameplay capture of the living room display, with the minimap on Level 1."
+    },
+    "osu-arcade-pizzaman-phone": {
+      "name": "Pizzaman Chickenman on a phone-sized screen",
+      "path": ".ohmygame/media/files/chop-street-3d/osu-arcade-pizzaman-phone.jpg",
+      "description": "Gameplay capture of the order counter, pizza display and Level 2 minimap in touch layout."
+    },
+    "osu-minimap-route": {
+      "name": "Live Osu walking route",
+      "path": ".ohmygame/media/files/chop-street-3d/osu-minimap-route.jpg",
+      "description": "Gameplay capture of the minimap showing a gold walking route from the arcade pavement."
+    },
+    "tradecity-logo-directions": {
+      "name": "TradeCity logo options",
+      "path": ".ohmygame/media/files/chop-street-3d/tradecity-logo-directions.png",
+      "description": "Comparison sheet for City Blocks, Market Stamp and Night Routes, each with the TradeCity wordmark."
+    },
+    "tradecity-city-blocks": {
+      "name": "City Blocks · Production mark",
+      "path": ".ohmygame/media/files/chop-street-3d/tradecity-city-blocks.png",
+      "description": "Transparent logo art for TradeCity. The World Atlas and browser tab use this design."
+    },
+    "tradecity-market-stamp": {
+      "name": "Market Stamp · Logo option",
+      "path": ".ohmygame/media/files/chop-street-3d/tradecity-market-stamp.png",
+      "description": "Transparent storefront seal for shop signage, bags and receipts."
+    },
+    "tradecity-night-routes": {
+      "name": "Night Routes · Logo option",
+      "path": ".ohmygame/media/files/chop-street-3d/tradecity-night-routes.png",
+      "description": "Transparent neon route mark for after-dark and social events."
+    },
+    "tradecity-garden-exchange": {
+      "name": "Garden Exchange entrance",
+      "path": ".ohmygame/media/files/chop-street-3d/tradecity-garden-exchange.jpg",
+      "description": "Gameplay capture showing the four-shop covered concourse, seating and garden district minimap."
+    },
+    "tradecity-volt-cycle": {
+      "name": "Volt Cycle Works",
+      "path": ".ohmygame/media/files/chop-street-3d/tradecity-volt-cycle.jpg",
+      "description": "Gameplay capture of the bicycle gallery and browsing prompt."
+    },
+    "tradecity-palm-gardens": {
+      "name": "Palm Gardens walking loop",
+      "path": ".ohmygame/media/files/chop-street-3d/tradecity-palm-gardens.jpg",
+      "description": "Gameplay capture showing the planted path and the first checkpoint marked on the minimap."
+    },
+    "tradecity-world-atlas": {
+      "name": "TradeCity World Atlas",
+      "path": ".ohmygame/media/files/chop-street-3d/tradecity-world-atlas.jpg",
+      "description": "Phone-sized gameplay capture with the City Blocks mark and tradecity.app."
+    },
+    "tradecity-garden-arrival": {
+      "name": "Garden Exchange arrival",
+      "path": ".ohmygame/media/files/chop-street-3d/tradecity-garden-arrival.jpg",
+      "description": "The fourth Osu arrival point on the phone-sized city plan."
+    },
+    "osu-map-lift-route": {
+      "name": "Osu Arcade lift route from the street",
+      "path": ".ohmygame/media/files/chop-street-3d/osu-map-lift-route.jpg",
+      "description": "The neighborhood map frames the walking route to the lift after a running shoes search finds Decathlon on Level 1."
+    }
+  }
+}

@@ -1,0 +1,287 @@
+import * as THREE from 'three';
+import { displayPhoto } from './district.js';
+import { atrium, bridge, lift, mall, mallLevels, mallShops, stairs } from './mall-layout.js';
+import { streetFixtures } from './street-fixtures.js';
+import { zebra, stopLineOffset } from './street-crossing.js';
+import { buildMallLift } from './mall-lift.js';
+import { makeMallInteriors } from './mall-interiors.js';
+
+const flat={shadow:false};
+const finish=color=>new THREE.MeshStandardMaterial({color,roughness:.72});
+
+const floorBoards=[
+  ['G   HIGH STREET','GROCERIES  /  TEXTILES  /  BOOKS  /  TECH'],
+  ['1   STYLE & HOME','FASHION  /  SKINCARE  /  LIVING  /  SPORT'],
+  ['2   FOOD TERRACE','GRILLS  /  PIZZA  /  COFFEE  /  SEATING'],
+];
+
+export function buildArcade(b,m,scene,paintedSign) {
+  const {box,wall,block,cylinder,ellipsoid,mesh,line,floor}=b;
+  const bronze=finish(0xb19460), teal=finish(0x263e3b), ivory=finish(0xece4d2);
+  const strips=mallLevels.map(level=>finish(level.shade));
+  const loader=new THREE.TextureLoader();
+  const glass=m.glass.clone();
+  glass.opacity=.28;
+  const lightBar=new THREE.MeshStandardMaterial({color:0xffedcc,emissive:0xffc680,emissiveIntensity:.52});
+
+  function plaque(lines,x,y,z,w,h,bg,rotation=0,family='"Barlow Condensed", sans-serif'){
+    const items=(typeof lines==='string'?[lines]:lines).map((text,i,all)=>({
+      text,y:all.length===1?91:i===0?56:134,size:all.length===1?110:i===0?91:39,
+      color:i?'#ead39b':'#fff3dc',weight:i?650:850,family:i?'"DM Sans", sans-serif':family,
+    }));
+    const mat=paintedSign(items,bg,Math.round(180*w/h),180);
+    mat.emissive.set(0x776450);
+    mat.emissiveIntensity=.12;
+    mesh(new THREE.PlaneGeometry(w,h),mat,x,y,z,{rotation:[0,rotation,0],shadow:false});
+  }
+
+  function photo(url,x,y,z,w,h,rotation=0) {
+    if(!url)return;
+    const map=loader.load(url);
+    map.colorSpace=THREE.SRGBColorSpace;
+    map.anisotropy=4;
+    const material=new THREE.MeshStandardMaterial({map,emissiveMap:map,emissive:0xffffff,emissiveIntensity:.28,roughness:.72});
+    mesh(new THREE.PlaneGeometry(w,h),material,x,y,z,{rotation:[0,rotation,0],shadow:false});
+  }
+
+  function rail(x0,z0,x1,z1,y) {
+    const span=Math.hypot(x1-x0,z1-z0);
+    const x=(x0+x1)/2,z=(z0+z1)/2,across=Math.abs(x1-x0)>.01;
+    box(x,y+.54,z,across?span:.056,.94,across?.056:span,glass,flat);
+    block(x,z,across?span:.11,across?.11:span,y,y+1.10);
+    line([x0,y+1.07,z0],[x1,y+1.07,z1],.029,bronze,flat);
+    const count=Math.ceil(span/1.36);
+    for(let i=0;i<=count;i++)box(THREE.MathUtils.lerp(x0,x1,i/count),y+.51,THREE.MathUtils.lerp(z0,z1,i/count),.048,1.02,.048,teal,flat);
+  }
+
+  function stairsFor(y) {
+    const duration=4.12/2, steps=12;
+    const flight=(x0,x1,z,base)=>{
+      const run=(x1-x0)/steps, rise=duration/steps;
+      b.slope(x0,base,x1,base+duration,z,stairs.width);
+      for(let i=0;i<steps;i++){
+        const x=x0+(i+.5)*run, n=base+rise*(i+.5);
+        box(x,n-.105,z,Math.abs(run)+.012,.210,stairs.width,m.insideTile,flat);
+        box(x-run*.44,n+.002,z,.036,.012,stairs.width-.04,bronze,flat);
+        for(const edge of [-1,1]){
+          const side=z+edge*stairs.width/2;
+          block(x,side,Math.abs(run)+.039,.092,n-.18,n+1.04);
+          if(i%3===0)box(x,n+.50,side,.045,.96,.045,teal,flat);
+        }
+      }
+      for(const edge of [-1,1]){
+        const side=z+edge*stairs.width/2;
+        line([x0,base+1.08,side],[x1,base+duration+1.08,side],.026,bronze,flat);
+        line([x0,base+.58,side],[x1,base+duration+.58,side],.021,teal,flat);
+      }
+    };
+    const middle=y+duration;
+    floor((stairs.left+stairs.turn)/2,(stairs.front+stairs.back)/2,stairs.turn-stairs.left,stairs.back-stairs.front,middle,m.insideTile,.215);
+    flight(stairs.right,stairs.turn,stairs.downLane,y);
+    flight(stairs.turn,stairs.right,stairs.upLane,middle);
+    rail(stairs.left,stairs.front,stairs.left,stairs.back,middle);
+    rail(stairs.left,stairs.front,stairs.turn,stairs.front,middle);
+    rail(stairs.left,stairs.back,stairs.turn,stairs.back,middle);
+  }
+
+  function deck(level) {
+    const y=level.y;
+    const edgesX=[mall.left,stairs.left,atrium.left,stairs.right,atrium.right,lift.left,lift.right,mall.right].sort((a,b)=>a-b);
+    const edgesZ=[mall.front,atrium.front,bridge.front,bridge.back,atrium.back,stairs.front,lift.front,lift.back,stairs.back,mall.back].sort((a,b)=>a-b);
+    for(let i=1;i<edgesX.length;i++)for(let j=1;j<edgesZ.length;j++){
+      const x=(edgesX[i-1]+edgesX[i])/2,z=(edgesZ[j-1]+edgesZ[j])/2;
+      const hole=(r)=>x>r.left&&x<r.right&&z>r.front&&z<r.back;
+      const onBridge=level.number===bridge.level&&hole(atrium)&&z>bridge.front&&z<bridge.back;
+      if(hole(lift)||level.number&&(hole(stairs)||hole(atrium)&&!onBridge))continue;
+      floor(x,z,edgesX[i]-edgesX[i-1],edgesZ[j]-edgesZ[j-1],y+.004,onBridge?m.laminate:m.insideTile);
+    }
+    if(level.number){
+      for(const x of [atrium.left,atrium.right]){
+        if(level.number===bridge.level){
+          rail(x,atrium.front,x,bridge.front,y);
+          rail(x,bridge.back,x,atrium.back,y);
+        }else rail(x,atrium.front,x,atrium.back,y);
+      }
+      if(level.number===bridge.level){
+        for(const z of [bridge.front,bridge.back]){
+          rail(atrium.left,z,atrium.right,z,y);
+          box(0,y-.166,z,atrium.right-atrium.left,.28,.11,bronze,flat);
+          box(0,y-.307,z,atrium.right-atrium.left-.14,.023,.034,lightBar,flat);
+        }
+      }
+      rail(atrium.left,atrium.front,atrium.right,atrium.front,y);
+      rail(atrium.left,atrium.back,atrium.right,atrium.back,y);
+      rail(stairs.left,stairs.front,stairs.left,stairs.back,y);
+      rail(stairs.left,stairs.front,stairs.right,stairs.front,y);
+      rail(stairs.left,stairs.back,stairs.right,stairs.back,y);
+      rail(stairs.right,stairs.downLane+1.05,stairs.right,stairs.upLane-1.05,y);
+      if(level.number===2)rail(stairs.right,stairs.front,stairs.right,stairs.downLane+1.03,y);
+    }
+    if(level.number<2)stairsFor(y);
+    for(const side of [-1,1]){
+      const x=side*5.05;
+      box(x,y+.012,35.2,.058,.014,14.98,strips[level.number],flat);
+      box(x+side*.18,y+.013,35.2,.021,.011,14.98,bronze,flat);
+    }
+    const stairSign=level.number<2?'STAIRS  /  UP TO '+(level.number+1):'STAIRS  /  DOWN TO 1';
+    box(1.08,y+2.55,44.11,.11,.54,2.11,teal);
+    plaque(stairSign,1.14,y+2.55,44.11,2.03,.47,'#28443e',Math.PI/2);
+    plaque(floorBoards[level.number],0,y+3.05,24.56,5.80,.96,level.shade,Math.PI);
+    plaque(floorBoards[level.number],0,y+3.05,24.71,5.80,.96,level.shade,0);
+    box(0,y+3.05,24.64,5.84,.98,.11,teal);
+    for(const x of [-2.26,2.26])line([x,y+3.51,24.64],[x,y+4.0,24.64],.011,teal,flat);
+    box(2.53,y+2.77,42.35,4.82,.43,.112,teal);
+    plaque('←   STAIRS             LIFT   →',2.53,y+2.77,42.284,4.69,.36,level.shade,Math.PI);
+    plaque([level.mark,level.name],-7.05,y+2.29,48.443,2.34,1.44,level.shade,Math.PI);
+  }
+
+  for(const level of mallLevels)deck(level);
+
+  // Three storeys read from the street. Keep the original crossing and entrance.
+  for(const x of [mall.left,mall.right])wall(x,6.23,(mall.front+mall.back)/2,.29,12.46,mall.back-mall.front,ivory);
+  wall(0,6.23,mall.back,24.26,12.46,.24,m.chalk);
+  for(const level of mallLevels){
+    const y=level.y;
+    box(0,y+.14,22,24.26,.34,.31,strips[level.number],flat);
+    for(const sign of [-1,1]) {
+      const x=sign*7.37;
+      box(x,y+1.91,22,9.16,3.05,.061,glass,flat);
+      block(x,22,9.16,.15,y,y+3.45,true);
+      for(let post=0;post<6;post++){
+        const px=sign*(2.89+post*1.81);
+        box(px,y+1.90,21.95,.051,3.04,.11,bronze,flat);
+      }
+      box(x,y+3.43,21.95,9.23,.088,.13,teal,flat);
+    }
+    if(y>0){
+      box(0,y+1.92,22,5.65,3.03,.061,glass,flat);
+      block(0,22,5.65,.145,y,y+3.43,true);
+      box(0,y+1.91,21.90,.056,3.1,.1,bronze,flat);
+    }
+    box(0,y+3.65,22.015,24.21,.43,.34,teal);
+    box(0,y+3.91,21.83,24.21,.06,.31,bronze,flat);
+  }
+  for(const x of [-11.79,-2.85,2.85,11.79]){
+    box(x,6.34,21.83,.21,12.7,.58,teal);
+    for(const dx of [-.123,.123])box(x+dx,6.34,21.47,.032,12.7,.061,bronze,flat);
+  }
+  box(0,3.27,21.22,24.3,.15,1.92,teal);
+  box(0,3.26,20.27,24.3,.115,.072,bronze);
+  for(let i=-20;i<=20;i++)box(i*.57,3.171,21.22,.022,.093,1.82,m.oak,flat);
+  box(0,6.74,21.82,10.45,1.28,.19,teal);
+  plaque(['OSU ARCADE','SHOPPING CENTRE'],0,6.74,21.703,10.23,1.16,'#274c42',Math.PI);
+  box(0,12.47,22,24.39,.39,.31,teal);
+  floor(0,24.23,24.2,4.72,12.72,ivory);
+  floor(0,47.07,24.2,3.2,12.72,ivory);
+  for(const side of [-1,1])floor(side*8.3,35.30,7.62,19.2,12.72,ivory);
+  const skyGlass=new THREE.MeshStandardMaterial({color:0xb2d5d7,opacity:.17,transparent:true,depthWrite:false,side:THREE.DoubleSide});
+  box(0,12.75,35.35,9.1,.028,19.12,skyGlass,flat);
+  for(let z=25.96;z<=44.94;z+=1.72){
+    box(0,12.72,z,9.47,.093,.070,teal);
+    box(0,12.63,z,9.42,.028,.030,bronze,flat);
+  }
+  for(const x of [-4.47,-2.25,0,2.25,4.47])box(x,12.73,35.41,.051,.080,19.18,teal);
+  for(const [x,z] of [[-4.8,25.8],[4.8,25.8],[-4.77,42.5],[4.82,42.5]]){
+    wall(x,6.29,z,.31,12.58,.31,ivory);
+    for(const level of mallLevels)box(x,level.y+.20,z,.42,.38,.42,bronze,flat);
+  }
+  for(const level of mallLevels)for(const x of [-5.23,5.23])for(let z=28.1;z<43;z+=3.5){
+    box(x,level.y+3.75,z,.048,.030,2.42,lightBar,flat);
+  }
+
+  const shopLight=new THREE.MeshStandardMaterial({color:0xffe8c3,emissive:0xe8b477,emissiveIntensity:.56});
+  const buildInterior=makeMallInteriors(b,m,plaque);
+  for(const shop of mallShops){
+    const {wing,z,color,name,category,level,display}=shop;
+    const y=mallLevels[level].y, face=wing*6.88, sign=-wing*Math.PI/2, tint=finish(color);
+    const shopFloor={
+      home:m.oak, fabric:m.laminate, books:m.laminate,
+      fashion:m.laminate, coffee:m.tileGreen,
+    }[display]??m.insideTile;
+    box(wing*9.4,y+.013,z,4.99,.023,7.19,shopFloor,flat);
+    for(const s of [-1,1]){
+      wall(wing*9.42,y+1.63,z+s*3.61,5.0,3.26,.101,ivory);
+      box(wing*9.36,y+.079,z+s*3.544,4.86,.13,.036,m.skirting,flat);
+      const panel=z+s*2.63;
+      box(face,y+1.38,panel,.065,2.64,1.57,glass,flat);
+      block(face,panel,.104,1.57,y+.18,y+2.72);
+      box(face,y+.05,panel,.14,.10,1.63,bronze,flat);
+      for(const border of [-1,1])box(face,y+1.37,panel+border*.77,.125,2.73,.066,teal);
+    }
+    box(face,y+3.11,z,.18,.72,7.19,tint);
+    const type=display==='fashion'||display==='home'||display==='coffee'?'Fraunces,serif':display==='tech'||display==='beauty'?'"DM Sans",sans-serif':'"Barlow Condensed",sans-serif';
+    plaque([name,category],face-wing*.097,y+3.11,z,6.89,.59,color,sign,type);
+    box(face-wing*.03,y+2.735,z,.13,.018,7.05,shopLight,flat);
+    const poster=displayPhoto(shop.id);
+    if(poster){
+      box(face+wing*.17,y+1.48,z+2.63,.07,1.97,1.34,teal);
+      photo(poster,face+wing*.13,y+1.48,z+2.63,1.25,1.85,sign);
+    }
+    buildInterior(shop);
+  }
+
+  function planter(x,y,z,w,d){
+    box(x,y+.22,z,w,.44,d,m.clay);
+    box(x,y+.448,z,w+.07,.048,d+.07,bronze,flat);
+    box(x,y+.473,z,w-.13,.022,d-.13,m.soil,flat);
+    block(x,z,w,d,y,y+.48);
+    for(let i=0;i<Math.ceil(d*7);i++){
+      const angle=i*2.399, xx=x+Math.sin(angle)*w*.31, zz=z-d*.41+(i+.5)*d/Math.ceil(d*7)*.80;
+      const tall=.19+(i%7)*.073;
+      ellipsoid(xx,y+.52+tall*.38,zz,.081,tall,.058,m.leaf[i%5],{rotation:[.52*Math.sin(angle),angle,.48*Math.cos(angle)],shadow:false});
+    }
+  }
+  planter(0,0,35.37,2.18,5.12);
+  for(const x of [-1.30,1.30]){
+    box(x,.465,35.37,.45,.087,4.76,m.oak,flat);
+    block(x,35.37,.45,4.76,0,.51);
+  }
+  for(const x of [-3.30,3.3])planter(x,4.12,25.91,.66,1.11);
+  for(const x of [-10.37,10.37])planter(x,8.24,44.97,1.16,1.82);
+
+  function terraceTable(x,z,count){
+    const y=8.24;
+    cylinder(x,y+.389,z,.057,.074,.75,teal,flat,12);
+    cylinder(x,y+.775,z,.405,.408,.068,m.oak,flat,22);
+    block(x,z,.75,.75,y,y+.80);
+    box(x+.12,y+.825,z-.08,.109,.031,.101,m.cream,flat);
+    for(let i=0;i<count;i++){
+      const a=i*Math.PI*2/count, px=x+Math.sin(a)*.68,pz=z+Math.cos(a)*.68;
+      box(px,y+.453,pz,.344,.058,.345,m.clay,{rotation:[0,a,0],shadow:false});
+      box(px+Math.sin(a)*.153,y+.668,pz+Math.cos(a)*.153,.334,.414,.039,tintForSeat,{rotation:[0,a,0],shadow:false});
+      for(const off of [-.12,.12])box(px+off,y+.209,pz,.025,.43,.31,teal,{rotation:[0,a,0],shadow:false});
+    }
+  }
+  const tintForSeat=finish(0xa06642);
+  for(const [x,z] of [[8.25,37.05],[10.18,37.13],[8.25,39.18],[10.18,39.26],[8.28,41.11],[10.21,41.18]])terraceTable(x,z,3);
+  plaque(['FOOD TERRACE','OPEN SEATING'],7.12,10.93,38.38,5.62,.74,'#42647d',-Math.PI/2);
+  box(7.21,10.93,38.38,.117,.78,5.69,teal);
+  for(const z of [29.05,32.48,37.55,40.93]){
+    const x=z<35?1.04:-1.06;
+    line([x,12.62,z],[x,10.97,z],.011,teal,flat);
+    b.cylinder(x,10.90,z,.058,.256,.19,bronze,flat,18);
+    b.cylinder(x,10.801,z,.245,.245,.020,lightBar,flat,18);
+  }
+  plaque(['OSU ARCADE','G HIGH STREET   /   1 STYLE & HOME   /   2 FOOD TERRACE'],11.67,1.90,24.97,3.28,1.28,'#30524a',-Math.PI/2);
+  photo(displayPhoto('cloth'),-11.78,2.04,24.82,2.20,2.04,Math.PI/2);
+
+  for(const [x,y,z,intensity] of [[0,3.46,25.8,18],[-3.5,3.5,38,14],[3.8,7.48,34.2,13],[4.05,11.55,39.20,21]]){
+    const light=new THREE.PointLight(0xffdfb4,intensity,10.6,2);
+    light.position.set(x,y,z);
+    scene.add(light);
+  }
+
+  for(let z=zebra.firstStripe;z<=zebra.lastStripe;z+=zebra.spacing)box(zebra.x,-.061,z,zebra.halfWidth*2,.008,.52,m.paint,flat);
+  box(zebra.x+stopLineOffset,-.061,10.75,.168,.008,3.3,m.paint,flat);
+  box(zebra.x-stopLineOffset,-.061,16.7,.168,.008,3.3,m.paint,flat);
+  streetFixtures(b,m,paintedSign);
+  for(const x of [-11.35,-8.65]){
+    cylinder(x,1.14,20.86,.055,.055,2.26,teal);
+    block(x,20.86,.14,.14,0,2.26);
+  }
+  box(-10,2.33,20.65,3.18,.13,1.6,m.green);
+  box(-10,.235,20.86,2.51,.47,.43,m.oak);
+  block(-10,20.86,2.51,.43,0,.47,true);
+  plaque('TROTRO  /  OSU',-10,2.13,20.12,2.75,.33,'#254a40',Math.PI);
+  return buildMallLift(b,m,scene,paintedSign);
+}

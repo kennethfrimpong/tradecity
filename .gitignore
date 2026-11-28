@@ -1,0 +1,4 @@
+node_modules/
+dist/
+tradecity.zip
+.DS_Store

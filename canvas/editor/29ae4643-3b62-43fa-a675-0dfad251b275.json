@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "nodes": {
+    "prototype-design": {
+      "x": 96,
+      "y": 96
+    },
+    "street-art": {
+      "x": 96,
+      "y": 576
+    },
+    "plate-art": {
+      "x": 96,
+      "y": 1056
+    },
+    "map-art": {
+      "x": 656,
+      "y": 96
+    },
+    "ingredients-art": {
+      "x": 656,
+      "y": 576
+    }
+  },
+  "viewport": {
+    "x": 145.5,
+    "y": 285.5,
+    "zoom": 1
+  },
+  "view": "canvas"
+}

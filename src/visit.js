@@ -1,0 +1,516 @@
+import * as THREE from 'three';
+import { selectedCity,arrival as spawn } from './cities.js';
+import './game-ui.css';
+import './visit.css';
+import './district.css';
+import { courtyardName, currentShop, districtRoad, inCourtyard, insideMall } from './district.js';
+import { createAtlas } from './atlas.js';
+import { createMinimap } from './minimap.js';
+import { exchange, garden, inExchange, inGarden, inGardenDistrict } from './garden-layout.js';
+import { createGardenWalk } from './garden-walk.js';
+import { setupStreetRoom } from './street-room.js';
+import { createShopCounter } from './shop-counter.js';
+import { buildVisitWorld, counter, doorway } from './visit-world.js';
+import { createVisitOrder } from './visit-order.js';
+import { createVisitPhysics, fixedStep } from './visit-physics.js';
+import { createVisitSound } from './visit-sound.js';
+import { createMallLift } from './mall-lift.js';
+import { floorNumber, mallLevels } from './mall-layout.js';
+
+const app = document.querySelector('#app');
+document.title = `TradeCity | ${selectedCity.district}, ${selectedCity.name}`;
+app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} business district">
+  <canvas id="visit-canvas" tabindex="-1" aria-label="Walkable business district"></canvas>
+  <header class="visit-hud">
+    <div class="visit-location">
+      <span id="visit-area" class="visit-area game-display">Osu</span>
+      <span class="visit-district">${selectedCity.district} · ${selectedCity.name}</span>
+    </div>
+    <div class="hud-actions"><button class="visit-sound" id="people-button" type="button" disabled>People</button><button class="visit-sound" id="atlas-button" type="button" disabled><i class="street-map-icon" aria-hidden="true"></i>Map <kbd>M</kbd></button>
+    <button type="button" id="visit-sound" class="visit-sound" aria-label="Sound" aria-pressed="false">
+      <span class="sound-symbol" aria-hidden="true"></span><span id="visit-sound-status">Sound off</span>
+    </button></div>
+  </header>
+  <button type="button" class="minimap" aria-label="Open neighborhood map" title="Open neighborhood map" hidden><canvas aria-hidden="true"></canvas><span class="minimap-caption"></span><kbd aria-hidden="true">M</kbd></button>
+  <aside id="nav-guide" hidden><b class="nav-arrow">↑</b><div><strong></strong><small></small></div><button data-cancel aria-label="Cancel route">×</button><button data-follow>Follow route</button></aside>
+  <div class="visit-stage-note" aria-live="polite">
+    <div id="visit-hint" class="visit-hint">Loading the street…</div>
+    <div id="visit-speech" class="visit-speech" hidden></div>
+    <button type="button" id="visit-talk" class="visit-order" hidden><kbd>E</kbd><span></span></button>
+    <button type="button" id="visit-shop" class="visit-order" hidden><kbd>E</kbd><span>Browse shop</span></button>
+    <button type="button" id="visit-garden" class="visit-order" hidden><kbd>E</kbd><span>Start garden loop</span></button>
+    <button type="button" id="visit-lift" class="visit-order" hidden><kbd>E</kbd><span>Use the lift</span></button>
+    <button type="button" id="visit-order" class="visit-order" hidden><kbd>E</kbd><span>Order at the counter</span></button>
+  </div>
+  <footer id="visit-controls" class="visit-controls" hidden>
+    <div class="visit-desktop-input"><kbd>WASD</kbd> Move <span></span> <kbd>Shift</kbd> Jog <span></span> <kbd>Drag</kbd> Look</div>
+    <div id="visit-stick" class="visit-stick" role="group" aria-label="Move joystick">
+      <i class="stick-guide" aria-hidden="true"></i><i id="stick-knob" aria-hidden="true"></i>
+    </div>
+    <span class="visit-touch-look">Drag to look</span>
+  </footer>
+  <dialog class="district-dialog" id="district-atlas" aria-label="Neighborhood map"></dialog>
+  <dialog class="district-dialog" id="street-room" aria-label="Shared street"></dialog>
+  <dialog class="district-dialog" id="shop-counter" aria-label="Shopping counter"></dialog>
+  <dialog class="district-dialog" id="mall-lift-dialog" aria-label="Osu Arcade lift"></dialog>
+  <dialog id="visit-ticket" class="visit-ticket" aria-labelledby="ticket-title"></dialog>
+</main>`;
+
+const canvas = document.querySelector('#visit-canvas');
+const joystick = document.querySelector('#visit-stick');
+const knob = document.querySelector('#stick-knob');
+const dialog = document.querySelector('#visit-ticket');
+const mapDialog = document.querySelector('#district-atlas');
+const shopDialog = document.querySelector('#shop-counter');
+const shopButton = document.querySelector('#visit-shop');
+const gardenButton = document.querySelector('#visit-garden');
+const liftButton = document.querySelector('#visit-lift');
+const liftDialog = document.querySelector('#mall-lift-dialog');
+const mapButton = document.querySelector('#atlas-button');
+const peopleDialog = document.querySelector('#street-room');
+const peopleButton = document.querySelector('#people-button');
+let liftControl, clockText='';
+const modalOpen = () => dialog.open || mapDialog.open || shopDialog.open || peopleDialog.open || liftDialog.open;
+peopleButton.onclick = () => {
+  if(liftControl?.busy())return;
+  atlas.manual();
+  resetInputs();
+  peopleDialog.showModal();
+};
+peopleDialog.addEventListener('close', resumeWalk);
+let atlas;
+function resumeWalk() { resetInputs(); canvas.focus({preventScroll:true}); }
+const retail = createShopCounter(shopDialog,resumeWalk);
+function browse() {
+  const shop=currentShop(player.x,player.z,player.y);
+  if(shop && !modalOpen()) { resetInputs(); atlas.manual(); retail.open(shop); }
+}
+shopButton.onclick=browse;
+mapButton.onclick=()=>{if(!liftControl?.busy())atlas?.open();};
+liftButton.onclick=()=>{atlas?.manual();liftControl?.open();};
+const orderButton = document.querySelector('#visit-order');
+const hint = document.querySelector('#visit-hint');
+const talkButton = document.querySelector('#visit-talk');
+const speech = document.querySelector('#visit-speech');
+const requests = {
+  Adwoa:'One scoop, egg and plantain. Just a little shito, please.',
+  Kwame:'Two scoops for me, with spaghetti, wele and hot shito.',
+  Esi:'One scoop with gari and egg, please. I’ll skip the shito today.',
+};
+let speechUntil = 0;
+function vendor(){
+  const fruit=world?.fruitPosition();
+  if(fruit && Math.hypot(player.x-fruit.x,player.z-fruit.z)<1.45)return {id:'fruit',name:'Akosua · Fruit seller',label:'Greet the fruit seller',line:'Fresh oranges. Do you want one peeled?'};
+  if(Math.hypot(player.x+7.4,player.z-5.43)<1.38)return {id:'momo',name:'Abena · MTN MoMo',label:'Greet the MoMo agent',line:'Akwaaba. Cash in or cash out?'};
+  if(Math.hypot(player.x-7.75,player.z-6.6)<1.3)return {id:'fanmilk',name:'Yaw · FanMilk',label:'Talk to the FanMilk hawker',line:'Cold FanIce here! Vanilla or chocolate?'};
+}
+function speak() {
+  const seller=vendor();
+  if(seller){
+    world.greetVendor(seller.id,player);
+    speech.innerHTML='<strong>'+seller.name+'</strong><span>'+seller.line+'</span>';
+    speechUntil=performance.now()+4800;updateHint();return;
+  }
+  const local = world?.nearby(player.x,player.z);
+  if (!local || !ticket.takeTicket(local.name)) return;
+  world.greet(local,player.x,player.z);
+  speech.innerHTML = `<strong>${local.name}</strong><span>${requests[local.name]}</span>`;
+  speechUntil = performance.now()+5500;
+  updateHint();
+}
+const locationLabel = document.querySelector('#visit-area');
+const districtLabel = document.querySelector('.visit-district');
+const controls = document.querySelector('#visit-controls');
+const soundButton = document.querySelector('#visit-sound');
+const audio = createVisitSound();
+const keys = new Set();
+const moveKeys = new Set(['w', 's', 'a', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift']);
+const stick = { x: 0, y: 0, id: null };
+const player = { x: spawn.x, z: spawn.z, yaw: spawn.yaw, pitch: spawn.pitch, facing: spawn.yaw, vx: 0, vz: 0 };
+let physics;
+let capsule;
+player.y = 0;
+const gardenWalk=createGardenWalk(gardenButton,player,()=>{
+  atlas?.cancel();
+  resetInputs();
+  canvas.focus({preventScroll:true});
+});
+let world;
+let drag;
+let lastHint = null;
+
+const mobile = () => matchMedia('(pointer: coarse), (max-width: 700px)').matches;
+const clamp = THREE.MathUtils.clamp;
+const lerp = THREE.MathUtils.lerp;
+const counterRange = () => Math.abs(player.x - counter.x) < 2.08 && Math.abs(player.z - counter.z) < .91;
+const inRoom = () => player.z < doorway.z - .09 && player.x > -5.14 && player.x < 5.61;
+
+function resetInputs() {
+  keys.clear();
+  lastInputAngle = null;
+  stick.x = 0;
+  stick.y = 0;
+  stick.id = null;
+  drag = null;
+  knob.style.transform = 'translate(-50%, -50%)';
+  canvas.classList.remove('looking');
+}
+
+const ticket = createVisitOrder(dialog, () => {
+  resetInputs();
+  canvas.focus({ preventScroll: true });
+}, audio.serve);
+
+function orderHere() {
+  if (!world || !counterRange() || dialog.open) return;
+  world.greetVendor('kitchen', player);
+  player.vx = 0;
+  player.vz = 0;
+  resetInputs();
+  ticket.open();
+}
+
+function updateHint() {
+  const inside = inRoom();
+  const atCounter = counterRange();
+  const local = world.nearby(player.x,player.z);
+  const chatting = performance.now()<speechUntil && !atCounter;
+  speech.hidden = !chatting;
+  const seller=vendor();
+  const talk = !atCounter && !chatting && (seller || (local && ticket.canTakeTicket()));
+  talkButton.hidden = !talk;
+  if (talk) {
+    const label = seller?.label ?? ('Take '+local.name+'’s ticket');
+    if (talkButton.lastElementChild.textContent !== label) talkButton.lastElementChild.textContent = label;
+  }
+  const shop=currentShop(player.x,player.z,player.y);
+  const inArcade=insideMall(player.x,player.z);
+  const inLift=liftControl?.busy();
+  const floor=inArcade?mallLevels[floorNumber(player.y)]:null;
+  const nearLift=!inLift&&inArcade&&liftControl?.near();
+  shopButton.hidden=!shop||inLift;
+  liftButton.hidden=!nearLift;
+  const shopLabel=shop?.food?'Order at '+shop.name:shop?'Browse '+shop.name:'';
+  if (shop && shopButton.lastElementChild.textContent!==shopLabel) shopButton.lastElementChild.textContent=shopLabel;
+  const activity=gardenWalk.update(performance.now());
+  const next = inLift ? liftControl.status() : activity ? activity : inside && !(shop || atCounter || talk || chatting || !document.querySelector('#nav-guide').hidden) ? 'Walk up to the serving counter' : '';
+  if (lastHint !== next) {
+    hint.textContent = next;
+    hint.hidden = !next;
+    lastHint = next;
+  }
+  orderButton.hidden = !atCounter;
+  const location = inLift?'Osu Arcade':shop?shop.name:floor?floor.name:inside?'Aunty Ama’s Waakye':
+    inExchange(player.x,player.z)?exchange.name:inGarden(player.x,player.z)?garden.name:inGardenDistrict(player.x,player.z)?'Garden District':inCourtyard(player.x,player.z)?courtyardName:player.x>17&&player.z>20?'Market Lane':districtRoad;
+  if (locationLabel.textContent !== location) locationLabel.textContent = location;
+  const caption=(floor?`Osu Arcade · ${floor.mark}`:`${selectedCity.district} · ${selectedCity.name}`)+(clockText?' · '+clockText:'');
+  if(districtLabel.textContent!==caption)districtLabel.textContent=caption;
+  audio.setRoom(inside || inArcade);
+}
+
+const desiredMovement = new THREE.Vector2();
+let inputHeading = 0;
+let lastInputAngle = null;
+let freeLookUntil = 0;
+const angleDelta = (to, from) => Math.atan2(Math.sin(to-from), Math.cos(to-from));
+
+function move(dt) {
+  if(liftControl?.busy())return liftControl.tick(dt);
+  if (modalOpen()) return 0;
+  const vertical = Number(keys.has('w') || keys.has('arrowup')) - Number(keys.has('s') || keys.has('arrowdown')) - stick.y;
+  const horizontal = Number(keys.has('d')) - Number(keys.has('a')) + stick.x;
+  const turn = Number(keys.has('arrowright')) - Number(keys.has('arrowleft'));
+  player.yaw += turn * dt * 1.55;
+
+  const hasInput = Math.hypot(horizontal,vertical) > .08;
+  const inputAngle = Math.atan2(horizontal, vertical);
+  if (!hasInput) lastInputAngle=null;
+  // Capture the view on a fresh steering gesture. Camera follow cannot turn a held key into a circle.
+  if(hasInput && (lastInputAngle===null || Math.abs(angleDelta(inputAngle,lastInputAngle))>.45 || drag || turn)){
+    inputHeading=player.yaw;
+    lastInputAngle=inputAngle;
+  }
+  const sinYaw = Math.sin(inputHeading);
+  const cosYaw = Math.cos(inputHeading);
+  desiredMovement.set(horizontal * cosYaw + vertical * sinYaw, horizontal * sinYaw - vertical * cosYaw);
+  if (desiredMovement.lengthSq() > 1) desiredMovement.normalize();
+  const target=atlas?.target();
+  if(target){
+    desiredMovement.set(target[0]-player.x,target[1]-player.z);
+    if(desiredMovement.lengthSq()>0.0025){
+      desiredMovement.normalize();
+      const direction=Math.atan2(desiredMovement.x,-desiredMovement.y);
+      const difference=direction-player.yaw;
+      player.yaw+=Math.atan2(Math.sin(difference),Math.cos(difference))*(1-Math.exp(-dt*4.5));
+    }
+  }
+  const moving=desiredMovement.lengthSq()>.005;
+  const direction = Math.atan2(desiredMovement.x,-desiredMovement.y);
+  if(moving) player.facing+=clamp(angleDelta(direction,player.facing),-5.6*dt,5.6*dt);
+  if(hasInput && !target && !turn && !drag && performance.now()>freeLookUntil){
+    player.yaw+=angleDelta(direction,player.yaw)*(1-Math.exp(-dt*2.7));
+  }
+  const pivotScale = moving ? .19+.81*Math.max(0,Math.cos(angleDelta(direction,player.facing))) : 1;
+  const focus=atlas?.look();
+  if(!moving && focus && !drag && !turn && performance.now()>freeLookUntil){
+    const toward=Math.atan2(focus[0]-player.x,player.z-focus[1]);
+    player.yaw+=angleDelta(toward,player.yaw)*(1-Math.exp(-dt*4));
+    player.facing+=angleDelta(toward,player.facing)*(1-Math.exp(-dt*5));
+  }
+  const speed = (keys.has('shift') ? 3.38 : 1.58)*pivotScale;
+  const ease = 1 - Math.exp(-dt * (desiredMovement.lengthSq() ? 7 : 10));
+  player.vx = lerp(player.vx, desiredMovement.x * speed, ease);
+  player.vz = lerp(player.vz, desiredMovement.y * speed, ease);
+
+  const oldX = player.x;
+  const oldZ = player.z;
+  const motion = capsule.move(player.vx, player.vz);
+  player.x = motion.x;
+  player.z = motion.z;
+  player.y = motion.y;
+  const distance = Math.hypot(player.x - oldX, player.z - oldZ);
+  return distance;
+}
+
+const camera = new THREE.PerspectiveCamera(58, 1, .075, 128);
+const anchor = new THREE.Vector3();
+const focusPoint = new THREE.Vector3();
+const camDirection = new THREE.Vector3();
+const ray = new THREE.Ray();
+const rayHit = new THREE.Vector3();
+let cameraDistance = 3.9;
+let cameraElevation = 0;
+
+function updateCamera(dt, first = false) {
+  const sin = Math.sin(player.yaw);
+  const cos = Math.cos(player.yaw);
+  const pitchSin = Math.sin(player.pitch);
+  const pitchCos = Math.cos(player.pitch);
+  const indoors = inRoom() || insideMall(player.x,player.z);
+  const restDistance = indoors ? (mobile() ? 2.6 : 2.82) : (mobile() ? 4.05 : 4.25);
+  const side = indoors ? .21 : .42;
+  cameraElevation = THREE.MathUtils.damp(cameraElevation,player.y,10,dt);
+
+  anchor.set(player.x + cos * side, 1.47 + cameraElevation, player.z + sin * side);
+  focusPoint.set(player.x + sin * 1.77 + cos * side, 1.51 + cameraElevation, player.z - cos * 1.77 + sin * side);
+  camDirection.set(-sin * pitchCos, pitchSin, cos * pitchCos);
+  ray.set(anchor, camDirection);
+  let distance = restDistance;
+  for (const box of world.walls) {
+    if (!ray.intersectBox(box, rayHit)) continue;
+    const hit = rayHit.distanceTo(anchor);
+    distance = Math.min(distance, hit - .16);
+  }
+  distance = Math.max(.28, distance);
+  cameraDistance = first || distance < cameraDistance ? distance : lerp(cameraDistance, distance, 1 - Math.exp(-dt * 9));
+  camera.position.copy(anchor).addScaledVector(camDirection, cameraDistance);
+  camera.lookAt(focusPoint);
+  world.player.group.visible = cameraDistance > .68;
+}
+
+window.addEventListener('keydown', event => {
+  if (mapDialog.open && event.key.toLowerCase()==='m' && event.target.tagName!=='INPUT') {mapDialog.close();return;}
+  if (!world || modalOpen() || liftControl?.busy() || event.altKey || event.metaKey || event.ctrlKey) return;
+  const key = event.key.toLowerCase();
+  if(key==='m' && !event.repeat){event.preventDefault();atlas?.open();return;}
+  if (moveKeys.has(key)) {
+    atlas?.manual();
+    event.preventDefault();
+    keys.add(key);
+  } else if (key === 'e' && !event.repeat) {
+    if (!liftButton.hidden) liftButton.click();
+    else if (!shopButton.hidden) browse();
+    else if (!gardenButton.hidden) gardenButton.click();
+    else if (counterRange()) orderHere();
+    else if (!talkButton.hidden) speak();
+  }
+});
+window.addEventListener('keyup', event => keys.delete(event.key.toLowerCase()));
+window.addEventListener('blur', resetInputs);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) resetInputs();
+});
+orderButton.addEventListener('click', orderHere);
+talkButton.addEventListener('click',speak);
+soundButton.addEventListener('click', () => {
+  const enabled = audio.toggle();
+  soundButton.setAttribute('aria-pressed', String(enabled));
+  document.querySelector('#visit-sound-status').textContent = enabled ? 'Sound on' : 'Sound off';
+});
+
+canvas.addEventListener('pointerdown', event => {
+  if (!world || modalOpen() || liftControl?.busy() || event.button !== 0 || drag) return;
+  atlas?.manual();
+  drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
+  canvas.focus({ preventScroll: true });
+  canvas.setPointerCapture(event.pointerId);
+  canvas.classList.add('looking');
+});
+canvas.addEventListener('pointermove', event => {
+  if (drag?.id !== event.pointerId) return;
+  freeLookUntil=performance.now()+950;
+  player.yaw += (event.clientX - drag.x) * .0048;
+  player.pitch = clamp(player.pitch + (event.clientY - drag.y) * .0052, -.11, 1.03);
+  drag.x = event.clientX;
+  drag.y = event.clientY;
+});
+function stopLook(event) {
+  if (drag?.id !== event.pointerId) return;
+  drag = null;
+  canvas.classList.remove('looking');
+}
+
+function updateStick(event) {
+  if (stick.id !== event.pointerId) return;
+  const bounds = joystick.getBoundingClientRect();
+  const range = bounds.width * .43;
+  let x = (event.clientX - bounds.x - bounds.width / 2) / range;
+  let y = (event.clientY - bounds.y - bounds.height / 2) / range;
+  const length = Math.hypot(x, y);
+  if (length > 1) {
+    x /= length;
+    y /= length;
+  }
+  stick.x = Math.abs(x) < .08 ? 0 : x;
+  stick.y = Math.abs(y) < .08 ? 0 : y;
+  knob.style.transform = `translate(calc(-50% + ${x * range * .70}px), calc(-50% + ${y * range * .70}px))`;
+}
+joystick.addEventListener('pointerdown', event => {
+  if (!world || modalOpen() || liftControl?.busy() || event.button !== 0 || stick.id !== null) return;
+  joystick.setPointerCapture(event.pointerId);
+  atlas?.manual();
+  stick.id = event.pointerId;
+  updateStick(event);
+});
+joystick.addEventListener('pointermove', updateStick);
+function stopStick(event) {
+  if (stick.id !== event.pointerId) return;
+  stick.id = null;
+  stick.x = 0;
+  stick.y = 0;
+  knob.style.transform = 'translate(-50%, -50%)';
+}
+
+for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  canvas.addEventListener(name, stopLook);
+  joystick.addEventListener(name, stopStick);
+}
+
+async function run() {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+
+  const scene = new THREE.Scene();
+  function fit() {
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+    if (!width || !height) return;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile() ? 1.25 : 1.6));
+    renderer.setSize(width, height, false);
+    camera.fov = width / height < .85 ? 72 : 58;
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+  }
+  new ResizeObserver(fit).observe(canvas);
+  window.addEventListener('resize', fit);
+  fit();
+
+  world = await buildVisitWorld(scene, Math.min(renderer.capabilities.getMaxAnisotropy(), 6));
+  physics = await createVisitPhysics(world.obstacles,world.slabs,world.slopes);
+  capsule = physics.character(player.x,player.z);
+  world.start(physics);
+  physics.step();
+  world.player.group.position.set(player.x, player.y, player.z);
+  world.player.group.rotation.y = -player.facing;
+  updateCamera(1 / 60, true);
+  liftControl=createMallLift({visual:world.mallLift,player,dialog:liftDialog,resetInputs,onClose:resumeWalk,
+    position(x,y,z){player.x=x;player.y=y;player.z=z;capsule.place(x,y,z);}});
+  atlas=createAtlas({dialog:mapDialog,player,findRoute:world.findRoute,resetInputs,onClose:resumeWalk,liftControl});
+  const minimap=createMinimap({button:document.querySelector('.minimap'),player,atlas,liftControl,walkObjective:gardenWalk.objective});
+  const social=setupStreetRoom({scene,world,dialog:peopleDialog,button:peopleButton,player});
+  peopleButton.disabled=false;
+  mapButton.disabled=false;
+  controls.hidden = false;
+  updateHint();
+
+  let previous = 0;
+  let accumulated = 0;
+  const clock=new Intl.DateTimeFormat('en-GB',{timeZone:selectedCity.timeZone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  let lastMinute=-1;
+  let stepDistance = 0;
+  let gaitSpeed = 0;
+  renderer.setAnimationLoop(timestamp => {
+    const dt = previous ? Math.min(.12, (timestamp - previous) / 1000) : fixedStep;
+    previous = timestamp;
+    if (document.hidden) return;
+    const minute=Math.floor(Date.now()/60000);
+    if(minute!==lastMinute){
+      const value=clock.format(new Date());
+      const [hr,min]=value.split(':').map(Number);
+      world.setHour(hr+min/60);
+      clockText=value;
+      lastMinute=minute;
+    }
+    if(!modalOpen())atlas.update();
+    accumulated += dt;
+    while (accumulated >= fixedStep) {
+      const moved = move(fixedStep);
+      const speed = moved / fixedStep;
+      gaitSpeed = speed;
+      stepDistance += moved;
+      const stride = speed > 2.2 ? 1.13 : .69;
+      if (stepDistance >= stride) {
+        stepDistance %= stride;
+        audio.step();
+      }
+      world.player.group.position.set(player.x,player.y,player.z);
+      world.player.group.rotation.y = -player.facing;
+      world.tick(fixedStep,player);
+      physics.step();
+      const glance = angleDelta(player.facing,player.yaw) * (1-THREE.MathUtils.smoothstep(speed,.06,.76));
+      world.player.animate(fixedStep,speed,glance);
+      accumulated -= fixedStep;
+    }
+    social.tick(dt,gaitSpeed);
+    world.fan.rotation.y += dt * 9;
+    updateCamera(dt);
+    if(!modalOpen()){
+      updateHint();
+      minimap.update(timestamp);
+    }
+    world.trackLight(player.x,player.z,player.y);
+    renderer.render(scene, camera);
+  });
+
+  if (new URLSearchParams(location.search).has('ohmygamePlaytest')) {
+    const posePoint = new THREE.Vector3();
+    globalThis.__OHMYGAME_PLAYTEST__ = {
+      snapshot: () => ({
+        position: { x: Number(player.x.toFixed(2)), z: Number(player.z.toFixed(2)) },
+        area: currentShop(player.x,player.z,player.y)?.id ?? (insideMall(player.x,player.z)?'mall':inRoom()?'restaurant':inExchange(player.x,player.z)?exchange.id:inGarden(player.x,player.z)?garden.id:inGardenDistrict(player.x,player.z)?'garden district':inCourtyard(player.x,player.z)?'palm court':player.x>17&&player.z>20?'market lane':'street'), navigation:atlas.info(), atCounter: counterRange(),
+        mallLevel:insideMall(player.x,player.z)?floorNumber(player.y):null,lift:liftControl.info(),
+        shared:social.info(), ambientShoppers:world.ambientCount(), ticket: dialog.open, pedestrians:world.positions(), pedestrianGaits:world.pedestrianGaits(), floorHeight:Number(player.y.toFixed(3)),
+        gardenWalk:gardenWalk.info(),minimap:minimap.info(), viewYaw:player.yaw, facing:player.facing, streetLife:world.streetState(),
+        avatarPose: {
+          speed: +gaitSpeed.toFixed(3),
+          joints: Object.fromEntries(['Hips','LeftFoot','RightFoot','Head'].map(name => {
+            const joint = world.player.body.getObjectByName(name);
+            return [name, joint.getWorldPosition(posePoint).toArray().map(v => +v.toFixed(4))];
+          })),
+          headYaw: +world.player.body.getObjectByName('Head').rotation.y.toFixed(3),
+        },
+        camera: Number(cameraDistance.toFixed(2)),
+        drawCalls: renderer.info.render.calls,
+      }),
+    };
+  }
+}
+
+run().catch(error => {
+  console.error('TradeCity could not open the 3D visit:', error);
+  hint.textContent = 'The 3D scene could not load. Reload the preview to try again.';
+});

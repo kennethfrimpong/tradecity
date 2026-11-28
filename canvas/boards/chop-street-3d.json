@@ -1,0 +1,444 @@
+{
+  "version": 1,
+  "viewport": {
+    "width": 1280,
+    "height": 720
+  },
+  "nodes": [
+    {
+      "id": "visit-design",
+      "type": "document",
+      "title": "TradeCity · 3D business district",
+      "data": {
+        "documentId": "chop-street-3d"
+      }
+    },
+    {
+      "id": "roaming-street",
+      "type": "asset",
+      "title": "Street at the start of the visit",
+      "description": "From the playable street, you can see straight through the open door.",
+      "data": {
+        "assetId": "roaming-street",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "serving-counter",
+      "type": "asset",
+      "title": "At the waakye counter",
+      "description": "The order prompt appears when the player reaches the serving counter.",
+      "data": {
+        "assetId": "serving-counter",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "waakye-plating",
+      "type": "asset",
+      "title": "Plating at the counter",
+      "data": {
+        "assetId": "waakye-plating",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "street-cast",
+      "type": "file",
+      "title": "Player, cook and customers",
+      "description": "Five textured GLBs with baked animation clips used in the visit.",
+      "data": {
+        "path": "src/assets/people",
+        "directory": true
+      }
+    },
+    {
+      "id": "market-props",
+      "type": "file",
+      "title": "Market and dining room props",
+      "data": {
+        "path": "src/assets/market",
+        "directory": true
+      }
+    },
+    {
+      "id": "arcade-merchandise",
+      "type": "image",
+      "title": "Osu Arcade shop window photographs",
+      "description": "Four photographic panels used on the shop displays and counter menus.",
+      "data": {
+        "prompt": "A square contact sheet for physical shop posters. Four equal square edge-to-edge photographs in a precise two by two grid. No borders, gutters, lettering or typography. Refined product photographs taken in a contemporary Accra shopping arcade for four independent stores. Each quadrant must be its own distinct realistic camera photograph and its own independent composition. TOP LEFT: open shallow carved wooden calabash of dark red dried hibiscus flowers, with a few dried petals nearby, a clear tumbler of ruby sobolo catching a slant of sunlight, rich olive green seamless backdrop. TOP RIGHT: close-up of bold black, deep indigo, mustard yellow and burnt orange Ghanaian wax print cotton draped from upper left to lower right in a dramatic fold, tactile cotton weave, the graphic pattern in tight focus; edge of terracotta studio backdrop. BOTTOM LEFT: stack of colorful clothbound pocket notebooks in ivory, saffron and rust, one open to cream blank ruled paper with a sharp pencil resting on it, on an ochre wood desk. BOTTOM RIGHT: macro product still life of a white fabric-braided USB-C cable neatly coiled on a midnight teal blue tabletop, connector in sharp focus, directional cyan light. Premium analog still life campaign photography with tactile texture, realistic product scale, tight detailed framing, shadows with volume, rich color and optical depth.",
+        "model": {
+          "provider": "codex-cli",
+          "id": "codex-image"
+        },
+        "resolution": "1K",
+        "aspectRatio": "1:1",
+        "images": [],
+        "assetId": "030a0af9-7d47-4928-afe9-c612c4f66ab0"
+      }
+    },
+    {
+      "id": "osu-arcade",
+      "type": "asset",
+      "title": "Osu Arcade · High Street atrium",
+      "description": "The playable ground-floor concourse with the upper gallery, bridge, and stairs visible.",
+      "data": {
+        "assetId": "osu-arcade",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "osu-arcade-bridge",
+      "type": "asset",
+      "title": "Osu Arcade · Level 1 bridge",
+      "description": "A gameplay capture on the bridge between the shops on Level 1.",
+      "data": {
+        "assetId": "osu-arcade-bridge",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "osu-arcade-terrace",
+      "type": "asset",
+      "title": "Osu Arcade · Food Terrace",
+      "description": "The playable top floor with shared seating beside the restaurants.",
+      "data": {
+        "assetId": "osu-arcade-terrace",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "osu-arcade-floor-plan",
+      "type": "asset",
+      "title": "Osu Arcade · Mall directory",
+      "description": "The Level 2 map with a restaurant selected and directions to the lift.",
+      "data": {
+        "assetId": "osu-arcade-floor-plan",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "osu-arcade-campaigns",
+      "type": "asset",
+      "title": "Osu Arcade · Upper-floor merchandise artwork",
+      "description": "Production artwork for the six upper-floor shop windows and browse screens.",
+      "data": {
+        "assetId": "osu-arcade-campaigns",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "district-map",
+      "type": "asset",
+      "title": "Finding Efe’s textile stall with item search",
+      "description": "A phone-sized Osu map showing two matches for printed cotton and the highlighted walking route to Efe’s stall.",
+      "data": {
+        "assetId": "district-map",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "active-street",
+      "type": "asset",
+      "data": {
+        "assetId": "active-street",
+        "mediaType": "image"
+      },
+      "title": "Fruit hawker at the crossing",
+      "description": "The arcade pavement and the trotro lane opposite the restaurant."
+    },
+    {
+      "id": "osu-zebra-crossing",
+      "type": "asset",
+      "title": "Trotro yields at the zebra crossing",
+      "description": "A gameplay capture from the arcade side of Osu Main Road as Efua and Mensah cross.",
+      "data": {
+        "assetId": "osu-zebra-crossing",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "momo-window",
+      "type": "asset",
+      "data": {
+        "assetId": "momo-window",
+        "mediaType": "image"
+      },
+      "title": "Abena at the MTN MoMo window",
+      "description": "Follow the marker and greet the agent at her counter."
+    },
+    {
+      "id": "fanmilk-cart",
+      "type": "asset",
+      "data": {
+        "assetId": "fanmilk-cart",
+        "mediaType": "image"
+      },
+      "title": "FanMilk cart on a phone-sized screen",
+      "description": "A visit to Yaw and the FanIce cart."
+    },
+    {
+      "id": "city-atlas",
+      "type": "asset",
+      "title": "TradeCity World Atlas",
+      "description": "The full-screen travel map at launch, with Accra marked as a playable city.",
+      "data": {
+        "assetId": "city-atlas",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "accra-arrivals",
+      "type": "asset",
+      "title": "Accra arrival choices",
+      "description": "The playable Osu street plan with arrival pins for Market Lane, Arcade crossing and Palm Court.",
+      "data": {
+        "assetId": "accra-arrivals",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "market-lane",
+      "type": "asset",
+      "title": "Market Lane trading court",
+      "description": "Produce baskets, printed cotton and a hardware display in the playable trading court.",
+      "data": {
+        "assetId": "market-lane",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "palm-court",
+      "type": "asset",
+      "title": "Palm Court food counters",
+      "description": "Kojo’s Grill and Naa’s Kitchen face each other along the walkway to Market Lane.",
+      "data": {
+        "assetId": "palm-court",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "palm-court-families",
+      "type": "asset",
+      "title": "Families and shoppers in Palm Court",
+      "description": "A parent with a pram and a couple walking past the food counters during play.",
+      "data": {
+        "assetId": "palm-court-families",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "palm-court-walking",
+      "type": "asset",
+      "title": "Walking and turning in Palm Court",
+      "description": "A gameplay clip from the Palm Court arrival point showing people turning into the food stalls and passing one another.",
+      "data": {
+        "assetId": "palm-court-walking",
+        "mediaType": "video"
+      }
+    },
+    {
+      "id": "trotro-boarding",
+      "type": "asset",
+      "title": "Boarding the trotro at Osu Arcade",
+      "description": "An in-game view of the passenger using the steps and handrail at the open sliding door.",
+      "data": {
+        "assetId": "trotro-boarding",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "taxi-boarding",
+      "type": "asset",
+      "title": "Boarding the taxi at Market Lane",
+      "description": "The taxi waits with its rear door open while the shopper steps inside.",
+      "data": {
+        "assetId": "taxi-boarding",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "osu-traffic-fleet",
+      "type": "asset",
+      "title": "Taxi and trotro at the arcade stop",
+      "description": "The two-tone hatchback waits behind the trotro, showing the new livery, wheels and front bodywork.",
+      "data": {
+        "assetId": "osu-traffic-fleet",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "crossover-driver",
+      "type": "asset",
+      "title": "Seated driver on Osu Main Road",
+      "description": "The private crossover passes the zebra crossing with its driver visible.",
+      "data": {
+        "assetId": "crossover-driver",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "restaurant-order-modes",
+      "type": "asset",
+      "title": "Three ways to order at Aunty Ama’s",
+      "description": "The in-game counter lets you choose Menu Picks, Build a Plate or Kitchen Line.",
+      "data": {
+        "assetId": "restaurant-order-modes",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "kitchen-line",
+      "type": "asset",
+      "title": "Kitchen Line · Ticket matched",
+      "description": "The phone-sized kitchen conveyor with the completed waakye tray ready to review.",
+      "data": {
+        "assetId": "kitchen-line",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "osu-arcade-woodin",
+      "type": "asset",
+      "title": "Woodin textile shop",
+      "description": "Gameplay capture of the wax print shelves, cloth samples and cutting counter on the ground floor.",
+      "data": {
+        "assetId": "osu-arcade-woodin",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "osu-arcade-casa-trasacco",
+      "type": "asset",
+      "title": "Casa Trasacco showroom",
+      "description": "Gameplay capture of the living room display, with the minimap on Level 1.",
+      "data": {
+        "assetId": "osu-arcade-casa-trasacco",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "osu-arcade-pizzaman-phone",
+      "type": "asset",
+      "title": "Pizzaman Chickenman on a phone-sized screen",
+      "description": "Gameplay capture of the order counter, pizza display and Level 2 minimap in touch layout.",
+      "data": {
+        "assetId": "osu-arcade-pizzaman-phone",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "osu-minimap-route",
+      "type": "asset",
+      "title": "Live Osu walking route",
+      "description": "Gameplay capture of the minimap showing a gold walking route from the arcade pavement.",
+      "data": {
+        "assetId": "osu-minimap-route",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "tradecity-logo-directions",
+      "type": "asset",
+      "title": "TradeCity logo options",
+      "description": "Comparison sheet for City Blocks, Market Stamp and Night Routes, each with the TradeCity wordmark.",
+      "data": {
+        "assetId": "tradecity-logo-directions",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "tradecity-city-blocks",
+      "type": "asset",
+      "title": "City Blocks · Production mark",
+      "description": "Transparent logo art for TradeCity. The World Atlas and browser tab use this design.",
+      "data": {
+        "assetId": "tradecity-city-blocks",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "tradecity-market-stamp",
+      "type": "asset",
+      "title": "Market Stamp · Logo option",
+      "description": "Transparent storefront seal for shop signage, bags and receipts.",
+      "data": {
+        "assetId": "tradecity-market-stamp",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "tradecity-night-routes",
+      "type": "asset",
+      "title": "Night Routes · Logo option",
+      "description": "Transparent neon route mark for after-dark and social events.",
+      "data": {
+        "assetId": "tradecity-night-routes",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "tradecity-garden-exchange",
+      "type": "asset",
+      "title": "Garden Exchange entrance",
+      "description": "Gameplay capture showing the four-shop covered concourse, seating and garden district minimap.",
+      "data": {
+        "assetId": "tradecity-garden-exchange",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "tradecity-volt-cycle",
+      "type": "asset",
+      "title": "Volt Cycle Works",
+      "description": "Gameplay capture of the bicycle gallery and browsing prompt.",
+      "data": {
+        "assetId": "tradecity-volt-cycle",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "tradecity-palm-gardens",
+      "type": "asset",
+      "title": "Palm Gardens walking loop",
+      "description": "Gameplay capture showing the planted path and the first checkpoint marked on the minimap.",
+      "data": {
+        "assetId": "tradecity-palm-gardens",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "tradecity-world-atlas",
+      "type": "asset",
+      "title": "TradeCity World Atlas",
+      "description": "Phone-sized gameplay capture with the City Blocks mark and tradecity.app.",
+      "data": {
+        "assetId": "tradecity-world-atlas",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "tradecity-garden-arrival",
+      "type": "asset",
+      "title": "Garden Exchange arrival",
+      "description": "The fourth Osu arrival point on the phone-sized city plan.",
+      "data": {
+        "assetId": "tradecity-garden-arrival",
+        "mediaType": "image"
+      }
+    },
+    {
+      "id": "osu-map-lift-route",
+      "type": "asset",
+      "title": "Osu Arcade lift route from the street",
+      "description": "The neighborhood map frames the walking route to the lift after a running shoes search finds Decathlon on Level 1.",
+      "data": {
+        "assetId": "osu-map-lift-route",
+        "mediaType": "image"
+      }
+    }
+  ],
+  "edges": [],
+  "id": "chop-street-3d"
+}
