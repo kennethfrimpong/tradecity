@@ -59,6 +59,24 @@ export const HELLOS = {
   evening: ['Good evening!', 'Evening oo!', 'Safe journey home.'],
 };
 
+// Around Palm Court, the mall and the Garden Exchange: what people say while they shop.
+export const REMARKS = {
+  browse: ['Hmm, how much is this one?', 'Ei, this one is nice.', 'The price, ei!', 'Let me check the other colour.',
+    'This one will suit me.', 'Is this the last one?', 'My sister will like this.'],
+  pickup: ['Thank you! It smells nice.', 'Add small pepper, please.', 'Ei, the portion is big today!', 'Thank you, Auntie.'],
+  wait: ['Where is this person, eh?', 'Herh, they’re always late.', 'Let me call them again.'],
+};
+// Two friends who meet at Palm Court's standing tables.
+export const COURT_CHATS = [
+  ['Did you try Kojo’s tilapia?', 'With banku and pepper? Every Friday!', 'Then this Friday, we go together.'],
+  ['Your hair is fresh!', 'Cedi Barber. Tetteh is the best.', 'I’m going there next.'],
+  ['Kofi fixed my screen in ten minutes.', 'Ten minutes? Ei, that man is good.', 'And cheap too.'],
+  ['Abla is taking in my kaba for Saturday.', 'Is it ready?', 'She said come at four.'],
+  ['Naa’s red red is finished already.', 'Before one o’clock? Ei!', 'Next time we come early.'],
+];
+// Food stall staff handing food over.
+export const HANDOVER = ['Here you go, enjoy!', 'Your food is ready.', 'Hot and fresh, my dear.'];
+
 // Staff, by kind of business.
 const WELCOME = {
   burger: ['You’re welcome! What can we get you?', 'Welcome to Akwaaba! Big Akwaaba today?'],
@@ -98,11 +116,13 @@ const plain = item => proper.test(item) ? item : item[0].toLowerCase() + item.sl
 export function ordersFor(shop) {
   return shop.products.map(([item], i) => {
     const a = plain(item);
-    if (shop.kind === 'salon') return i % 2 ? `I booked ${a}.` : `I’m here for ${a}.`;
+    if (shop.kind === 'salon') return i % 2 ? `I booked a ${a} appointment.` : `I’m here for ${a}.`;
     if (/^Open /.test(item)) return `I’d like to ${a}.`;
-    const ways = [`${item}, please.`, `Can I get ${a}?`, `Please, ${a}.`];
-    if (['grocery', 'pharmacy', 'phone'].includes(shop.kind)) ways.push(`Do you have ${a}?`);
-    if (EAT.has(shop.kind)) ways.push(`Give me ${a}, please.`);
+    // Services and dishes known by name don't take "the".
+    if (shop.kind === 'bank' || proper.test(item)) return EAT.has(shop.kind) && i % 2 ? `Give me ${item}, please.` : `${item}, please.`;
+    // "the" keeps every item grammatical: the earphones, the pocket notebook, the groundnut paste.
+    const ways = [`${item}, please.`, `Can I get the ${a}?`, `I’ll take the ${a}, please.`];
+    if (EAT.has(shop.kind) || shop.food) ways.push(`Give me ${a}, please.`);
     return ways[(i * 7 + shop.id.length) % ways.length];
   });
 }
@@ -112,11 +132,13 @@ export const orderFor = (shop, pick) => pick(ordersFor(shop));
 // alternate two voices of each kind so a conversation never sounds like one person; partings
 // fall to the second speaker.
 export function talkScript(shops) {
-  const lead = CHATS.flatMap(c => c.filter((_, i) => i % 2 === 0)), reply = CHATS.flatMap(c => c.filter((_, i) => i % 2));
+  const chats = [...CHATS, ...COURT_CHATS];
+  const lead = chats.flatMap(c => c.filter((_, i) => i % 2 === 0)), reply = chats.flatMap(c => c.filter((_, i) => i % 2));
   return {
-    crowd1: [...lead, ...CALLS.flat(), ...QUEUE, ...BUMPS, ...Object.values(HELLOS).flat(), ...shops.flatMap(ordersFor)],
+    crowd1: [...lead, ...CALLS.flat(), ...QUEUE, ...BUMPS, ...Object.values(HELLOS).flat(), ...Object.values(REMARKS).flat(),
+      ...shops.filter(shop => shop.products).flatMap(ordersFor)],
     crowd2: [...reply, ...PARTINGS],
-    staff: [...Object.values(WELCOME).flat(), ...Object.values(GREET).flat(), ...NEXT, ...Object.values(THANKS).flat()],
+    staff: [...Object.values(WELCOME).flat(), ...Object.values(GREET).flat(), ...NEXT, ...Object.values(THANKS).flat(), ...HANDOVER],
   };
 }
 export const DELIVERY = new Map([...BUMPS.map(t => [t, '[startled] ']), ...QUEUE.map(t => [t, '[muttering] '])]);

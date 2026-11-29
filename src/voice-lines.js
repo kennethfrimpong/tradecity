@@ -1,5 +1,7 @@
 import { DELIVERY, talkScript } from './chatter.js';
 import { businesses } from './high-street.js';
+import { exchangeShops } from './garden-layout.js';
+import { mallShops } from './mall-layout.js';
 
 // Every spoken line in TradeCity, and who says it. The game shows `text` (the line without its
 // [directions]); tools/make-sounds.mjs speaks `say` with ElevenLabs v4 in the speaker's voice.
@@ -73,7 +75,7 @@ const SCRIPT = {
 const hash = text => { let h = 2166136261; for (const c of text) h = Math.imul(h ^ c.codePointAt(0), 16777619); return (h >>> 0).toString(36); };
 const CAST = { crowd1: ['crowdF1', 'crowdM1'], crowd2: ['crowdF2', 'crowdM2'], staff: ['staffF', 'staffM'] };
 export const talkId = (text, voice, cast) => `talk-${CAST[cast]?.[voice === 'm' ? 1 : 0] ?? 'crowdF1'}-${hash(text)}`;
-for (const [cast, lines] of Object.entries(talkScript(businesses)))
+for (const [cast, lines] of Object.entries(talkScript([...businesses, ...mallShops, ...exchangeShops])))
   for (const text of new Set(lines)) for (const speaker of CAST[cast]) SCRIPT[`talk-${speaker}-${hash(text)}`] = [speaker, (DELIVERY.get(text) ?? '') + text];
 
 export const LINES = Object.fromEntries(Object.entries(SCRIPT).map(([id, [speaker, say]]) =>

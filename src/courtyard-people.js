@@ -6,6 +6,9 @@ import { gazeAt, turnToward, walkVelocity } from './pedestrian-motion.js';
 import { dressStreetPerson } from './street-wardrobe.js';
 import { handGrip, shoppingBag } from './street-props.js';
 import { actor } from './visit-people.js';
+import { COURT_CHATS, HANDOVER, REMARKS } from './chatter.js';
+import { CLERKS } from './conversations.js';
+import { PITCHES, crowdReactions, talker, voiceOf } from './district-talk.js';
 
 const sidewalk=[
   {id:'court-bench-s',point:[24.0,57.7],look:[27.0,57.5],activity:'phone'},
@@ -45,7 +48,7 @@ function handObject(person, geometry, color, side='Right') {
   return object;
 }
 
-export async function courtyardPeople(scene) {
+export async function courtyardPeople(scene, speech) {
   const staff=await Promise.all(staffLooks.map(async (look,i)=>{
     const person=await actor(scene,look.model,look.idle);
     dressStreetPerson(person,look);
@@ -53,7 +56,7 @@ export async function courtyardPeople(scene) {
     p.set(shop.x+shop.side*2.18,.028,shop.z);
     person.group.rotation.y=-shop.side*Math.PI/2;
     const target=new THREE.Vector3(shop.x+shop.side*2.94,1.11,shop.z);
-    return {person,shop,target,hand:arm(person,'Right'),heading:person.group.rotation.y};
+    return {person,shop,target,hand:arm(person,'Right'),heading:person.group.rotation.y,voice:voiceOf(look)};
   }));
   const walkers=await Promise.all(people.map(async (spec,i)=>{
     const person=await actor(scene,spec.model,'Idle',{gait:spec.gait});
@@ -68,7 +71,9 @@ export async function courtyardPeople(scene) {
     if(bag){bag.group.visible=false;scene.add(bag.group);}
     if(carton){carton.visible=false;scene.add(carton);}
     phone.visible=false;
-    return {person,spec,phone,bag,carton,grip:handGrip(person),hand:arm(person,'Right'),phoneHand:arm(person,'Left'),next:0,wait:i*.28,activity:'walking',
+    const hand=arm(person,'Right');
+    return {person,spec,phone,bag,carton,grip:handGrip(person),hand,phoneHand:arm(person,'Left'),next:0,wait:i*.28,activity:'walking',
+      id:'court-'+i,voice:voiceOf(spec),pitch:PITCHES[(i+3)%PITCHES.length],talk:talker(person,hand),
       path:[],index:0,elapsed:0,stallTime:0,strideOffset:i*2.12,carry:false,visits:0,target:new THREE.Vector3()};
   }));
   const walkerPositions=walkers.map(({person})=>person.group.position);
@@ -90,6 +95,35 @@ export async function courtyardPeople(scene) {
     cartonRest.set(spot.look[0]+spot.side*.94,1.02,spot.look[1]-.20);
   }
 
+  // What they say: a remark while browsing or waiting, thanks at a food stall (the cook hands it
+  // over with a word), and a proper chat when two friends meet at the standing tables.
+  let seen=null, chatting=false;
+  const near=(npc,reach=16)=>seen&&Math.hypot(npc.person.group.position.x-seen.x,npc.person.group.position.z-seen.z)<reach;
+  const say=(npc,text,cast='crowd1')=>speech.say(npc.person,text,{voice:npc.voice,cast,rate:npc.pitch});
+  const length=text=>Math.min(5.5,Math.max(2.1,1.1+text.length*.055))+.35;
+  function speak(npc,spot){
+    if(!speech||!near(npc))return;
+    if(spot.activity==='talk'){
+      const friend=walkers.find(o=>o!==npc&&o.activity==='talk'&&o.person.group.position.distanceTo(npc.person.group.position)<2.1);
+      if(!friend||chatting)return;
+      const lines=speech.pick(COURT_CHATS), total=lines.reduce((t,l)=>t+length(l),.6);
+      chatting=true;
+      npc.wait=friend.wait=total;
+      const line=i=>{
+        if(i>=lines.length||npc.talk.state.engaged||friend.talk.state.engaged){chatting=false;return;}
+        const reply=i%2, seconds=say(reply?npc:friend,lines[i],reply?'crowd2':'crowd1');
+        speech.after(seconds+.3,()=>line(i+1));
+      };
+      line(0);
+    }else if(spot.activity==='pickup'){
+      const cook=staff.find(s=>s.shop.id===spot.id);
+      if(cook)speech.after(1.1,()=>speech.say(cook.person,speech.pick(HANDOVER),{voice:cook.voice,cast:'staff'}));
+      speech.after(2.9,()=>npc.activity==='pickup'&&say(npc,speech.pick(REMARKS.pickup)));
+    }else if((spot.activity==='browse'||spot.activity==='wait')&&speech.random()<.3){
+      speech.after(.8+speech.random(),()=>npc.activity===spot.activity&&say(npc,speech.pick(REMARKS[spot.activity])));
+    }
+  }
+
   function beginActivity(npc,spot){
     npc.activity=spot.activity;
     npc.path=[];
@@ -107,6 +141,7 @@ export async function courtyardPeople(scene) {
       }
     }
     if(spot.activity==='talk')npc.wait=4.6;
+    speak(npc,spot);
   }
 
   function carryBag(npc,dt){
@@ -169,13 +204,23 @@ export async function courtyardPeople(scene) {
     npc.activity='walking';
   }
 
+  const react=speech?crowdReactions(speech):null;
   function tick(dt,visitor,neighbors) {
+    seen=visitor;
     const nearby=[visitor,...neighbors,...walkerPositions,...staffPositions];
+    react?.(dt,visitor,walkers.map(npc=>({person:npc.person,p:npc.person.group.position,voice:npc.voice,pitch:npc.pitch,busy:npc.talk.state.engaged})));
     for(const npc of walkers){
       const {person}=npc,p=person.group.position;
       if(inGardenDistrict(...npc.spec.start)){
         person.group.visible=Math.hypot(p.x-visitor.x,p.z-visitor.z)<42;
         if(!person.group.visible)continue;
+      }
+      // Talking to you: stand still and face you.
+      if(npc.talk.hold(dt,visitor)){
+        const drop=npc.body.move(0,0);p.set(drop.x,drop.y,drop.z);
+        npc.phone.visible=false;
+        if(npc.activity!=='pickup')carryBag(npc,dt);
+        continue;
       }
       const spot=stops.get(npc.spec.visits[npc.next]);
       if(npc.activity!=='walking'){
@@ -228,7 +273,16 @@ export async function courtyardPeople(scene) {
       if(pickingUp)hand(target,.70);
     }
   }
-  return {start,tick,positions:walkerPositions,state:()=>walkers.map(npc=>({name:npc.spec.name,activity:npc.activity,errands:npc.visits,
+  const find=id=>walkers.find(npc=>npc.id===id)?.talk;
+  return {start,tick,positions:walkerPositions,
+    // Who you could talk to here: walkers not busy collecting food, and the stall staff.
+    talkers:()=>[
+      ...walkers.filter(npc=>npc.person.group.visible&&npc.activity!=='pickup')
+        .map(npc=>({id:npc.id,name:npc.spec.name,voice:npc.voice,pitch:npc.pitch,person:npc.person,p:npc.person.group.position,who:'shopper'})),
+      ...staff.map(c=>({id:'clerk-'+c.shop.id,name:CLERKS[c.shop.id],voice:c.voice,person:c.person,p:c.person.group.position,who:'clerk',shop:c.shop})),
+    ],
+    engage:id=>find(id)?.engage(),release:id=>find(id)?.release(),point:(id,x,z)=>find(id)?.point(x,z),
+    state:()=>walkers.map(npc=>({name:npc.spec.name,activity:npc.activity,errands:npc.visits,
     carrying:npc.carry,packing:Boolean(npc.carton?.visible),gait:npc.person.gaitState(),
     position:[+npc.person.group.position.x.toFixed(2),+npc.person.group.position.z.toFixed(2)]}))};
 }

@@ -175,7 +175,8 @@ const sayLayer = document.querySelector('#say-layer');
 const bubbles = [...Array(4)].map(() => { const b = document.createElement('div'); b.className = 'say-bubble'; b.hidden = true; sayLayer.append(b); return b; });
 const headPoint = new THREE.Vector3(), speakerPoint = new THREE.Vector3();
 // Who can hear whom: both outdoors, or both inside the same business.
-const sameRoom = (x, z) => (businessAt(x, z)?.id ?? null) === (businessAt(player.x, player.z)?.id ?? null);
+const sameRoom = (x, z, y = player.y) => Math.abs(y - player.y) < 2.5 &&
+  (businessAt(x, z)?.id ?? null) === (businessAt(player.x, player.z)?.id ?? null);
 // Talking to anyone on Junction Road: walk up, press T (or tap), pick replies with 1–4.
 const convoBox = document.querySelector('#visit-convo');
 const chatButton = document.querySelector('#visit-chat');
@@ -184,7 +185,7 @@ function nearestTalker() {
   let best = null, reach = 2.4;
   for (const t of world?.talkers?.people() ?? []) {
     const d = Math.hypot(t.p.x - player.x, t.p.z - player.z);
-    if (d < (t.who === 'clerk' ? 2.4 : 1.9) && d < reach && sameRoom(t.p.x, t.p.z)) { reach = d; best = t; }
+    if (d < (t.who === 'clerk' ? 2.4 : 1.9) && d < reach && sameRoom(t.p.x, t.p.z, t.p.y)) { reach = d; best = t; }
   }
   return best;
 }
@@ -194,7 +195,7 @@ function startConvo(who = talkTarget) {
   resetInputs();
   convo = { who };
   showNode(conversation({
-    who: who.who, id: who.id, name: who.name, shop: who.shop, at: { x: who.p.x, z: who.p.z }, hour: gameHour,
+    who: who.who, id: who.id, name: who.name, shop: who.shop, at: { x: who.p.x, y: who.p.y, z: who.p.z }, hour: gameHour,
     pick: world.speech.pick, lastBought: progress.lastBought,
     point: (x, z) => world.talkers.point(who.id, x, z),
     route: id => atlas?.routeTo(id),
@@ -249,7 +250,7 @@ function drawBubbles(camera) {
     if (!line.person.group.visible || line.person === convo?.who.person) return false;
     const p = line.person.group.position;
     line.distance = Math.hypot(p.x - player.x, p.z - player.z);
-    return line.distance < 13 && sameRoom(p.x, p.z);
+    return line.distance < 13 && sameRoom(p.x, p.z, p.y);
   }).sort((a, b) => a.distance - b.distance).slice(0, 3);
   const width = canvas.clientWidth, height = canvas.clientHeight, now = world.speech.now();
   bubbles.forEach((bubble, i) => {
@@ -634,7 +635,7 @@ async function run() {
   // The bubble stays up as long as the recording runs.
   world.speech.onSay(line => {
     const p = line.person.group.position;
-    if (!sameRoom(p.x, p.z)) return;
+    if (!sameRoom(p.x, p.z, p.y)) return;
     const length = audio.talk(talkId(line.text, line.voice, line.cast), p.x, p.z, line.rate);
     if (length) line.seconds = Math.max(line.seconds, length + .5);
     else audio.murmur(p.x, p.z, line.voice, line.seconds * .85);

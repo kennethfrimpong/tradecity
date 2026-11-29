@@ -3,7 +3,7 @@
 Everything here waits on ElevenLabs credits. The game already works without these recordings:
 people whose lines aren't recorded show a speech bubble with a muffled murmur underneath.
 
-**Total still to record: about 10,900 credits** (418 clips). The free dry run gives the current figure:
+**Total still to record: about 15,400 credits** (572 clips). The free dry run gives the current figure:
 
 ```bash
 node tools/make-sounds.mjs --dry
@@ -39,15 +39,15 @@ mate-call-1, hawker-call-1). Still missing:
 node tools/make-sounds.mjs --only=abena-advance,abena-lunch,yaw-call,adwoa-order,kwame-order,esi-order,kofi-thanks,naa-thanks,guard-thanks,maame-thanks,mate-call-2,hawker-call-2,shopF-1,shopF-2,shopF-food,shopM-1,shopM-2,shopM-food
 ```
 
-## 3. Record the street talk in batches (~9,900 credits)
+## 3. Record the talk in every district in batches (~14,400 credits)
 
 Most useful first:
 
 | Batch | Lines | Credits |
 |---|---|---|
-| Shop clerks: greetings, "Next, please", thanks | 68 | ~2,000 |
-| Main crowd voices: chats, calls, hellos, bumps, queue, orders | 272 | ~6,400 |
-| Second chat voices: replies and partings | 60 | ~1,550 |
+| Shop clerks and stall cooks: greetings, "Next, please", thanks | 74 | ~2,100 |
+| Main crowd voices: chats, calls, hellos, bumps, queue, remarks, orders in every shop | 410 | ~10,500 |
+| Second chat voices: replies and partings | 70 | ~1,800 |
 
 ```bash
 node tools/make-sounds.mjs --only=talk-staff*

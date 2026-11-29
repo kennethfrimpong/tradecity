@@ -6,26 +6,29 @@ import { gazeAt, turnToward, walkVelocity } from './pedestrian-motion.js';
 import { handGrip, shoppingBag } from './street-props.js';
 import { dressStreetPerson } from './street-wardrobe.js';
 import { actor } from './visit-people.js';
+import { REMARKS, nextLines, orderFor, thanksFor } from './chatter.js';
+import { CLERKS } from './conversations.js';
+import { PITCHES, crowdReactions, talker } from './district-talk.js';
 
 const shops=[...mallShops,...exchangeShops];
 const staffModels=['agent','hawker','neighbor','ama','customer','agent','neighbor','hawker','ama','hawker','agent','neighbor','customer','reader','hawker'];
 const uniforms=['#447477','#be8960','#7f6950','#546364','#763949','#a18461','#4d6566','#386b9e','#d0ad63','#91465d','#685346','#416768','#c08463','#695884','#9da283'];
 const visits=[
   ['Nana','reader','measured','#395d70','#443d58','puff',['books','provisions']],
-  ['Abena','customer','quick','#ad6848','#595647','wrap',['cloth','tech']],
+  ['Aba','customer','quick','#ad6848','#595647','wrap',['cloth','tech']],
   ['Kweku','browser','long','#426259','#494650','crop',['provisions','books']],
   ['Afi','visitor','stroll','#74718a','#50463e','cap',['tech','cloth'],[2.05,24.96]],
-  ['Adjoa','reader','measured','#b46754','#4b514b','wrap',['kiki','casa-trasacco']],
-  ['Yaw','visitor','long','#637fa0','#514d48','cap',['decathlon','skin-gourmet']],
-  ['Esi','customer','quick','#aa7299','#4d5552','braids',['skin-gourmet','decathlon']],
+  ['Adoma','reader','measured','#b46754','#4b514b','wrap',['kiki','casa-trasacco']],
+  ['Kwabena','visitor','long','#637fa0','#514d48','cap',['decathlon','skin-gourmet']],
+  ['Enyo','customer','quick','#aa7299','#4d5552','braids',['skin-gourmet','decathlon']],
   ['Yawson','neighbor','stroll','#b19763','#424e55','crop',['casa-trasacco','kiki'],[-4.60,35.11]],
-  ['Kofi','neighbor','stroll','#a18442','#434d55','crop',['pizzaman','papaye']],
-  ['Maame','customer','measured','#b47850','#4c6267','puff',['osu-coffee','pizzaman']],
+  ['Atsu','neighbor','stroll','#a18442','#434d55','crop',['pizzaman','papaye']],
+  ['Dzifa','customer','measured','#b47850','#4c6267','puff',['osu-coffee','pizzaman']],
   ['Kojo','browser','long','#577368','#5c5045','crop',['papaye','osu-coffee']],
-  ['Ama','reader','quick','#a96977','#504c50','braids',['pizzaman','osu-coffee'],[5.85,33.16]],
+  ['Akos','reader','quick','#a96977','#504c50','braids',['pizzaman','osu-coffee'],[5.85,33.16]],
   ['Fiifi','visitor','long','#65829c','#535146','cap',['volt-cycle','sankofa-print']],
   ['Efua','customer','quick','#aa5c65','#6a565d','braids',['clay-cane','greenroom']],
-  ['Naa','reader','measured','#8a6949','#4a5654','wrap',['greenroom','volt-cycle']],
+  ['Naki','reader','measured','#8a6949','#4a5654','wrap',['greenroom','volt-cycle']],
   ['Ebo','neighbor','stroll','#ab8d68','#4f5750','crop',['sankofa-print','clay-cane'],[31.05,80.50]],
 ];
 
@@ -76,7 +79,7 @@ function queueClaim(reservations,shop,npc){
   return true;
 }
 
-export async function mallPeople(scene){
+export async function mallPeople(scene,speech){
   const stops=new Map(shops.map(shop=>[shop.id,shoppingStops(shop)]));
   const [staff,shoppers,diners]=await Promise.all([
     Promise.all(shops.map(async (shop,index)=>{
@@ -88,7 +91,7 @@ export async function mallPeople(scene){
       dressStreetPerson(person,palette);
       person.group.position.set(...layout.clerk);
       person.group.rotation.y=layout.heading;
-      return {person,layout,hand:arm(person,'Right'),grip:handGrip(person)};
+      return {person,layout,hand:arm(person,'Right'),grip:handGrip(person),voice:index%2?'m':'f'};
     })),
     Promise.all(visits.map(async ([name,model,gait,top,bottom,hair,itinerary,start],index)=>{
       const person=await actor(scene,model,'Idle',{gait});
@@ -106,8 +109,10 @@ export async function mallPeople(scene){
       scene.add(bag.group);
       const parcel=new THREE.Mesh(shopperParcelGeometry,shopperParcelPaper);
       parcel.visible=false;scene.add(parcel);
+      const receive=arm(person,'Right');
       return {name,person,itinerary,layout,mode,bag,parcel,ownsBag:false,hadBag:false,received:false,
-        receive:arm(person,'Right'),stow:arm(person,'Left'),grip:handGrip(person),leftGrip:handGrip(person,'Left'),
+        id:'mall-'+index,voice:['puff','wrap','braids'].includes(hair)?'f':'m',pitch:PITCHES[(index+1)%PITCHES.length],talk:talker(person,receive),said:false,
+        receive,stow:arm(person,'Left'),grip:handGrip(person),leftGrip:handGrip(person,'Left'),
         step:0,path:[],index:0,elapsed:start?null:mode==='checkout'?.15:index%3,
         stuck:0,visits:0,purchases:0,strideOffset:index*1.32,pace:.96+(index%5)*.077};
     })),
@@ -147,6 +152,25 @@ export async function mallPeople(scene){
     npc.arc=null;
     npc.hadBag=npc.ownsBag;
     npc.received=false;
+    npc.said=false;
+  }
+
+  // At the till the customer asks for something from the shop and the clerk answers; browsing
+  // now and then gets a comment. Only when you're close enough to hear it.
+  let seen=null;
+  const hearing=npc=>seen&&Math.abs(npc.person.group.position.y-seen.y)<1.2&&
+    Math.hypot(npc.person.group.position.x-seen.x,npc.person.group.position.z-seen.z)<15;
+  function speak(npc){
+    npc.said=true;
+    if(!speech||!hearing(npc))return;
+    const say=(who,text,cast)=>speech.say(who.person,text,{voice:who.voice,cast,rate:who.pitch??1});
+    if(npc.mode==='checkout'){
+      const clerk=staff.find(c=>c.layout.shop===npc.layout.shop);
+      const shop=npc.layout.shop;
+      if(clerk&&speech.random()<.5)say(clerk,speech.pick(nextLines()),'staff');
+      speech.after(clerk?.6:0,()=>npc.mode==='checkout'&&say(npc,orderFor(shop,speech.pick),'crowd1'));
+      if(clerk)speech.after(2.6,()=>say(clerk,speech.pick(thanksFor(shop.food)),'staff'));
+    }else if(npc.mode==='browse'&&speech.random()<.3)say(npc,speech.pick(REMARKS.browse),'crowd1');
   }
 
   function standing(npc,dt){
@@ -155,6 +179,7 @@ export async function mallPeople(scene){
     const stop=layout[mode];
     npc.elapsed+=dt;
     const frame=npc.elapsed;
+    if(!npc.said&&frame>(mode==='browse'?1.4:.05))speak(npc);
     turnToward(person,stop.look[0]-p.x,stop.look[1]-p.z,dt,3.4);
     const pitch=mode==='browse'?layout.pitch*(.68+.32*Math.sin(frame*1.13+npc.strideOffset)):mode==='checkout'?.11:.03;
     const glance=mode==='browse'?Math.sin(frame*.95+npc.strideOffset)*.26:0;
@@ -247,7 +272,10 @@ export async function mallPeople(scene){
     }
   }
 
+  const react=speech?crowdReactions(speech):null;
   function tick(dt,visitor){
+    seen=visitor;
+    react?.(dt,visitor,shoppers.map(npc=>({person:npc.person,p:npc.person.group.position,voice:npc.voice,pitch:npc.pitch,busy:npc.talk.state.engaged})));
     const inArcade=insideMall(visitor.x,visitor.z);
     const inGarden=inGardenDistrict(visitor.x,visitor.z);
     for(const group of groups){
@@ -261,6 +289,7 @@ export async function mallPeople(scene){
         npc.bag.group.visible=false;
         npc.parcel.visible=false;
         if(!visible)continue;
+        if(npc.talk.hold(dt,visitor))continue;
         const active=npc.layout.zone==='arcade'?inArcade:inGarden && visitor.z>68;
         if(!active)npc.person.animate(dt,0,0,0,0,npc.ownsBag);
         else if(npc.elapsed!==null)standing(npc,dt);
@@ -292,7 +321,17 @@ export async function mallPeople(scene){
     }
   }
 
-  return {start,tick,ambientCount:()=>groups[0].filter(npc=>npc.person.group.visible).length,
+  const find=id=>shoppers.find(npc=>npc.id===id)?.talk;
+  return {start,tick,
+    // Who you could talk to: shoppers not at the till, and every clerk.
+    talkers:()=>[
+      ...shoppers.filter(npc=>npc.person.group.visible&&!(npc.mode==='checkout'&&npc.elapsed!==null))
+        .map(npc=>({id:npc.id,name:npc.name,voice:npc.voice,pitch:npc.pitch,person:npc.person,p:npc.person.group.position,who:'shopper'})),
+      ...staff.filter(c=>c.person.group.visible)
+        .map(c=>({id:'clerk-'+c.layout.shop.id,name:CLERKS[c.layout.shop.id],voice:c.voice,person:c.person,p:c.person.group.position,who:'clerk',shop:c.layout.shop})),
+    ],
+    engage:id=>find(id)?.engage(),release:id=>find(id)?.release(),point:(id,x,z)=>find(id)?.point(x,z),
+    ambientCount:()=>groups[0].filter(npc=>npc.person.group.visible).length,
     state:()=>shoppers.map(npc=>({
       name:npc.name,zone:npc.layout.zone,level:npc.layout.level,shop:npc.layout.shop.id,
       activity:npc.elapsed===null?'walking to '+npc.mode:npc.mode,visits:npc.visits,purchases:npc.purchases,

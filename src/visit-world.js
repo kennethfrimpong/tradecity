@@ -705,7 +705,7 @@ function interior(b, m, scene) {
 export async function buildVisitWorld(scene, anisotropy) {
   const speech = createSpeech();
   const [m, people, life, crowd, companions, mallCast, shoppers] = await Promise.all([
-    materials(anisotropy),loadPeople(scene),loadStreetLife(scene),courtyardPeople(scene),streetCompanions(scene),mallPeople(scene),highStreetCrowd(scene,speech),makeSky(scene),furnishMarket(scene),
+    materials(anisotropy),loadPeople(scene),loadStreetLife(scene),courtyardPeople(scene,speech),streetCompanions(scene),mallPeople(scene,speech),highStreetCrowd(scene,speech),makeSky(scene),furnishMarket(scene),
   ]);
   const skyFill = new THREE.HemisphereLight(0xf0f3f7, 0x89765f, .74);
   scene.add(skyFill);
@@ -892,11 +892,14 @@ export async function buildVisitWorld(scene, anisotropy) {
   const companionNeighbors=[...crowd.positions,...streetPositions,...shoppers.positions];
   const shopperNeighbors=[...companions.positions,...streetPositions];
   // People you can walk up to and talk to on Junction Road (src/conversations.js).
+  // Each crowd owns the ids it hands out (shopper-*, court-*, mall-*); clerks stay put.
+  const owner = id => id.startsWith('court-') ? crowd : id.startsWith('mall-') ? mallCast : id.startsWith('shopper-') ? shoppers : null;
   const talkers = {
     people: () => [...shoppers.people().map(n => ({ ...n, who: 'shopper' })),
       ...Object.values(speech.staff).filter(c => highStreet.isOpen(c.shop.id) && c.person.group.visible)
-        .map(c => ({ id: 'clerk-' + c.shop.id, name: c.name, voice: c.voice, person: c.person, p: c.person.group.position, who: 'clerk', shop: c.shop }))],
-    engage: id => shoppers.engage(id), release: id => shoppers.release(id), point: (id, x, z) => shoppers.point(id, x, z),
+        .map(c => ({ id: 'clerk-' + c.shop.id, name: c.name, voice: c.voice, person: c.person, p: c.person.group.position, who: 'clerk', shop: c.shop })),
+      ...crowd.talkers(), ...mallCast.talkers()],
+    engage: id => owner(id)?.engage(id), release: id => owner(id)?.release(id), point: (id, x, z) => owner(id)?.point(id, x, z),
   };
   return { ...collision, ...people, fan, findRoute, mallLift, setHour, speech, talkers, setQuality, trackLight, ambientCount:mallCast.ambientCount,
     soundState:life.sound,
