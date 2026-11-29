@@ -18,6 +18,7 @@ import { createVisitSound } from './visit-sound.js';
 import { line, talkId } from './voice-lines.js';
 import { conversation } from './conversations.js';
 import { createMallLift } from './mall-lift.js';
+import { musicAround } from './music-places.js';
 import { floorNumber, mallLevels, mallName } from './mall-layout.js';
 import './theme.css';
 
@@ -209,7 +210,7 @@ function nearestTalker() {
   for (const t of world?.talkers?.people() ?? []) {
     const d = Math.hypot(t.p.x - player.x, t.p.z - player.z);
     // Clerks stand behind counters and traders behind their mats, so they're heard from further.
-    if (d < (t.who === 'trader' ? 3.3 : t.who === 'clerk' ? 2.4 : 1.9) && d < reach && sameRoom(t.p.x, t.p.z, t.p.y)) { reach = d; best = t; }
+    if (d < (t.who === 'trader' ? 3.3 : t.who === 'clerk' || t.who === 'busker' ? 2.4 : 1.9) && d < reach && sameRoom(t.p.x, t.p.z, t.p.y)) { reach = d; best = t; }
   }
   return best;
 }
@@ -225,6 +226,10 @@ function startConvo(who = talkTarget) {
     route: id => atlas?.routeTo(id),
     browse: () => { if (!currentShop(player.x, player.z, player.y)) return false; endConvo(); browse(); return true; },
     // A price agreed at a Market Lane stall: it holds in the stall's basket, with that item added.
+    // Fiifi the busker: what he's playing, the next song, and a tip into his guitar case.
+    playing: () => world.busker.style(),
+    song: () => world.busker.next(),
+    tip: amount => { if (!progress.purchase('Fiifi the busker', amount, [{ name: 'Tip', qty: 1 }])) return false; world.busker.tipped(); return true; },
     deal: (index, price) => { retail.deal(who.shop.id, index, price); dealItem = { shop: who.shop.id, index }; },
   }));
 }
@@ -652,6 +657,8 @@ async function run() {
 
   world = await buildVisitWorld(scene, Math.min(renderer.capabilities.getMaxAnisotropy(), 6));
   world.setQuality(quality.settings);
+  // Fiifi strums in time with what his speaker is playing.
+  world.busker.listen(() => audio.beat('busker'));
   loader.step('Opening the shops…', .96);
   physics = await createVisitPhysics(world.obstacles,world.slabs,world.slopes);
   capsule = physics.character(player.x,player.z);
@@ -771,7 +778,8 @@ async function run() {
     camera.getWorldDirection(listenDirection);
     // Junction Road's recorded street talk loads once you're on or near it.
     if(!talkLoaded&&player.x<18&&player.z>-10&&player.z<34){talkLoaded=true;audio.preload('talk-');}
-    audio.update(dt,{x:player.x,z:player.z,fx:listenDirection.x,fz:listenDirection.z,hour:gameHour,lift:liftPhase==='ride'||liftPhase==='call',...world.soundState()});
+    audio.update(dt,{x:player.x,z:player.z,fx:listenDirection.x,fz:listenDirection.z,hour:gameHour,lift:liftPhase==='ride'||liftPhase==='call',...world.soundState(),
+    music:[...musicAround({x:player.x,z:player.z,y:player.y,kitchen:inRoom()},gameHour),...world.music()]});
     drawBubbles(camera);
     renderer.render(scene, camera);
   });

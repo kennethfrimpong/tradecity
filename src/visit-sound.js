@@ -30,8 +30,12 @@ const BEDS = {
   garden: { 'amb-garden': 1, 'amb-street-day': .12 },
 };
 
+// How each kind of music source sounds: [low cut, high cut] in Hz. A shop radio is small and
+// thin, the busker's speaker has bass, the mall plays through ceiling speakers.
+const TONES = { radio: [280, 3000], speaker: [90, 8000], pa: [110, 5200], shop: [140, 4600] };
+
 export function createVisitSound() {
-  let context, output, beds, sfx, world, muffle, noise, fallback;
+  let context, output, beds, sfx, world, muffle, noise, fallback, musicBus;
   let enabled = false, indoor = false, zone = 'street', night = 0, started = false;
   const buffers = new Map(), ready = new Map();
   const bedGains = new Map();
@@ -129,8 +133,11 @@ export function createVisitSound() {
     muffle = context.createBiquadFilter();
     muffle.type = 'lowpass';
     muffle.frequency.value = 16000;
+    musicBus = context.createGain();
+    musicBus.gain.value = .55;
     beds.connect(output);
     sfx.connect(output);
+    musicBus.connect(output);
     world.connect(muffle).connect(output);
     return true;
   }
@@ -230,6 +237,68 @@ export function createVisitSound() {
     return true;
   }
 
+  // Music (src/music.js): loops made in a worker, then placed in the world like any sound.
+  // { key, style, variant, x, z, reach, level, tone, room }: room true means the listener is in
+  // the same room as the music; false means a wall is between them; absent means open air.
+  let maker, asked = 0;
+  const tunes = new Map(), players = new Map();
+  function tune(style, variant) {
+    const name = style + ':' + variant;
+    if (!tunes.has(name)) {
+      tunes.set(name, null);
+      maker ??= new Worker(new URL('./music-worker.js', import.meta.url), { type: 'module' });
+      const id = ++asked;
+      const done = ({ data }) => {
+        if (data.id !== id) return;
+        maker.removeEventListener('message', done);
+        const buffer = context.createBuffer(1, data.samples.length, data.sampleRate);
+        buffer.copyToChannel(data.samples, 0);
+        tunes.set(name, { buffer, bpm: data.bpm });
+      };
+      maker.addEventListener('message', done);
+      maker.postMessage({ id, style, variant });
+    }
+    return tunes.get(name);
+  }
+  function retire(player) {
+    const now = context.currentTime;
+    player.gain.gain.setTargetAtTime(0, now, .25);
+    try { player.source.stop(now + 1.6); } catch {}
+  }
+  function music(list) {
+    const now = context.currentTime, live = new Set();
+    for (const m of list) {
+      // Open-air music (the busker, the barber, car radios) is muffled once you're indoors.
+      const inside = m.room === true, behind = m.room === false || (m.room === undefined && indoor);
+      const where = placement(m.x, m.z, m.reach ?? 20);
+      const level = (inside ? 1 : behind ? where.gain * .45 : where.gain) * (m.level ?? .5);
+      const name = m.style + ':' + (m.variant ?? 0);
+      let player = players.get(m.key);
+      if (player && (player.name !== name || level < .002)) { retire(player); players.delete(m.key); player = null; }
+      if (!player) {
+        const made = level > .004 && tune(m.style, m.variant ?? 0);
+        if (!made) continue;
+        const source = context.createBufferSource(), low = context.createBiquadFilter(), high = context.createBiquadFilter();
+        const gain = context.createGain(), pan = context.createStereoPanner();
+        source.buffer = made.buffer; source.loop = true;
+        low.type = 'highpass'; high.type = 'lowpass'; gain.gain.value = 0;
+        source.connect(low).connect(high).connect(gain).connect(pan).connect(musicBus);
+        // Radios join their song part-way through, like switching one on.
+        const offset = Math.random() * made.buffer.duration;
+        source.start(now, offset);
+        player = { name, source, low, high, gain, pan, bpm: made.bpm, start: now - offset, born: now };
+        players.set(m.key, player);
+      }
+      live.add(m.key);
+      const [cut, top] = TONES[m.tone] ?? TONES.shop;
+      player.low.frequency.setTargetAtTime(cut, now, .2);
+      player.high.frequency.setTargetAtTime(behind ? 620 : top, now, .25);
+      player.gain.gain.setTargetAtTime(level, now, now - player.born < 1.5 ? .5 : .12);
+      player.pan.pan.setTargetAtTime(inside ? where.pan * .3 : where.pan, now, .15);
+    }
+    for (const [key, player] of players) if (!live.has(key)) { retire(player); players.delete(key); }
+  }
+
   // A looping sound that keeps running and is steered every frame (engines, the lift motor).
   function steer(key, name, level, { pan = 0, rate = 1, bus = world } = {}) {
     let loop = loops.get(key);
@@ -303,6 +372,13 @@ export function createVisitSound() {
     if (hour > 5 && hour < 8.5) every('rooster', dt, 18, 40, () => far('rooster'));
 
     steer('lift', 'lift-hum', s.lift ? 1 : 0, { bus: sfx });
+
+    // Every trotro has its radio on; so does every other taxi.
+    const radios = (s.traffic ?? []).filter(t => t.trotro || t.id % 2 === 0).map(t => ({
+      key: 'radio' + t.id, x: t.x, z: t.z, tone: 'radio', reach: t.trotro ? 24 : 18, level: t.trotro ? .5 : .4,
+      style: t.trotro ? 'highlife' : 'afrobeats', variant: t.id % 3,
+    }));
+    music([...(s.music ?? []), ...radios]);
   }
 
   function synthStep() {
@@ -340,7 +416,13 @@ export function createVisitSound() {
     preload,
     update,
     // For checking the mix from the dev console.
-    info: () => ({ ready: ready.size, recent: [...recent], loops: [...loops].map(([key, l]) => [key, +l.gain.gain.value.toFixed(3), +l.panner.pan.value.toFixed(2), +l.source.playbackRate.value.toFixed(2)]) }),
+    // Where a playing song is: { seconds, bpm }, for people who move in time with it.
+    beat(key) {
+      const player = players.get(key);
+      if (!player || !enabled || context.state !== 'running') return null;
+      return { seconds: (context.currentTime - player.start) % player.source.buffer.duration, bpm: player.bpm };
+    },
+    info: () => ({ ready: ready.size, music: [...players].map(([key, p]) => [key, p.name, +p.gain.gain.value.toFixed(3)]), recent: [...recent], loops: [...loops].map(([key, l]) => [key, +l.gain.gain.value.toFixed(3), +l.panner.pan.value.toFixed(2), +l.source.playbackRate.value.toFixed(2)]) }),
     // Kitchen steps: a scoop of food onto the plate, with the plate clink as a stand-in.
     serve() { if (!play('scoop', { rate: spread(.95, 1.05) })) play('serve'); },
   };

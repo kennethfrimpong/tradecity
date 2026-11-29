@@ -5,6 +5,7 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { buildMarketLane } from './market-lane.js';
 import { buildPalmCourt } from './palm-court.js';
 import { courtyardPeople } from './courtyard-people.js';
+import { busker as streetBusker } from './busker.js';
 import { streetCompanions } from './street-companions.js';
 import { highStreetCrowd } from './high-street-people.js';
 import { createRoutes } from './walk-routes.js';
@@ -704,8 +705,8 @@ function interior(b, m, scene) {
 
 export async function buildVisitWorld(scene, anisotropy) {
   const speech = createSpeech();
-  const [m, people, life, crowd, companions, mallCast, shoppers] = await Promise.all([
-    materials(anisotropy),loadPeople(scene),loadStreetLife(scene,speech),courtyardPeople(scene,speech),streetCompanions(scene),mallPeople(scene,speech),highStreetCrowd(scene,speech),makeSky(scene),furnishMarket(scene),
+  const [m, people, life, crowd, companions, mallCast, shoppers, busker] = await Promise.all([
+    materials(anisotropy),loadPeople(scene),loadStreetLife(scene,speech),courtyardPeople(scene,speech),streetCompanions(scene),mallPeople(scene,speech),highStreetCrowd(scene,speech),streetBusker(scene,speech),makeSky(scene),furnishMarket(scene),
   ]);
   const skyFill = new THREE.HemisphereLight(0xf0f3f7, 0x89765f, .74);
   scene.add(skyFill);
@@ -886,25 +887,25 @@ export async function buildVisitWorld(scene, anisotropy) {
     nightStrength=1-light;
     for (const lamp of streetLamps) lamp.intensity=40*nightStrength;
   }
-  const streetPositions=[...people.pedestrianPositions,...life.crossing.positions];
-  const crossingNeighbors=[...crowd.positions,...companions.positions,...life.crossing.positions];
-  const otherPedestrians=[...people.pedestrianPositions,...companions.positions,...shoppers.positions];
+  const streetPositions=[...people.pedestrianPositions,...life.crossing.positions,...busker.positions];
+  const crossingNeighbors=[...crowd.positions,...companions.positions,...life.crossing.positions,...busker.positions];
+  const otherPedestrians=[...people.pedestrianPositions,...companions.positions,...shoppers.positions,...busker.positions];
   const companionNeighbors=[...crowd.positions,...streetPositions,...shoppers.positions];
   const shopperNeighbors=[...companions.positions,...streetPositions];
   // People you can walk up to and talk to on Junction Road (src/conversations.js).
   // Each crowd owns the ids it hands out (shopper-*, court-*, mall-*); clerks stay put.
-  const owner = id => id.startsWith('court-') ? crowd : id.startsWith('mall-') ? mallCast : id.startsWith('shopper-') ? shoppers : id.startsWith('market-') ? life : null;
+  const owner = id => id.startsWith('court-') ? crowd : id.startsWith('mall-') ? mallCast : id.startsWith('shopper-') ? shoppers : id.startsWith('market-') ? life : id === 'busker' ? busker : null;
   const talkers = {
     people: () => [...shoppers.people().map(n => ({ ...n, who: 'shopper' })),
       ...Object.values(speech.staff).filter(c => highStreet.isOpen(c.shop.id) && c.person.group.visible)
         .map(c => ({ id: 'clerk-' + c.shop.id, name: c.name, voice: c.voice, person: c.person, p: c.person.group.position, who: 'clerk', shop: c.shop })),
-      ...crowd.talkers(), ...mallCast.talkers(), ...life.talkers()],
+      ...crowd.talkers(), ...mallCast.talkers(), ...life.talkers(), ...busker.talkers()],
     engage: id => owner(id)?.engage(id), release: id => owner(id)?.release(id), point: (id, x, z) => owner(id)?.point(id, x, z),
   };
   return { ...collision, ...people, fan, findRoute, mallLift, setHour, speech, talkers, setQuality, trackLight, ambientCount:mallCast.ambientCount,
-    soundState:life.sound,
+    soundState:life.sound, busker, music:busker.music,
     streetState:()=>({...life.state(),crowd:crowd.state(),companions:companions.state(),shoppers:shoppers.state(),mall:mallCast.state()}),
-    start(physics){people.start(physics);life.start(physics);crowd.start(physics,findRoute);companions.start(physics);mallCast.start(physics,findRoute);shoppers.start(physics,findRoute,highStreet.isOpen);highStreet.start(physics);},
+    start(physics){people.start(physics);life.start(physics);crowd.start(physics,findRoute);companions.start(physics);mallCast.start(physics,findRoute);shoppers.start(physics,findRoute,highStreet.isOpen);highStreet.start(physics);busker.start(physics);},
     tick(dt,p,remote=[]){
       speech.tick(dt);
       people.tick(dt,p,crossingNeighbors,life.crossing.vendorGuest);
@@ -913,6 +914,7 @@ export async function buildVisitWorld(scene, anisotropy) {
       companions.update(dt,p,companionNeighbors);
       shoppers.update(dt,p,shopperNeighbors);
       mallCast.tick(dt,p);
+      busker.update(dt,p,speech.hour??12);
       highStreet.tick(dt,p);
       shopPeople.tick(dt,p);
       updateMovers(p.x,p.z);

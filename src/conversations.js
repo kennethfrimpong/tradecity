@@ -146,7 +146,21 @@ export function conversation(ctx) {
   const seen = remembered(ctx.id);
   note(ctx.id, { met: (seen?.met ?? 0) + 1, last: Date.now() });
   const end = say => ({ say, replies: [], end: true });
+  if (ctx.who === 'busker') return busker(ctx, seen, pick, end);
   return ctx.who === 'trader' ? trader(ctx, seen, pick, end) : ctx.who === 'clerk' ? clerk(ctx, seen, pick, end) : shopper(ctx, seen, pick, end);
+}
+
+// Fiifi, the busker outside the mall (src/busker.js). ctx adds playing(), song() and tip(amount).
+function busker(ctx, seen, pick, end) {
+  const about = { highlife: 'Highlife, the old palm-wine style. My grandfather taught me this one.', afrobeats: 'Afrobeats! The young people like it, so I play it for them.' };
+  const node = say => ({ say, replies: [
+    { text: 'What are you playing?', next: () => node(about[ctx.playing()] ?? 'My own song. I wrote it this morning!') },
+    { text: 'Play something else', next: () => { ctx.song(); return node(pick(['Okay, this one is for you!', 'Ah, you want to dance? Watch this one.', 'Your request! Here we go.'])); } },
+    { text: 'Here’s ₵5 for you', next: () => node(ctx.tip(5) ? pick(['God bless you, my friend!', 'Ei, thank you! Stay small, I’ll play your favourite.', 'Medaase! You have a good heart.'])
+      : 'Ah, no wahala. Just enjoy the music.') },
+    { text: 'Bye!', next: () => end(pick(['Safe journey!', 'Come back tomorrow, I’ll be here!', 'Go well, my friend!'])) },
+  ] });
+  return node(seen ? 'My friend, you came back! Stay and enjoy.' : 'Ei, welcome! I’m Fiifi. Stay and listen small.');
 }
 
 function shopper(ctx, seen, pick, end) {
