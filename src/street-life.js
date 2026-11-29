@@ -146,16 +146,18 @@ export async function loadStreetLife(scene){
     ...['sedan','taxi','crossover','goat','sheep'].map(get),marketPeople(scene),streetCrossing(scene),
   ]);
   let night=false;
+  // Copy before roadCar repaints and merges the originals.
+  const sedanCopy=ownCopy(sedan.scene),crossoverCopy=ownCopy(crossover.scene);
   const traffic=[
     {...roadCar(sedan.scene,{length:4.52,color:0x577086,number:'GR 4863 R'}),x:12,z:10.75,dir:-1,pace:4.5},
     {...trotro(),service:true,x:-19,z:16.7,dir:1,pace:3.35},
     {...roadCar(taxi.scene,{length:3.94,color:0x718373,number:'GR 2194 T',taxi:true}),taxi:true,x:19,z:16.7,dir:1,pace:4.5},
     {...roadCar(crossover.scene,{length:4.55,color:0x643e3a,number:'GR 5057 W'}),x:35,z:10.75,dir:-1,pace:4.9},
-    {...roadCar(ownCopy(sedan.scene),{length:4.52,color:0xb8b2a6,number:'GE 7310 X'}),x:-40,z:10.75,dir:-1,pace:4.7},
-    {...roadCar(ownCopy(crossover.scene),{length:4.55,color:0x2f4d6b,number:'GW 1452 Y'}),x:-48,z:16.7,dir:1,pace:4.6},
+    {...roadCar(sedanCopy,{length:4.52,color:0xb8b2a6,number:'GE 7310 X'}),x:-40,z:10.75,dir:-1,pace:4.7},
+    {...roadCar(crossoverCopy,{length:4.55,color:0x2f4d6b,number:'GW 1452 Y'}),x:-48,z:16.7,dir:1,pace:4.6},
   ];
   await Promise.all([seatDriver(traffic[0],'customer'),seatDriver(traffic[2],'neighbor'),seatDriver(traffic[3],'browser'),seatDriver(traffic[4],'reader'),seatDriver(traffic[5],'visitor')]);
-  for(const t of traffic){t.speed=t.pace;t.group.rotation.y=t.dir*Math.PI/2;t.group.position.set(t.x,-.067,t.z);scene.add(t.group);}
+  for(const t of traffic){t.group.userData.vehicle=true;t.speed=t.pace;t.group.rotation.y=t.dir*Math.PI/2;t.group.position.set(t.x,-.067,t.z);scene.add(t.group);}
   const animals=[[goat,-12.4,6.8,.83],[sheep,11.3,6.7,.76]].map(([asset,x,z,h],i)=>{
     const root=asset.scene,group=new THREE.Group();group.add(root);scene.add(group);
     const bounds=new THREE.Box3().setFromObject(root);const scale=h/(bounds.max.y-bounds.min.y);

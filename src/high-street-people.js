@@ -39,7 +39,6 @@ export async function highStreetCrowd(scene) {
     dressStreetPerson(person, look);
     person.group.position.set(look.start[0], .003, look.start[1]);
     person.group.rotation.y = look.side === 'south' ? (i % 2 ? Math.PI / 2 : -Math.PI / 2) : (i % 2 ? -Math.PI / 2 : Math.PI / 2);
-    person.body.traverse(node => { if (node.isMesh) node.castShadow = false; });
     const bag = look.shopping ? shoppingBag(look.shopping) : null;
     if (bag) { bag.shape(0, .82); bag.group.visible = false; scene.add(bag.group); }
     return { look, person, p: person.group.position, vx: 0, vz: 0, bag, grip: bag ? handGrip(person) : null,

@@ -3,6 +3,7 @@
 // restaurants and shops are laid out (queue and counter, backlit menu boards, kiosks, a
 // kitchen line behind the counter, dining zones), dressed in TradeCity's own brands.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { businesses } from './high-street.js';
 import { actor } from './visit-people.js';
 import { dressStreetPerson } from './street-wardrobe.js';
@@ -213,9 +214,11 @@ export function buildHighStreet(b, m, scene) {
     for (const side of [-1, 1]) {
       const leaf = new THREE.Group();
       leaf.add(new THREE.Mesh(new THREE.BoxGeometry(1.0, 2.44, .03), doorGlass));
-      for (const [x, y, w, h] of [[-.48, 0, .05, 2.44], [.48, 0, .05, 2.44], [0, 1.19, 1.0, .06], [0, -1.19, 1.0, .06]]) {
-        const bar = new THREE.Mesh(new THREE.BoxGeometry(w, h, .045), darkSteel); bar.position.set(x, y, 0); leaf.add(bar);
-      }
+      // The frame is one mesh: four bars merged.
+      const bars = [[-.48, 0, .05, 2.44], [.48, 0, .05, 2.44], [0, 1.19, 1.0, .06], [0, -1.19, 1.0, .06]]
+        .map(([x, y, w, h]) => new THREE.BoxGeometry(w, h, .045).translate(x, y, 0));
+      leaf.add(new THREE.Mesh(mergeGeometries(bars), darkSteel));
+      bars.forEach(bar => bar.dispose());
       const push = new THREE.Mesh(new THREE.BoxGeometry(.04, .5, .06), steel); push.position.set(-side * .38, 0, 0); leaf.add(push);
       leaf.position.set(X(dU + side * .5), 1.25, Z(.2));
       scene.add(leaf);

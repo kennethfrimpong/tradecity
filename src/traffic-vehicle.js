@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { arm } from './character-poses.js';
 import { actor } from './visit-people.js';
 
@@ -23,10 +24,93 @@ export function registration(text, commercial = false) {
   return map;
 }
 
+// The car models arrive as ~95 parts with ~60 materials: separate ones for bolts, springs,
+// seals and so on. Plain parts (no texture, not see-through, not paint, not a lamp) are merged
+// into three shared finishes (matte, gloss, metal), each part keeping its own colour as a vertex
+// colour. Everything else merges only with parts that look identical. `keep` parts (lamps that
+// change brightness, the steering wheel other code looks up) stay as they are.
+const finishes = {
+  matte: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .72, metalness: .05 }),
+  gloss: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .14, metalness: .2 }),
+  metal: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .4, metalness: .9 }),
+};
+function looks(material) {
+  const m = material;
+  return [m.type, m.color?.getHex(), m.emissive?.getHex(), m.emissiveIntensity, m.roughness, m.metalness,
+    m.transparent, m.opacity, m.side, m.alphaTest, m.depthWrite, m.map?.uuid, m.normalMap?.uuid, m.roughnessMap?.uuid,
+    m.metalnessMap?.uuid, m.emissiveMap?.uuid, m.aoMap?.uuid, m.alphaMap?.uuid].join('|');
+}
+function finishFor(m) {
+  const plain = m.isMeshStandardMaterial && !m.map && !m.normalMap && !m.roughnessMap && !m.metalnessMap && !m.alphaMap
+    && !m.transparent && m.side === THREE.FrontSide && !m.emissive?.getHex() && !/^Paint_/.test(m.name);
+  return plain ? (m.metalness >= .5 ? 'metal' : m.roughness < .3 ? 'gloss' : 'matte') : null;
+}
+// The models store compressed (quantized, sometimes interleaved) vertex data; merged parts get
+// plain floats so moving them into the car's space can't clip them.
+function floats(attribute, size, count = attribute.count) {
+  const array = new Float32Array(count * size);
+  if (attribute) for (let i = 0; i < count; i++) for (let k = 0; k < size; k++) array[i * size + k] = attribute.getComponent(i, k);
+  return new THREE.BufferAttribute(array, size);
+}
+function mergeParts(container, keep, skip = new Set()) {
+  container.updateMatrixWorld(true);
+  const toLocal = container.matrixWorld.clone().invert();
+  const sets = new Map();
+  const walk = node => {
+    if (skip.has(node)) return;
+    if (node.isMesh && !node.isSkinnedMesh && node.visible && !keep(node) && !node.material.onBeforeCompile?.patched) {
+      const finish = finishFor(node.material);
+      const key = (finish ?? looks(node.material)) + (node.castShadow ? ':cast' : '');
+      if (!sets.has(key)) sets.set(key, { material: finish ? finishes[finish] : node.material, tint: Boolean(finish), castShadow: node.castShadow, parts: [] });
+      sets.get(key).parts.push(node);
+    }
+    for (const child of node.children) walk(child);
+  };
+  walk(container);
+  for (const { material, tint, castShadow, parts } of sets.values()) {
+    if (parts.length < 2 && !tint) continue;
+    const geometries = parts.map(mesh => {
+      const source = mesh.geometry, count = source.attributes.position.count;
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', floats(source.attributes.position, 3));
+      geometry.setAttribute('normal', floats(source.attributes.normal, 3, count));
+      geometry.setAttribute('uv', floats(source.attributes.uv, 2, count));
+      if (tint) {
+        const { r, g, b } = mesh.material.color, colors = new Float32Array(count * 3);
+        for (let i = 0; i < count; i++) colors.set([r, g, b], i * 3);
+        geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      }
+      const index = source.index ? Array.from(source.index.array) : [...Array(count).keys()];
+      const transform = toLocal.clone().multiply(mesh.matrixWorld);
+      // Mirrored parts (negative scale) would turn inside out once baked, so flip their winding.
+      if (transform.determinant() < 0) for (let i = 0; i < index.length; i += 3) [index[i + 1], index[i + 2]] = [index[i + 2], index[i + 1]];
+      geometry.setIndex(index);
+      return geometry.applyMatrix4(transform);
+    });
+    const merged = new THREE.Mesh(mergeGeometries(geometries), material);
+    merged.castShadow = castShadow;
+    merged.receiveShadow = true;
+    container.add(merged);
+    for (const mesh of parts) {
+      // A merged part may still carry children that were not merged (a lamp, the steering wheel).
+      if (mesh.children.length) {
+        const stand = new THREE.Object3D();
+        stand.name = mesh.name;
+        stand.matrix.copy(mesh.matrix);
+        stand.matrix.decompose(stand.position, stand.quaternion, stand.scale);
+        mesh.parent.add(stand);
+        for (const child of [...mesh.children]) stand.add(child);
+      }
+      mesh.removeFromParent();
+    }
+    geometries.forEach(geometry => geometry.dispose());
+  }
+}
+
 function taxiPaint(mesh) {
   const material = mesh.material.clone();
   const toBody = mesh.matrixWorld.clone();
-  material.onBeforeCompile = shader => {
+  material.onBeforeCompile = Object.assign(shader => {
     shader.uniforms.paintToBody = { value: toBody };
     shader.uniforms.wingColor = { value: new THREE.Color(0xe58f2c) };
     shader.vertexShader = 'varying vec3 paintPosition; uniform mat4 paintToBody;\n' + shader.vertexShader;
@@ -38,7 +122,7 @@ function taxiPaint(mesh) {
       float trailing = 1.0 - smoothstep(-0.99, -0.96, paintPosition.z);
       float shoulder = smoothstep(0.53, 0.68, abs(paintPosition.x)) * (1.0 - smoothstep(0.97, 1.02, paintPosition.y));
       diffuseColor.rgb = mix(diffuseColor.rgb, wingColor, max(leading, trailing) * shoulder);`);
-  };
+  }, { patched: true });
   mesh.material = material;
 }
 
@@ -126,6 +210,11 @@ export function roadCar(model, { length, color, number, taxi = false }) {
     back.rotation.y = Math.PI;
     root.add(front, back);
   }
+
+  const lamps = new Set([...tails, ...heads]);
+  const keep = mesh => lamps.has(mesh.material) || mesh.name === 'Steering_Wheel';
+  for (const { pivot } of wheels) mergeParts(pivot, keep);
+  mergeParts(model, keep, new Set(wheels.map(wheel => wheel.pivot)));
 
   function lights(braking, night) {
     for (const lamp of tails) lamp.emissiveIntensity = braking ? 1.5 : night ? .55 : .14;

@@ -120,18 +120,12 @@ function sceneBuilder(scene) {
         else uv.setXY(i, xt * scale, yt * scale);
       }
     }
-    if (material.transparent) {
-      const result = new THREE.Mesh(geometry, material);
-      result.position.set(x, y, z);
-      if (rotation) result.rotation.set(...rotation);
-      result.castShadow = shadow;
-      result.receiveShadow = true;
-      scene.add(result);
-      return result;
-    }
     if (rotation) geometry.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rotation)));
     geometry.translate(x, y, z);
-    const key = material.uuid + (shadow ? ':shadow' : ':surface') + (geometry.index ? ':indexed' : ':unindexed');
+    // See-through pieces merge only with their neighbours (16 m cells), so they still sort
+    // sensibly against each other; everything else merges by material across the scene.
+    const cell = material.transparent ? ':' + Math.floor(x / 16) + ',' + Math.floor(z / 16) : '';
+    const key = material.uuid + (shadow ? ':shadow' : ':surface') + (geometry.index ? ':indexed' : ':unindexed') + cell;
     if (!groups.has(key)) groups.set(key, { material, shadow, parts: [] });
     groups.get(key).parts.push(geometry);
   }
@@ -178,8 +172,38 @@ function sceneBuilder(scene) {
     mesh(geometry, material, center.x, center.y, center.z, options);
   }
 
+  // Plain painted surfaces (one colour, no texture, not see-through or glowing) share a few
+  // finishes and keep their colour per vertex, so the street costs one draw call per finish
+  // rather than one per paint colour.
+  const finishes = new Map();
+  function plain(m) {
+    return m.isMeshStandardMaterial && !m.isMeshPhysicalMaterial && !m.transparent && !m.vertexColors && !m.flatShading
+      && !m.polygonOffset && m.depthWrite && !m.alphaTest && !m.emissive.getHex() && !m.userData.uvScale && m.onBeforeCompile === THREE.Material.prototype.onBeforeCompile
+      && !['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap', 'bumpMap', 'lightMap', 'envMap'].some(key => m[key]);
+  }
+  function regroup() {
+    const result = new Map();
+    for (const [key, group] of groups) {
+      const { material, shadow, parts } = group;
+      if (!plain(material)) { result.set(key, group); continue; }
+      const roughness = Math.round(material.roughness * 10) / 10, metalness = Math.round(material.metalness * 10) / 10;
+      const look = [roughness, metalness, material.side].join(':');
+      if (!finishes.has(look)) finishes.set(look, new THREE.MeshStandardMaterial({ vertexColors: true, roughness, metalness, side: material.side }));
+      const shared = 'finish:' + look + key.slice(material.uuid.length);
+      if (!result.has(shared)) result.set(shared, { material: finishes.get(look), shadow, parts: [] });
+      const { r, g, b } = material.color;
+      for (const part of parts) {
+        const colors = new Float32Array(part.attributes.position.count * 3);
+        for (let i = 0; i < colors.length; i += 3) { colors[i] = r; colors[i + 1] = g; colors[i + 2] = b; }
+        part.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+        result.get(shared).parts.push(part);
+      }
+    }
+    return result;
+  }
+
   function finish() {
-    for (const { material, shadow, parts } of groups.values()) {
+    for (const { material, shadow, parts } of regroup().values()) {
       const geometry = mergeGeometries(parts);
       if (geometry) {
         geometry.computeBoundingSphere();
@@ -760,7 +784,30 @@ export async function buildVisitWorld(scene, anisotropy) {
   // Quality: fewer lit lamps and no sun shadows on Battery saver. Hiding a pooled light
   // changes the light count, so three.js rebuilds shaders once, then carries on.
   let activeLights=pool.length;
-  function setQuality({shadows,shadowSize,lights}){
+  // Small moving things (people, cars, animals, carried bags) are each their own group in the
+  // scene. They only cast sun shadows near the player, and on phones distant people are not
+  // drawn at all (both distances come from the quality level). Distant people move to a layer
+  // the cameras don't render, which leaves visibility to the systems that move them.
+  const movers=[];
+  for(const child of scene.children){
+    if(child.isMesh||child.isLight||child.isCamera)continue;
+    const casters=[];let person=false;
+    child.traverse(o=>{if(o.isMesh&&o.castShadow)casters.push(o);if(o.isSkinnedMesh)person=!child.userData.vehicle;});
+    if(casters.length||person)movers.push({root:child,casters,person,lit:true,drawn:true});
+  }
+  let shadowReach=Infinity,crowdReach=Infinity;
+  function updateMovers(x,z){
+    for(const mover of movers){
+      const {root}=mover;
+      const distance=Math.hypot(root.position.x-x,root.position.z-z);
+      const lit=root.visible&&distance<shadowReach;
+      if(lit!==mover.lit){mover.lit=lit;for(const mesh of mover.casters)mesh.castShadow=lit;}
+      const drawn=distance<crowdReach;
+      if(mover.person&&drawn!==mover.drawn){mover.drawn=drawn;root.traverse(o=>o.layers.set(drawn?0:1));}
+    }
+  }
+  function setQuality({shadows,shadowSize,lights,reach,crowd}){
+    shadowReach=reach;crowdReach=crowd;
     activeLights=Math.min(lights,pool.length);
     pool.forEach((slot,i)=>{slot.light.visible=i<activeLights;if(i>=activeLights){slot.anchor=null;slot.light.intensity=0;}});
     sun.castShadow=shadows;
@@ -853,6 +900,7 @@ export async function buildVisitWorld(scene, anisotropy) {
       mallCast.tick(dt,p);
       highStreet.tick(dt,p);
       shopPeople.tick(dt,p);
+      updateMovers(p.x,p.z);
     }
   };
 }

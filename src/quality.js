@@ -9,12 +9,14 @@ export const qualityModes = [
 ];
 
 // ratio: highest device pixel ratio drawn; shadowSize: sun shadow map; lights: nearby lamps
-// lit at once; fps: frame cap (0 = the screen's own rate).
+// lit at once; fps: frame cap (0 = the screen's own rate); reach: how close people and cars
+// must be to the player to cast a sun shadow; crowd: how far away people are still drawn
+// (both in metres).
 const levels = {
-  high: { ratio: 2, shadows: true, shadowSize: 2048, lights: 4, fps: 0 },
-  desktop: { ratio: 1.6, shadows: true, shadowSize: 2048, lights: 4, fps: 0 },
-  phone: { ratio: 1.25, shadows: true, shadowSize: 1024, lights: 3, fps: 0 },
-  saver: { ratio: 1, shadows: false, shadowSize: 1024, lights: 2, fps: 30 },
+  high: { ratio: 2, shadows: true, shadowSize: 2048, lights: 4, fps: 0, reach: 60, crowd: Infinity },
+  desktop: { ratio: 1.6, shadows: true, shadowSize: 2048, lights: 4, fps: 0, reach: 28, crowd: Infinity },
+  phone: { ratio: 1.25, shadows: true, shadowSize: 1024, lights: 3, fps: 0, reach: 16, crowd: 45 },
+  saver: { ratio: 1, shadows: false, shadowSize: 1024, lights: 2, fps: 30, reach: 0, crowd: 26 },
 };
 
 export function createQuality({ phone, apply }) {
