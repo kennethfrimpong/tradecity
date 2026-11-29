@@ -7,7 +7,7 @@ import { LINES } from './voice-lines.js';
 const urls = import.meta.glob('./assets/sound/*.mp3', { query: '?url', import: 'default', eager: true });
 const urlOf = file => urls['./assets/sound/' + file];
 const clip = name => { const c = manifest.clips?.[name]; return c && c.files.every(urlOf) ? c : null; };
-const PREF = 'tradecity.sound';
+const PREF = 'tradecity.sound', MUSIC_PREF = 'tradecity.music';
 // Clips are normalised when made (beds by loudness, one-shots by peak); these set the balance.
 // Positional sounds are the level heard right next to the source; distance takes them down.
 const LEVELS = {
@@ -134,7 +134,7 @@ export function createVisitSound() {
     muffle.type = 'lowpass';
     muffle.frequency.value = 16000;
     musicBus = context.createGain();
-    musicBus.gain.value = .55;
+    musicBus.gain.value = musicOn ? MUSIC_LEVEL : 0;
     beds.connect(output);
     sfx.connect(output);
     musicBus.connect(output);
@@ -240,7 +240,8 @@ export function createVisitSound() {
   // Music (src/music.js): loops made in a worker, then placed in the world like any sound.
   // { key, style, variant, x, z, reach, level, tone, room }: room true means the listener is in
   // the same room as the music; false means a wall is between them; absent means open air.
-  let maker, asked = 0;
+  let maker, asked = 0, musicOn = (() => { try { return localStorage.getItem(MUSIC_PREF) !== 'off'; } catch { return true; } })();
+  const MUSIC_LEVEL = .55;
   const tunes = new Map(), players = new Map();
   function tune(style, variant) {
     const name = style + ':' + variant;
@@ -266,6 +267,8 @@ export function createVisitSound() {
     try { player.source.stop(now + 1.6); } catch {}
   }
   function music(list) {
+    // Music switched off: nothing is made or played until it's back on.
+    if (!musicOn) list = [];
     const now = context.currentTime, live = new Set();
     for (const m of list) {
       // Open-air music (the busker, the barber, car radios) is muffled once you're indoors.
@@ -399,6 +402,13 @@ export function createVisitSound() {
     enable: () => setEnabled(true),
     toggle: () => setEnabled(!enabled),
     get enabled() { return enabled; },
+    get music() { return musicOn; },
+    setMusic(on) {
+      musicOn = on;
+      try { localStorage.setItem(MUSIC_PREF, on ? 'on' : 'off'); } catch {}
+      musicBus?.gain.setTargetAtTime(on ? MUSIC_LEVEL : 0, context.currentTime, .15);
+      return on;
+    },
     setRoom(value) { if (indoor !== value) { indoor = value; mix(); } },
     setScene(nextZone, nightAmount) {
       const n = Math.round(nightAmount * 20) / 20;

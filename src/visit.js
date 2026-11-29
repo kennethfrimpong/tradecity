@@ -55,7 +55,7 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
     <div class="hud-actions"><button type="button" class="visit-sound hud-more" aria-expanded="false" aria-controls="hud-menu" aria-label="Menu"><i aria-hidden="true"></i></button><div class="hud-menu" id="hud-menu"><button class="visit-sound" id="people-button" type="button" disabled>People</button><button class="visit-sound" id="atlas-button" type="button" disabled><i class="street-map-icon" aria-hidden="true"></i>Map <kbd>M</kbd></button>
     <button type="button" id="visit-sound" class="visit-sound" aria-label="Sound" aria-pressed="false">
       <span class="sound-symbol" aria-hidden="true"></span><span id="visit-sound-status">Sound off</span>
-    </button><button type="button" id="visit-quality" class="visit-sound" aria-label="Graphics quality"><span class="quality-key">Quality</span> <b></b></button></div></div>
+    </button><button type="button" id="visit-music" class="visit-sound" aria-label="Music" aria-pressed="true" title="Music"><i class="music-note" aria-hidden="true">♪</i><span class="music-label">Music</span> <b>On</b></button><button type="button" id="visit-quality" class="visit-sound" aria-label="Graphics quality"><span class="quality-key">Quality</span> <b></b></button></div></div>
   </header>
   <button type="button" class="minimap" aria-label="Open neighborhood map" title="Open neighborhood map" hidden><canvas aria-hidden="true"></canvas><span class="minimap-caption"></span><kbd aria-hidden="true">M</kbd></button>
   <aside id="nav-guide" hidden><b class="nav-arrow">↑</b><div><strong></strong><small></small></div><button data-cancel aria-label="Cancel route">×</button><button data-follow>Follow route</button></aside>
@@ -545,6 +545,11 @@ function showSound(enabled) {
   document.querySelector('#visit-sound-status').textContent = enabled ? 'Sound on' : 'Sound off';
 }
 soundButton.addEventListener('click', () => showSound(audio.toggle()));
+// Music can go quiet on its own while the street, voices and footsteps keep playing.
+const musicButton = document.querySelector('#visit-music');
+function showMusic(on) { musicButton.setAttribute('aria-pressed', String(on)); musicButton.lastElementChild.textContent = on ? 'On' : 'Off'; }
+showMusic(audio.music);
+musicButton.addEventListener('click', () => showMusic(audio.setMusic(!audio.music)));
 // Sound starts with the player's first tap or key press (browsers block it before that),
 // unless they switched it off last time.
 function firstGesture(event) {

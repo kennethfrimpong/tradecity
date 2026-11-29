@@ -959,6 +959,12 @@ li.is-now .errand-check { background: var(--tc-sun); }
 .hud-more { display: none; }
 .hud-menu { display: contents; }
 .quality-key { opacity: .62; }
+/* Music: a small note beside Sound on wide screens (crossed out when off); a full row in the phone menu. */
+#visit-music { min-width: 40px; justify-content: center; padding-inline: 9px; }
+#visit-music .music-label, #visit-music b { display: none; }
+.music-note { position: relative; font: 900 17px/1 var(--tc-display); font-style: normal; }
+#visit-music[aria-pressed="false"] .music-note { opacity: .45; }
+#visit-music[aria-pressed="false"] .music-note::after { content: ''; position: absolute; left: -3px; right: -3px; top: 50%; height: 2px; background: currentColor; transform: rotate(-35deg); }
 #visit-quality b { font-weight: 900; }
 .visit-desktop-input, .visit-touch-look { transition: opacity .8s ease; }
 .visit-controls.hints-faded .visit-desktop-input,
@@ -996,8 +1002,12 @@ li.is-now .errand-check { background: var(--tc-sun); }
     gap: 8px;
   }
   .hud-actions.menu-open .hud-menu { display: flex; }
+  /* The open menu sits above the errand card and route guide below it. */
+  .visit-hud:has(.menu-open) { z-index: 5; }
   .hud-menu .visit-sound { justify-content: flex-start; }
   .hud-menu #visit-sound-status { display: inline; }
+  .hud-menu #visit-music { justify-content: flex-start; gap: 8px; }
+  .hud-menu #visit-music .music-label, .hud-menu #visit-music b { display: inline; }
 }
 
 @media (pointer: coarse), (max-width: 700px) {
