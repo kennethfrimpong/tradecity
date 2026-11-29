@@ -23,7 +23,7 @@ const list = [
     products:[['Paracetamol','Pack of 20',12],['Oral rehydration salts','Five sachets',10],['Mosquito repellent','100 mL',38],['Vitamin C','30 tablets',45]] },
   { id:'sweet-bread', name:'Sweet Bread Bakery', kind:'bakery', row:SOUTH, x0:-52.0, x1:-40.0, height:4.4,
     category:'Bakery & café', tagline:'TEA BREAD • PASTRIES • COFFEE', brand:'#C2552D', accent:'#F6D7A7', ink:'#FFF4E0', food:true,
-    products:[['Sugar bread','One loaf',15],['Meat pie','One pie',12],['Doughnut','Two pieces',8],['Hot Milo','One mug',10]] },
+    products:[['Sugar bread','One loaf',15],['Meat pie','One pie',12],['Doughnut','Two pieces',8],['Hot chocolate','One mug',10]] },
   { id:'everyday-supermarket', name:'Everyday Supermarket', kind:'grocery', row:SOUTH, x0:-64.0, x1:-52.0, height:5.4, upper:true,
     category:'Supermarket', tagline:'FRESH • GROCERIES • HOUSEHOLD', brand:'#E2322F', accent:'#FFD43B', ink:'#FFFFFF',
     products:[['Long grain rice','5 kg bag',140],['Cooking oil','1.5 L',48],['Tin tomatoes','Six tins',36],['Bottled water','Pack of 12',30]] },

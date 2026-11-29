@@ -24,6 +24,7 @@ const app = document.querySelector('#app');
 document.title = `${selectedCity.district} · TradeCity`;
 app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} business district">
   <canvas id="visit-canvas" tabindex="-1" aria-label="Walkable business district"></canvas>
+  <div id="say-layer" class="say-layer" aria-hidden="true"></div>
   <section class="visit-loader" role="status" aria-live="polite">
     <div class="loader-board">
       <span class="loader-kicker">${selectedCity.district} · TradeCity</span>
@@ -166,6 +167,40 @@ hudMore.addEventListener('click',()=>setHudMenu(!hudActions.classList.contains('
 document.querySelector('.hud-menu').addEventListener('click',e=>{if(e.target.closest('#people-button,#atlas-button'))setHudMenu(false);});
 addEventListener('pointerdown',e=>{if(!e.target.closest?.('.hud-actions'))setHudMenu(false);},true);
 const audio = createVisitSound();
+// Speech bubbles over people talking nearby (src/chatter.js decides who says what).
+const sayLayer = document.querySelector('#say-layer');
+const bubbles = [...Array(4)].map(() => { const b = document.createElement('div'); b.className = 'say-bubble'; b.hidden = true; sayLayer.append(b); return b; });
+const headPoint = new THREE.Vector3(), speakerPoint = new THREE.Vector3();
+// Who can hear whom: both outdoors, or both inside the same business.
+const sameRoom = (x, z) => (businessAt(x, z)?.id ?? null) === (businessAt(player.x, player.z)?.id ?? null);
+function drawBubbles(camera) {
+  const lines = world.speech.active().filter(line => {
+    if (!line.person.group.visible) return false;
+    const p = line.person.group.position;
+    line.distance = Math.hypot(p.x - player.x, p.z - player.z);
+    return line.distance < 13 && sameRoom(p.x, p.z);
+  }).sort((a, b) => a.distance - b.distance).slice(0, 3);
+  const width = canvas.clientWidth, height = canvas.clientHeight, now = world.speech.now();
+  bubbles.forEach((bubble, i) => {
+    const line = lines[i];
+    if (line) {
+      line.head.getWorldPosition(headPoint);
+      headPoint.y += .36;
+      speakerPoint.copy(headPoint).project(camera);
+      if (speakerPoint.z < 1 && Math.abs(speakerPoint.x) < 1.1 && Math.abs(speakerPoint.y) < 1.1) {
+        if (bubble.dataset.id !== line.id) { bubble.dataset.id = line.id; bubble.textContent = line.text; }
+        const x = (speakerPoint.x + 1) / 2 * width, y = (1 - speakerPoint.y) / 2 * height;
+        const age = now - line.start, left = line.until - now;
+        bubble.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%) scale(${(1 - .12 * Math.min(1, line.distance / 13)).toFixed(3)})`;
+        bubble.style.opacity = Math.min(1, age / .15, left / .3).toFixed(2);
+        bubble.classList.toggle('far', line.distance > 7);
+        bubble.hidden = false;
+        return;
+      }
+    }
+    if (!bubble.hidden) { bubble.hidden = true; bubble.dataset.id = ''; }
+  });
+}
 const keys = new Set();
 const moveKeys = new Set(['w', 's', 'a', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift']);
 const stick = { x: 0, y: 0, id: null, sprint: false };
@@ -517,6 +552,10 @@ async function run() {
   capsule = physics.character(player.x,player.z);
   world.start(physics);
   physics.step();
+  world.speech.onSay(line => {
+    const p = line.person.group.position;
+    if (sameRoom(p.x, p.z)) audio.murmur(p.x, p.z, line.voice, line.seconds * .85);
+  });
   world.player.group.position.set(player.x, player.y, player.z);
   world.player.group.rotation.y = -player.facing;
   updateCamera(1 / 60, true);
@@ -620,6 +659,7 @@ async function run() {
     // Traffic, animals and the town around you, heard from where the player stands and facing the camera's way.
     camera.getWorldDirection(listenDirection);
     audio.update(dt,{x:player.x,z:player.z,fx:listenDirection.x,fz:listenDirection.z,hour:gameHour,lift:liftPhase==='ride'||liftPhase==='call',...world.soundState()});
+    drawBubbles(camera);
     renderer.render(scene, camera);
   });
 

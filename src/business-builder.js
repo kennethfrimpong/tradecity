@@ -4,7 +4,8 @@
 // kitchen line behind the counter, dining zones), dressed in TradeCity's own brands.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { businesses, isOpenAt, opensAt } from './high-street.js';
+import { businessAt, businesses, isOpenAt, opensAt } from './high-street.js';
+import { nextLines, thanksFor, welcomeFor } from './chatter.js';
 import { actor } from './visit-people.js';
 import { arm } from './character-poses.js';
 import { dressStreetPerson } from './street-wardrobe.js';
@@ -713,7 +714,7 @@ function mealParts(kind, brand) {
   return parts;
 }
 
-export async function highStreetPeople(scene, spots, highStreet) {
+export async function highStreetPeople(scene, spots, highStreet, speech) {
   const surfaces = scene.children.filter(o => o.isMesh && !o.material.transparent);
   const ray = new THREE.Raycaster();
   const meals = [];
@@ -739,8 +740,25 @@ export async function highStreetPeople(scene, spots, highStreet) {
           head: person.body.getObjectByName('Head'), forward: [fx / length, fz / length], clock: -(i % 5) * 1.3, gap: 3 + (i % 4) };
       }
     }
-    return { person, spot, eater };
+    return { person, spot, eater, hair: ['wrap', 'crop', 'puff', 'braids'][i % 4], model };
   }));
+  // The clerk at each counter (the staff member standing nearest it) talks to customers.
+  const welcomed = {};
+  let inside = null;
+  if (speech) for (const shop of businesses) {
+    const [cx, cz] = shop.at(shop.counter.u, shop.counter.v);
+    const clerk = cast.filter(c => c.spot.kind === 'staff' && c.spot.shop === shop.id)
+      .sort((a, b) => Math.hypot(a.spot.at[0] - cx, a.spot.at[1] - cz) - Math.hypot(b.spot.at[0] - cx, b.spot.at[1] - cz))[0];
+    if (!clerk) continue;
+    const voice = clerk.model === 'ama' || clerk.hair !== 'crop' ? 'f' : 'm';
+    const say = text => highStreet.isOpen(shop.id) && speech.say(clerk.person, text, { voice });
+    speech.staff[shop.id] = {
+      person: clerk.person,
+      next: () => say(speech.pick(nextLines())),
+      thanks: () => say(speech.pick(thanksFor(EATERIES.has(shop.kind)))),
+      welcome: () => say(speech.pick(welcomeFor(shop.kind, speech.hour))),
+    };
+  }
   // All the meals are one mesh.
   if (meals.length) {
     const geometries = [];
@@ -757,6 +775,16 @@ export async function highStreetPeople(scene, spots, highStreet) {
   const mouth = new THREE.Vector3(), target = new THREE.Vector3(), { smoothstep } = THREE.MathUtils;
   return {
     tick(dt, player) {
+      // Walking into an open shop: the clerk says hello (not every time you step in and out).
+      const shop = businessAt(player.x, player.z);
+      if (shop?.id !== inside) {
+        inside = shop?.id ?? null;
+        const clerk = shop && speech?.staff[shop.id];
+        if (clerk && !(welcomed[shop.id] > performance.now() - 60000)) {
+          welcomed[shop.id] = performance.now();
+          speech.after(.7, () => businessAt(player.x, player.z) === shop && clerk.welcome());
+        }
+      }
       for (const { person, spot, eater } of cast) {
         const p = person.group.position;
         const visible = Math.abs(p.x - player.x) < 24 && Math.abs(p.z - player.z) < 24 && highStreet.isOpen(spot.shop);

@@ -1,14 +1,18 @@
 // Shoppers on Junction Road's high street. Each one strolls their own pavement, and now and
 // then walks into one of the businesses that is open, joins the queue at the counter, gets
 // served and comes back out carrying what they bought.
-import { MathUtils } from 'three';
+import { BoxGeometry, MathUtils, Mesh, MeshStandardMaterial, Vector3 } from 'three';
+import { arm } from './character-poses.js';
+import { BUMPS, CALLS, CHATS, HELLOS, PARTINGS, QUEUE, orderFor, timeOfDay } from './chatter.js';
 import { turnToward, walkVelocity } from './pedestrian-motion.js';
 import { businesses } from './high-street.js';
 import { handGrip, shoppingBag } from './street-props.js';
 import { dressStreetPerson } from './street-wardrobe.js';
 import { actor } from './visit-people.js';
 
-const { damp } = MathUtils;
+const { damp, smoothstep } = MathUtils;
+// Wraps, braids, puffs and earrings read as women's looks; the murmur picks a voice to match.
+const voiceOf = look => ['wrap', 'braids', 'puff'].includes(look.hair) || look.accessories?.includes('earrings') ? 'f' : 'm';
 
 const looks = [
   { model: 'reader', gait: 'stroll', top: '#b4573f', bottom: '#3f4a3c', hair: 'wrap', hairColor: 0x3b2a20, accessories: ['earrings'], side: 'south', start: [-20, 5.6] },
@@ -46,7 +50,7 @@ const counters = businesses.map(s => {
   return { shop: s, places, face, queue: [] };
 });
 
-export async function highStreetCrowd(scene) {
+export async function highStreetCrowd(scene, speech) {
   let seed = 3307;
   const random = () => { seed = (Math.imul(1664525, seed) + 1013904223) >>> 0; return seed / 4294967296; };
   const npcs = await Promise.all(looks.map(async (look, i) => {
@@ -54,9 +58,15 @@ export async function highStreetCrowd(scene) {
     dressStreetPerson(person, look);
     person.group.position.set(look.start[0], .003, look.start[1]);
     person.group.rotation.y = i % 2 ? Math.PI / 2 : -Math.PI / 2;
+    const phone = new Mesh(new BoxGeometry(.067, .017, .102), new MeshStandardMaterial({ color: 0x2c3335, roughness: .6 }));
+    person.body.getObjectByName('RightHand').add(phone);
+    phone.position.set(.011, .058, .019); phone.visible = false;
     return { look, person, p: person.group.position, vx: 0, vz: 0, grip: handGrip(person), bags: {}, carry: null, carryLeft: 0,
       path: [], index: 0, wait: 1 + i * .5, goal: null, counter: null, place: -1, patience: 0, stuck: 0, visits: 0,
-      pace: .92 + (i % 4) * .08 };
+      pace: .92 + (i % 4) * .08, voice: voiceOf(look), phone, hand: arm(person, 'Right'),
+      // On the phone the elbow drops down and forward, as it does holding a handset to the ear.
+      ear: arm(person, 'Right', new Vector3(.5, -1, -.35)), head: person.body.getObjectByName('Head'),
+      chat: null, call: null, social: 8 + i * 3, nextCall: 5 + i * 4, barked: 0, grumbled: false, lift: 0 };
   }));
   const positions = npcs.map(n => n.p);
   let findRoute = null, isOpen = () => true;
@@ -92,7 +102,8 @@ export async function highStreetCrowd(scene) {
     const stops = pavement[npc.look.side].filter(stop => Math.abs(stop.point[0] - here) > 4 && !taken.has(stop.id));
     const stop = stops[Math.floor(random() * stops.length)];
     npc.goal = { kind: 'stroll', id: stop.id };
-    if (!route(npc, stop)) { npc.goal = null; npc.wait = 2; }
+    if (!route(npc, stop)) { npc.goal = null; npc.wait = 2; return; }
+    if (!npc.call) startCall(npc);
   }
 
   // Served: take the bag that goes with the shop (if any) and head back to the pavement.
@@ -125,6 +136,98 @@ export async function highStreetCrowd(scene) {
 
   const faceCounter = (npc, dt) => turnToward(npc.person, npc.counter.face[0] - npc.p.x, npc.counter.face[1] - npc.p.z, dt, 3);
 
+  // --- Talk ---------------------------------------------------------------------------------
+  // Only what the player could overhear is worth running.
+  let player = null, playerSpeed = 0, lastPlayer = null, lastBark = 0, lastHello = 0, clock = 0;
+  const near = (npc, reach) => player && Math.hypot(npc.p.x - player.x, npc.p.z - player.z) < reach;
+  const say = (npc, text) => speech?.say(npc.person, text, { voice: npc.voice });
+  const strolling = npc => !npc.counter && !npc.chat && !npc.call && npc.goal?.kind === 'stroll';
+
+  // Two strollers on the same pavement who pass close stop for a few words.
+  function startChats() {
+    if (npcs.filter(n => n.chat).length >= 4) return;
+    for (const a of npcs) {
+      if (!strolling(a) || a.social > 0 || !near(a, 18)) continue;
+      const b = npcs.find(o => o !== a && strolling(o) && o.social <= 0 && o.look.side === a.look.side
+        && Math.hypot(o.p.x - a.p.x, o.p.z - a.p.z) < 2.2);
+      if (!b) continue;
+      const lines = [...speech.pick(CHATS)];
+      if (speech.random() < .6) lines.push(speech.pick(PARTINGS));
+      a.chat = { partner: b, lines, step: 0, timer: .4, lead: true, time: 0 };
+      b.chat = { partner: a, lead: false, time: 0 };
+      return;
+    }
+  }
+  function endChat(npc) {
+    for (const n of [npc, npc.chat.partner]) {
+      n.chat = null; n.social = 40 + speech.random() * 30; n.wait = .3 + speech.random(); n.goal = null;
+    }
+  }
+  function chatting(npc, dt) {
+    const { chat } = npc, other = chat.partner.p;
+    chat.time += dt;
+    turnToward(npc.person, other.x - npc.p.x, other.z - npc.p.z, dt, 3.2);
+    if (!chat.lead) return;
+    chat.timer -= dt;
+    if (chat.timer > 0) return;
+    if (chat.step >= chat.lines.length) return endChat(npc);
+    const speaker = chat.step % 2 ? chat.partner : npc;
+    chat.timer = (say(speaker, chat.lines[chat.step]) ?? 2.5) + .3;
+    chat.step++;
+  }
+
+  // Some strolls are spent on the phone: slower, hand to the ear, one side of the conversation.
+  function startCall(npc) {
+    if (npc.carry || !speech || clock < npc.nextCall || speech.random() > .22 || !near(npc, 22)) return;
+    npc.call = { lines: speech.pick(CALLS), step: 0, timer: 1.2 };
+  }
+  function onCall(npc, dt) {
+    const { call } = npc;
+    call.timer -= dt;
+    if (call.timer > 0) return;
+    if (call.step >= call.lines.length) { npc.call = null; npc.nextCall = clock + 40 + speech.random() * 40; return; }
+    call.timer = (say(npc, call.lines[call.step++]) ?? 2.5) + 1.4 + speech.random() * 2.2;
+  }
+  const ear = new Vector3(), gesture = new Vector3();
+  function hands(npc, dt) {
+    // Ease the phone up to the ear, and back down after the call.
+    npc.lift = damp(npc.lift, npc.call ? 1 : 0, 5, dt);
+    npc.phone.visible = npc.lift > .2;
+    if (npc.lift > .01) {
+      const y = npc.person.group.rotation.y, fx = -Math.sin(y), fz = -Math.cos(y);
+      npc.head.getWorldPosition(ear);
+      // The wrist sits under the ear with the phone running up the cheek.
+      ear.x += -fz * .13 + fx * .03; ear.z += fx * .13 + fz * .03; ear.y -= .06;
+      npc.ear(ear, smoothstep(npc.lift, 0, 1));
+    } else if (npc.chat && speech.talking(npc.person) && !npc.carry) {
+      // A little hand movement while making a point.
+      npc.person.group.localToWorld(gesture.set(.24, 1.2, -.3));
+      npc.hand(gesture, Math.max(0, Math.sin(npc.chat.time * 2.1 + npc.pace * 9)) * .4);
+    }
+  }
+
+  // Walking into someone gets a word; so, now and then, does walking past them.
+  function react(npc) {
+    if (!player || clock - npc.barked < 9) return;
+    const d = Math.hypot(npc.p.x - player.x, npc.p.z - player.z);
+    if (d < .62 && playerSpeed > 1.5 && clock - lastBark > 2.5) {
+      npc.barked = lastBark = clock; say(npc, speech.pick(BUMPS));
+    } else if (d < 2.3 && playerSpeed > .3 && strolling(npc) && clock - lastHello > 14 && speech.random() < .02) {
+      npc.barked = lastHello = clock; say(npc, speech.pick(HELLOS[timeOfDay(speech.hour ?? 12)]));
+    }
+  }
+
+  // At the front of the queue: the clerk calls them up, they order, the clerk thanks them.
+  function order(npc, seconds) {
+    if (!speech || !near(npc, 20)) return;
+    const { counter } = npc, clerk = speech.staff[counter.shop.id];
+    const still = () => npc.counter === counter && npc.place === 0;
+    let delay = 0;
+    if (clerk && speech.random() < .7) { clerk.next(); delay = 1.6; }
+    speech.after(delay, () => still() && say(npc, orderFor(counter.shop, speech.pick)));
+    if (clerk) speech.after(Math.max(delay + 2.6, seconds - 1.2), () => still() && clerk.thanks());
+  }
+
   return {
     positions,
     start(physics, routeFinder, openCheck = () => true) {
@@ -134,8 +237,18 @@ export async function highStreetCrowd(scene) {
     update(dt, visitor, neighbors) {
       if (!findRoute) return;
       const nearby = [visitor, ...positions, ...neighbors];
+      clock += dt; player = visitor;
+      if (lastPlayer) playerSpeed = damp(playerSpeed, Math.hypot(visitor.x - lastPlayer[0], visitor.z - lastPlayer[1]) / Math.max(dt, 1e-3), 8, dt);
+      lastPlayer = [visitor.x, visitor.z];
+      if (speech) startChats();
       for (const npc of npcs) {
         let speed = 0;
+        npc.social -= dt;
+        if (speech) react(npc);
+        if (npc.chat) {
+          speed = stand(npc, dt);
+          chatting(npc, dt);
+        } else {
         // The shop shut while they were waiting: give up and go.
         if (npc.counter && !isOpen(npc.counter.shop.id)) { leaveQueue(npc); npc.goal = null; npc.wait = .5; }
         // Someone ahead left: step up one place.
@@ -163,8 +276,11 @@ export async function highStreetCrowd(scene) {
           speed = stand(npc, dt);
           faceCounter(npc, dt);
           npc.patience += dt;
-          if (npc.place === 0) npc.wait = 4 + random() * 6;
+          if (npc.place === 0) { npc.wait = 4 + random() * 6; npc.grumbled = false; order(npc, npc.wait); }
           else if (npc.patience > 35) { leaveQueue(npc); npc.goal = null; }
+          else if (npc.patience > 14 && !npc.grumbled && speech && near(npc, 16)) {
+            npc.grumbled = true; if (speech.random() < .5) say(npc, speech.pick(QUEUE));
+          }
         } else {
           const [x, z] = npc.path[npc.index];
           const last = npc.index === npc.path.length - 1;
@@ -175,7 +291,8 @@ export async function highStreetCrowd(scene) {
           } else {
             // People in the same queue stand close together, so they don't steer around each other.
             const others = nearby.filter(o => o !== npc.p && !npc.counter?.queue.some(q => q.p === o));
-            walkVelocity(npc, npc.p, x, z, npc.pace, dt, others, last,
+            if (npc.call) onCall(npc, dt);
+            walkVelocity(npc, npc.p, x, z, npc.pace * (npc.call ? .72 : 1), dt, others, last,
               { person: npc.person, next: npc.path[Math.min(npc.index + 1, npc.path.length - 1)], freedom: .3 });
           }
           speed = move(npc, dt);
@@ -183,10 +300,11 @@ export async function highStreetCrowd(scene) {
           npc.stuck = speed < .12 ? npc.stuck + dt : 0;
           if (npc.stuck > 3.5) { npc.stuck = 0; npc.index++; if (npc.index >= npc.path.length && !npc.counter) npc.wait = 1; }
         }
+        }
         const p = npc.p;
         const visible = Math.abs(p.x - visitor.x) < 34 && Math.abs(p.z - visitor.z) < 30;
         npc.person.group.visible = visible;
-        if (visible) npc.person.animate(dt, speed, 0, 0, 0, Boolean(npc.carry));
+        if (visible) { npc.person.animate(dt, speed, 0, 0, 0, Boolean(npc.carry)); if (speech) hands(npc, dt); }
         for (const [kind, bag] of Object.entries(npc.bags)) {
           bag.group.visible = visible && npc.carry === kind;
           if (bag.group.visible) bag.carry(npc.grip(bag.group.position), npc.person.group.rotation.y, dt);
@@ -194,6 +312,6 @@ export async function highStreetCrowd(scene) {
       }
     },
     state: () => npcs.map(n => ({ at: [+n.p.x.toFixed(1), +n.p.z.toFixed(1)], goal: n.counter ? n.counter.shop.id + '#' + n.place : n.goal?.id ?? null,
-      waiting: n.wait > 0, visits: n.visits, carry: n.carry })),
+      waiting: n.wait > 0, visits: n.visits, carry: n.carry, chat: Boolean(n.chat), call: Boolean(n.call) })),
   };
 }

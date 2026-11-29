@@ -33,8 +33,9 @@ function limb(person,upperName,lowerName,endName,pole){
   };
 }
 
-export function arm(person,side) {
-  return limb(person,side+'Arm',side+'ForeArm',side+'Hand',new THREE.Vector3(side==='Right'?1:-1,-.42,.12));
+// `pole` (character space) is where the elbow points; the default bends it out to the side.
+export function arm(person,side,pole) {
+  return limb(person,side+'Arm',side+'ForeArm',side+'Hand',pole??new THREE.Vector3(side==='Right'?1:-1,-.42,.12));
 }
 
 export function leg(person,side) {

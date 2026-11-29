@@ -176,6 +176,37 @@ export function createVisitSound() {
     return where.gain > .003 && play(name, { ...options, gain: (options.gain ?? 1) * where.gain, pan: where.pan, bus: world });
   }
 
+  // Someone talking nearby whose words you read in a bubble: a muffled stretch of a recorded
+  // voice, low-passed until only the rise and fall of speech is left. Stands in until every
+  // line is recorded.
+  const MURMUR = {
+    f: ['abena-hello', 'abena-advance', 'abena-lunch', 'akosua-hello', 'ama-hello', 'adwoa-order', 'esi-order', 'naa-thanks', 'maame-thanks', 'shopF-1', 'shopF-2', 'shopF-food'],
+    m: ['yaw-hello', 'yaw-call', 'kwame-order', 'kofi-thanks', 'shopM-1', 'shopM-2', 'shopM-food'],
+  };
+  function murmur(x, z, voice = 'f', seconds = 2) {
+    if (!enabled || context?.state !== 'running') return false;
+    const names = MURMUR[voice] ?? MURMUR.f;
+    for (const name of names) if (!buffers.has(name)) load(name);
+    const loaded = names.filter(name => ready.get(name)?.length);
+    const where = placement(x, z, 15);
+    if (!loaded.length || where.gain < .004) return false;
+    const buffer = ready.get(loaded[Math.floor(Math.random() * loaded.length)])[0];
+    const rate = spread(.93, 1.07), length = Math.min(seconds, buffer.duration / rate - .1);
+    const offset = Math.random() * Math.max(0, buffer.duration - length * rate);
+    const source = context.createBufferSource(), filter = context.createBiquadFilter(), level = context.createGain(), panner = context.createStereoPanner();
+    source.buffer = buffer; source.playbackRate.value = rate;
+    filter.type = 'lowpass'; filter.frequency.value = indoor ? 520 : 700; filter.Q.value = .5;
+    const now = context.currentTime, peak = .55 * where.gain * LEVELS.voice;
+    level.gain.setValueAtTime(0, now);
+    level.gain.linearRampToValueAtTime(peak, now + .08);
+    level.gain.setValueAtTime(peak, now + Math.max(.1, length - .15));
+    level.gain.linearRampToValueAtTime(0, now + length);
+    panner.pan.value = where.pan;
+    source.connect(filter).connect(level).connect(panner).connect(world);
+    source.start(now, offset, length);
+    return true;
+  }
+
   // A looping sound that keeps running and is steered every frame (engines, the lift motor).
   function steer(key, name, level, { pan = 0, rate = 1, bus = world } = {}) {
     let loop = loops.get(key);
@@ -281,6 +312,7 @@ export function createVisitSound() {
     cue: (name, options) => play(name, options),
     // A line of dialogue (src/voice-lines.js), close by and centred.
     say: name => play(name, { solo: true }),
+    murmur,
     update,
     // For checking the mix from the dev console.
     info: () => ({ ready: ready.size, recent: [...recent], loops: [...loops].map(([key, l]) => [key, +l.gain.gain.value.toFixed(3), +l.panner.pan.value.toFixed(2), +l.source.playbackRate.value.toFixed(2)]) }),

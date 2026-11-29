@@ -17,6 +17,7 @@ import { loadStreetLife } from './street-life.js';
 import { loadPeople } from './visit-people.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildHighStreet, highStreetPeople } from './business-builder.js';
+import { createSpeech } from './chatter.js';
 import { buildStreetExtension, extensionLamps } from './street-extension.js';
 
 export const doorway = { z: 2.7, left: -.82, right: 1.73 };
@@ -702,8 +703,9 @@ function interior(b, m, scene) {
 }
 
 export async function buildVisitWorld(scene, anisotropy) {
+  const speech = createSpeech();
   const [m, people, life, crowd, companions, mallCast, shoppers] = await Promise.all([
-    materials(anisotropy),loadPeople(scene),loadStreetLife(scene),courtyardPeople(scene),streetCompanions(scene),mallPeople(scene),highStreetCrowd(scene),makeSky(scene),furnishMarket(scene),
+    materials(anisotropy),loadPeople(scene),loadStreetLife(scene),courtyardPeople(scene),streetCompanions(scene),mallPeople(scene),highStreetCrowd(scene,speech),makeSky(scene),furnishMarket(scene),
   ]);
   const skyFill = new THREE.HemisphereLight(0xf0f3f7, 0x89765f, .74);
   scene.add(skyFill);
@@ -737,7 +739,7 @@ export async function buildVisitWorld(scene, anisotropy) {
   buildGardenDistrict(builder,m,paintedSign);
   const fan = interior(builder, m, scene);
   const collision = builder.finish();
-  const shopPeople = await highStreetPeople(scene, highStreet.spots, highStreet);
+  const shopPeople = await highStreetPeople(scene, highStreet.spots, highStreet, speech);
   const routes=mallLevels.map(level=>createRoutes(collision.obstacles,level.number));
   const findRoute=(from,dest,pedestrian=false,level=0)=>routes[level](from,dest,pedestrian);
 
@@ -861,6 +863,7 @@ export async function buildVisitWorld(scene, anisotropy) {
   }
   function setHour(hour) {
     highStreet.setHour(hour);
+    speech.hour = hour;
     const elevation = Math.sin((hour-6)*Math.PI/12);
     life.setNight(elevation<.08);
     const light = THREE.MathUtils.smoothstep(elevation,-.09,.27);
@@ -888,11 +891,12 @@ export async function buildVisitWorld(scene, anisotropy) {
   const otherPedestrians=[...people.pedestrianPositions,...companions.positions,...shoppers.positions];
   const companionNeighbors=[...crowd.positions,...streetPositions,...shoppers.positions];
   const shopperNeighbors=[...companions.positions,...streetPositions];
-  return { ...collision, ...people, fan, findRoute, mallLift, setHour, setQuality, trackLight, ambientCount:mallCast.ambientCount,
+  return { ...collision, ...people, fan, findRoute, mallLift, setHour, speech, setQuality, trackLight, ambientCount:mallCast.ambientCount,
     soundState:life.sound,
     streetState:()=>({...life.state(),crowd:crowd.state(),companions:companions.state(),shoppers:shoppers.state(),mall:mallCast.state()}),
     start(physics){people.start(physics);life.start(physics);crowd.start(physics,findRoute);companions.start(physics);mallCast.start(physics,findRoute);shoppers.start(physics,findRoute,highStreet.isOpen);highStreet.start(physics);},
     tick(dt,p,remote=[]){
+      speech.tick(dt);
       people.tick(dt,p,crossingNeighbors,life.crossing.vendorGuest);
       crowd.tick(dt,p,otherPedestrians);
       life.update(dt,p,remote,otherPedestrians);
