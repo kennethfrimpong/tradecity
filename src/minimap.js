@@ -5,7 +5,7 @@ import './minimap.css';
 
 const gold = '#FFD43B';
 const pad = 12;
-const streetSize = { width: 832, height: 960 };
+const streetSize = { width: 1036, height: 960 };
 const floorSize = { width: 488, height: 520 };
 
 export function createMinimap({ button, player, atlas, liftControl, walkObjective }) {

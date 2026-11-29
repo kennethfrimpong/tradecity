@@ -1,5 +1,7 @@
 import { exchange, exchangeShop, exchangeShops, garden, inExchange } from './garden-layout.js';
 import { floorShop, insideMall, mallEntrances, mallShops } from './mall-layout.js';
+import { businessAt, businessCounter, businesses } from './high-street.js';
+export { businessAt };
 
 const displays=import.meta.glob('./assets/arcade/*.jpg',{eager:true,query:'?url',import:'default'});
 export const districtRoad = 'Junction Road';
@@ -30,12 +32,14 @@ export const places = [
   {id:'taxi-rank',name:'Market Lane taxi rank',category:'Transport',point:[23.52,20.24],keywords:'taxi pickup cab transport market lane'},
   {id:'stop',name:'Mall trotro stop',category:'Transport',point:[-8.15,19.95],keywords:'bus tro tro station transport'},
   exchange,garden,...exchangeShops,
+  ...businesses.map(shop=>({...shop,keywords:'Junction Road high street '+shop.tagline+' '+shop.category+' '+shop.products.flat().join(' ')})),
   ...courtyard.map(store=>({...store,look:[store.x+store.side*2.2,store.z],keywords:'Palm Court '+store.tagline+' '+store.products.flat().join(' ')})),
 ];
 export function currentShop(x,z,height=0) {
   if(insideMall(x,z))return floorShop(x,z,height);
   if(inExchange(x,z))return exchangeShop(x,z)??null;
   if(inCourtyard(x,z))return courtyard.find(store=>Math.hypot(store.point[0]-x,store.point[1]-z)<1.55);
+  if(businessAt(x,z))return businessCounter(x,z);
   const stall=stalls.find(s=>Math.hypot(s.point[0]-x,s.point[1]-z)<1.75);
   if(stall)return stall;
   return null;

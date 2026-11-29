@@ -18,7 +18,7 @@ export function createNeighborhoodMap({root,player,getLayer,onPick,onLayerChange
 
   function limit() {
     const center=defaultCamera(view.value);
-    const span=view.value==='street'?[40,60]:[13,14];
+    const span=view.value==='street'?[62,60]:[13,14];
     camera.x=clamp(camera.x,center.x-span[0],center.x+span[0]);
     camera.z=clamp(camera.z,center.z-span[1],center.z+span[1]);
   }

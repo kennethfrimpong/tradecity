@@ -137,6 +137,8 @@ function trotro() {
   }
   return {group,wheels,opening:0,setDoor:amount=>{door.position.z=-1.42*amount;},lights,length:5.05,w:2.06,height:2.19};
 }
+// A second car from the same model needs its own materials, or repainting it repaints both.
+const ownCopy=source=>{const copy=source.clone(true);copy.traverse(o=>{if(o.isMesh)o.material=o.material.clone();});return copy;};
 export async function loadStreetLife(scene){
   const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const get=id=>loader.loadAsync(assets[id]);
@@ -149,8 +151,10 @@ export async function loadStreetLife(scene){
     {...trotro(),service:true,x:-19,z:16.7,dir:1,pace:3.35},
     {...roadCar(taxi.scene,{length:3.94,color:0x718373,number:'GR 2194 T',taxi:true}),taxi:true,x:19,z:16.7,dir:1,pace:4.5},
     {...roadCar(crossover.scene,{length:4.55,color:0x643e3a,number:'GR 5057 W'}),x:35,z:10.75,dir:-1,pace:4.9},
+    {...roadCar(ownCopy(sedan.scene),{length:4.52,color:0xb8b2a6,number:'GE 7310 X'}),x:-40,z:10.75,dir:-1,pace:4.7},
+    {...roadCar(ownCopy(crossover.scene),{length:4.55,color:0x2f4d6b,number:'GW 1452 Y'}),x:-48,z:16.7,dir:1,pace:4.6},
   ];
-  await Promise.all([seatDriver(traffic[0],'customer'),seatDriver(traffic[2],'neighbor'),seatDriver(traffic[3],'browser')]);
+  await Promise.all([seatDriver(traffic[0],'customer'),seatDriver(traffic[2],'neighbor'),seatDriver(traffic[3],'browser'),seatDriver(traffic[4],'reader'),seatDriver(traffic[5],'visitor')]);
   for(const t of traffic){t.speed=t.pace;t.group.rotation.y=t.dir*Math.PI/2;t.group.position.set(t.x,-.067,t.z);scene.add(t.group);}
   const animals=[[goat,-12.4,6.8,.83],[sheep,11.3,6.7,.76]].map(([asset,x,z,h],i)=>{
     const root=asset.scene,group=new THREE.Group();group.add(root);scene.add(group);
@@ -199,8 +203,9 @@ export async function loadStreetLife(scene){
       t.speed=t.speed+THREE.MathUtils.clamp(wanted-t.speed,-5.7*dt,1.55*dt);
       if(t.yielding)t.speed=Math.min(t.speed,Math.max(0,distanceToStopLine(t))/dt);
       t.x+=t.dir*t.speed*dt;
-      const wrap=t.dir*t.x>39;
-      if(wrap){t.x=-t.dir*39;t.served=false;t.atStop=false;t.laps=(t.laps??0)+1;}
+      // The loop runs from the haze past the west end of Junction Road (x -72) to x 39.
+      const wrap=t.dir>0?t.x>39:t.x<-72;
+      if(wrap){t.x=t.dir>0?-72:39;t.served=false;t.atStop=false;t.laps=(t.laps??0)+1;}
       t.group.position.x=t.x;t.collider(t.x,t.z,wrap);
       for(const {pivot,radius} of t.wheels)pivot.rotation.x=(pivot.rotation.x+t.speed*dt/radius)%(Math.PI*2);
     }

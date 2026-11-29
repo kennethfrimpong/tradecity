@@ -14,13 +14,13 @@ export function createShopCounter(dialog,onClose) {
     }).join('');
     const title=view==='browse'?shop.name:view==='review'?'Review your basket':'Purchase complete';
     const service = shop.side && !shop.food;
-    const receipt = service ? 'Service request' : shop.food || shop.mall || shop.centre ? 'Counter pickup' : 'Stall pickup';
+    const receipt = service ? 'Service request' : shop.food || shop.mall || shop.centre || shop.street ? 'Counter pickup' : 'Stall pickup';
     dialog.innerHTML=`<header class="atlas-head"><div><small>${shop.food?'DEMO MENU':service?'DEMO SERVICE':'DEMO SHOP'} · ${view==='browse'?shop.category:shop.name}</small><h1 tabindex="-1">${title}</h1></div><button class="district-close" data-close aria-label="Close shop">×</button></header>
       ${view==='browse'&&displayPhoto(shop.id)?`<div class="stock-window"><img src="${displayPhoto(shop.id)}" alt=""/></div>`:''}
       ${view==='receipt'?`<p>Demo receipt ${String(receiptNumber).padStart(3,'0')} · ${receipt}</p>`:''}
       <ul class="stock-list">${rows}</ul><footer class="atlas-foot"><div><small>Total · wallet ${money(progress.wallet)}</small><strong>${money(total)}</strong></div>
       ${view==='browse'?`<button data-review class="district-primary" ${total?'':'disabled'}>Review basket</button>`:view==='review'?
-      `<div class="sale-choices"><button data-edit>Edit basket</button><button data-buy class="district-primary" ${progress.canAfford(total)?'':'disabled'}>${progress.canAfford(total)?'Pay '+money(total):'Not enough cedis'}</button></div>`:`<button data-close class="district-primary">${shop.mall||shop.centre?'Back to the mall':shop.side?'Back to Palm Court':'Back to the market'}</button>`}</footer>`;
+      `<div class="sale-choices"><button data-edit>Edit basket</button><button data-buy class="district-primary" ${progress.canAfford(total)?'':'disabled'}>${progress.canAfford(total)?'Pay '+money(total):'Not enough cedis'}</button></div>`:`<button data-close class="district-primary">${shop.mall||shop.centre?'Back to the mall':shop.side?'Back to Palm Court':shop.street?'Back to the street':'Back to the market'}</button>`}</footer>`;
     if(focus)dialog.querySelector('h1').focus();
   }
   dialog.addEventListener('click',e=>{

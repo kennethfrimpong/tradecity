@@ -15,6 +15,8 @@ import { furnishMarket } from './market.js';
 import { loadStreetLife } from './street-life.js';
 import { loadPeople } from './visit-people.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { buildHighStreet, highStreetPeople } from './business-builder.js';
+import { buildStreetExtension, extensionLamps } from './street-extension.js';
 
 export const doorway = { z: 2.7, left: -.82, right: 1.73 };
 export const counter = { x: .5, z: -4.1 };
@@ -424,13 +426,11 @@ function neighbor(b, m, x, width, depth, height, material, label, green) {
 
 function outdoorDetails(b, m) {
   const { box, cylinder, ellipsoid, mesh, line, block } = b;
-  neighbor(b, m, -8.03, 5.54, 6.8, 3.85, m.peach, 'PROVISIONS', false);
-  neighbor(b, m, 8.87, 6.16, 9.75, 4.47, m.blue, 'COLD STORE', true);
-  neighbor(b, m, -14.3, 6.9, 9, 4.7, m.chalk, '', false);
-  neighbor(b, m, 15.18, 6.24, 7.3, 3.57, m.yellow, '', false);
+  // The shuttered shells either side of Aunty Ama's are now real businesses (business-builder.js).
   neighbor(b, m, 23.0, 9.5, 9.5, 4.8, m.cream, '', true);
+  // Backdrop blocks beyond both ends of the walkable street.
   for (const side of [-1,1]){
-    for(const [index,offset] of [30,37,45,53].entries()){
+    for(const [index,offset] of (side<0?[69,76,84,92]:[30,37,45,53]).entries()){
       const x=side*offset, height=[3.7,5.25,3.24,4.17][index],paint=[m.chalk,m.peach,m.green,m.cream][index];
       neighbor(b,m,x,7,8.4,height,paint,'',index%2===0);
       box(x,height/2,25.86,7,height,7.3,paint);box(x,height+.13,25.86,7.3,.18,7.57,m.zinc);
@@ -438,11 +438,6 @@ function outdoorDetails(b, m) {
       if(index===1){cylinder(x+.8,height+.59,24.1,.62,.62,1,m.shade,{},16);}
     }
   }
-  neighbor(b, m, -22.3, 9.0, 9.1, 5.3, m.yellow, '', true);
-  box(-9.1, 4.1, -3.9, 4.8, 1.1, 3.8, m.yellow);
-  box(9.4, 5.32, -2.1, 4.6, 1.7, 4.7, m.cream);
-  box(9.4, 6.22, -2.1, 4.82, .17, 4.92, m.curb);
-  for (const x of [8.13, 9.42, 10.69]) box(x, 5.29, .28, .64, .66, .033, m.window);
   for (const x of [-13.65, 12.2]) {
     cylinder(x, 3.42, 6.84, .084, .137, 6.9, m.curb);
     box(x, 6.09, 6.82, 1.22, .07, .095, m.rust);
@@ -489,11 +484,11 @@ function outdoorDetails(b, m) {
 
 
   broadPlant(6.02, 3.25, .7, m.clay);
-  broadPlant(-10.56, 3.12, .79, m.pot);
+  broadPlant(-5.78, 3.3, .66, m.pot);
 
 
 
-  for(const [x,z] of [[-10.5,5.85],[14.7,6.6],[-17,1.8]])block(x,z,.44,.44,0,3.3);
+  for(const [x,z] of [[-10.5,5.85],[14.7,6.6]])block(x,z,.44,.44,0,3.3);
 
   // Produce counter, a sun-faded parasol and wall-mounted equipment at the adjoining shops.
   box(6.12,.77,3.79,1.81,.08,.89,m.oak);
@@ -514,14 +509,7 @@ function outdoorDetails(b, m) {
   cylinder(7.44,5.16,-1.4,.66,.67,1.37,tank,{},36);
   for (let i=0;i<8;i++) cylinder(7.44,4.59+i*.16,-1.4,.69,.69,.045,tank,{},36);
   cylinder(7.44,5.85,-1.4,.46,.67,.09,tank,{},36);
-  for (const [x,y] of [[9.45,4.95],[-7.14,3.42]]) {
-    const z=x>0?.39:2.58;
-    box(x,y,z,.98,.58,.31,m.cloth);box(x+.16,y,z+.162,.51,.48,.016,m.shade);
-    for (let i=0;i<11;i++) box(x+.16,y-.221+i*.042,z+.178,.51,.012,.022,m.zinc);
-    for (let i=0;i<8;i++) box(x-.30,y-.19+i*.053,z+.17,.21,.012,.022,m.zinc);
-    line([x-.46,y-.19,z],[x-.61,y-.52,z],.026,m.cloth);
-  }
-  for (const [x, z] of [[-9.3, 3.32], [-9.96, 3.60], [9.48, 3.37], [10.24, 3.32]]) {
+  for (const [x, z] of [[-5.95, 4.35], [5.4, 4.6]]) {
     box(x, .19, z, .51, .38, .48, m.oak);
     for (const y of [.10, .23, .34]) box(x, y, z + .247, .52, .075, .031, m.laminate);
     block(x, z, .54, .53, 0, .39);
@@ -529,7 +517,7 @@ function outdoorDetails(b, m) {
 
   // Build the other side of the road so the neighborhood still reads when
   // the player turns around or walks sideways along the pavement.
-  for (const [x, width, height, color] of [[-17,9.6,5.2,m.peach],[17,9.6,4.5,m.chalk]]) {
+  for (const [x, width, height, color] of [[17,9.6,4.5,m.chalk]]) {
     box(x, height * .5, 25.8, width, height, 7.5, color);
     block(x, 25.8, width, 7.5, 0, height, true);
     box(x, height+.105, 25.8, width+.39, .19, 7.8, m.rust);
@@ -713,6 +701,8 @@ export async function buildVisitWorld(scene, anisotropy) {
 
   await Promise.all([document.fonts.load('700 32px "Barlow Condensed"'),document.fonts.load('650 32px Fraunces'),document.fonts.load('800 32px "DM Sans"'),document.fonts.load('800 32px Manrope'),document.fonts.load('900 32px Unbounded')]);
   const builder = sceneBuilder(scene);
+  const highStreet = buildHighStreet(builder, m, scene);
+  buildStreetExtension(builder, m);
   ground(builder, m);
   storefront(builder, m);
   outdoorDetails(builder, m);
@@ -722,6 +712,7 @@ export async function buildVisitWorld(scene, anisotropy) {
   buildGardenDistrict(builder,m,paintedSign);
   const fan = interior(builder, m, scene);
   const collision = builder.finish();
+  const shopPeople = await highStreetPeople(scene, highStreet.spots);
   const routes=mallLevels.map(level=>createRoutes(collision.obstacles,level.number));
   const findRoute=(from,dest,pedestrian=false,level=0)=>routes[level](from,dest,pedestrian);
 
@@ -747,7 +738,7 @@ export async function buildVisitWorld(scene, anisotropy) {
   skyTint.visible = false;
   scene.add(skyTint);
   const white = new THREE.Color(1, 1, 1), duskHorizon = new THREE.Color(1, .66, .42), duskZenith = new THREE.Color(.74, .7, .9);
-  const streetLamps = [[-7,7.2],[7,7.2],[24,33.5],[25.5,49.3],[25.6,59.5]].map(([x,z]) => {
+  const streetLamps = [[-7,7.2],[7,7.2],[24,33.5],[25.5,49.3],[25.6,59.5],...extensionLamps].map(([x,z]) => {
     const lamp = new THREE.PointLight(0xffcd89,0,20,1.75);
     lamp.position.set(x,3.6,z);
     scene.add(lamp);
@@ -857,6 +848,8 @@ export async function buildVisitWorld(scene, anisotropy) {
       life.update(dt,p,remote,otherPedestrians);
       companions.update(dt,p,companionNeighbors);
       mallCast.tick(dt,p);
+      highStreet.tick(dt,p);
+      shopPeople.tick(dt,p);
     }
   };
 }

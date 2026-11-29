@@ -32,11 +32,20 @@ export async function createVisitPhysics(obstacles,slabs=[],slopes=[]) {
   floor(.24, 4.49, 3.41, .49, .11);
   floor(.457, 2.79, 2.57, .39, .038);
   floor(.25, -2.57, 10.64, 10.72, -.003);
+  // Junction Road west of the original street (see street-extension.js).
+  floor(-53, 7, 26, 65, -.093);
+  floor(-41, 13.68, 50, 11.20, -.068);
+  floor(-43.5, 5.27, 45, 4.83, .004);
+  floor(-43.25, 7.72, 45.5, .19, .043);
+  floor(-43.25, 8.26, 45.5, .14, -.0015);
+  floor(-44, 20.53, 44, 3.2, -.0065);
+  floor(-43.25, 19.0, 45.5, .14, .0335);
   floor(24,29.8,19.8,22,.003);
   const {left,right,front,back}=courtyardBounds;
   floor((left+right)/2,(front+back)/2,right-left,back-front,.003);
   const borders = [
-    [-16.07, 1.3, 13, .26, 3.2, 43],
+    // West end of the walkable street; the businesses' own walls line both sides.
+    [-64.45, 1.3, 13, .26, 3.2, 43],
     // East end: the south pavement stops at x 16.4, but the road runs on past Market Lane, so
     // you can step straight out of the lane onto Junction Road. The far kerb closes it off.
     [16.37, 1.3, -.18, .26, 3.2, 15.85],

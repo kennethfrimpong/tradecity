@@ -59,10 +59,10 @@ export const destinations = [...places,marketLane,palmCourt].map(place=>{
   const area=areaInfo[place.id], own=ownDetails[place.id];
   const kind=place.id===garden.id?'activities':area?'area':
     place.mall && !place.products?'stairs':place.food || place.id==='ama' || place.id==='fanmilk'?'food':
-    place.category==='Transport'?'transit':place.side || place.id==='momo'?'services':'shops';
+    place.category==='Transport'?'transit':place.side || place.id==='momo' || place.kind==='bank' || place.kind==='salon'?'services':'shops';
   const location=place.mall?mallName+' · '+mallLevels[place.level].name:
     place.centre??(stallIds.has(place.id)?marketLane.name:courtyardIds.has(place.id)?courtyardName:
-      place.id===garden.id || place.id===exchange.id?'Garden District':'Mango Junction');
+      place.id===garden.id || place.id===exchange.id?'Garden District':place.street?'Junction Road':'Mango Junction');
   const products=place.products?.map(([name])=>name)??[];
   const purpose=own?.purpose??area?.purpose??(
     products.length ? `${kind==='food'?'Order':kind==='services'?'Request':'Browse'} ${products.slice(0,2).join(' or ').toLowerCase()}.` : place.category

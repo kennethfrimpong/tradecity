@@ -4,7 +4,7 @@ import { courtyardBounds } from './district.js';
 import { gardenDistrict, gardenGate } from './garden-layout.js';
 import { insideMall, mallLevels, mallWalkSurface } from './mall-layout.js';
 
-const step=.5, left=-15.5, top=-7.5;
+const step=.5, left=-64.5, top=-7.5;
 const cols=Math.ceil((gardenDistrict.right-left)/step)+1, rows=Math.ceil((gardenDistrict.back-top)/step)+1;
 const point=i=>[left+(i%cols)*step,top+Math.floor(i/cols)*step];
 const neighbors=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[-1,1],[1,-1]];
@@ -43,7 +43,7 @@ export function createRoutes(obstacles,level=0) {
     const gate=Math.abs(z-back)<.36&&Math.abs(x-gardenGate.x)<gardenGate.width/2-.35;
     const outside=z>=gardenDistrict.front
       ? x<gardenDistrict.left+.35 || x>gardenDistrict.right-.35 || z>gardenDistrict.back-.35
-      : z>=front ? !gate&&(x<west+.35 || x>east-.35 || z>back-.25) : x>33.5;
+      : z>=front ? !gate&&(x<west+.35 || x>east-.35 || z>back-.25) : x>33.5 || x<-64.2;
     const mallGround=insideMall(x,z);
     const allowed=level||mallGround?mallWalkSurface(x,z,level):!outside&&!(x>16&&z<19)&&!(z>33.8&&x<14.5);
     walkable[i]=allowed&&!solid.some(({min,max})=>x>=min.x-.34&&x<=max.x+.34&&z>=min.z-.34&&z<=max.z+.34);

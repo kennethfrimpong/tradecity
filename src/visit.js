@@ -3,7 +3,7 @@ import { selectedCity,arrival as spawn } from './cities.js';
 import './game-ui.css';
 import './visit.css';
 import './district.css';
-import { courtyardName, currentShop, districtRoad, inCourtyard, insideMall } from './district.js';
+import { businessAt, courtyardName, currentShop, districtRoad, inCourtyard, insideMall } from './district.js';
 import { createAtlas } from './atlas.js';
 import { createMinimap } from './minimap.js';
 import { createQuality, qualityModes } from './quality.js';
@@ -249,14 +249,15 @@ function updateHint() {
   const shopLabel=shop?.food?'Order at '+shop.name:shop?'Browse '+shop.name:'';
   if (shop && shopButton.lastElementChild.textContent!==shopLabel) shopButton.lastElementChild.textContent=shopLabel;
   const activity=gardenWalk.update(performance.now());
-  const next = inLift ? liftControl.status() : activity ? activity : inside && !(shop || atCounter || talk || chatting || !document.querySelector('#nav-guide').hidden) ? 'Walk up to the serving counter' : '';
+  const next = inLift ? liftControl.status() : activity ? activity : (inside || businessAt(player.x,player.z)) && !(shop || atCounter || talk || chatting || !document.querySelector('#nav-guide').hidden) ? (businessAt(player.x,player.z)?.food || inside ? 'Walk up to the counter to order' : 'Walk up to the counter') : '';
   if (lastHint !== next) {
     hint.textContent = next;
     hint.hidden = !next;
     lastHint = next;
   }
   orderButton.hidden = !atCounter;
-  const location = inLift?mallName:shop?shop.name:floor?floor.name:inside?'Aunty Ama’s Waakye':
+  const business = businessAt(player.x,player.z);
+  const location = inLift?mallName:shop?shop.name:business?business.name:floor?floor.name:inside?'Aunty Ama’s Waakye':
     inExchange(player.x,player.z)?exchange.name:inGarden(player.x,player.z)?garden.name:inGardenDistrict(player.x,player.z)?'Garden District':inCourtyard(player.x,player.z)?courtyardName:player.x>17&&player.z>20?'Market Lane':districtRoad;
   if (locationLabel.textContent !== location) {
     locationLabel.textContent = location;
@@ -264,9 +265,9 @@ function updateHint() {
   }
   const caption=(floor?`${mallName} · ${floor.mark}`:`${selectedCity.district} · ${selectedCity.name}`)+(clockText?' · '+clockText:'');
   if(districtLabel.textContent!==caption)districtLabel.textContent=caption;
-  const covered = inArcade || inExchange(player.x,player.z);
+  const covered = inArcade || Boolean(business) || inExchange(player.x,player.z);
   audio.setRoom(inside || covered);
-  audio.setScene(inside ? 'kitchen' : covered ? 'arcade' : inGarden(player.x,player.z)||inGardenDistrict(player.x,player.z) ? 'garden'
+  audio.setScene(inside || business?.food ? 'kitchen' : covered ? 'arcade' : inGarden(player.x,player.z)||inGardenDistrict(player.x,player.z) ? 'garden'
     : inCourtyard(player.x,player.z)||(player.x>17&&player.z>20) ? 'market' : 'street', nightAmount);
 }
 

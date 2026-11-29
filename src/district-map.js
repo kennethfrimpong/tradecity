@@ -1,6 +1,7 @@
 import { exchange, exchangeBounds, exchangeShops, garden, gardenBounds, gardenDistrict, gardenGate, gardenWalk, grove } from './garden-layout.js';
 import { courtyard, courtyardBounds, courtyardName, districtRoad, shops, stalls } from './district.js';
 import { atrium, bridge, lift, mall, mallLevels, mallName, mallShops, stairs } from './mall-layout.js';
+import { businesses } from './high-street.js';
 
 // Both travel screens use the same local geometry and world coordinates.
 export function drawDistrictMap(canvas, size, camera) {
@@ -11,8 +12,9 @@ export function drawDistrictMap(canvas, size, camera) {
   canvas.height = Math.round(h * ratio);
   const ctx = canvas.getContext('2d');
   ctx.scale(ratio, ratio);
-  const scale = Math.min(w / (size ? 98 : 78), h / (size ? 127 : 118)) * (camera?.zoom??1);
-  const ox = w * .5 - (camera?.x??14) * scale, oy = h * .5 - (camera?.z??45.5) * scale;
+  // The minimap bitmap (size given) spans the whole district, including Junction Road's west end.
+  const scale = Math.min(w / (size ? 122 : 78), h / (size ? 127 : 118)) * (camera?.zoom??1);
+  const ox = w * .5 - (camera?.x??(size ? -6 : 14)) * scale, oy = h * .5 - (camera?.z??45.5) * scale;
   const X = x => ox + x * scale, Z = z => oy + z * scale;
   function rect(x,z,ww,hh,color){ctx.fillStyle=color;ctx.fillRect(X(x),Z(z),ww*scale,hh*scale);}
   function label(s,x,z,size,color='#FFFFFF'){ctx.textAlign='center';ctx.font='800 '+Math.round(size*.82)+'px Manrope, sans-serif';ctx.lineJoin='round';ctx.lineWidth=Math.max(3,size*.3);ctx.strokeStyle='#14112B';ctx.strokeText(s,X(x),Z(z));ctx.fillStyle=color;ctx.fillText(s,X(x),Z(z));}
@@ -30,9 +32,9 @@ export function drawDistrictMap(canvas, size, camera) {
     stroke([[x+.25,z+hh-.26],[x+ww*.50,z+.25],[x+ww-.25,z+hh-.26]],'#14112B66',Math.max(.55,scale*.075));
   }
   ctx.fillStyle='#1E1A40';ctx.fillRect(0,0,w,h);
-  for(let x=-42;x<67;x+=2.5)rect(x,-18,.025,132,'#262150');
-  for(let z=-17;z<115;z+=2.5)rect(-42,z,109,.025,'#262150');
-  rect(-40,3,80,19.2,'#3A3470');rect(-38,8.1,76,10.85,'#14112B');
+  for(let x=-70;x<67;x+=2.5)rect(x,-18,.025,132,'#262150');
+  for(let z=-17;z<115;z+=2.5)rect(-70,z,137,.025,'#262150');
+  rect(-68,3,108,19.2,'#3A3470');rect(-68,8.1,106,10.85,'#14112B');
   for(const [x,z,ww,hh] of [[-15.8,3.1,31.8,4.7],[-15.7,19.1,31.8,2.63]]){
     for(let row=z;row<z+hh;row+=.53){
       rect(x,row,ww,.03,'#FFFFFF1F');
@@ -40,9 +42,9 @@ export function drawDistrictMap(canvas, size, camera) {
       for(let col=x+stagger;col<x+ww;col+=.8)rect(col,row,.023,.53,'#FFFFFF17');
     }
   }
-  for(let x=-38;x<38;x+=3.4)rect(x,13.4,1.45,.11,'#FFD43B');
+  for(let x=-66;x<38;x+=3.4)rect(x,13.4,1.45,.11,'#FFD43B');
   for(let z=8.55;z<18.9;z+=1.17)rect(-.72,z,2.23,.5,'#FFFFFF');
-  rect(-26,-7.9,20.6,10.5,'#2A2552');rect(5.88,-7,20,9.6,'#2A2552');
+  rect(16.3,-7,10,9.6,'#2A2552');
   rect(-5.15,-7.87,10.8,10.65,'#3A3470');rect(-.82,2.5,2.55,.36,'#3A3470');
   rect(-12,22,24,mall.back-22,'#14112B');rect(-11.65,22.35,23.3,mall.back-22.7,'#6B5FD6');rect(-2.82,21.8,5.64,1,'#6B5FD6');
   rect(atrium.left,atrium.front,atrium.right-atrium.left,atrium.back-atrium.front,'#8B80E6');
@@ -67,11 +69,12 @@ export function drawDistrictMap(canvas, size, camera) {
     for(let col=0;col<7;col++)rect(x-1.70+col*.5,34.38,.23,2.47,i?'#FF3D8B88':'#FFD43B88');
   }
   // Furniture and roof outlines correspond to visible landmarks on both pavements.
-  for (const x of [-17,17]) {
-    roof(x-4.8,22,9.6,7.5,x<0?'#6B5FD6':'#5A5296');
-  }
-  for (const x of [-21,-13,12.5,20]) {
-    roof(x-3.15,-6.55,6.3,8.95,x<0?'#5A5296':'#6B5FD6');
+  roof(12.2,22,9.6,7.5,'#5A5296');
+  // High-street businesses, with a sun-yellow doorway on the street side.
+  for (const shop of businesses) {
+    const {left,right,front,back}=shop.bounds;
+    roof(left,front,right-left,back-front,shop.brand);
+    rect(shop.at(shop.doorU,0)[0]-1,shop.face-(shop.dir>0?.1:.25),2,.35,'#FFD43B');
   }
   rect(-4.83,-7.52,10.07,9.82,'#FF3D8B');
   rect(-4.7,-5.65,9.63,.72,'#14112B');
@@ -80,8 +83,8 @@ export function drawDistrictMap(canvas, size, camera) {
     rect(x-.68,z-.32,1.36,.64,'#FFD43B');
     rect(x-.25,z-.72,.5,.25,'#FFFFFF');rect(x-.25,z+.46,.5,.25,'#FFFFFF');
   }
-  for(const z of [8.06,18.97])rect(-38,z,76,.12,'#FFFFFF66');
-  for(const [x,z,r] of [[-10.5,5.85,1.25],[14.7,6.6,1.22],[-17,1.8,1.3],[5,20.11,.45],[11,20.8,.45],[-6.66,20.31,.45],[16.7,37.4,1.52],[33.2,38.7,1.34]]){
+  for(const z of [8.06,18.97])rect(-66,z,104,.12,'#FFFFFF66');
+  for(const [x,z,r] of [[-10.5,5.85,1.25],[14.7,6.6,1.22],[5,20.11,.45],[11,20.8,.45],[-6.66,20.31,.45],[16.7,37.4,1.52],[33.2,38.7,1.34]]){
     ctx.beginPath();ctx.arc(X(x+.19),Z(z+.24),r*scale,0,Math.PI*2);ctx.fillStyle='#14112B';ctx.fill();
     ctx.beginPath();ctx.arc(X(x),Z(z),r*scale,0,Math.PI*2);ctx.fillStyle='#38B27A';ctx.fill();ctx.lineWidth=1;ctx.strokeStyle='#14112B';ctx.stroke();
     ctx.beginPath();ctx.arc(X(x-.16),Z(z-.11),r*scale*.7,0,Math.PI*2);ctx.fillStyle='#FFFFFF30';ctx.fill();
