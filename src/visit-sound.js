@@ -266,6 +266,34 @@ export function createVisitSound() {
     player.gain.gain.setTargetAtTime(0, now, .25);
     try { player.source.stop(now + 1.6); } catch {}
   }
+  // Each source is a station: it plays a song for about a minute and a quarter (two or three
+  // times round), then moves on to the next of its eight. Stations keep time while you're away,
+  // like a real radio, so coming back you hear a later song.
+  const SONGS = 8, SLOT = 75;
+  const phaseOf = key => { let h = 7; for (const c of key) h = (h * 31 + c.charCodeAt(0)) >>> 0; return (h % 1000) / 1000 * SLOT * SONGS; };
+  function onAir(m, now) {
+    const clock = now + phaseOf(m.key), slot = Math.floor(clock / SLOT);
+    return { id: (m.variant ?? 0) * SONGS + slot % SONGS, next: (m.variant ?? 0) * SONGS + (slot + 1) % SONGS, into: clock % SLOT, left: SLOT - clock % SLOT };
+  }
+  function begin(made, name, offset) {
+    const now = context.currentTime;
+    const source = context.createBufferSource(), low = context.createBiquadFilter(), high = context.createBiquadFilter();
+    const gain = context.createGain(), pan = context.createStereoPanner();
+    source.buffer = made.buffer; source.loop = true;
+    low.type = 'highpass'; high.type = 'lowpass'; gain.gain.value = 0;
+    source.connect(low).connect(high).connect(gain).connect(pan).connect(musicBus);
+    source.start(now, offset % made.buffer.duration);
+    return { name, source, low, high, gain, pan, bpm: made.bpm, start: now - offset, born: now };
+  }
+  // Made songs are kept for a while; the ones nobody has played for longest go first.
+  function tidy() {
+    if (tunes.size <= 14) return;
+    const playing = new Set([...players.values()].map(p => p.name));
+    for (const [name, made] of tunes) {
+      if (tunes.size <= 14) break;
+      if (made && !playing.has(name)) tunes.delete(name);
+    }
+  }
   function music(list) {
     // Music switched off: nothing is made or played until it's back on.
     if (!musicOn) list = [];
@@ -275,23 +303,23 @@ export function createVisitSound() {
       const inside = m.room === true, behind = m.room === false || (m.room === undefined && indoor);
       const where = placement(m.x, m.z, m.reach ?? 20);
       const level = (inside ? 1 : behind ? where.gain * .45 : where.gain) * (m.level ?? .5);
-      const name = m.style + ':' + (m.variant ?? 0);
       let player = players.get(m.key);
-      if (player && (player.name !== name || level < .002)) { retire(player); players.delete(m.key); player = null; }
-      if (!player) {
-        const made = level > .004 && tune(m.style, m.variant ?? 0);
-        if (!made) continue;
-        const source = context.createBufferSource(), low = context.createBiquadFilter(), high = context.createBiquadFilter();
-        const gain = context.createGain(), pan = context.createStereoPanner();
-        source.buffer = made.buffer; source.loop = true;
-        low.type = 'highpass'; high.type = 'lowpass'; gain.gain.value = 0;
-        source.connect(low).connect(high).connect(gain).connect(pan).connect(musicBus);
-        // Radios join their song part-way through, like switching one on.
-        const offset = Math.random() * made.buffer.duration;
-        source.start(now, offset);
-        player = { name, source, low, high, gain, pan, bpm: made.bpm, start: now - offset, born: now };
-        players.set(m.key, player);
+      if (level < .002) { if (player) { retire(player); players.delete(m.key); } continue; }
+      const air = onAir(m, now), name = m.style + ':' + air.id;
+      // The next song waits for this one to finish (unless the style itself changed).
+      const due = !player || !player.name.startsWith(m.style + ':') || (now - player.start) % player.source.buffer.duration < .3;
+      if (!player || (player.name !== name && due)) {
+        const made = tune(m.style, air.id);
+        if (made) {
+          // A new song starts from the top; tuning in mid-song joins it part-way through.
+          if (player) retire(player);
+          player = begin(made, name, player ? 0 : air.into);
+          players.set(m.key, player);
+          tidy();
+        }
       }
+      if (air.left < 15) tune(m.style, air.next);
+      if (!player) continue;
       live.add(m.key);
       const [cut, top] = TONES[m.tone] ?? TONES.shop;
       player.low.frequency.setTargetAtTime(cut, now, .2);

@@ -3,7 +3,8 @@
 //   highlife  – palm-wine guitar over bell, shaker and congas (chop bars, trotros, the busker)
 //   afrobeats – 3-3-2 rims, claps, warm bass, marimba stabs and a guitar hook (phone shops, barbers)
 //   lounge    – electric piano, walking bass and brushes (the mall, the bank, the Garden Exchange)
-// Each style has a few variants (another key and another tune). Everything is original.
+// Each style makes as many different songs as you like: a song's number seeds its key, tempo,
+// chords, grooves and tunes. Everything is original.
 
 const SR = 22050;
 const TAU = Math.PI * 2;
@@ -135,89 +136,143 @@ function phrase(rand, steps, scale, chordAt, base) {
   });
 }
 
-function highlife(variant) {
-  const rand = random(1100 + variant * 7);
-  const key = [55, 50, 57][variant % 3];                    // G, D, A
-  const t = loop(124 + variant * 2, 8);
-  const roots = [0, 5, 0, 7, 0, 5, 7, 0];                   // I IV I V I IV V I
-  const shapes = [[2, 1, 3, 2, 4, 1, 3, 2], [3, 2, 1, 4, 2, 3, 1, 2]];
-  roots.forEach((root, bar) => {
-    const r = key + root, voicing = [r + 12, r + 16, r + 19, r + 24, r + 28];
-    // Thumb on every beat, alternating root and fifth, fingers picking between.
-    [0, 4, 8, 12].forEach((s, i) => t.place(t.at(bar, s), pluck(rand, midi(r + (i % 2 ? 7 : 0)), .9, .35), .34));
-    const shape = shapes[bar % 2];
-    [2, 3, 6, 7, 10, 11, 14, 15].forEach((s, i) => t.place(t.at(bar, s), pluck(rand, midi(voicing[shape[i]]), 1.1, .62), s % 2 ? .19 : .24));
-    // Bass: root, fifth, octave, then a step toward the next chord.
-    const next = key + roots[(bar + 1) % 8] - 12, low = r - 12;
+// ---- Songs -------------------------------------------------------------------------------
+// Every song is 16 bars: verse, verse again, a bridge on other chords, then the verse. Its
+// number seeds everything else (key, tempo, chords, grooves, picking, tunes), so no two
+// numbers sound alike.
+const pickOne = (rand, list) => list[Math.floor(rand() * list.length)];
+const SECTION = bar => Math.floor(bar / 4);                 // 0 verse, 1 verse, 2 bridge, 3 verse
+function twoOf(rand, list) {
+  const a = pickOne(rand, list);
+  let b = pickOne(rand, list);
+  for (let i = 0; i < 4 && b === a; i++) b = pickOne(rand, list);
+  return [a, b];
+}
+const song = (verse, bridge) => [...verse, ...verse, ...bridge, ...verse];
+
+function highlife(n) {
+  const rand = random(1100 + n * 7919);
+  const key = pickOne(rand, [55, 50, 57, 52, 53, 48]);      // G D A E F C
+  const t = loop(116 + Math.floor(rand() * 16), 16);
+  // [root, minor?] per bar.
+  const verses = [[[0], [5], [0], [7]], [[0], [0], [5], [7]], [[0], [5], [7], [0]], [[0], [7], [0], [5]], [[0], [9, 1], [5], [7]]];
+  const bridges = [[[5], [7], [0], [0]], [[9, 1], [5], [7], [7]], [[2, 1], [7], [0], [7]], [[5], [5], [0], [7]], [[4, 1], [9, 1], [2, 1], [7]]];
+  const chords = song(pickOne(rand, verses), pickOne(rand, bridges));
+  const shapes = [[2, 1, 3, 2, 4, 1, 3, 2], [3, 2, 1, 4, 2, 3, 1, 2], [1, 3, 2, 4, 1, 3, 4, 2], [4, 2, 3, 1, 4, 2, 3, 2], [2, 3, 4, 3, 1, 3, 2, 3]];
+  const [verseShape, bridgeShape] = twoOf(rand, shapes);
+  const bell = pickOne(rand, [[0, 3, 6, 10, 12], [0, 2, 4, 7, 9, 11, 14], [0, 3, 6, 8, 11, 14], [0, 4, 6, 10, 12, 14]]);
+  const conga = pickOne(rand, [
+    [[6, 220, .1], [7, 220, .1], [12, 330, .5], [14, 180, .1], [15, 180, .1]],
+    [[2, 330, .5], [6, 220, .1], [10, 330, .5], [11, 220, .1], [14, 180, .1]],
+    [[3, 220, .1], [4, 330, .5], [7, 180, .1], [11, 220, .1], [12, 330, .5], [15, 180, .1]],
+  ]);
+  const skin = .92 + rand() * .16, bright = .5 + rand() * .25, kicks = rand() < .5 ? [0, 8] : [0, 6, 8];
+  const thumbs = rand() < .6 ? [0, 4, 8, 12] : [0, 6, 8, 12];
+  chords.forEach(([root, minor], bar) => {
+    const r = key + root, third = minor ? 3 : 4;
+    const voicing = [r + 12, r + 12 + third, r + 19, r + 24, r + 24 + third];
+    const bridge = SECTION(bar) === 2;
+    // Thumb keeps the bass going, root and fifth; the fingers pick a pattern between.
+    thumbs.forEach((s, i) => t.place(t.at(bar, s), pluck(rand, midi(r + (i % 2 ? 7 : 0)), .9, .35), .34));
+    const shape = bridge ? bridgeShape : verseShape;
+    [2, 3, 6, 7, 10, 11, 14, 15].forEach((s, i) => t.place(t.at(bar, s), pluck(rand, midi(voicing[shape[i]]), 1.1, bright), s % 2 ? .19 : .24));
+    const next = key + chords[(bar + 1) % chords.length][0] - 12, low = r - 12;
     [[0, low], [6, low + 7], [8, low + 12], [14, next + (next > low ? -1 : 2)]]
       .forEach(([s, m]) => t.place(t.at(bar, s), pluck(rand, midi(m), .7, .22, .5), .62));
-    // Kit: bell, shaker, kick, congas.
-    [0, 3, 6, 10, 12].forEach(s => t.place(t.at(bar, s), tone(midi(84 + (s === 6 ? 2 : 0)), .25, [[1, 1, 1], [2.76, .5, .5], [5.4, .2, .3]], { decay: .07 }), .07));
+    bell.forEach(s => t.place(t.at(bar, s), tone(midi(84 + (s === 6 ? 2 : 0)), .25, [[1, 1, 1], [2.76, .5, .5], [5.4, .2, .3]], { decay: .07 }), .07));
     for (let s = 0; s < 16; s++) t.place(t.at(bar, s), noise(rand, .08, { band: 7000, decay: .022 }), [.45, .2, .8, .25][s % 4] * .35);
-    [0, 8].forEach(s => t.place(t.at(bar, s), kick(), .5));
-    [[6, 220, .1], [7, 220, .1], [12, 330, .5], [14, 180, .1], [15, 180, .1]]
-      .forEach(([s, f, slap]) => t.place(t.at(bar, s), drum(rand, f * (variant % 2 ? 1.06 : 1), slap), .24));
+    kicks.forEach(s => t.place(t.at(bar, s), kick(), .5));
+    // A conga roll leads out of the bridge and round to the top of the song.
+    const fill = bar === 11 || bar === 15;
+    (fill ? [[8, 330, .5], [10, 220, .1], [12, 220, .1], [13, 220, .1], [14, 180, .1], [15, 180, .3]] : conga)
+      .forEach(([s, f, slap]) => t.place(t.at(bar, s), drum(rand, f * skin, slap), .24));
   });
-  // Lead guitar answers in bars 2, 4, 6 and 8 (the same answer twice, then a new one).
-  const answer = () => phrase(rand, [0, 3, 6, 8, 10, 12, 14], PENTA, () => [key], key + 24);
-  const a = answer(), b = answer();
-  [[1, a], [3, a], [5, b], [7, a]].forEach(([bar, notes]) =>
+  // The lead guitar answers every other bar; the bridge gets its own answer.
+  const steps = pickOne(rand, [[0, 3, 6, 8, 10, 12, 14], [0, 2, 4, 6, 10, 12], [2, 4, 7, 8, 11, 14]]);
+  const answer = () => phrase(rand, steps, PENTA, () => [key], key + 24);
+  const [a, b, c] = [answer(), answer(), answer()];
+  [[1, a], [3, a], [5, a], [7, c], [9, b], [11, b], [13, a], [15, c]].forEach(([bar, notes]) =>
     notes.forEach(([s, m]) => t.place(t.at(bar, s), pluck(rand, midi(m), .8, .78), .2)));
   return t;
 }
 
-function afrobeats(variant) {
-  const rand = random(2200 + variant * 7);
-  const key = [57, 54, 52][variant % 3];                    // A, F#, E minor
-  const t = loop(106 - variant * 2, 8);
-  const chords = [[0, MINOR], [8, MAJOR], [3, MAJOR], [10, MAJOR]];   // i VI III VII
-  const swing = .12;
-  for (let bar = 0; bar < 8; bar++) {
-    const [root, shape] = chords[bar % 4], r = key + root - (root > 6 ? 12 : 0);
-    // Pad, held through the bar, and marimba stabs on the off-beats.
-    shape.forEach(iv => t.place(t.at(bar, 0), tone(midi(r + 12 + iv), 2.4, [[1, 1], [2, .25, .6], [3, .12, .4]], { attack: .22, decay: 1.6 }), .07));
-    [2, 5, 10, 13].forEach(s => shape.slice(1).forEach(iv =>
-      t.place(t.at(bar, s, swing), tone(midi(r + 12 + iv), .5, [[1, 1, 1], [4, .3, .3], [9.2, .08, .15]], { decay: .14 }), .13)));
-    // Bass sits on the 3-3-2.
-    [[0, 0], [3, 0], [6, 0], [10, 7], [14, 12]].forEach(([s, iv]) =>
-      t.place(t.at(bar, s), tone(midi(r - 12 + iv), .45, [[1, 1], [2, .55, .7], [3, .18, .5]], { attack: .008, decay: .22 }), .5));
-    [0, 8, 11].forEach(s => t.place(t.at(bar, s), kick(s === 11 ? .6 : 1), .55));
-    [0, 3, 6, 8, 11, 14].forEach(s => t.place(t.at(bar, s), drum(rand, 1500, .9, .018), .1));
-    [4, 12].forEach(s => t.place(t.at(bar, s), noise(rand, .3, { band: 1300, q: .9, decay: .09, bursts: 3 }), .9));
+function afrobeats(n) {
+  const rand = random(2200 + n * 7919);
+  const key = pickOne(rand, [57, 54, 52, 55, 50, 53]);      // A F# E G D F minor
+  const t = loop(98 + Math.floor(rand() * 13), 16);
+  const m = s => [s, MINOR], M = s => [s, MAJOR];
+  const progressions = [[m(0), M(8), M(3), M(10)], [m(0), m(5), M(10), M(3)], [m(0), M(10), M(8), M(10)], [M(8), M(10), m(0), m(0)], [m(0), M(3), M(10), m(5)], [m(5), M(10), M(3), M(8)]];
+  const [verse, bridge] = twoOf(rand, progressions);
+  const chords = song(verse, bridge);
+  const swing = .06 + rand() * .1;
+  const perc = pickOne(rand, [[0, 3, 6, 8, 11, 14], [0, 3, 6, 10, 12], [2, 5, 8, 11, 14], [0, 3, 7, 10, 14]]);
+  const kicks = pickOne(rand, [[0, 8, 11], [0, 7, 8], [0, 8, 10, 14], [0, 6, 8]]);
+  const claps = pickOne(rand, [[4, 12], [4, 12, 15], [4, 11, 12]]);
+  const stabs = pickOne(rand, [[2, 5, 10, 13], [3, 6, 11, 14], [2, 6, 10, 14], [3, 7, 11]]);
+  const bass = pickOne(rand, [[[0, 0], [3, 0], [6, 0], [10, 7], [14, 12]], [[0, 0], [6, 0], [8, 12], [11, 7]], [[0, 0], [3, 0], [8, 0], [11, 0], [14, 7]], [[0, 0], [7, 0], [10, 12], [13, 7]]]);
+  const marimba = .1 + rand() * .3;
+  chords.forEach(([root, shape], bar) => {
+    const r = key + root - (root > 6 ? 12 : 0), bridge = SECTION(bar) === 2;
+    shape.forEach(iv => t.place(t.at(bar, 0), tone(midi(r + 12 + iv), 2.4, [[1, 1], [2, .25, .6], [3, .12, .4]], { attack: .22, decay: 1.6 }), bridge ? .1 : .07));
+    stabs.forEach(s => shape.slice(1).forEach(iv =>
+      t.place(t.at(bar, s, swing), tone(midi(r + 12 + iv), .5, [[1, 1, 1], [4, marimba, .3], [9.2, .08, .15]], { decay: .14 }), .13)));
+    bass.forEach(([s, iv]) => t.place(t.at(bar, s), tone(midi(r - 12 + iv), .45, [[1, 1], [2, .55, .7], [3, .18, .5]], { attack: .008, decay: .22 }), .5));
+    // The bridge opens with the kick dropped out, then it comes back in.
+    if (bar !== 8) kicks.forEach(s => t.place(t.at(bar, s), kick(s === kicks[kicks.length - 1] && s > 8 ? .6 : 1), .55));
+    perc.forEach(s => t.place(t.at(bar, s), drum(rand, 1500, .9, .018), .1));
+    claps.forEach(s => t.place(t.at(bar, s), noise(rand, .3, { band: 1300, q: .9, decay: .09, bursts: 3 }), .9));
     for (let s = 0; s < 16; s++) t.place(t.at(bar, s, swing), noise(rand, .07, { band: 8000, decay: s % 2 ? .02 : .03 }), (s % 4 === 2 ? .55 : .25) * .4);
-  }
-  // A two-bar guitar hook, played four times with a different ending the last time.
-  const hookSteps = [0, 3, 6, 8, 11, 14, 16, 19, 22, 26];
+  });
+  // A two-bar guitar hook in the verses, a different line over the bridge.
+  const hookSteps = pickOne(rand, [[0, 3, 6, 8, 11, 14, 16, 19, 22, 26], [0, 2, 6, 10, 12, 16, 18, 22, 24], [3, 6, 8, 11, 16, 19, 22, 24, 27]]);
   const hook = phrase(rand, hookSteps, MINOR_PENTA, () => [key], key + 12);
-  const ending = phrase(rand, hookSteps.slice(6), MINOR_PENTA, () => [key], key + 12);
-  for (let k = 0; k < 4; k++) (k === 3 ? [...hook.slice(0, 6), ...ending] : hook)
-    .forEach(([s, m]) => t.place(t.at(k * 2 + (s >> 4), s % 16, swing), pluck(rand, midi(m), .6, .75, .45), .22));
+  const ending = phrase(rand, hookSteps.filter(s => s >= 16), MINOR_PENTA, () => [key], key + 12);
+  const over = phrase(rand, hookSteps, MINOR_PENTA, () => [key], key + 12);
+  for (let k = 0; k < 8; k++) {
+    const line = k === 4 || k === 5 ? over : k === 7 || k === 3 ? [...hook.filter(([s]) => s < 16), ...ending] : hook;
+    if (k === 4) continue;                                   // a breath at the top of the bridge
+    line.forEach(([s, note]) => t.place(t.at(k * 2 + (s >> 4), s % 16, swing), pluck(rand, midi(note), .6, .75, .45), .22));
+  }
   return t;
 }
 
-function lounge(variant) {
-  const rand = random(3300 + variant * 7);
-  const key = [50, 46, 53][variant % 3];                    // D, Bb, F
-  const t = loop(88 + variant * 3, 8);
-  const swing = .33;
-  const chords = [[0, [4, 7, 11, 14]], [9, [3, 7, 10, 14]], [2, [3, 7, 10, 14]], [7, [4, 7, 10, 14]]]; // Imaj7 vi7 ii7 V7
-  const ep = [[1, 1, 1], [2, .4, .6], [3, .1, .4], [7.1, .05, .06]];
-  for (let bar = 0; bar < 8; bar++) {
-    const [root, colours] = chords[bar % 4], r = key + root;
+function lounge(n) {
+  const rand = random(3300 + n * 7919);
+  const key = pickOne(rand, [50, 46, 53, 48, 51, 55]);      // D Bb F C Eb G
+  const t = loop(82 + Math.floor(rand() * 16), 16);
+  const maj7 = [4, 7, 11, 14], m7 = [3, 7, 10, 14], dom7 = [4, 7, 10, 14];
+  const progressions = [[[0, maj7], [9, m7], [2, m7], [7, dom7]], [[2, m7], [7, dom7], [0, maj7], [0, maj7]], [[0, maj7], [5, maj7], [4, m7], [9, m7]],
+    [[5, maj7], [4, m7], [2, m7], [7, dom7]], [[0, maj7], [2, m7], [4, m7], [5, maj7]], [[9, m7], [2, m7], [7, dom7], [0, maj7]]];
+  const [verse, bridge] = twoOf(rand, progressions);
+  const chords = song(verse, bridge);
+  // Two feels: a swung jazz ride with brushes, or a straight bossa with a rim clave.
+  const bossa = rand() < .45, swing = bossa ? 0 : .33;
+  const ep = [[1, 1, 1], [2, .3 + rand() * .2, .6], [3, .1, .4], [7.1, .05, .06]];
+  const comps = bossa ? [[[0, 1], [6, .6], [10, .6]], [[2, .8], [8, .7], [14, .5]]] : [[[0, 1], [10, .6]], [[0, 1], [6, .6], [11, .55]], [[3, .9], [10, .6]]];
+  const [compA, compB] = twoOf(rand, comps);
+  chords.forEach(([root, colours], bar) => {
+    const r = key + root;
     const notes = colours.map(iv => { let m = r + iv; while (m < 57) m += 12; while (m > 74) m -= 12; return m; });
-    const comp = bar % 2 ? [[0, 1], [6, .6], [11, .55]] : [[0, 1], [10, .6]];
-    comp.forEach(([s, g]) => notes.forEach(m => t.place(t.at(bar, s, swing), tone(midi(m), 2.2, ep, { decay: 1.1 }), .1 * g)));
-    // Walking bass: root, fifth, third or octave, then a half-step into the next chord.
-    const next = key + chords[(bar + 1) % 4][0] - 12, low = r - 12;
-    [low, low + 7, low + (bar % 2 ? 12 : 4), next + (rand() < .5 ? 1 : -1)].forEach((m, beat) =>
-      t.place(t.at(bar, beat * 4), tone(midi(m), .7, [[1, 1], [2, .5, .7], [3, .2, .5]], { attack: .01, decay: .32 }), .5));
-    [0, 8].forEach(s => t.place(t.at(bar, s), kick(.7), .3));
-    [4, 12].forEach(s => t.place(t.at(bar, s), noise(rand, .35, { band: 2600, q: 1.2, attack: .03, decay: .1 }), .5));
-    [0, 4, 6, 8, 12, 14].forEach(s => t.place(t.at(bar, s, swing), noise(rand, .12, { band: 9000, q: .4, decay: .035 }), .18));
-  }
-  // Vibraphone, a few notes every other bar.
-  const tune = phrase(rand, [0, 6, 8, 14, 20, 24], PENTA, () => [key], key + 24);
-  [0, 2, 4, 6].forEach(bar => tune.forEach(([s, m]) => t.place(t.at(bar + (s >> 4), s % 16, swing), tone(midi(m), 1.6, [[1, 1, 1], [4, .2, .3]], { decay: .7 }), .16)));
+    (bar % 2 ? compB : compA).forEach(([s, g]) => notes.forEach(m => t.place(t.at(bar, s, swing), tone(midi(m), 2.2, ep, { decay: 1.1 }), .1 * g)));
+    const next = key + chords[(bar + 1) % chords.length][0] - 12, low = r - 12;
+    const line = bossa ? [[0, low], [6, low + 7], [8, low + 7], [14, low]] :
+      [low, low + 7, low + (bar % 2 ? 12 : colours[0]), next + (rand() < .5 ? 1 : -1)].map((m, beat) => [beat * 4, m]);
+    line.forEach(([s, m]) => t.place(t.at(bar, s), tone(midi(m), .7, [[1, 1], [2, .5, .7], [3, .2, .5]], { attack: .01, decay: .32 }), .5));
+    if (bossa) {
+      [0, 6, 8, 14].forEach(s => t.place(t.at(bar, s), kick(.6), .28));
+      (bar % 2 ? [4, 10] : [0, 6, 12]).forEach(s => t.place(t.at(bar, s), drum(rand, 1700, .9, .015), .12));
+      for (let s = 0; s < 16; s += 2) t.place(t.at(bar, s), noise(rand, .08, { band: 7500, decay: .025 }), s % 4 ? .12 : .07);
+    } else {
+      [0, 8].forEach(s => t.place(t.at(bar, s), kick(.7), .3));
+      [4, 12].forEach(s => t.place(t.at(bar, s), noise(rand, .35, { band: 2600, q: 1.2, attack: .03, decay: .1 }), .5));
+      [0, 4, 6, 8, 12, 14].forEach(s => t.place(t.at(bar, s, swing), noise(rand, .12, { band: 9000, q: .4, decay: .035 }), .18));
+    }
+  });
+  // Vibraphone over the verses; the bridge leaves room for the piano.
+  const steps = pickOne(rand, [[0, 6, 8, 14, 20, 24], [2, 6, 10, 16, 22], [0, 4, 8, 12, 18, 22, 28]]);
+  const [tuneA, tuneB] = [phrase(rand, steps, PENTA, () => [key], key + 24), phrase(rand, steps, PENTA, () => [key], key + 24)];
+  [[0, tuneA], [2, tuneB], [4, tuneA], [6, tuneB], [12, tuneA], [14, tuneB]].forEach(([bar, tune]) =>
+    tune.forEach(([s, m]) => t.place(t.at(bar + (s >> 4), s % 16, swing), tone(midi(m), 1.6, [[1, 1, 1], [4, .2, .3]], { decay: .7 }), .16)));
   return t;
 }
 
