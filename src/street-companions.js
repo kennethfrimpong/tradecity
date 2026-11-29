@@ -16,7 +16,7 @@ const turns = [
       [27.15,57.23,3.8],[24.82,58.36],[23.67,55.1],[24.0,51.8]],
   },
   {
-    area: 'Arcade pavement', start: [3.3,20.64], side: 1, pace: 1.03,
+    area: 'Mall pavement', start: [3.3,20.64], side: 1, pace: 1.03,
     people: [
       {model:'neighbor',gait:'long',top:'#b19566',bottom:'#4e5363',hair:'cap',hairColor:0x494641,accessories:['backpack']},
       {model:'customer',gait:'quick',top:'#446d5b',bottom:'#67475c',print:1,hair:'braids',accessories:['earrings','glasses'],shopping:'rubber'},
@@ -84,7 +84,7 @@ export async function streetCompanions(scene) {
     const [x,z,pause]=pair.path[pair.index];
     const distance=Math.hypot(x-first.p.x,z-first.p.z);
     const apart=Math.hypot(first.p.x-second.p.x,first.p.z-second.p.z);
-    const nearPlanter=pair.area==='Arcade pavement'&&[-6.66,5].some(x=>Math.abs(x-first.p.x)<1.11);
+    const nearPlanter=pair.area==='Mall pavement'&&[-6.66,5].some(x=>Math.abs(x-first.p.x)<1.11);
     const avoiding=nearPlanter||nearby.some(other=>Math.hypot(other.x-first.p.x,other.z-first.p.z)<1.10&&other!==first.p&&other!==second.p);
     const others=nearby.filter(other=>other!==first.p&&other!==second.p);
     pair.clock+=dt;

@@ -3,10 +3,12 @@ export const atrium = { left:-3.46, right:3.46, front:27.65, back:41.48 };
 export const bridge = { level:1, front:33.93, back:36.37 };
 export const stairs = { left:-5.75, right:.48, front:43.1, back:48.05, turn:-3.64, downLane:44.28, upLane:46.76, width:2.04 };
 export const lift = { x:5.58, z:46.47, front:45.23, left:4.34, right:6.82, back:47.83, lobby:[5.58,44.43] };
+// Named the way Ghanaian malls are: after the area, with plain floor names.
+export const mallName = 'Mango Junction Mall';
 export const mallLevels = [
-  { number:0, mark:'G', name:'High Street', y:0, shade:'#46746b' },
-  { number:1, mark:'1', name:'Style & Home', y:4.12, shade:'#a36649' },
-  { number:2, mark:'2', name:'Food Terrace', y:8.24, shade:'#506f96' },
+  { number:0, mark:'G', name:'Ground Floor', y:0, shade:'#46746b' },
+  { number:1, mark:'1', name:'First Floor', y:4.12, shade:'#a36649' },
+  { number:2, mark:'2', name:'Food Court', y:8.24, shade:'#506f96' },
 ];
 
 const entries = [
@@ -29,11 +31,11 @@ export const mallShops = entries.map(([level,wing,bay,id,name,category,color,dis
     food:display==='food'||display==='coffee',mall:true };
 });
 export const mallEntrances = [
-  {id:'mall',name:'Junction Arcade',category:'Shopping centre',point:[0,24.4],keywords:'mall entrance galleria shops food terrace high street',level:0},
+  {id:'mall',name:mallName,category:'Shopping mall',point:[0,24.4],keywords:'mall entrance shopping centre shops food court ground floor arcade',level:0},
   ...mallLevels.map(floor=>({id:'mall-stairs-'+floor.number,mall:true,level:floor.number,name:'Stairs · '+floor.name,
-    category:floor.number===2?'Down to Style & Home':floor.number===1?'Up to the Food Terrace':'Up to Style & Home',
+    category:floor.number===2?'Down to the First Floor':floor.number===1?'Up to the Food Court':'Up to the First Floor',
     point:[1.48,floor.number===2?stairs.upLane:stairs.downLane],look:[-2.8,floor.number===2?stairs.upLane:stairs.downLane],
-    keywords:'junction arcade steps staircase stairs level '+floor.number})),
+    keywords:'mall steps staircase stairs floor level '+floor.number})),
 ];
 
 const within=(x,z,bounds)=>x>bounds.left&&x<bounds.right&&z>bounds.front&&z<bounds.back;

@@ -3,7 +3,7 @@ import { destinations, filters, findDestinations, landmarkPlaces, mapLayer, play
 import { createNeighborhoodMap } from './neighborhood-map.js';
 import { courtyardName, inCourtyard, stalls } from './district.js';
 import { garden, gardenDistrict, inGardenDistrict } from './garden-layout.js';
-import { floorNumber, insideMall, lift, mallLevels } from './mall-layout.js';
+import { floorNumber, insideMall, lift, mallLevels, mallName } from './mall-layout.js';
 import './atlas.css';
 
 const metres=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
@@ -29,7 +29,7 @@ export function createAtlas({dialog,player,findRoute,resetInputs,onClose,liftCon
         <div class="map-toolbar">
           <select data-map-view aria-label="Map view">
             <option value="street">Junction streets</option>
-            ${mallLevels.map(f=>`<option value="${f.number}">Junction Arcade · ${f.mark} ${f.name}</option>`).join('')}
+            ${mallLevels.map(f=>`<option value="${f.number}">${mallName} · ${f.name}</option>`).join('')}
           </select>
           <span class="map-key"><i aria-hidden="true"></i> You <b aria-hidden="true"></b> Route</span>
         </div>
@@ -219,10 +219,10 @@ export function createAtlas({dialog,player,findRoute,resetInputs,onClose,liftCon
   }
 
   function nextInstruction(stage) {
-    if(stage.ride&&!insideMall(player.x,player.z))return 'Enter Junction Arcade, then take the lift';
+    if(stage.ride&&!insideMall(player.x,player.z))return 'Enter the mall, then take the lift';
     if(stage.ride)return waitingAtLift?`Take the lift to Level ${mallLevels[stage.target].mark}`:`Head to the lift for Level ${mallLevels[stage.target].mark}`;
-    if(insideMall(player.x,player.z))return active.mall?mallLevels[stage.level].name:'Head to the arcade exit';
-    if(active.mall || active.id==='mall')return 'Enter Junction Arcade from Junction Road';
+    if(insideMall(player.x,player.z))return active.mall?mallLevels[stage.level].name:'Head to the mall exit';
+    if(active.mall || active.id==='mall')return 'Enter the mall from Junction Road';
     if(inGardenDistrict(player.x,player.z))return active.point[1]>=gardenDistrict.front?active.location:'Head through the Palm Court gateway';
     if(inCourtyard(player.x,player.z))return active.point[1]>=gardenDistrict.front?'Use the Garden Exchange gateway':courtyardName;
     if(active.point[1]>40 && player.z>21 && player.x>14)return 'Use the Palm Court gateway';

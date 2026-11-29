@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { floorNumber, lift, mallLevels } from './mall-layout.js';
+import { floorNumber, lift, mallLevels, mallName } from './mall-layout.js';
 
 const {lerp,smoothstep}=THREE.MathUtils;
 const metal=new THREE.MeshStandardMaterial({color:0xa4a095,metalness:.61,roughness:.41});
@@ -86,7 +86,7 @@ export function createMallLift({visual,player,dialog,position,resetInputs,onClos
   function open(){
     if(!atLobby()||journey)return;
     const from=floorNumber(player.y);
-    dialog.innerHTML=`<header class="atlas-head"><div><small>Junction Arcade</small><h1>Lift</h1></div><button class="district-close" data-close aria-label="Close lift">×</button></header>
+    dialog.innerHTML=`<header class="atlas-head"><div><small>${mallName}</small><h1>Lift</h1></div><button class="district-close" data-close aria-label="Close lift">×</button></header>
       <div class="lift-options">${mallLevels.slice().reverse().map(l=>`<button type="button" data-floor="${l.number}" ${l.number===from?'disabled':''}><b>${l.mark}</b><span>${title(l.number)}${l.number===from?'<small>You are here</small>':''}</span></button>`).join('')}</div>`;
     resetInputs();
     dialog.showModal();

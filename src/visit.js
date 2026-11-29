@@ -16,7 +16,7 @@ import { createVisitPhysics, fixedStep } from './visit-physics.js';
 import { createVisitSound } from './visit-sound.js';
 import { line } from './voice-lines.js';
 import { createMallLift } from './mall-lift.js';
-import { floorNumber, mallLevels } from './mall-layout.js';
+import { floorNumber, mallLevels, mallName } from './mall-layout.js';
 import './theme.css';
 
 const app = document.querySelector('#app');
@@ -38,10 +38,10 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
       <span id="visit-area" class="visit-area game-display">Mango Junction</span>
       <span class="visit-district">${selectedCity.district} · ${selectedCity.name}</span>
     </div>
-    <div class="hud-actions"><button class="visit-sound" id="people-button" type="button" disabled>People</button><button class="visit-sound" id="atlas-button" type="button" disabled><i class="street-map-icon" aria-hidden="true"></i>Map <kbd>M</kbd></button>
+    <div class="hud-actions"><button type="button" class="visit-sound hud-more" aria-expanded="false" aria-controls="hud-menu" aria-label="Menu"><i aria-hidden="true"></i></button><div class="hud-menu" id="hud-menu"><button class="visit-sound" id="people-button" type="button" disabled>People</button><button class="visit-sound" id="atlas-button" type="button" disabled><i class="street-map-icon" aria-hidden="true"></i>Map <kbd>M</kbd></button>
     <button type="button" id="visit-sound" class="visit-sound" aria-label="Sound" aria-pressed="false">
       <span class="sound-symbol" aria-hidden="true"></span><span id="visit-sound-status">Sound off</span>
-    </button></div>
+    </button></div></div>
   </header>
   <button type="button" class="minimap" aria-label="Open neighborhood map" title="Open neighborhood map" hidden><canvas aria-hidden="true"></canvas><span class="minimap-caption"></span><kbd aria-hidden="true">M</kbd></button>
   <aside id="nav-guide" hidden><b class="nav-arrow">↑</b><div><strong></strong><small></small></div><button data-cancel aria-label="Cancel route">×</button><button data-follow>Follow route</button></aside>
@@ -64,15 +64,18 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
   <dialog class="district-dialog" id="district-atlas" aria-label="Neighborhood map"></dialog>
   <dialog class="district-dialog" id="street-room" aria-label="Shared street"></dialog>
   <dialog class="district-dialog" id="shop-counter" aria-label="Shopping counter"></dialog>
-  <dialog class="district-dialog" id="mall-lift-dialog" aria-label="Junction Arcade lift"></dialog>
+  <dialog class="district-dialog" id="mall-lift-dialog" aria-label="Mall lift"></dialog>
   <dialog id="visit-ticket" class="visit-ticket" aria-labelledby="ticket-title"></dialog>
 </main>`;
 
 // Loading screen: real progress from three.js loaders, plus a few street tips while models arrive.
+const touchFirst=matchMedia('(pointer: coarse)').matches;
 const loader=(()=>{
   const root=document.querySelector('.visit-loader');
   const bar=root.querySelector('.loader-bar i'),step=root.querySelector('.loader-step'),tip=root.querySelector('.loader-tip');
-  const tips=['Walk up to a vendor and press E to say hello.','Press M for the map. Pick a place and follow the route.','Junction Arcade has three floors. Take the lift or the stairs.','Prices are in cedis (₵). Nothing you buy here is charged.','Drag to look around. Hold Shift to jog.'];
+  const tips=touchFirst
+    ?['Walk up to a vendor and tap the button to say hello.','Tap the round map for directions. Pick a place and follow the route.','Mango Junction Mall has three floors. Take the lift or the stairs.','Prices are in cedis (₵). Nothing you buy here is charged.','Drag the screen to look around. Push the joystick past its rim to run.']
+    :['Walk up to a vendor and press E to say hello.','Press M for the map. Pick a place and follow the route.','Mango Junction Mall has three floors. Take the lift or the stairs.','Prices are in cedis (₵). Nothing you buy here is charged.','Drag to look around. Hold Shift to jog.'];
   let shown=Math.floor(Math.random()*tips.length),floor=0,finished=false;
   tip.textContent=tips[shown];
   const rotate=setInterval(()=>{shown=(shown+1)%tips.length;tip.textContent=tips[shown];},4200);
@@ -155,10 +158,16 @@ const locationLabel = document.querySelector('#visit-area');
 const districtLabel = document.querySelector('.visit-district');
 const controls = document.querySelector('#visit-controls');
 const soundButton = document.querySelector('#visit-sound');
+// Phones fold People, Map and Sound behind one menu button so the street stays clear.
+const hudActions=document.querySelector('.hud-actions'), hudMore=document.querySelector('.hud-more');
+function setHudMenu(open){hudActions.classList.toggle('menu-open',open);hudMore.setAttribute('aria-expanded',String(open));}
+hudMore.addEventListener('click',()=>setHudMenu(!hudActions.classList.contains('menu-open')));
+document.querySelector('.hud-menu').addEventListener('click',e=>{if(e.target.closest('#people-button,#atlas-button'))setHudMenu(false);});
+addEventListener('pointerdown',e=>{if(!e.target.closest?.('.hud-actions'))setHudMenu(false);},true);
 const audio = createVisitSound();
 const keys = new Set();
 const moveKeys = new Set(['w', 's', 'a', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift']);
-const stick = { x: 0, y: 0, id: null };
+const stick = { x: 0, y: 0, id: null, sprint: false };
 const player = { x: spawn.x, z: spawn.z, yaw: spawn.yaw, pitch: spawn.pitch, facing: spawn.yaw, vx: 0, vz: 0 };
 let physics;
 let capsule;
@@ -189,6 +198,8 @@ function resetInputs() {
   stick.x = 0;
   stick.y = 0;
   stick.id = null;
+  stick.sprint = false;
+  joystick.classList.remove('sprinting');
   drag = null;
   knob.style.transform = 'translate(-50%, -50%)';
   canvas.classList.remove('looking');
@@ -244,13 +255,13 @@ function updateHint() {
     lastHint = next;
   }
   orderButton.hidden = !atCounter;
-  const location = inLift?'Junction Arcade':shop?shop.name:floor?floor.name:inside?'Aunty Ama’s Waakye':
+  const location = inLift?mallName:shop?shop.name:floor?floor.name:inside?'Aunty Ama’s Waakye':
     inExchange(player.x,player.z)?exchange.name:inGarden(player.x,player.z)?garden.name:inGardenDistrict(player.x,player.z)?'Garden District':inCourtyard(player.x,player.z)?courtyardName:player.x>17&&player.z>20?'Market Lane':districtRoad;
   if (locationLabel.textContent !== location) {
     locationLabel.textContent = location;
     if (playing) progress.place(location, { mall: inArcade });
   }
-  const caption=(floor?`Junction Arcade · ${floor.mark}`:`${selectedCity.district} · ${selectedCity.name}`)+(clockText?' · '+clockText:'');
+  const caption=(floor?`${mallName} · ${floor.mark}`:`${selectedCity.district} · ${selectedCity.name}`)+(clockText?' · '+clockText:'');
   if(districtLabel.textContent!==caption)districtLabel.textContent=caption;
   const covered = inArcade || inExchange(player.x,player.z);
   audio.setRoom(inside || covered);
@@ -307,7 +318,7 @@ function move(dt) {
     player.yaw+=angleDelta(toward,player.yaw)*(1-Math.exp(-dt*4));
     player.facing+=angleDelta(toward,player.facing)*(1-Math.exp(-dt*5));
   }
-  const speed = (keys.has('shift') ? 3.38 : 1.58)*pivotScale;
+  const speed = (keys.has('shift') || stick.sprint ? 3.38 : 1.58)*pivotScale;
   const ease = 1 - Math.exp(-dt * (desiredMovement.lengthSq() ? 7 : 10));
   player.vx = lerp(player.vx, desiredMovement.x * speed, ease);
   player.vz = lerp(player.vz, desiredMovement.y * speed, ease);
@@ -427,6 +438,9 @@ function updateStick(event) {
   let x = (event.clientX - bounds.x - bounds.width / 2) / range;
   let y = (event.clientY - bounds.y - bounds.height / 2) / range;
   const length = Math.hypot(x, y);
+  // Dragging out past the joystick's rim breaks into a run, like holding Shift.
+  stick.sprint = length > 1.08;
+  joystick.classList.toggle('sprinting', stick.sprint);
   if (length > 1) {
     x /= length;
     y /= length;
@@ -448,6 +462,8 @@ function stopStick(event) {
   stick.id = null;
   stick.x = 0;
   stick.y = 0;
+  stick.sprint = false;
+  joystick.classList.remove('sprinting');
   knob.style.transform = 'translate(-50%, -50%)';
 }
 
@@ -508,6 +524,14 @@ async function run() {
   mapButton.disabled=false;
   controls.hidden = false;
   loader.done();
+  // The control hints step aside once you have used the controls, or after a short while.
+  const fadeHints=()=>controls.classList.add('hints-faded');
+  setTimeout(fadeHints,14000);
+  const learnt=new Set();
+  const learn=kind=>{learnt.add(kind);if(learnt.size>=2)setTimeout(fadeHints,2500);};
+  canvas.addEventListener('pointermove',()=>{if(drag)learn('look');},{passive:true});
+  joystick.addEventListener('pointerdown',()=>learn('move'));
+  addEventListener('keydown',e=>{if(/^(w|a|s|d|arrow)/i.test(e.key))learn('move');});
   const cueFor={stamp:'stamp',paid:'pay',cash:'cash',step:'tick',errand:'errand'};
   progress.subscribe(news=>{for(const n of news){
     if(cueFor[n.kind])audio.cue(cueFor[n.kind]);
@@ -579,8 +603,17 @@ async function run() {
     renderer.render(scene, camera);
   });
 
-  if (import.meta.env.DEV) globalThis.__TC_DEBUG__ = { renderer, scene, camera, player, audio,
-    teleport(x, z, y = 0) { player.x = x; player.y = y; player.z = z; capsule.place(x, y, z); } };
+  if (import.meta.env.DEV) globalThis.__TC_DEBUG__ = { renderer, scene, camera, player, audio, physics,
+    teleport(x, z, y = 0) { player.x = x; player.y = y; player.z = z; capsule.place(x, y, z); },
+    // Walks with a held key for `seconds` of game time, independent of the frame rate; returns the path.
+    walk(seconds, key = 'w') {
+      keys.add(key); const path = [];
+      for (let i = 0; i < seconds / fixedStep; i++) {
+        move(fixedStep); world.tick(fixedStep, player); physics.step();
+        if (i % 30 === 0) path.push([+player.x.toFixed(2), +player.z.toFixed(2)]);
+      }
+      keys.delete(key); return path;
+    } };
   if (new URLSearchParams(location.search).has('ohmygamePlaytest')) {
     const posePoint = new THREE.Vector3();
     globalThis.__OHMYGAME_PLAYTEST__ = {

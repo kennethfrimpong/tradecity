@@ -1,9 +1,12 @@
 import RAPIER from '@dimforge/rapier3d-compat';
+// Built games fetch Rapier's engine as a separate .wasm file (vite.config.js swaps it in).
+import rapierWasm from '../node_modules/@dimforge/rapier3d-compat/dist/rapier_wasm3d_bg.wasm?url';
 import { courtyardBounds } from './district.js';
 
 export const fixedStep = 1 / 60;
 
 export async function createVisitPhysics(obstacles,slabs=[],slopes=[]) {
+  globalThis.__RAPIER_WASM__ = rapierWasm;
   await RAPIER.init();
   const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
   world.timestep = fixedStep;
@@ -34,9 +37,11 @@ export async function createVisitPhysics(obstacles,slabs=[],slopes=[]) {
   floor((left+right)/2,(front+back)/2,right-left,back-front,.003);
   const borders = [
     [-16.07, 1.3, 13, .26, 3.2, 43],
-    [16.37, 1.3, 5.2, .26, 3.2, 26.6],
-    [33.86,1.3,29.5,.26,3.2,23],
-    [25.1,1.3,18.49,17.7,3.2,.22],
+    // East end: the south pavement stops at x 16.4, but the road runs on past Market Lane, so
+    // you can step straight out of the lane onto Junction Road. The far kerb closes it off.
+    [16.37, 1.3, -.18, .26, 3.2, 15.85],
+    [25.1, 1.3, 7.75, 17.7, 3.2, .22],
+    [33.86, 1.3, 24.37, .26, 3.2, 33.25],
     [-14.2, 1.3, 34.31, 4.6, 3.2, .26],
     [14.2, 1.3, 34.31, 4.6, 3.2, .26],
     [0, 1.3, -8.00, 32.55, 3.2, .26],
@@ -109,5 +114,8 @@ export async function createVisitPhysics(obstacles,slabs=[],slopes=[]) {
       body.setNextKinematicTranslation(next);
     };
   }
-  return { character, movingObstacle, step: () => world.step() };
+  // Dev check: the boxes (centre and half size) of every collider containing a point.
+  const collidersAt = (x, y, z) => { const hits = []; world.intersectionsWithPoint({ x, y, z }, c => {
+    const t = c.translation(), h = c.halfExtents?.(); hits.push({ at: [t.x, t.y, t.z].map(v => +v.toFixed(2)), half: h && [h.x, h.y, h.z].map(v => +v.toFixed(2)) }); return true; }); return hits; };
+  return { character, movingObstacle, collidersAt, step: () => world.step() };
 }

@@ -1,6 +1,6 @@
 import { exchange, exchangeBounds, exchangeShops, garden, gardenBounds, gardenDistrict, gardenGate, gardenWalk, grove } from './garden-layout.js';
 import { courtyard, courtyardBounds, courtyardName, districtRoad, shops, stalls } from './district.js';
-import { atrium, bridge, lift, mall, mallLevels, mallShops, stairs } from './mall-layout.js';
+import { atrium, bridge, lift, mall, mallLevels, mallName, mallShops, stairs } from './mall-layout.js';
 
 // Both travel screens use the same local geometry and world coordinates.
 export function drawDistrictMap(canvas, size, camera) {
@@ -113,7 +113,7 @@ export function drawDistrictMap(canvas, size, camera) {
   label('MARKET LANE',24.0,38.85,Math.max(9,scale*.96));
   label(courtyardName.toUpperCase(),25.8,64.2,Math.max(9,scale*.94));
   label(districtRoad.toUpperCase(),8.7,14.9,Math.max(9,scale*.96),'#FFFFFF');
-  label('JUNCTION ARCADE',0,24.3,Math.max(9,scale*.96));
+  label(mallName.toUpperCase(),0,24.3,Math.max(9,scale*.96));
   label('3 LEVELS',0,30.5,Math.max(8,scale*.73),'#FFD43B');
   const barX = w - 16 - 5 * scale, barY = h - 14;
   ctx.strokeStyle = ctx.fillStyle = '#FFFFFF';

@@ -1,6 +1,6 @@
 import { drawDistrictMap, drawMallMap } from './district-map.js';
 import { playerArea } from './atlas-catalog.js';
-import { floorNumber, insideMall, lift, mallLevels, stairs } from './mall-layout.js';
+import { floorNumber, insideMall, lift, mallLevels, mallName, stairs } from './mall-layout.js';
 import './minimap.css';
 
 const gold = '#FFD43B';
@@ -59,7 +59,7 @@ export function createMinimap({ button, player, atlas, liftControl, walkObjectiv
     const nextLayer = insideMall(player.x, player.z) ? floorNumber(player.y) : 'street';
     if (nextLayer !== layer) {
       layer = nextLayer;
-      caption.textContent = layer === 'street' ? 'Junction streets' : 'Junction Arcade · ' + mallLevels[layer].mark;
+      caption.textContent = layer === 'street' ? 'Junction streets' : mallName + ' · ' + mallLevels[layer].mark;
     }
     if(layer==='street'){
       const district=playerArea(player);

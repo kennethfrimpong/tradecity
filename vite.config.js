@@ -2,8 +2,25 @@ import { defineConfig } from 'vite';
 
 import { phonePreview } from './tools/phone-preview.js';
 
+// Rapier's compat build carries its 3 MB WebAssembly as a base64 string inside the JavaScript.
+// For builds, swap that string for the real .wasm file (see visit-physics.js), so it downloads as
+// binary, compiles while streaming, and leaves the game script about 4 MB lighter.
+// (The dev server pre-bundles Rapier untouched and keeps using the inline copy.)
+function rapierWasmFile() {
+  return {
+    name: 'rapier-wasm-file',
+    apply: 'build',
+    transform(code, id) {
+      if (!/rapier3d-compat[\\/]dist[\\/]rapier\.mjs$/.test(id)) return null;
+      const out = code.replace(/[A-Za-z_$][\w$]*\.toByteArray\("[A-Za-z0-9+/=]{100000,}"\)\.buffer/, 'globalThis.__RAPIER_WASM__');
+      if (out === code) this.error('Rapier changed shape: the inline wasm was not found.');
+      return { code: out, map: null };
+    },
+  };
+}
+
 export default defineConfig({
-  plugins:[phonePreview()],
+  plugins:[phonePreview(),rapierWasmFile()],
   base: './',
   server: {
     host: process.env.HOST || '127.0.0.1',

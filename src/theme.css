@@ -292,7 +292,7 @@ kbd {
   font: 800 11px/1.25 var(--tc-body);
   letter-spacing: .1em;
   max-width: 100%;
-  /* Long places ("Junction Arcade · First floor") wrap onto a second line instead of being cut off. */
+  /* Long places ("Mango Junction Mall · Food Court") wrap onto a second line instead of being cut off. */
   white-space: normal;
   text-align: center;
   text-wrap: balance;
@@ -912,3 +912,63 @@ li.is-now .errand-check { background: var(--tc-sun); }
   .hud-wallet b { font-size: 15px; }
 }
 @media (prefers-reduced-motion: reduce) { .tc-toast, .hud-wallet.is-bump { transition: none; animation: none; } }
+
+/* Calm HUD ------------------------------------------------------------
+   The street is the show: the minimap no longer repeats the place name
+   (the plate at top-left says it), control hints fade once used, and on
+   phones People, Map and Sound fold behind one menu button. */
+.minimap-caption { display: none; }
+.hud-more { display: none; }
+.hud-menu { display: contents; }
+.visit-desktop-input, .visit-touch-look { transition: opacity .8s ease; }
+.visit-controls.hints-faded .visit-desktop-input,
+.visit-controls.hints-faded .visit-touch-look { opacity: 0; visibility: hidden; transition: opacity .8s ease, visibility 0s .8s; }
+
+@media (max-width: 700px) {
+  .visit-district { display: none; }
+  .hud-wallet small { display: none; }
+  .hud-wallet { justify-content: center; }
+  .visit-location { max-width: calc(100vw - 2 * var(--hud-pad) - 136px); }
+  .visit-area { font-size: clamp(15px, 4.4vw, 22px); }
+  .hud-actions { position: relative; flex-direction: row; align-items: stretch; gap: 8px; }
+  .hud-more {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    min-height: 40px;
+    padding: 0;
+    background: var(--tc-sun);
+  }
+  .hud-more i, .hud-more i::before, .hud-more i::after {
+    display: block; width: 18px; height: 3px; background: var(--tc-night); content: '';
+  }
+  .hud-more i { position: relative; }
+  .hud-more i::before { position: absolute; top: -6px; }
+  .hud-more i::after { position: absolute; top: 6px; }
+  .hud-actions.menu-open .hud-more { background: var(--tc-white); }
+  .hud-menu {
+    display: none;
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 0;
+    min-width: 150px;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .hud-actions.menu-open .hud-menu { display: flex; }
+  .hud-menu .visit-sound { justify-content: flex-start; }
+  .hud-menu #visit-sound-status { display: inline; }
+}
+
+@media (pointer: coarse), (max-width: 700px) {
+  /* Thumb joystick on the right, minimap tucked bottom-left. */
+  .visit-stick { width: clamp(118px, 34vw, 150px); order: 3; margin-left: auto; }
+  .visit-touch-look { order: 1; margin-left: 0; }
+  .visit-stick.sprinting { border-color: var(--tc-magenta); box-shadow: 4px 4px 0 var(--tc-magenta); }
+  .visit-stick.sprinting #stick-knob { background: var(--tc-magenta); }
+  .minimap { left: max(10px, env(safe-area-inset-left)); right: auto; }
+  .visit-stage-note,
+  .visit:has(.minimap:not([hidden])) .visit-stage-note {
+    bottom: calc(max(14px, env(safe-area-inset-bottom)) + clamp(118px, 34vw, 150px) + 22px);
+  }
+}

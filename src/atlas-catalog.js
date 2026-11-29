@@ -1,6 +1,6 @@
 import { courtyard, courtyardName, inCourtyard, places, stalls } from './district.js';
 import { exchange, garden, inExchange, inGarden, inGardenDistrict } from './garden-layout.js';
-import { floorNumber, insideMall, mallLevels } from './mall-layout.js';
+import { floorNumber, insideMall, mallLevels, mallName } from './mall-layout.js';
 
 export const filters = [
   ['nearby','Nearby'], ['shops','Shop'], ['food','Eat'], ['services','Services'], ['activities','Things to do'], ['transit','Transport'],
@@ -25,7 +25,7 @@ const ownDetails = {
   momo:{purpose:'Greet the agent at the cyan mobile money kiosk.',arrival:'Use the greeting prompt at the window.',extra:'cash out cash in money transfer'},
   fanmilk:{purpose:'Visit the Frozy ice-cream cart and talk to the hawker.',arrival:'Use the greeting prompt at the cart.',extra:'icecream cold dessert'},
   'taxi-rank':{purpose:'Watch taxis pick up and drop off shoppers.',arrival:'The taxi pickup is beside Market Lane.'},
-  stop:{purpose:'Watch passengers board the trotro at the arcade stop.',arrival:'The stop is on the arcade pavement.'},
+  stop:{purpose:'Watch passengers board the trotro at the mall stop.',arrival:'The stop is on the pavement outside the mall.'},
   'kofi-repairs':{extra:'fix phone mobile repair'},
   'cedi-barber':{extra:'hair haircut cut grooming fade shave'},
   'abla-tailor':{extra:'sewing tailor alterations clothes trousers dress'},
@@ -41,7 +41,7 @@ const stallIds=new Set(stalls.map(place=>place.id));
 const courtyardIds=new Set(courtyard.map(place=>place.id));
 
 export function playerArea({x,z,y}) {
-  if (insideMall(x,z)) return 'Junction Arcade · '+mallLevels[floorNumber(y)].name;
+  if (insideMall(x,z)) return mallName+' · '+mallLevels[floorNumber(y)].name;
   if (inExchange(x,z)) return exchange.name;
   if (inGarden(x,z)) return garden.name;
   if (inGardenDistrict(x,z)) return 'Garden District';
@@ -60,7 +60,7 @@ export const destinations = [...places,marketLane,palmCourt].map(place=>{
   const kind=place.id===garden.id?'activities':area?'area':
     place.mall && !place.products?'stairs':place.food || place.id==='ama' || place.id==='fanmilk'?'food':
     place.category==='Transport'?'transit':place.side || place.id==='momo'?'services':'shops';
-  const location=place.mall?'Junction Arcade · Level '+mallLevels[place.level].mark:
+  const location=place.mall?mallName+' · '+mallLevels[place.level].name:
     place.centre??(stallIds.has(place.id)?marketLane.name:courtyardIds.has(place.id)?courtyardName:
       place.id===garden.id || place.id===exchange.id?'Garden District':'Mango Junction');
   const products=place.products?.map(([name])=>name)??[];

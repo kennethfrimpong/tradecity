@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { displayPhoto } from './district.js';
-import { atrium, bridge, lift, mall, mallLevels, mallShops, stairs } from './mall-layout.js';
+import { atrium, bridge, lift, mall, mallLevels, mallName, mallShops, stairs } from './mall-layout.js';
 import { streetFixtures } from './street-fixtures.js';
 import { zebra, stopLineOffset } from './street-crossing.js';
 import { buildMallLift } from './mall-lift.js';
@@ -10,9 +10,9 @@ const flat={shadow:false};
 const finish=color=>new THREE.MeshStandardMaterial({color,roughness:.72});
 
 const floorBoards=[
-  ['G   HIGH STREET','GROCERIES  /  TEXTILES  /  BOOKS  /  TECH'],
-  ['1   STYLE & HOME','FASHION  /  SKINCARE  /  LIVING  /  SPORT'],
-  ['2   FOOD TERRACE','GRILLS  /  PIZZA  /  COFFEE  /  SEATING'],
+  ['G   GROUND FLOOR','GROCERIES  /  TEXTILES  /  BOOKS  /  TECH'],
+  ['1   FIRST FLOOR','FASHION  /  SKINCARE  /  LIVING  /  SPORT'],
+  ['2   FOOD COURT','GRILLS  /  PIZZA  /  COFFEE  /  SEATING'],
 ];
 
 export function buildArcade(b,m,scene,paintedSign) {
@@ -175,7 +175,7 @@ export function buildArcade(b,m,scene,paintedSign) {
   box(0,3.26,20.27,24.3,.115,.072,bronze);
   for(let i=-20;i<=20;i++)box(i*.57,3.171,21.22,.022,.093,1.82,m.oak,flat);
   box(0,6.74,21.82,10.45,1.28,.19,teal);
-  wayfinding(['JUNCTION ARCADE','SHOPPING CENTRE'],0,6.74,21.703,10.23,1.16,Math.PI);
+  wayfinding([mallName.toUpperCase(),'SHOPS  ·  FOOD COURT'],0,6.74,21.703,10.23,1.16,Math.PI);
   box(0,12.47,22,24.39,.39,.31,teal);
   floor(0,24.23,24.2,4.72,12.72,ivory);
   floor(0,47.07,24.2,3.2,12.72,ivory);
@@ -260,7 +260,7 @@ export function buildArcade(b,m,scene,paintedSign) {
   }
   const tintForSeat=finish(0xa06642);
   for(const [x,z] of [[8.25,37.05],[10.18,37.13],[8.25,39.18],[10.18,39.26],[8.28,41.11],[10.21,41.18]])terraceTable(x,z,3);
-  wayfinding(['FOOD TERRACE','OPEN SEATING'],7.12,10.93,38.38,5.62,.74,-Math.PI/2);
+  wayfinding(['FOOD COURT','OPEN SEATING'],7.12,10.93,38.38,5.62,.74,-Math.PI/2);
   box(7.21,10.93,38.38,.117,.78,5.69,teal);
   for(const z of [29.05,32.48,37.55,40.93]){
     const x=z<35?1.04:-1.06;
@@ -268,7 +268,7 @@ export function buildArcade(b,m,scene,paintedSign) {
     b.cylinder(x,10.90,z,.058,.256,.19,bronze,flat,18);
     b.cylinder(x,10.801,z,.245,.245,.020,lightBar,flat,18);
   }
-  wayfinding(['JUNCTION ARCADE','G HIGH STREET  ·  1 STYLE & HOME  ·  2 FOOD TERRACE'],11.67,1.90,24.97,3.28,1.28,-Math.PI/2);
+  wayfinding([mallName.toUpperCase(),'G GROUND FLOOR  ·  1 FIRST FLOOR  ·  2 FOOD COURT'],11.67,1.90,24.97,3.28,1.28,-Math.PI/2);
   photo(displayPhoto('cloth'),-11.78,2.04,24.82,2.20,2.04,Math.PI/2);
 
   for(const [x,y,z,intensity] of [[0,3.46,25.8,18],[-3.5,3.5,38,14],[3.8,7.48,34.2,13],[4.05,11.55,39.20,21]]){

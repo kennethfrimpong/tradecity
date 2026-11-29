@@ -47,11 +47,11 @@ export const errands = [
       { label: 'Buy garden eggs and tomatoes from Afia', route: 'produce-mat', done: buy('produce-mat', 'Garden eggs', 'Tomatoes') },
       { label: 'Drop them at Naa’s Kitchen', route: 'naa-kitchen', done: at('Naa’s Kitchen') },
     ] },
-  { id: 'coffee-run', title: 'Coffee run', client: 'The arcade guards', tip: 15,
-    blurb: 'The arcade guards are flagging. Two iced coffees, carried down to the High Street.',
+  { id: 'coffee-run', title: 'Coffee run', client: 'Mall security', tip: 15,
+    blurb: 'The mall’s security guards are flagging. Two iced coffees, carried down to the ground floor.',
     steps: [
       { label: 'Buy 2 iced coffees at Junction Coffee', route: 'osu-coffee', done: buy('osu-coffee', ['Iced coffee', 2]) },
-      { label: 'Carry them down to the High Street', route: 'provisions', done: at('High Street') },
+      { label: 'Carry them down to the ground floor', route: 'provisions', done: at('Ground Floor') },
     ] },
   { id: 'hem-job', title: 'Hem job', client: 'Kwame', tip: 12,
     blurb: 'Kwame’s trousers drag on the ground. Get them hemmed and buy him a cold sobolo.',
@@ -67,7 +67,7 @@ export const errands = [
       { label: 'Meet Maame at Palm Gardens', route: 'palm-gardens', done: at('Palm Gardens') },
     ] },
   { id: 'office-lunch', title: 'Office lunch', client: 'Abena', tip: 25,
-    blurb: 'Abena and the Cash Point crew want lunch from the Food Terrace.',
+    blurb: 'Abena and the Cash Point crew want lunch from the Food Court.',
     steps: [
       { label: 'Hot wings and a chicken pizza at Slice & Wing', route: 'pizzaman', done: buy('pizzaman', 'Hot wings', 'Chicken pizza') },
       { label: 'Hand it to Abena at the Cash Point', route: 'momo', done: greet('momo') },
