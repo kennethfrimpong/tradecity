@@ -623,7 +623,7 @@ async function run() {
     renderer.render(scene, camera);
   });
 
-  if (import.meta.env.DEV) globalThis.__TC_DEBUG__ = { renderer, scene, camera, player, audio, physics,
+  if (import.meta.env.DEV) globalThis.__TC_DEBUG__ = { renderer, scene, camera, player, audio, physics, world,
     teleport(x, z, y = 0) { player.x = x; player.y = y; player.z = z; capsule.place(x, y, z); },
     // Walks with a held key for `seconds` of game time, independent of the frame rate; returns the path.
     walk(seconds, key = 'w') {

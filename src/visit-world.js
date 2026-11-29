@@ -6,6 +6,7 @@ import { buildMarketLane } from './market-lane.js';
 import { buildPalmCourt } from './palm-court.js';
 import { courtyardPeople } from './courtyard-people.js';
 import { streetCompanions } from './street-companions.js';
+import { highStreetCrowd } from './high-street-people.js';
 import { createRoutes } from './walk-routes.js';
 import { buildArcade } from './arcade.js';
 import { floorNumber, insideMall, mallLevels, mallShops } from './mall-layout.js';
@@ -677,8 +678,8 @@ function interior(b, m, scene) {
 }
 
 export async function buildVisitWorld(scene, anisotropy) {
-  const [m, people, life, crowd, companions, mallCast] = await Promise.all([
-    materials(anisotropy),loadPeople(scene),loadStreetLife(scene),courtyardPeople(scene),streetCompanions(scene),mallPeople(scene),makeSky(scene),furnishMarket(scene),
+  const [m, people, life, crowd, companions, mallCast, shoppers] = await Promise.all([
+    materials(anisotropy),loadPeople(scene),loadStreetLife(scene),courtyardPeople(scene),streetCompanions(scene),mallPeople(scene),highStreetCrowd(scene),makeSky(scene),furnishMarket(scene),
   ]);
   const skyFill = new THREE.HemisphereLight(0xf0f3f7, 0x89765f, .74);
   scene.add(skyFill);
@@ -836,17 +837,19 @@ export async function buildVisitWorld(scene, anisotropy) {
   }
   const streetPositions=[...people.pedestrianPositions,...life.crossing.positions];
   const crossingNeighbors=[...crowd.positions,...companions.positions,...life.crossing.positions];
-  const otherPedestrians=[...people.pedestrianPositions,...companions.positions];
-  const companionNeighbors=[...crowd.positions,...streetPositions];
+  const otherPedestrians=[...people.pedestrianPositions,...companions.positions,...shoppers.positions];
+  const companionNeighbors=[...crowd.positions,...streetPositions,...shoppers.positions];
+  const shopperNeighbors=[...companions.positions,...streetPositions];
   return { ...collision, ...people, fan, findRoute, mallLift, setHour, setQuality, trackLight, ambientCount:mallCast.ambientCount,
     soundState:life.sound,
-    streetState:()=>({...life.state(),crowd:crowd.state(),companions:companions.state(),mall:mallCast.state()}),
-    start(physics){people.start(physics);life.start(physics);crowd.start(physics,findRoute);companions.start(physics);mallCast.start(physics,findRoute);},
+    streetState:()=>({...life.state(),crowd:crowd.state(),companions:companions.state(),shoppers:shoppers.state(),mall:mallCast.state()}),
+    start(physics){people.start(physics);life.start(physics);crowd.start(physics,findRoute);companions.start(physics);mallCast.start(physics,findRoute);shoppers.start(physics,findRoute);},
     tick(dt,p,remote=[]){
       people.tick(dt,p,crossingNeighbors,life.crossing.vendorGuest);
       crowd.tick(dt,p,otherPedestrians);
       life.update(dt,p,remote,otherPedestrians);
       companions.update(dt,p,companionNeighbors);
+      shoppers.update(dt,p,shopperNeighbors);
       mallCast.tick(dt,p);
       highStreet.tick(dt,p);
       shopPeople.tick(dt,p);
