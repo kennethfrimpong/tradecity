@@ -1034,3 +1034,62 @@ li.is-now .errand-check { background: var(--tc-sun); }
   .say-bubble { max-width: 46vw; padding: 6px 9px 7px; font-size: 12px; }
   .say-bubble.far { font-size: 11px; }
 }
+
+/* Talking to people on Junction Road: their line, then your replies */
+.visit-convo {
+  pointer-events: auto;
+  width: min(420px, calc(100vw - 32px));
+  margin-bottom: 14px;
+  padding: 16px 16px 14px;
+  border: var(--tc-line);
+  border-left: 3px solid var(--tc-night);
+  background: var(--tc-white);
+  color: var(--tc-night);
+  box-shadow: var(--tc-shadow);
+  font: 600 15px/1.4 var(--tc-body);
+}
+.visit-convo strong {
+  display: inline-block;
+  margin: -30px 0 6px -6px;
+  padding: 4px 10px;
+  border: var(--tc-line);
+  background: var(--tc-cyan);
+  color: var(--tc-night);
+  font: 900 12px/1 var(--tc-display);
+  text-transform: uppercase;
+  transform: rotate(-2deg);
+}
+.visit-convo p { margin: 0 0 10px; }
+.convo-replies { display: grid; gap: 6px; }
+.convo-replies:empty { display: none; }
+.convo-replies button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 5px 12px 5px 5px;
+  border: 2.5px solid var(--tc-night);
+  background: var(--tc-paper);
+  color: var(--tc-night);
+  font: 800 14px/1.2 var(--tc-body);
+  text-align: left;
+  cursor: pointer;
+}
+.convo-replies button:hover, .convo-replies button:focus-visible { background: var(--tc-sun); }
+.convo-replies kbd {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--tc-night);
+  background: var(--tc-white);
+  font: 900 12px/1 var(--tc-display);
+}
+@media (pointer: coarse) {
+  .convo-replies kbd { display: none; }
+  .convo-replies button { min-height: 44px; padding-left: 12px; }
+}
+@media (max-width: 690px) {
+  .visit-convo { padding: 14px 12px 12px; font-size: 14px; }
+}

@@ -16,6 +16,7 @@ import { createVisitOrder } from './visit-order.js';
 import { createVisitPhysics, fixedStep } from './visit-physics.js';
 import { createVisitSound } from './visit-sound.js';
 import { line, talkId } from './voice-lines.js';
+import { conversation } from './conversations.js';
 import { createMallLift } from './mall-lift.js';
 import { floorNumber, mallLevels, mallName } from './mall-layout.js';
 import './theme.css';
@@ -48,9 +49,11 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
   <button type="button" class="minimap" aria-label="Open neighborhood map" title="Open neighborhood map" hidden><canvas aria-hidden="true"></canvas><span class="minimap-caption"></span><kbd aria-hidden="true">M</kbd></button>
   <aside id="nav-guide" hidden><b class="nav-arrow">↑</b><div><strong></strong><small></small></div><button data-cancel aria-label="Cancel route">×</button><button data-follow>Follow route</button></aside>
   <div class="visit-stage-note" aria-live="polite">
+    <div id="visit-convo" class="visit-convo" hidden aria-live="polite"><strong></strong><p></p><div class="convo-replies"></div></div>
     <div id="visit-hint" class="visit-hint">Loading the street…</div>
     <div id="visit-speech" class="visit-speech" hidden></div>
     <button type="button" id="visit-talk" class="visit-order" hidden><kbd>E</kbd><span></span></button>
+    <button type="button" id="visit-chat" class="visit-order" hidden><kbd>T</kbd><span></span></button>
     <button type="button" id="visit-shop" class="visit-order" hidden><kbd>E</kbd><span>Browse shop</span></button>
     <button type="button" id="visit-garden" class="visit-order" hidden><kbd>E</kbd><span>Start garden loop</span></button>
     <button type="button" id="visit-lift" class="visit-order" hidden><kbd>E</kbd><span>Use the lift</span></button>
@@ -173,9 +176,77 @@ const bubbles = [...Array(4)].map(() => { const b = document.createElement('div'
 const headPoint = new THREE.Vector3(), speakerPoint = new THREE.Vector3();
 // Who can hear whom: both outdoors, or both inside the same business.
 const sameRoom = (x, z) => (businessAt(x, z)?.id ?? null) === (businessAt(player.x, player.z)?.id ?? null);
+// Talking to anyone on Junction Road: walk up, press T (or tap), pick replies with 1–4.
+const convoBox = document.querySelector('#visit-convo');
+const chatButton = document.querySelector('#visit-chat');
+let convo = null, talkTarget = null, convoTimer = 0;
+function nearestTalker() {
+  let best = null, reach = 2.4;
+  for (const t of world?.talkers?.people() ?? []) {
+    const d = Math.hypot(t.p.x - player.x, t.p.z - player.z);
+    if (d < (t.who === 'clerk' ? 2.4 : 1.9) && d < reach && sameRoom(t.p.x, t.p.z)) { reach = d; best = t; }
+  }
+  return best;
+}
+function startConvo(who = talkTarget) {
+  if (!who || convo || modalOpen()) return;
+  world.talkers.engage(who.id);
+  resetInputs();
+  convo = { who };
+  showNode(conversation({
+    who: who.who, id: who.id, name: who.name, shop: who.shop, at: { x: who.p.x, z: who.p.z }, hour: gameHour,
+    pick: world.speech.pick, lastBought: progress.lastBought,
+    point: (x, z) => world.talkers.point(who.id, x, z),
+    route: id => atlas?.routeTo(id),
+    browse: () => { if (!currentShop(player.x, player.z, player.y)) return false; endConvo(); browse(); return true; },
+  }));
+}
+function showNode(node) {
+  clearTimeout(convoTimer);
+  if (!node || !convo) return endConvo();
+  const { who } = convo;
+  convo.node = node;
+  world.speech.say(who.person, node.say, { voice: who.voice, cast: who.who === 'clerk' ? 'staff' : 'crowd1', rate: who.pitch ?? 1 });
+  convoBox.querySelector('strong').textContent = who.name;
+  convoBox.querySelector('p').textContent = node.say;
+  const replies = convoBox.querySelector('.convo-replies');
+  replies.replaceChildren(...node.replies.map((reply, i) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.innerHTML = `<kbd>${i + 1}</kbd><span></span>`;
+    button.lastElementChild.textContent = reply.text;
+    button.onclick = () => choose(i);
+    return button;
+  }));
+  convoBox.hidden = false;
+  if (node.end) convoTimer = setTimeout(endConvo, 2600);
+}
+function choose(i) {
+  const reply = convo?.node.replies[i];
+  if (reply) showNode(reply.next());
+}
+function endConvo() {
+  clearTimeout(convoTimer);
+  if (!convo) return;
+  world.talkers.release(convo.who.id);
+  convo = null;
+  convoBox.hidden = true;
+  canvas.focus({ preventScroll: true });
+}
+chatButton.addEventListener('click', () => startConvo());
+function updateTalkers() {
+  // Walking away ends the conversation.
+  if (convo && Math.hypot(convo.who.p.x - player.x, convo.who.p.z - player.z) > 3.4) endConvo();
+  talkTarget = convo || modalOpen() || liftControl?.busy() ? null : nearestTalker();
+  chatButton.hidden = !talkTarget;
+  if (talkTarget) {
+    const label = 'Talk to ' + talkTarget.name;
+    if (chatButton.lastElementChild.textContent !== label) chatButton.lastElementChild.textContent = label;
+  }
+}
 function drawBubbles(camera) {
   const lines = world.speech.active().filter(line => {
-    if (!line.person.group.visible) return false;
+    if (!line.person.group.visible || line.person === convo?.who.person) return false;
     const p = line.person.group.position;
     line.distance = Math.hypot(p.x - player.x, p.z - player.z);
     return line.distance < 13 && sameRoom(p.x, p.z);
@@ -416,6 +487,12 @@ window.addEventListener('keydown', event => {
     atlas?.manual();
     event.preventDefault();
     keys.add(key);
+  } else if (convo && /^[1-4]$/.test(key)) {
+    choose(+key - 1);
+  } else if (key === 'escape' && convo) {
+    endConvo();
+  } else if (key === 't' && !event.repeat && !convo) {
+    startConvo();
   } else if (key === 'e' && !event.repeat) {
     if (!liftButton.hidden) liftButton.click();
     else if (!shopButton.hidden) browse();
@@ -656,6 +733,7 @@ async function run() {
     updateCamera(dt);
     if(!modalOpen()){
       updateHint();
+      updateTalkers();
       minimap.update(timestamp);
     }
     world.trackLight(player.x,player.z,player.y);

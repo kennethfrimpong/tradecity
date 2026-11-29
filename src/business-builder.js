@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { businessAt, businesses, isOpenAt, opensAt } from './high-street.js';
 import { nextLines, thanksFor, welcomeFor } from './chatter.js';
+import { CLERKS } from './conversations.js';
 import { actor } from './visit-people.js';
 import { arm } from './character-poses.js';
 import { dressStreetPerson } from './street-wardrobe.js';
@@ -753,7 +754,7 @@ export async function highStreetPeople(scene, spots, highStreet, speech) {
     const voice = clerk.model === 'ama' || clerk.hair !== 'crop' ? 'f' : 'm';
     const say = text => highStreet.isOpen(shop.id) && speech.say(clerk.person, text, { voice, cast: 'staff', rate: [1, .96, 1.04][shop.id.length % 3] });
     speech.staff[shop.id] = {
-      person: clerk.person,
+      person: clerk.person, name: CLERKS[shop.id], shop, voice, say,
       next: () => say(speech.pick(nextLines())),
       thanks: () => say(speech.pick(thanksFor(EATERIES.has(shop.kind)))),
       welcome: () => say(speech.pick(welcomeFor(shop.kind, speech.hour))),

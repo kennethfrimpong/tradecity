@@ -117,6 +117,7 @@ export const progress = {
   get completed() { return state.done.length; },
   errand: () => { const e = current(); return { ...e, ticks: e.steps.map((_, i) => ticked(i)), now: nextStep(e), spent: state.spent }; },
   canAfford: total => total <= state.wallet,
+  lastBought: place => state.bought?.[place] ?? null,
   subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
 
   place(name, extra = {}) {
@@ -149,6 +150,8 @@ export const progress = {
   purchase(place, total, items = []) {
     if (!this.canAfford(total)) return false;
     state.wallet -= total;
+    // Shop staff remember what you had last time.
+    if (items[0]?.name) state.bought = { ...state.bought, [place]: items[0].name };
     const news = [{ kind: 'paid', amount: total }];
     const step = advance({ type: 'purchase', place, total, items });
     if (step) news.push(step);

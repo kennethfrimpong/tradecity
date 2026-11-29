@@ -891,7 +891,14 @@ export async function buildVisitWorld(scene, anisotropy) {
   const otherPedestrians=[...people.pedestrianPositions,...companions.positions,...shoppers.positions];
   const companionNeighbors=[...crowd.positions,...streetPositions,...shoppers.positions];
   const shopperNeighbors=[...companions.positions,...streetPositions];
-  return { ...collision, ...people, fan, findRoute, mallLift, setHour, speech, setQuality, trackLight, ambientCount:mallCast.ambientCount,
+  // People you can walk up to and talk to on Junction Road (src/conversations.js).
+  const talkers = {
+    people: () => [...shoppers.people().map(n => ({ ...n, who: 'shopper' })),
+      ...Object.values(speech.staff).filter(c => highStreet.isOpen(c.shop.id) && c.person.group.visible)
+        .map(c => ({ id: 'clerk-' + c.shop.id, name: c.name, voice: c.voice, person: c.person, p: c.person.group.position, who: 'clerk', shop: c.shop }))],
+    engage: id => shoppers.engage(id), release: id => shoppers.release(id), point: (id, x, z) => shoppers.point(id, x, z),
+  };
+  return { ...collision, ...people, fan, findRoute, mallLift, setHour, speech, talkers, setQuality, trackLight, ambientCount:mallCast.ambientCount,
     soundState:life.sound,
     streetState:()=>({...life.state(),crowd:crowd.state(),companions:companions.state(),shoppers:shoppers.state(),mall:mallCast.state()}),
     start(physics){people.start(physics);life.start(physics);crowd.start(physics,findRoute);companions.start(physics);mallCast.start(physics,findRoute);shoppers.start(physics,findRoute,highStreet.isOpen);highStreet.start(physics);},

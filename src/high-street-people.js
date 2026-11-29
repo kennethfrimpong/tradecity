@@ -4,6 +4,7 @@
 import { BoxGeometry, MathUtils, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import { arm } from './character-poses.js';
 import { BUMPS, CALLS, CHATS, HELLOS, PARTINGS, QUEUE, orderFor, timeOfDay } from './chatter.js';
+import { nameFor } from './conversations.js';
 import { turnToward, walkVelocity } from './pedestrian-motion.js';
 import { businesses } from './high-street.js';
 import { handGrip, shoppingBag } from './street-props.js';
@@ -68,9 +69,12 @@ export async function highStreetCrowd(scene, speech) {
       pitch: [1, .95, 1.05, .92, 1.08, .97, 1.03][i % 7],
       // On the phone the elbow drops down and forward, as it does holding a handset to the ear.
       ear: arm(person, 'Right', new Vector3(.5, -1, -.35)), head: person.body.getObjectByName('Head'),
-      chat: null, call: null, social: 8 + i * 3, nextCall: 5 + i * 4, barked: 0, grumbled: false, lift: 0 };
+      chat: null, call: null, engaged: false, pointing: 0, pointAt: [0, 0], social: 8 + i * 3, nextCall: 5 + i * 4, barked: 0, grumbled: false, lift: 0 };
   }));
   const positions = npcs.map(n => n.p);
+  // Names, so you can get to know people.
+  const count = { f: 0, m: 0 };
+  npcs.forEach((npc, i) => { npc.id = 'shopper-' + i; npc.name = nameFor(npc.voice, count[npc.voice]++); });
   let findRoute = null, isOpen = () => true;
 
   function route(npc, goal) {
@@ -143,7 +147,7 @@ export async function highStreetCrowd(scene, speech) {
   let player = null, playerSpeed = 0, lastPlayer = null, lastBark = 0, lastHello = 0, clock = 0;
   const near = (npc, reach) => player && Math.hypot(npc.p.x - player.x, npc.p.z - player.z) < reach;
   const say = (npc, text, cast = 'crowd1') => speech?.say(npc.person, text, { voice: npc.voice, cast, rate: npc.pitch });
-  const strolling = npc => !npc.counter && !npc.chat && !npc.call && npc.goal?.kind === 'stroll';
+  const strolling = npc => !npc.counter && !npc.chat && !npc.call && !npc.engaged && npc.goal?.kind === 'stroll';
 
   // Two strollers on the same pavement who pass close stop for a few words.
   function startChats() {
@@ -190,12 +194,20 @@ export async function highStreetCrowd(scene, speech) {
     if (call.step >= call.lines.length) { npc.call = null; npc.nextCall = clock + 40 + speech.random() * 40; return; }
     call.timer = (say(npc, call.lines[call.step++]) ?? 2.5) + 1.4 + speech.random() * 2.2;
   }
-  const ear = new Vector3(), gesture = new Vector3();
+  const ear = new Vector3(), gesture = new Vector3(), aim = new Vector3();
   function hands(npc, dt) {
     // Ease the phone up to the ear, and back down after the call.
     npc.lift = damp(npc.lift, npc.call ? 1 : 0, 5, dt);
     npc.phone.visible = npc.lift > .2;
-    if (npc.lift > .01) {
+    if (npc.pointing > 0) {
+      // Arm out toward the place they're describing.
+      npc.pointing -= dt;
+      const [x, z] = npc.pointAt;
+      npc.head.getWorldPosition(aim);
+      const dx = x - aim.x, dz = z - aim.z, d = Math.hypot(dx, dz) || 1;
+      aim.set(aim.x + dx / d * .62, aim.y - .12, aim.z + dz / d * .62);
+      npc.hand(aim, smoothstep(npc.pointing, 0, .4) * (1 - smoothstep(npc.pointing, 2.6, 3)));
+    } else if (npc.lift > .01) {
       const y = npc.person.group.rotation.y, fx = -Math.sin(y), fz = -Math.cos(y);
       npc.head.getWorldPosition(ear);
       // The wrist sits under the ear with the phone running up the cheek.
@@ -246,8 +258,13 @@ export async function highStreetCrowd(scene, speech) {
       for (const npc of npcs) {
         let speed = 0;
         npc.social -= dt;
-        if (speech) react(npc);
-        if (npc.chat) {
+        if (speech && !npc.engaged) react(npc);
+        if (npc.engaged) {
+          // Talking to you: stand still and face you, or turn to where they're pointing.
+          speed = stand(npc, dt);
+          const [x, z] = npc.pointing > .8 ? npc.pointAt : [visitor.x, visitor.z];
+          turnToward(npc.person, x - npc.p.x, z - npc.p.z, dt, 4);
+        } else if (npc.chat) {
           speed = stand(npc, dt);
           chatting(npc, dt);
         } else {
@@ -313,7 +330,23 @@ export async function highStreetCrowd(scene, speech) {
         }
       }
     },
+    // Who you could talk to right now (not in a queue, a chat or on the phone).
+    people: () => npcs.filter(n => n.person.group.visible && !n.counter && !n.chat && !n.call)
+      .map(n => ({ id: n.id, name: n.name, voice: n.voice, person: n.person, p: n.p, pitch: n.pitch })),
+    engage(id) {
+      const npc = npcs.find(n => n.id === id);
+      if (npc) { npc.engaged = true; npc.call = null; }
+    },
+    release(id) {
+      const npc = npcs.find(n => n.id === id);
+      if (!npc?.engaged) return;
+      npc.engaged = false; npc.pointing = 0; npc.goal = null; npc.wait = .6; npc.social = 25;
+    },
+    point(id, x, z) {
+      const npc = npcs.find(n => n.id === id);
+      if (npc) { npc.pointAt = [x, z]; npc.pointing = 3; }
+    },
     state: () => npcs.map(n => ({ at: [+n.p.x.toFixed(1), +n.p.z.toFixed(1)], goal: n.counter ? n.counter.shop.id + '#' + n.place : n.goal?.id ?? null,
-      waiting: n.wait > 0, visits: n.visits, carry: n.carry, chat: Boolean(n.chat), call: Boolean(n.call) })),
+      waiting: n.wait > 0, visits: n.visits, carry: n.carry, chat: Boolean(n.chat), call: Boolean(n.call), engaged: n.engaged, pointing: +n.pointing.toFixed(1) })),
   };
 }
