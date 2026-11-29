@@ -920,6 +920,8 @@ li.is-now .errand-check { background: var(--tc-sun); }
 .minimap-caption { display: none; }
 .hud-more { display: none; }
 .hud-menu { display: contents; }
+.quality-key { opacity: .62; }
+#visit-quality b { font-weight: 900; }
 .visit-desktop-input, .visit-touch-look { transition: opacity .8s ease; }
 .visit-controls.hints-faded .visit-desktop-input,
 .visit-controls.hints-faded .visit-touch-look { opacity: 0; visibility: hidden; transition: opacity .8s ease, visibility 0s .8s; }
@@ -951,7 +953,7 @@ li.is-now .errand-check { background: var(--tc-sun); }
     position: absolute;
     top: calc(100% + 10px);
     right: 0;
-    min-width: 150px;
+    min-width: 190px;
     flex-direction: column;
     gap: 8px;
   }

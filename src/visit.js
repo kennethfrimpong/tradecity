@@ -6,6 +6,7 @@ import './district.css';
 import { courtyardName, currentShop, districtRoad, inCourtyard, insideMall } from './district.js';
 import { createAtlas } from './atlas.js';
 import { createMinimap } from './minimap.js';
+import { createQuality, qualityModes } from './quality.js';
 import { exchange, garden, inExchange, inGarden, inGardenDistrict } from './garden-layout.js';
 import { createGardenWalk } from './garden-walk.js';
 import { createShopCounter } from './shop-counter.js';
@@ -41,7 +42,7 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
     <div class="hud-actions"><button type="button" class="visit-sound hud-more" aria-expanded="false" aria-controls="hud-menu" aria-label="Menu"><i aria-hidden="true"></i></button><div class="hud-menu" id="hud-menu"><button class="visit-sound" id="people-button" type="button" disabled>People</button><button class="visit-sound" id="atlas-button" type="button" disabled><i class="street-map-icon" aria-hidden="true"></i>Map <kbd>M</kbd></button>
     <button type="button" id="visit-sound" class="visit-sound" aria-label="Sound" aria-pressed="false">
       <span class="sound-symbol" aria-hidden="true"></span><span id="visit-sound-status">Sound off</span>
-    </button></div></div>
+    </button><button type="button" id="visit-quality" class="visit-sound" aria-label="Graphics quality"><span class="quality-key">Quality</span> <b></b></button></div></div>
   </header>
   <button type="button" class="minimap" aria-label="Open neighborhood map" title="Open neighborhood map" hidden><canvas aria-hidden="true"></canvas><span class="minimap-caption"></span><kbd aria-hidden="true">M</kbd></button>
   <aside id="nav-guide" hidden><b class="nav-arrow">↑</b><div><strong></strong><small></small></div><button data-cancel aria-label="Cancel route">×</button><button data-follow>Follow route</button></aside>
@@ -480,12 +481,25 @@ async function run() {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
 
+  // Graphics quality (Auto / High / Battery saver); see quality.js.
+  const qualityButton=document.querySelector('#visit-quality');
+  const quality=createQuality({phone:mobile,apply:()=>{fit();world?.setQuality(quality.settings);showQuality();}});
+  function showQuality(){
+    const name=qualityModes.find(([id])=>id===quality.mode)[1];
+    qualityButton.querySelector('b').textContent=quality.mode==='auto'&&quality.level==='saver'?'Auto · saver':name;
+  }
+  qualityButton.addEventListener('click',()=>{
+    const ids=qualityModes.map(([id])=>id);
+    quality.set(ids[(ids.indexOf(quality.mode)+1)%ids.length]);
+  });
+  showQuality();
+
   const scene = new THREE.Scene();
   function fit() {
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
     if (!width || !height) return;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile() ? 1.25 : 1.6));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality.settings.ratio));
     renderer.setSize(width, height, false);
     camera.fov = width / height < .85 ? 72 : 58;
     camera.aspect = width / height;
@@ -496,6 +510,7 @@ async function run() {
   fit();
 
   world = await buildVisitWorld(scene, Math.min(renderer.capabilities.getMaxAnisotropy(), 6));
+  world.setQuality(quality.settings);
   loader.step('Opening the shops…', .96);
   physics = await createVisitPhysics(world.obstacles,world.slabs,world.slopes);
   capsule = physics.character(player.x,player.z);
@@ -550,9 +565,13 @@ async function run() {
   let stepDistance = 0;
   let gaitSpeed = 0;
   renderer.setAnimationLoop(timestamp => {
+    // Battery saver draws at most 30 frames a second.
+    const cap=quality.settings.fps;
+    if(cap&&previous&&timestamp-previous<1000/cap-3)return;
     const dt = previous ? Math.min(.12, (timestamp - previous) / 1000) : fixedStep;
     previous = timestamp;
     if (document.hidden) return;
+    quality.sample(timestamp,dt);
     const minute=Math.floor(Date.now()/60000);
     if(minute!==lastMinute){
       // ?hour=7.5 pins the in-game clock, handy for checking light at any time of day.

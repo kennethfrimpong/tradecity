@@ -765,14 +765,26 @@ export async function buildVisitWorld(scene, anisotropy) {
   for(const anchor of anchors)anchor.source.removeFromParent();
   const pool=Array.from({length:4},()=>{const light=new THREE.PointLight(0xffffff,0,10,2);scene.add(light);return {light,anchor:null};});
   const visitor=new THREE.Vector3();
+  // Quality: fewer lit lamps and no sun shadows on Battery saver. Hiding a pooled light
+  // changes the light count, so three.js rebuilds shaders once, then carries on.
+  let activeLights=pool.length;
+  function setQuality({shadows,shadowSize,lights}){
+    activeLights=Math.min(lights,pool.length);
+    pool.forEach((slot,i)=>{slot.light.visible=i<activeLights;if(i>=activeLights){slot.anchor=null;slot.light.intensity=0;}});
+    sun.castShadow=shadows;
+    if(sun.shadow.mapSize.x!==shadowSize){
+      sun.shadow.mapSize.set(shadowSize,shadowSize);
+      sun.shadow.map?.dispose();sun.shadow.map=null;
+    }
+  }
   function poolLights(x,y,z){
     visitor.set(x,y+1.4,z);
     const wanted=anchors.filter(a=>a.source.intensity>0&&a.point.distanceTo(visitor)<a.source.distance+14)
-      .sort((a,b)=>a.point.distanceToSquared(visitor)-b.point.distanceToSquared(visitor)).slice(0,pool.length);
+      .sort((a,b)=>a.point.distanceToSquared(visitor)-b.point.distanceToSquared(visitor)).slice(0,activeLights);
     for(const slot of pool)if(slot.anchor&&!wanted.includes(slot.anchor))slot.anchor=null;
     for(const anchor of wanted){
       if(pool.some(slot=>slot.anchor===anchor))continue;
-      const slot=pool.find(s=>!s.anchor);
+      const slot=pool.find((s,i)=>i<activeLights&&!s.anchor);
       const {light}=slot;slot.anchor=anchor;
       light.position.copy(anchor.point);light.color.copy(anchor.source.color);
       light.distance=anchor.source.distance;light.decay=anchor.source.decay;light.intensity=0;
@@ -835,7 +847,7 @@ export async function buildVisitWorld(scene, anisotropy) {
   const crossingNeighbors=[...crowd.positions,...companions.positions,...life.crossing.positions];
   const otherPedestrians=[...people.pedestrianPositions,...companions.positions];
   const companionNeighbors=[...crowd.positions,...streetPositions];
-  return { ...collision, ...people, fan, findRoute, mallLift, setHour, trackLight, ambientCount:mallCast.ambientCount,
+  return { ...collision, ...people, fan, findRoute, mallLift, setHour, setQuality, trackLight, ambientCount:mallCast.ambientCount,
     soundState:life.sound,
     streetState:()=>({...life.state(),crowd:crowd.state(),companions:companions.state(),mall:mallCast.state()}),
     start(physics){people.start(physics);life.start(physics);crowd.start(physics,findRoute);companions.start(physics);mallCast.start(physics,findRoute);},
