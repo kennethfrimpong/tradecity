@@ -59,6 +59,12 @@ node tools/make-sounds.mjs --only=talk-crowdF1*,talk-crowdM1*
 node tools/make-sounds.mjs --only=talk-crowdF2*,talk-crowdM2*
 ```
 
+## 3b. Before recording: add the conversation lines
+
+The conversations from Phase 3 (`src/conversations.js`) are not on the recording list yet. Ask
+Claude to add their fixed lines first: greetings, moods, recommendations, goodbyes and the clerks'
+small talk. Directions are put together on the fly (which shop, how far) and keep the murmur.
+
 ## 4. Listen and fix
 
 - Open `tools/out/sound-review.html` and play through the new clips.
