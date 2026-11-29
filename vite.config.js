@@ -25,5 +25,8 @@ export default defineConfig({
   server: {
     host: process.env.HOST || '127.0.0.1',
     port: Number(process.env.PORT) || 5173,
+    // The room server for `?online` (server/rooms.mjs). On this Mac it is reached through an SSH
+    // tunnel to onerun: ssh -N -L 2567:127.0.0.1:2567 onerun
+    proxy: { '/rooms': { target: 'ws://127.0.0.1:2567', ws: true } },
   },
 });

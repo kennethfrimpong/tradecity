@@ -364,6 +364,8 @@ function orderHere() {
   ticket.open();
 }
 
+// The shared street (OhMyGame or our own room server); replaced once it loads.
+let social={tick(){},info(){return null;}};
 function updateHint() {
   const inside = inRoom();
   const atCounter = counterRange();
@@ -402,7 +404,7 @@ function updateHint() {
     locationLabel.textContent = location;
     if (playing) progress.place(location, { mall: inArcade });
   }
-  const caption=(floor?`${mallName} · ${floor.mark}`:`${selectedCity.district} · ${selectedCity.name}`)+(clockText?' · '+clockText:'');
+  const caption=(floor?`${mallName} · ${floor.mark}`:`${selectedCity.district} · ${selectedCity.name}`)+(clockText?' · '+clockText:'')+(social.caption?.()?' · '+social.caption():'');
   if(districtLabel.textContent!==caption)districtLabel.textContent=caption;
   const covered = inArcade || Boolean(business) || inExchange(player.x,player.z);
   audio.setRoom(inside || covered);
@@ -693,8 +695,11 @@ async function run() {
   atlas=createAtlas({dialog:mapDialog,player,findRoute:world.findRoute,resetInputs,onClose:resumeWalk,liftControl});
   const minimap=createMinimap({button:document.querySelector('.minimap'),player,atlas,liftControl,walkObjective:gardenWalk.objective});
   // The shared-street client is large and not needed to walk, so it loads after the street is up.
-  let social={tick(){},info(){return null;}};
-  import('./street-room.js').then(({setupStreetRoom})=>{
+  // `?online` uses TradeCity's own room server (server/rooms.mjs) instead of the OhMyGame one.
+  if(new URLSearchParams(location.search).has('online')){
+    peopleButton.hidden=true;
+    import('./online-street.js').then(({setupOnlineStreet})=>{social=setupOnlineStreet({scene,world,player});});
+  }else import('./street-room.js').then(({setupStreetRoom})=>{
     social=setupStreetRoom({scene,world,dialog:peopleDialog,button:peopleButton,player});
     peopleButton.disabled=false;
   });
@@ -789,7 +794,7 @@ async function run() {
     renderer.render(scene, camera);
   });
 
-  if (import.meta.env.DEV) globalThis.__TC_DEBUG__ = { renderer, scene, camera, player, audio, physics, world,
+  if (import.meta.env.DEV) globalThis.__TC_DEBUG__ = { renderer, scene, camera, player, audio, physics, world, get social() { return social.info(); },
     teleport(x, z, y = 0) { player.x = x; player.y = y; player.z = z; capsule.place(x, y, z); },
     // Walks with a held key for `seconds` of game time, independent of the frame rate; returns the path.
     walk(seconds, key = 'w') {
