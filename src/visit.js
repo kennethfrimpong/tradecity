@@ -21,6 +21,16 @@ import { createMallLift } from './mall-lift.js';
 import { floorNumber, mallLevels, mallName } from './mall-layout.js';
 import './theme.css';
 
+// Line icons for the action buttons: on phones they stand in for the keyboard letters.
+const ICONS = {
+  talk: '<path d="M4 5h16v11H11l-5 4v-4H4z"/><path d="M8 10h.01M12 10h.01M16 10h.01"/>',
+  deal: '<path d="M3 12l5-5 4 3 4-3 5 5-6 6-3-2-3 2z"/><path d="M12 10l-3 3"/>',
+  bag: '<path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
+  leaf: '<path d="M5 19c0-8 5-14 15-14 0 10-6 15-14 15"/><path d="M5 19l8-8"/>',
+  lift: '<path d="M8 10l4-4 4 4M8 14l4 4 4-4"/>',
+  bowl: '<path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M8 7c0-2 2-2 2-4M13 7c0-2 2-2 2-4"/>',
+};
+const icon = name => `<svg class="act-icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
 const app = document.querySelector('#app');
 document.title = `${selectedCity.district} · TradeCity`;
 app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} business district">
@@ -52,12 +62,14 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
     <div id="visit-convo" class="visit-convo" hidden aria-live="polite"><strong></strong><p></p><div class="convo-replies"></div></div>
     <div id="visit-hint" class="visit-hint">Loading the street…</div>
     <div id="visit-speech" class="visit-speech" hidden></div>
-    <button type="button" id="visit-talk" class="visit-order" hidden><kbd>E</kbd><span></span></button>
-    <button type="button" id="visit-chat" class="visit-order" hidden><kbd>T</kbd><span></span></button>
-    <button type="button" id="visit-shop" class="visit-order" hidden><kbd>E</kbd><span>Browse shop</span></button>
-    <button type="button" id="visit-garden" class="visit-order" hidden><kbd>E</kbd><span>Start garden loop</span></button>
-    <button type="button" id="visit-lift" class="visit-order" hidden><kbd>E</kbd><span>Use the lift</span></button>
-    <button type="button" id="visit-order" class="visit-order" hidden><kbd>E</kbd><span>Order at the counter</span></button>
+    <div class="visit-actions">
+      <button type="button" id="visit-chat" class="visit-order" hidden><kbd>T</kbd>${icon('talk')}<span></span></button>
+      <button type="button" id="visit-talk" class="visit-order" hidden><kbd>E</kbd>${icon('deal')}<span></span></button>
+      <button type="button" id="visit-shop" class="visit-order" hidden><kbd>E</kbd>${icon('bag')}<span>Browse shop</span></button>
+      <button type="button" id="visit-garden" class="visit-order" hidden><kbd>E</kbd>${icon('leaf')}<span>Start garden loop</span></button>
+      <button type="button" id="visit-lift" class="visit-order" hidden><kbd>E</kbd>${icon('lift')}<span>Use the lift</span></button>
+      <button type="button" id="visit-order" class="visit-order" hidden><kbd>E</kbd>${icon('bowl')}<span>Order at the counter</span></button>
+    </div>
   </div>
   <footer id="visit-controls" class="visit-controls" hidden>
     <div class="visit-desktop-input"><kbd>WASD</kbd> Move <span></span> <kbd>Shift</kbd> Jog <span></span> <kbd>Drag</kbd> Look</div>
@@ -182,6 +194,15 @@ const sameRoom = (x, z, y = player.y) => Math.abs(y - player.y) < 2.5 &&
 // Talking to anyone on Junction Road: walk up, press T (or tap), pick replies with 1–4.
 const convoBox = document.querySelector('#visit-convo');
 const chatButton = document.querySelector('#visit-chat');
+// "Browse" + "Efe’s cotton prints": one line on a computer; on a phone the name drops to its
+// own smaller line so two actions fit side by side.
+function actionLabel(button, verb, name) {
+  const span = button.lastElementChild;
+  if (span.textContent === verb + ' ' + name) return;
+  const b = document.createElement('b'), small = document.createElement('small');
+  b.textContent = verb; small.textContent = name;
+  span.replaceChildren(b, ' ', small);
+}
 let convo = null, talkTarget = null, convoTimer = 0;
 function nearestTalker() {
   let best = null, reach = 3.3;
@@ -246,8 +267,7 @@ function updateTalkers() {
   talkTarget = convo || modalOpen() || liftControl?.busy() ? null : nearestTalker();
   chatButton.hidden = !talkTarget;
   if (talkTarget) {
-    const label = 'Talk to ' + talkTarget.name;
-    if (chatButton.lastElementChild.textContent !== label) chatButton.lastElementChild.textContent = label;
+    actionLabel(chatButton, 'Talk to', talkTarget.name);
   }
 }
 function drawBubbles(camera) {
@@ -359,8 +379,9 @@ function updateHint() {
   const nearLift=!inLift&&inArcade&&liftControl?.near();
   shopButton.hidden=!shop||inLift;
   liftButton.hidden=!nearLift;
-  const shopLabel=shop?.food?'Order at '+shop.name:shop?'Browse '+shop.name:'';
-  if (shop && shopButton.lastElementChild.textContent!==shopLabel) shopButton.lastElementChild.textContent=shopLabel;
+  // Verb and shop name are set apart so a phone can put the name on its own smaller line.
+  const shopLabel=shop?.food?['Order at',shop.name]:['Browse',shop?.name];
+  if (shop) actionLabel(shopButton,...shopLabel);
   const activity=gardenWalk.update(performance.now());
   const next = inLift ? liftControl.status() : activity ? activity : (inside || businessAt(player.x,player.z)) && !(shop || atCounter || talk || chatting || !document.querySelector('#nav-guide').hidden) ? (businessAt(player.x,player.z)?.food || inside ? 'Walk up to the counter to order' : 'Walk up to the counter') : '';
   if (lastHint !== next) {
