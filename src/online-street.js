@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { actor, playerAvatar } from './visit-people.js';
 import { dressStreetPerson } from './street-wardrobe.js';
+import { decodeSnapshot, encodePosition } from '../server/protocol.mjs';
 
 // Twelve outfits; the server only relays the number.
 const LOOKS = [
@@ -108,12 +109,13 @@ export function setupOnlineStreet({ scene, world, player }) {
   function connect() {
     status = 'connecting';
     socket = new WebSocket(roomsUrl());
+    socket.binaryType = 'arraybuffer';
     socket.onopen = () => { retry = 1000; socket.send(JSON.stringify({ t: 'hi', name, look })); lastSent = ''; };
     socket.onmessage = ({ data }) => {
+      if (data instanceof ArrayBuffer) { const list = decodeSnapshot(data); if (list) snapshot(list); return; }
       let message; try { message = JSON.parse(data); } catch { return; }
       if (message.t === 'welcome') { me = message.id; room = message.room; status = 'connected'; }
       else if (message.t === 'roster') roster(message.players);
-      else if (message.t === 's') snapshot(message.p);
     };
     socket.onclose = () => {
       status = 'offline'; me = null;
@@ -129,9 +131,9 @@ export function setupOnlineStreet({ scene, world, player }) {
     tick(dt, speed) {
       if (status === 'connected' && (sendIn -= dt) <= 0) {
         sendIn = SEND_EVERY;
-        const update = JSON.stringify({ t: 'at', p: [round(player.x), round(player.y ?? 0), round(player.z), round(-player.facing), round(speed)] });
+        const at = [round(player.x), round(player.y ?? 0), round(player.z), round(-player.facing), round(speed)], key = at.join();
         // Standing still sends nothing new, except a reminder every so often.
-        if (update !== lastSent || Math.random() < .05) { socket.send(update); lastSent = update; }
+        if (key !== lastSent || Math.random() < .05) { socket.send(encodePosition(...at)); lastSent = key; }
       }
       const at = performance.now() - DELAY;
       for (const other of others.values()) {

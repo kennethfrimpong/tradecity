@@ -2,6 +2,7 @@
 // the server held up. Usage: node loadtest.mjs <ws url> <players> <seconds>
 //   node loadtest.mjs ws://127.0.0.1:2567/rooms 500 60
 import WebSocket from 'ws';
+import { encodePosition, SNAPSHOT } from './protocol.mjs';
 
 const [url = 'ws://127.0.0.1:2567/rooms', count = '100', seconds = '30'] = process.argv.slice(2);
 const total = Number(count), duration = Number(seconds) * 1000;
@@ -19,12 +20,12 @@ function bot(i) {
       heading += (Math.random() - .5) * .4;
       x = Math.min(14, Math.max(-62, x + Math.sin(heading) * .16));
       z = Math.min(21, Math.max(3, z + Math.cos(heading) * .16));
-      socket.send(JSON.stringify({ t: 'at', p: [x, 0, z, heading, 1.58] }));
+      socket.send(encodePosition(x, 0, z, heading, 1.58));
     }, 100);
   });
-  socket.on('message', data => {
+  socket.on('message', (data, binary) => {
     bytes += data.length;
-    if (data[2] !== 116 || data[6] !== 115) return;   // only count {"t":"s"...}
+    if (!binary || data[0] !== SNAPSHOT) return;
     snapshots++;
     const now = performance.now();
     if (last) gaps.push(now - last);
