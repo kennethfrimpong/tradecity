@@ -751,7 +751,7 @@ export async function highStreetPeople(scene, spots, highStreet, speech) {
       .sort((a, b) => Math.hypot(a.spot.at[0] - cx, a.spot.at[1] - cz) - Math.hypot(b.spot.at[0] - cx, b.spot.at[1] - cz))[0];
     if (!clerk) continue;
     const voice = clerk.model === 'ama' || clerk.hair !== 'crop' ? 'f' : 'm';
-    const say = text => highStreet.isOpen(shop.id) && speech.say(clerk.person, text, { voice });
+    const say = text => highStreet.isOpen(shop.id) && speech.say(clerk.person, text, { voice, cast: 'staff', rate: [1, .96, 1.04][shop.id.length % 3] });
     speech.staff[shop.id] = {
       person: clerk.person,
       next: () => say(speech.pick(nextLines())),

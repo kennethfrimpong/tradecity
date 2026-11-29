@@ -64,6 +64,8 @@ export async function highStreetCrowd(scene, speech) {
     return { look, person, p: person.group.position, vx: 0, vz: 0, grip: handGrip(person), bags: {}, carry: null, carryLeft: 0,
       path: [], index: 0, wait: 1 + i * .5, goal: null, counter: null, place: -1, patience: 0, stuck: 0, visits: 0,
       pace: .92 + (i % 4) * .08, voice: voiceOf(look), phone, hand: arm(person, 'Right'),
+      // Everyone speaks a little higher or lower, so two people on one recorded voice still differ.
+      pitch: [1, .95, 1.05, .92, 1.08, .97, 1.03][i % 7],
       // On the phone the elbow drops down and forward, as it does holding a handset to the ear.
       ear: arm(person, 'Right', new Vector3(.5, -1, -.35)), head: person.body.getObjectByName('Head'),
       chat: null, call: null, social: 8 + i * 3, nextCall: 5 + i * 4, barked: 0, grumbled: false, lift: 0 };
@@ -140,7 +142,7 @@ export async function highStreetCrowd(scene, speech) {
   // Only what the player could overhear is worth running.
   let player = null, playerSpeed = 0, lastPlayer = null, lastBark = 0, lastHello = 0, clock = 0;
   const near = (npc, reach) => player && Math.hypot(npc.p.x - player.x, npc.p.z - player.z) < reach;
-  const say = (npc, text) => speech?.say(npc.person, text, { voice: npc.voice });
+  const say = (npc, text, cast = 'crowd1') => speech?.say(npc.person, text, { voice: npc.voice, cast, rate: npc.pitch });
   const strolling = npc => !npc.counter && !npc.chat && !npc.call && npc.goal?.kind === 'stroll';
 
   // Two strollers on the same pavement who pass close stop for a few words.
@@ -171,8 +173,8 @@ export async function highStreetCrowd(scene, speech) {
     chat.timer -= dt;
     if (chat.timer > 0) return;
     if (chat.step >= chat.lines.length) return endChat(npc);
-    const speaker = chat.step % 2 ? chat.partner : npc;
-    chat.timer = (say(speaker, chat.lines[chat.step]) ?? 2.5) + .3;
+    const reply = chat.step % 2;
+    chat.timer = (say(reply ? chat.partner : npc, chat.lines[chat.step], reply ? 'crowd2' : 'crowd1') ?? 2.5) + .3;
     chat.step++;
   }
 

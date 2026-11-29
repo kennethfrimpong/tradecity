@@ -1,7 +1,8 @@
 // TradeCity's sounds, made once with ElevenLabs sound effects (model SFX v3) and kept in the repo.
 //   node tools/make-sounds.mjs --dry     what would be made and roughly what it costs
 //   node tools/make-sounds.mjs           make missing clips, write src/sound-manifest.json and tools/out/sound-review.html
-//   --only=abena-hello,pay               make only these (others stay missing until a later run)
+//   --only=abena-hello,pay               make only these (others stay missing until a later run);
+//                                        a trailing * matches a prefix: --only=talk-*  or  --only=talk-staff*
 //   --no-voices                          skip the spoken lines (src/voice-lines.js, spoken with Eleven v4)
 // Needs ELEVENLABS_API_KEY in the environment or in .env.local (git-ignored).
 // Each clip is named by a hash of its prompt and settings, so editing a prompt makes a new clip
@@ -86,11 +87,18 @@ const plan = Object.entries(SOUNDS).flatMap(([name, [prompt, seconds, opts = {}]
 for (const [name, l] of Object.entries(LINES))
   plan.push({ name, take: 0, voice: l.voice, say: l.say, id: hash('tradecity', VOICE_MODEL, l.voice, l.say) });
 const file = x => new URL(`${x.id}.mp3`, audioDir);
-const todo = plan.filter(x => !existsSync(file(x)) && (x.voice ? withVoices : true) && (!only.length || only.includes(x.name)));
+const picked = name => only.some(o => o.endsWith('*') ? name.startsWith(o.slice(0, -1)) : o === name);
+const todo = plan.filter(x => !existsSync(file(x)) && (x.voice ? withVoices : true) && (!only.length || picked(x.name)));
 const cost = x => x.voice ? x.say.length : x.seconds * 40;
 const credits = todo.reduce((n, x) => n + cost(x), 0);
 console.log(`${plan.length} clips, ${todo.length} to make (roughly ${Math.round(credits)} credits at most)`);
-if (dry) { for (const x of todo) console.log(`  ${x.name}${x.take ? ' #' + (x.take + 1) : ''}  ${x.voice ? x.say.length + ' chars, voice' : x.seconds + 's' + (x.loop ? ' loop' : '')}  ~${Math.round(cost(x))}`); process.exit(0); }
+if (dry) {
+  // Street talk is hundreds of short clips: summarise it by voice rather than listing each one.
+  const groups = {};
+  for (const x of todo.filter(x => x.name.startsWith('talk-'))) { const g = x.name.split('-').slice(0, 2).join('-'); groups[g] ??= [0, 0]; groups[g][0]++; groups[g][1] += cost(x); }
+  for (const [g, [n, c]] of Object.entries(groups)) console.log(`  ${g}*  ${n} lines  ~${c}`);
+}
+if (dry) { for (const x of todo.filter(x => !x.name.startsWith('talk-'))) console.log(`  ${x.name}${x.take ? ' #' + (x.take + 1) : ''}  ${x.voice ? x.say.length + ' chars, voice' : x.seconds + 's' + (x.loop ? ' loop' : '')}  ~${Math.round(cost(x))}`); process.exit(0); }
 if (todo.length && !KEY) { console.error('Needs ELEVENLABS_API_KEY (environment or .env.local).'); process.exit(1); }
 mkdirSync(audioDir, { recursive: true });
 
@@ -126,7 +134,9 @@ for (const x of plan.filter(x => normalizeAll || todo.includes(x) && existsSync(
   if (!existsSync(path)) continue;
   // Speech to a common loudness, ambience loops quieter, one-shots to a common peak.
   const filter = x.voice ? 'loudnorm=I=-18:TP=-2:LRA=7' : x.loop ? 'loudnorm=I=-28:TP=-3:LRA=11' : `volume=${(-3 - maxDb(path)).toFixed(2)}dB`;
-  const r = ff(['-i', path, '-af', filter, '-ar', '44100', '-c:a', 'libmp3lame', '-b:a', '128k', tmp]);
+  // Street talk is many small clips heard from a few metres away: mono at 40 kbps is plenty.
+  const quality = x.name.startsWith('talk-') ? ['-ac', '1', '-b:a', '40k'] : ['-b:a', '128k'];
+  const r = ff(['-i', path, '-af', filter, '-ar', '44100', '-c:a', 'libmp3lame', ...quality, tmp]);
   if (r.status !== 0) { console.error('normalise failed', x.name, (r.stderr || '').slice(-300)); process.exit(1); }
   renameSync(tmp, path);
 }

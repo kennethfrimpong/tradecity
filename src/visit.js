@@ -15,7 +15,7 @@ import { buildVisitWorld, counter, doorway } from './visit-world.js';
 import { createVisitOrder } from './visit-order.js';
 import { createVisitPhysics, fixedStep } from './visit-physics.js';
 import { createVisitSound } from './visit-sound.js';
-import { line } from './voice-lines.js';
+import { line, talkId } from './voice-lines.js';
 import { createMallLift } from './mall-lift.js';
 import { floorNumber, mallLevels, mallName } from './mall-layout.js';
 import './theme.css';
@@ -218,6 +218,7 @@ let playing = false;
 let nightAmount = 0;
 let lastLiftPhase = 'idle';
 let gameHour = 12;
+let talkLoaded = false;
 const listenDirection = new THREE.Vector3();
 let drag;
 let lastHint = null;
@@ -552,9 +553,14 @@ async function run() {
   capsule = physics.character(player.x,player.z);
   world.start(physics);
   physics.step();
+  // Recorded street talk where there is a take of the line, a murmur where there isn't yet.
+  // The bubble stays up as long as the recording runs.
   world.speech.onSay(line => {
     const p = line.person.group.position;
-    if (sameRoom(p.x, p.z)) audio.murmur(p.x, p.z, line.voice, line.seconds * .85);
+    if (!sameRoom(p.x, p.z)) return;
+    const length = audio.talk(talkId(line.text, line.voice, line.cast), p.x, p.z, line.rate);
+    if (length) line.seconds = Math.max(line.seconds, length + .5);
+    else audio.murmur(p.x, p.z, line.voice, line.seconds * .85);
   });
   world.player.group.position.set(player.x, player.y, player.z);
   world.player.group.rotation.y = -player.facing;
@@ -658,6 +664,8 @@ async function run() {
     if(liftPhase!==lastLiftPhase){if(liftPhase==='open'||liftPhase==='arrive'){audio.cue('lift-ding');audio.cue('lift-doors');}lastLiftPhase=liftPhase;}
     // Traffic, animals and the town around you, heard from where the player stands and facing the camera's way.
     camera.getWorldDirection(listenDirection);
+    // Junction Road's recorded street talk loads once you're on or near it.
+    if(!talkLoaded&&player.x<18&&player.z>-10&&player.z<34){talkLoaded=true;audio.preload('talk-');}
     audio.update(dt,{x:player.x,z:player.z,fx:listenDirection.x,fz:listenDirection.z,hour:gameHour,lift:liftPhase==='ride'||liftPhase==='call',...world.soundState()});
     drawBubbles(camera);
     renderer.render(scene, camera);

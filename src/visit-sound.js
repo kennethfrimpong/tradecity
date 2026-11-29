@@ -93,8 +93,9 @@ export function createVisitSound() {
       source.start(0, Math.random() * buffer.duration);
       bedGains.set(name, gain);
     }));
-    // One-shots load in the background.
-    for (const name of Object.keys(manifest.clips)) if (!name.startsWith('amb-')) load(name);
+    // One-shots load in the background; street talk waits until you're where it's spoken.
+    for (const name of Object.keys(manifest.clips)) if (!name.startsWith('amb-') && !name.startsWith('talk-')) load(name);
+    if (wanted) preload(wanted);
     mix();
   }
 
@@ -183,6 +184,28 @@ export function createVisitSound() {
     f: ['abena-hello', 'abena-advance', 'abena-lunch', 'akosua-hello', 'ama-hello', 'adwoa-order', 'esi-order', 'naa-thanks', 'maame-thanks', 'shopF-1', 'shopF-2', 'shopF-food'],
     m: ['yaw-hello', 'yaw-call', 'kwame-order', 'kofi-thanks', 'shopM-1', 'shopM-2', 'shopM-food'],
   };
+  // Recorded street talk (talk-* clips) loads by area, a few at a time so it never competes
+  // with the game for the connection.
+  let wanted = null, preloading = false;
+  async function preload(prefix) {
+    wanted = prefix;
+    if (!context || preloading) return;
+    preloading = true;
+    const names = Object.keys(manifest.clips).filter(n => n.startsWith(prefix) && clip(n) && !buffers.has(n));
+    for (let i = 0; i < names.length; i += 4) await Promise.all(names.slice(i, i + 4).map(load));
+    preloading = false;
+  }
+  // A recorded line spoken by someone at (x, z): returns its length in seconds, or 0 when there
+  // is no recording yet (the caller then murmurs instead).
+  function talk(name, x, z, rate = 1) {
+    const list = ready.get(name);
+    if (!list?.length) { if (clip(name) && !buffers.has(name) && context) load(name); return 0; }
+    if (!enabled || context.state !== 'running') return list[0].duration / rate;
+    const where = placement(x, z, 16);
+    if (where.gain > .003) play(name, { gain: .35 + .65 * where.gain, rate, pan: where.pan, bus: world });
+    return list[0].duration / rate;
+  }
+
   function murmur(x, z, voice = 'f', seconds = 2) {
     if (!enabled || context?.state !== 'running') return false;
     const names = MURMUR[voice] ?? MURMUR.f;
@@ -313,6 +336,8 @@ export function createVisitSound() {
     // A line of dialogue (src/voice-lines.js), close by and centred.
     say: name => play(name, { solo: true }),
     murmur,
+    talk,
+    preload,
     update,
     // For checking the mix from the dev console.
     info: () => ({ ready: ready.size, recent: [...recent], loops: [...loops].map(([key, l]) => [key, +l.gain.gain.value.toFixed(3), +l.panner.pan.value.toFixed(2), +l.source.playbackRate.value.toFixed(2)]) }),

@@ -78,26 +78,48 @@ const THANKS = {
   other: ['Thank you, come again!', 'You’re welcome anytime.', 'Thank you oo!'],
 };
 
+// Clerks also greet by the time of day.
+const GREET = {
+  morning: ['Good morning! You’re welcome.', 'Morning! How can I help?'],
+  day: ['Good afternoon! You’re welcome.'],
+  evening: ['Good evening! You’re welcome.', 'Evening! We close soon, take your time.'],
+};
+
 export function timeOfDay(hour) { return hour < 12 ? 'morning' : hour < 17.5 ? 'day' : 'evening'; }
-export function welcomeFor(kind, hour) {
-  const greeting = timeOfDay(hour) === 'morning' ? 'Good morning! ' : timeOfDay(hour) === 'evening' ? 'Good evening! ' : '';
-  return WELCOME[kind].map(line => greeting && line.startsWith('You’re welcome') ? greeting + line.replace('You’re welcome! ', '').replace('You’re welcome, ', '').replace('You’re welcome. ', '') : line);
-}
+export const welcomeFor = (kind, hour) => [...WELCOME[kind], ...GREET[timeOfDay(hour)]];
 export const nextLines = () => NEXT;
 export const thanksFor = food => THANKS[food ? 'food' : 'other'];
-// What a customer asks for, from the shop's own menu.
+
+// What a customer asks for: one fixed way of asking for each item on the shop's menu, so every
+// order can be recorded.
+const EAT = new Set(['burger', 'chicken', 'bakery', 'chopbar']);
 const proper = /^(Big |Kasa |Chale |Kente|Sobolo|Fufu|Banku|Waakye|Asaana)/;
 const plain = item => proper.test(item) ? item : item[0].toLowerCase() + item.slice(1);
-export function orderFor(shop, pick) {
-  const [item] = pick(shop.products), a = plain(item);
-  if (shop.kind === 'salon') return pick([`I’m here for ${a}.`, `I booked ${a}.`]);
-  if (/^Open /.test(item)) return `I’d like to ${a}.`;
-  const lines = [`${item}, please.`, `Can I get ${a}?`, `Please, ${a}.`];
-  if (['grocery', 'pharmacy', 'bakery', 'phone'].includes(shop.kind)) lines.push(`Do you have ${a}?`);
-  if (EAT.has(shop.kind)) lines.push(`Give me ${a}, please.`);
-  return pick(lines);
+export function ordersFor(shop) {
+  return shop.products.map(([item], i) => {
+    const a = plain(item);
+    if (shop.kind === 'salon') return i % 2 ? `I booked ${a}.` : `I’m here for ${a}.`;
+    if (/^Open /.test(item)) return `I’d like to ${a}.`;
+    const ways = [`${item}, please.`, `Can I get ${a}?`, `Please, ${a}.`];
+    if (['grocery', 'pharmacy', 'phone'].includes(shop.kind)) ways.push(`Do you have ${a}?`);
+    if (EAT.has(shop.kind)) ways.push(`Give me ${a}, please.`);
+    return ways[(i * 7 + shop.id.length) % ways.length];
+  });
 }
-const EAT = new Set(['burger', 'chicken', 'bakery', 'chopbar']);
+export const orderFor = (shop, pick) => pick(ordersFor(shop));
+
+// Everything that can be said, by who says it, for recording (src/voice-lines.js). Chats
+// alternate two voices of each kind so a conversation never sounds like one person; partings
+// fall to the second speaker.
+export function talkScript(shops) {
+  const lead = CHATS.flatMap(c => c.filter((_, i) => i % 2 === 0)), reply = CHATS.flatMap(c => c.filter((_, i) => i % 2));
+  return {
+    crowd1: [...lead, ...CALLS.flat(), ...QUEUE, ...BUMPS, ...Object.values(HELLOS).flat(), ...shops.flatMap(ordersFor)],
+    crowd2: [...reply, ...PARTINGS],
+    staff: [...Object.values(WELCOME).flat(), ...Object.values(GREET).flat(), ...NEXT, ...Object.values(THANKS).flat()],
+  };
+}
+export const DELIVERY = new Map([...BUMPS.map(t => [t, '[startled] ']), ...QUEUE.map(t => [t, '[muttering] '])]);
 
 // The speech bus: anyone can say something; the game draws the bubbles and plays the murmur.
 // Lines are timed on the game clock so they keep pace with the simulation.
@@ -112,14 +134,17 @@ export function createSpeech() {
     if (typeof choice === 'string') { recent.push(choice); if (recent.length > 60) recent.shift(); }
     return choice;
   }
-  function say(person, text, { voice = 'f', name = '' } = {}) {
+  // voice: 'f' or 'm'; cast: which recorded voice ('crowd1', 'crowd2' or 'staff'); rate: the
+  // speaker's own pitch. The listener may lengthen the line to fit its recording.
+  function say(person, text, { voice = 'f', cast = 'crowd1', rate = 1 } = {}) {
     const seconds = Math.min(5.5, Math.max(2.1, 1.1 + text.length * .055));
     for (let i = active.length - 1; i >= 0; i--) if (active[i].person === person) active.splice(i, 1);
     const head = person.body.getObjectByName('Head');
-    const line = { person, head, text, voice, name, start: clock, until: clock + seconds, seconds, id: clock + ':' + text };
+    const line = { person, head, text, voice, cast, rate, start: clock, until: clock + seconds, seconds, id: clock + ':' + text };
     active.push(line);
     listener?.(line);
-    return seconds;
+    line.until = line.start + line.seconds;
+    return line.seconds;
   }
   return {
     // Shop id → { person, next(), thanks(), welcome() }, filled in by the shops.
