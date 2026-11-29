@@ -889,6 +889,8 @@ body:has(.city-atlas) { background: var(--tc-wall); }
 .errand-tag::after { content: ' ▾'; }
 .errand-card:not(.is-open) .errand-tag::after { content: ' ▸'; }
 .errand-card:not(.is-open) .errand-body { display: none; }
+/* One thing at a time: the errand card steps aside while you're talking to someone. */
+body:has(#visit-convo:not([hidden])) .errand-card { visibility: hidden; }
 .errand-body {
   padding: 14px 15px 13px;
   background: var(--tc-white);
@@ -1140,4 +1142,8 @@ li.is-now .errand-check { background: var(--tc-sun); }
 }
 @media (max-width: 690px) {
   .visit-convo { padding: 14px 12px 12px; font-size: 14px; }
+  /* Two replies to a row keeps the panel low, so more of the street stays in view. */
+  .convo-replies { grid-template-columns: 1fr 1fr; }
+  .convo-replies button { min-height: 44px; padding: 6px 10px; font-size: 13px; line-height: 1.15; text-wrap: balance; }
+  .convo-replies button:only-child, .convo-replies button:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
