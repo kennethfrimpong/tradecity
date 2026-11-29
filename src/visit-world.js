@@ -20,6 +20,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildHighStreet, highStreetPeople } from './business-builder.js';
 import { createSpeech } from './chatter.js';
 import { buildStreetExtension, extensionLamps } from './street-extension.js';
+import { buildWestEnd } from './west-end.js';
 
 export const doorway = { z: 2.7, left: -.82, right: 1.73 };
 export const counter = { x: .5, z: -4.1 };
@@ -731,6 +732,7 @@ export async function buildVisitWorld(scene, anisotropy) {
   const builder = sceneBuilder(scene);
   const highStreet = buildHighStreet(builder, m, scene);
   buildStreetExtension(builder, m);
+  buildWestEnd(builder, m);
   ground(builder, m);
   storefront(builder, m);
   outdoorDetails(builder, m);
