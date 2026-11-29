@@ -968,9 +968,30 @@ li.is-now .errand-check { background: var(--tc-sun); }
   .visit-touch-look { order: 1; margin-left: 0; }
   .visit-stick.sprinting { border-color: var(--tc-magenta); box-shadow: 4px 4px 0 var(--tc-magenta); }
   .visit-stick.sprinting #stick-knob { background: var(--tc-magenta); }
-  .minimap { left: max(10px, env(safe-area-inset-left)); right: auto; }
+  .minimap { left: max(10px, env(safe-area-inset-left)); right: auto; width: clamp(122px, 32vw, 148px); padding: 8px; }
+  .minimap canvas { outline-width: 4px; box-shadow: 0 0 0 6px var(--tc-night), 4px 4px 0 6px var(--tc-night); }
   .visit-stage-note,
   .visit:has(.minimap:not([hidden])) .visit-stage-note {
     bottom: calc(max(14px, env(safe-area-inset-bottom)) + clamp(118px, 34vw, 150px) + 22px);
   }
+}
+
+/* Neighbourhood map on phones: the header wraps instead of widening the panel (which pushed
+   it off the left edge), and the map gets the larger share of the height. */
+@media (max-width: 690px) {
+  #district-atlas { overflow-x: hidden; }
+  #district-atlas .atlas-shell { grid-template-columns: minmax(0, 1fr); }
+  #district-atlas .atlas-head { align-items: flex-start; gap: 8px; }
+  #district-atlas .atlas-head > div:first-child { min-width: 0; flex: 1; }
+  #district-atlas .atlas-head h1 { font-size: clamp(22px, 7.4vw, 30px); line-height: 1.02; overflow-wrap: anywhere; }
+  #district-atlas .atlas-head-actions { flex-direction: column-reverse; align-items: flex-end; gap: 6px; }
+  #district-atlas .city-back { font-size: 10px; letter-spacing: .08em; }
+  #district-atlas .atlas-body { grid-template: "search" auto "map" clamp(220px, 46dvh, 420px) "results" minmax(96px, 1fr) / minmax(0, 1fr); }
+  #district-atlas .atlas-map { box-shadow: 5px 5px 0 var(--tc-magenta); margin-right: 5px; }
+  /* One row of filters that scrolls sideways, and the map buttons in a slim column on the right. */
+  #district-atlas .atlas-filters { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 5px; }
+  #district-atlas .atlas-filters::-webkit-scrollbar { display: none; }
+  #district-atlas .atlas-filters button { flex: 0 0 auto; }
+  #district-atlas .local-map-controls { left: auto; right: 6px; grid-template-columns: 40px; gap: 4px; }
+  #district-atlas .local-map-controls button { width: 40px; min-height: 40px; font-size: 11px; }
 }

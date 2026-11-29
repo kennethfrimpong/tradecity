@@ -4,8 +4,9 @@
 // kitchen line behind the counter, dining zones), dressed in TradeCity's own brands.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { businesses } from './high-street.js';
+import { businesses, isOpenAt, opensAt } from './high-street.js';
 import { actor } from './visit-people.js';
+import { arm } from './character-poses.js';
 import { dressStreetPerson } from './street-wardrobe.js';
 
 export const prepareHighStreet = () => Promise.all(['900 64px Unbounded', '800 32px Manrope', '700 32px Manrope']
@@ -138,9 +139,29 @@ function brickMaterial() {
   return m;
 }
 
+// Corrugated steel with the shop's name and when it opens again.
+function shutterMaterial(s, width) {
+  const material = canvasMaterial(1024, Math.round(1024 * 2.9 / width), (ctx, w, h) => {
+    ctx.fillStyle = '#8d9293'; ctx.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 9) {
+      ctx.fillStyle = y % 18 ? '#a4a9aa' : '#7a7f80'; ctx.fillRect(0, y, w, 4);
+    }
+    ctx.fillStyle = '#6c7172'; ctx.fillRect(0, h - 16, w, 16);
+    ctx.fillStyle = s.brand; ctx.fillRect(w * .3, h * .32, w * .4, h * .36);
+    ctx.fillStyle = s.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `900 ${Math.round(h * .1)}px Unbounded, Arial Black, sans-serif`;
+    ctx.fillText('CLOSED', w / 2, h * .44);
+    ctx.font = `700 ${Math.round(h * .055)}px Manrope, Arial, sans-serif`;
+    ctx.fillText(`OPENS ${opensAt(s)} · ${s.name.toUpperCase()}`, w / 2, h * .58);
+  }, { roughness: .55 });
+  material.side = THREE.DoubleSide;
+  material.metalness = .35;
+  return material;
+}
+
 export function buildHighStreet(b, m, scene) {
   const flat = { shadow: false };
-  const doors = [], spots = [];
+  const doors = [], spots = [], fronts = [];
   const goods = [0xE2322F, 0x2F64C8, 0xFFD43B, 0x1F9D55, 0xF2F0EA, 0xFF7A1A, 0x7B3FE4, 0x2DD4E8, 0xD6336C, 0x6B3F26]
     .map(color => matte(color, .55));
   const steel = matte(0xc4c7c6, .32, .62), darkSteel = matte(0x4a4d4f, .4, .5), black = matte(0x1d1d20, .5);
@@ -188,8 +209,9 @@ export function buildHighStreet(b, m, scene) {
     bx(0, 1.72, D - .27, W - .56, 3.36, .02, inside, flat);
     for (const side of [-1, 1]) bx(side * (half - .27), 1.72, D / 2, .02, 3.36, D - .36, inside, flat);
     bx(0, .06, D - .29, W - .56, .12, .03, darkSteel, flat);
-    // Ceiling light panels.
-    for (let u = -half + 1.6; u < half - 1; u += 2.4) for (let v = 1.6; v < D - 1; v += 2.4) bx(u, 3.36, v, .9, .03, .9, glow, flat);
+    // Ceiling light panels (each shop has its own glow, so it can go dark at closing time).
+    const lit = glow.clone();
+    for (let u = -half + 1.6; u < half - 1; u += 2.4) for (let v = 1.6; v < D - 1; v += 2.4) bx(u, 3.36, v, .9, .03, .9, lit, flat);
     const light = new THREE.PointLight(['bank', 'pharmacy', 'phone', 'grocery'].includes(s.kind) ? 0xf3f7ff : 0xffe7c8, 20, 10, 1.45);
     light.position.set(X(0), 3.05, Z(D * .48));
     scene.add(light);
@@ -225,6 +247,16 @@ export function buildHighStreet(b, m, scene) {
       doors.push({ leaf, closed: X(dU + side * .5), open: X(dU + side * 1.45), point: s.at(dU, .1), t: 0 });
     }
     b.floor(X(dU), Z(-.12), 2.2, .5, .02, m.curb, .1);
+    // Roller shutter: rolled up into its box while open, pulled down after closing time.
+    bx(0, 2.93, -.08, W - 1.0, .16, .16, darkSteel);
+    const shutterGeometry = new THREE.PlaneGeometry(W - 1.0, 2.9).translate(0, -1.45, 0);
+    const shutter = new THREE.Mesh(shutterGeometry, shutterMaterial(s, W - 1.0));
+    shutter.position.set(X(0), 2.86, Z(-.05));
+    shutter.rotation.y = faceY;
+    shutter.scale.y = .001;
+    shutter.visible = false;
+    scene.add(shutter);
+    fronts.push({ shop: s, lit, light, shutter, open: true, wanted: true, t: 0, place: [X(0), Z(-.05)], move: null, doors: doors.slice(-2) });
     // Fascia sign and canopy.
     const signY = H >= 5.2 ? 3.62 : (3.18 + H) / 2, signH = H >= 5.2 ? .82 : Math.min(1.05, H - 3.3);
     bx(0, signY, -.03, W - 1.3, signH + .1, .06, darkSteel);
@@ -268,7 +300,7 @@ export function buildHighStreet(b, m, scene) {
     };
     const pendant = (u, v, y = 2.4) => {
       b.line([X(u), 3.38, Z(v)], [X(u), y + .12, Z(v)], .006, black);
-      b.cylinder(X(u), y, Z(v), .07, .2, .22, black, {}, 14); bx(u, y - .12, v, .2, .02, .2, glow, flat);
+      b.cylinder(X(u), y, Z(v), .07, .2, .22, black, {}, 14); bx(u, y - .12, v, .2, .02, .2, lit, flat);
     };
     // Rows of packaged goods along a shelf; along u (face toward -v) or along v.
     const stockU = (u0, u1, y, v, h = .22) => {
@@ -385,7 +417,7 @@ export function buildHighStreet(b, m, scene) {
       posMachines([-.8], cv - .1);
       bx(0, .5, D - .7, 4.5, 1.0, .7, white); blk(0, D - .7, 4.5, .7, 0, 1.0);
       for (const u of [-1.5, -.6, .4]) bx(u, 1.03, D - .7, .3, .02, .18, screenOff);
-      bx(1.4, 1.3, D - .7, .05, .55, .05, darkSteel); bx(1.55, 1.55, D - .7, .35, .05, .12, glow, flat);
+      bx(1.4, 1.3, D - .7, .05, .55, .05, darkSteel); bx(1.55, 1.55, D - .7, .35, .05, .12, lit, flat);
       pl(0, 2.35, D - .3, 4.0, 1.5, adMaterial(ADS.kasa));
       for (const sign of [-1, 1]) {
         const u = sign * (half - .32);
@@ -555,15 +587,47 @@ export function buildHighStreet(b, m, scene) {
     }
   }
 
+  // Opening hours: at closing time the lights go down and the shutter comes down (and blocks the
+  // doorway). A shop never closes on a player who is still inside; it waits until they leave.
+  function setHour(hour) {
+    for (const front of fronts) front.wanted = isOpenAt(front.shop, hour);
+  }
+  function start(physics) {
+    fronts.forEach((front, i) => {
+      front.move = physics.movingObstacle(2000 + i * 20, 2000, front.shop.width - 1.0, .3, 3.0);
+      front.parked = [2000 + i * 20, 2000];
+    });
+  }
+  function settle(front, player) {
+    if (front.wanted === front.open) return;
+    const { bounds } = front.shop;
+    const inside = player.x > bounds.left && player.x < bounds.right && player.z > bounds.front && player.z < bounds.back;
+    if (!front.wanted && inside) return;
+    front.open = front.wanted;
+    front.light.intensity = front.open ? 20 : 0;
+    front.lit.emissiveIntensity = front.open ? 1.2 : .04;
+    front.lit.color.set(front.open ? 0xffffff : 0x8a8a8a);
+    const [x, z] = front.open ? front.parked : front.place;
+    front.move?.(x, z, true);
+  }
+
   // Sliding doors open as you approach.
   function tick(dt, player) {
+    for (const front of fronts) {
+      settle(front, player);
+      front.t = THREE.MathUtils.damp(front.t, front.open ? 0 : 1, 1.6, dt);
+      front.shutter.scale.y = Math.max(.001, front.t);
+      front.shutter.visible = front.t > .01;
+    }
     for (const door of doors) {
-      const near = Math.hypot(door.point[0] - player.x, door.point[1] - player.z) < 2.6;
+      const front = fronts.find(f => f.doors.includes(door));
+      const near = front?.open !== false && Math.hypot(door.point[0] - player.x, door.point[1] - player.z) < 2.6;
       door.t = THREE.MathUtils.damp(door.t, near ? 1 : 0, 5, dt);
       door.leaf.position.x = THREE.MathUtils.lerp(door.closed, door.open, door.t);
     }
   }
-  return { tick, spots };
+  const isOpen = id => fronts.find(front => front.shop.id === id)?.open ?? true;
+  return { tick, spots, setHour, start, isOpen };
 }
 
 // ---- Street advertising ------------------------------------------------------
@@ -617,8 +681,42 @@ export function adMaterial(ad, portrait = false) {
   return material;
 }
 
-// Seated customers and the staff behind each counter.
-export async function highStreetPeople(scene, spots) {
+// Seated customers and the staff behind each counter. In the food places the diners have a meal
+// on the table and eat it, a bite every few seconds. Everyone goes home when the shop closes.
+const EATERIES = new Set(['burger', 'chicken', 'bakery', 'chopbar']);
+function mealParts(kind, brand) {
+  const parts = [];
+  const add = (geometry, color, x, y, z) => parts.push({ geometry: geometry.translate(x, y, z), color });
+  const cup = () => add(new THREE.CylinderGeometry(.036, .03, .12, 12), brand, .16, .06, -.06);
+  if (kind === 'burger') {
+    add(new THREE.BoxGeometry(.38, .02, .28), brand, 0, .01, 0);
+    add(new THREE.CylinderGeometry(.055, .055, .025, 14), '#c98a3e', -.04, .034, .02);
+    add(new THREE.CylinderGeometry(.057, .057, .014, 14), '#5a3420', -.04, .053, .02);
+    add(new THREE.SphereGeometry(.056, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2), '#d79b4a', -.04, .06, .02);
+    add(new THREE.BoxGeometry(.06, .08, .035), '#d8332a', .08, .06, .07);
+    cup();
+  } else if (kind === 'chicken') {
+    add(new THREE.CylinderGeometry(.08, .065, .11, 14), '#f4f1ea', -.03, .055, .02);
+    add(new THREE.SphereGeometry(.05, 10, 7), '#b5651d', -.05, .12, .02);
+    add(new THREE.SphereGeometry(.045, 10, 7), '#a85a19', .0, .115, .04);
+    cup();
+  } else if (kind === 'bakery') {
+    add(new THREE.CylinderGeometry(.11, .1, .012, 18), '#f6f3ec', -.03, .006, .01);
+    add(new THREE.SphereGeometry(.06, 12, 8).scale(1.4, .7, 1), '#c88a4a', -.03, .04, .01);
+    add(new THREE.CylinderGeometry(.04, .035, .09, 12), '#efe7da', .15, .045, -.05);
+  } else {
+    add(new THREE.CylinderGeometry(.12, .08, .08, 18), '#efe2c6', -.02, .04, .01);
+    add(new THREE.CylinderGeometry(.1, .1, .01, 18), '#c0431f', -.02, .07, .01);
+    add(new THREE.SphereGeometry(.05, 12, 8), '#f3ecd9', -.04, .085, .0);
+    add(new THREE.CylinderGeometry(.05, .045, .05, 12), '#d9a441', .17, .025, -.06);
+  }
+  return parts;
+}
+
+export async function highStreetPeople(scene, spots, highStreet) {
+  const surfaces = scene.children.filter(o => o.isMesh && !o.material.transparent);
+  const ray = new THREE.Raycaster();
+  const meals = [];
   const cast = await Promise.all(spots.map(async (spot, i) => {
     const model = spot.kind === 'diner' ? 'diner' : spot.model;
     // The agent and hawker rigs only carry a service stance; the others have a plain idle.
@@ -626,15 +724,57 @@ export async function highStreetPeople(scene, spots) {
     dressStreetPerson(person, { top: spot.top, bottom: ['#3d4545', '#2f3a4a', '#4a3d35'][i % 3], hair: ['wrap', 'crop', 'puff', 'braids'][i % 4], hairColor: 0x3d3128, ...(spot.apron ? { apron: spot.apron } : {}) });
     person.group.position.set(spot.at[0], .012, spot.at[1]);
     person.group.rotation.y = Math.atan2(spot.at[0] - spot.toward[0], spot.at[1] - spot.toward[1]);
-    return person;
+    const shop = businesses.find(b => b.id === spot.shop);
+    let eater = null;
+    if (spot.kind === 'diner' && EATERIES.has(shop.kind)) {
+      // Find the table top in front of the seat, then set the meal on it.
+      const fx = spot.toward[0] - spot.at[0], fz = spot.toward[1] - spot.at[1], length = Math.hypot(fx, fz) || 1;
+      const point = new THREE.Vector3(spot.at[0] + fx / length * .44, 1.5, spot.at[1] + fz / length * .44);
+      ray.set(point, new THREE.Vector3(0, -1, 0));
+      const hit = ray.intersectObjects(surfaces, false).find(h => h.point.y > .5 && h.point.y < 1.25);
+      if (hit) {
+        const yaw = Math.atan2(fx, fz);
+        meals.push({ parts: mealParts(shop.kind, shop.brand), x: point.x, y: hit.point.y, z: point.z, yaw });
+        eater = { reach: arm(person, 'Right'), plate: new THREE.Vector3(point.x, hit.point.y + .06, point.z),
+          head: person.body.getObjectByName('Head'), forward: [fx / length, fz / length], clock: -(i % 5) * 1.3, gap: 3 + (i % 4) };
+      }
+    }
+    return { person, spot, eater };
   }));
+  // All the meals are one mesh.
+  if (meals.length) {
+    const geometries = [];
+    for (const { parts, x, y, z, yaw } of meals) for (const { geometry, color } of parts) {
+      const tint = new THREE.Color(color), count = geometry.attributes.position.count, colors = new Float32Array(count * 3);
+      for (let k = 0; k < count; k++) colors.set([tint.r, tint.g, tint.b], k * 3);
+      geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      geometries.push(geometry.rotateY(yaw).translate(x, y, z));
+    }
+    const table = new THREE.Mesh(mergeGeometries(geometries.map(g => g.index ? g.toNonIndexed() : g)), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6 }));
+    table.receiveShadow = true;
+    scene.add(table);
+  }
+  const mouth = new THREE.Vector3(), target = new THREE.Vector3(), { smoothstep } = THREE.MathUtils;
   return {
     tick(dt, player) {
-      for (const person of cast) {
+      for (const { person, spot, eater } of cast) {
         const p = person.group.position;
-        const visible = Math.abs(p.x - player.x) < 24 && Math.abs(p.z - player.z) < 24;
+        const visible = Math.abs(p.x - player.x) < 24 && Math.abs(p.z - player.z) < 24 && highStreet.isOpen(spot.shop);
         person.group.visible = visible;
-        if (visible) person.animate(dt, 0, 0, 0, .05);
+        if (!visible) continue;
+        person.animate(dt, 0, 0, 0, .05);
+        if (!eater) continue;
+        // A bite: hand to the plate, up to the mouth, back down.
+        eater.clock += dt;
+        const cycle = 2.4 + eater.gap, phase = (eater.clock % cycle) / 2.4;
+        if (eater.clock < 0 || phase >= 1) continue;
+        const weight = smoothstep(phase, 0, .2) * (1 - smoothstep(phase, .8, 1));
+        const lift = smoothstep(phase, .28, .5) * (1 - smoothstep(phase, .62, .82));
+        person.body.updateMatrixWorld(true);
+        eater.head.getWorldPosition(mouth);
+        mouth.x += eater.forward[0] * .13; mouth.z += eater.forward[1] * .13; mouth.y += .03;
+        target.copy(eater.plate).lerp(mouth, lift);
+        eater.reach(target, weight);
       }
     },
   };

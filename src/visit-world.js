@@ -737,7 +737,7 @@ export async function buildVisitWorld(scene, anisotropy) {
   buildGardenDistrict(builder,m,paintedSign);
   const fan = interior(builder, m, scene);
   const collision = builder.finish();
-  const shopPeople = await highStreetPeople(scene, highStreet.spots);
+  const shopPeople = await highStreetPeople(scene, highStreet.spots, highStreet);
   const routes=mallLevels.map(level=>createRoutes(collision.obstacles,level.number));
   const findRoute=(from,dest,pedestrian=false,level=0)=>routes[level](from,dest,pedestrian);
 
@@ -860,6 +860,7 @@ export async function buildVisitWorld(scene, anisotropy) {
     }else gardenLight.intensity=0;
   }
   function setHour(hour) {
+    highStreet.setHour(hour);
     const elevation = Math.sin((hour-6)*Math.PI/12);
     life.setNight(elevation<.08);
     const light = THREE.MathUtils.smoothstep(elevation,-.09,.27);
@@ -890,7 +891,7 @@ export async function buildVisitWorld(scene, anisotropy) {
   return { ...collision, ...people, fan, findRoute, mallLift, setHour, setQuality, trackLight, ambientCount:mallCast.ambientCount,
     soundState:life.sound,
     streetState:()=>({...life.state(),crowd:crowd.state(),companions:companions.state(),shoppers:shoppers.state(),mall:mallCast.state()}),
-    start(physics){people.start(physics);life.start(physics);crowd.start(physics,findRoute);companions.start(physics);mallCast.start(physics,findRoute);shoppers.start(physics,findRoute);},
+    start(physics){people.start(physics);life.start(physics);crowd.start(physics,findRoute);companions.start(physics);mallCast.start(physics,findRoute);shoppers.start(physics,findRoute,highStreet.isOpen);highStreet.start(physics);},
     tick(dt,p,remote=[]){
       people.tick(dt,p,crossingNeighbors,life.crossing.vendorGuest);
       crowd.tick(dt,p,otherPedestrians);

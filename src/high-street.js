@@ -42,6 +42,12 @@ const list = [
     products:[['Box braids','One appointment',250],['Manicure','One appointment',60],['Wash & set','One appointment',80]] },
 ];
 
+// Opening hours (24 h clock), close to what such shops keep in Accra. Fast food runs to midnight.
+const HOURS = { burger: [8, 24], chicken: [9, 24], phone: [8, 20], pharmacy: [7, 22], bakery: [6, 21], grocery: [7, 22],
+  bank: [8, 17], fashion: [9, 19], chopbar: [7, 21], salon: [8, 20] };
+export const isOpenAt = (shop, hour) => hour >= shop.hours[0] && hour < shop.hours[1];
+export const opensAt = shop => `${shop.hours[0]}:00`;
+
 // Placement in world space. u runs along the street, v runs from the shopfront (0) to the back wall.
 export const businesses = list.map(spec => {
   const { row } = spec, width = spec.x1 - spec.x0, cx = (spec.x0 + spec.x1) / 2;
@@ -51,7 +57,7 @@ export const businesses = list.map(spec => {
   const counterU = spec.kind === 'grocery' ? width / 2 - 2.6 : 0;
   const zs = [face, face - dir * depth];
   return {
-    ...spec, width, depth, face, dir, cx, at,
+    ...spec, width, depth, face, dir, cx, at, hours: HOURS[spec.kind],
     doorU: spec.kind === 'grocery' ? -width / 2 + 3.0 : 0,
     counter: { u: counterU, v: counterV },
     bounds: { left: spec.x0 + .14, right: spec.x1 - .14, front: Math.min(...zs), back: Math.max(...zs) },
