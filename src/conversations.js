@@ -2,7 +2,7 @@
 // Shoppers introduce themselves, give directions (and point) and recommend places; clerks talk
 // about their shop. Both remember you between visits (localStorage). Text for now, with the
 // murmur under it; written so the fixed lines can be recorded later.
-import { courtyard, inCourtyard } from './district.js';
+import { courtyard, inCourtyard, stalls } from './district.js';
 import { exchangeShops, inGardenDistrict } from './garden-layout.js';
 import { businesses, isOpenAt } from './high-street.js';
 import { insideMall, mallLevels, mallShops } from './mall-layout.js';
@@ -22,7 +22,7 @@ export const CLERKS = {
   'kojo-grill': 'Kojo', 'naa-kitchen': 'Naa', 'abla-tailor': 'Abla', 'cedi-barber': 'Tetteh', 'kofi-repairs': 'Kofi',
   provisions: 'Auntie Becky', cloth: 'Ewurabena', books: 'Mr Quaye', tech: 'Sedem', kiki: 'Adjoa', 'skin-gourmet': 'Nhyira',
   'casa-trasacco': 'Mr Boateng', decathlon: 'Coach Amoah', papaye: 'Auntie Dora', pizzaman: 'Jay', 'osu-coffee': 'Edinam',
-  'volt-cycle': 'Bright', 'clay-cane': 'Mawusi', 'sankofa-print': 'Kekeli', greenroom: 'Auntie Rose',
+  'produce-mat': 'Afia', 'cotton-mat': 'Efe', 'volt-cycle': 'Bright', 'clay-cane': 'Mawusi', 'sankofa-print': 'Kekeli', greenroom: 'Auntie Rose',
 };
 
 // Every place you can be sent to, with what it's for and where it is.
@@ -37,11 +37,13 @@ const PLACES = [
   ...businesses.map(b => ({ shop: b, id: b.id, name: b.name, need: NEED_OF[b.kind], area: 'road', at: door(b), level: 0, open: h => isOpenAt(b, h) })),
   ...courtyard.map(c => ({ shop: c, id: c.id, name: c.name, need: NEED_OF[c.id], area: 'court', at: c.point, level: 0, open: () => true })),
   ...mallShops.map(m => ({ shop: m, id: m.id, name: m.name, need: NEED_OF[m.display], area: 'mall', at: m.point, level: m.level, open: () => true })),
+  ...stalls.map(m => ({ shop: m, id: m.id, name: m.name, need: m.id === 'produce-mat' ? 'groceries' : 'clothes', area: 'market', at: m.point, level: 0, open: () => true })),
   ...exchangeShops.map(e => ({ shop: e, id: e.id, name: e.name, need: NEED_OF[e.display], area: 'exchange', at: e.point, level: 0, open: () => true })),
 ];
-const AREA = { road: 'on Junction Road', court: 'at Palm Court', mall: 'in the mall', exchange: 'at the Garden Exchange' };
-const WELCOME_TO = { road: 'Junction Road', court: 'Palm Court', mall: 'the mall', exchange: 'the Garden Exchange' };
-export const areaAt = (x, z) => insideMall(x, z) ? 'mall' : inCourtyard(x, z) ? 'court' : inGardenDistrict(x, z) ? 'exchange' : 'road';
+const AREA = { market: 'on Market Lane', road: 'on Junction Road', court: 'at Palm Court', mall: 'in the mall', exchange: 'at the Garden Exchange' };
+const WELCOME_TO = { market: 'Market Lane', road: 'Junction Road', court: 'Palm Court', mall: 'the mall', exchange: 'the Garden Exchange' };
+export const areaAt = (x, z) => insideMall(x, z) ? 'mall' : inCourtyard(x, z) ? 'court' : inGardenDistrict(x, z) ? 'exchange'
+  : x > 15 && z > 26 && z < 41 ? 'market' : 'road';
 const levelAt = y => mallLevels.reduce((best, l, i) => Math.abs(l.y - y) < Math.abs(mallLevels[best].y - y) ? i : best, 0);
 const floor = level => level === 2 ? 'up in the Food Court' : level === 1 ? 'upstairs on the first floor' : 'on the ground floor';
 
@@ -83,6 +85,13 @@ const OPINIONS = {
   'clay-cane': 'Clay & Cane. Their glazed mugs make a nice gift.',
   'sankofa-print': 'Sankofa Print Lab. They have prints of this whole area.',
   greenroom: 'Greenroom Plants. Get a snake plant, it never dies.',
+  'produce-mat': 'Afia on Market Lane. Her tomatoes are the sweetest, but you must bargain.',
+  'cotton-mat': 'Efe’s cotton prints on Market Lane. Good cloth, and he will reduce the price.',
+};
+// Market Lane traders: what they say, and how hard they bargain.
+const TRADER = {
+  'produce-mat': { hello: ['Come, my dear, everything is fresh today!', 'Customer! What are you buying?'], fresh: 'The tomatoes came from the farm this morning. Feel them, firm!' },
+  'cotton-mat': { hello: ['Akwaaba! Come and see the new designs.', 'My customer, look at this cloth!'], fresh: 'New wax prints this week. The colours won’t run, I promise you.' },
 };
 const FIRST = ['Hello! Can I help you?', 'Hi! Are you new around here?', 'Yes? Are you looking for somewhere?', 'Good day! You look lost, eh.'];
 const AGAIN = ['Ei, it’s you again! How is the day treating you?', 'My friend! You’re back.', 'Ah, hello again! Still exploring?'];
@@ -137,7 +146,7 @@ export function conversation(ctx) {
   const seen = remembered(ctx.id);
   note(ctx.id, { met: (seen?.met ?? 0) + 1, last: Date.now() });
   const end = say => ({ say, replies: [], end: true });
-  return ctx.who === 'clerk' ? clerk(ctx, seen, pick, end) : shopper(ctx, seen, pick, end);
+  return ctx.who === 'trader' ? trader(ctx, seen, pick, end) : ctx.who === 'clerk' ? clerk(ctx, seen, pick, end) : shopper(ctx, seen, pick, end);
 }
 
 function shopper(ctx, seen, pick, end) {
@@ -200,4 +209,51 @@ function clerk(ctx, seen, pick, end) {
     return { say, replies };
   }
   return menu(bought ? `Welcome back! ${bought} again?` : seen ? `Ah, welcome back! I’m ${ctx.name}, you remember?` : `Hello, I’m ${ctx.name}. Welcome to ${shop.name}!`);
+}
+
+// Bargaining at a Market Lane stall. Ask a price, then push: the first push always gets
+// something off, the second sometimes does, the third gets a laugh. Regulars start lower. An
+// agreed price holds at the stall's basket (ctx.deal), so an errand's items can be paid together.
+function trader(ctx, seen, pick, end) {
+  const { shop } = ctx, talk = TRADER[shop.id];
+  const regular = (ctx.lastBought(shop.id) ? 1 : 0) + (seen?.met > 2 ? 1 : 0);
+  const cut = (price, share) => Math.max(1, Math.min(price - 1, Math.round(price * (1 - share))));
+  function menu(say) {
+    const replies = shop.products.slice(0, 2).map(([item, unit, price], i) => ({
+      text: `How much ${/s$/.test(item) ? 'are the' : 'is the'} ${item.toLowerCase()}?`, next: () => quote(i),
+    }));
+    replies.push({ text: shop.products.length > 2 ? 'Anything else?' : 'What’s fresh today?', next: () => shop.products.length > 2 ? more() : menu(talk.fresh) });
+    replies.push({ text: 'Bye!', next: () => end(pick(['Okay, come back oo!', 'Go well, my dear!', 'Next time, buy something!'])) });
+    return { say, replies };
+  }
+  function more() {
+    const [item] = shop.products[2];
+    return { say: talk.fresh, replies: [
+      { text: `How much ${/s$/.test(item) ? 'are the' : 'is the'} ${item.toLowerCase()}?`, next: () => quote(2) },
+      { text: 'Back to the others', next: () => menu(pick(MORE)) },
+    ] };
+  }
+  function quote(i) {
+    const [item, unit, list] = shop.products[i];
+    const price = regular ? cut(list, .06 * regular) : list;
+    const say = regular ? `For you, my regular customer, ${price} cedis. ${unit}.` : `${item}? ${price} cedis, ${unit.toLowerCase()}.`;
+    return offer(i, price, 0, say);
+  }
+  function offer(i, price, pushes, say) {
+    const replies = [{ text: `Deal, ${price} cedis!`, next: () => {
+      ctx.deal(i, price);
+      return ctx.browse() ? null : end('Come closer to the mat and pay, I’ll pack it for you.');
+    } }];
+    if (pushes < 3) replies.push({ text: pushes ? 'Reduce it small, please' : 'Ah, that’s too much!', next: () => push(i, price, pushes + 1) });
+    replies.push({ text: 'Let me think about it', next: () => menu(pick(['Okay, but don’t take long oo!', 'Think fast, it’s selling!'])) });
+    return { say, replies };
+  }
+  function push(i, price, pushes) {
+    if (pushes === 1) { const p = cut(price, .15); return offer(i, p, pushes, pick([`Ah, you want to kill me? Okay, ${p} cedis.`, `For you, ${p}. Only for you oo.`, `Hmm. ${p}, and I’m losing money.`])); }
+    if (pushes === 2 && Math.random() < .55) { const p = cut(price, .08); return offer(i, p, pushes, pick([`Okay okay, ${p}. My last price!`, `Ei, you’re a hard customer. ${p}.`])); }
+    if (pushes === 2) return offer(i, price, pushes, pick([`No, no. ${price} is my last price, my dear.`, `${price}! I can’t go lower than that.`]));
+    return offer(i, price, 3, pick([`Ha! You want it for free? ${price}, take it or leave it.`, `My dear, I won’t make any profit oo! ${price}.`]));
+  }
+  const hello = regular ? `My customer! You’re back. ${pick(talk.hello)}` : seen ? `Ah, it’s you again! ${pick(talk.hello)}` : `${pick(talk.hello)} I’m ${ctx.name}.`;
+  return menu(hello);
 }

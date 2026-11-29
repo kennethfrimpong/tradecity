@@ -118,9 +118,11 @@ peopleDialog.addEventListener('close', resumeWalk);
 let atlas;
 function resumeWalk() { resetInputs(); canvas.focus({preventScroll:true}); }
 const retail = createShopCounter(shopDialog,resumeWalk);
+// The item last agreed with a Market Lane trader goes straight into that stall's basket.
+let dealItem;
 function browse() {
-  const shop=currentShop(player.x,player.z,player.y);
-  if(shop && !modalOpen()) { resetInputs(); atlas.manual(); if(shop.mall||shop.centre)audio.cue('shop-door'); retail.open(shop); greetShopper(shop); }
+  const shop=currentShop(player.x,player.z,player.y), add=dealItem?.shop===shop?.id?dealItem.index:undefined; dealItem=undefined;
+  if(shop && !modalOpen()) { resetInputs(); atlas.manual(); if(shop.mall||shop.centre)audio.cue('shop-door'); retail.open(shop,{add}); greetShopper(shop); }
 }
 shopButton.onclick=browse;
 mapButton.onclick=()=>{if(!liftControl?.busy()){audio.cue('map');atlas?.open();}};
@@ -182,10 +184,11 @@ const convoBox = document.querySelector('#visit-convo');
 const chatButton = document.querySelector('#visit-chat');
 let convo = null, talkTarget = null, convoTimer = 0;
 function nearestTalker() {
-  let best = null, reach = 2.4;
+  let best = null, reach = 3.3;
   for (const t of world?.talkers?.people() ?? []) {
     const d = Math.hypot(t.p.x - player.x, t.p.z - player.z);
-    if (d < (t.who === 'clerk' ? 2.4 : 1.9) && d < reach && sameRoom(t.p.x, t.p.z, t.p.y)) { reach = d; best = t; }
+    // Clerks stand behind counters and traders behind their mats, so they're heard from further.
+    if (d < (t.who === 'trader' ? 3.3 : t.who === 'clerk' ? 2.4 : 1.9) && d < reach && sameRoom(t.p.x, t.p.z, t.p.y)) { reach = d; best = t; }
   }
   return best;
 }
@@ -200,6 +203,8 @@ function startConvo(who = talkTarget) {
     point: (x, z) => world.talkers.point(who.id, x, z),
     route: id => atlas?.routeTo(id),
     browse: () => { if (!currentShop(player.x, player.z, player.y)) return false; endConvo(); browse(); return true; },
+    // A price agreed at a Market Lane stall: it holds in the stall's basket, with that item added.
+    deal: (index, price) => { retail.deal(who.shop.id, index, price); dealItem = { shop: who.shop.id, index }; },
   }));
 }
 function showNode(node) {

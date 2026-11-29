@@ -7,6 +7,8 @@ import { dressStreetPerson } from './street-wardrobe.js';
 import { packingSeconds, producePacking } from './market-packing.js';
 import { handGrip } from './street-props.js';
 import { turnToward as turn, walkVelocity } from './pedestrian-motion.js';
+import { BARGAINS, TRADER_CALLS } from './chatter.js';
+import { stalls } from './district.js';
 
 const onMat=(x,z)=>z>34.32&&z<36.04&&(Math.abs(x-20.2)<1.89||Math.abs(x-28.65)<1.89);
 function move(person,x,z,dt,pace,visitor,carrying=false){
@@ -59,7 +61,7 @@ function stallExchange(scene,seller,sellerSide,buyer,rest,meetingPoint){
   };
 }
 
-function produceCustomer(scene,shopper,seller){
+function produceCustomer(scene,shopper,seller,onBuy=()=>{}){
   shopper.group.position.set(17.2,.007,33.1);
   const sellerPos=seller.group.position;
   const exchange=producePacking(scene,seller,shopper);
@@ -68,7 +70,7 @@ function produceCustomer(scene,shopper,seller){
   const aisle=[[22.55,33.85],[22.55,36.30],[21.65,36.38]];
   const home=[[22.55,36.3],[22.58,37.78],[18.1,38.34],[15.65,39.15]];
   const returning=[[16.6,37.92],[17.73,36.6],[17.75,33.65]];
-  function next(newPhase){phase=newPhase;seconds=0;index=0;if(newPhase==='return')exchange.reset();}
+  function next(newPhase){phase=newPhase;seconds=0;index=0;if(newPhase==='return')exchange.reset();if(newPhase==='buy')onBuy();}
   function path(points,after,dt,visitor){
     const [x,z]=points[index];
     if(move(shopper,x,z,dt,.87,visitor,holding)&&++index===points.length)next(after);
@@ -196,7 +198,7 @@ function trotroRider(scene,passenger){
     riderPosition:group.getWorldPosition(goal).toArray().map(v=>+v.toFixed(2))})};
 }
 
-export async function marketPeople(scene){
+export async function marketPeople(scene,speech){
   const [vendor,clothSeller,buyer,passenger,produceBuyer]=await Promise.all([
     actor(scene,'diner','Seated'),actor(scene,'hawker','Serve'),actor(scene,'customer','Idle',{rides:true,gait:'measured'}),
     actor(scene,'neighbor','Idle',{rides:true,gait:'long'}),actor(scene,'browser','Idle',{gait:'stroll'}),
@@ -210,7 +212,40 @@ export async function marketPeople(scene){
   clothSeller.group.position.set(28.1,.008,36.16);
   buyer.group.position.set(22.96,.007,20.75);
   const rider=trotroRider(scene,passenger);
-  const produce=produceCustomer(scene,produceBuyer,vendor);
+  // Talk on Market Lane: Afia and Efe call out to passers-by, haggle with their customers, and
+  // you can stop and bargain with them yourself (src/conversations.js).
+  const [produceStall,clothStall]=stalls;
+  const traders=[
+    {id:'market-'+produceStall.id,stall:produceStall,person:vendor,voice:'f',engaged:false,callIn:4},
+    {id:'market-'+clothStall.id,stall:clothStall,person:clothSeller,voice:'m',engaged:false,callIn:11},
+  ];
+  let seen=null;
+  const hears=person=>seen&&person.group.visible!==false&&Math.hypot(person.group.position.x-seen.x,person.group.position.z-seen.z)<16;
+  // A customer and the trader agree a price, a line each.
+  function bargain(buyer,buyerVoice,trader){
+    if(!speech||!hears(trader.person)||trader.engaged)return;
+    const [item,,price]=speech.pick(trader.stall.products);
+    const fill=text=>text.replace('{elder}',trader.voice==='f'?'Auntie':'Uncle').replace('{item}',item.toLowerCase()).replace('{price}',price)
+      .replace('{offer}',Math.max(1,Math.round(price*.75))).replace('{deal}',Math.max(1,Math.round(price*.88)));
+    const lines=speech.pick(BARGAINS).map(fill);
+    const line=i=>{
+      if(i>=lines.length||trader.engaged)return;
+      const seller=i%2;
+      const seconds=speech.say(seller?trader.person:buyer,lines[i],{voice:seller?trader.voice:buyerVoice,cast:seller?'staff':'crowd1'});
+      speech.after(seconds+.2,()=>line(i+1));
+    };
+    line(0);
+  }
+  function calls(dt){
+    if(!speech)return;
+    for(const t of traders){
+      t.callIn-=dt;
+      if(t.callIn>0)continue;
+      t.callIn=14+Math.random()*12;
+      if(!t.engaged&&!speech.talking(t.person)&&hears(t.person))speech.say(t.person,speech.pick(TRADER_CALLS[t.stall.id]),{voice:t.voice});
+    }
+  }
+  const produce=produceCustomer(scene,produceBuyer,vendor,()=>bargain(produceBuyer,'m',traders[0]));
   const exchange=stallExchange(scene,clothSeller,'Left',buyer,new THREE.Vector3(28.48,.839,36.33),new THREE.Vector3(27.73,1.02,36.04));
   const taxiRide=taxiBoarding(scene,buyer),curb=new THREE.Vector3(),grip=new THREE.Vector3();
   const touchDoor=arm(buyer,'Left');
@@ -222,6 +257,7 @@ export async function marketPeople(scene){
   ];
   let at=0;
   function update(dt,visitor,bus,taxi){
+    seen=visitor;calls(dt);
     const p=buyer.group.position;
     const sellerPos=clothSeller.group.position;
     const interested=Math.hypot(p.x-sellerPos.x,p.z-sellerPos.z)<2.1 && buyer.group.visible;
@@ -264,7 +300,7 @@ export async function marketPeople(scene){
     }else{
       const [,x,z]=steps[at];
       if(move(buyer,x,z,dt,.97,visitor,carries)){
-        if(at===3){phase='exchange';elapsed=0;}
+        if(at===3){phase='exchange';elapsed=0;bargain(buyer,'f',traders[1]);}
         else if(at===steps.length-1){phase='taxi rank';}
         else {at++;phase=steps[at][0];}
       }
@@ -273,7 +309,10 @@ export async function marketPeople(scene){
     rider.update(dt,visitor,bus);
   }
   const returningTaxi=taxi=>phase==='taxi ride'&&(taxi.laps??0)!==taxiLap;
+  const find=id=>traders.find(t=>t.id===id);
   return {update,
+    talkers:()=>traders.map(t=>({id:t.id,name:t.stall.id==='produce-mat'?'Afia':'Efe',voice:t.voice,person:t.person,p:t.person.group.position,who:'trader',shop:t.stall})),
+    engage:id=>{const t=find(id);if(t)t.engaged=true;},release:id=>{const t=find(id);if(t)t.engaged=false;},
     needsTaxi:taxi=>returningTaxi(taxi)||['taxi rank','taxi approach','taxi handle','taxi boarding','taxi exit'].includes(phase),
     wantsTaxiDoor:taxi=>returningTaxi(taxi)||['taxi handle','taxi boarding','taxi exit'].includes(phase),
     state:()=>({buyer:phase,...produce.state(),purchases:trades,carrying:carries,taxiFares,taxiExits,...rider.state()})};

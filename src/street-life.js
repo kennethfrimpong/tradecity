@@ -139,11 +139,11 @@ function trotro() {
 }
 // A second car from the same model needs its own materials, or repainting it repaints both.
 const ownCopy=source=>{const copy=source.clone(true);copy.traverse(o=>{if(o.isMesh)o.material=o.material.clone();});return copy;};
-export async function loadStreetLife(scene){
+export async function loadStreetLife(scene,speech){
   const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const get=id=>loader.loadAsync(assets[id]);
   const [sedan,taxi,crossover,goat,sheep,traders,crossing]=await Promise.all([
-    ...['sedan','taxi','crossover','goat','sheep'].map(get),marketPeople(scene),streetCrossing(scene),
+    ...['sedan','taxi','crossover','goat','sheep'].map(get),marketPeople(scene,speech),streetCrossing(scene),
   ]);
   let night=false;
   // Copy before roadCar repaints and merges the originals.
@@ -234,5 +234,6 @@ export async function loadStreetLife(scene){
     traffic:traffic.map((t,i)=>({id:i,x:t.x,z:t.z,speed:t.speed,pace:t.pace,trotro:Boolean(t.service),door:t.opening??0,blocked:Boolean(t.blocked)})),
     animals:animals.map((a,i)=>({id:i,kind:i?'sheep':'goat',x:a.group.position.x,z:a.group.position.z})),
   });
-  return {start,update,state,sound,crossing,setNight:value=>{night=value;}};
+  return {start,update,state,sound,crossing,setNight:value=>{night=value;},
+    talkers:traders.talkers,engage:traders.engage,release:traders.release,point:()=>{}};
 }

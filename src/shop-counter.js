@@ -3,12 +3,16 @@ import { money } from './menu.js';
 import { progress } from './progress.js';
 export function createShopCounter(dialog,onClose) {
   const baskets=new Map();
+  // Prices agreed by bargaining at a Market Lane stall: shop id → {item index: price}.
+  const deals=new Map();
+  const priceOf=(i)=>deals.get(shop.id)?.[i]??shop.products[i][2];
   let shop,view,receiptNumber=0;
   function render(focus=false){
-    const cart=baskets.get(shop.id),total=shop.products.reduce((sum,p,i)=>sum+p[2]*cart[i],0);
-    const rows=shop.products.map(([name,unit,price],i)=>{
+    const cart=baskets.get(shop.id),total=shop.products.reduce((sum,p,i)=>sum+priceOf(i)*cart[i],0);
+    const rows=shop.products.map(([name,unit,listed],i)=>{
+      const price=priceOf(i), agreed=price!==listed?`<s>${money(listed)}</s> agreed `:'';
       if(view!=='browse'&&!cart[i])return '';
-      return `<li><div><strong>${name}</strong><small>${unit} · ${money(price)}</small></div>${view==='browse'?
+      return `<li><div><strong>${name}</strong><small>${unit} · ${agreed}${money(price)}</small></div>${view==='browse'?
         `<div class="quantity"><button aria-label="Remove ${name}" data-item="${i}" data-change="-1" ${!cart[i]?'disabled':''}>−</button><span>${cart[i]}</span><button aria-label="Add ${name}" data-item="${i}" data-change="1" ${cart[i]>=20?'disabled':''}>+</button></div>`:
         `<span>${cart[i]} × ${money(price)}</span>`}</li>`;
     }).join('');
@@ -33,12 +37,18 @@ export function createShopCounter(dialog,onClose) {
     }else if(b.hasAttribute('data-review')){view='review';render(true);}
     else if(b.hasAttribute('data-edit')){view='browse';render(true);}
     else if(b.hasAttribute('data-buy')&&view==='review'){
-      const cart=baskets.get(shop.id),total=shop.products.reduce((sum,p,i)=>sum+p[2]*cart[i],0);
+      const cart=baskets.get(shop.id),total=shop.products.reduce((sum,p,i)=>sum+priceOf(i)*cart[i],0);
       const items=shop.products.map(([name],i)=>({name,qty:cart[i]})).filter(item=>item.qty);
       if(!progress.purchase(shop.id,total,items))return render();
       view='receipt';receiptNumber++;render(true);
     }
   });
   dialog.addEventListener('close',()=>{if(view==='receipt')baskets.delete(shop.id);onClose();});
-  return {open(store){shop=store;view='browse';if(!baskets.has(shop.id))baskets.set(shop.id,shop.products.map(()=>0));dialog.showModal();render(true);}};
+  return {open(store,{add}={}){
+      shop=store;view='browse';if(!baskets.has(shop.id))baskets.set(shop.id,shop.products.map(()=>0));
+      // Coming from a bargain: the agreed item is already in the basket.
+      if(add!==undefined){const cart=baskets.get(shop.id);cart[add]=Math.max(1,cart[add]);}
+      dialog.showModal();render(true);
+    },
+    deal(shopId,index,price){deals.set(shopId,{...deals.get(shopId),[index]:price});}};
 }

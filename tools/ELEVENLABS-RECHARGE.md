@@ -3,7 +3,7 @@
 Everything here waits on ElevenLabs credits. The game already works without these recordings:
 people whose lines aren't recorded show a speech bubble with a muffled murmur underneath.
 
-**Total still to record: about 15,400 credits** (572 clips). The free dry run gives the current figure:
+**Total still to record: about 16,000 credits** (592 clips). The free dry run gives the current figure:
 
 ```bash
 node tools/make-sounds.mjs --dry
@@ -39,14 +39,14 @@ mate-call-1, hawker-call-1). Still missing:
 node tools/make-sounds.mjs --only=abena-advance,abena-lunch,yaw-call,adwoa-order,kwame-order,esi-order,kofi-thanks,naa-thanks,guard-thanks,maame-thanks,mate-call-2,hawker-call-2,shopF-1,shopF-2,shopF-food,shopM-1,shopM-2,shopM-food
 ```
 
-## 3. Record the talk in every district in batches (~14,400 credits)
+## 3. Record the talk in every district in batches (~15,000 credits)
 
 Most useful first:
 
 | Batch | Lines | Credits |
 |---|---|---|
 | Shop clerks and stall cooks: greetings, "Next, please", thanks | 74 | ~2,100 |
-| Main crowd voices: chats, calls, hellos, bumps, queue, remarks, orders in every shop | 410 | ~10,500 |
+| Main crowd voices: chats, calls, hellos, bumps, queue, remarks, orders in every shop, Market Lane traders' calls | 430 | ~11,100 |
 | Second chat voices: replies and partings | 70 | ~1,800 |
 
 ```bash
@@ -63,7 +63,8 @@ node tools/make-sounds.mjs --only=talk-crowdF2*,talk-crowdM2*
 
 The conversations from Phase 3 (`src/conversations.js`) are not on the recording list yet. Ask
 Claude to add their fixed lines first: greetings, moods, recommendations, goodbyes and the clerks'
-small talk. Directions are put together on the fly (which shop, how far) and keep the murmur.
+small talk and the Market Lane traders' haggling openers. Directions and quoted prices are put
+together on the fly (which shop, how far, how many cedis) and keep the murmur.
 
 ## 4. Listen and fix
 

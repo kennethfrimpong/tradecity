@@ -74,6 +74,21 @@ export const COURT_CHATS = [
   ['Abla is taking in my kaba for Saturday.', 'Is it ready?', 'She said come at four.'],
   ['Naa’s red red is finished already.', 'Before one o’clock? Ei!', 'Next time we come early.'],
 ];
+// Market Lane traders calling out to passers-by.
+export const TRADER_CALLS = {
+  'produce-mat': ['Fresh tomatoes! Garden eggs!', 'Come and buy, my dear, everything is fresh!', 'Pepper, fresh pepper! Cheap, cheap!',
+    'Customer, come and see!', 'Sweet tomatoes, straight from the farm!'],
+  'cotton-mat': ['Fine cloth, new designs!', 'Come and see, come and see!', 'Headwraps, every colour!',
+    'Wax print, good quality!', 'My customer, look at this one!'],
+};
+// A customer and a trader agreeing a price: [ask, price, push, deal]. {item}, {price} and
+// {offer} are filled in from the stall.
+export const BARGAINS = [
+  ['How much for the {item}?', '{price} cedis, my dear.', 'Ah, {offer}?', 'Okay, take it. {deal}.'],
+  ['{elder}, the {item}, how much?', '{price}.', 'Ei! Reduce it small.', 'For you, {deal}. Last price.'],
+  ['How much is this {item}?', 'Just {price} cedis.', 'I’ll give you {offer}.', 'Hmm. Bring {deal}, let me pack it.'],
+];
+
 // Food stall staff handing food over.
 export const HANDOVER = ['Here you go, enjoy!', 'Your food is ready.', 'Hot and fresh, my dear.'];
 
@@ -135,7 +150,7 @@ export function talkScript(shops) {
   const chats = [...CHATS, ...COURT_CHATS];
   const lead = chats.flatMap(c => c.filter((_, i) => i % 2 === 0)), reply = chats.flatMap(c => c.filter((_, i) => i % 2));
   return {
-    crowd1: [...lead, ...CALLS.flat(), ...QUEUE, ...BUMPS, ...Object.values(HELLOS).flat(), ...Object.values(REMARKS).flat(),
+    crowd1: [...lead, ...CALLS.flat(), ...QUEUE, ...BUMPS, ...Object.values(HELLOS).flat(), ...Object.values(REMARKS).flat(), ...Object.values(TRADER_CALLS).flat(),
       ...shops.filter(shop => shop.products).flatMap(ordersFor)],
     crowd2: [...reply, ...PARTINGS],
     staff: [...Object.values(WELCOME).flat(), ...Object.values(GREET).flat(), ...NEXT, ...Object.values(THANKS).flat(), ...HANDOVER],
