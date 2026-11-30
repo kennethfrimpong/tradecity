@@ -22,11 +22,17 @@ function rapierWasmFile() {
 export default defineConfig({
   plugins:[phonePreview(),rapierWasmFile()],
   base: './',
+  // The game, plus the vendor dashboard and the admin console.
+  build: { rollupOptions: { input: { main: 'index.html', vendor: 'vendor.html', admin: 'admin.html' } } },
   server: {
     host: process.env.HOST || '127.0.0.1',
     port: Number(process.env.PORT) || 5173,
     // The room server for `?online` (server/rooms.mjs). On this Mac it is reached through an SSH
     // tunnel to onerun: ssh -N -L 2567:127.0.0.1:2567 onerun
-    proxy: { '/rooms': { target: 'ws://127.0.0.1:2567', ws: true } },
+    proxy: {
+      '/rooms': { target: 'ws://127.0.0.1:2567', ws: true },
+      // The commerce API (commerce/): `npm run dev` in commerce/, or the onerun tunnel on 8787.
+      '/api': { target: 'http://127.0.0.1:8787' },
+    },
   },
 });

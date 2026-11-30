@@ -21,6 +21,28 @@
         "--strictPort"
       ],
       "port": 4173
+    },
+    {
+      "name": "tradecity-commerce",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "commerce",
+        "run",
+        "dev:standin"
+      ],
+      "port": 8787
+    },
+    {
+      "name": "paystack-standin",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "commerce",
+        "run",
+        "dev-paystack"
+      ],
+      "port": 8788
     }
   ]
 }

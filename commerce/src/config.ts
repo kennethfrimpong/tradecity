@@ -39,6 +39,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (!['console', 'arkesel'].includes(sms)) throw new Error(`Unknown SMS_DRIVER ${sms}`);
   if (!['console', 'smtp'].includes(email)) throw new Error(`Unknown EMAIL_DRIVER ${email}`);
   if (production && (sms === 'console' || email === 'console')) throw new Error('Production needs real SMS and email drivers');
+  if (production && env.PAYSTACK_BASE_URL && env.PAYSTACK_BASE_URL !== 'https://api.paystack.co') throw new Error('Production talks to the real Paystack only');
   return {
     port: Number(env.PORT) || 8787,
     production,
