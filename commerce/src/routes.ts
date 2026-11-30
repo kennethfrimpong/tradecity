@@ -3,6 +3,8 @@
 import type { Route } from './app.ts';
 import { adminRoutes } from './admin.ts';
 import { authRoutes } from './auth.ts';
+import { orderRoutes } from './orders/routes.ts';
 import { storeRoutes } from './stores.ts';
+import { webhookRoutes } from './webhooks.ts';
 
-export const routes: Route[] = [authRoutes, storeRoutes, adminRoutes];
+export const routes: Route[] = [authRoutes, storeRoutes, adminRoutes, orderRoutes, webhookRoutes];
