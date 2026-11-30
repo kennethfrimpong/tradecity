@@ -1,0 +1,27 @@
+// Starts the commerce API: config, database (migrated), providers, routes, background jobs.
+import { serve } from '@hono/node-server';
+import { createApp, type Deps } from './app.ts';
+import { loadConfig } from './config.ts';
+import { openDatabase } from './db.ts';
+import { migrate } from './migrate.ts';
+import { mailDriver, smsDriver } from './notify.ts';
+import { paystackClient } from './paystack/client.ts';
+import { routes } from './routes.ts';
+
+const config = loadConfig();
+const db = await openDatabase(config);
+await migrate(db.sql, console.log);
+const log = (message: string, detail?: Record<string, unknown>) => console.log(JSON.stringify({ at: new Date().toISOString(), message, ...detail }));
+const deps: Deps = {
+  sql: db.sql, config, log, now: () => new Date(),
+  sms: smsDriver(config.sms), mail: mailDriver(config.email), paystack: paystackClient(config.paystackBaseUrl),
+};
+const app = createApp(deps, routes);
+const host = process.env.HOST || '127.0.0.1';
+const server = serve({ fetch: app.fetch, port: config.port, hostname: host }, info => {
+  console.log(`tradecity commerce on http://${host}:${info.port}/api (${config.databaseUrl ? 'postgres' : 'embedded database'}, ${config.production ? 'production' : 'development'})`);
+});
+for (const signal of ['SIGTERM', 'SIGINT'] as const) process.on(signal, () => {
+  server.close();
+  db.close().finally(() => process.exit(0));
+});

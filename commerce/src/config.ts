@@ -1,0 +1,57 @@
+// Settings for the commerce service, read from the environment once at start-up.
+// Secrets live only in the environment (.env locally, /opt/tradecity/.env on onerun).
+import { randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+
+export interface Config {
+  port: number;
+  production: boolean;
+  publicOrigin: string;          // where the game and the dashboards are served from
+  databaseUrl: string | null;    // null → embedded PGlite in dataDir
+  dataDir: string;
+  keyEncryptionKey: Buffer;      // 32 bytes, for vendors' own Paystack keys
+  paystackSecretKey: string | null;
+  paystackBaseUrl: string;
+  sms: { driver: 'console' | 'arkesel'; apiKey: string | null; sender: string };
+  email: { driver: 'console' | 'smtp'; smtpUrl: string | null; from: string };
+  uploadsDir: string;
+  vendorApplications: boolean;
+  orderExpiryMinutes: number;
+}
+
+function devSecret(dataDir: string): Buffer {
+  const file = `${dataDir}/dev-secret`;
+  if (!existsSync(file)) {
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, randomBytes(32).toString('base64'), { mode: 0o600 });
+  }
+  return Buffer.from(readFileSync(file, 'utf8').trim(), 'base64');
+}
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const production = env.NODE_ENV === 'production';
+  const dataDir = env.DATA_DIR || './data';
+  const key = env.KEY_ENCRYPTION_KEY ? Buffer.from(env.KEY_ENCRYPTION_KEY, 'base64') : production ? null : devSecret(dataDir);
+  if (!key || key.length !== 32) throw new Error('KEY_ENCRYPTION_KEY must be 32 bytes, base64 (openssl rand -base64 32)');
+  const sms = (env.SMS_DRIVER || 'console') as Config['sms']['driver'];
+  const email = (env.EMAIL_DRIVER || 'console') as Config['email']['driver'];
+  if (!['console', 'arkesel'].includes(sms)) throw new Error(`Unknown SMS_DRIVER ${sms}`);
+  if (!['console', 'smtp'].includes(email)) throw new Error(`Unknown EMAIL_DRIVER ${email}`);
+  if (production && (sms === 'console' || email === 'console')) throw new Error('Production needs real SMS and email drivers');
+  return {
+    port: Number(env.PORT) || 8787,
+    production,
+    publicOrigin: (env.PUBLIC_ORIGIN || 'http://localhost:5173').replace(/\/$/, ''),
+    databaseUrl: env.DATABASE_URL || null,
+    dataDir,
+    keyEncryptionKey: key,
+    paystackSecretKey: env.PAYSTACK_SECRET_KEY || null,
+    paystackBaseUrl: env.PAYSTACK_BASE_URL || 'https://api.paystack.co',
+    sms: { driver: sms, apiKey: env.ARKESEL_API_KEY || null, sender: env.SMS_SENDER || 'TradeCity' },
+    email: { driver: email, smtpUrl: env.SMTP_URL || null, from: env.EMAIL_FROM || 'TradeCity <no-reply@example.com>' },
+    uploadsDir: env.UPLOADS_DIR || './uploads',
+    vendorApplications: env.VENDOR_APPLICATIONS === 'on',
+    orderExpiryMinutes: Number(env.ORDER_EXPIRY_MINUTES) || 30,
+  };
+}
