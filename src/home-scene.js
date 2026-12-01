@@ -13,6 +13,7 @@ const streetShots = {
   'palm-court':{ from:[25.2,2.45,47.3], to:[26.3,1.34,60.1] },
   garden:{ from:[28.65,2.25,80.33], to:[45.2,1.48,80.05] },
 };
+const marketDispatchShot = { from:[24.6,2.48,27.5], to:[24.7,1.35,35.3] };
 export function createHomeScene(canvas, onPins, onReady) {
   let renderer;
   try { renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power',preserveDrawingBuffer:false}); }
@@ -79,7 +80,7 @@ export function createHomeScene(canvas, onPins, onReady) {
     if(value===ready)return;
     ready=value;onReady(value);
   }
-  const hour = () => view?.night?18.74:view?.sundown?17.22:14.2;
+  const hour = () => view?.night?(view.originalNight?18.95:18.74):view?.sundown?17.22:14.2;
   const variant = () => view.city!=='tradecity'||view.mode==='model'?'model':view.mode;
   function transform(time){
     const mode=variant(), mobile=width<height*.95;
@@ -104,9 +105,9 @@ export function createHomeScene(canvas, onPins, onReady) {
       eye.set(target.x+range*Math.sin(sweep),range*(.91+tilt),target.z+range*Math.cos(sweep));
       return {scene:worldScene,fov:mobile?50:40,mode};
     }
-    const shot=streetShots[view.stop]??streetShots.market;
+    const shot=view.concept==='dispatch'&&view.stop==='market'?marketDispatchShot:streetShots[view.stop]??streetShots.market;
     const [x,y,z]=shot.from;
-    const travel=reducedMotion.matches?0:Math.sin(clock*.28)*(view.night?.19:.36);
+    const travel=reducedMotion.matches?0:view.originalNight?Math.sin(clock*.38)*.44:Math.sin(clock*.28)*(view.night?.19:.36);
     target.set(...shot.to);
     target.x+=angle*3;
     eye.set(x+travel+angle*1.35,y+tilt*3,z+travel*.18);
@@ -162,8 +163,8 @@ export function createHomeScene(canvas, onPins, onReady) {
       }
       const [x,,z]=mapSpots[view.stop]??mapSpots.market;
       world.trackLight(x,z,0);
-      nightFill.intensity=view.night?(mode==='map'?.58:.29):0;
-      windowLight.intensity=view.night&&mode==='street'?17:0;
+      nightFill.intensity=view.night&&!view.originalNight?(mode==='map'?.58:.29):0;
+      windowLight.intensity=view.night&&!view.originalNight&&mode==='street'?17:0;
       windowLight.position.set(x+1.7,2.65,z+.9);
     }
     renderer.render(frame.scene,camera);
@@ -178,7 +179,7 @@ export function createHomeScene(canvas, onPins, onReady) {
     const previousMode=view?variant():'';
     const cityChanged=next.city!==view?.city;
     const stopChanged=next.stop!==view?.stop;
-    const nightChanged=next.night!==view?.night||next.sundown!==view?.sundown;
+    const nightChanged=next.night!==view?.night||next.sundown!==view?.sundown||next.originalNight!==view?.originalNight;
     view=next;
     if(previousMode!==variant()||cityChanged)reset();
     if(stopChanged)panX=panZ=0;
