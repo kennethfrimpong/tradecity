@@ -5,6 +5,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { roadCar } from './traffic-vehicle.js';
 import { trotro } from './street-minibus.js';
+import { towerBridge } from './preview-tower-bridge.js';
+import { placePreviewBlocks } from './city-preview-skyline.js';
+import { makeCityShowcase } from './city-preview-showcase.js';
 import sedan from './assets/streetlife/sedan.glb?url';
 import crossover from './assets/streetlife/osu-crossover.glb?url';
 import taxi from './assets/streetlife/osu-door-taxi.glb?url';
@@ -18,7 +21,7 @@ import pavement from './assets/visit/pavement.jpg';
 
 export const streetPreviewNames = {
   lagos: 'CMS Marina',
-  london: 'Leake Street, Waterloo',
+  london: 'Queen’s Walk, Tower Bridge',
   'new-york': 'Willoughby Avenue, Brooklyn',
 };
 
@@ -66,6 +69,7 @@ function surfaceMaterials() {
     pavement: textured(pavement, '#b5a6a7', 54, 2),
     viaduct: masonry('#846257', 54, 1.8),
     piers: masonry('#795d57', 3, 4),
+    limestone:masonry('#b5afa0',2.85,7),
     house: brickColors.map(color => masonry(color, 4, 10)),
   };
   return surfaces;
@@ -95,18 +99,13 @@ export function makeStreetPreview(id) {
   const lagos = id === 'lagos';
   const london = id === 'london';
   const crossingX = lagos ? -13 : 0;
-  const local = {
-    lagos: {name:'Bisi', model:'ama', line:'The Marina ferry leaves from the landing behind the market. Look for the blue canopy.'},
-    london: {name:'Ellis', model:'neighbor', line:'Leake Street runs under the station. The arch on this side is the way in.'},
-    'new-york': {name:'Marisol', model:'reader', line:'Most of these brownstones are more than a century old. The stoops are where everybody catches up.'},
-  }[id];
   const scene = new THREE.Scene();
   const surface = surfaceMaterials();
   const sky = lagos ? '#a28382' : london ? '#778390' : '#837e92';
   scene.background = new THREE.Color(sky);
-  scene.fog = new THREE.FogExp2(sky, lagos ? .014 : .016);
+  scene.fog = new THREE.FogExp2(sky, london ? .0108 : .012);
   scene.add(new THREE.HemisphereLight('#c4d7f3', '#b58c76', 1.65));
-  const sunset=new THREE.Mesh(new THREE.SphereGeometry(150,24,14),new THREE.ShaderMaterial({
+  const sunset=new THREE.Mesh(new THREE.SphereGeometry(194,24,14),new THREE.ShaderMaterial({
     uniforms:{horizon:{value:new THREE.Color(sky)},zenith:{value:new THREE.Color('#253955')}},
     side:THREE.BackSide,depthWrite:false,
     vertexShader:`
@@ -134,7 +133,7 @@ export function makeStreetPreview(id) {
   dusk.shadow.normalBias=.045;
   dusk.shadow.bias=-.00022;
   scene.add(dusk);
-  const materials = new Map(), geometries = new Map(), fixedMeshes = [];
+  const materials = new Map(), unitBox = new THREE.BoxGeometry(1,1,1), fixedMeshes = [];
   const glass = new THREE.MeshStandardMaterial({ color: '#ffc77e', emissive: '#ffa149', emissiveIntensity: .65, roughness: .38 });
   const darkGlass = new THREE.MeshStandardMaterial({ color: '#283348', metalness: .35, roughness: .26 });
   const waterMaterial = new THREE.MeshStandardMaterial({ color: '#384d61', roughness: .25, metalness: .35 });
@@ -144,14 +143,13 @@ export function makeStreetPreview(id) {
     return materials.get(color);
   }
   function box(x, y, z, w, h, d, color, parent = scene) {
-    const key = [w, h, d].join(',');
-    if (!geometries.has(key)) geometries.set(key, new THREE.BoxGeometry(w, h, d));
-    const mesh = new THREE.Mesh(geometries.get(key), material(color));
+    const mesh = new THREE.Mesh(unitBox, material(color));
     mesh.position.set(x, y, z);
+    mesh.scale.set(w,h,d);
     mesh.castShadow=h>=.15&&y>.2;
     mesh.receiveShadow=true;
     parent.add(mesh);
-    if(parent===scene)fixedMeshes.push(mesh);
+    if(parent===scene||parent.userData.staticPreview)fixedMeshes.push(mesh);
     return mesh;
   }
   function prop(url,x,y,z,height,angle=0){
@@ -226,7 +224,37 @@ export function makeStreetPreview(id) {
     return entry;
   }
 
-  box(0, -.225, 7.5, 156, .36, 29, '#64535c');
+  box(0, -.225, 18, 236, .36, 50, '#64535c');
+  const northGround=london?12:lagos?6:28;
+  box(0,-.225,-northGround/2,234,.36,northGround,'#64535c');
+  const outerBlocks=[];
+  for(let i=0;i<21;i++){
+    const x=-106+i*10.8;
+    const width=7+(i*7)%5;
+    outerBlocks.push([x,lagos?20+(i%4)*2:30+(i%3)*4,width,8+(i%3)*2,8+(i*7)%12,i]);
+    outerBlocks.push([x,48+(i%3)*6,width+1,10,11+(i*11)%16,i+2]);
+    if(!london){
+      const z=lagos?-30-(i%4)*8:-19-(i%3)*8;
+      outerBlocks.push([x,z,width,8,10+(i*13)%23,i+1]);
+      outerBlocks.push([x-2,z-26,width+2,9,13+(i*17)%20,i+2]);
+    }
+  }
+  for(const side of [-1,1]){
+    outerBlocks.push([side*56,11.5,7.5,5.7,lagos?7.5:9.4,1]);
+    outerBlocks.push([side*68,1.4,8.4,6.1,lagos?11.7:12.9,3]);
+    outerBlocks.push([side*51,-7.6,7.2,6.1,lagos?7.8:11.2,4]);
+  }
+  placePreviewBlocks(id,box,outerBlocks);
+  for(const side of [-1,1]){
+    const x=side*63;
+    box(x,-.046,4.9,16,.13,11.8,surface.asphalt).rotation.y=side*.25;
+    box(side*74,-.048,2.75,16,.13,12.4,surface.asphalt).rotation.y=side*.45;
+    box(side*85,-.049,-.15,21,.13,12.1,surface.asphalt).rotation.y=side*.71;
+    for(const n of [0,1,2,3]){
+      box(side*(60+n*5.7),.13,11.85-n*.9,7,.22,2.55,surface.pavement).rotation.y=side*.25;
+      lamp(side*(50+n*9.3),11.2-n*.63);
+    }
+  }
   box(0, -.05, 6, 112, .12, 8.7, surface.asphalt);
   box(0, .055, .25, 112, .25, 3.15, surface.pavement);
   box(0, .06, 12.65, 112, .28, 4.95, surface.pavement);
@@ -245,7 +273,7 @@ export function makeStreetPreview(id) {
   if(!lagos){
     for(let i=-4;i<8;i++){
       const x=i*8.6+.35;
-      const h=5.9+i%3*.8;
+      const h=5.9+(i+6)%3*.8;
       box(x,h/2,20.7,8.15,h,8.5,london?surface.piers:surface.house[(i+4)%4]);
       box(x,h,16.55,8.3,.29,.43,'#987d70');
       for(const dx of [-2.3,0,2.3])for(const y of [1.8,4.02]){
@@ -266,19 +294,19 @@ export function makeStreetPreview(id) {
     box(x, .204, 11.6, .027, .012, 2.8, '#816d67');
   }
   for (let z = 2.9; z <= 10; z += .78) box(crossingX, .027, z, 2.45, .018, .36, '#bbb5ad');
-  for (const x of [-17, -5, 8, 20, 32]) lamp(x, .89);
+  for (const x of [-17, -5, lagos?11.9:8, 20, 32]) lamp(x, .89);
 
   const people = [];
   const cast = ['customer','neighbor','browser','visitor','reader','ama'];
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)for(const [i, model] of cast.entries()){
-    const x = -13 + i * 7.4, z = i % 3 === 0 ? 11.45 : .88;
+    const x = -13 + i * 7.4, z = i % 3 === 0 ? 11.45 : (london&&i===3?-5.8:.88);
     const speed = i % 2 ? .88 : -1.05;
     actor(scene, model).then(person => {
       person.group.position.set(x,.2,z);
       person.group.rotation.y = speed > 0 ? -Math.PI / 2 : Math.PI / 2;
       const coat = (lagos?['#a66d48','#3b6c73','#94634c','#626856','#846383','#9b8060']:['#565e67','#687766','#8b5957','#566073','#786850','#685e74'])[i];
       dressStreetPerson(person,{top:coat,bottom:i%2?'#3f4757':'#555056',hair:i%3?'crop':'braids',accessories:i%2?['satchel']:[]});
-      people.push({person,x,speed});
+      people.push({person,x,speed,span:6+(i%3)*1.6});
     }).catch(error=>console.warn('Could not load a city preview pedestrian',error));
   }
 
@@ -290,25 +318,21 @@ export function makeStreetPreview(id) {
     addTraffic(london?taxi:crossover,{x:32,dir:-1,lane:id==='new-york'?4.63:8.52,speed:4.1,plateRegion,length:4.54,color:london?0x556259:0x496074,
       number:lagos?'LND 147 GC':london?'LK23 DFP':'KEM 2901'}),
   ];
-  const guideX=crossingX+8.1,guideZ=11.4;
-  actor(scene,local.model,'Idle',{relaxedStanding:true}).then(guide=>{
-    guide.group.position.set(guideX,.2,guideZ);
-    guide.group.rotation.y=Math.PI/2;
-    dressStreetPerson(guide,{top:lagos?'#857746':london?'#776471':'#8a635a',bottom:'#414753',hair:'braids'});
-    local.guide=guide;
-  }).catch(error=>console.warn('Could not load the preview host',error));
-  let ferry;
+  let ferry, riverboat;
   if (lagos) {
     box(0, -.17, -53, 200, .13, 108, waterMaterial);
     box(0, .02, -16.7, 112, .18, 1.2, '#79605a');
-    for (let i = 0; i < 12; i++) {
-      const x = i * 7 - 35;
-      const height = 3 + i * 7 % 13;
-      box(x, height / 2, -44 - (i % 4) * 6, 4.7, height, 5, ['#686278','#7c7584','#5d576c'][i % 3]);
-      for (let f = 1; f < height - 1; f += 1.9) {
-        box(x + 1.1, f, -41.43 - (i % 4) * 6, .45, .42, .035, i % 3 === 0 ? glass : '#a097a2');
-      }
+    box(-25,4.3,-9.4,61,.64,3.6,'#9b8982');
+    box(-25,4.8,-8.16,61,.28,.15,'#748094');
+    box(-25,4.81,-9.64,61,.19,.36,'#83949e');
+    for(const x of [-53,-43,-33,-23,-13,-3,7]){
+      box(x,1.89,-9.7,.48,4.27,.49,'#807472');
+      box(x,3.85,-9.7,1.18,.42,1.18,'#8b7772');
     }
+    box(-28,5.47,-9.5,18,.33,5.2,'#52677d');
+    box(-29,5.13,-9.6,19,.17,4.8,'#a29690');
+    for(const x of [-34,-29,-24])box(x,4.95,-7.12,1.2,.12,.065,glass);
+    sign('MARINA STATION',-28,5.88,-6.69,5.65,'#415f77');
     for (let i = 0; i < 6; i++) {
       if (i === 4) continue;
       const x = i * 5.45 - 10.5;
@@ -344,11 +368,6 @@ export function makeStreetPreview(id) {
     box(12.91,1.09,-4.93,.1,.09,4.58,'#736569');
     for (const [x,h,z] of [[-15,6.5,-4.9],[26,7.4,-4.4],[35,5.74,-2.1]])prop(palm,x,0,z,h,x*.17);
     for(const [x,z] of [[2.72,13.55],[11.8,14.05],[21.38,13.8]])prop(plant,x,.2,z,1.15,x*.416);
-    actor(scene,'hawker','Serve').then(vendor=>{
-      vendor.group.position.set(5.94,.17,-2.15);
-      vendor.group.rotation.y=Math.PI;
-      local.vendor=vendor;
-    }).catch(error=>console.warn('Could not load the Marina vendor',error));
     ferry = new THREE.Group();
     scene.add(ferry);
     box(0, 0, 0, 7.3, .64, 2.6, '#733f43', ferry);
@@ -357,54 +376,66 @@ export function makeStreetPreview(id) {
     box(-.7, 1, 1.11, 2.99, .41, .08, glass, ferry);
     box(-.7, 1.36, 0, 3.6, .13, 2.3, '#954c43', ferry);
   } else if (london) {
-    const brick = '#715049';
-    box(0, 7.05, -3.55, 85, 2.55, 7.1, surface.viaduct);
-    box(0, 8.44, -.03, 85, .25, .54, '#ae8b72');
-    box(0, 6.01, -.016, 85, .18, .33, '#9d7260');
-    for (let i = -5; i < 6; i++) {
-      const x = i * 7.2;
-      box(x + 3.31, 2.94, -3.48, .9, 5.96, 7.2, surface.piers);
-      box(x + 3.31, .34, .21, 1.03, .62, .39, '#807572');
-      box(x + 3.31, 3.17, .27, .89, .16, .36, stone);
-      box(x, 2.65, -3.15, 6.72, 5.34, .13, '#443640');
-      const arch = new THREE.Mesh(new THREE.RingGeometry(2.63, 3.22, 22, 1, 0, Math.PI), material('#ac7f6b'));
-      arch.position.set(x -.235, 2.83, .16);
-      scene.add(arch);
-      for (const side of [-1, 1]) box(x - .235 + side * 2.93, 1.4, .15, .59, 2.8, .21, brick);
-      for (let j = 0; j < 19; j++) {
-        const a = .085 + j * .165;
-        const seam = box(x - .235 + Math.cos(a) * 2.938, 2.83 + Math.sin(a) * 2.938, .178, .022, .58, .065, '#674c4e');
-        seam.rotation.z = a - Math.PI / 2;
-      }
-      if (i===1) {
-        box(x-.235,.05,-1.21,5.12,.17,4.8,surface.pavement);
-        for(const dx of [-1.72,1.72]){
-          box(x-.235+dx,1.45,-2.05,1.05,2.8,.14,'#986f7b');
-          for(let j=0;j<6;j++)box(x-.235+dx, .68+j*.29,-1.968,.91,.13,.021,['#a86c79','#64877d','#b78b5c'][j%3]).rotation.z=(j%2?.24:-.24);
-        }
-        continue;
-      }
-      if (i < -2 || i > 4) continue;
-      box(x - .235, 1.6, -1.25, 4.7, 3.14, .16, '#48615f');
-      for (const dx of [-1.5, -.51, .48, 1.47]) window(x + dx - .235, 1.57, -1.12, dx !== .48, .79, 1.48);
+    const quay='#8f8580';
+    box(10,-.26,-43,250,.14,61,waterMaterial);
+    box(8,-.26,-20,246,.14,15,waterMaterial);
+    box(0,.02,-7.05,158,.28,10.86,surface.pavement);
+    box(0,.03,-12.63,158,.52,.44,quay);
+    box(0,.323,-12.66,157,.16,.56,stone);
+    for(let x=-77;x<78;x+=2.06){
+      box(x,.65,-12.55,.097,.66,.092,'#46515c');
+      box(x+.99,.927,-12.55,2.02,.071,.073,'#576370');
     }
-    sign('WATERLOO', 4.4, 6.73, .27, 5.54, '#30394e', '#f7daae');
-    sign('LEAKE STREET',6.96,5.12,-.22,2.9,'#323640');
-    sign('RIVERSIDE CAFE', -.24, 3.48, -.94, 2.65, '#9b4141');
-    sign('BOOKSTALL', 14.14, 3.49, -.94, 2.54, '#4c5f59');
-    for(const x of [-2.23,3.24,16.12,25.12])prop(plant,x,.18,1,1.09,x*.13);
-    for(const x of [-11,26,33])prop(shadeTree,x,.2,14.44,5.95,x*.11);
-    for(const x of [1.81,11.38]){
-      box(x,1.11,1.28,.09,2.24,.09,'#403d44');
-      box(x,2.19,1.28,.21,.28,.24,'#45414b');
-      box(x,2.2,1.417,.12,.116,.036,glass);
+    box(19,-.11,-76,216,.35,15,quay);
+    box(19,.1,-68.6,216,.24,.33,stone);
+    placePreviewBlocks(id,box,Array.from({length:20},(_,i)=>[
+      -78+i*10.6,-75-(i%3)*5,8.1+(i%3),9.5,5.8+(i*11)%17,i,
+    ]));
+    placePreviewBlocks(id,box,Array.from({length:7},(_,i)=>[
+      -56+i*7.8,-4.33,7.6,5.72,7.8+(i%3)*1.5,i,
+    ]));
+    for(const x of [-40,-31,-21,-11,-1,11,22,35,47]){
+      lamp(x,-11.24);
+      if(x%2!==0)prop(plant,x,.17,-10.78,.93,x*.43);
     }
-    for (let j = 0; j < 11; j++) {
-      const height = 4 + j * 5 % 11;
-      box(j * 6 - 16, height / 2, -15 - j % 4 * 2, 5.2, height, 5.5, '#65647a');
+    const bridge=towerBridge(scene,box,material,surface.limestone);
+    const farEnd=bridge.localToWorld(new THREE.Vector3(43,0,0));
+    const nearEnd=bridge.localToWorld(new THREE.Vector3(-43,0,0));
+    for(const end of [nearEnd,farEnd]){
+      box(end.x,1.73,end.z,8.8,3.46,6.4,quay).rotation.y=bridge.rotation.y;
+      box(end.x,3.54,end.z,8.9,.23,5.6,surface.asphalt).rotation.y=bridge.rotation.y;
+    }
+    riverboat=new THREE.Group();
+    const hull=new THREE.Shape();
+    hull.moveTo(-3.95,-1.03);
+    hull.lineTo(2.48,-1.03);
+    hull.quadraticCurveTo(3.74,-.86,4.38,0);
+    hull.quadraticCurveTo(3.74,.86,2.48,1.03);
+    hull.lineTo(-3.95,1.03);
+    hull.closePath();
+    const boatHull=new THREE.Mesh(new THREE.ExtrudeGeometry(hull,{depth:.57,bevelEnabled:true,bevelSize:.08,bevelThickness:.065,bevelSegments:2}),material('#4b535d'));
+    boatHull.rotation.x=-Math.PI/2;
+    boatHull.position.y=-.18;
+    riverboat.add(boatHull);
+    box(-.25,.65,0,5.85,.68,1.89,'#b2b1a3',riverboat);
+    box(-.39,1.02,0,6.0,.13,2.05,'#627082',riverboat);
+    for(const side of [-1,1])for(let pane=0;pane<7;pane++){
+      box(-2.71+pane*.78,.73,side*.951,.62,.37,.035,pane%3===1?darkGlass:glass,riverboat);
+    }
+    box(2.2,1.14,0,.11,.37,.106,'#819198',riverboat);
+    box(2.2,1.36,0,.18,.108,.165,glass,riverboat);
+    scene.add(riverboat);
+    for(const x of [-13,-5,34,47])prop(shadeTree,x,.17,-4.2,5.4,x*.3);
+    for(const x of [-11,28,34])prop(shadeTree,x,.2,14.44,5.95,x*.11);
+    sign('QUEEN’S WALK',-8.56,2.43,-2.49,2.87,'#3a4b5b');
+    box(-8.56,.95,-2.57,.085,1.91,.085,'#38434c');
+    for(const [x,z] of [[4,-6.15],[20,-8.1],[45,-6.8]]){
+      box(x,.58,z,1.54,.085,.48,'#70554f');
+      box(x,.85,z-.21,1.54,.37,.052,'#82665f');
+      for(const dx of [-.6,.6])box(x+dx,.33,z,.09,.49,.45,'#454953');
     }
   } else {
-    for (let i = -3; i < 10; i++) {
+    for (let i = -6; i < 11; i++) {
       const x = i * 5.62 + .65;
       const height = 9.4 + (i + 3) % 3 * 1.3;
       box(x, height / 2, -3.2, 5.55, height, 6.3, surface.house[(i + 3) % 4]);
@@ -437,9 +468,16 @@ export function makeStreetPreview(id) {
         }
         window(x + 1.76, 1.65, .06, i % 2 === 0);
       }
-      if (i > 2) {
-        box(x + 1, height + 1.1, -3.1, 2.5, 2.1, 2.5, '#594c56');
-        box(x + 1, height + 2.2, -3.1, 2.65, .22, 2.65, '#7e686b');
+      if(i%4===2){
+        const tank=new THREE.Mesh(new THREE.CylinderGeometry(1.13,1.14,1.97,16),material('#624d46'));
+        tank.position.set(x+.72,height+1.39,-3.62);
+        scene.add(tank);
+        const lid=new THREE.Mesh(new THREE.ConeGeometry(1.22,.49,16),material('#424651'));
+        lid.position.set(x+.72,height+2.62,-3.62);
+        scene.add(lid);
+        for(const dx of [-.7,.7])for(const dz of [-.7,.7])box(x+.72+dx,height+.28,-3.62+dz,.12,.59,.12,'#3f3e43');
+      }else if(i>2){
+        box(x+1,height+.61,-3.1,2.4,1.18,2.3,'#594c56');
       }
     }
     sign('JUNIPER DELI', 6.36, 3.05, 1.26, 4.3, '#793945');
@@ -455,49 +493,51 @@ export function makeStreetPreview(id) {
   }
   lamp(18, 11.91, brass);
 
-  function groundAt(x,z) {
-    if(lagos&&Math.abs(x-11.4)<1.39&&z>-8.83&&z<=1.18)return z<-.6?.26:.18;
-    if(london&&Math.abs(x-6.96)<1.44&&z>-2.85&&z<=1.18)return .18;
-    if(x < crossingX-14 || x > crossingX+28 || z < 1.17 || z > 12.74)return null;
-    if(local.guide&&Math.hypot(x-guideX,z-guideZ)<.39)return null;
-    if(z<=1.81)return .18;
-    if(z>=10.19)return .2;
-    return Math.abs(x-crossingX)<1.11 ? .012 : null;
-  }
-
-  function tick(time, dt = 0, walker) {
-    const crossingOccupied=walker&&walker.z>1.78&&walker.z<10.22;
+  const showcase=makeCityShowcase(id, scene, box, sign, glass);
+  function tick(time, dt = 0) {
     for(const vehicle of vehicles){
-      const approach=(crossingX-vehicle.x)*vehicle.dir;
-      const braking=crossingOccupied&&approach>=2.4&&approach<5.1;
-      if(!braking)vehicle.x+=vehicle.dir*vehicle.speed*dt;
-      if(vehicle.x>42)vehicle.x=-38;
-      if(vehicle.x<-38)vehicle.x=42;
-      vehicle.group.position.set(vehicle.x,.013,vehicle.lane);
-      vehicle.lights?.(braking,true);
-      if(!braking)for(const wheel of vehicle.wheels)wheel.pivot.rotation.x+=vehicle.speed*dt/wheel.radius;
+      vehicle.x+=vehicle.dir*vehicle.speed*dt;
+      if(vehicle.x>89)vehicle.x=-89;
+      if(vehicle.x<-89)vehicle.x=89;
+      const offset=Math.max(0,Math.abs(vehicle.x)-54);
+      vehicle.group.position.set(vehicle.x,.013,vehicle.lane-offset*.18);
+      vehicle.group.rotation.y=vehicle.dir*Math.PI/2+Math.sign(vehicle.x)*Math.min(.24,offset*.035);
+      vehicle.lights?.(false,true);
+      for(const wheel of vehicle.wheels)wheel.pivot.rotation.x+=vehicle.speed*dt/wheel.radius;
+    }
+    if(riverboat){
+      riverboat.position.set(8+Math.sin(time*.018)*55,-.025+Math.sin(time*1.73)*.036,-32.4);
+      riverboat.rotation.z=Math.sin(time*1.24)*.017;
+      riverboat.rotation.y=Math.cos(time*.018)<0?Math.PI:0;
     }
     if (ferry) {
       ferry.position.set(20 - (time * .74 + 3) % 40, .01 + Math.sin(time * 1.7) * .044, -8.68);
       ferry.rotation.z = Math.sin(time * .9) * .022;
       waterMaterial.roughness = .29 + Math.sin(time * .3) * .07;
     }
-    local.guide?.animate(dt,0);
-    local.vendor?.animate(dt,0);
-    for (const {person,x,speed} of people) {
-      person.group.position.x=x+((time*Math.abs(speed))%49)*Math.sign(speed);
-      person.animate(dt,Math.abs(speed));
+    for (const {person,x,speed,span} of people) {
+      const walk=(time*Math.abs(speed))%(2*span);
+      const direction=walk<span?1:-1;
+      person.group.position.x=x+Math.sign(speed)*(walk<span?walk:2*span-walk);
+      if(dt>0){
+        const facing=-Math.sign(speed)*direction*Math.PI/2;
+        const angle=person.group.rotation.y;
+        person.group.rotation.y=angle+Math.atan2(Math.sin(facing-angle),Math.cos(facing-angle))*(1-Math.exp(-6*dt));
+        person.animate(dt,Math.abs(speed));
+      }
     }
+    return showcase.frame(time,dt);
   }
   const groups=new Map();
   for(const mesh of fixedMeshes){
-    const key=mesh.geometry.id+':'+mesh.material.id+':'+mesh.castShadow;
+    const key=mesh.parent.id+':'+mesh.material.id+':'+mesh.castShadow;
     if(!groups.has(key))groups.set(key,[]);
     groups.get(key).push(mesh);
   }
   for(const meshes of groups.values()){
     if(meshes.length<4)continue;
     const [first]=meshes;
+    const parent=first.parent;
     const batch=new THREE.InstancedMesh(first.geometry,first.material,meshes.length);
     batch.castShadow=first.castShadow;
     batch.receiveShadow=true;
@@ -506,12 +546,11 @@ export function makeStreetPreview(id) {
       batch.setMatrixAt(index,mesh.matrix);
       mesh.removeFromParent();
     });
-    scene.add(batch);
+    parent.add(batch);
   }
   tick(0);
   return {
-    scene, tick, groundAt, crossingX, hasGuide:()=>Boolean(local.guide), local: {...local, x:guideX, z:guideZ},
-    from: lagos ? [-7.2, 3.25, 14.4] : london ? [-7.4, 3.05, 14.7] : [-7.2, 3.1, 15.2],
-    toward: lagos ? [9.1, 1.8, -1.1] : london ? [9.4, 2.35, -.7] : [10.1, 2.6, -.3],
+    scene, tick,
+
   };
 }

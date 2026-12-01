@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { makeStreetPreview } from './city-street-previews.js';
 import { makeCityModel } from './home-diorama.js';
-import { startPreviewWalk } from './home-preview-walk.js';
 
 const { clamp, damp } = THREE.MathUtils;
 const v = (x,y,z) => new THREE.Vector3(x,y,z);
@@ -16,10 +15,10 @@ const streetShots = {
   garden:{ from:[31.1,2.22,80.14], to:[45.2,1.48,80.05] },
 };
 const marketDispatchShot = { from:[24.6,2.48,27.5], to:[24.7,1.35,35.3] };
-export function createHomeScene(canvas, onPins, onReady) {
+export function createHomeScene(canvas, onPins, onReady, onPreviewCue) {
   let renderer;
   try { renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power',preserveDrawingBuffer:false}); }
-  catch { onReady('fallback'); return { update(){}, zoom(){}, rotate(){}, pan(){}, reset(){}, beginWalk:async()=>null, endWalk(){} }; }
+  catch { onReady('fallback'); return { update(){}, zoom(){}, rotate(){}, pan(){}, reset(){} }; }
   renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure=1.12;
@@ -43,7 +42,7 @@ export function createHomeScene(canvas, onPins, onReady) {
   let lastFrame=0, physicsTime=0, clock=0, lastView='', visible=true, timer=0;
   let width=0,height=0;
   const streetGuest={x:24,y:0,z:26,facing:0};
-  let walking, walkRevision=0;
+  let previewClock=0, lastCue='', lastShot;
 
   function resize(){
     const rect=canvas.getBoundingClientRect();
@@ -92,40 +91,25 @@ export function createHomeScene(canvas, onPins, onReady) {
     return streetPreviews.get(id);
   }
 
-  async function beginWalk(look) {
-    if(variant()!=='city-street')return null;
-    const preview=previewFor(view.city), revision=++walkRevision;
-    const next=await startPreviewWalk(preview,look);
-    if(revision!==walkRevision){
-      next.dispose();
-      return null;
-    }
-    walking=next;
-    return { local:preview.local, input:next.input, clear:next.clear, nearGuide:next.nearGuide };
-  }
-
-  function endWalk() {
-    walkRevision++;
-    walking?.dispose();
-    walking=null;
-  }
-
   function transform(time,dt){
     const mode=variant(), mobile=width<height*.95;
     if(mode==='city-street'){
       const preview=previewFor(view.city);
-      preview.tick(time,reducedMotion.matches&&!walking?0:dt,walking?.position);
-      if(walking){
-        walking.frame(dt,eye,target);
-        return {scene:preview.scene,fov:mobile?71:56,mode:'walk'};
+      const motion=view.paused||view.dialogOpen()?0:dt;
+      previewClock+=motion;
+      const {from,toward,shot,cue}=preview.tick(previewClock,motion);
+      if(lastCue!==cue?.id||lastShot!==shot){
+        lastCue=cue?.id;
+        lastShot=shot;
+        onPreviewCue(cue,shot);
       }
-      const drift=reducedMotion.matches?0:Math.sin(time*.32)*.56;
-      eye.set(...preview.from);
-      eye.x+=drift+angle;
-      eye.y+=tilt*2;
-      target.set(...preview.toward);
-      target.x+=angle*3+(mobile?1.9:0);
-      return {scene:preview.scene,fov:(mobile?67:52)/zoom,mode};
+      const drift=reducedMotion.matches?0:Math.sin(previewClock*.30)*.25;
+      eye.set(...from);
+      eye.x+=drift;
+      target.set(...toward);
+      const portraitBridge=mobile&&view.city==='london'&&shot===0;
+      if(portraitBridge)target.x+=3.1;
+      return {scene:preview.scene,fov:portraitBridge?73:mobile?67:52,mode,shot};
     }
     if(mode==='model'){
       const id=view.city;
@@ -178,9 +162,9 @@ export function createHomeScene(canvas, onPins, onReady) {
       if(!worldFailed)notify('loading');
       return;
     }
-    if(!reducedMotion.matches||walking)clock+=dt;
+    if(!reducedMotion.matches)clock+=dt;
     const frame=transform(clock,dt);
-    const key=frame.mode+'-'+view.city+(view.live&&mode==='street'?'-'+view.stop:'');
+    const key=frame.mode+'-'+view.city+(view.live&&mode==='street'?'-'+view.stop:'')+(frame.shot??'');
     if(lastView!==key||reducedMotion.matches){
       camera.position.copy(eye);
       focus.copy(target);
@@ -225,7 +209,13 @@ export function createHomeScene(canvas, onPins, onReady) {
     const stopChanged=next.stop!==view?.stop;
     const nightChanged=next.night!==view?.night||next.sundown!==view?.sundown||next.originalNight!==view?.originalNight;
     view=next;
-    if(previousMode!==variant()||cityChanged){endWalk();reset();}
+    if(previousMode!==variant()||cityChanged){
+      previewClock=0;
+      lastCue='';
+      lastShot=undefined;
+      reset();
+      onPreviewCue(null);
+    }
     if(stopChanged)panX=panZ=0;
     if(variant()==='still')notify('still');
     if(variant()==='street'||variant()==='map'){
@@ -243,7 +233,6 @@ export function createHomeScene(canvas, onPins, onReady) {
     panZ=clamp(panZ+(dx*Math.sin(direction)+dy*Math.cos(direction))*unit,-62,62);
   }
   function rotate(dx,dy){
-    if(walking){walking.rotate(dx,dy);return;}
     const mode=variant();
     angle=clamp(angle+dx*(mode==='street'?.004:.008),mode==='street'?-.65:-2.6,mode==='street'?.65:2.6);
     tilt=clamp(tilt+dy*.004,mode==='street'?-.24:-.48,.7);
@@ -251,5 +240,5 @@ export function createHomeScene(canvas, onPins, onReady) {
   function magnify(amount){zoom=clamp(zoom*amount,.76,1.82);}
   timer=requestAnimationFrame(loop);
   window.addEventListener('pagehide',event=>{if(!event.persisted)cancelAnimationFrame(timer);});
-  return {update,rotate,pan,zoom:magnify,reset,beginWalk,endWalk};
+  return {update,rotate,pan,zoom:magnify,reset};
 }

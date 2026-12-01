@@ -5,7 +5,6 @@ import './home-prototypes.css';
 import './tradecity-home.css';
 import { streetPreviewNames } from './city-street-previews.js';
 import { mountHomePlayer } from './home-player.js';
-import { savedPlayerProfile } from './player-setup.js';
 import { cities, futureCities } from './cities.js';
 import { modelCities } from './home-diorama.js';
 import { createHomeScene } from './home-scene.js';
@@ -42,10 +41,8 @@ const continents = {
 const continentOf = id => Object.keys(continents).find(name=>continents[name].includes(id));
 const isFeatured = id => modelCities.includes(id);
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const touchControls = matchMedia('(pointer: coarse)');
-const walkingKeys={w:'up',arrowup:'up',s:'down',arrowdown:'down',a:'left',arrowleft:'left',d:'right',arrowright:'right'};
-let walkControls, walkUpdate=0;
-let walkOpen=false;
+let previewAudio=false, activeCue=null, recentSpeech='';
+const voiceOutput=window.speechSynthesis;
 const places=[...cities,...futureCities];
 const featured=modelCities.map(id=>places.find(city=>city.id===id));
 const find = id => places.find(place=>place.id===id);
@@ -57,8 +54,8 @@ const state = { concept:'night',city:'tradecity',region:'All',stop:'palm-court',
 const svgPaths = {
   atlas:'<path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16"/>',
   grid:'<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>',
-  up:'<path d="m5 15 7-7 7 7"/>',
-  down:'<path d="m5 9 7 7 7-7"/>',
+  audio:'<path d="M4 9h4l5-4v14l-5-4H4zM17 8a5 5 0 0 1 0 8m2-11a9 9 0 0 1 0 14"/>',
+  mute:'<path d="M4 9h4l5-4v14l-5-4H4zm13 1 4 4m0-4-4 4"/>',
   arrow:'<path d="M4 12h14m-5-5 5 5-5 5"/>',
   diagonal:'<path d="M6 18 18 6M8 6h10v10"/>',
   pause:'<path d="M9 5v14m6-14v14"/>',
@@ -296,14 +293,15 @@ function afterHours(){
   const city=selected();
   const neighborhood=liveHome&&streetPreviewNames[city.id];
   return `<section class="home-design home-night-original${liveHome?' home-live':''}">${sceneSlot()}${liveHome&&!isFeatured(city.id)?`<div class="home-preview-map" aria-hidden="true">${atlasMap(places,city.id,{locator:true})}</div>`:''}<div class="home-night-shade"></div>${header(true)}
-    <div class="home-night-panel"><div>${liveHome&&neighborhood?`<span class="home-state is-upcoming">${dot}3D preview</span>`:status()}</div>
+    <div class="home-night-panel"><div>${neighborhood?openCity():status()}</div>
       <h1>${city.label}<br><i>${city.upcoming?(neighborhood?'after dark.':'next.'):(state.night?'after dark.':'at sundown.')}</i></h1>
       <div class="home-area-caption"><p><span class="home-current-area">${city.upcoming?(neighborhood?neighborhood+' · '+city.country:city.country):stop().name+' · '+city.country}</span></p>
-      ${liveHome&&!city.upcoming?`<button class="home-cycle" type="button" data-action="cycle" aria-label="${state.paused?'Play':'Pause'} neighborhood rotation">${icon(state.paused?'play':'pause')}</button>`:''}</div>
+      ${liveHome&&(!city.upcoming||neighborhood)?`<button class="home-cycle" type="button" data-action="cycle" aria-label="${state.paused?'Play':'Pause'} ${neighborhood?'city preview':'neighborhood rotation'}">${icon(state.paused?'play':'pause')}</button>`:''}
+      ${neighborhood&&voiceOutput?`<button class="home-cycle" type="button" data-action="preview-audio" aria-label="Preview audio" aria-pressed="${previewAudio}" title="Preview audio">${icon(previewAudio?'audio':'mute')}</button>`:''}</div>
       ${city.upcoming?'':`<div class="home-night-toggle" aria-label="Preview lighting"><button type="button" data-action="day" aria-pressed="${!state.night}">${icon('sunrise')} Sundown</button><button type="button" data-action="night" aria-pressed="${state.night}">${icon('moon')} Night</button></div>`}
-      ${liveHome&&neighborhood?`<button class="home-primary" type="button" data-action="walk-preview">Explore preview ${icon('diagonal')}</button>`:openCity()}
-      ${liveHome&&neighborhood?'<small class="home-coming-note">Full city coming soon</small>':''}
+      ${neighborhood?'':openCity()}
     </div>
+    ${neighborhood?'<p class="home-preview-subtitle" role="status" hidden><b></b><span></span></p>':''}
     ${liveHome?citySelector():city.upcoming?'':`<nav class="home-night-stops" aria-label="Night viewpoints">${stops.map(item=>arrivalButton(item,`<span class="home-night-thumb" style="${photo(item.id)}"></span><b>${item.name}</b>`)).join('')}</nav>`}
   </section>`;
 }
@@ -358,6 +356,7 @@ function render(){
     pinMode=mode;
   }
   updateStage();
+  renderSubtitle(activeCue);
   document.title=liveHome?`TradeCity · ${city.label}`:`${concepts.find(item=>item.id===state.concept).name} · TradeCity`;
   scheduleRotation();
 }
@@ -367,8 +366,9 @@ function updateStageBackground() {
   const fallback=liveHome&&city.upcoming&&!isFeatured(city.id)?'none':`url('${image(sceneImage())??marketPhoto}')`;
   stageBack.style.backgroundImage=fallback;
   host.classList.toggle('is-future',fallback==='none');
-  host.tabIndex=fallback==='none'?-1:0;
-  host.setAttribute('aria-label',fallback==='none'?'City location':'Interactive city preview');
+  const scenic=liveHome&&city.upcoming;
+  host.tabIndex=scenic?-1:0;
+  host.setAttribute('aria-label',fallback==='none'?'City location':scenic?'City preview':'Interactive city preview');
 }
 
 function updateStage() {
@@ -376,6 +376,7 @@ function updateStage() {
     city:state.city, mode:isMap(state.concept)?'map':state.concept==='model'?'model':'street', stop:state.stop, concept:state.concept,
     centered:state.centered, night:isNight(state.concept)&&state.night, originalNight:state.concept==='night',
     sundown:isNight(state.concept)&&!state.night, live:liveHome, hasPreview:isFeatured(state.city),
+    paused:state.paused, dialogOpen:()=>dialog.open||playerDialog.open,
   });
 }
 
@@ -397,88 +398,46 @@ function scheduleRotation() {
 document.addEventListener('visibilitychange',scheduleRotation);
 reducedMotion.addEventListener('change',event=>{
   if(!liveHome)return;
-  if(walkOpen)state.paused=event.matches;
-  else change({paused:event.matches});
+  change({paused:event.matches});
 });
 
-async function enterWalk() {
-  if(walkOpen)return;
-  const opener=main.querySelector('[data-action="walk-preview"]');
-  opener.disabled=true;
-  opener.firstChild.textContent='Opening preview ';
-  walkOpen=true;
-  try {
-    const roaming=await stage.beginWalk(savedPlayerProfile()?.look??0);
-    if(!walkOpen)return;
-    if(!roaming)throw new Error('3D is unavailable on this device');
-    walkControls=roaming;
-    const design=main.querySelector('.home-live');
-    design.classList.add('is-walking');
-    const overlay=document.createElement('div');
-    overlay.className='home-walk-hud';
-    overlay.innerHTML=`<header class="home-walk-header"><button type="button" data-action="exit-walk">${icon('previous')} Back</button><h2>${selected().label} <span>${streetPreviewNames[state.city]}</span></h2></header>
-      <p class="home-walk-help">${touchControls.matches?'Use the arrows to walk · Drag to look':'WASD or arrow keys to walk · Drag to look'}</p>
-      <div class="home-walk-dpad" aria-label="Walk controls">${Object.entries({up:'up',left:'previous',down:'down',right:'next'}).map(([key,chevron])=>`<button type="button" data-walk="${key}" aria-label="Walk ${({up:'forward',down:'backward'})[key]??key}">${icon(chevron)}</button>`).join('')}</div>
-      <div class="home-walk-talk"><p role="status" hidden></p><button type="button" data-action="walk-talk" hidden>Talk to ${roaming.local.name}</button></div>`;
-    design.append(overlay);
-    const talk=overlay.querySelector('[data-action="walk-talk"]');
-    const line=overlay.querySelector('[role="status"]');
-    for(const button of overlay.querySelectorAll('[data-walk]')){
-      const direction=button.dataset.walk;
-      button.onpointerdown=event=>{
-        event.preventDefault();
-        button.setPointerCapture(event.pointerId);
-        roaming.input(direction,true);
-      };
-      button.onlostpointercapture=()=>roaming.input(direction,false);
-    }
-    walkUpdate=setInterval(()=>{
-      talk.hidden=!roaming.nearGuide();
-      if(talk.hidden)line.hidden=true;
-    },180);
-    overlay.querySelector('[data-action="exit-walk"]').focus({preventScroll:true});
-  }catch{
-    walkOpen=false;
-    opener.disabled=false;
-    opener.firstChild.textContent='Explore preview ';
-    stageNote.textContent='3D street preview unavailable.';
+function renderSubtitle(cue) {
+  const subtitle=main.querySelector('.home-preview-subtitle');
+  if(!subtitle)return;
+  subtitle.hidden=!cue;
+  if(cue){
+    subtitle.querySelector('b').textContent=cue.name;
+    subtitle.querySelector('span').textContent=cue.text;
   }
 }
 
-function leaveWalk(redraw=true) {
-  if(!walkOpen)return;
-  walkOpen=false;
-  clearInterval(walkUpdate);
-  walkControls=null;
-  stage.endWalk();
-  if(redraw){
-    render();
-    main.querySelector('[data-action="walk-preview"]')?.focus({preventScroll:true});
-  }
+function speakPreviewCue(cue) {
+  if(!previewAudio||!cue||recentSpeech===cue.id||state.paused||dialog.open||playerDialog.open||document.hidden)return;
+  recentSpeech=cue.id;
+  voiceOutput.cancel();
+  const line=new SpeechSynthesisUtterance(cue.text);
+  line.lang=cue.locale;
+  const voices=voiceOutput.getVoices();
+  line.voice=voices.find(voice=>voice.localService&&voice.lang===cue.locale)??null;
+  line.rate=.96;
+  voiceOutput.speak(line);
 }
 
-function talkInWalk() {
-  if(!walkControls?.nearGuide())return;
-  const line=main.querySelector('.home-walk-talk p');
-  line.textContent=walkControls.local.name+' · '+walkControls.local.line;
-  line.hidden=false;
+function previewCue(cue,shot) {
+  const last=host.dataset.shot;
+  host.dataset.shot=shot??'';
+  const changedShot=Boolean(last)&&shot!==undefined&&last!==String(shot);
+  if(changedShot&&!reducedMotion.matches)canvas.animate([{opacity:.62},{opacity:1}],{duration:380});
+  activeCue=cue;
+  if(!cue)voiceOutput?.cancel();
+  renderSubtitle(cue);
+  speakPreviewCue(cue);
 }
-
-window.addEventListener('keydown',event=>{
-  if(!walkControls)return;
-  const key=event.key.toLowerCase(), direction=walkingKeys[key];
-  if(key==='escape'){event.preventDefault();leaveWalk();}
-  if(key==='e')talkInWalk();
-  if(direction){event.preventDefault();walkControls.input(direction,true);}
-});
-window.addEventListener('keyup',event=>{
-  const direction=walkingKeys[event.key.toLowerCase()];
-  if(direction)walkControls?.input(direction,false);
-});
-window.addEventListener('blur',()=>walkControls?.clear());
+window.addEventListener('pagehide',()=>voiceOutput?.cancel());
+document.addEventListener('visibilitychange',()=>{if(document.hidden)voiceOutput?.cancel();});
+for(const element of [dialog,playerDialog])element.addEventListener('focusin',()=>{if(element.open)voiceOutput?.cancel();});
 
 function change(update, trigger){
-  leaveWalk(false);
   const data=trigger?.dataset;
   Object.assign(state,update);
   shareLocation();
@@ -541,10 +500,14 @@ function click(event){
     const ids=regionalIds();
     const step=action==='city-next'?1:-1;
     chooseCity(ids[(ids.indexOf(state.city)+step+ids.length)%ids.length],button);
-  }else if(action==='walk-preview')enterWalk();
-  else if(action==='exit-walk')leaveWalk();
-  else if(action==='walk-talk')talkInWalk();
-  else if(action==='cycle'){
+  }else if(action==='preview-audio'){
+    previewAudio=!previewAudio;
+    button.setAttribute('aria-pressed',String(previewAudio));
+    button.innerHTML=icon(previewAudio?'audio':'mute');
+    if(previewAudio){recentSpeech='';speakPreviewCue(activeCue);}
+    else voiceOutput.cancel();
+  }else if(action==='cycle'){
+    if(!state.paused)voiceOutput?.cancel();
     change({paused:!state.paused},button);
   }else if(stop){
     change({stop,centered:true},button);
@@ -580,7 +543,7 @@ main.addEventListener('change',event=>{
 
 const pointers=new Map();
 canvas.addEventListener('pointerdown',event=>{
-  if(event.button!==0)return;
+  if(event.button!==0||(liveHome&&selected().upcoming))return;
   pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
   canvas.setPointerCapture(event.pointerId);
 });
@@ -605,7 +568,7 @@ canvas.addEventListener('wheel',event=>{
   event.preventDefault();
 },{passive:false});
 host.addEventListener('keydown',event=>{
-  if(event.target!==host||walkControls)return;
+  if(event.target!==host||(liveHome&&selected().upcoming))return;
   const arrows={ArrowLeft:[-16,0],ArrowRight:[16,0],ArrowUp:[0,-13],ArrowDown:[0,13]};
   if(arrows[event.key])stage.rotate(...arrows[event.key]);
   else if(event.key==='+'||event.key==='=')stage.zoom(1.2);
@@ -633,8 +596,8 @@ stage=createHomeScene(canvas,pins=>{
   host.classList.toggle('is-loading',status==='loading');
   if(status==='ready'||status==='fallback')scheduleRotation();
   stageNote.textContent=status==='loading'?'Loading city preview…':status==='fallback'?'Still preview': '';
-});
+},previewCue);
 render();
-window.addEventListener('popstate',()=>{leaveWalk(false);readLocation();render();});
-window.addEventListener('pageshow',event=>{if(event.persisted&&liveHome){leaveWalk(false);render();}});
+window.addEventListener('popstate',()=>{readLocation();render();});
+window.addEventListener('pageshow',event=>{if(event.persisted&&liveHome)render();});
 if(new URLSearchParams(location.search).get('home')==='gallery')showDialog('concepts');
