@@ -22,8 +22,7 @@ function rapierWasmFile() {
 export default defineConfig({
   plugins:[phonePreview(),rapierWasmFile()],
   base: './',
-  // The game, plus the vendor dashboard and the admin console.
-  build: { rollupOptions: { input: { main: 'index.html', vendor: 'vendor.html', admin: 'admin.html' } } },
+  build: { rollupOptions: { input: { main: 'index.html', vendor: 'vendor.html', admin: 'admin.html', homePreview: 'home-preview.html' } } },
   server: {
     host: process.env.HOST || '127.0.0.1',
     port: Number(process.env.PORT) || 5173,
