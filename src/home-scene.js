@@ -11,8 +11,8 @@ const mapSpots = {
 const streetShots = {
   market:{ from:[22.2,2.68,26.4], to:[25.5,1.2,35.8] },
   arcade:{ from:[5.4,3.05,12.5], to:[-3.6,1.2,22.6] },
-  'palm-court':{ from:[22.8,2.35,47.5], to:[27.7,1.45,60.1] },
-  garden:{ from:[31.8,3.60,68.4], to:[37.4,1.25,81.4] },
+  'palm-court':{ from:[25.2,2.45,47.3], to:[26.3,1.34,60.1] },
+  garden:{ from:[28.65,2.25,80.33], to:[45.2,1.48,80.05] },
 };
 const robinsonX=[1,.9986,.9954,.99,.9822,.973,.96,.9427,.9216,.8962,.8679,.835,.7986,.7597,.7186,.6732,.6213,.5722,.5322];
 const robinsonY=[0,.062,.124,.186,.248,.31,.372,.434,.4958,.5571,.6176,.6769,.7346,.793,.8435,.8936,.9394,.9761,1];
@@ -170,10 +170,9 @@ export function createHomeScene(canvas, cities, onPins, onReady) {
     }
     const shot=streetShots[view.stop]??streetShots.market;
     const [x,y,z]=shot.from;
-    const shift=typeof view.shift==='number'?view.shift:0;
     const travel=reducedMotion.matches?0:Math.sin(clock*.38)*.44;
     target.set(...shot.to);
-    target.x+=shift+angle*3;
+    target.x+=angle*3;
     eye.set(x+travel+angle*1.35,y+tilt*3,z+travel*.18);
     return {scene:worldScene,fov:(mobile?64:52)/zoom,mode};
   }
