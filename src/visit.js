@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { atlasUrl,selectedCity,arrival as spawn } from './cities.js';
+import { homeUrl,selectedCity,arrival as spawn } from './cities.js';
 import './game-ui.css';
 import './visit.css';
 import './district.css';
@@ -25,7 +25,7 @@ import { musicAround } from './music-places.js';
 import { floorNumber, mallLevels, mallName } from './mall-layout.js';
 import './theme.css';
 import { loadRealStores } from './stores.js';
-import { clearPlayerProfile, savedPlayerProfile, showArrival, showControllerSetup, showPlayGuide, showWardrobe } from './player-setup.js';
+import { clearPlayerProfile, guestPlayerProfile, savedPlayerProfile, savePlayerProfile, showArrival, showControllerSetup, showPlayGuide, showWardrobe } from './player-setup.js';
 import { createVisitGamepad } from './visit-gamepad.js';
 import { createDressedPlayer } from './player-looks.js';
 import { shopVoice } from './shop-voice.js';
@@ -237,7 +237,7 @@ let atlas;
 function resumeWalk() { resetInputs(); if (!modalOpen()) canvas.focus({preventScroll:true}); }
 const exitButton = document.querySelector('#visit-exit');
 exitButton.onclick = () => {
-  const destination = new URL(atlasUrl());
+  const destination = new URL(homeUrl());
   destination.hash = '';
   location.assign(destination);
 };
@@ -1148,7 +1148,12 @@ function startVisit() {
     hint.textContent = 'The 3D scene could not load. Reload the preview to try again.';
   });
   const profile = savedPlayerProfile();
-  if (sharedStreet) showArrival(setupDialog, enter, { returning: profile, signOut: signOutOfPreview });
+  const request = new URLSearchParams(location.search);
+  if (request.get('enter') === '1') {
+    const playerProfile = profile ?? guestPlayerProfile();
+    if (!profile) savePlayerProfile(playerProfile);
+    enter(playerProfile, request.get('voice') === '1');
+  } else if (sharedStreet) showArrival(setupDialog, enter, { returning: profile, signOut: signOutOfPreview });
   else enter(profile);
 }
 const orderCode = new URLSearchParams(location.search).get('order');

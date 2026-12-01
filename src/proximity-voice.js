@@ -1,4 +1,5 @@
 import './proximity-voice.css';
+import { readVoicePreferences, saveVoicePreferences } from './voice-preferences.js';
 import { api, h } from './business/kit.js';
 import { voiceAccount, voiceSafety } from './voice-account.js';
 import { feature, onFeaturesChanged } from './platform-features.js';
@@ -23,12 +24,9 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
   const muted = new Set(), peers = new Map();
   const contacts = new Map(readSaved('tradecity.voice.contacts', []));
   let people=[];
-  const savedAudience=localStorage.getItem('tradecity.voice.audience');
-  let audience = ['friends','invite'].includes(savedAudience) ? 'friends' : 'all';
-  const savedMode=localStorage.getItem('tradecity.voice.mode');
-  let mode=['off','tap','hold'].includes(savedMode)?savedMode:'hold';
-  const savedVolume=Number(localStorage.getItem('tradecity.voice.volume') ?? '85');
-  let volume=Number.isFinite(savedVolume)?Math.max(0,Math.min(100,savedVolume))/100:.85;
+  const preferences = readVoicePreferences();
+  let { audience, mode } = preferences;
+  let volume = preferences.volume / 100;
   let capable = false, myId, room, ice, context, mic, pendingMic, micRevision=0;
   let speaking=false, wanted=false, joinTimer, nearby=[];
   let heldPointer, openedFromActivation=false, speakerKey='';
@@ -97,7 +95,7 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
   modeOptions.onchange=renderControls;
   volumeInput.oninput=()=>{
     volume=Number(volumeInput.value)/100;
-    localStorage.setItem('tradecity.voice.volume',volumeInput.value);
+    saveVoicePreferences({ volume: volumeInput.value });
   };
   footer.append(resume,leave,primary);
   dialog.classList.add('proximity-voice');
@@ -119,8 +117,7 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
     audience=selection(audienceOptions);
     talk(false);
     mode=selection(modeOptions);
-    localStorage.setItem('tradecity.voice.audience',audience);
-    localStorage.setItem('tradecity.voice.mode',mode);
+    saveVoicePreferences({ audience, mode });
     if(ice) {
       if(audience==='friends'){
         acceptNearby(nearby.filter(([, , user])=>contacts.has(user) && people.some(p=>p[2]===user && p[3])));

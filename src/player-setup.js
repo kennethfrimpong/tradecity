@@ -28,6 +28,7 @@ const close = dialog => () => dialog.close();
 
 function show(dialog, className, ...content) {
   dialog.className = `district-dialog player-panel ${className}`;
+  dialog.setAttribute('aria-labelledby', 'player-setup-title');
   clear(dialog, content);
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
@@ -40,9 +41,17 @@ export function clearPlayerProfile() {
   localStorage.removeItem('tradecity.look');
 }
 
+export function playerOutfit(profile) {
+  return playerLooks[profile?.look]?.[1] ?? '';
+}
+
+export function guestPlayerProfile(name = '') {
+  return { name: cleanName(name) || `Guest ${Math.floor(100 + Math.random() * 900)}`, look: 0 };
+}
+
 export function showArrival(dialog, enter, { returning, signOut } = {}) {
   const requested = cleanName(new URLSearchParams(location.search).get('online') ?? '');
-  const guest = { name: requested || `Guest ${Math.floor(100 + Math.random() * 900)}`, look: 0 };
+  const guest = guestPlayerProfile(requested);
   const finish = profile => {
     stopWatching();
     dialog.removeEventListener('cancel', cancel);

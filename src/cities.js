@@ -38,8 +38,14 @@ const query=new URLSearchParams(location.search);
 export const findCity=id=>cities.find(city=>city.id===id||city.aliases?.includes(id));
 export const selectedCity=findCity(query.get('city'))??cities[0];
 export const arrival=selectedCity.arrivals.find(a=>a.id===query.get('arrival'))??selectedCity.arrivals[1]??selectedCity.arrivals[0];
-export function atlasUrl(){
+export function homeUrl(){
   const u=new URL(location.href);
-  for (const key of ['city','arrival','order','room']) u.searchParams.delete(key);
-  u.searchParams.set('atlas','1');return u.href;
+  for (const key of ['city','arrival','order','room','home','atlas','enter','voice','online','hour']) u.searchParams.delete(key);
+  return u.href;
+}
+
+export function atlasUrl(){
+  const u=new URL(homeUrl());
+  u.searchParams.set('atlas','1');
+  return u.href;
 }

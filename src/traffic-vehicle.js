@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { arm } from './character-poses.js';
 import { actor } from './visit-people.js';
 
-export function registration(text, commercial = false) {
+export function registration(text, commercial = false, region = 'GH') {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 68;
@@ -18,7 +18,7 @@ export function registration(text, commercial = false) {
   ctx.fillStyle = '#282a27';
   ctx.fillText(text, 124, 49);
   ctx.font = 'bold 15px Arial';
-  ctx.fillText('GH', 233, 20);
+  ctx.fillText(region, 233, 20);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   return map;
@@ -126,13 +126,13 @@ function taxiPaint(mesh) {
   mesh.material = material;
 }
 
-export function roadCar(model, { length, color, number, taxi = false }) {
+export function roadCar(model, { length, color, number, taxi = false, plateRegion }) {
   const root = new THREE.Group();
   const bounds = new THREE.Box3().setFromObject(model);
   const center = bounds.getCenter(new THREE.Vector3());
   const size = bounds.getSize(new THREE.Vector3());
   const scale = length / size.z;
-  const plate = registration(number, taxi);
+  const plate = registration(number, taxi, plateRegion);
   plate.flipY = false;
   const tails = new Set(), heads = new Set();
   const axleNodes = [];
