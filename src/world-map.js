@@ -16,6 +16,8 @@ function project([longitude, latitude]) {
   return [.5 + longitude * sample(robinsonX) / 360, .5 - Math.sign(latitude) * sample(robinsonY) / 2];
 }
 
+export { project as projectWorldPoint };
+
 const places = [
   ['North America', -105, 43], ['South America', -58, -26],
   ['Europe', 18, 51], ['Africa', 22, 13], ['Asia', 89, 40],
