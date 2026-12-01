@@ -6,6 +6,12 @@ import { courtyard, inCourtyard, stalls } from './district.js';
 import { exchangeShops, inGardenDistrict } from './garden-layout.js';
 import { businesses, isOpenAt } from './high-street.js';
 import { insideMall, mallLevels, mallShops } from './mall-layout.js';
+import {
+  buskerLines, localByTime, localNotes, vendorHelp, OPINIONS, TRADER, FIRST, AGAIN, MOODS, MORE, BYES, BUSINESS,
+  CLERK_BYE, TRADER_BYE, TRADER_DELAY, LOCAL_ROUTE, SHOP_COUNTER, SHOP_HOURS, STALL_PAY, STALL_BROWSE,
+} from './npc-dialogue.js';
+// Real stores price to the pesewa: 12.5 reads as 12.50.
+const cedisText = n => Number.isInteger(n) ? String(n) : n.toFixed(2);
 
 // Junction Road shopper names, by the voice they speak with. None of the named characters' names,
 // nor Palm Court's or the mall's regulars.
@@ -53,53 +59,6 @@ const NEEDS = [
   { ask: 'Groceries', need: 'groceries' }, { ask: 'Clothes', need: 'clothes' }, { ask: 'Hair or beauty', need: 'hair' },
   { ask: 'A bank', need: 'bank' }, { ask: 'A gift', need: 'gifts' },
 ];
-// What locals say about each place when asked what's good.
-const OPINIONS = {
-  'akwaaba-burger': 'Akwaaba Burger. The Big Akwaaba is heavy, eh, and they have AC.',
-  'chale-chicken': 'Chale Chicken! The spicy wings, chale. Go and thank me later.',
-  'kasa-mobile': 'Kasa Mobile, if your data is finished. Ten gig for twenty cedis.',
-  'nkwa-pharmacy': 'Nkwa Pharmacy. Mrs Owusu will sort you out for anything.',
-  'sweet-bread': 'Sweet Bread. Their sugar bread is soft paa, get it in the morning.',
-  'everyday-supermarket': 'Everyday Supermarket has everything, and the prices are okay.',
-  'cedi-trust': 'Cedi Trust Bank is fine, but go early. The queue, ei!',
-  'kente-threads': 'Kente Threads. Their wax-print dresses are beautiful.',
-  'mama-esi': 'Mama Esi’s fufu. Light soup with goat. Nothing beats it.',
-  'glow-salon': 'Glow Beauty Salon. Adzo does the neatest braids on this road.',
-  'kojo-grill': 'Kojo’s Grill. Tilapia and banku, with his pepper. Ei!',
-  'naa-kitchen': 'Naa’s Kitchen. Her red red is sweet, but it finishes early.',
-  'abla-tailor': 'Abla’s Alterations. She can fix any dress by evening.',
-  'cedi-barber': 'Cedi Barber Shop. Tetteh’s fades are clean, clean.',
-  'kofi-repairs': 'Kofi’s Phone Repair. He fixed my screen in ten minutes.',
-  provisions: 'Junction Mart in the mall. Their groundnut paste is the real thing.',
-  cloth: 'Wax & Weave. The best wax prints, and they cut it for you.',
-  books: 'Page Turner Books. Nice place to sit and read small.',
-  tech: 'Ring Ring Mobile, for cables and earphones. Cheap.',
-  kiki: 'Adjoa Studio, upstairs. Her dresses are fine paa.',
-  'skin-gourmet': 'Shea Kitchen. Raw shea butter, my skin thanks me every day.',
-  'casa-trasacco': 'Casa Mango, for the house. Those woven baskets!',
-  decathlon: 'Stride Sports, if you’re a runner. Good shoes.',
-  papaye: 'Golden Fry in the Food Court. Jollof and grilled chicken. Hmm!',
-  pizzaman: 'Slice & Wing. The hot wings are really hot oo.',
-  'osu-coffee': 'Junction Coffee. Iced coffee when the sun is hot.',
-  'volt-cycle': 'Volt Cycle Works, if you ride. They sort out any bike.',
-  'clay-cane': 'Clay & Cane. Their glazed mugs make a nice gift.',
-  'sankofa-print': 'Sankofa Print Lab. They have prints of this whole area.',
-  greenroom: 'Greenroom Plants. Get a snake plant, it never dies.',
-  'produce-mat': 'Afia on Market Lane. Her tomatoes are the sweetest, but you must bargain.',
-  'cotton-mat': 'Efe’s cotton prints on Market Lane. Good cloth, and he will reduce the price.',
-};
-// Market Lane traders: what they say, and how hard they bargain.
-const TRADER = {
-  'produce-mat': { hello: ['Come, my dear, everything is fresh today!', 'Customer! What are you buying?'], fresh: 'The tomatoes came from the farm this morning. Feel them, firm!' },
-  'cotton-mat': { hello: ['Akwaaba! Come and see the new designs.', 'My customer, look at this cloth!'], fresh: 'New wax prints this week. The colours won’t run, I promise you.' },
-};
-const FIRST = ['Hello! Can I help you?', 'Hi! Are you new around here?', 'Yes? Are you looking for somewhere?', 'Good day! You look lost, eh.'];
-const AGAIN = ['Ei, it’s you again! How is the day treating you?', 'My friend! You’re back.', 'Ah, hello again! Still exploring?'];
-const MOODS = ['I’m fine oo, just doing small shopping.', 'I’m good. The sun is hot, but we move.', 'Tired, chale, but fine. You?', 'Fine, thank God. Just strolling.'];
-const MORE = ['Anything else?', 'What else?', 'Yes, anything else?'];
-const BYES = ['Okay, go well!', 'Bye bye! Enjoy yourself.', 'See you around!', 'Safe journey!'];
-const BUSINESS = { morning: 'Slow this morning, it will pick up.', day: 'Busy, busy. Lunchtime is crazy.', evening: 'Calming down now. Long day, eh.' };
-
 // --- Memory -----------------------------------------------------------------------------------
 const KEY = 'tradecity-people-v1';
 const memory = (() => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } })();
@@ -152,15 +111,13 @@ export function conversation(ctx) {
 
 // Fiifi, the busker outside the mall (src/busker.js). ctx adds playing(), song() and tip(amount).
 function busker(ctx, seen, pick, end) {
-  const about = { highlife: 'Highlife, the old palm-wine style. My grandfather taught me this one.', afrobeats: 'Afrobeats! The young people like it, so I play it for them.' };
   const node = say => ({ say, replies: [
-    { text: 'What are you playing?', next: () => node(about[ctx.playing()] ?? 'My own song. I wrote it this morning!') },
-    { text: 'Play something else', next: () => { ctx.song(); return node(pick(['Okay, this one is for you!', 'Ah, you want to dance? Watch this one.', 'Your request! Here we go.'])); } },
-    { text: 'Here’s ₵5 for you', next: () => node(ctx.tip(5) ? pick(['God bless you, my friend!', 'Ei, thank you! Stay small, I’ll play your favourite.', 'Medaase! You have a good heart.'])
-      : 'Ah, no wahala. Just enjoy the music.') },
-    { text: 'Bye!', next: () => end(pick(['Safe journey!', 'Come back tomorrow, I’ll be here!', 'Go well, my friend!'])) },
+    { text: 'What are you playing?', next: () => node(buskerLines[ctx.playing()] ?? buskerLines.original) },
+    { text: 'Play something else', next: () => { ctx.song(); return node(pick(buskerLines.next)); } },
+    { text: 'Here’s ₵5 for you', next: () => node(ctx.tip(5) ? pick(buskerLines.tip) : buskerLines.noTip) },
+    { text: 'See you', next: () => end(pick(buskerLines.goodbye)) },
   ] });
-  return node(seen ? 'My friend, you came back! Stay and enjoy.' : 'Ei, welcome! I’m Fiifi. Stay and listen small.');
+  return node(seen ? buskerLines.return : buskerLines.hello);
 }
 
 function shopper(ctx, seen, pick, end) {
@@ -168,11 +125,22 @@ function shopper(ctx, seen, pick, end) {
   function menu(say) {
     const replies = [];
     if (!known) replies.push({ text: 'What’s your name?', next: () => { known = true; note(ctx.id, { known: true }); return menu(`I’m ${ctx.name}. Akwaaba to ${WELCOME_TO[areaAt(ctx.at.x, ctx.at.z)]}!`); } });
-    else replies.push({ text: `How are you, ${ctx.name}?`, next: () => menu(pick(MOODS)) });
+    else replies.push({ text: `How are you, ${ctx.name}?`, next: () => menu(pick(localByTime[timeOf(ctx.hour)])) });
     replies.push({ text: 'Where can I find…', next: () => needs(0) });
-    replies.push({ text: 'What’s good around here?', next: recommend });
+    replies.push({ text: 'What’s good around here?', next: aroundHere });
     replies.push({ text: 'Bye!', next: () => end(pick(BYES)) });
     return { say, replies };
+  }
+  function aroundHere() {
+    const here = areaAt(ctx.at.x, ctx.at.z);
+    const available = localNotes[here].filter(line => line !== remembered(ctx.id)?.localNote);
+    const say = pick(available);
+    note(ctx.id, { localNote: say });
+    return { say, replies: [
+      { text: 'Recommend a shop', next: recommend },
+      { text: 'How’s your day going?', next: () => menu(pick(MOODS)) },
+      { text: 'Thanks', next: () => end(pick(BYES)) },
+    ] };
   }
   // Three needs a page, so the choices fit a phone screen and keys 1–4.
   function needs(page = 0) {
@@ -181,7 +149,7 @@ function shopper(ctx, seen, pick, end) {
       const way = directions(ctx.at, need, ctx.hour);
       ctx.point(...way.point);
       return { say: way.text, replies: [
-        { text: 'Show me on the map', next: () => { ctx.route(way.place.id); return end('Follow the arrow. Go well!'); } },
+        { text: 'Show me on the map', next: () => { ctx.route(way.place.id); return end(LOCAL_ROUTE[0]); } },
         { text: 'Thank you!', next: () => menu(`You’re welcome. ${pick(MORE)}`) },
       ] };
     } })), more ? { text: 'Something else…', next: () => needs(page + 1) } : { text: 'Never mind', next: () => menu(pick(MORE)) }] };
@@ -192,8 +160,8 @@ function shopper(ctx, seen, pick, end) {
     const local = open.filter(p => p.area === here);
     const place = pick(local.length && Math.random() < .7 ? local : open.length ? open : PLACES);
     ctx.point(...place.at);
-    return { say: OPINIONS[place.id], replies: [
-      { text: 'Show me the way', next: () => { ctx.route(place.id); return end('Follow the arrow. Enjoy!'); } },
+    return { say: place.shop.real ? `Try ${place.shop.name}. You can see what they’re selling at the counter.` : OPINIONS[place.id], replies: [
+      { text: 'Show me the way', next: () => { ctx.route(place.id); return end(LOCAL_ROUTE[1]); } },
       { text: 'Nice, thanks!', next: () => menu(pick(MORE)) },
     ] };
   }
@@ -207,19 +175,19 @@ function clerk(ctx, seen, pick, end) {
   const asked = new Set();
   // Four choices at most (phones), dropping what you've already asked.
   const topics = [
-    { key: 'buy', text: 'I’d like to buy something', next: () => ctx.browse() ? null : menu('Come up to the counter, I’ll serve you.') },
+    { key: 'buy', text: 'I’d like to buy something', next: () => ctx.browse() ? null : menu(SHOP_COUNTER) },
     { key: 'best', text: 'What do you recommend?', next: () => {
       const [item, , price] = pick(shop.products);
-      return menu(price ? `Our ${item[0].toLowerCase() + item.slice(1)} is the best around. ${price} cedis.` : `${item}? I can do that for you today.`);
+      return menu(price ? `Our ${item[0].toLowerCase() + item.slice(1)} is the best around. ${cedisText(price)} cedis.` : `${item}? I can do that for you today.`);
     } },
-    { key: 'hours', text: 'When are you open?', next: () => menu(!opens ? 'Every day, morning till evening. Come anytime.'
+    { key: 'hours', text: 'When are you open?', next: () => menu(opens === undefined ? SHOP_HOURS
       : closes === 24 ? `Every day, from ${clock(opens)} till midnight.` : `Every day, ${clock(opens)} to ${clock(closes)}.`) },
-    { key: 'trade', text: 'How’s business?', next: () => menu(BUSINESS[timeOf(ctx.hour)]) },
+    { key: 'trade', text: shop.real ? 'How do I order?' : 'How’s business?', next: () => menu(shop.real ? vendorHelp.checkout : BUSINESS[timeOf(ctx.hour)]) },
   ];
   function menu(say) {
     const replies = topics.filter(t => t.key === 'buy' || !asked.has(t.key)).slice(0, 3)
       .map(t => ({ text: t.text, next: () => { asked.add(t.key); return t.next(); } }));
-    replies.push({ text: 'Thanks, bye!', next: () => end(pick(['Thank you, come again!', 'Bye bye, take care!', 'You’re welcome anytime.'])) });
+    replies.push({ text: 'Thanks, bye!', next: () => end(pick(CLERK_BYE)) });
     return { say, replies };
   }
   return menu(bought ? `Welcome back! ${bought} again?` : seen ? `Ah, welcome back! I’m ${ctx.name}, you remember?` : `Hello, I’m ${ctx.name}. Welcome to ${shop.name}!`);
@@ -230,15 +198,23 @@ function clerk(ctx, seen, pick, end) {
 // agreed price holds at the stall's basket (ctx.deal), so an errand's items can be paid together.
 function trader(ctx, seen, pick, end) {
   const { shop } = ctx, talk = TRADER[shop.id];
-  const regular = (ctx.lastBought(shop.id) ? 1 : 0) + (seen?.met > 2 ? 1 : 0);
+  const regular = shop.real ? 0 : (ctx.lastBought(shop.id) ? 1 : 0) + (seen?.met > 2 ? 1 : 0);
   const cut = (price, share) => Math.max(1, Math.min(price - 1, Math.round(price * (1 - share))));
   function menu(say) {
     const replies = shop.products.slice(0, 2).map(([item, unit, price], i) => ({
       text: `How much ${/s$/.test(item) ? 'are the' : 'is the'} ${item.toLowerCase()}?`, next: () => quote(i),
     }));
-    replies.push({ text: shop.products.length > 2 ? 'Anything else?' : 'What’s fresh today?', next: () => shop.products.length > 2 ? more() : menu(talk.fresh) });
-    replies.push({ text: 'Bye!', next: () => end(pick(['Okay, come back oo!', 'Go well, my dear!', 'Next time, buy something!'])) });
+    replies.push(shop.real ? { text: 'How does ordering work?', next: () => orderHelp() }
+      : { text: shop.products.length > 2 ? 'Anything else?' : 'What’s new today?', next: () => shop.products.length > 2 ? more() : menu(talk.fresh) });
+    replies.push({ text: 'Bye!', next: () => end(pick(TRADER_BYE)) });
     return { say, replies };
+  }
+  function orderHelp() {
+    return { say: vendorHelp.checkout, replies: [
+      { text: 'Show me the shop', next: () => ctx.browse() ? null : end(STALL_BROWSE) },
+      { text: 'Where do I see my order?', next: () => menu(vendorHelp.tracking) },
+      { text: 'Back', next: () => menu(vendorHelp.more) },
+    ] };
   }
   function more() {
     const [item] = shop.products[2];
@@ -249,6 +225,11 @@ function trader(ctx, seen, pick, end) {
   }
   function quote(i) {
     const [item, unit, list] = shop.products[i];
+    // A real stall sells at the price the trader set in TradeCity: no haggling, pay on the phone.
+    if (shop.real) return { say: `${item}, ${unit.toLowerCase() || 'each'}: ${cedisText(list)} cedis. My prices are fixed here, pay on your phone.`, replies: [
+      { text: 'Okay, let me buy', next: () => ctx.browse() ? null : end(STALL_BROWSE) },
+      { text: 'Let me think about it', next: () => menu(pick(TRADER_DELAY.slice(0, 2))) },
+    ] };
     const price = regular ? cut(list, .06 * regular) : list;
     const say = regular ? `For you, my regular customer, ${price} cedis. ${unit}.` : `${item}? ${price} cedis, ${unit.toLowerCase()}.`;
     return offer(i, price, 0, say);
@@ -256,10 +237,10 @@ function trader(ctx, seen, pick, end) {
   function offer(i, price, pushes, say) {
     const replies = [{ text: `Deal, ${price} cedis!`, next: () => {
       ctx.deal(i, price);
-      return ctx.browse() ? null : end('Come closer to the mat and pay, I’ll pack it for you.');
+      return ctx.browse() ? null : end(STALL_PAY);
     } }];
     if (pushes < 3) replies.push({ text: pushes ? 'Reduce it small, please' : 'Ah, that’s too much!', next: () => push(i, price, pushes + 1) });
-    replies.push({ text: 'Let me think about it', next: () => menu(pick(['Okay, but don’t take long oo!', 'Think fast, it’s selling!'])) });
+    replies.push({ text: 'Let me think about it', next: () => menu(pick(TRADER_DELAY.slice(2))) });
     return { say, replies };
   }
   function push(i, price, pushes) {
@@ -268,6 +249,6 @@ function trader(ctx, seen, pick, end) {
     if (pushes === 2) return offer(i, price, pushes, pick([`No, no. ${price} is my last price, my dear.`, `${price}! I can’t go lower than that.`]));
     return offer(i, price, 3, pick([`Ha! You want it for free? ${price}, take it or leave it.`, `My dear, I won’t make any profit oo! ${price}.`]));
   }
-  const hello = regular ? `My customer! You’re back. ${pick(talk.hello)}` : seen ? `Ah, it’s you again! ${pick(talk.hello)}` : `${pick(talk.hello)} I’m ${ctx.name}.`;
+  const hello = seen ? talk.back : pick(talk.hello);
   return menu(hello);
 }

@@ -1,28 +1,95 @@
 // TradeCity admin: onboarding vendors by hand into shops in the street, how each gets paid,
 // every order, money owed both ways, and the (closed) vendor applications.
 import './business.css';
+import '@fontsource-variable/dm-sans';
+import './admin.css';
 import { api, ask, busy, cedis, clear, clock, field, forInput, h, sheet, STATUS, statusChip, toast, toPesewas, signInCard } from './kit.js';
+import { openButton, overview, pagination, people, rowLink, search, section, select, system, table } from './operations.js';
+import { rooms } from './rooms.js';
+import { platformFeatures } from './features.js';
+import { voiceModeration } from './voice-moderation.js';
 
 const app = document.getElementById('app');
-const main = h('main');
+document.body.classList.add('admin-studio');
+const main = h('main.ops-main', { id: 'ops-main' });
 const MODE_LABEL = { managed: 'TradeCity collects', split: 'Split (subaccount)', own: 'Own Paystack' };
-let me, tab = 'vendors', vendors = [], slots = null;
+const pages = {
+  overview: ['Overview', '▤', 'Commerce activity, queues and service health.'],
+  people: ['People', '◎', 'Commerce accounts, store access and open sessions.'],
+  features: ['Features', '◇', 'Set feature availability and messages shown to players.'],
+  rooms: ['Rooms', '▧', 'Inspect live rosters, moderate connections and plan room capacity.'],
+  voice: ['Voice safety', '◉', 'Review voice reports and appeals, and manage the vendor voice pilot.'],
+  stores: ['Stores', '▦', 'Vendor onboarding, shop assignments and storefront status.'],
+  orders: ['Orders', '□', 'Track fulfilment, payment and refund status across stores.'],
+  money: ['Money', '₵', 'Review vendor balances, payouts and commission statements.'],
+  applications: ['Applications', '◇', 'Review requests to open a TradeCity store.'],
+  system: ['System', '◈', 'Service availability and multiplayer server metrics.'],
+};
+let me, tab = 'overview', view, vendors = [], slots = null, days = 7;
+let peopleFilter = { page: 1 }, storeFilter = { q: '', status: '' }, orderFilter = { page: 1 };
 
 async function start() {
   me = await api('/auth/me');
+  if (!me.user && me.preview) return clear(app, h('section.signin.board', h('h1', 'Open TradeCity Studio'),
+    h('p', 'Start a private admin session from this Mac to access the preview workspace.'),
+    h('code.copy', 'node tools/open-preview-admin.mjs <your-email>')));
   if (!me.user) return signInCard(app, { title: 'TradeCity admin', intro: 'Sign in with your admin phone number or email.', onSignedIn: start });
-  if (!me.user.isAdmin) return clear(app, h('section.signin.board', h('h1', 'Not an admin'), h('p', 'This account can’t use the admin console.'),
+  if (!me.user.isAdmin) return clear(app, h('section.signin.board', h('h1', 'Admin access required'), h('p', 'Sign in with an administrator account.'),
     h('button.secondary', { onclick: signOut }, 'Sign out')));
-  const tabs = h('nav.tabs', { 'aria-label': 'Sections' }, [['vendors', 'Vendors'], ['orders', 'Orders'], ['money', 'Money'], ['applications', 'Applications']]
-    .map(([key, label]) => h('button', { dataset: { tab: key }, onclick: () => show(key) }, label)));
-  clear(app, h('header.topbar', h('span.mark', 'TRADECITY'), h('span.store', 'Admin'), h('button', { onclick: signOut }, 'Sign out')), tabs, main);
-  show(tab);
+  const nav = key => h('a.ops-nav-link', { href: `#${key}`, dataset: { tab: key }, onclick: event => {
+    event.preventDefault(); go(key);
+  } }, h('span.ops-nav-icon', { 'aria-hidden': 'true' }, pages[key][1]), pages[key][0]);
+  const signedIn = me.user.email ?? me.user.phone;
+  const sidebar = h('aside.ops-sidebar', h('a.ops-brand', { href: '#overview', onclick: event => { event.preventDefault(); go('overview'); } },
+    h('span.ops-brand-mark', { 'aria-hidden': 'true' }, h('i'), h('i'), h('i')), h('span', 'TradeCity', h('small', 'Studio'))),
+  h('nav.ops-nav', { 'aria-label': 'Studio navigation' }, nav('overview'),
+    h('div.ops-nav-group', h('span', 'Platform'), nav('people'), nav('rooms'), nav('voice'), nav('features'), nav('system')),
+    h('div.ops-nav-group', h('span', 'Commerce'), nav('stores'), nav('orders'), nav('money'), nav('applications'))),
+  h('footer.ops-account', h('span.ops-avatar', { 'aria-hidden': 'true' }, (me.user.name ?? signedIn).slice(0, 2).toUpperCase()),
+    h('div', h('strong', 'Administrator'), h('small', { title: signedIn }, signedIn))));
+  const topbar = h('header.ops-topbar', h('span.ops-workspace', 'Workspace'),
+    h('span.ops-environment', h('i', { 'aria-hidden': 'true' }), me.preview ? 'Friends preview' : 'Commerce'),
+    h('span.ops-test-label', me.preview ? 'Test payments' : ''),
+    h('button.ops-signout', { type: 'button', onclick: signOut }, 'Sign out'));
+  clear(app, h('a.ops-skip', { href: '#ops-main' }, 'Skip to content'), h('div.ops-shell', sidebar, h('div.ops-workspace-body', topbar, main)));
+  window.addEventListener('hashchange', () => { if (location.hash !== '#ops-main') show(sectionFromLocation()); });
+  show(sectionFromLocation());
 }
 async function signOut() { await api('/auth/signout', { method: 'POST' }); location.reload(); }
-function show(next) {
+function sectionFromLocation() {
+  const page = location.hash.slice(1);
+  return page === 'vendors' ? 'stores' : Object.hasOwn(pages, page) ? page : 'overview';
+}
+function go(next, filter) {
+  if (next === 'orders') orderFilter = { page: 1, ...filter };
+  if (location.hash !== `#${next}`) history.pushState(null, '', `#${next}`);
+  show(next, true);
+}
+function show(next, moveFocus = false) {
   tab = next;
-  for (const b of app.querySelectorAll('.tabs button')) b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false');
-  ({ vendors: vendorsTab, orders: ordersTab, money: moneyTab, applications: applicationsTab })[tab]().catch(e => toast(e.message, 'error'));
+  for (const item of app.querySelectorAll('.ops-nav-link')) item.setAttribute('aria-current', item.dataset.tab === tab ? 'page' : 'false');
+  const target = h('div.ops-view', h('div.ops-loading', { role: 'status' }, 'Loading…'));
+  view = target;
+  const title = h('h1', { tabIndex: -1 }, pages[tab][0]);
+  clear(main, h('div.ops-page-head', h('div', title, h('p', pages[tab][2])),
+    h('div.ops-page-actions', tab === 'overview' ? select('Reporting period', days, [[7, 'Last 7 days'], [30, 'Last 30 days'], [90, 'Last 90 days']], value => {
+      days = Number(value); show(tab);
+    }) : null, h('button.secondary', { type: 'button', onclick: () => show(tab) }, 'Refresh'))), target);
+  if (moveFocus) { window.scrollTo(0, 0); title.focus({ preventScroll: true }); }
+  const loaders = {
+    overview: () => overview(target, { days, go, openOrder }),
+    people: () => people(target, peopleFilter, { openOrder, openStore: openVendor }),
+    rooms: () => rooms(target),
+    voice: () => voiceModeration(target),
+    features: () => platformFeatures(target),
+    stores: () => vendorsTab(target),
+    orders: () => ordersTab(target),
+    money: () => moneyTab(target),
+    applications: () => applicationsTab(target),
+    system: () => system(target),
+  };
+  loaders[tab]().catch(error => clear(target, h('p.empty', { role: 'alert' }, error.message),
+    h('button.secondary', { onclick: () => show(next) }, 'Try again')));
 }
 
 // The shops in the street a vendor can take over: every place in the game with a catalogue.
@@ -42,16 +109,22 @@ async function slotSelect(current, vendorId) {
 const slotName = id => slots?.find(s => s.id === id)?.name ?? id;
 
 // ── Vendors ────────────────────────────────────────────────────────────────────────────────
-async function vendorsTab() {
+async function vendorsTab(target = view) {
   ({ vendors } = await api('/admin/vendors'));
   await shopSlots();
-  clear(main,
-    h('div.section-head', h('h2', 'Vendors'), h('button.primary', { onclick: newVendor }, '+ Onboard a vendor')),
-    vendors.length ? h('div.cards', vendors.map(v => h('button.card', { onclick: () => openVendor(v.id) },
-      h('div.row', h('strong', v.display_name), statusChip(v.status)),
-      h('div.muted', v.slot_id ? `Shop: ${slotName(v.slot_id)}` : 'No shop yet'),
-      h('small.muted', `${MODE_LABEL[v.payout_mode]}${payoutReady(v) ? '' : ' · not set up'} · ${v.commission_bps / 100}% · ${v.products} products · ${v.orders} orders`))))
-      : h('p.empty', 'No vendors yet. Onboard the first one.'));
+  function render() {
+    const { q, status } = storeFilter;
+    const matching = vendors.filter(v => (!status || v.status === status) &&
+      [v.display_name, v.business_name, v.category, slotName(v.slot_id)].some(value => value?.toLowerCase().includes(q.toLowerCase())));
+    const filters = h('div.ops-table-toolbar', search('Find a store or shop', q, value => { storeFilter.q = value; render(); }),
+      select('Store status', status, [['', 'All statuses'], ['live', 'Live'], ['draft', 'Draft'], ['paused', 'Paused']], value => { storeFilter.status = value; render(); }));
+    clear(target, section('Store directory', h('button.primary', { onclick: newVendor }, 'Onboard vendor'), filters,
+      table('Store directory', ['Store', 'Status', 'Shop assignment', 'Products', 'Orders', 'Payout'], matching.map(v => [
+        rowLink(v.display_name, () => openVendor(v.id)), statusChip(v.status), slotName(v.slot_id) ?? 'Unassigned', v.products, v.orders,
+        payoutReady(v) ? MODE_LABEL[v.payout_mode] : 'Setup needed',
+      ]), 'No stores match these filters.')));
+  }
+  render();
 }
 const payoutReady = v => v.payout_mode === 'managed' ? Boolean(v.payout_details) : v.payout_mode === 'split' ? Boolean(v.paystack_subaccount) : v.has_own_key;
 
@@ -82,14 +155,14 @@ async function newVendor() {
   const { fields, values } = vendorForm();
   const slot = await slotSelect(null);
   const owner = h('input', { type: 'text', required: true, placeholder: '024 123 4567 or owner@example.com' });
-  const save = h('button.primary', { type: 'submit' }, 'Create and invite owner');
+  const save = h('button.primary', { type: 'submit' }, me.preview ? 'Create preview vendor' : 'Create and invite owner');
   const dialog = sheet('Onboard a vendor', h('form.stack', { onsubmit: async e => {
     e.preventDefault();
     await busy(save, async () => {
       const r = await api('/admin/vendors', { method: 'POST', body: { ...values(), slot: slot.value || null, owner: owner.value } });
-      dialog.close(); toast('Vendor created and the owner invited.'); await vendorsTab(); openVendor(r.id);
+      dialog.close(); toast(me.preview ? 'Preview vendor created.' : 'Vendor created and the owner invited.'); show(tab); openVendor(r.id);
     });
-  } }, fields, field('Shop in the street', slot), field('Owner', owner, 'They get a text or email inviting them to sign in at vendor.html.'),
+  } }, fields, field('Shop in the street', slot), field('Owner', owner, me.preview ? 'This sets the account on the test store.' : 'They get a text or email inviting them to sign in at vendor.html.'),
     h('p.muted', 'The store starts as a draft. Set up payouts next, then take it live once it has products.'), h('div.actions', save)));
 }
 
@@ -105,7 +178,7 @@ async function openVendor(vendorId) {
     const slot = await slotSelect(v.slot_id, v.id);
     const save = h('button.secondary', { type: 'submit' }, 'Save details');
     const setStatus = status => h(`button.${status === 'live' ? 'primary' : 'secondary'}`, { disabled: v.status === status, onclick: async e => busy(e.currentTarget, async () => {
-      await api(`/admin/vendors/${v.id}`, { method: 'PATCH', body: { status } }); toast(`${v.display_name} is ${status}.`); await draw(); vendorsTab();
+      await api(`/admin/vendors/${v.id}`, { method: 'PATCH', body: { status } }); toast(`${v.display_name} is ${status}.`); await draw(); show(tab);
     }).catch(() => {}) }, { live: 'Go live', paused: 'Pause', draft: 'Back to draft' }[status]);
     clear(body,
       h('div.row', { style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px' }, statusChip(v.status),
@@ -115,7 +188,7 @@ async function openVendor(vendorId) {
       h('h3', { style: 'margin-top:20px' }, 'Details'),
       h('form.stack', { onsubmit: async e => {
         e.preventDefault();
-        await busy(save, async () => { await api(`/admin/vendors/${v.id}`, { method: 'PATCH', body: { ...values(), slot: slot.value || null } }); toast('Saved.'); await draw(); vendorsTab(); });
+        await busy(save, async () => { await api(`/admin/vendors/${v.id}`, { method: 'PATCH', body: { ...values(), slot: slot.value || null } }); toast('Saved.'); await draw(); show(tab); });
       } }, fields, field('Shop in the street', slot), h('div', save)),
       h('h3', { style: 'margin-top:20px' }, 'Team'),
       h('ul.lines', v.members.map(m => h('li', h('span', m.phone ?? m.email), h('span', m.role)))));
@@ -134,7 +207,7 @@ function payoutSection(v, redraw) {
   const area = h('div.stack');
   const put = async (button, body, done) => busy(button, async () => {
     const r = await api(`/admin/vendors/${v.id}/payout`, { method: 'PUT', body });
-    toast(done(r)); await redraw(); vendorsTab();
+    toast(done(r)); await redraw(); show(tab);
   }).catch(() => {});
 
   function form() {
@@ -183,22 +256,33 @@ function describe(v) {
 }
 
 // ── Orders ─────────────────────────────────────────────────────────────────────────────────
-let orderFilter = { status: '', vendor: '' };
-async function ordersTab() {
-  if (!vendors.length) ({ vendors } = await api('/admin/vendors'));
-  const q = new URLSearchParams(Object.entries(orderFilter).filter(([, v]) => v));
-  const { orders } = await api(`/admin/orders?${q}`);
-  const status = h('select', { onchange: e => { orderFilter.status = e.target.value; ordersTab(); } },
-    h('option', { value: '' }, 'All (not expired)'), Object.entries(STATUS).map(([k, l]) => h('option', { value: k, selected: orderFilter.status === k }, l)));
-  const vendor = h('select', { onchange: e => { orderFilter.vendor = e.target.value; ordersTab(); } },
-    h('option', { value: '' }, 'All stores'), vendors.map(v => h('option', { value: v.id, selected: String(v.id) === orderFilter.vendor }, v.display_name)));
-  clear(main, h('div.section-head', h('h2', 'Orders'), h('div.actions', status, vendor)),
-    orders.length ? h('div.scroll', h('table.table',
-      h('thead', h('tr', ['Order', 'Store', 'Status', 'Total', 'Commission', 'Placed'].map(t => h('th', t)))),
-      h('tbody', orders.map(o => h('tr.click', { onclick: () => openOrder(o.code) },
-        h('td', h('strong', o.code)), h('td', o.store), h('td', statusChip(o.status), o.refund && o.refund !== 'processed' ? h('small.muted', ` refund ${o.refund}`) : null),
-        h('td', cedis(o.total)), h('td', cedis(o.commission)), h('td', clock(o.createdAt)))))))
-      : h('p.empty', 'No orders match.'));
+async function ordersTab(target) {
+  ({ vendors } = await api('/admin/vendors'));
+  const results = h('div', h('p.ops-loading', 'Loading orders…'));
+  let revision = 0;
+  function apply(update) { Object.assign(orderFilter, { page: 1 }, update); void render(); }
+  async function render() {
+    const request = ++revision;
+    const q = new URLSearchParams(Object.entries(orderFilter).filter(([, v]) => v));
+    results.setAttribute('aria-busy', 'true');
+    try {
+      const result = await api(`/admin/orders?${q}`);
+      if (request !== revision) return;
+      clear(results, table('Order directory', ['Order', 'Store', 'Status', 'Fulfilment', 'Total', 'Commission', 'Placed'], result.orders.map(o => [
+        rowLink(o.code, () => openOrder(o.code)), o.store,
+        h('div.ops-cell-stack', statusChip(o.status), o.refund ? h('small.muted', `Refund ${o.refund}`) : null),
+        o.fulfilment === 'pickup' ? 'Pickup' : 'Delivery', cedis(o.total), cedis(o.commission), clock(o.createdAt),
+      ]), 'No orders match these filters.'), pagination(result, result.orders.length, page => apply({ page })));
+    } catch (error) {
+      if (request === revision) clear(results, h('p.empty', { role: 'alert' }, error.message));
+    } finally { if (request === revision) results.setAttribute('aria-busy', 'false'); }
+  }
+  clear(target, h('section.ops-panel', h('div.ops-table-toolbar',
+    search('Find an order or store', orderFilter.q, q => apply({ q })),
+    select('Order status', orderFilter.status ?? '', [['', 'Current orders'], ['all', 'All statuses'], ...Object.entries(STATUS)], status => apply({ status })),
+    select('Store', orderFilter.vendor ?? '', [['', 'All stores'], ...vendors.map(v => [v.id, v.display_name])], vendor => apply({ vendor })),
+    select('Refund status', orderFilter.refund ?? '', [['', 'Any refund status'], ['failed', 'Failed refunds'], ['pending', 'Pending refunds']], refund => apply({ refund }))), results));
+  await render();
 }
 
 async function openOrder(code) {
@@ -213,7 +297,7 @@ async function openOrder(code) {
       await busy(button, async () => {
         const r = await api(`/admin/orders/${code}/status`, { method: 'POST', body: { to, note: note || undefined } });
         toast(r.refunded === false ? 'Moved, but the refund failed — retry it.' : `Order ${STATUS[r.status].toLowerCase()}.`, r.refunded === false ? 'error' : 'ok');
-        await draw(); ordersTab();
+        await draw(); show(tab);
       }).catch(() => {});
     } }, label);
     const actions = {
@@ -223,7 +307,7 @@ async function openOrder(code) {
     }[o.status] ?? [];
     if (['declined', 'cancelled'].includes(o.status) && o.refund !== 'processed' && o.refund !== 'pending')
       actions.push(h('button.primary', { onclick: async e => busy(e.currentTarget, async () => {
-        const r = await api(`/admin/orders/${code}/refund`, { method: 'POST' }); toast(r.refunded ? 'Refund sent.' : 'Refund failed again.', r.refunded ? 'ok' : 'error'); await draw(); ordersTab();
+        const r = await api(`/admin/orders/${code}/refund`, { method: 'POST' }); toast(r.refunded ? 'Refund sent.' : 'Refund failed again.', r.refunded ? 'ok' : 'error'); await draw(); show(tab);
       }).catch(() => {}) }, 'Retry refund'));
     clear(body,
       h('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:12px' }, statusChip(o.status), h('small.muted', `${o.store} · ${MODE_LABEL[o.payoutMode]}`)),
@@ -242,20 +326,18 @@ async function openOrder(code) {
 }
 
 // ── Money ──────────────────────────────────────────────────────────────────────────────────
-async function moneyTab() {
+async function moneyTab(target) {
   const { balances } = await api('/admin/balances');
   const owed = balances.filter(b => b.payoutMode === 'managed'), due = balances.filter(b => b.payoutMode === 'own');
   const stat = (label, value) => h('div.stat', h('small', label), h('b', value));
-  clear(main,
-    h('h2', 'Money'),
+  clear(target,
     h('div.stats', stat('Owed to managed vendors', cedis(owed.reduce((s, b) => s + b.owed, 0))), stat('Commission due from own-Paystack vendors', cedis(due.reduce((s, b) => s + b.commissionDue, 0)))),
-    h('h2.section-head', 'TradeCity pays these vendors'),
-    owed.length ? h('div.cards', owed.map(b => h('button.card', { onclick: () => vendorMoney(b) },
-      h('div.row', h('strong', b.name), h('b', cedis(b.owed))),
-      h('small.muted', b.payoutDetails ? `${b.payoutDetails.provider} ${b.payoutDetails.accountNumber} · ${b.payoutDetails.accountName}` : 'No payout details')))) : h('p.empty', 'No managed vendors.'),
-    h('h2.section-head', 'These vendors owe TradeCity commission'),
-    due.length ? h('div.cards', due.map(b => h('button.card', { onclick: () => vendorMoney(b) }, h('div.row', h('strong', b.name), h('b', cedis(b.commissionDue))), h('small.muted', 'Monthly statements')))) : h('p.empty', 'No own-Paystack vendors.'),
-    h('p.muted', { style: 'margin-top:14px' }, 'Split vendors are settled by Paystack directly, so nothing is owed either way.'));
+    section('Managed vendor balances', null, table('Managed vendor balances', ['Vendor', 'Payout method', 'Owed'], owed.map(b => [
+      rowLink(b.name, () => vendorMoney(b)), b.payoutDetails?.provider ?? 'Setup needed', cedis(b.owed),
+    ]), 'No managed vendors.')),
+    section('Commission statements', null, table('Commission statements', ['Vendor', 'Commission due'], due.map(b => [
+      rowLink(b.name, () => vendorMoney(b)), cedis(b.commissionDue),
+    ]), 'No vendors with their own Paystack account.')));
 }
 
 async function vendorMoney(b) {
@@ -274,12 +356,12 @@ async function vendorMoney(b) {
           e.preventDefault();
           const pesewas = toPesewas(amount.value);
           if (!pesewas) return toast('Enter the amount you sent.', 'error');
-          await busy(save, async () => { await api(`/admin/vendors/${b.id}/payouts`, { method: 'POST', body: { amount: pesewas, method: method.value, reference: reference.value || undefined } }); toast('Payout recorded.'); await draw(); moneyTab(); }).catch(() => {});
+          await busy(save, async () => { await api(`/admin/vendors/${b.id}/payouts`, { method: 'POST', body: { amount: pesewas, method: method.value, reference: reference.value || undefined } }); toast('Payout recorded.'); await draw(); show(tab); }).catch(() => {});
         } }, h('p.muted', 'Send the money first (MoMo or bank), then record it here.'), h('div.grid2', field('Amount (₵)', amount), field('Method', method)), field('Reference', reference), h('div', save)),
         s.managed.payouts.length ? h('ul.lines', { style: 'margin-top:12px' }, s.managed.payouts.map(p => h('li', h('span', `${clock(p.paidAt)} · ${p.method}${p.reference ? ' · ' + p.reference : ''}`), h('b', cedis(p.amount))))) : null);
     } else {
       parts.push(s.statements.length ? h('ul.lines', s.statements.map(st => h('li', h('span', h('b', st.period), ` · ${cedis(st.amount)}`),
-        h('select', { onchange: async e => busy(null, async () => { await api(`/admin/vendors/${b.id}/statements/${st.period}`, { method: 'PUT', body: { status: e.target.value } }); toast('Statement updated.'); moneyTab(); }).catch(() => {}) },
+        h('select', { 'aria-label': `Statement status for ${st.period}`, onchange: async e => busy(e.target, async () => { await api(`/admin/vendors/${b.id}/statements/${st.period}`, { method: 'PUT', body: { status: e.target.value } }); toast('Statement updated.'); show(tab); }).catch(() => {}) },
           ['open', 'invoiced', 'paid'].map(x => h('option', { value: x, selected: st.status === x }, x)))))) : h('p.empty', 'No sales yet.'));
     }
     clear(body, parts);
@@ -288,17 +370,17 @@ async function vendorMoney(b) {
 }
 
 // ── Applications ───────────────────────────────────────────────────────────────────────────
-async function applicationsTab() {
+async function applicationsTab(target) {
   const { applications, open } = await api('/admin/applications');
-  clear(main, h('h2', 'Vendor applications'),
-    h(`div.callout${open ? '' : '.warn'}`, open ? 'Applications are open.' : 'Applications are closed (VENDOR_APPLICATIONS=off). You onboard vendors by hand for now.'),
+  clear(target, section('Vendor applications', openButton('Store directory', () => go('stores')),
+    h('p.ops-panel-note', open ? 'Applications are open.' : 'Applications are closed. You can onboard vendors from Stores.'),
     applications.length ? h('div.cards', { style: 'margin-top:14px' }, applications.map(a => h('div.card',
       h('div.row', h('strong', a.business_name), h('span.chip', a.status)),
       h('div.muted', [a.category, a.location, a.contact_phone, a.contact_email].filter(Boolean).join(' · ')),
       a.about ? h('p', a.about) : null,
       a.status === 'new' ? h('div.actions', ['approved', 'rejected'].map(status => h(`button.${status === 'approved' ? 'primary' : 'secondary'}`, { onclick: async e => busy(e.currentTarget, async () => {
-        await api(`/admin/applications/${a.id}`, { method: 'PATCH', body: { status } }); applicationsTab();
-      }).catch(() => {}) }, status === 'approved' ? 'Approve' : 'Reject'))) : null))) : h('p.empty', 'No applications.'));
+        await api(`/admin/applications/${a.id}`, { method: 'PATCH', body: { status } }); show(tab);
+      }).catch(() => {}) }, status === 'approved' ? 'Approve' : 'Reject'))) : null))) : h('p.empty', 'No applications.')));
 }
 
 start().catch(error => { clear(app, h('section.signin.board', h('h1', 'Something went wrong'), h('p', error.message), h('button.primary', { onclick: () => location.reload() }, 'Try again'))); });

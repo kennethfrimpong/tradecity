@@ -65,6 +65,7 @@ async function orderView(deps: Deps, where: { code: string; userId?: number; ven
 }
 
 const VENDOR_MOVES = ['accepted', 'declined', 'ready', 'out_for_delivery', 'completed', 'cancelled'] as const;
+const OPEN: Status[] = ['pending_payment', 'paid', 'accepted', 'ready', 'out_for_delivery'];
 const LISTS: Record<string, Status[]> = {
   new: ['paid'],
   active: ['accepted', 'ready', 'out_for_delivery'],
@@ -109,6 +110,15 @@ export const orderRoutes: Route = (app, deps: Deps) => {
     const [vendor] = await sql<{ payout_mode: string; commission_bps: number; fee_bearer: string }[]>`select payout_mode, commission_bps, fee_bearer from vendors where id = ${store.vendorId}`;
     const deliveryFee = zone?.fee ?? 0, total = subtotal + deliveryFee, commission = commissionOf(subtotal, vendor.commission_bps);
     const order = await sql.begin(async tx => {
+      const [policy] = await tx<{ enabled: boolean; message: string; max_open_orders: number | null }[]>`
+        select enabled, message, max_open_orders from app_features where key = 'ordering' for share`;
+      if (!policy.enabled) throw conflict('ordering_paused', policy.message || 'New orders are paused. Please check back later.');
+      if (policy.max_open_orders !== null) {
+        await tx`select id from vendors where id = ${store.vendorId} for update`;
+        const [work] = await tx<{ count: number }[]>`select count(*)::int as count from orders where vendor_id = ${store.vendorId}
+          and status in ${tx(OPEN)} and (status <> 'pending_payment' or expires_at > ${now})`;
+        if (work.count >= policy.max_open_orders) throw conflict('store_busy', `${store.name} has reached its order limit. Please check back shortly.`);
+      }
       let created: OrderRow | undefined;
       for (let attempt = 0; !created && attempt < 5; attempt++) {
         [created] = await tx<OrderRow[]>`insert into orders ${tx({
@@ -156,6 +166,15 @@ export const orderRoutes: Route = (app, deps: Deps) => {
       from orders o join vendors v on v.id = o.vendor_id where o.user_id = ${user.id} and o.status <> 'expired'
       order by o.created_at desc limit 50`;
     return c.json({ orders: rows });
+  });
+  app.get('/orders/active', async c => {
+    const user = c.get('user');
+    if (!user) return c.json({ orders: [] });
+    const orders = await sql`select o.code, o.status, v.display_name as store, count(*) over ()::int as count
+      from orders o join vendors v on v.id = o.vendor_id where o.user_id = ${user.id} and o.status in ${sql(OPEN)}
+        and (o.status <> 'pending_payment' or o.expires_at > ${deps.now()})
+      order by o.created_at desc, o.id desc limit 1`;
+    return c.json({ orders });
   });
   app.get('/orders/:code', async c => {
     const user = requireUser(c);
@@ -243,14 +262,23 @@ export const orderRoutes: Route = (app, deps: Deps) => {
   // ── Admin ───────────────────────────────────────────────────────────────────────────────
   app.get('/admin/orders', async c => {
     requireAdmin(c);
-    const q = z.object({ vendor: id.optional(), status: z.string().max(40).optional() }).parse(c.req.query());
+    const q = z.object({
+      vendor: id.optional(), status: z.string().max(40).optional(),
+      q: z.string().trim().max(100).optional(), refund: z.enum(['failed', 'pending']).optional(),
+      page: z.coerce.number().int().min(1).max(10000).optional(),
+    }).parse(c.req.query());
+    const size = q.page ? 30 : 200;
     const rows = await sql`select o.code, o.status, o.total_pesewas as total, o.commission_pesewas as commission, o.payout_mode as "payoutMode",
-        o.fulfilment, o.created_at as "createdAt", v.display_name as store, v.id as "vendorId",
-        (select r.status from refunds r join payments p on p.id = r.payment_id where p.order_id = o.id order by r.id desc limit 1) as refund
+        o.fulfilment, o.created_at as "createdAt", v.display_name as store, v.id as "vendorId", latest.refund
       from orders o join vendors v on v.id = o.vendor_id
-      where ${q.vendor ? sql`o.vendor_id = ${q.vendor}` : sql`true`} and ${q.status ? sql`o.status = ${q.status}` : sql`o.status <> 'expired'`}
-      order by o.created_at desc limit 200`;
-    return c.json({ orders: rows });
+      left join lateral (select r.status as refund from refunds r join payments p on p.id = r.payment_id
+        where p.order_id = o.id order by r.id desc limit 1) latest on true
+      where ${q.vendor ? sql`o.vendor_id = ${q.vendor}` : sql`true`}
+        and ${q.status === 'all' ? sql`true` : q.status ? sql`o.status = ${q.status}` : sql`o.status <> 'expired'`}
+        and ${q.q ? sql`(strpos(lower(o.code), lower(${q.q})) > 0 or strpos(lower(v.display_name), lower(${q.q})) > 0)` : sql`true`}
+        and ${q.refund ? sql`latest.refund = ${q.refund}` : sql`true`}
+      order by o.created_at desc, o.id desc limit ${size + Number(Boolean(q.page))} offset ${((q.page ?? 1) - 1) * size}`;
+    return c.json(q.page ? { orders: rows.slice(0, size), page: q.page, hasNext: rows.length > size } : { orders: rows });
   });
   app.get('/admin/orders/:code', async c => {
     requireAdmin(c);

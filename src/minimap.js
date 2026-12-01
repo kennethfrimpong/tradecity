@@ -1,6 +1,5 @@
 import { drawDistrictMap, drawMallMap } from './district-map.js';
-import { playerArea } from './atlas-catalog.js';
-import { floorNumber, insideMall, lift, mallLevels, mallName, stairs } from './mall-layout.js';
+import { floorNumber, insideMall, lift, stairs } from './mall-layout.js';
 import './minimap.css';
 
 const gold = '#FFD43B';
@@ -10,7 +9,6 @@ const floorSize = { width: 488, height: 520 };
 
 export function createMinimap({ button, player, atlas, liftControl, walkObjective }) {
   const canvas = button.querySelector('canvas');
-  const caption = button.querySelector('.minimap-caption');
   const ctx = canvas.getContext('2d');
   const maps = new Map();
   let lastFrame = -Infinity;
@@ -56,15 +54,7 @@ export function createMinimap({ button, player, atlas, liftControl, walkObjectiv
   function update(timestamp) {
     if (timestamp - lastFrame < 42) return;
     lastFrame = timestamp;
-    const nextLayer = insideMall(player.x, player.z) ? floorNumber(player.y) : 'street';
-    if (nextLayer !== layer) {
-      layer = nextLayer;
-      caption.textContent = layer === 'street' ? 'Junction streets' : mallName + ' · ' + mallLevels[layer].mark;
-    }
-    if(layer==='street'){
-      const district=playerArea(player);
-      if(caption.textContent!==district)caption.textContent=district;
-    }
+    layer = insideMall(player.x, player.z) ? floorNumber(player.y) : 'street';
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     if (!w || !h) return;
@@ -133,7 +123,7 @@ export function createMinimap({ button, player, atlas, liftControl, walkObjectiv
     dot(cx,cy,12,'#14112B99','#FFFFFF99');
     ctx.save();
     ctx.translate(cx,cy);
-    ctx.rotate(player.facing);
+    ctx.rotate(player.yaw);
     ctx.beginPath();
     ctx.moveTo(0,-9);ctx.lineTo(6.6,6);ctx.lineTo(0,3);ctx.lineTo(-6.6,6);ctx.closePath();
     ctx.strokeStyle = '#14112B';
@@ -149,7 +139,7 @@ export function createMinimap({ button, player, atlas, liftControl, walkObjectiv
     ctx.textAlign = 'center';
     ctx.fillStyle = gold;
     ctx.fillText('N',w/2,10);
-    state = { layer, facing: player.facing, route: Boolean(stop && !liftControl.busy()) };
+    state = { layer, facing: player.facing, heading: player.yaw, route: Boolean(stop && !liftControl.busy()) };
   }
 
   button.hidden = false;

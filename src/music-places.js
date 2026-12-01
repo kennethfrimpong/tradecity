@@ -1,7 +1,7 @@
 // Where music plays in Mango Junction and what each place plays (src/music.js makes the tunes).
 // Each source is { key, style, variant, x, z, reach, level, tone, room } for src/visit-sound.js.
 import { businessAt, businesses, isOpenAt } from './high-street.js';
-import { exchange, exchangeBounds, inExchange } from './garden-layout.js';
+import { exchange, exchangeBounds, inExchange, inGarden } from './garden-layout.js';
 import { floorNumber, insideMall } from './mall-layout.js';
 
 // What the radio is on in each kind of shop. The pharmacy keeps it quiet.
@@ -16,13 +16,14 @@ const between = (hour, from, to) => hour >= from && hour < to;
 export function musicAround({ x, z, y = 0, kitchen = false }, hour) {
   const list = [];
   const shop = businessAt(x, z);
+  if (inGarden(x, z)) list.push({ key: 'garden-radio', style: 'quiet', tone: 'pa', x, z: z + 1, reach: 18, level: .24, room: true });
   for (const b of businesses) {
     const station = STATIONS[b.kind];
     if (!station || !isOpenAt(b, hour)) continue;
     const [sx, sz] = b.at(b.width * .3, b.depth * .7);
     if (Math.hypot(sx - x, sz - z) > 20) continue;
     const [style, variant, tone] = station;
-    list.push({ key: 'shop-' + b.id, style, variant, tone, x: sx, z: sz, reach: 16, level: b.kind === 'bank' ? .3 : .42, room: shop === b });
+    list.push({ key: 'shop-' + b.id, style: hour >= 18 && style === 'lounge' ? 'quiet' : style, variant, tone, x: sx, z: sz, reach: 16, level: b.kind === 'bank' ? .3 : .42, room: shop === b });
   }
   // Aunty Ama's kitchen has the radio on from breakfast to closing.
   if (between(hour, 6, 21)) list.push({ key: 'ama', style: 'highlife', variant: 2, tone: 'radio', x: .5, z: -6, reach: 14, level: .45, room: kitchen });

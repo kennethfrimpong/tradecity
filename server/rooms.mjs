@@ -18,19 +18,43 @@
 //                   binary snapshot, every TICK ms        see protocol.mjs
 import cluster from 'node:cluster';
 import http from 'node:http';
-import net from 'node:net';
+import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { WebSocketServer } from 'ws';
 import { decodePosition, encodeSnapshot } from './protocol.mjs';
+import { resourceSampler, startRoomOperations } from './room-ops.mjs';
+import { voiceEnabled, voiceOperator, voiceWorker } from './voice-pilot.mjs';
 
 const PORT = Number(process.env.PORT) || 2567;
 const WORKERS = Math.max(1, Number(process.env.WORKERS) || 1);
 const CAPACITY = Number(process.env.CAPACITY) || 24;
+const INVITE_TTL = 5 * 60_000;
 const TICK = 100;               // ms between snapshots
 const BUDGET = 25;              // messages a player may send per second before they're ignored
 const LIMIT = 120;              // messages in one second that get a player disconnected
 const LOOKS = 12;               // the game picks an outfit by number
 const MAX_STEP = 1.2;           // metres per update (a sprint at 10 Hz is about .35)
+const OPS_KEY = process.env.ROOMS_OPS_KEY;
+const FEATURES_URL = process.env.ROOMS_FEATURES_URL;
+const defaultAccess = { multiplayer: { enabled: true, message: '' }, nearbyVoice: { enabled: true, message: '' } };
 const round = v => Math.round(v * 100) / 100;
+const boutiqueKey = process.env.BOUTIQUE_ROOM_KEY;
+const themes = new Set(['garden-reception', 'palm-after-dark']);
+const looks = new Set(['kaba-coral', 'fugu-indigo', 'kente-occasion', 'linen-court', 'accra-kente-drape', 'ankara-dashiki', 'mens-kente-wrapper']);
+function checkBoutique(token, kind) {
+  if (!boutiqueKey || typeof token !== 'string' || token.length > 430 || !/^[\w-]+\.[\w-]{43}$/.test(token)) return null;
+  const [body, digest] = token.split('.');
+  const expected = createHmac('sha256', boutiqueKey).update(body).digest('base64url');
+  if (!timingSafeEqual(Buffer.from(digest), Buffer.from(expected))) return null;
+  try {
+    const data = JSON.parse(Buffer.from(body, 'base64url').toString());
+    return data.kind === kind && data.expires > Date.now() ? data : null;
+  } catch { return null; }
+}
+function wardrobe(token) {
+  const data = checkBoutique(token, 'wardrobe');
+  return looks.has(data?.outfit) ? data.outfit : null;
+}
+
 
 if (cluster.isPrimary) primary(); else worker();
 
@@ -38,18 +62,78 @@ if (cluster.isPrimary) primary(); else worker();
 function primary() {
   const started = Date.now();
   const workers = new Map();   // worker id → { proc, players, seats, stats }
+  const pending = new Map();
+  const transfers = new Map();
+  const invitations = new Map();
+  const hostClaims = new Map(), hostedRooms = new Map();
+  const sampleResources = resourceSampler();
+  let health, resources;
+  let stopping = false, access = defaultAccess, accountRestrictions = [];
+  const voice = voiceOperator(process.env.ROOMS_VOICE_LOG || './voice-review.jsonl', (user, until) => {
+    for (const { proc } of workers.values()) if (proc.isConnected()) proc.send({ t: 'voice-restrict', user, until });
+  });
+  async function voiceRequest(path,body) {
+    const url=new URL('/api/internal/voice/'+path,FEATURES_URL);
+    const response=await fetch(url,{method:body?'POST':'GET',headers:{
+      'x-tradecity-room-key':boutiqueKey,
+      ...(body?{'content-type':'application/json',origin:url.origin}:{}),
+    },body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(3000)});
+    if(!response.ok)throw new Error('Voice case service unavailable');
+    return response.json();
+  }
+  async function saveVoiceReport(proc,message) {
+    let result='Report sent to Studio.';
+    try {
+      const entry=message.report;
+      if(entry.reporterAccount && entry.targetAccount){
+        await voiceRequest('report',{reporter:entry.reporterAccount,target:entry.targetAccount,reporterName:entry.reporterName,
+          targetName:entry.name,reference:entry.room,reason:entry.reason,details:entry.details});
+      }else voice?.report(entry);
+    }catch{result='The report could not be saved. Try again shortly.';}
+    if(proc.isConnected())proc.send({t:'voice-note',...message.returnTo,message:result});
+  }
+  async function refreshVoiceRestrictions() {
+    try {
+      const {restrictions}=await voiceRequest('restrictions');
+      accountRestrictions=restrictions;
+      for(const {proc} of workers.values())if(proc.isConnected())proc.send({t:'voice-account-policy',restrictions});
+    }catch{}
+  }
+  if(FEATURES_URL && boutiqueKey){void refreshVoiceRestrictions();setInterval(refreshVoiceRestrictions,5000);}
   function fork() {
     const proc = cluster.fork();
-    workers.set(proc.id, { proc, players: 0, seats: 0, stats: null });
+    workers.set(proc.id, { proc, players: 0, seats: 0, stats: null, rooms: [] });
+    proc.on('online', () => {
+      proc.send({ t: 'feature-policy', access });
+      proc.send({ t:'voice-account-policy', restrictions:accountRestrictions });
+      for (const [user, until] of voice?.restrictions() ?? []) proc.send({ t: 'voice-restrict', user, until });
+    });
     proc.on('message', message => {
       const w = workers.get(proc.id);
-      if (w && message?.t === 'load') { w.players = message.players; w.seats = message.seats; w.stats = message.stats; }
+      if (w && message?.t === 'load') { w.players = message.players; w.seats = message.seats; w.stats = message.stats; w.rooms = message.rooms ?? w.rooms; }
+      if (message?.t === 'moderated' && pending.get(message.request)?.worker === proc.id) pending.get(message.request).done(message.result);
+      if (message?.t === 'voice-report') void saveVoiceReport(proc,message);
+      if (message?.t === 'hosted-room-closed' && hostedRooms.get(message.key) === proc.id) hostedRooms.delete(message.key);
+      if (message?.t === 'room-invitation') invitations.set(message.ticket, { worker: proc.id, expires: message.expires });
+      if (message?.t === 'room-invitation-cancel' && invitations.get(message.ticket)?.worker === proc.id) invitations.delete(message.ticket);
+      if (message?.t === 'arrived') {
+        const transfer = transfers.get(message.ticket);
+        if (transfer?.target.proc.id === proc.id && transfer.used) {
+          transfer.source.proc.send({ t: 'moderate', command: 'finish', event: transfer.event });
+          transfer.done({ ok: true, room: transfer.event.destination });
+        }
+      }
     });
   }
   for (let i = 0; i < WORKERS; i++) fork();
   // A worker that dies takes its rooms with it; the players' games reconnect on their own.
   cluster.on('exit', (proc, code, signal) => {
     workers.delete(proc.id);
+    for (const [key, worker] of hostedRooms) if (worker === proc.id) hostedRooms.delete(key);
+    for (const [ticket, claim] of invitations) if (claim.worker === proc.id) invitations.delete(ticket);
+    for (const transfer of transfers.values()) if ([transfer.source.proc.id, transfer.target.proc.id].includes(proc.id)) {
+      transfer.done({ error: 'A room worker disconnected during the move.' });
+    }
     if (!stopping) { console.error(`worker ${proc.id} exited (${signal || code}), starting another`); setTimeout(fork, 1000); }
   });
 
@@ -63,33 +147,121 @@ function primary() {
     }
     return best?.w;
   }
-  const server = net.createServer({ pauseOnConnect: true }, socket => {
-    const w = pick();
+  async function fetchPolicy() {
+    try {
+      const response = await fetch(FEATURES_URL, { signal: AbortSignal.timeout(2500) });
+      if (!response.ok) return;
+      const { features } = await response.json();
+      const next = Object.fromEntries(Object.keys(defaultAccess).map(key => [key, {
+        enabled: features[key].enabled === true, message: String(features[key].message ?? '').slice(0, 220),
+      }]));
+      if (JSON.stringify(next) === JSON.stringify(access)) return;
+      access = next;
+      for (const { proc } of workers.values()) if (proc.isConnected()) proc.send({ t: 'feature-policy', access });
+    } catch {}
+  }
+  if (FEATURES_URL) { fetchPolicy(); setInterval(fetchPolicy, 5000); }
+  const server = http.createServer({ headersTimeout: 10_000, requestTimeout: 15_000, maxHeaderSize: 8192 }, (request, response) => {
+    if (request.url === '/health') {
+      response.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+      response.end(JSON.stringify(health ?? { ok: false }));
+    } else { response.writeHead(404); response.end(); }
+  });
+  server.on('upgrade', (request, socket, head) => {
+    if (!access.multiplayer.enabled) { socket.end('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Length: 0\r\n\r\n'); return; }
+    let url;
+    try { url = new URL(request.url, 'http://localhost'); } catch { socket.destroy(); return; }
+    if (url.pathname !== '/rooms' || head.length > 1024) { socket.destroy(); return; }
+    const ticket = url.searchParams.get('transfer');
+    const invitedBy = url.searchParams.get('invite');
+    const hostToken = url.searchParams.get('host');
+    const host = hostToken && checkBoutique(hostToken, 'host');
+    if (hostToken && (ticket || invitedBy || !host || !themes.has(host.theme) || !Number.isInteger(host.owner) ||
+      typeof host.claim !== 'string' || hostClaims.has(host.claim))) { socket.destroy(); return; }
+    const hostKey = host ? host.owner + ':' + host.theme : null;
+    const claim = invitedBy && invitations.get(invitedBy);
+    if (invitedBy && (ticket || !claim || claim.expires <= Date.now())) { socket.destroy(); return; }
+    const transfer = ticket && transfers.get(ticket);
+    if (ticket && (!transfer || transfer.used || !transfer.target.proc.isConnected())) { socket.destroy(); return; }
+    const w = transfer ? transfer.target : claim ? workers.get(claim.worker) : workers.get(hostedRooms.get(hostKey)) ?? pick();
     if (!w) { socket.destroy(); return; }
-    // Count the seat now; the worker's own report corrects it a moment later.
-    if (w.seats > 0) w.seats--; else w.seats = CAPACITY - 1;
-    w.players++;
-    w.proc.send('connection', socket);
+    if (transfer) transfer.used = true;
+    else if (claim) invitations.delete(invitedBy);
+    else if (host) { hostClaims.set(host.claim, host.expires); hostedRooms.set(hostKey, w.proc.id); }
+    else {
+      // Count the seat now; the worker's own report corrects it a moment later.
+      if (w.seats > 0) w.seats--; else w.seats = CAPACITY - 1;
+      w.players++;
+    }
+    socket.pause();
+    const headers = { 'sec-websocket-key': request.headers['sec-websocket-key'], 'sec-websocket-version': request.headers['sec-websocket-version'],
+      upgrade: request.headers.upgrade, 'x-tradecity-country': request.headers['x-tradecity-country'] };
+    w.proc.send({ t: 'upgrade', headers, head: head.toString('base64'),
+      ticket: transfer ? ticket : null, invite: claim ? invitedBy : null, host: host ? { key: hostKey, theme: host.theme } : null, moved: transfer?.player }, socket, error => { if (error) socket.destroy(); });
   });
   server.listen(PORT, () => console.log(`tradecity rooms on :${PORT}, ${WORKERS} workers, ${CAPACITY} per room`));
+
+  function workerFor(room) { return [...workers.values()].find(w => w.rooms.some(entry => entry.id === room)); }
+  function askWorker(worker, command, event) {
+    if (!worker?.proc.isConnected()) return Promise.resolve({ error: 'This room is no longer active.' });
+    const request = randomUUID();
+    return new Promise(resolve => {
+      const done = result => { clearTimeout(timer); pending.delete(request); resolve(result); };
+      const timer = setTimeout(() => done({ error: 'The action could not be confirmed. Refresh the room before retrying.' }), 2000);
+      pending.set(request, { worker: worker.proc.id, done });
+      worker.proc.send({ t: 'moderate', command, event, request }, error => { if (error) done({ error: 'The room worker disconnected.' }); });
+    });
+  }
+  async function moderate(event) {
+    const source = workerFor(event.room);
+    if (event.action !== 'move' || event.destination === 'new') return askWorker(source, 'local', event);
+    const target = workerFor(event.destination);
+    if (!target) return { error: 'The destination room is no longer active.' };
+    if (source === target) return askWorker(source, 'local', event);
+    if (!source?.proc.isConnected()) return { error: 'The player has already left.' };
+    const ticket = randomBytes(24).toString('base64url');
+    const command = { ...event, ticket };
+    const reserved = await askWorker(target, 'reserve', command);
+    if (reserved.error) return reserved;
+    const captured = await askWorker(source, 'capture', command);
+    if (captured.error) { target.proc.send({ t: 'moderate', command: 'release', event: command }); return captured; }
+    return new Promise(resolve => {
+      const done = result => {
+        clearTimeout(timer);
+        transfers.delete(ticket);
+        if (target.proc.isConnected()) target.proc.send({ t: 'moderate', command: 'release', event: command });
+        if (result.error && source.proc.isConnected()) source.proc.send({ t: 'moderate', command: 'cancel', event: command });
+        resolve(result);
+      };
+      const timer = setTimeout(() => done({ error: 'The player did not reconnect to the destination.' }), 6500);
+      transfers.set(ticket, { source, target, event: command, player: captured.player, done });
+      source.proc.send({ t: 'moderate', command: 'handoff', event: command }, error => { if (error) done({ error: 'The source worker disconnected.' }); });
+    });
+  }
+  const operations = OPS_KEY?.length >= 32 ? startRoomOperations({
+    key: OPS_KEY, port: Number(process.env.ROOMS_OPS_PORT) || 2568, auditPath: process.env.ROOMS_AUDIT_PATH || './room-audit.jsonl', capacity: CAPACITY,
+    snapshot: () => ({ health, resources, rooms: [...workers.values()].flatMap(worker => worker.rooms) }),
+    moderate, voice,
+  }) : null;
 
   // Every second the workers get the whole server's figures, so any of them can answer /health.
   setInterval(() => {
     const all = [...workers.values()].filter(w => w.stats);
     const sum = key => all.reduce((n, w) => n + w.stats[key], 0);
-    const health = {
-      ok: all.length === WORKERS, workers: all.length, rooms: sum('rooms'), players: sum('players'),
+    health = {
+      at: Date.now(), ok: all.length === WORKERS, workers: all.length, rooms: sum('rooms'), players: sum('players'),
       joined: sum('joined'), dropped: sum('dropped'),
       tickMs: Math.max(0, ...all.map(w => w.stats.tickMs)), lagMs: Math.max(0, ...all.map(w => w.stats.lagMs)),
       rssMb: sum('rssMb') + Math.round(process.memoryUsage().rss / 1048576), uptimeS: Math.round((Date.now() - started) / 1000),
-      each: all.map(w => ({ players: w.stats.players, rooms: w.stats.rooms, tickMs: w.stats.tickMs, lagMs: w.stats.lagMs, rssMb: w.stats.rssMb })),
+      each: all.map(w => ({ id: w.proc.id, players: w.stats.players, rooms: w.stats.rooms, tickMs: w.stats.tickMs, lagMs: w.stats.lagMs, rssMb: w.stats.rssMb })),
     };
-    for (const w of workers.values()) if (w.proc.isConnected()) w.proc.send({ t: 'health', health });
+    for (const [ticket, claim] of invitations) if (claim.expires <= Date.now()) invitations.delete(ticket);
+    for (const [claim, expires] of hostClaims) if (expires <= Date.now()) hostClaims.delete(claim);
+    if (operations) { resources = sampleResources(); operations.record(health); }
   }, 1000);
 
-  let stopping = false;
   for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => {
-    stopping = true; server.close();
+    stopping = true; server.close(); operations?.close();
     for (const w of workers.values()) w.proc.kill('SIGTERM');
     setTimeout(() => process.exit(0), 2500).unref();
     cluster.on('exit', () => { if (!Object.keys(cluster.workers).length) process.exit(0); });
@@ -99,46 +271,142 @@ function primary() {
 // ── A worker: its own rooms and players. ──────────────────────────────────────────────────────
 function worker() {
   const rooms = new Map();        // room id → { id, players: Map<id, player>, dirty }
-  let nextPlayer = 1, nextRoom = 1, health = { ok: false };
+  let nextPlayer = 1, nextRoom = 1, access = defaultAccess;
+  const canUseVoice = () => voiceEnabled && access.nearbyVoice.enabled;
   const prefix = `w${cluster.worker.id}r`;
   const stats = { joined: 0, dropped: 0, tickMs: 0, lagMs: 0 };
+  const voice = voiceWorker(send, (player, target, name, reason, targetAccount, details) => process.send({
+    t: 'voice-report', returnTo: { room: player.room.id, player: player.id },
+    report: { reporter:player.voice.id, reporterAccount:player.voice.account, reporterName:player.name, target,targetAccount,name,reason,details,room:player.room.id },
+  }), boutiqueKey && FEATURES_URL ? token=>checkBoutique(token,'voice-account') : null);
 
   const clean = name => String(name ?? '').replace(/[^\p{L}\p{N} '._-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16) || 'Visitor';
   function roomFor() {
-    for (const room of rooms.values()) if (room.players.size < CAPACITY) return room;
-    const room = { id: prefix + nextRoom++, players: new Map(), dirty: false };
+    for (const room of rooms.values()) if (!room.host && room.players.size + room.held.size < CAPACITY) return room;
+    return newRoom();
+  }
+  function newRoom(host) {
+    const room = { host, id: prefix + nextRoom++, createdAt: Date.now(), players: new Map(), held: new Map(), dirty: false };
     rooms.set(room.id, room);
     return room;
+  }
+  function removeEmptyRoom(room) {
+    if (room.players.size || room.held.size || !rooms.delete(room.id)) return false;
+    if (room.host) process.send({ t: 'hosted-room-closed', key: room.host.key });
+    return true;
   }
   function send(socket, message) {
     if (socket.readyState === 1) socket.send(typeof message === 'string' || message instanceof ArrayBuffer ? message : JSON.stringify(message));
   }
   function roster(room) {
     room.dirty = true;   // a newcomer needs everyone's position, even people standing still
-    const message = JSON.stringify({ t: 'roster', players: [...room.players.values()].filter(p => p.name).map(p => [p.id, p.name, p.look]) });
+    const message = JSON.stringify({ t: 'roster', players: [...room.players.values()].filter(p => p.name).map(p => [p.id, p.name, p.look, p.outfit ?? null]) });
     for (const p of room.players.values()) send(p.socket, message);
   }
-  function load() {
+  function load(includeRooms = false) {
     let players = 0, seats = 0;
-    for (const room of rooms.values()) { players += room.players.size; seats += CAPACITY - room.players.size; }
-    process.send({ t: 'load', players, seats, stats: { ...stats, players, rooms: rooms.size, tickMs: round(stats.tickMs), lagMs: round(stats.lagMs), rssMb: Math.round(process.memoryUsage().rss / 1048576) } });
+    for (const room of rooms.values()) { players += room.players.size; if (!room.host) seats += CAPACITY - room.players.size - room.held.size; }
+    const roomList = includeRooms && OPS_KEY ? [...rooms.values()].map(room => ({
+      id: room.id, worker: cluster.worker.id, createdAt: room.createdAt, theme: room.host?.theme, reserved: room.held.size,
+      players: [...room.players.values()].map(p => ({ id: p.connection, name: p.name, joinedAt: p.joinedAt, country: p.country,
+        zone: p.zone, rttMs: p.rttMs })),
+    })) : undefined;
+    process.send({ t: 'load', players, seats, rooms: roomList, stats: { ...stats, players, rooms: rooms.size, tickMs: round(stats.tickMs), lagMs: round(stats.lagMs), rssMb: Math.round(process.memoryUsage().rss / 1048576) } });
   }
 
-  function join(socket) {
-    const room = roomFor();
-    const player = { id: nextPlayer++, socket, room, name: null, look: 0, at: null, heard: 0, budget: BUDGET, alive: true };
+  function join(socket, country, room = roomFor(), moved) {
+    const player = { id: nextPlayer++, connection: randomUUID(), socket, room, name: null, look: 0, at: null,
+      country: typeof country === 'string' && /^[A-Z]{2}$/.test(country) && country !== 'XX' ? country : null,
+      zone: null, joinedAt: Date.now(), pingAt: null, rttMs: null, heard: 0, budget: BUDGET, alive: true };
+    if (moved) Object.assign(player, moved);
     room.players.set(player.id, player);
     stats.joined++;
-    send(socket, { t: 'welcome', id: player.id, room: room.id, cap: CAPACITY });
+    send(socket, { t: 'welcome', id: player.id, room: room.id, cap: CAPACITY, theme: room.host?.theme, voice: canUseVoice(), voiceAccount: Boolean(boutiqueKey && FEATURES_URL) });
+    if (player.name) roster(room);
     load();
     return player;
+  }
+
+  function moderate({ room, action, player: connection, destination, ticket }, command) {
+    const source = rooms.get(room);
+    const player = source && [...source.players.values()].find(p => p.connection === connection);
+    const target = rooms.get(destination);
+    if (command === 'reserve') {
+      if (!target || target.players.size + target.held.size >= CAPACITY) return { error: 'The destination is full or closed.' };
+      target.held.set(ticket, setTimeout(() => releaseSeat(target, ticket), 12_000));
+      load(true);
+      return { ok: true };
+    }
+    if (command === 'release') { if (target) releaseSeat(target, ticket); return { ok: true }; }
+    if (!player || player.socket.readyState !== 1) return { error: 'This player has already left the room.' };
+    if (command === 'capture') {
+      if (player.transfer) return { error: 'Another move is already underway.' };
+      player.transfer = ticket;
+      const { connection, name, look, outfit, at, country, zone, joinedAt } = player;
+      return { player: { connection, name, look, outfit, at, country, zone, joinedAt } };
+    }
+    if (command === 'handoff' || command === 'cancel' || command === 'finish') {
+      if (player.transfer !== ticket) return { error: 'This transfer expired.' };
+      if (command === 'handoff') send(player.socket, { t: 'transfer', ticket });
+      else if (command === 'cancel') player.transfer = null;
+      else { player.socket.close(4004, 'Moved by moderator'); leave(player); load(true); }
+      return { ok: true };
+    }
+    if (player.transfer) return { error: 'A move is already underway.' };
+    if (action === 'kick') {
+      player.socket.close(4003, 'Removed by moderator');
+      leave(player);
+      load(true);
+      return { ok: true };
+    }
+    const next = destination === 'new' ? newRoom() : target;
+    if (!next || next === source || next.players.size + next.held.size >= CAPACITY) return { error: 'The destination is full or unavailable.' };
+    leave(player);
+    player.room = next;
+    next.players.set(player.id, player);
+    send(player.socket, { t: 'welcome', id: player.id, room: next.id, cap: CAPACITY, theme: next.host?.theme, voice: canUseVoice(), voiceAccount: Boolean(boutiqueKey && FEATURES_URL) });
+    roster(next);
+    load(true);
+    return { ok: true, room: next.id };
+  }
+
+  function releaseSeat(room, ticket) {
+    clearTimeout(room.held.get(ticket));
+    room.held.delete(ticket);
+    removeEmptyRoom(room);
+    load(true);
   }
   function leave(player) {
     const { room } = player;
     if (!room.players.delete(player.id)) return;
-    if (room.players.size === 0) rooms.delete(room.id);
-    else roster(room);
+    player.voice = null;
+    if (player.invitation && room.held.has(player.invitation.ticket)) closeInvitation(room, player.invitation.ticket);
+    player.invitation = null;
+    if (!removeEmptyRoom(room)) roster(room);
     load();
+  }
+
+  function closeInvitation(room, ticket) {
+    releaseSeat(room, ticket);
+    process.send({ t: 'room-invitation-cancel', ticket });
+  }
+  function shareRoom(player) {
+    const { room } = player;
+    if (player.invitation && room.held.has(player.invitation.ticket)) {
+      send(player.socket, { t: 'room-invite-ready', ...player.invitation });
+      return;
+    }
+    if (room.players.size + room.held.size >= CAPACITY) {
+      send(player.socket, { t: 'room-invite-ready', error: 'This room is full. Try again when a seat opens.' });
+      return;
+    }
+    const ticket = randomBytes(24).toString('base64url');
+    const expires = Date.now() + INVITE_TTL;
+    player.invitation = { ticket, expires };
+    room.held.set(ticket, setTimeout(() => closeInvitation(room, ticket), INVITE_TTL));
+    process.send({ t: 'room-invitation', ticket, expires });
+    send(player.socket, { t: 'room-invite-ready', ticket, expires });
+    load(true);
   }
 
   function receive(player, data, binary) {
@@ -148,11 +416,11 @@ function worker() {
     if (binary) {
       const position = player.name && decodePosition(data);
       if (!position) return;
-      const [x, y, z, yaw, speed] = position, was = player.at;
+      const [x, y, z, yaw, speed, pose = 0] = position, was = player.at;
       // A jump bigger than a step is allowed (lifts and the map move you), but it isn't blended:
       // the game shows them at the new spot, so nobody is seen sliding through walls.
       const jump = was && Math.hypot(x - was[0], z - was[2]) > MAX_STEP ? 1 : 0;
-      player.at = [x, y, z, yaw, speed, jump];
+      player.at = [x, y, z, yaw, speed, jump | (pose << 1)];
       player.room.dirty = true;
       return;
     }
@@ -161,8 +429,15 @@ function worker() {
     if (message?.t === 'hi' && !player.name) {
       player.name = clean(message.name);
       player.look = Number.isInteger(message.look) ? Math.abs(message.look) % LOOKS : 0;
+      player.outfit = wardrobe(message.wardrobe);
+      const zone = message.zone;
+      player.zone = typeof zone === 'string' && zone.length <= 64 && /^(?:UTC|[A-Za-z_]+(?:\/[A-Za-z0-9_+\-]+)+)$/.test(zone) ? zone : null;
       roster(player.room);
-    }
+    } else if (message?.t === 'wardrobe' && player.name) {
+      const outfit = wardrobe(message.token);
+      if (player.outfit !== outfit) { player.outfit = outfit; roster(player.room); }
+    } else if (message?.t === 'room-invite' && player.name) shareRoom(player);
+    else if (typeof message?.t === 'string' && message.t.startsWith('voice-') && canUseVoice()) voice.receive(player, message);
   }
 
   let expected = performance.now() + TICK;
@@ -182,26 +457,55 @@ function worker() {
   }, TICK);
   // Budgets refill once a second; the hard limit counter resets with them.
   setInterval(() => { for (const room of rooms.values()) for (const p of room.players.values()) { p.budget = BUDGET; p.heard = 0; } }, 1000);
-  setInterval(load, 1000);
+  setInterval(() => load(true), 1000);
+  if (voiceEnabled) setInterval(() => { for (const room of rooms.values()) voice.refresh(room); }, 300);
 
-  const server = http.createServer((req, res) => {
-    if (req.url === '/health') {
-      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-      res.end(JSON.stringify(health));
-    } else { res.writeHead(404); res.end(); }
-  });
-  const wss = new WebSocketServer({ server, path: '/rooms', maxPayload: 1024, perMessageDeflate: false });
-  wss.on('connection', socket => {
-    const player = join(socket);
+  const wss = new WebSocketServer({ noServer: true, path: '/rooms', maxPayload: voiceEnabled ? 8192 : 1024, perMessageDeflate: false });
+  function attach(socket, player) {
     socket.player = player;
     socket.on('message', (data, binary) => receive(player, data, binary));
-    socket.on('pong', () => { player.alive = true; });
+    socket.on('pong', () => { player.alive = true; if (player.pingAt !== null) player.rttMs = Math.round(performance.now() - player.pingAt); });
     socket.on('close', () => leave(player));
     socket.on('error', () => socket.terminate());
-  });
+  }
   process.on('message', (message, socket) => {
-    if (message === 'connection' && socket) { server.emit('connection', socket); socket.resume(); }
-    else if (message?.t === 'health') health = message.health;
+    if (message?.t === 'upgrade' && socket) {
+      const reserved = message.ticket || message.invite;
+      const target = reserved ? [...rooms.values()].find(room => room.held.has(reserved)) : message.host ?
+        [...rooms.values()].find(room => room.host?.key === message.host.key) ?? newRoom(message.host) : undefined;
+      if (message.host && target.players.size + target.held.size >= CAPACITY) { socket.destroy(); return; }
+      if (reserved && !target) { socket.destroy(); return; }
+      const request = new http.IncomingMessage(socket);
+      Object.assign(request, { method: 'GET', url: '/rooms', headers: message.headers });
+      wss.handleUpgrade(request, socket, Buffer.from(message.head, 'base64'), webSocket => {
+        const player = join(webSocket, request.headers['x-tradecity-country'], target, message.moved);
+        attach(webSocket, player);
+        if (reserved) releaseSeat(target, reserved);
+        if (message.ticket) process.send({ t: 'arrived', ticket: message.ticket });
+        socket.resume();
+      });
+    } else if (message?.t === 'feature-policy') {
+      const oldVoice = canUseVoice();
+      access = message.access;
+      if (!access.multiplayer.enabled) {
+        for (const peer of wss.clients) peer.close(4010, 'Shared street paused');
+      } else if (oldVoice !== canUseVoice()) {
+        for (const room of rooms.values()) for (const player of room.players.values()) {
+          if (!canUseVoice()) player.voice = null;
+          send(player.socket, { t: 'voice-policy', enabled: canUseVoice(), message: access.nearbyVoice.message });
+        }
+      }
+    } else if (message?.t === 'voice-account-policy') {
+      voice.accountPolicy(message.restrictions);
+    } else if (message?.t === 'voice-restrict') {
+      voice.restrict(message.user, message.until);
+    } else if (message?.t === 'voice-note') {
+      const player = rooms.get(message.room)?.players.get(message.player);
+      if (player) send(player.socket, { t: 'voice-note', message: message.message });
+    } else if (message?.t === 'moderate') {
+      const result = moderate(message.event, message.command);
+      if (message.request) process.send({ t: 'moderated', request: message.request, result });
+    }
   });
   // Drop connections that stopped answering (a phone that went to sleep, a closed laptop).
   setInterval(() => {
@@ -209,6 +513,7 @@ function worker() {
       const { player } = socket;
       if (!player.alive) { socket.terminate(); continue; }
       player.alive = false;
+      player.pingAt = performance.now();
       socket.ping();
     }
   }, 20000);

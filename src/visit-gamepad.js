@@ -1,0 +1,42 @@
+import { activePad, controllerMenuInput } from './controller-setup.js';
+const deadZone = .17;
+const axis = value => Math.abs(value ?? 0) <= deadZone ? 0 : Math.sign(value) * (Math.abs(value) - deadZone) / (1 - deadZone);
+
+export function createVisitGamepad(actions) {
+  let active, previous = [];
+  const state = { x: 0, z: 0, lookX: 0, lookY: 0, sprint: false };
+  function tick() {
+    const pad = activePad();
+    if (!pad) {
+      if (active) actions.voice(false);
+      active = null;
+      previous = [];
+      Object.assign(state, { x: 0, z: 0, lookX: 0, lookY: 0, sprint: false });
+      return;
+    }
+    if (active?.index !== pad.index) previous = [];
+    active = pad;
+    const buttons = pad.buttons.map(button => button.pressed);
+    const panel = actions.panel?.();
+    if (panel) {
+      controllerMenuInput(panel,buttons,previous,actions.back);
+      actions.voice(false);
+      previous=buttons;
+      Object.assign(state,{x:0,z:0,lookX:0,lookY:0,sprint:false});
+      return;
+    }
+    for (const [index, action] of [[0, actions.interact], [1, actions.back], [2, actions.talk], [3, actions.map], [9, actions.menu]]) {
+      if (buttons[index] && !previous[index]) action();
+    }
+    if (Boolean(buttons[4]) !== Boolean(previous[4])) actions.voice(Boolean(buttons[4]));
+    previous = buttons;
+    Object.assign(state, { x: axis(pad.axes[0]), z: axis(pad.axes[1]), lookX: axis(pad.axes[2]), lookY: axis(pad.axes[3]), sprint: pad.buttons[7]?.value > .45 });
+  }
+  function bump() {
+    const motor = active?.vibrationActuator;
+    if (motor?.playEffect && (!motor.effects || motor.effects.includes('dual-rumble'))) {
+      motor.playEffect('dual-rumble', { duration: 55, strongMagnitude: .12, weakMagnitude: .23 }).catch(() => {});
+    }
+  }
+  return { state, tick, bump };
+}

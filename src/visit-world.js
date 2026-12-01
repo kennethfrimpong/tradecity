@@ -100,6 +100,8 @@ async function materials(anisotropy) {
 // The player only needs to slide along static walls and furniture. These same
 // wall bounds also keep the follow camera on the correct side of the walls.
 function sceneBuilder(scene) {
+  const seats = [];
+  const seat = (x, y, z, facing, label) => seats.push({ x, y, z, facing, label });
   const groups = new Map();
   const walls = [];
   const obstacles = [];
@@ -217,10 +219,10 @@ function sceneBuilder(scene) {
       }
       parts.forEach(part => part.dispose());
     }
-    return { obstacles, walls, slabs, slopes };
+    return { obstacles, walls, slabs, slopes, seats };
   }
 
-  return { box, cylinder, ellipsoid, wall, block, mesh, line, floor, slope, finish };
+  return { box, cylinder, ellipsoid, wall, block, mesh, line, floor, slope, seat, finish };
 }
 
 async function makeSky(scene) {
@@ -593,6 +595,7 @@ function interior(b, m, scene) {
       const back = i === 0 ? 1 : -1;
       const zz = z + back * .69;
       block(x, zz, .5, .49, 0, .91);
+      if (x !== 3.57 || back < 0) b.seat(x, 0, z + back * .76, back > 0 ? 0 : Math.PI, 'chair');
     }
     box(x - .16, .818, z - .18, .16, .11, .115, m.cloth);
     box(x + .12, .819, z - .18, .086, .12, .072, m.plastic);
@@ -908,13 +911,13 @@ export async function buildVisitWorld(scene, anisotropy) {
     soundState:life.sound, busker, music:busker.music,
     streetState:()=>({...life.state(),crowd:crowd.state(),companions:companions.state(),shoppers:shoppers.state(),mall:mallCast.state()}),
     start(physics){people.start(physics);life.start(physics);crowd.start(physics,findRoute);companions.start(physics);mallCast.start(physics,findRoute);shoppers.start(physics,findRoute,highStreet.isOpen);highStreet.start(physics);busker.start(physics);},
-    tick(dt,p,remote=[]){
+    tick(dt,p,remote=[],escorts=[]){
       speech.tick(dt);
-      people.tick(dt,p,crossingNeighbors,life.crossing.vendorGuest);
-      crowd.tick(dt,p,otherPedestrians);
+      people.tick(dt,p,escorts.length?[...crossingNeighbors,...escorts]:crossingNeighbors,life.crossing.vendorGuest);
+      crowd.tick(dt,p,escorts.length?[...otherPedestrians,...escorts]:otherPedestrians);
       life.update(dt,p,remote,otherPedestrians);
       companions.update(dt,p,companionNeighbors);
-      shoppers.update(dt,p,shopperNeighbors);
+      shoppers.update(dt,p,escorts.length?[...shopperNeighbors,...escorts]:shopperNeighbors);
       mallCast.tick(dt,p);
       busker.update(dt,p,speech.hour??12);
       highStreet.tick(dt,p);

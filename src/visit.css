@@ -97,19 +97,7 @@ kbd {
   align-items: flex-end;
   pointer-events: none;
 }
-.visit-desktop-input, .visit-touch-look {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 8px;
-  color: #f6ecd6;
-  font-size: 11px;
-  background: var(--glass);
-  border: 1px solid var(--interface-line);
-  border-radius: 4px;
-}
-.visit-desktop-input > span { height: 13px; width: 1px; margin: 0 4px; background: var(--interface-line); }
-.visit-stick, .visit-touch-look { display: none; }
+.visit-stick { display: none; }
 .visit-ticket {
   position: fixed;
   inset: 0 max(20px, 4vw) 0 auto;
@@ -214,7 +202,6 @@ kbd {
 
 @media (pointer: coarse), (max-width: 700px) {
   .visit-controls { align-items: flex-end; }
-  .visit-desktop-input { display: none; }
   .visit-stick {
     position: relative;
     display: block;
@@ -244,7 +231,6 @@ kbd {
   }
   .visit-stage-note { bottom: calc(max(14px, env(safe-area-inset-bottom)) + clamp(74px, 21vw, 107px) + 12px); }
   .visit-order kbd { display: none; }
-  .visit-touch-look { display: inline-flex; margin-left: auto; order: 3; }
   .visit-ticket { max-height: calc(100dvh - 24px); }
 }
 @media (max-width: 500px) {
@@ -358,7 +344,7 @@ kbd {
 }
 .visit-speech { max-width:min(360px,82vw); padding:10px 15px; background:#15231ded; border-left:2px solid #d6b26d; color:#fff6e4; font-size:13px; box-shadow:0 3px 14px #0e100d4a; }
 .visit-speech strong { display:block; color:#ecc789; margin-bottom:3px; }
-.visit-district,.district-dialog .atlas-head small{font-family:'Barlow Condensed','DM Sans',sans-serif}
+.district-dialog .atlas-head small{font-family:'Barlow Condensed','DM Sans',sans-serif}
 
 .visit-location {
   display: grid;
@@ -371,13 +357,6 @@ kbd {
   clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
 }
 .visit-area { font-size: clamp(26px, 3.25vw, 49px); text-wrap: balance; color: var(--game-ink); }
-.visit-district {
-  color: #d7dfc8;
-  font: 700 13px/1 var(--game-display);
-  letter-spacing: .17em;
-  text-transform: uppercase;
-  font-variant-numeric: tabular-nums;
-}
 .visit-sound {
   pointer-events: auto;
   display: flex;
@@ -394,6 +373,7 @@ kbd {
   text-transform: uppercase;
 }
 .visit-sound:hover { background: #2e493c; }
+a.visit-sound { text-decoration: none; }
 .street-map-icon { width: 13px; height: 13px; border: 1px solid currentColor; transform: rotate(45deg) scale(.8); }
 .street-map-icon::after { content: ''; display: block; margin: 2px; height: 7px; background: currentColor; clip-path: polygon(0 0, 100% 0, 50% 100%, 40% 58%, 0 50%); }
 .visit-ticket h1 { font: italic 900 clamp(32px, 4vw, 49px)/.95 var(--game-display); text-transform: uppercase; letter-spacing: 0; }
@@ -411,5 +391,4 @@ kbd {
   .visit-location { padding: 10px 15px 10px 9px; }
   .visit-sound { padding-inline: 7px; }
   .visit-area { font-size: clamp(22px, 5.6vw, 33px); }
-  .visit-district { font-size: 11px; letter-spacing: .11em; }
 }

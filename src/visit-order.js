@@ -1,5 +1,4 @@
 import './order-lab.css';
-import { createKitchenLine } from './kitchen-line.js';
 import { createPlateView } from './plate-view.js';
 import { createPlating } from './plating.js';
 import { progress } from './progress.js';
@@ -9,7 +8,6 @@ const kitchen = kitchens.ama;
 const methods = [
   { id: 'menu', title: 'Menu Picks', description: 'Choose a house combo with the sides and shito already set.', icon: 'menu' },
   { id: 'plate', title: 'Build a Plate', description: 'Scoop your own portion and arrange each side by hand.', icon: 'plate' },
-  { id: 'line', title: 'Kitchen Line', description: 'Move a tray through the stations and match a meal ticket.', icon: 'line' },
 ];
 
 // You're standing at Aunty Ama's counter, so the order is served there: no rider, no delivery fee.
@@ -39,7 +37,6 @@ export function createVisitOrder(dialog, onClose, feedback) {
   }
 
   const plating = createPlating(dialog, () => platedMeal, getTray, feedback);
-  const line = createKitchenLine(dialog, getTray, feedback);
 
   function methodMenu() {
     return `<div class="order-methods">
@@ -101,7 +98,6 @@ export function createVisitOrder(dialog, onClose, feedback) {
     methods: { title: 'How would you like to order?', markup: methodMenu },
     menu: { title: 'Menu Picks', markup: quickMenu },
     plate: { title: 'Build your waakye', markup: plating.markup, mount: plating.mount },
-    line: { title: 'Kitchen Line', markup: line.markup, mount: line.mount },
     review: { title: 'Review your order', markup: reviewMenu },
     tracking: { markup: trackingMenu },
   };
@@ -110,7 +106,7 @@ export function createVisitOrder(dialog, onClose, feedback) {
     const { title, markup, mount } = views[view];
     const detail = view === 'tracking' ? 'Ticket ' + String(order).padStart(3, '0') : kitchen.name;
     dialog.classList.toggle('plating', view === 'plate');
-    dialog.classList.toggle('order-lab', view === 'line' || view === 'methods');
+    dialog.classList.toggle('order-lab', view === 'methods');
     tray?.hide();
     dialog.innerHTML = `<div class="ticket-bar">
       <span>${detail}</span>
@@ -144,7 +140,6 @@ export function createVisitOrder(dialog, onClose, feedback) {
   function reset() {
     platedMeal = freshMeal('ama');
     recipe = null;
-    line.reset();
     plating.reset();
     view = 'methods';
     render(true);
@@ -184,22 +179,11 @@ export function createVisitOrder(dialog, onClose, feedback) {
     const action = actions[button.dataset.ticket];
     if (action) {
       action(button.dataset.value);
-    } else if (view === 'line') {
-      const result = line.handle(button);
-      if (result === 'review') review(line.meal());
-      if (result === 'restart') render(true);
     }
   });
   dialog.addEventListener('close', () => { tray?.hide(); onClose(); });
 
   return {
-    canTakeTicket: () => view !== 'tracking' || delivery === counterSteps.length - 1,
-    takeTicket(name) {
-      if (view === 'tracking' && delivery < counterSteps.length - 1) return false;
-      line.reset(name);
-      view = 'line';
-      return true;
-    },
     open() {
       if (dialog.open) return;
       dialog.showModal();

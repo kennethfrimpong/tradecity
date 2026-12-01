@@ -15,7 +15,9 @@ await migrate(db.sql, console.log);
 const log = (message: string, detail?: Record<string, unknown>) => console.log(JSON.stringify({ at: new Date().toISOString(), message, ...detail }));
 const deps: Deps = {
   sql: db.sql, config, log, now: () => new Date(),
-  sms: smsDriver(config.sms), mail: mailDriver(config.email), paystack: paystackClient(config.paystackBaseUrl),
+  sms: config.preview ? { async send() {} } : smsDriver(config.sms),
+  mail: config.preview ? { async send() {} } : mailDriver(config.email),
+  paystack: paystackClient(config.paystackBaseUrl),
 };
 const app = createApp(deps, routes);
 const stopJobs = startJobs(deps);

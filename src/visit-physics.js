@@ -70,12 +70,12 @@ export async function createVisitPhysics(obstacles,slabs=[],slopes=[]) {
     world.createCollider(desc);
   }
 
-  function character(x, z, y = .035, radius = .25, pedestrian = false) {
-    const center = .84;
+  function character(x, z, y = .035, radius = .25, pedestrian = false, { height = 1.68, follower = false } = {}) {
+    const center = Math.max(radius, height / 2);
     // Pedestrians respect the visitor's capsule. They avoid one another in
     // steering and cannot push a stationary visitor away from a counter.
-    const membership=pedestrian?4:2;
-    const movementGroups=(membership<<16)|(pedestrian?3:1);
+    const membership=follower?8:pedestrian?4:2;
+    const movementGroups=(membership<<16)|(follower?11:pedestrian?3:1);
     const body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(x, y + center, z));
     const shape = world.createCollider(RAPIER.ColliderDesc.capsule(center - radius, radius).setCollisionGroups((membership<<16)|0xffff), body);
     const controller = world.createCharacterController(.018);
@@ -87,14 +87,23 @@ export async function createVisitPhysics(obstacles,slabs=[],slopes=[]) {
     let grounded = false;
 
     return {
+      dispose() { world.removeCharacterController(controller); world.removeRigidBody(body); },
       place(x,y,z){
         const next={x,y:y+center+.017,z};
         body.setTranslation(next,true);
         body.setNextKinematicTranslation(next);
         verticalSpeed=0;
+        grounded=false;
+      },
+      jump() {
+        if (!grounded) return false;
+        verticalSpeed = 3.15;
+        grounded = false;
+        return true;
       },
       move(xSpeed, zSpeed) {
         verticalSpeed = Math.max(-6.2, verticalSpeed - 9.81 * fixedStep);
+        const rising = verticalSpeed > 0;
         controller.computeColliderMovement(shape, {
           x: xSpeed * fixedStep,
           y: verticalSpeed * fixedStep,
@@ -104,11 +113,40 @@ export async function createVisitPhysics(obstacles,slabs=[],slopes=[]) {
         const old = body.translation();
         const next = { x: old.x + translated.x, y: old.y + translated.y, z: old.z + translated.z };
         body.setNextKinematicTranslation(next);
-        grounded = controller.computedGrounded();
+        grounded = !rising && controller.computedGrounded();
         if (grounded) verticalSpeed = -.20;
-        return { x: next.x, y: next.y - center - .017, z: next.z, grounded };
+        else if (rising && translated.y < verticalSpeed * fixedStep * .5) verticalSpeed = 0;
+        return { x: next.x, y: next.y - center - .017, z: next.z, grounded, verticalSpeed };
       },
     };
+  }
+
+  const upright = { x: 0, y: 0, z: 0, w: 1 };
+  const staticOnly = RAPIER.QueryFilterFlags.ONLY_FIXED;
+  function clearFollowerPath(from, to, radius, height) {
+    // Sweep above kerbs, with enough clearance for the whole body at doors.
+    const base = Math.min(.18, height * .30);
+    const center = Math.max(radius, (height - base) / 2);
+    const shape = new RAPIER.Capsule(center - radius, radius);
+    const start = { x: from.x, y: from.y + base + center, z: from.z };
+    const delta = { x: to.x - from.x, y: 0, z: to.z - from.z };
+    return !world.castShape(start, upright, delta, shape, .005, 1, true, staticOnly);
+  }
+
+  function followerSpawn(point, radius, height) {
+    const ray = new RAPIER.Ray({ x: point.x, y: point.y + .32, z: point.z }, { x: 0, y: -1, z: 0 });
+    const floor = world.castRay(ray, .82, false, staticOnly);
+    if (!floor) return null;
+    const y = ray.origin.y - floor.timeOfImpact;
+    if (y > point.y + .19) return null;
+    const center = Math.max(radius, height / 2);
+    const shape = new RAPIER.Capsule(center - radius, radius);
+    let occupied = false;
+    world.intersectionsWithShape({ x: point.x, y: y + center + .04, z: point.z }, upright, shape, () => {
+      occupied = true;
+      return false;
+    }, staticOnly);
+    return occupied ? null : { x: point.x, y, z: point.z };
   }
 
   function movingObstacle(x,z,length,width,height,{visitorOnly=false}={}){
@@ -126,5 +164,5 @@ export async function createVisitPhysics(obstacles,slabs=[],slopes=[]) {
   // Dev check: the boxes (centre and half size) of every collider containing a point.
   const collidersAt = (x, y, z) => { const hits = []; world.intersectionsWithPoint({ x, y, z }, c => {
     const t = c.translation(), h = c.halfExtents?.(); hits.push({ at: [t.x, t.y, t.z].map(v => +v.toFixed(2)), half: h && [h.x, h.y, h.z].map(v => +v.toFixed(2)) }); return true; }); return hits; };
-  return { character, movingObstacle, collidersAt, step: () => world.step() };
+  return { character, clearFollowerPath, followerSpawn, movingObstacle, collidersAt, step: () => world.step() };
 }

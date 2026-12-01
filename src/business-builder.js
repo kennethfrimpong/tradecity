@@ -114,7 +114,7 @@ function menuMaterial(s, items, title, light = false) {
       ctx.fillStyle = light ? '#6B625A' : '#BDB5AE'; ctx.font = '700 22px Manrope, Arial, sans-serif';
       ctx.fillText(unit, 120, y + 22, W - 330);
       ctx.fillStyle = s.brand === '#26211F' ? '#FFFFFF' : s.brand; ctx.font = '900 40px Unbounded, Arial Black, sans-serif'; ctx.textAlign = 'right';
-      ctx.fillText('₵' + price, W - 30, y);
+      ctx.fillText('₵' + (Number.isInteger(price) ? price : price.toFixed(2)), W - 30, y);
     });
   }, { glow: light ? .12 : .55 });
 }
@@ -290,6 +290,7 @@ export function buildHighStreet(b, m, scene) {
       b.cylinder(X(u), .02, Z(v), .24, .24, .03, darkSteel); blk(u, v, w, d, 0, h + .05);
     };
     const chair = (u, v, back, mat = brand) => {
+      b.seat(X(u), .006, Z(v), Math.atan2(-back[0], Z(v + back[1]) - Z(v)), 'chair');
       bx(u, .45, v, .42, .05, .42, mat);
       bx(u + (back[0] * .2), .72, v + (back[1] * .2), back[0] ? .04 : .42, .5, back[1] ? .04 : .42, mat);
       for (const du of [-.18, .18]) for (const dv of [-.18, .18]) bx(u + du, .22, v + dv, .03, .44, .03, darkSteel);
@@ -469,7 +470,7 @@ export function buildHighStreet(b, m, scene) {
       }
       bx(2.6, 1.0, D - .6, 2.0, 2.0, .7, steel); bx(2.6, 1.2, D - .96, 1.6, .4, .02, matte(0xff9a3d, .4, 0, { emissive: 0xff7a1a, emissiveIntensity: .9 }), flat);
       blk(2.6, D - .6, 2.0, .7, 0, 2.0);
-      pl(-2.0, 2.65, D - .3, 2.6, 1.3, menuMaterial(s, s.products, 'Fresh today'));
+      pl(-2.0, 2.65, D - .3, 2.6, 1.3, menuMaterial(s, s.products.slice(0, 4), 'Fresh today'));
       for (const [u, v] of [[-3.6, 1.6], [-1.4, 1.6], [3.4, 2.4]]) {
         b.cylinder(X(u), .74, Z(v), .36, .36, .04, white, {}, 20); b.cylinder(X(u), .37, Z(v), .04, .04, .74, darkSteel); blk(u, v, .72, .72, 0, .78);
         chair(u - .6, v, [-1, 0], accent); chair(u + .6, v, [1, 0], accent);
@@ -547,7 +548,7 @@ export function buildHighStreet(b, m, scene) {
       counter(cu - 2.8, cu + 2.8, cv, { front: wood, top: steel });
       for (let i = 0; i < 4; i++) { const u = -2.1 + i * 1.4; b.cylinder(X(u), 1.25, Z(cv + .05), .3, .27, .42, steel, {}, 18); b.cylinder(X(u), 1.48, Z(cv + .05), .31, .31, .03, darkSteel, {}, 18); }
       bx(0, 1.6, D - .26, 2.4, 1.2, .04, black, flat);
-      pl(-3.2, 2.5, D - .3, 2.8, 1.3, menuMaterial(s, s.products, 'Today’s pot', true));
+      pl(-3.2, 2.5, D - .3, 2.8, 1.3, menuMaterial(s, s.products.slice(0, 4), 'Today’s pot', true));
       const red = matte(0xC8312E, .5), blue = matte(0x2F64C8, .5);
       for (const v of [1.8, 4.0]) {
         bx(-2.4, .76, v, 3.2, .05, .9, wood); for (const du of [-1.4, 1.4]) bx(-2.4 + du, .38, v, .06, .76, .7, wood);

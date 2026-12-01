@@ -1,9 +1,12 @@
 FROM node:22-alpine
 WORKDIR /app
-COPY package.json package-lock.json ./
+COPY server/package.json server/package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
-COPY rooms.mjs protocol.mjs loadtest.mjs walker.mjs ./
+COPY server/rooms.mjs server/room-ops.mjs server/voice-pilot.mjs server/protocol.mjs server/loadtest.mjs server/walker.mjs ./
+COPY src/high-street.js src/mall-layout.js src/garden-layout.js /src/
+RUN printf '{"type":"module"}\n' > /src/package.json
+RUN mkdir /ops && chown node:node /ops
 USER node
 ENV NODE_ENV=production PORT=2567
-EXPOSE 2567
+EXPOSE 2567 2568
 CMD ["node", "--max-old-space-size=192", "rooms.mjs"]

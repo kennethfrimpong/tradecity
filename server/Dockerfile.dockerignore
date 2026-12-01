@@ -1,0 +1,15 @@
+**
+!server/
+!server/Dockerfile
+!server/package.json
+!server/package-lock.json
+!server/rooms.mjs
+!server/room-ops.mjs
+!server/voice-pilot.mjs
+!server/protocol.mjs
+!server/loadtest.mjs
+!server/walker.mjs
+!src/
+!src/high-street.js
+!src/mall-layout.js
+!src/garden-layout.js

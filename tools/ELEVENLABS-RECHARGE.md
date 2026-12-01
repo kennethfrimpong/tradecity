@@ -1,12 +1,18 @@
 # When ElevenLabs is recharged
 
-Everything here waits on ElevenLabs credits. The game already works without these recordings:
-people whose lines aren't recorded show a speech bubble with a muffled murmur underneath.
+Three cast auditions are ready for review. After approval, record the remaining lines in batches.
+The game uses subtitles and a soft murmur when a recorded line is unavailable.
 
-**Total still to record: about 16,000 credits** (592 clips). The free dry run gives the current figure:
+The original queue had 592 missing clip entries. With the interactive dialogue added, the queue has
+833 spoken-line entries, 6 already recorded and 827 missing. With the current cast, the missing
+entries use 821 unique takes and an estimated 27,726 credits. Recasting can change that estimate.
+
+The free dry run and CSV export give the current counts and the exact lines. The CSV includes the
+recording status, voice slot, clip ID, acting directions and subtitle for each line.
 
 ```bash
 node tools/make-sounds.mjs --dry
+node tools/make-sounds.mjs --voice-list > tradecity-voice-queue.csv
 ```
 
 ## 1. Choose new voices for the street crowd
@@ -39,15 +45,15 @@ mate-call-1, hawker-call-1). Still missing:
 node tools/make-sounds.mjs --only=abena-advance,abena-lunch,yaw-call,adwoa-order,kwame-order,esi-order,kofi-thanks,naa-thanks,guard-thanks,maame-thanks,mate-call-2,hawker-call-2,shopF-1,shopF-2,shopF-food,shopM-1,shopM-2,shopM-food
 ```
 
-## 3. Record the talk in every district in batches (~15,000 credits)
+## 3. Record the talk in every district in batches
 
 Most useful first:
 
 | Batch | Lines | Credits |
 |---|---|---|
-| Shop clerks and stall cooks: greetings, "Next, please", thanks | 74 | ~2,100 |
-| Main crowd voices: chats, calls, hellos, bumps, queue, remarks, orders in every shop, Market Lane traders' calls | 430 | ~11,100 |
-| Second chat voices: replies and partings | 70 | ~1,800 |
+| Shop clerks and stall cooks, including counter help and replies | 92 | ~2,916 |
+| Main crowd voices, including location and time-based dialogue | 592 | ~20,128 |
+| Second chat voices: replies and partings | 70 | ~1,816 |
 
 ```bash
 node tools/make-sounds.mjs --only=talk-staff*
@@ -59,12 +65,28 @@ node tools/make-sounds.mjs --only=talk-crowdF1*,talk-crowdM1*
 node tools/make-sounds.mjs --only=talk-crowdF2*,talk-crowdM2*
 ```
 
-## 3b. Before recording: add the conversation lines
+## 3b. Interactive conversations
 
-The conversations from Phase 3 (`src/conversations.js`) are not on the recording list yet. Ask
-Claude to add their fixed lines first: greetings, moods, recommendations, goodbyes and the clerks'
-small talk and the Market Lane traders' haggling openers. Directions and quoted prices are put
-together on the fly (which shop, how far, how many cedis) and keep the murmur.
+The recording queue now includes 235 additional clip entries. Main crowd voices account for 162,
+staff voices for 18, and the three Market Lane and mall performers below for 55. Fixed replies in
+`src/npc-dialogue.js` feed both the game and the export. Live prices, directions that depend on where
+the player stands, current store names and personalized introductions stay as text with murmurs.
+
+| Slot | Character | Missing lines | Performance direction |
+|---|---|---:|---|
+| `traderF` | Afia, produce seller | 19 | Conversational Accra English. Friendly and direct, as if speaking to one person across the mat. |
+| `traderM` | Efe, cloth seller | 19 | Conversational Ghanaian English. Unhurried and attentive, with room for the customer to look at the cloth. |
+| `fiifi` | Fiifi, musician | 17 | Easy, relaxed delivery between songs. Keep the greeting, request and thanks at speaking volume. |
+
+Audition one take from each slot before rendering the batch. Keep Ghanaian English natural and let
+local expressions sit lightly in the line. Ask a Ghanaian listener to check place names and words
+such as *Medaase*, *waakye*, *shito* and *kelewele* where they appear. Use the same voice for an NPC’s
+returning dialogues so the player can recognize them.
+
+```bash
+node tools/make-sounds.mjs --voice-list '--only=talk-traderF*,talk-traderM*,talk-fiifi*'
+node tools/make-sounds.mjs '--only=talk-traderF*,talk-traderM*,talk-fiifi*'
+```
 
 ## 4. Listen and fix
 
@@ -72,7 +94,7 @@ together on the fly (which shop, how far, how many cedis) and keep the murmur.
 - To redo a bad take, change its words or its `[direction]` and run the batch again. Only that
   line is paid for again.
 
-## 5. Then ask Claude to check it in the game
+## 5. Check the recordings in the game
 
 Things to check:
 - loudness of voices against the street sound

@@ -1,5 +1,6 @@
 import manifest from './sound-manifest.json';
 import { LINES } from './voice-lines.js';
+import { createMusicRotation, fieldPlaylist, radioPlaylists, recordings } from './recorded-music.js';
 
 // TradeCity's mix: looping ambience beds that crossfade with where you are and the time of
 // day, footsteps that change with the floor, and one-shots for game events. The clips are
@@ -32,7 +33,7 @@ const BEDS = {
 
 // How each kind of music source sounds: [low cut, high cut] in Hz. A shop radio is small and
 // thin, the busker's speaker has bass, the mall plays through ceiling speakers.
-const TONES = { radio: [280, 3000], speaker: [90, 8000], pa: [110, 5200], shop: [140, 4600] };
+const TONES = { radio: [280, 3000], speaker: [90, 8000], pa: [110, 5200], shop: [140, 4600], performance: [55, 12000] };
 
 export function createVisitSound() {
   let context, output, beds, sfx, world, muffle, noise, fallback, musicBus;
@@ -243,6 +244,14 @@ export function createVisitSound() {
   let maker, asked = 0, musicOn = (() => { try { return localStorage.getItem(MUSIC_PREF) !== 'off'; } catch { return true; } })();
   const MUSIC_LEVEL = .55;
   const tunes = new Map(), players = new Map();
+  const unavailable = new Set();
+  const savedHistory = (() => { try { return JSON.parse(localStorage.getItem('tradecity.recentTracks')) ?? []; } catch { return []; } })();
+  const rotate = createMusicRotation({ history: Array.isArray(savedHistory) ? savedHistory : [], remember(ids) {
+    try { localStorage.setItem('tradecity.recentTracks', JSON.stringify(ids)); } catch {}
+  } });
+  const rotateBed = createMusicRotation();
+  let sceneryBed = null;
+  let eventMusic = null;
   function tune(style, variant) {
     const name = style + ':' + variant;
     if (!tunes.has(name)) {
@@ -264,7 +273,14 @@ export function createVisitSound() {
   function retire(player) {
     const now = context.currentTime;
     player.gain.gain.setTargetAtTime(0, now, .25);
-    try { player.source.stop(now + 1.6); } catch {}
+    if (player.element) {
+      setTimeout(() => {
+        player.element.pause(); player.element.removeAttribute('src'); player.element.load();
+        player.source.disconnect(); player.low.disconnect(); player.high.disconnect(); player.gain.disconnect(); player.pan.disconnect();
+      }, 1300);
+    } else {
+      try { player.source.stop(now + 1.6); } catch {}
+    }
   }
   // Each source is a station: it plays a song for about a minute and a quarter (two or three
   // times round), then moves on to the next of its eight. Stations keep time while you're away,
@@ -285,6 +301,56 @@ export function createVisitSound() {
     source.start(now, offset % made.buffer.duration);
     return { name, source, low, high, gain, pan, bpm: made.bpm, start: now - offset, born: now };
   }
+  function beginRecording(track, destination, onEnd) {
+    const element = new Audio();
+    element.preload = 'auto';
+    const source = context.createMediaElementSource(element);
+    const low = context.createBiquadFilter(), high = context.createBiquadFilter();
+    const gain = context.createGain(), pan = context.createStereoPanner();
+    low.type = 'highpass'; low.frequency.value = 35;
+    high.type = 'lowpass'; high.frequency.value = 20000;
+    gain.gain.value = 0;
+    source.connect(low).connect(high).connect(gain).connect(pan).connect(destination);
+    const playback = { name: track.id, element, source, low, high, gain, pan, bpm: track.bpm ?? 110, born: context.currentTime };
+    const fail = () => { if (!playback.retired) { playback.failed = true; unavailable.add(track.id); } };
+    element.addEventListener('error', fail, { once: true });
+    element.addEventListener('ended', () => { if (!playback.retired) onEnd?.(); }, { once: true });
+    element.src = track.url;
+    element.play().catch(fail);
+    return playback;
+  }
+
+  function chooseRecording(m, player) {
+    if (m.track) return unavailable.has(m.track) ? null : recordings[m.track];
+    if (m.recorded === false) return null;
+    if (player?.element && player.style === m.style && !player.element.ended && !player.failed) return recordings[player.name];
+    const used = new Set([...players.values()].filter(p => p.element && !p.element.ended && !p.failed).map(p => p.name));
+    return rotate((radioPlaylists[m.style] ?? []).filter(track => !unavailable.has(track.id)), used);
+  }
+
+  function recordedBed() {
+    const playlist = fieldPlaylist(zone, night).filter(track => !unavailable.has(track.id));
+    if (sceneryBed && (!playlist.some(track => track.id === sceneryBed.name) || sceneryBed.element.ended || sceneryBed.failed)) {
+      sceneryBed.retired = true; retire(sceneryBed); sceneryBed = null;
+    }
+    if (!sceneryBed && playlist.length) {
+      sceneryBed = beginRecording(rotateBed(playlist), beds);
+      sceneryBed.gain.gain.setTargetAtTime(.20, context.currentTime, .55);
+    }
+  }
+
+  function stinger() {
+    if (!musicOn || !enabled || !context) return;
+    if (eventMusic) { eventMusic.retired = true; retire(eventMusic); }
+    const track = rotate((radioPlaylists.events ?? []).filter(track => !unavailable.has(track.id)));
+    if (!track) { eventMusic = null; return; }
+    const player = eventMusic = beginRecording(track, musicBus);
+    player.gain.gain.setTargetAtTime(.28, context.currentTime, .15);
+    setTimeout(() => {
+      if (eventMusic !== player) return;
+      eventMusic = null; player.retired = true; retire(player);
+    }, 6500);
+  }
   // Made songs are kept for a while; the ones nobody has played for longest go first.
   function tidy() {
     if (tunes.size <= 14) return;
@@ -298,27 +364,39 @@ export function createVisitSound() {
     // Music switched off: nothing is made or played until it's back on.
     if (!musicOn) list = [];
     const now = context.currentTime, live = new Set();
-    for (const m of list) {
+    const audible = list.map(m => {
       // Open-air music (the busker, the barber, car radios) is muffled once you're indoors.
       const inside = m.room === true, behind = m.room === false || (m.room === undefined && indoor);
       const where = placement(m.x, m.z, m.reach ?? 20);
       const level = (inside ? 1 : behind ? where.gain * .45 : where.gain) * (m.level ?? .5);
+      const priority = (m.track ? .05 : 0) + (players.has(m.key) ? .04 : 0);
+      return { m, inside, behind, where, level, priority };
+    }).filter(source => source.level >= .012).sort((a,b) => b.level + b.priority - a.level - a.priority).slice(0, 2);
+    for (const { m, inside, behind, where, level } of audible) {
       let player = players.get(m.key);
-      if (level < .002) { if (player) { retire(player); players.delete(m.key); } continue; }
-      const air = onAir(m, now), name = m.style + ':' + air.id;
-      // The next song waits for this one to finish (unless the style itself changed).
-      const due = !player || !player.name.startsWith(m.style + ':') || (now - player.start) % player.source.buffer.duration < .3;
-      if (!player || (player.name !== name && due)) {
-        const made = tune(m.style, air.id);
-        if (made) {
-          // A new song starts from the top; tuning in mid-song joins it part-way through.
-          if (player) retire(player);
-          player = begin(made, name, player ? 0 : air.into);
+      const recording = chooseRecording(m, player);
+      if (recording) {
+        if (!player || player.name !== recording.id || player.element?.ended) {
+          if (player) { player.retired = true; retire(player); }
+          player = beginRecording(recording, musicBus, m.onEnd);
+          player.style = m.style;
           players.set(m.key, player);
-          tidy();
         }
+      } else if (!(m.track && player?.element && !player.failed)) {
+        const air = onAir(m, now), name = m.style + ':' + air.id;
+        // Finish the procedural loop before changing songs unless the style has changed.
+        const due = !player || player.element || !player.name.startsWith(m.style + ':') || (now - player.start) % player.source.buffer.duration < .3;
+        if (!player || (player.name !== name && due)) {
+          const made = tune(m.style, air.id);
+          if (made) {
+            if (player) { player.retired = true; retire(player); }
+            player = begin(made, name, player ? 0 : air.into);
+            players.set(m.key, player);
+            tidy();
+          }
+        }
+        if (air.left < 15) tune(m.style, air.next);
       }
-      if (air.left < 15) tune(m.style, air.next);
       if (!player) continue;
       live.add(m.key);
       const [cut, top] = TONES[m.tone] ?? TONES.shop;
@@ -327,7 +405,7 @@ export function createVisitSound() {
       player.gain.gain.setTargetAtTime(level, now, now - player.born < 1.5 ? .5 : .12);
       player.pan.pan.setTargetAtTime(inside ? where.pan * .3 : where.pan, now, .15);
     }
-    for (const [key, player] of players) if (!live.has(key)) { retire(player); players.delete(key); }
+    for (const [key, player] of players) if (!live.has(key)) { player.retired = true; retire(player); players.delete(key); }
   }
 
   // A looping sound that keeps running and is steered every frame (engines, the lift motor).
@@ -410,6 +488,7 @@ export function createVisitSound() {
       style: t.trotro ? 'highlife' : 'afrobeats', variant: t.id % 3,
     }));
     music([...(s.music ?? []), ...radios]);
+    recordedBed();
   }
 
   function synthStep() {
@@ -446,7 +525,7 @@ export function createVisitSound() {
     step() {
       if (!play(indoor ? 'step-tile' : 'step-pavement', { gain: .8 + Math.random() * .25, rate: .92 + Math.random() * .16 })) synthStep();
     },
-    cue: (name, options) => play(name, options),
+    cue(name, options) { if (name === 'errand') stinger(); return play(name, options); },
     // A line of dialogue (src/voice-lines.js), close by and centred.
     say: name => play(name, { solo: true }),
     murmur,
@@ -458,9 +537,9 @@ export function createVisitSound() {
     beat(key) {
       const player = players.get(key);
       if (!player || !enabled || context.state !== 'running') return null;
-      return { seconds: (context.currentTime - player.start) % player.source.buffer.duration, bpm: player.bpm };
+      return { seconds: player.element ? player.element.currentTime : (context.currentTime - player.start) % player.source.buffer.duration, bpm: player.bpm };
     },
-    info: () => ({ ready: ready.size, music: [...players].map(([key, p]) => [key, p.name, +p.gain.gain.value.toFixed(3)]), recent: [...recent], loops: [...loops].map(([key, l]) => [key, +l.gain.gain.value.toFixed(3), +l.panner.pan.value.toFixed(2), +l.source.playbackRate.value.toFixed(2)]) }),
+    info: () => ({ ready: ready.size, music: [...players].map(([key, p]) => [key, p.name, +p.gain.gain.value.toFixed(3), p.element?.currentTime ?? null]), recent: [...recent], loops: [...loops].map(([key, l]) => [key, +l.gain.gain.value.toFixed(3), +l.panner.pan.value.toFixed(2), +l.source.playbackRate.value.toFixed(2)]) }),
     // Kitchen steps: a scoop of food onto the plate, with the plate clink as a stand-in.
     serve() { if (!play('scoop', { rate: spread(.95, 1.05) })) play('serve'); },
   };

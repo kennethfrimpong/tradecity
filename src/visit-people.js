@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { arm, fitBasin, pivotSteps, standingPose } from './character-poses.js';
+import { arm, fitBasin, leg, pivotSteps, standingPose } from './character-poses.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { dressStreetPerson } from './street-wardrobe.js';
 import { turnToward, walkVelocity } from './pedestrian-motion.js';
 import { npcWalk } from './npc-gait.js';
+import { coverBaseWardrobe } from './modest-clothing.js';
 
 const models = {
   agent: new URL('./assets/people/agent.glb',import.meta.url).href,
@@ -21,6 +22,7 @@ const models = {
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
 const loaded = new Map();
+const strides = new WeakMap();
 const shade=document.createElement('canvas');shade.width=shade.height=64;
 const shadeContext=shade.getContext('2d'),gradient=shadeContext.createRadialGradient(32,32,1,32,32,32);
 gradient.addColorStop(0,'rgba(27,22,15,.38)');gradient.addColorStop(.52,'rgba(29,24,17,.17)');gradient.addColorStop(1,'rgba(30,26,20,0)');
@@ -33,7 +35,33 @@ function loadModel(id) {
   return loaded.get(id);
 }
 
-export async function actor(scene, id, idle = 'Idle', { rides = false, relaxedStanding = false, gait } = {}) {
+function playerStrides(source) {
+  if (strides.has(source)) return strides.get(source);
+  const rig = clone(source.scene);
+  const mixer = new THREE.AnimationMixer(rig);
+  const footPosition = new THREE.Vector3();
+  const feet = ['LeftFoot', 'RightFoot'].map(name => rig.getObjectByName(name));
+  function measure(name, start, end) {
+    const clip = source.animations.find(candidate => candidate.name === name);
+    const action = mixer.clipAction(clip).play();
+    const depth = (foot, phase) => {
+      action.time = (phase % 1) * clip.duration;
+      mixer.update(0);
+      return foot.getWorldPosition(footPosition).z;
+    };
+    // Sample the backward travel while each foot is planted, then express it per cycle.
+    const travel = feet.reduce((sum, foot, side) => sum + depth(foot, start + side / 2) - depth(foot, end + side / 2), 0);
+    action.stop();
+    return travel / (2 * (end - start));
+  }
+  const result = { walk: measure('Walk', .375, .625), jog: measure('Jog', .5625, .6875) };
+  mixer.uncacheRoot(rig);
+  rig.traverse(node => { if (node.isSkinnedMesh) node.skeleton.dispose(); });
+  strides.set(source, result);
+  return result;
+}
+
+export async function actor(scene, id, idle = 'Idle', { rides = false, relaxedStanding = false, gait, playerPace = false } = {}) {
   const [source, seatSource] = await Promise.all([loadModel(id), rides ? loadModel('diner') : null]);
   const animations=source.animations,body=clone(source.scene);
   const group = new THREE.Group();
@@ -52,8 +80,10 @@ export async function actor(scene, id, idle = 'Idle', { rides = false, relaxedSt
   const contact=new THREE.Mesh(contactGeo,contactMat);contact.position.y=.012;
   group.add(contact,body);
   scene.add(group);
+  coverBaseWardrobe(body,id);
   const mixer = new THREE.AnimationMixer(body);
   const walkingStyle = gait ? npcWalk(source,gait) : null;
+  const playerStride = playerPace ? playerStrides(source) : null;
   const actions = Object.fromEntries(animations.map(clip=>[
     clip.name, mixer.clipAction(clip.name === 'Walk' && walkingStyle ? walkingStyle.clip : clip),
   ]));
@@ -92,26 +122,42 @@ export async function actor(scene, id, idle = 'Idle', { rides = false, relaxedSt
     }
     seat=mixer.clipAction(seatedClip).play().setEffectiveWeight(0);
   }
+  const feetOnGround = playerPace ? ['Left', 'Right'].map(side => leg({ group, body }, side)) : [];
+  const footPoint = new THREE.Vector3();
+  let jumpBlend=0, airTime=0, landing=0, airLast=false;
+  const legsForJump=['Left','Right'].map(side=>['UpLeg','Leg','Arm','ForeArm'].map(j=>body.getObjectByName(side+j)));
   let phase=Math.random(),clock=Math.random()*15,pace=0,lean=0,bank=0,oldYaw=group.rotation.y,gaze=0,lookDown=0,hold=0;
   function dispose(){
     mixer.stopAllAction();mixer.uncacheRoot(body);group.removeFromParent();
-    body.traverse(o=>{if(o.isSkinnedMesh)o.skeleton.dispose();});
+    body.traverse(o=>{
+      if(o.isSkinnedMesh)o.skeleton.dispose();
+      if(o.userData.modestLayers)o.material.dispose();
+    });
   }
-  return {group,body,contact,dispose,turn,
+  return {model:id,group,body,contact,dispose,turn,
+    alignPreview(){ phase=0; clock=0; stance.time=0; },
     gaitState: walkingStyle ? () => ({ style:gait, metres:+walkingStyle.distance.toFixed(2), phase:+phase.toFixed(3), speed:+pace.toFixed(2), hold:+hold.toFixed(2),
       facing:+group.rotation.y.toFixed(3),turnSteps:pivot.count() }) : undefined,
-    animate(dt,speed=0,attention=0,seatWeight=0,pitch=0,carrying=false){
+    animate(dt,speed=0,attention=0,seatWeight=0,pitch=0,carrying=false,pose=0,verticalSpeed,windup=0){
     const previous=pace;
     pace=THREE.MathUtils.damp(pace,speed,13,dt);
-    const moving=THREE.MathUtils.smoothstep(pace,.025,.67);
-    const running=THREE.MathUtils.smoothstep(pace,1.9,2.95);
+    const airborne=pose===3;
+    if(airLast&&!airborne)landing=.19;
+    airLast=airborne;
+    airTime=airborne?airTime+dt:0;
+    landing=Math.max(0,landing-dt);
+    jumpBlend=THREE.MathUtils.damp(jumpBlend,airborne?1:0,airborne?16:12,dt);
+    const moving=THREE.MathUtils.smoothstep(pace,.025,.67) * (1-seatWeight) * (1-jumpBlend*.86);
+    const running=playerPace ? THREE.MathUtils.smoothstep(pace,1.75,2.55) : THREE.MathUtils.smoothstep(pace,1.9,2.95);
     clock+=dt;
     if(walk&&jog){
-      const walkDistance=walkingStyle ? walkingStyle.distance*group.scale.x : 1.25*walk.getClip().duration;
-      const stride=THREE.MathUtils.lerp(walkDistance,2.60*jog.getClip().duration,running);
+      const walkDistance=playerStride?.walk ?? (walkingStyle ? walkingStyle.distance*group.scale.x : 1.25*walk.getClip().duration);
+      const stride=THREE.MathUtils.lerp(walkDistance,playerStride?.jog ?? 2.60*jog.getClip().duration,running);
       phase=(phase+dt*pace/stride)%1;
-      // Run and walk samples share a stride phase during the crossfade.
-      for(const action of [walk,jog]){action.paused=true;action.time=phase*action.getClip().duration;}
+      walk.paused=jog.paused=true;
+      walk.time=phase*walk.getClip().duration;
+      // The jog clip lands later than the walk clip. Align their contact phases before blending.
+      jog.time=((phase+(playerStride ? .125 : 0))%1)*jog.getClip().duration;
       walk.setEffectiveWeight(moving*(1-running));jog.setEffectiveWeight(moving*running);
       stance.setEffectiveWeight((1-moving)*(1-seatWeight));
     }
@@ -140,13 +186,29 @@ export async function actor(scene, id, idle = 'Idle', { rides = false, relaxedSt
       turn.facedLastStep=turn.present;
       turn.present=false;
     }
-    applyStanding?.(dt,rest,delta/dt,attention);
+    if (pose === 2) {
+      hips.position.y -= .37;
+      for (let index = 0; index < feetOnGround.length; index++) feetOnGround[index](group.localToWorld(footPoint.set(index ? .18 : -.18, .065, -.35)));
+    } else if (!seatWeight && (jumpBlend>.01 || landing || windup)) {
+      const velocity=verticalSpeed ?? 3.15-9.81*airTime;
+      const tuck=jumpBlend*(.35+.65*(1-THREE.MathUtils.smoothstep(Math.abs(velocity),.15,3.2)));
+      const compression=landing ? Math.sin(Math.PI*landing/.19) : windup ? Math.sin(Math.PI*windup/.105) : 0;
+      hips.position.y-=.095*compression+.024*tuck;
+      for(const [i,[thigh,knee,arm,elbow]] of legsForJump.entries()){
+        const lead=i===0?1:.76;
+        thigh.rotateX(-(.58*tuck*lead+.46*compression));
+        knee.rotateX(.82*tuck*lead+.75*compression);
+        arm.rotateX((.42*jumpBlend+.21*compression)*(i===0?1:.85));
+        elbow.rotateX(-.29*tuck);
+      }
+      spine.rotation.x+=.11*compression;
+    } else if (!seatWeight) applyStanding?.(dt,rest,delta/dt,attention);
   }};
 
 }
 
 export function playerAvatar(scene, id = 'visitor') {
-  return actor(scene,id,'Idle',{relaxedStanding:true});
+  return actor(scene,id,'Idle',{relaxedStanding:true,playerPace:true,rides:true});
 }
 
 export async function loadPeople(scene) {

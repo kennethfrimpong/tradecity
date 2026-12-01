@@ -28,14 +28,6 @@
   background: #172b29;
   pointer-events: none;
 }
-.minimap-caption {
-  padding: 3px 5px;
-  font: 700 13px/1.18 var(--game-display);
-  text-transform: uppercase;
-  letter-spacing: .05em;
-  white-space: nowrap;
-}
-.minimap kbd { margin-right: 3px; color: #dfc693; }
 @media (pointer: coarse), (max-width: 700px) {
   .minimap {
     left: auto;
@@ -43,8 +35,6 @@
     bottom: calc(max(14px, env(safe-area-inset-bottom)) + 34px);
     width: clamp(104px, 22vw, 132px);
   }
-  .minimap-caption { font-size: 11px; padding-inline: 3px; }
-  .minimap kbd { display: none; }
   .visit:has(.minimap:not([hidden])) .visit-stage-note {
     bottom: calc(max(14px, env(safe-area-inset-bottom)) + 136px);
   }

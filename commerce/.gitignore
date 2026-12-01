@@ -1,4 +1,7 @@
 node_modules/
 .env
+preview.env
+preview-db.env
+preview.htpasswd
 data/
 uploads/

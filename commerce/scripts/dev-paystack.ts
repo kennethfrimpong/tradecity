@@ -8,6 +8,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 
 type Tx = { reference: string; amount: number; status: 'abandoned' | 'success' | 'failed'; callback: string | null; paidAt: string | null; fees: number | null };
 const transactions = new Map<string, Tx>();
+const checkoutOrigin = process.env.CHECKOUT_ORIGIN || 'http://127.0.0.1:8788';
 let subaccounts = 0, refunds = 0;
 const banks = {
   mobile_money: [{ name: 'MTN Mobile Money', code: 'MTN', type: 'mobile_money' }, { name: 'Telecel Cash', code: 'VOD', type: 'mobile_money' }, { name: 'AirtelTigo Money', code: 'ATL', type: 'mobile_money' }],
@@ -30,7 +31,7 @@ createServer(async (req, res) => {
       if (transactions.has(b.reference)) return fail(res, 400, 'Duplicate Transaction Reference');
       transactions.set(b.reference, { reference: b.reference, amount: b.amount, status: 'abandoned', callback: b.callback_url ?? null, paidAt: null, fees: null });
       const code = `dev_${b.reference}`;
-      return ok(res, { access_code: code, authorization_url: `http://127.0.0.1:8788/checkout/${encodeURIComponent(b.reference)}`, reference: b.reference });
+      return ok(res, { access_code: code, authorization_url: `${checkoutOrigin}/checkout/${encodeURIComponent(b.reference)}`, reference: b.reference });
     }
     let m = path.match(/^\/transaction\/verify\/(.+)$/);
     if (req.method === 'GET' && m) {
@@ -63,4 +64,4 @@ createServer(async (req, res) => {
     }
     fail(res, 404, `Not in the stand-in: ${req.method} ${path}`);
   } catch (error) { fail(res, 500, String(error)); }
-}).listen(8788, '127.0.0.1', () => console.log('Paystack stand-in on http://127.0.0.1:8788'));
+}).listen(8788, process.env.HOST || '127.0.0.1', () => console.log('Paystack stand-in on port 8788'));

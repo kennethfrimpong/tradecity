@@ -64,12 +64,12 @@ export function createWorldMap({ surface, cities, onPick, onReset, selected }) {
   const markers = cities.map(city => {
     const marker = document.createElement('button');
     marker.type = 'button';
-    marker.className = 'atlas-marker';
-    marker.setAttribute('aria-label', city.name + ', ' + city.country + ' on the map');
+    marker.className = city.upcoming ? 'atlas-marker atlas-marker-future' : 'atlas-marker';
+    marker.setAttribute('aria-label', city.name + ', ' + city.country + (city.upcoming ? ', coming soon' : ' on the map'));
     const dot = document.createElement('i');
     dot.setAttribute('aria-hidden', 'true');
     const name = document.createElement('span');
-    name.textContent = city.name;
+    name.textContent = city.label;
     marker.append(dot, name);
     marker.addEventListener('click', () => onPick(city));
     points.append(marker);

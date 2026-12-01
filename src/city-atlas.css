@@ -138,7 +138,7 @@ body:has(.city-atlas) { margin: 0; background: #0e2220; }
 }
 .map-compass b { position: absolute; top: -8px; background: #102521; padding: 0 4px; font: 700 13px/1 var(--game-display); }
 .map-compass i { width: 17px; height: 39px; background: linear-gradient(90deg, var(--game-gold) 50%, #6b8974 50%); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
-.map-controls { position: absolute; z-index: 3; right: var(--edge); bottom: max(52px, calc(env(safe-area-inset-bottom) + 39px)); display: grid; gap: 3px; }
+.map-controls { position: absolute; z-index: 3; right: var(--edge); top: max(102px, calc(env(safe-area-inset-top) + 92px)); display: grid; gap: 3px; }
 .city-atlas .map-controls button {
   display: grid;
   place-items: center;
@@ -200,7 +200,8 @@ body:has(.city-atlas) { margin: 0; background: #0e2220; }
   text-transform: uppercase;
   letter-spacing: .18em;
 }
-.atlas-city-dock { position: absolute; z-index: 4; left: var(--edge); bottom: max(52px, calc(env(safe-area-inset-bottom) + 39px)); display: flex; flex-wrap: wrap; gap: 5px; }
+.atlas-city-dock { position: absolute; z-index: 4; inset: auto var(--edge) max(52px, calc(env(safe-area-inset-bottom) + 39px)) var(--edge); display: flex; align-items: flex-end; gap: 12px; pointer-events: none; }
+.atlas-city-dock > * { pointer-events: auto; }
 .city-atlas .dock-city {
   display: flex;
   align-items: center;
@@ -220,6 +221,17 @@ body:has(.city-atlas) { margin: 0; background: #0e2220; }
 .dock-city strong { font: 900 italic 26px/.95 var(--game-display); text-transform: uppercase; }
 .dock-city small { color: var(--game-muted); margin-top: 4px; font-size: 11px; }
 .dock-arrow { color: var(--game-gold); font-size: 26px; margin-left: auto; }
+.upcoming-cities { position: relative; min-width: 0; flex: 1; max-width: 760px; padding: 10px 12px; border: 1px solid #adc4ad61; background: #102622f0; }
+.upcoming-cities h2 { margin: 0 0 5px; color: var(--game-gold); font-size: 13px; }
+.upcoming-list { display: flex; gap: 6px; overflow-x: auto; padding: 4px 2px; scrollbar-width: thin; }
+.upcoming-list button { flex: 0 0 auto; min-height: 38px; padding: 3px 9px; border: 1px solid #adc4ad61; background: #1b3833; white-space: nowrap; }
+.upcoming-list button:focus-visible { outline-offset: -2px; }
+.upcoming-list button[aria-pressed="true"] { color: #172a23; background: var(--game-gold); }
+.upcoming-status { margin: 5px 0 0; color: var(--game-ink); font-size: 13px; }
+.atlas-marker-future:not(:hover, :focus-visible, [aria-pressed="true"]) span { visibility: hidden; }
+.atlas-marker-future:not(:hover, :focus-visible, [aria-pressed="true"]) i { scale: .64; opacity: .78; }
+.atlas-marker-future i::before { animation: none; }
+.atlas-marker:not(.atlas-marker-future), .atlas-marker[aria-pressed="true"] { z-index: 2; }
 .world-footer {
   position: absolute;
   inset: auto var(--edge) max(15px, env(safe-area-inset-bottom)) var(--edge);
@@ -338,13 +350,16 @@ body:has(.city-atlas) { margin: 0; background: #0e2220; }
   .world-title h1 { font-size: clamp(42px, 12vw, 72px); }
   .world-map .map-compass { top: 154px; width: 38px; height: 38px; }
   .map-compass i { height: 25px; width: 11px; }
-  .map-controls { grid-auto-flow: column; }
-  .atlas-city-dock { bottom: max(111px, calc(env(safe-area-inset-bottom) + 104px)); }
+  .map-controls { top: max(205px, calc(env(safe-area-inset-top) + 198px)); }
+  .atlas-city-dock { bottom: max(52px, calc(env(safe-area-inset-bottom) + 39px)); flex-direction: column; align-items: stretch; gap: 7px; }
+  .city-atlas .dock-city { min-height: 52px; }
+  .city-atlas .dock-city strong { font-size: clamp(17px, 5vw, 21px); }
+  .upcoming-cities { max-width: none; }
   .atlas-marker span, .arrival-pin span { padding-inline: 8px; }
   .geo-label, .geo-label.ocean { letter-spacing: .07em; }
   .city-view { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(185px, 1fr) auto; overflow-y: auto; }
   .city-title { top: max(12px, env(safe-area-inset-top)); }
-  .city-title h2 { font-size: clamp(50px, 14vw, 76px); }
+  .city-title h2 { font-size: clamp(29px, 9.4vw, 52px); max-width: calc(100vw - 42px); white-space: normal; }
   .city-title .atlas-mode { margin-top: 5px; min-height: 21px; }
   .arrival-map .map-compass { right: var(--edge); top: 18px; width: 38px; height: 38px; }
   .arrival-form { gap: 12px; border-left: 0; border-top: 1px solid var(--game-line); padding: 15px var(--edge) max(14px, env(safe-area-inset-bottom)); }

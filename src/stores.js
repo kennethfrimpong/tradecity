@@ -1,0 +1,42 @@
+// Real stores in the street. A vendor TradeCity has onboarded takes over one of the game's
+// shops (its slot): before the world is built, their name, tagline and products replace the
+// made-up ones, so the sign, menu board, map search and counter all show the real store.
+// With no connection to the commerce service the street keeps its demo shops.
+import { courtyard, places, stalls } from './district.js';
+import { mallShops } from './mall-layout.js';
+import { businesses } from './high-street.js';
+import { exchangeShops } from './garden-layout.js';
+import { refreshDestinations } from './atlas-catalog.js';
+
+export const realStores = new Map();   // slot id → store from GET /api/stores
+
+export async function loadRealStores(timeout = 2500) {
+  try {
+    const res = await fetch('/api/stores', { signal: AbortSignal.timeout(timeout) });
+    if (!res.ok) return realStores;
+    const { stores } = await res.json();
+    for (const store of stores) if (store.slot && store.products.length) realStores.set(store.slot, store);
+    applyRealStores();
+  } catch {}
+  return realStores;
+}
+
+// Shouty signs stay shouty: "KOJO’S GRILL" style signs get the real name in capitals too.
+const like = (old, text) => old && old === old.toUpperCase() ? text.toUpperCase() : text;
+
+function applyRealStores() {
+  const everywhere = [stalls, mallShops, businesses, courtyard, exchangeShops, places];
+  for (const list of everywhere) for (const shop of list) {
+    const store = realStores.get(shop.id);
+    if (!store) continue;
+    shop.real = store;
+    shop.name = store.name;
+    if (shop.sign) shop.sign = like(shop.sign, store.name);
+    if (store.tagline && shop.tagline) shop.tagline = like(shop.tagline, store.tagline);
+    if (store.category) shop.category = store.category;
+    // The game's own shape for products: [name, unit, price in cedis].
+    shop.products = store.products.map(p => [p.name, p.unit ?? '', p.price / 100]);
+    if (shop.keywords !== undefined) shop.keywords = `${shop.keywords} ${store.name} ${store.products.map(p => p.name).join(' ')}`;
+  }
+  refreshDestinations();
+}

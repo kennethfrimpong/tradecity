@@ -2,6 +2,7 @@ import { DELIVERY, talkScript } from './chatter.js';
 import { businesses } from './high-street.js';
 import { exchangeShops } from './garden-layout.js';
 import { mallShops } from './mall-layout.js';
+import { conversationTakes } from './npc-dialogue.js';
 
 // Every spoken line in TradeCity, and who says it. The game shows `text` (the line without its
 // [directions]); tools/make-sounds.mjs speaks `say` with ElevenLabs v4 in the speaker's voice.
@@ -31,6 +32,9 @@ export const VOICES = {
   crowdM2: 'NWCYzEZIRjKG9C8z4tSK', // Leonard: natural Ghanaian man
   staffF: 'eOHsvebhdtt0XFeHVMQY',  // Olabisi: friendly young woman
   staffM: 'm2aLp3TuimlUi7bUPZ1Z',  // Dela: friendly Ghanaian man
+  traderF: 'eOHsvebhdtt0XFeHVMQY', // Afia, using Olabisi for the first audition
+  traderM: 'm2aLp3TuimlUi7bUPZ1Z', // Efe, using Dela for the first audition
+  fiifi: 'rfBxmoWuHgAsuCL8TK4F',    // Fiifi, using Kwabena for the first audition
 };
 
 // id: [speaker, say]
@@ -73,10 +77,16 @@ const SCRIPT = {
 // Street talk: every line in chatter.js, in each voice that can say it. Ids are
 // talk-<voice>-<hash of the words>, so the game can find a recording from what is said.
 const hash = text => { let h = 2166136261; for (const c of text) h = Math.imul(h ^ c.codePointAt(0), 16777619); return (h >>> 0).toString(36); };
-const CAST = { crowd1: ['crowdF1', 'crowdM1'], crowd2: ['crowdF2', 'crowdM2'], staff: ['staffF', 'staffM'] };
+const CAST = { crowd1: ['crowdF1', 'crowdM1'], crowd2: ['crowdF2', 'crowdM2'], staff: ['staffF', 'staffM'],
+  traderF: ['traderF', 'traderF'], traderM: ['traderM', 'traderM'], fiifi: ['fiifi', 'fiifi'] };
 export const talkId = (text, voice, cast) => `talk-${CAST[cast]?.[voice === 'm' ? 1 : 0] ?? 'crowdF1'}-${hash(text)}`;
 for (const [cast, lines] of Object.entries(talkScript([...businesses, ...mallShops, ...exchangeShops])))
   for (const text of new Set(lines)) for (const speaker of CAST[cast]) SCRIPT[`talk-${speaker}-${hash(text)}`] = [speaker, (DELIVERY.get(text) ?? '') + text];
+for (const [cast, lines] of Object.entries(conversationTakes)) {
+  for (const text of new Set(lines)) for (const speaker of new Set(CAST[cast])) {
+    SCRIPT[`talk-${speaker}-${hash(text)}`] ??= [speaker, text];
+  }
+}
 
 export const LINES = Object.fromEntries(Object.entries(SCRIPT).map(([id, [speaker, say]]) =>
   [id, { speaker, voice: VOICES[speaker], say, text: say.replace(/\[[^\]]*\]\s*/g, '').trim() }]));

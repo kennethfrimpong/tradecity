@@ -55,6 +55,30 @@ describe('orders and payments', () => {
   });
   after(async () => { await t.close(); });
 
+  it('pauses new orders and applies an open-order limit without hiding existing orders', async () => {
+    const store = await liveStore(t, admin, { name: 'Capacity test', slot: 'capacity-test', owner: '0245550004', commissionBps: 500,
+      payout: { mode: 'managed', method: 'momo', accountName: 'Capacity test', accountNumber: '0245550004', provider: 'MTN' },
+      products: [{ name: 'Tea', price: 800, stock: 8 }] });
+    const guest = await t.signIn('0271112223');
+    const path = '/api/admin/features/ordering';
+    const request = { vendorId: store.vendorId, fulfilment: 'pickup', contactPhone: '0271112223', items: [{ productId: store.products[0], qty: 1 }] };
+    try {
+      assert.equal((await guest.put(path, { enabled: false, message: 'Closed' })).status, 403);
+      assert.equal((await admin.put(path, { enabled: true, message: '', maxOpenOrders: 1 })).status, 200);
+      const orders = await Promise.all([guest.post('/api/orders', request), guest.post('/api/orders', request)]);
+      const placed = orders.find(result => result.status === 201);
+      assert.ok(placed, JSON.stringify(orders));
+      assert.equal(orders.find(result => result.status === 409)?.body.error, 'store_busy');
+      assert.equal((await admin.put(path, { enabled: false, message: 'Back after lunch' })).status, 200);
+      const paused = await guest.post('/api/orders', request);
+      assert.equal(paused.body.error, 'ordering_paused');
+      assert.equal(paused.body.message, 'Back after lunch');
+      const active = await guest.get('/api/orders/active');
+      assert.equal(active.body.orders[0].code, placed.body.code);
+      assert.deepEqual((await other.get('/api/orders/active')).body.orders, []);
+    } finally { await admin.put(path, { enabled: true, message: '' }); }
+  });
+
   it('checks out at server prices, takes stock and starts a Paystack payment', async () => {
     const res = await shopper.post('/api/orders', {
       vendorId: afia.vendorId, fulfilment: 'pickup', contactPhone: '027 111 2222',

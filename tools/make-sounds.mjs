@@ -4,6 +4,7 @@
 //   --only=abena-hello,pay               make only these (others stay missing until a later run);
 //                                        a trailing * matches a prefix: --only=talk-*  or  --only=talk-staff*
 //   --no-voices                          skip the spoken lines (src/voice-lines.js, spoken with Eleven v4)
+//   --voice-list                         print the full spoken-line queue as CSV without making requests
 // Needs ELEVENLABS_API_KEY in the environment or in .env.local (git-ignored).
 // Each clip is named by a hash of its prompt and settings, so editing a prompt makes a new clip
 // and re-running only pays for what is missing.
@@ -85,17 +86,26 @@ const plan = Object.entries(SOUNDS).flatMap(([name, [prompt, seconds, opts = {}]
   })));
 // Spoken lines: v4 costs about one credit per character of `say`.
 for (const [name, l] of Object.entries(LINES))
-  plan.push({ name, take: 0, voice: l.voice, say: l.say, id: hash('tradecity', VOICE_MODEL, l.voice, l.say) });
+  plan.push({ name, take: 0, speaker: l.speaker, voice: l.voice, say: l.say, text: l.text, id: hash('tradecity', VOICE_MODEL, l.voice, l.say) });
 const file = x => new URL(`${x.id}.mp3`, audioDir);
 const picked = name => only.some(o => o.endsWith('*') ? name.startsWith(o.slice(0, -1)) : o === name);
-const todo = plan.filter(x => !existsSync(file(x)) && (x.voice ? withVoices : true) && (!only.length || picked(x.name)));
+const missing = plan.filter(x => !existsSync(file(x)) && (x.voice ? withVoices : true) && (!only.length || picked(x.name)));
+const todo = [...new Map(missing.map(x => [x.id, x])).values()];
 const cost = x => x.voice ? x.say.length : x.seconds * 40;
+if (process.argv.includes('--voice-list')) {
+  const csv = row => row.map(value => `"${String(value).replaceAll('"', '""')}"`).join(',');
+  console.log(csv(['Status', 'Voice slot', 'Clip', 'Read', 'Subtitle', 'Characters']));
+  for (const x of plan.filter(x => x.voice && (!only.length || picked(x.name)))) {
+    console.log(csv([existsSync(file(x)) ? 'Recorded' : 'Missing', x.speaker, x.name, x.say, x.text, x.say.length]));
+  }
+  process.exit(0);
+}
 const credits = todo.reduce((n, x) => n + cost(x), 0);
-console.log(`${plan.length} clips, ${todo.length} to make (roughly ${Math.round(credits)} credits at most)`);
+console.log(`${plan.length} clip entries, ${todo.length} unique takes to make (roughly ${Math.round(credits)} credits at most)`);
 if (dry) {
   // Street talk is hundreds of short clips: summarise it by voice rather than listing each one.
   const groups = {};
-  for (const x of todo.filter(x => x.name.startsWith('talk-'))) { const g = x.name.split('-').slice(0, 2).join('-'); groups[g] ??= [0, 0]; groups[g][0]++; groups[g][1] += cost(x); }
+  for (const x of missing.filter(x => x.name.startsWith('talk-'))) { const g = x.name.split('-').slice(0, 2).join('-'); groups[g] ??= [0, 0]; groups[g][0]++; groups[g][1] += cost(x); }
   for (const [g, [n, c]] of Object.entries(groups)) console.log(`  ${g}*  ${n} lines  ~${c}`);
 }
 if (dry) { for (const x of todo.filter(x => !x.name.startsWith('talk-'))) console.log(`  ${x.name}${x.take ? ' #' + (x.take + 1) : ''}  ${x.voice ? x.say.length + ' chars, voice' : x.seconds + 's' + (x.loop ? ' loop' : '')}  ~${Math.round(cost(x))}`); process.exit(0); }

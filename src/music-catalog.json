@@ -1,0 +1,555 @@
+[
+  {
+    "id": "kumasi-groove",
+    "title": "Kumasi Groove",
+    "artist": "Kevin MacLeod",
+    "style": "West African–inspired drums, marimba and shakers",
+    "license": "CC BY 4.0",
+    "source": "https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1100183",
+    "group": "street",
+    "isrc": "USUAN1100183",
+    "bpm": 110,
+    "files": [
+      "kumasi-groove.m4a"
+    ]
+  },
+  {
+    "id": "kumasi-groove-plus-flugelhorn",
+    "title": "Kumasi Groove (plus flugelhorn)",
+    "artist": "Kevin MacLeod",
+    "style": "Percussion with a jazz horn solo",
+    "license": "CC BY 4.0",
+    "source": "https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1100184",
+    "group": "street",
+    "isrc": "USUAN1100184",
+    "bpm": 110,
+    "files": [
+      "kumasi-groove-plus-flugelhorn.m4a"
+    ]
+  },
+  {
+    "id": "accralate",
+    "title": "Accralate",
+    "artist": "Kevin MacLeod",
+    "style": "Percussion, marimba, bell and interlocking rhythms",
+    "license": "CC BY 4.0",
+    "source": "https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1100341",
+    "group": "street",
+    "isrc": "USUAN1100341",
+    "bpm": 78,
+    "files": [
+      "accralate.m4a"
+    ]
+  },
+  {
+    "id": "bassa-island-game-loop",
+    "title": "Bassa Island Game Loop",
+    "artist": "Kevin MacLeod",
+    "style": "Percussion-led game loop",
+    "license": "CC BY 4.0",
+    "source": "https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1100840",
+    "group": "street",
+    "isrc": "USUAN1100840",
+    "bpm": 125,
+    "files": [
+      "bassa-island-game-loop.m4a"
+    ]
+  },
+  {
+    "id": "big-drumming",
+    "title": "Big Drumming",
+    "artist": "Kevin MacLeod",
+    "style": "Percussion cue",
+    "license": "CC BY 4.0",
+    "source": "https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN2100000",
+    "group": "street",
+    "isrc": "USUAN2100000",
+    "bpm": 104,
+    "files": [
+      "big-drumming.m4a"
+    ]
+  },
+  {
+    "id": "bossa-antigua",
+    "title": "Bossa Antigua",
+    "artist": "Kevin MacLeod",
+    "style": "Bossa nova",
+    "license": "CC BY 4.0",
+    "source": "https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1700069",
+    "group": "shops",
+    "isrc": "USUAN1700069",
+    "bpm": 70,
+    "files": [
+      "bossa-antigua.m4a"
+    ]
+  },
+  {
+    "id": "casa-bossa-nova",
+    "title": "Casa Bossa Nova",
+    "artist": "Kevin MacLeod",
+    "style": "Bossa nova",
+    "license": "CC BY 4.0",
+    "source": "https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1600012",
+    "group": "shops",
+    "isrc": "USUAN1600012",
+    "bpm": 116,
+    "files": [
+      "casa-bossa-nova.m4a"
+    ]
+  },
+  {
+    "id": "samba-isobel",
+    "title": "Samba Isobel",
+    "artist": "Kevin MacLeod",
+    "style": "Samba",
+    "license": "CC BY 4.0",
+    "source": "https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1700071",
+    "group": "shops",
+    "isrc": "USUAN1700071",
+    "bpm": 95,
+    "files": [
+      "samba-isobel.m4a"
+    ]
+  },
+  {
+    "id": "modern-jazz-samba",
+    "title": "Modern Jazz Samba",
+    "artist": "Kevin MacLeod",
+    "style": "Jazz samba",
+    "license": "CC BY 4.0",
+    "source": "https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1100153",
+    "group": "shops",
+    "isrc": "USUAN1100153",
+    "bpm": 85,
+    "files": [
+      "modern-jazz-samba.m4a"
+    ]
+  },
+  {
+    "id": "jazz-brunch",
+    "title": "Jazz Brunch",
+    "artist": "Kevin MacLeod",
+    "style": "Relaxed jazz",
+    "license": "CC BY 4.0",
+    "source": "https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1700074",
+    "group": "shops",
+    "isrc": "USUAN1700074",
+    "bpm": 100,
+    "files": [
+      "jazz-brunch.m4a"
+    ]
+  },
+  {
+    "id": "backbay-lounge",
+    "title": "Backbay Lounge",
+    "artist": "Kevin MacLeod",
+    "style": "Lounge jazz",
+    "license": "CC BY 4.0",
+    "source": "https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1700068",
+    "group": "shops",
+    "isrc": "USUAN1700068",
+    "bpm": 120,
+    "files": [
+      "backbay-lounge.m4a"
+    ]
+  },
+  {
+    "id": "local-forecast-elevator",
+    "title": "Local Forecast – Elevator",
+    "artist": "Kevin MacLeod",
+    "style": "Light lounge and elevator music",
+    "license": "CC BY 4.0",
+    "source": "https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1300012",
+    "group": "shops",
+    "isrc": "USUAN1300012",
+    "bpm": 82,
+    "files": [
+      "local-forecast-elevator.m4a"
+    ]
+  },
+  {
+    "id": "lobby-time",
+    "title": "Lobby Time",
+    "artist": "Kevin MacLeod",
+    "style": "Smooth instrumental lounge",
+    "license": "CC BY 4.0",
+    "source": "https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1600054",
+    "group": "shops",
+    "isrc": "USUAN1600054",
+    "bpm": 128,
+    "files": [
+      "lobby-time.m4a"
+    ]
+  },
+  {
+    "id": "night-on-the-docks-trumpet",
+    "title": "Night on the Docks – Trumpet",
+    "artist": "Kevin MacLeod",
+    "style": "Late-night trumpet jazz",
+    "license": "CC BY 4.0",
+    "source": "https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1100136",
+    "group": "shops",
+    "isrc": "USUAN1100136",
+    "files": [
+      "night-on-the-docks-trumpet.m4a"
+    ]
+  },
+  {
+    "id": "chill-wave",
+    "title": "Chill Wave",
+    "artist": "Kevin MacLeod",
+    "style": "Downtempo electronic",
+    "license": "CC BY 4.0",
+    "source": "https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1600048",
+    "group": "shops",
+    "isrc": "USUAN1600048",
+    "bpm": 100,
+    "files": [
+      "chill-wave.m4a"
+    ]
+  },
+  {
+    "id": "urban-theme",
+    "title": "Urban Theme",
+    "artist": "MintoDog",
+    "style": "Bright loopable city instrumental",
+    "license": "CC0 1.0",
+    "source": "https://opengameart.org/content/urban-theme",
+    "group": "shops",
+    "files": [
+      "urban-theme.m4a"
+    ]
+  },
+  {
+    "id": "beach-bum",
+    "title": "Beach Bum",
+    "artist": "Kevin MacLeod",
+    "style": "Sunny guitar groove",
+    "license": "CC BY 4.0",
+    "source": "https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1100347",
+    "group": "shops",
+    "isrc": "USUAN1100347",
+    "bpm": 128,
+    "files": [
+      "beach-bum.m4a"
+    ]
+  },
+  {
+    "id": "monkeys-spinning-monkeys",
+    "title": "Monkeys Spinning Monkeys",
+    "artist": "Kevin MacLeod",
+    "style": "Flute and pizzicato comedy",
+    "license": "CC BY 4.0",
+    "source": "https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1400011",
+    "group": "events",
+    "isrc": "USUAN1400011",
+    "bpm": 144,
+    "files": [
+      "monkeys-spinning-monkeys.m4a"
+    ]
+  },
+  {
+    "id": "sneaky-snitch",
+    "title": "Sneaky Snitch",
+    "artist": "Kevin MacLeod",
+    "style": "Tiptoe strings and woodwinds",
+    "license": "CC BY 4.0",
+    "source": "https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1100772",
+    "group": "events",
+    "isrc": "USUAN1100772",
+    "bpm": 87,
+    "files": [
+      "sneaky-snitch.m4a"
+    ]
+  },
+  {
+    "id": "fluffing-a-duck",
+    "title": "Fluffing a Duck",
+    "artist": "Kevin MacLeod",
+    "style": "Comic brass and woodwinds",
+    "license": "CC BY 4.0",
+    "source": "https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1100768",
+    "group": "events",
+    "isrc": "USUAN1100768",
+    "bpm": 122,
+    "files": [
+      "fluffing-a-duck.m4a"
+    ]
+  },
+  {
+    "id": "home-was-you",
+    "title": "Home Was You",
+    "artist": "Scott Buckley",
+    "style": "Folk-flavored piano, accordion and strings",
+    "license": "CC BY 4.0",
+    "source": "https://www.scottbuckley.com.au/library/home-was-you/",
+    "group": "quiet",
+    "files": [
+      "home-was-you.m4a"
+    ]
+  },
+  {
+    "id": "in-this-moment",
+    "title": "In This Moment",
+    "artist": "Scott Buckley",
+    "style": "Intimate solo piano",
+    "license": "CC BY 4.0",
+    "source": "https://www.scottbuckley.com.au/library/in-this-moment/",
+    "group": "quiet",
+    "files": [
+      "in-this-moment.m4a"
+    ]
+  },
+  {
+    "id": "with-these-hands",
+    "title": "With These Hands",
+    "artist": "Scott Buckley",
+    "style": "Nostalgic piano, strings and synth",
+    "license": "CC BY 4.0",
+    "source": "https://www.scottbuckley.com.au/library/with-these-hands/",
+    "group": "quiet",
+    "files": [
+      "with-these-hands.m4a"
+    ]
+  },
+  {
+    "id": "meanwhile",
+    "title": "Meanwhile",
+    "artist": "Scott Buckley",
+    "style": "Atmospheric piano and synth",
+    "license": "CC BY 4.0",
+    "source": "https://www.scottbuckley.com.au/library/meanwhile/",
+    "group": "quiet",
+    "files": [
+      "meanwhile.m4a"
+    ]
+  },
+  {
+    "id": "wildflowers",
+    "title": "Wildflowers",
+    "artist": "Scott Buckley",
+    "style": "Reflective piano and strings",
+    "license": "CC BY 4.0",
+    "source": "https://www.scottbuckley.com.au/library/wildflowers/",
+    "group": "quiet",
+    "files": [
+      "wildflowers.m4a"
+    ]
+  },
+  {
+    "id": "unraveling",
+    "title": "Unraveling",
+    "artist": "Scott Buckley",
+    "style": "Slow ambient strings and synth",
+    "license": "CC BY 4.0",
+    "source": "https://www.scottbuckley.com.au/library/unraveling/",
+    "group": "quiet",
+    "files": [
+      "unraveling.m4a"
+    ]
+  },
+  {
+    "id": "permafrost",
+    "title": "Permafrost",
+    "artist": "Scott Buckley",
+    "style": "Ebbing strings, synth and violin",
+    "license": "CC BY 4.0",
+    "source": "https://www.scottbuckley.com.au/library/permafrost/",
+    "group": "quiet",
+    "files": [
+      "permafrost.m4a"
+    ]
+  },
+  {
+    "id": "convergence",
+    "title": "Convergence",
+    "artist": "Scott Buckley",
+    "style": "Cinematic strings with a late uptempo beat",
+    "license": "CC BY 4.0",
+    "source": "https://www.scottbuckley.com.au/library/convergence/",
+    "group": "quiet",
+    "files": [
+      "convergence.m4a"
+    ]
+  },
+  {
+    "id": "cylinder-one",
+    "title": "Cylinder One",
+    "artist": "Chris Zabriskie",
+    "style": "Minimal ambient · album track 1",
+    "license": "CC BY 4.0",
+    "source": "https://chriszabriskie.com/cylinders/",
+    "group": "quiet",
+    "albumTrack": 1,
+    "files": [
+      "cylinder-one.m4a"
+    ]
+  },
+  {
+    "id": "cylinder-two",
+    "title": "Cylinder Two",
+    "artist": "Chris Zabriskie",
+    "style": "Minimal ambient · album track 2",
+    "license": "CC BY 4.0",
+    "source": "https://chriszabriskie.com/cylinders/",
+    "group": "quiet",
+    "albumTrack": 2,
+    "files": [
+      "cylinder-two.m4a"
+    ]
+  },
+  {
+    "id": "cylinder-three",
+    "title": "Cylinder Three",
+    "artist": "Chris Zabriskie",
+    "style": "Minimal ambient · album track 3",
+    "license": "CC BY 4.0",
+    "source": "https://chriszabriskie.com/cylinders/",
+    "group": "quiet",
+    "albumTrack": 3,
+    "files": [
+      "cylinder-three.m4a"
+    ]
+  },
+  {
+    "id": "cylinder-four",
+    "title": "Cylinder Four",
+    "artist": "Chris Zabriskie",
+    "style": "Minimal ambient · album track 4",
+    "license": "CC BY 4.0",
+    "source": "https://chriszabriskie.com/cylinders/",
+    "group": "quiet",
+    "albumTrack": 4,
+    "files": [
+      "cylinder-four.m4a"
+    ]
+  },
+  {
+    "id": "cylinder-five",
+    "title": "Cylinder Five",
+    "artist": "Chris Zabriskie",
+    "style": "Minimal ambient · album track 5",
+    "license": "CC BY 4.0",
+    "source": "https://chriszabriskie.com/cylinders/",
+    "group": "quiet",
+    "albumTrack": 5,
+    "files": [
+      "cylinder-five.m4a"
+    ]
+  },
+  {
+    "id": "cylinder-six",
+    "title": "Cylinder Six",
+    "artist": "Chris Zabriskie",
+    "style": "Minimal ambient · album track 6",
+    "license": "CC BY 4.0",
+    "source": "https://chriszabriskie.com/cylinders/",
+    "group": "quiet",
+    "albumTrack": 6,
+    "files": [
+      "cylinder-six.m4a"
+    ]
+  },
+  {
+    "id": "cylinder-seven",
+    "title": "Cylinder Seven",
+    "artist": "Chris Zabriskie",
+    "style": "Minimal ambient · album track 7",
+    "license": "CC BY 4.0",
+    "source": "https://chriszabriskie.com/cylinders/",
+    "group": "quiet",
+    "albumTrack": 7,
+    "files": [
+      "cylinder-seven.m4a"
+    ]
+  },
+  {
+    "id": "cylinder-eight",
+    "title": "Cylinder Eight",
+    "artist": "Chris Zabriskie",
+    "style": "Minimal ambient · album track 8",
+    "license": "CC BY 4.0",
+    "source": "https://chriszabriskie.com/cylinders/",
+    "group": "quiet",
+    "albumTrack": 8,
+    "files": [
+      "cylinder-eight.m4a"
+    ]
+  },
+  {
+    "id": "cylinder-nine",
+    "title": "Cylinder Nine",
+    "artist": "Chris Zabriskie",
+    "style": "Minimal ambient · album track 9",
+    "license": "CC BY 4.0",
+    "source": "https://chriszabriskie.com/cylinders/",
+    "group": "quiet",
+    "albumTrack": 9,
+    "files": [
+      "cylinder-nine.m4a"
+    ]
+  },
+  {
+    "id": "african-village-market-busy-many-people",
+    "title": "Market day in Diafarabé, Mali",
+    "artist": "Félix Blume",
+    "style": "Crowd and market ambience",
+    "license": "CC0 1.0",
+    "source": "https://freesound.org/people/felix.blume/sounds/173153/",
+    "group": "beds",
+    "files": [
+      "african-village-market-busy-many-people.m4a"
+    ]
+  },
+  {
+    "id": "market-recorded-audio",
+    "title": "Market recorded audio",
+    "artist": "Aishatu98",
+    "style": "Nigerian market field recording",
+    "license": "CC0 1.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Market_recorded_audio.ogg",
+    "group": "beds",
+    "files": [
+      "market-recorded-audio.m4a"
+    ]
+  },
+  {
+    "id": "park-ambiences",
+    "title": "Park ambiences",
+    "artist": "Thimras",
+    "style": "Birds, water and wind · 3 recordings",
+    "license": "CC0 1.0",
+    "source": "https://opengameart.org/content/park-ambiences",
+    "group": "beds",
+    "files": [
+      "park-ambiences-1.m4a",
+      "park-ambiences-2.m4a",
+      "park-ambiences-3.m4a"
+    ]
+  },
+  {
+    "id": "the-shop",
+    "title": "The Shop",
+    "artist": "LEGIT Audio",
+    "style": "Indoor room tone and appliance beds · free clips",
+    "license": "CC0 1.0",
+    "source": "https://opengameart.org/content/the-shop",
+    "group": "beds",
+    "files": [
+      "the-shop-1.m4a",
+      "the-shop-2.m4a"
+    ]
+  },
+  {
+    "id": "amb-morning-sounds-perfect-loop",
+    "title": "AMB Morning Sounds (Perfect Loop)",
+    "artist": "Kresiek The Furry",
+    "style": "Loopable outdoor morning bed",
+    "license": "CC0 1.0",
+    "source": "https://opengameart.org/content/amb-morning-sounds-perfect-loop",
+    "group": "beds",
+    "files": [
+      "amb-morning-sounds-perfect-loop.m4a"
+    ]
+  }
+]

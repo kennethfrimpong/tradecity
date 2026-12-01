@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { streetAccessories } from './street-props.js';
+import { dyeBaseLayers } from './modest-clothing.js';
 
 const ink=new THREE.MeshStandardMaterial({color:0x201916,roughness:.91});
 const weaveColors=new Map();
@@ -160,7 +161,10 @@ function hair(body,style,color){
 
 export function dressStreetPerson({body},look){
   const cloth=body.getObjectByName('Clothing');
-  if(look.top&&cloth?.isMesh)dye(cloth,look);
+  if(look.top&&cloth?.isMesh){
+    dye(cloth,look);
+    dyeBaseLayers(body,look.top,look.bottom);
+  }
   if(look.apron)apron(body,look.apron);
   if(look.hair)hair(body,look.hair,look.hairColor);
   if(look.accessories?.length)streetAccessories(body,look.accessories);

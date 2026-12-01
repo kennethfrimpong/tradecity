@@ -1,0 +1,599 @@
+import './proximity-voice.css';
+import { api, h } from './business/kit.js';
+import { voiceAccount, voiceSafety } from './voice-account.js';
+import { feature, onFeaturesChanged } from './platform-features.js';
+
+const reasons = ['Harassment', 'Hate speech', 'Threats', 'Disruptive audio', 'Other'];
+const playerKey = 'tradecity.voice.player';
+const AudioOutput = window.AudioContext ?? window.webkitAudioContext;
+const touch = matchMedia('(pointer: coarse)');
+function readSaved(key, fallback) {
+  try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
+  catch { return fallback; }
+}
+const blockKey = 'tradecity.voice.blocks';
+
+export function setupProximityVoice({ dialog, button, talkButton, speaker, player, send, positionOf, canTalk }) {
+  const hash = new URLSearchParams(location.hash.slice(1));
+  if (hash.has('voice')) {
+    hash.delete('voice');
+    history.replaceState(history.state, '', location.pathname + location.search + (hash.size ? '#' + hash : ''));
+  }
+  const blocks = new Set(readSaved(blockKey, []));
+  const muted = new Set(), peers = new Map();
+  const contacts = new Map(readSaved('tradecity.voice.contacts', []));
+  let people=[];
+  const savedAudience=localStorage.getItem('tradecity.voice.audience');
+  let audience = ['friends','invite'].includes(savedAudience) ? 'friends' : 'all';
+  const savedMode=localStorage.getItem('tradecity.voice.mode');
+  let mode=['off','tap','hold'].includes(savedMode)?savedMode:'hold';
+  const savedVolume=Number(localStorage.getItem('tradecity.voice.volume') ?? '85');
+  let volume=Number.isFinite(savedVolume)?Math.max(0,Math.min(100,savedVolume))/100:.85;
+  let capable = false, myId, room, ice, context, mic, pendingMic, micRevision=0;
+  let speaking=false, wanted=false, joinTimer, nearby=[];
+  let heldPointer, openedFromActivation=false, speakerKey='';
+  let accountRequired=false, identity, checkingAccount=false, signInBlock;
+  let note = '', reportTarget;
+
+  const element = (tag, label, className) => {
+    const el = document.createElement(tag);
+    if (label) el.textContent = label;
+    if (className) el.className = className;
+    return el;
+  };
+  function action(label, run, className = '') {
+    const el = element('button', label, className);
+    el.type = 'button';
+    el.onclick = run;
+    return el;
+  }
+  const heading = element('h2', 'Nearby voice');
+  const close = action('×', () => dialog.close(), 'voice-close');
+  close.setAttribute('aria-label', 'Close nearby voice');
+  const header = element('header', '', 'voice-header');
+  header.append(heading, close);
+  const message = element('p', '', 'voice-message');
+  message.setAttribute('role', 'status');
+  const controls = element('div', '', 'voice-controls');
+  const list = element('div', '', 'voice-list');
+  const footer=element('footer','','voice-footer');
+  const nearbySection=element('section','','voice-nearby');
+  const nearbyTitle=element('h3','Nearby players');
+  const roomLabel=element('small');
+  const nearbyHeader=element('div','','voice-nearby-header');
+  nearbyHeader.append(nearbyTitle,roomLabel);
+  nearbySection.append(nearbyHeader,list);
+  const audienceOptions=options('audience','Who can talk with you', [['all','Anyone nearby'],['friends','Friends only']], audience);
+  const modeOptions=options('microphone','Microphone', [['off','Listen only'],['hold','Hold to talk'],['tap','Tap to toggle']], mode);
+  const volumeInput=element('input');
+  Object.assign(volumeInput,{type:'range',min:0,max:100,value:Math.round(volume*100)});
+  const modeHelp=element('small','','voice-help');
+  const resume=action('Resume audio', ()=>unlockAudio());
+  const primary=action('Activate voice', activate, 'voice-primary');
+  const leave=action('Turn off voice', ()=>{
+    wanted=false;openedFromActivation=false;
+    send({t:'voice-leave'});
+    reset();
+    render();
+  });
+  function options(name, label, values, selected) {
+    const group=element('fieldset','','voice-field');
+    const choices=element('div','','voice-options');
+    for(const [value,text] of values){
+      const option=element('input');
+      Object.assign(option,{type:'radio',name,value,checked:value===selected});
+      const label=element('label');
+      label.append(option,element('span',text));
+      choices.append(label);
+    }
+    group.append(element('legend',label),choices);
+    return group;
+  }
+  const selection=group=>group.querySelector('input:checked').value;
+  const volumeField=element('label','','voice-field');
+  volumeField.append(element('span','Voice volume'),volumeInput);
+  modeOptions.append(modeHelp);
+  controls.append(audienceOptions,modeOptions,volumeField);
+  modeOptions.onchange=renderControls;
+  volumeInput.oninput=()=>{
+    volume=Number(volumeInput.value)/100;
+    localStorage.setItem('tradecity.voice.volume',volumeInput.value);
+  };
+  footer.append(resume,leave,primary);
+  dialog.classList.add('proximity-voice');
+  signInBlock=element('div');
+  dialog.replaceChildren(header,message,controls,signInBlock,nearbySection,footer);
+  const safety=voiceSafety(dialog);
+  safety.hidden=true;
+  function unlockAudio() {
+    if(!AudioOutput)return;
+    if(!context){
+      context=new AudioOutput();
+      context.addEventListener('statechange',renderControls);
+    }
+    context.resume().catch(renderControls);
+    for(const peer of peers.values())startPlayback(peer);
+  }
+  async function activate() {
+    unlockAudio();
+    audience=selection(audienceOptions);
+    talk(false);
+    mode=selection(modeOptions);
+    localStorage.setItem('tradecity.voice.audience',audience);
+    localStorage.setItem('tradecity.voice.mode',mode);
+    if(ice) {
+      if(audience==='friends'){
+        acceptNearby(nearby.filter(([, , user])=>contacts.has(user) && people.some(p=>p[2]===user && p[3])));
+      }
+      send({t:'voice-audience',audience});
+    }
+    if(mode==='off')stopMic();
+    wanted=true;
+    openedFromActivation=true;
+    if(mode!=='off'&&!mic)void enableMic();
+    if(!ice && accountRequired) {
+      checkingAccount=true;
+      renderControls();
+      try{
+        if(!await voiceAccount(signInBlock,()=>{note='Signed in. Choose Activate voice.';renderControls();})){
+          wanted=false;stopMic();note='Sign in, then activate voice.';return;
+        }
+        const account=await api('/voice/account');
+        if(account.restriction){
+          wanted=false;stopMic();note='Voice restricted. Open Voice safety for the reason and to appeal.';
+          safety.open=true;return;
+        }
+        identity=account.token;
+      }catch(error){wanted=false;stopMic();note=error.message;return;}
+      finally{checkingAccount=false;renderControls();}
+    }
+    if(!ice)join();
+    else finishActivation();
+    renderControls();
+  }
+  function finishActivation() {
+    if(!ice || pendingMic || !openedFromActivation)return;
+    openedFromActivation=false;
+    if((mode==='off'||mic) && dialog.open)dialog.close();
+  }
+  function join() {
+    if (!capable || !myId || !wanted || ice || joinTimer || !feature('nearbyVoice').enabled || (accountRequired && !identity)) return;
+    note='';
+    send({ t:'voice-join', contacts:[...contacts.keys()], pass:localStorage.getItem(playerKey), identity, blocks:[...blocks], audience });
+    joinTimer=setTimeout(()=>{
+      joinTimer=undefined;
+      if(!ice){wanted=false;stopMic();note='No response from the voice service. Try activating again.';render();}
+    },5000);
+    render();
+  }
+  function drawMic() {
+    if(!touch.matches && mode==='hold')talkButton.dataset.key='V';
+    else delete talkButton.dataset.key;
+    const label=mode==='tap' ? (speaking?'Mute microphone':'Unmute microphone') : 'Hold to talk';
+    talkButton.setAttribute('aria-label',label);
+    talkButton.title=label;
+    talkButton.setAttribute('aria-pressed',String(speaking));
+    talkButton.hidden=!ice || !mic;
+  }
+  function showSpeakers(talkers=[]) {
+    if(!speaker)return;
+    const [first]=talkers;
+    const key=first ? first.id+':'+first.name+':'+talkers.length : '';
+    if(speakerKey===key)return;
+    speakerKey=key;
+    speaker.hidden=!first;
+    if(!first)return;
+    speaker.dataset.player=first.id;
+    speaker.querySelector('span').textContent=first.name;
+    const count=speaker.querySelector('b');
+    count.hidden=talkers.length===1;
+    count.textContent='+'+(talkers.length-1);
+    const others=talkers.length-1;
+    speaker.setAttribute('aria-label',first.name+(others ? ' and '+others+' others speaking' : ' is speaking'));
+  }
+  function renderControls() {
+    const active=Boolean(ice), enabled=feature('nearbyVoice');
+    button.hidden=false;
+    button.textContent=active?'Voice on':'Voice';
+    button.setAttribute('aria-pressed',String(active));
+    drawMic();
+    const connected=[...peers.values()].filter(p=>p.pc.connectionState==='connected').length;
+    const failed=[...peers.values()].some(p=>p.failed || p.pc.connectionState==='failed');
+    const status=!enabled.enabled ? enabled.message || 'Nearby voice is paused.' :
+      note || (active ? (context?.state!=='running' || [...peers.values()].some(peer=>peer.playbackBlocked)) ? 'Voice is on. Resume audio to hear other players.' :
+        connected ? 'Connected to '+connected+' nearby '+(connected===1?'player.':'players.') :
+        failed ? 'Voice could not reach a nearby player. Retrying…' :
+        nearby.length ? 'Connecting to nearby players…' :
+        people.length ? 'No nearby players match your voice settings.' :
+        'Voice is on. Meet on the same street and floor to talk.' :
+        (joinTimer||checkingAccount) ? 'Activating voice…' : !capable ? myId ? 'Voice is unavailable in this room or browser.' : 'Waiting for the street connection…' :
+        'Voice is off. Choose your settings, then activate.');
+    if(message.textContent!==status)message.textContent=status;
+    const help=selection(modeOptions)==='off' ? 'Hear nearby players with your microphone off.' :
+      selection(modeOptions)==='tap' ? 'Your mic starts muted. Tap the mic to switch it on or off.' :
+      touch.matches?'Hold the mic above the map. Release to mute.':'Hold V or your controller’s left bumper to talk.';
+    if(modeHelp.textContent!==help)modeHelp.textContent=help;
+    roomLabel.textContent=room?'Room '+room:'';
+    primary.textContent=active?'Apply settings':joinTimer?'Activating…':'Activate voice';
+    primary.disabled=!enabled.enabled || !capable || Boolean(joinTimer || pendingMic || checkingAccount);
+    leave.hidden=!active && !joinTimer;
+    resume.hidden=!active || (context?.state==='running' && ![...peers.values()].some(peer=>peer.playbackBlocked));
+    nearbySection.hidden=!active;
+    safety.hidden=!accountRequired;
+  }
+  function render() {
+    renderControls();
+    const active=Boolean(ice);
+    list.replaceChildren();
+    if (!active) return;
+    if (reportTarget) {
+      const select = element('select');
+      select.setAttribute('aria-label', 'Reason for report');
+      for (const reason of reasons) select.append(element('option', reason));
+      const report = reportTarget;
+      const details=h('textarea',{'aria-label':'What happened',placeholder:'What happened? (optional)',maxLength:1200,rows:3,value:report.details??'',oninput:event=>{report.details=event.target.value;}});
+      const row = element('div', '', 'voice-row');
+      select.value=report.reason??reasons[0];
+      select.onchange=()=>{report.reason=select.value;};
+      row.append(element('strong', 'Report ' + report.name), select,details,action('Send report', () => {
+        send({ t:'voice-report',user:report.user,reason:select.value,details:details.value });
+        reportTarget = null;
+        render();
+      }), action('Cancel', () => { reportTarget = null; render(); }));
+      list.append(row);
+      return;
+    }
+    if (!people.length) list.append(element('p', 'No voice participants nearby.'));
+    for (const [id, name, user, requested] of people) {
+      const row = element('div', '', 'voice-row');
+      row.dataset.player=id;
+      const added=contacts.has(user), connected=nearby.some(peer=>peer[0]===id);
+      const label = element('strong', name);
+      const contact=action(added ? requested ? 'Remove friend' : 'Cancel request' : requested ? 'Accept friend' : 'Add friend',()=>{
+        if (!added && contacts.size>=128) {note='Your contacts list is full.';render();return;}
+        if(added) contacts.delete(user); else contacts.set(user,name);
+        localStorage.setItem('tradecity.voice.contacts',JSON.stringify([...contacts]));
+        send({t:'voice-contact',user,add:!added}); render();
+      });
+      row.append(label,contact);
+      if (!connected) { list.append(row); continue; }
+      const indicator = element('small', peers.get(id)?.talking && !muted.has(user) ? 'Speaking' : '');
+      indicator.dataset.voiceSpeaking = id;
+      label.append(indicator);
+      const mute=action(muted.has(user) ? 'Unmute' : 'Mute',()=>{
+        if(muted.has(user))muted.delete(user);else muted.add(user);
+        render();
+      });
+      mute.dataset.voiceMute='';
+      row.append(mute,action('Report', () => { reportTarget = { name, user }; render(); list.querySelector('select').focus(); }),
+      action('Block', () => {
+        if (blocks.size >= 32) { note = 'Clear a block before adding another.'; render(); return; }
+        blocks.add(user);
+        localStorage.setItem(blockKey, JSON.stringify([...blocks]));
+        send({ t: 'voice-block', user });
+        acceptNearby(nearby.filter(p => p[0] !== id));
+      }));
+      list.append(row);
+    }
+    if (blocks.size) list.append(action('Clear blocked players', () => {
+      blocks.clear();
+      localStorage.removeItem(blockKey);
+      send({ t: 'voice-leave' });
+      reset();
+      join();
+    }));
+  }
+  async function enableMic() {
+    const revision=++micRevision;
+    pendingMic=true;
+    renderControls();
+    try {
+      if(!navigator.mediaDevices?.getUserMedia)throw Error('unavailable');
+      const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
+      const track=stream.getAudioTracks()[0];
+      if(!track)throw Error('unavailable');
+      if(revision!==micRevision || !wanted || mode==='off'){track.stop();return;}
+      track.enabled=false;
+      mic=track;
+      mic.onended=()=>{stopMic();note='The microphone disconnected. Apply settings to try again.';renderControls();};
+      for(const peer of peers.values())peer.sender?.replaceTrack(mic).catch(()=>{});
+      note='';
+    } catch(error) {
+      if(revision===micRevision)note=error.name==='NotAllowedError' ?
+        'Microphone permission was denied. Allow it in your browser and apply again. You can still listen.' :
+        'The microphone is unavailable. You can still listen.';
+    } finally {
+      if(revision===micRevision){pendingMic=false;finishActivation();renderControls();}
+    }
+  }
+  function talk(active) {
+    if(active && (!mic || !ice || !canTalk() || document.hidden))return;
+    if(active===speaking)return;
+    speaking=active;
+    if(mic)mic.enabled=active;
+    for(const id of peers.keys())send({t:'voice-talk',to:id,active});
+    drawMic();
+  }
+  function stopMic() {
+    talk(false);
+    ++micRevision;pendingMic=false;
+    if(mic)mic.onended=null;
+    mic?.stop();mic=null;
+    for(const peer of peers.values())peer.sender?.replaceTrack(null).catch(()=>{});
+  }
+  function removePeer(id) {
+    const peer = peers.get(id);
+    if (!peer) return;
+    peers.delete(id);
+    peer.pc.onconnectionstatechange = null;
+    clearTimeout(peer.retry);
+    clearTimeout(peer.deadline);
+    peer.pc.close();
+    peer.source?.disconnect();
+    peer.gain?.disconnect();
+    peer.pan?.disconnect();
+    releasePlayback(peer);
+  }
+  function startPlayback(peer) {
+    if(!peer.playback || !peer.playback.paused)return;
+    peer.playback.play().then(()=>{
+      peer.playbackBlocked=false;
+      renderControls();
+    },error=>{
+      if(error.name==='NotAllowedError'){peer.playbackBlocked=true;renderControls();}
+    });
+  }
+  function releasePlayback(peer) {
+    peer.playback?.pause();
+    if(peer.playback)peer.playback.srcObject=null;
+    peer.playback=undefined;
+    peer.playbackBlocked=false;
+  }
+  function reset(releaseMic=true) {
+    if(releaseMic)stopMic();else talk(false);
+    clearTimeout(joinTimer);joinTimer=undefined;
+    for (const id of peers.keys()) removePeer(id);
+    ice = null;
+    nearby = []; people=[];
+    showSpeakers();
+    note = '';
+    reportTarget = null;
+  }
+  function createPeer(id, user, session) {
+    const pc = new RTCPeerConnection({ iceServers: [ice], iceTransportPolicy: 'relay' });
+    const peer = { pc, user, session, candidates: [], talking: false, signals:Promise.resolve(), localCandidates:[] };
+    peers.set(id, peer);
+    pc.ontrack = ({ track }) => {
+      if(peers.get(id)!==peer)return;
+      releasePlayback(peer);
+      peer.source?.disconnect();
+      peer.gain?.disconnect();
+      peer.pan?.disconnect();
+      peer.stream = new MediaStream([track]);
+      // Chromium may leave a remote track silent in Web Audio until the
+      // stream is played by a media element. The spatial mixer owns the sound.
+      peer.playback=new Audio();
+      peer.playback.muted=true;
+      peer.playback.srcObject=peer.stream;
+      startPlayback(peer);
+      peer.source = context.createMediaStreamSource(peer.stream);
+      peer.gain = context.createGain();
+      peer.gain.gain.value = 0;
+      peer.pan=context.createStereoPanner?.();
+      peer.source.connect(peer.gain);
+      if(peer.pan)peer.gain.connect(peer.pan).connect(context.destination);
+      else peer.gain.connect(context.destination);
+    };
+    pc.onicecandidate = ({candidate}) => {
+      if(!candidate || (candidate.type!=='relay' && !/(?:^| )typ relay(?: |$)/.test(candidate.candidate)))return;
+      // This connection has one audio line. Different browsers name its mid
+      // differently, so address it by line index on the wire.
+      const signal={type:'ice',candidate:candidate.candidate,sdpMid:null,sdpMLineIndex:0,session};
+      if(peer.sentDescription)send({t:'voice-signal',to:id,signal});
+      else peer.localCandidates.push(signal);
+    };
+    pc.onconnectionstatechange = () => {
+      const state=pc.connectionState;
+      if(state==='connected'){
+        clearTimeout(peer.retry);peer.retry=undefined;
+        clearTimeout(peer.deadline);peer.failed=false;
+        if(speaking)send({t:'voice-talk',to:id,active:true});
+      }
+      if(['failed','disconnected'].includes(state))scheduleRetry(id,peer);
+      renderControls();
+    };
+    peer.deadline=setTimeout(()=>{if(pc.connectionState!=='connected')scheduleRetry(id,peer);},12000);
+    return peer;
+  }
+  function scheduleRetry(id,peer) {
+    if(peers.get(id)!==peer)return;
+    peer.failed=true;
+    renderControls();
+    if(myId>=id || peer.retry)return;
+    peer.retry=setTimeout(()=>{
+      if(peers.get(id)!==peer)return;
+      removePeer(id);
+      if(nearby.some(([other])=>other===id))void offer(id,peer.user);
+    },2500);
+  }
+  async function sendDescription(id, peer, description) {
+    await peer.pc.setLocalDescription(description);
+    if(peers.get(id)!==peer)return;
+    send({t:'voice-signal',to:id,signal:{type:description.type,sdp:description.sdp,session:peer.session}});
+    peer.sentDescription=true;
+    for(const signal of peer.localCandidates.splice(0))send({t:'voice-signal',to:id,signal});
+  }
+  async function offer(id, user) {
+    let peer;
+    try {
+      peer=createPeer(id,user,crypto.randomUUID());
+      peer.sender=peer.pc.addTransceiver('audio',{direction:'sendrecv'}).sender;
+      if(mic)await peer.sender.replaceTrack(mic);
+      await sendDescription(id,peer,await peer.pc.createOffer());
+    } catch {
+      if(peer)scheduleRetry(id,peer);
+      else {note='This browser could not start voice.';renderControls();}
+    }
+  }
+  function signal(id, data) {
+    const target=nearby.find(row=>row[0]===id);
+    if(!ice || !target || blocks.has(target[2]))return;
+    let peer=peers.get(id);
+    if(data.type==='offer' && id<myId && peer?.session!==data.session) {
+      removePeer(id);
+      try { peer=createPeer(id,target[2],data.session); }
+      catch { note='This browser could not start voice.';renderControls();return; }
+    }
+    if(!peer || peer.session!==data.session)return;
+    peer.signals=peer.signals.then(async()=>{
+      if(peers.get(id)!==peer)return;
+      try {
+        if(data.type==='ice'){
+          if(peer.pc.remoteDescription)await peer.pc.addIceCandidate(data);
+          else peer.candidates.push(data);
+        } else {
+          await peer.pc.setRemoteDescription(data);
+          for(const candidate of peer.candidates.splice(0))await peer.pc.addIceCandidate(candidate);
+          if(data.type==='offer'){
+            // An incoming offer creates the audio transceiver. Attaching the
+            // mic to a separate local transceiver can silently answer recvonly.
+            const audio=peer.pc.getTransceivers().find(t=>t.mid!==null && t.receiver.track.kind==='audio');
+            if(!audio)throw new Error('The voice offer did not contain audio.');
+            audio.direction='sendrecv';
+            peer.sender=audio.sender;
+            if(mic)await peer.sender.replaceTrack(mic);
+            await sendDescription(id,peer,await peer.pc.createAnswer());
+          }
+        }
+      } catch { scheduleRetry(id,peer); }
+    });
+  }
+  function acceptNearby(rows) {
+    nearby = rows.filter(([, , user]) => !blocks.has(user));
+    const current = new Set(nearby.map(([id]) => id));
+    for (const id of peers.keys()) if (!current.has(id)) removePeer(id);
+    for (const [id, , user] of nearby) if (myId < id && !peers.has(id)) offer(id, user);
+    render();
+  }
+
+  window.addEventListener('keydown', event => {
+    if (event.code !== 'KeyV' || event.repeat || event.ctrlKey || event.metaKey || event.altKey ||
+        event.target.closest?.('input, textarea, select, [contenteditable]') || !mic || !canTalk()) return;
+    event.preventDefault();
+    unlockAudio();
+    talk(true);
+  });
+  window.addEventListener('keyup', event => { if (event.code === 'KeyV') talk(false); });
+  talkButton.addEventListener('contextmenu',event=>event.preventDefault());
+  talkButton.addEventListener('pointerdown',event=>{
+    if(mode!=='hold'||event.button!==0||heldPointer!==undefined)return;
+    event.preventDefault();
+    heldPointer=event.pointerId;
+    talkButton.setPointerCapture(event.pointerId);
+    unlockAudio();
+    talk(true);
+  });
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])talkButton.addEventListener(type,event=>{
+    if(event.pointerId===heldPointer){heldPointer=undefined;talk(false);}
+  });
+  talkButton.addEventListener('click',()=>{
+    if(mode==='tap'){unlockAudio();talk(!speaking);}
+  });
+  talkButton.addEventListener('keydown',event=>{
+    if(mode==='hold'&&['Space','Enter'].includes(event.code)){event.preventDefault();unlockAudio();talk(true);}
+  });
+  talkButton.addEventListener('keyup',event=>{
+    if(mode==='hold'&&['Space','Enter'].includes(event.code))talk(false);
+  });
+  talkButton.addEventListener('blur',()=>talk(false));
+  window.addEventListener('blur',()=>talk(false));
+  window.addEventListener('pagehide',()=>reset());
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden)talk(false);
+    else if(ice&&context?.state!=='running')unlockAudio();
+  });
+  touch.addEventListener('change',renderControls);
+  dialog.addEventListener('close',()=>{openedFromActivation=false;});
+  dialog.addEventListener('click',()=>{if(ice&&context?.state!=='running')unlockAudio();});
+
+  onFeaturesChanged(render);
+  render();
+  return {
+    talk,
+    welcome(message) {
+      reset(!wanted || !message.voice);
+      capable=Boolean(message.voice && window.RTCPeerConnection && AudioOutput);
+      myId=message.id;room=message.room;accountRequired=Boolean(message.voiceAccount);
+      render();
+      if (!capable) return;
+      join();
+    },
+    disconnect() { reset(!wanted); myId=null;room=null;capable=false;render(); },
+    receive(message) {
+      switch (message.t) {
+        case 'voice-ready':
+          if(!wanted){send({t:'voice-leave'});break;}
+          clearTimeout(joinTimer);joinTimer=undefined;
+          ice=message.ice;
+          if(message.pass)localStorage.setItem(playerKey,message.pass);
+          finishActivation();render();break;
+        case 'voice-people': if(ice){
+          people=message.people;
+          let migrated=false;
+          for(const [,name,user,,legacyId] of people){
+            if(legacyId && legacyId!==user && contacts.has(legacyId)){
+              contacts.delete(legacyId);contacts.set(user,name);send({t:'voice-contact',user,add:true});migrated=true;
+            }
+          }
+          if(migrated)localStorage.setItem('tradecity.voice.contacts',JSON.stringify([...contacts]));
+          render();
+        } break;
+        case 'voice-near': if (ice) acceptNearby(message.peers); break;
+        case 'voice-signal': signal(message.from,message.signal); break;
+        case 'voice-talk': {
+          const peer = peers.get(message.from);
+          if (peer) {
+            peer.talking = message.active;
+            const indicator = list.querySelector(`[data-voice-speaking="${message.from}"]`);
+            if (indicator) indicator.textContent = message.active && !muted.has(peer.user) ? 'Speaking' : '';
+          }
+          break;
+        }
+        case 'voice-policy':
+          capable = Boolean(message.enabled && window.RTCPeerConnection && AudioOutput);
+          if (!capable) { wanted = false; reset(); }
+          note = capable ? '' : message.message || 'Nearby voice is paused.';
+          render(); break;
+        case 'voice-error': wanted = false; reset(); note = message.error; render(); break;
+        case 'voice-note': note = message.message; render(); break;
+      }
+    },
+    focusSpeaker(id) {
+      const row=list.querySelector(`[data-player="${id}"]`);
+      row?.scrollIntoView({block:'nearest'});
+      row?.querySelector('[data-voice-mute]')?.focus({preventScroll:true});
+    },
+    tick() {
+      if (!ice || !context) return;
+      if (speaking && !canTalk()) talk(false);
+      const talkers=[];
+      for (const [id, peer] of peers) {
+        if (!peer.gain) continue;
+        const p = positionOf(id);
+        const dx = (p?.[0] ?? player.x) - player.x, dz = (p?.[2] ?? player.z) - player.z;
+        const distance = Math.hypot(dx, dz);
+        const quiet = !p || document.documentElement.hasAttribute('data-vendor-call') || muted.has(peer.user) || Math.abs(p[1] - player.y) > 1.6;
+        const level=quiet ? 0 : volume*Math.max(0,1-distance/16);
+        peer.gain.gain.setTargetAtTime(level,context.currentTime,.045);
+        if(speaker && level>0 && peer.talking && peer.pc.connectionState==='connected' &&
+          !peer.playbackBlocked && context.state==='running'){
+          const name=nearby.find(row=>row[0]===id)?.[1];
+          if(name)talkers.push({id,name,distance});
+        }
+        peer.pan?.pan.setTargetAtTime(Math.max(-1, Math.min(1, (dx * Math.cos(player.yaw) - dz * Math.sin(player.yaw)) / 7)), context.currentTime, .055);
+      }
+      if(speaker)showSpeakers(talkers.sort((a,b)=>a.distance-b.distance || a.id-b.id));
+    },
+    info: () => ({ listening: Boolean(ice), speaking, peers: [...peers.values()].map(p => p.pc.connectionState) }),
+  };
+}

@@ -1,7 +1,10 @@
 import { displayPhoto } from './district.js';
 import { money } from './menu.js';
 import { progress } from './progress.js';
-export function createShopCounter(dialog,onClose) {
+import { createRealCounter } from './real-shop.js';
+export function createShopCounter(dialog,onClose,viewOrder,shopHelp) {
+  // Shops a real vendor has taken over sell for real money (src/real-shop.js).
+  const real=createRealCounter(dialog,viewOrder,shopHelp);
   const baskets=new Map();
   // Prices agreed by bargaining at a Market Lane stall: shop id → {item index: price}.
   const deals=new Map();
@@ -28,7 +31,7 @@ export function createShopCounter(dialog,onClose) {
     if(focus)dialog.querySelector('h1').focus();
   }
   dialog.addEventListener('click',e=>{
-    const b=e.target.closest('button');if(!b)return;
+    const b=e.target.closest('button');if(!b||view==='real')return;
     if(b.hasAttribute('data-close'))return dialog.close();
     if(b.hasAttribute('data-item')){
       const i=Number(b.dataset.item),cart=baskets.get(shop.id);
@@ -43,8 +46,9 @@ export function createShopCounter(dialog,onClose) {
       view='receipt';receiptNumber++;render(true);
     }
   });
-  dialog.addEventListener('close',()=>{if(view==='receipt')baskets.delete(shop.id);onClose();});
+  dialog.addEventListener('close',()=>{if(view==='receipt')baskets.delete(shop.id);if(view==='real')real.close();onClose();});
   return {open(store,{add}={}){
+      if(store.real){shop=store;view='real';return real.open(store);}
       shop=store;view='browse';if(!baskets.has(shop.id))baskets.set(shop.id,shop.products.map(()=>0));
       // Coming from a bargain: the agreed item is already in the basket.
       if(add!==undefined){const cart=baskets.get(shop.id);cart[add]=Math.max(1,cart[add]);}

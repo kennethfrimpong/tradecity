@@ -99,4 +99,23 @@ describe('sign-in', () => {
     const code = t.sent.sms[0].text.match(/\d{6}/)![0];
     assert.ok(!JSON.stringify(t.logs).includes(code));
   });
+
+  it('does not issue preview guest sessions in the regular app', async () => {
+    assert.equal((await t.person().post('/api/auth/guest')).status, 404);
+  });
+});
+
+it('issues a preview shopper session without accepting a requested vendor role or sending a code', async () => {
+  const app = await testApp({ TRADECITY_PREVIEW: 'on', PAYSTACK_BASE_URL: 'http://standin:8788', PAYSTACK_SECRET_KEY: 'sk_test_tradecity_preview' });
+  try {
+    const person = app.person();
+    const guest = await person.post('/api/auth/guest', { role: 'vendor' });
+    assert.equal(guest.status, 200);
+    assert.match(guest.body.user.email, /^shopper-.*@example\.test$/);
+    assert.equal(guest.body.user.isAdmin, false);
+    assert.deepEqual((await person.get('/api/auth/me')).body.vendors, []);
+    assert.equal(app.sent.sms.length + app.sent.mail.length, 0);
+  } finally {
+    await app.close();
+  }
 });

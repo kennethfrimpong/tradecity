@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { selectedCity,arrival as spawn } from './cities.js';
+import { atlasUrl,selectedCity,arrival as spawn } from './cities.js';
 import './game-ui.css';
 import './visit.css';
 import './district.css';
@@ -10,7 +10,10 @@ import { createQuality, qualityModes } from './quality.js';
 import { exchange, garden, inExchange, inGarden, inGardenDistrict } from './garden-layout.js';
 import { createGardenWalk } from './garden-walk.js';
 import { createShopCounter } from './shop-counter.js';
-import { progress, mountProgressHud } from './progress.js';
+import { createMyOrders, SHOPPER_STATUS } from './real-shop.js';
+import { progress } from './progress.js';
+import { api, h } from './business/kit.js';
+import { feature, onFeaturesChanged, watchFeatures } from './platform-features.js';
 import { buildVisitWorld, counter, doorway } from './visit-world.js';
 import { createVisitOrder } from './visit-order.js';
 import { createVisitPhysics, fixedStep } from './visit-physics.js';
@@ -21,6 +24,16 @@ import { createMallLift } from './mall-lift.js';
 import { musicAround } from './music-places.js';
 import { floorNumber, mallLevels, mallName } from './mall-layout.js';
 import './theme.css';
+import { loadRealStores } from './stores.js';
+import { clearPlayerProfile, savedPlayerProfile, showArrival, showControllerSetup, showPlayGuide, showWardrobe } from './player-setup.js';
+import { createVisitGamepad } from './visit-gamepad.js';
+import { createDressedPlayer } from './player-looks.js';
+import { shopVoice } from './shop-voice.js';
+import boutiqueCatalog from '../commerce/src/boutique-catalog.json';
+// Real stores replace demo shops before the street is built; started now so it overlaps loading.
+const storesReady = loadRealStores();
+const boutiqueReady = api('/boutique').catch(() => null);
+const sharedStreet = import.meta.env.VITE_PREVIEW_MULTIPLAYER === '1' || new URLSearchParams(location.search).has('online');
 
 // Line icons for the action buttons: on phones they stand in for the keyboard letters.
 const ICONS = {
@@ -33,31 +46,63 @@ const ICONS = {
 };
 const icon = name => `<svg class="act-icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
 const app = document.querySelector('#app');
-document.title = `${selectedCity.district} · TradeCity`;
+document.title = `${selectedCity.district} · ${selectedCity.name}`;
 app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} business district">
   <canvas id="visit-canvas" tabindex="-1" aria-label="Walkable business district"></canvas>
   <div id="say-layer" class="say-layer" aria-hidden="true"></div>
   <section class="visit-loader" role="status" aria-live="polite">
     <div class="loader-board">
-      <span class="loader-kicker">${selectedCity.district} · TradeCity</span>
+      <span class="loader-kicker">${selectedCity.district} · ${selectedCity.name}</span>
       <strong class="loader-place">${spawn.name}</strong>
-      <span class="loader-note">${spawn.description}</span>
       <div class="loader-bar" aria-hidden="true"><i></i></div>
       <span class="loader-step">Painting the street…</span>
     </div>
-    <p class="loader-tip"></p>
   </section>
   <header class="visit-hud">
     <div class="visit-location">
-      <span id="visit-area" class="visit-area game-display">Mango Junction</span>
-      <span class="visit-district">${selectedCity.district} · ${selectedCity.name}</span>
+      <div class="visit-place-line"><span id="visit-area" class="visit-area game-display">Mango Junction</span><time class="visit-clock" aria-label="Local time"></time></div>
+      <button type="button" class="visit-order-status" hidden aria-haspopup="dialog" aria-controls="my-orders"></button>
+      <span class="visit-service-note" role="status" hidden></span>
+      <span class="visit-online-count" id="hosted-theme" hidden></span>
+      <span class="visit-online-count" hidden></span>
     </div>
-    <div class="hud-actions"><button type="button" class="visit-sound hud-more" aria-expanded="false" aria-controls="hud-menu" aria-label="Menu"><i aria-hidden="true"></i></button><div class="hud-menu" id="hud-menu"><button class="visit-sound" id="people-button" type="button" disabled>People</button><button class="visit-sound" id="atlas-button" type="button" disabled><i class="street-map-icon" aria-hidden="true"></i>Map <kbd>M</kbd></button>
-    <button type="button" id="visit-sound" class="visit-sound" aria-label="Sound" aria-pressed="false">
-      <span class="sound-symbol" aria-hidden="true"></span><span id="visit-sound-status">Sound off</span>
-    </button><button type="button" id="visit-music" class="visit-sound" aria-label="Music" aria-pressed="true" title="Music"><i class="music-note" aria-hidden="true">♪</i><span class="music-label">Music</span> <b>On</b></button><button type="button" id="visit-quality" class="visit-sound" aria-label="Graphics quality"><span class="quality-key">Quality</span> <b></b></button></div></div>
+    <div class="hud-actions">
+      <button type="button" id="nearby-voice" class="visit-sound hud-voice" aria-label="Nearby voice" aria-haspopup="dialog" aria-controls="nearby-voice-dialog" hidden>Voice</button>
+      <button type="button" class="visit-sound hud-more" aria-expanded="false" aria-controls="hud-menu" aria-label="Menu"><i aria-hidden="true"></i></button>
+      <button type="button" id="voice-speaker" class="hud-speaker" aria-haspopup="dialog" aria-controls="nearby-voice-dialog" hidden><i aria-hidden="true"></i><span></span><b hidden></b></button>
+      <nav class="hud-menu" id="hud-menu" aria-label="Street menu" hidden>
+        <section class="hud-menu-group" aria-label="Explore">
+          <h2>Explore</h2>
+          <button class="visit-sound" id="atlas-button" type="button" disabled>Neighborhood map <kbd>M</kbd></button>
+          <button class="visit-sound" id="people-button" type="button" disabled>People</button>
+          <button type="button" id="room-invite-button" class="visit-sound" hidden>Invite to room</button>
+          <button type="button" id="assistant-map" class="visit-sound" hidden>Ask assistant for directions</button>
+        </section>
+        <section class="hud-menu-group" aria-label="Shopping">
+          <h2>Shopping</h2>
+          <button type="button" id="my-orders-button" class="visit-sound" aria-haspopup="dialog" aria-controls="my-orders" disabled>My orders</button>
+          <a href="?city=tradecity&boutique=1" class="visit-sound">Boutique</a>
+        </section>
+        <section class="hud-menu-group" aria-label="Player and help">
+          <h2>Player &amp; help</h2>
+          <button type="button" id="player-profile-button" class="visit-sound" aria-haspopup="dialog" aria-controls="player-setup" hidden>My player</button>
+          <button type="button" id="play-guide-button" class="visit-sound" aria-haspopup="dialog" aria-controls="player-setup" disabled>How to play</button>
+          <button type="button" id="controller-button" class="visit-sound" aria-haspopup="dialog" aria-controls="player-setup">Controller</button>
+        </section>
+        <details class="hud-menu-settings">
+          <summary>Settings</summary>
+          <div class="hud-menu-group">
+            <button type="button" id="visit-sound" class="visit-sound" aria-label="Sound" aria-pressed="false">Sound <b id="visit-sound-status">Off</b></button>
+            <button type="button" id="visit-music" class="visit-sound" aria-label="Music" aria-pressed="true">Music <b>On</b></button>
+            <button type="button" id="visit-quality" class="visit-sound" aria-label="Graphics quality">Graphics quality <b></b></button>
+            <a class="visit-sound" href="./credits.txt" target="_blank" rel="noopener">Credits</a>
+          </div>
+        </details>
+        <button type="button" id="visit-exit" class="visit-sound">Leave street</button>
+      </nav>
+    </div>
   </header>
-  <button type="button" class="minimap" aria-label="Open neighborhood map" title="Open neighborhood map" hidden><canvas aria-hidden="true"></canvas><span class="minimap-caption"></span><kbd aria-hidden="true">M</kbd></button>
+  <button type="button" class="minimap" aria-label="Open neighborhood map" title="Open neighborhood map" hidden><canvas aria-hidden="true"></canvas></button>
   <aside id="nav-guide" hidden><b class="nav-arrow">↑</b><div><strong></strong><small></small></div><button data-cancel aria-label="Cancel route">×</button><button data-follow>Follow route</button></aside>
   <div class="visit-stage-note" aria-live="polite">
     <div id="visit-convo" class="visit-convo" hidden aria-live="polite"><strong></strong><p></p><div class="convo-replies"></div></div>
@@ -73,36 +118,37 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
     </div>
   </div>
   <footer id="visit-controls" class="visit-controls" hidden>
-    <div class="visit-desktop-input"><kbd>WASD</kbd> Move <span></span> <kbd>Shift</kbd> Jog <span></span> <kbd>Drag</kbd> Look</div>
     <div id="visit-stick" class="visit-stick" role="group" aria-label="Move joystick">
       <i class="stick-guide" aria-hidden="true"></i><i id="stick-knob" aria-hidden="true"></i>
     </div>
-    <span class="visit-touch-look">Drag to look</span>
   </footer>
+  <div class="visit-move-tools" hidden><button id="visit-sit" type="button" class="visit-sound">Sit</button>
+    </div>
+  <button type="button" class="voice-talk-hold" id="voice-talk" aria-label="Hold to talk" aria-pressed="false" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 10.5v1a6.5 6.5 0 0 0 13 0v-1M12 18v3.5m-3 0h6"/></svg></button>
+  <dialog id="nearby-voice-dialog" aria-label="Nearby voice"></dialog>
+  <button type="button" id="shop-voice-prompt" class="voice-service-button voice-service-primary voice-service-hud" aria-haspopup="dialog" hidden></button>
+  <dialog id="shop-voice-dialog" class="voice-service-dialog" aria-labelledby="shop-voice-title"></dialog>
   <dialog class="district-dialog" id="district-atlas" aria-label="Neighborhood map"></dialog>
+  <dialog class="district-dialog player-panel account-panel" id="room-invite-dialog" aria-labelledby="room-invite-title"></dialog>
   <dialog class="district-dialog" id="street-room" aria-label="Shared street"></dialog>
   <dialog class="district-dialog" id="shop-counter" aria-label="Shopping counter"></dialog>
+  <dialog class="district-dialog" id="my-orders" aria-label="My orders"></dialog>
+  <dialog class="district-dialog" id="player-setup" aria-labelledby="player-setup-title"></dialog>
   <dialog class="district-dialog" id="mall-lift-dialog" aria-label="Mall lift"></dialog>
   <dialog id="visit-ticket" class="visit-ticket" aria-labelledby="ticket-title"></dialog>
 </main>`;
 
-// Loading screen: real progress from three.js loaders, plus a few street tips while models arrive.
-const touchFirst=matchMedia('(pointer: coarse)').matches;
+// Loading screen progress follows the three.js asset loaders.
 const loader=(()=>{
   const root=document.querySelector('.visit-loader');
-  const bar=root.querySelector('.loader-bar i'),step=root.querySelector('.loader-step'),tip=root.querySelector('.loader-tip');
-  const tips=touchFirst
-    ?['Walk up to a vendor and tap the button to say hello.','Tap the round map for directions. Pick a place and follow the route.','Mango Junction Mall has three floors. Take the lift or the stairs.','Prices are in cedis (₵). Nothing you buy here is charged.','Drag the screen to look around. Push the joystick past its rim to run.']
-    :['Walk up to a vendor and press E to say hello.','Press M for the map. Pick a place and follow the route.','Mango Junction Mall has three floors. Take the lift or the stairs.','Prices are in cedis (₵). Nothing you buy here is charged.','Drag to look around. Hold Shift to jog.'];
-  let shown=Math.floor(Math.random()*tips.length),floor=0,finished=false;
-  tip.textContent=tips[shown];
-  const rotate=setInterval(()=>{shown=(shown+1)%tips.length;tip.textContent=tips[shown];},4200);
+  const bar=root.querySelector('.loader-bar i'),step=root.querySelector('.loader-step');
+  let floor=0,finished=false;
   const set=f=>{floor=Math.max(floor,f);bar.style.transform=`scaleX(${floor})`;};
   THREE.DefaultLoadingManager.onProgress=(_,loaded,total)=>{if(!finished)set(.08+.84*loaded/Math.max(total,1));};
   set(.04);
   return {
     step(text,f){step.textContent=text;set(f);},
-    done(){finished=true;set(1);clearInterval(rotate);root.classList.add('is-done');setTimeout(()=>root.remove(),520);},
+    done(){finished=true;set(1);root.classList.add('is-done');setTimeout(()=>root.remove(),520);},
   };
 })();
 
@@ -112,6 +158,11 @@ const knob = document.querySelector('#stick-knob');
 const dialog = document.querySelector('#visit-ticket');
 const mapDialog = document.querySelector('#district-atlas');
 const shopDialog = document.querySelector('#shop-counter');
+const ordersDialog = document.querySelector('#my-orders');
+const ordersButton = document.querySelector('#my-orders-button');
+const setupDialog = document.querySelector('#player-setup');
+const guideButton = document.querySelector('#play-guide-button');
+const profileButton = document.querySelector('#player-profile-button');
 const shopButton = document.querySelector('#visit-shop');
 const gardenButton = document.querySelector('#visit-garden');
 const liftButton = document.querySelector('#visit-lift');
@@ -119,8 +170,18 @@ const liftDialog = document.querySelector('#mall-lift-dialog');
 const mapButton = document.querySelector('#atlas-button');
 const peopleDialog = document.querySelector('#street-room');
 const peopleButton = document.querySelector('#people-button');
-let liftControl, clockText='';
-const modalOpen = () => dialog.open || mapDialog.open || shopDialog.open || peopleDialog.open || liftDialog.open;
+const roomInviteButton = document.querySelector('#room-invite-button');
+const roomInviteDialog = document.querySelector('#room-invite-dialog');
+const voiceDialog = document.querySelector('#nearby-voice-dialog');
+const shopVoiceDialog=document.querySelector('#shop-voice-dialog');
+const voiceButton = document.querySelector('#nearby-voice');
+const voiceTalkButton = document.querySelector('#voice-talk');
+const voiceSpeaker = document.querySelector('#voice-speaker');
+const sitButton = document.querySelector('#visit-sit');
+const moveTools = document.querySelector('.visit-move-tools');
+let liftControl;
+const openPanel = () => [dialog, mapDialog, shopDialog, ordersDialog, setupDialog, peopleDialog, roomInviteDialog, voiceDialog, shopVoiceDialog, liftDialog].find(panel => panel.open);
+const modalOpen = () => Boolean(openPanel());
 peopleButton.onclick = () => {
   if(liftControl?.busy())return;
   atlas.manual();
@@ -128,9 +189,108 @@ peopleButton.onclick = () => {
   peopleDialog.showModal();
 };
 peopleDialog.addEventListener('close', resumeWalk);
+roomInviteDialog.addEventListener('close', resumeWalk);
+function showRoomInvite(message) {
+  if (!roomInviteDialog.open) {
+    if (message?.error) { serviceNote.hidden = false; serviceNote.textContent = message.error; }
+    return;
+  }
+  const close = h('button.player-secondary', { onclick: () => roomInviteDialog.close() }, 'Close');
+  const header = h('header.player-panel-header', h('h1', { id: 'room-invite-title' }, 'Invite to my room'), close);
+  const expiry = message?.expires ? new Date(message.expires).toLocaleTimeString('en-GB', { timeZone: selectedCity.timeZone, hour: '2-digit', minute: '2-digit' }) : '';
+  const content = h('p', { role: 'status' }, message?.error || (expiry ? `One seat reserved until ${expiry} local time. Copy the invite and send it to your friend.` : 'Reserving a seat…'));
+  roomInviteDialog.replaceChildren(header, content);
+  if (!message?.ticket) return;
+  const link = new URL(location.href);
+  link.searchParams.delete('ohmygamePlaytest');
+  const fragment = new URLSearchParams({ roomInvite: message.ticket });
+  link.hash = fragment;
+  const input = h('input', { type: 'url', 'aria-label': 'Room invite link', readOnly: true, value: link.href });
+  const copy = h('button.district-primary', { onclick: async () => {
+    try { await navigator.clipboard.writeText(link.href); content.textContent = 'Invite link copied.'; }
+    catch { input.focus(); input.select(); }
+  } }, 'Copy invite');
+  roomInviteDialog.append(h('label.wardrobe-field', 'Room invite link', input), copy);
+}
+roomInviteButton.onclick = () => {
+  if (modalOpen()) return;
+  setHudMenu(false);
+  resetInputs();
+  roomInviteDialog.showModal();
+  showRoomInvite();
+  social.invite();
+};
+voiceDialog.addEventListener('close', resumeWalk);
+function openVoicePanel() {
+  if (modalOpen() || liftControl?.busy()) return;
+  setHudMenu(false);
+  atlas?.manual();
+  resetInputs();
+  voiceDialog.showModal();
+  return true;
+}
+voiceButton.onclick = openVoicePanel;
+voiceSpeaker.onclick = () => {
+  if (openVoicePanel()) social.focusSpeaker?.(Number(voiceSpeaker.dataset.player));
+};
 let atlas;
-function resumeWalk() { resetInputs(); canvas.focus({preventScroll:true}); }
-const retail = createShopCounter(shopDialog,resumeWalk);
+function resumeWalk() { resetInputs(); if (!modalOpen()) canvas.focus({preventScroll:true}); }
+const exitButton = document.querySelector('#visit-exit');
+exitButton.onclick = () => {
+  const destination = new URL(atlasUrl());
+  destination.hash = '';
+  location.assign(destination);
+};
+const orderStatus = document.querySelector('.visit-order-status');
+const localTime = document.querySelector('.visit-clock');
+const serviceNote = document.querySelector('.visit-service-note');
+let activeOrder, refreshingOrders = false;
+async function updateActiveOrders() {
+  if (document.hidden || refreshingOrders) return;
+  refreshingOrders = true;
+  try {
+    const { orders } = await api('/orders/active');
+    activeOrder = orders[0];
+    orderStatus.hidden = !activeOrder;
+    if (activeOrder) orderStatus.textContent = activeOrder.count > 1 ? `${activeOrder.count} active orders` : SHOPPER_STATUS[activeOrder.status];
+  } catch {} finally { refreshingOrders = false; }
+}
+orderStatus.onclick = () => openOrders(activeOrder?.count === 1 ? activeOrder.code : undefined);
+ordersDialog.addEventListener('close', updateActiveOrders);
+shopDialog.addEventListener('close', updateActiveOrders);
+function renderService() {
+  const unavailable = ['multiplayer', 'ordering'].find(key => !feature(key).enabled);
+  serviceNote.hidden = !unavailable;
+  serviceNote.textContent = unavailable ? feature(unavailable).message || (unavailable === 'ordering' ? 'New orders paused' : 'Shared street paused') : '';
+}
+onFeaturesChanged(renderService);
+watchFeatures();
+const shopHelp=shopVoice(shopVoiceDialog,document.querySelector('#shop-voice-prompt'));
+const retail = createShopCounter(shopDialog,resumeWalk,openOrders,shopHelp);
+const myOrders = createMyOrders(ordersDialog, resumeWalk);
+function openOrders(code, fromPayment = false) {
+  if (modalOpen() || liftControl?.busy()) return;
+  setHudMenu(false);
+  atlas?.manual();
+  resetInputs();
+  myOrders.open(code, fromPayment);
+}
+ordersButton.onclick = () => openOrders();
+guideButton.onclick = () => {
+  if (modalOpen() || liftControl?.busy()) return;
+  setHudMenu(false);
+  atlas.manual();
+  resetInputs();
+  showPlayGuide(setupDialog, { online: sharedStreet });
+};
+setupDialog.addEventListener('close', resumeWalk);
+document.querySelector('#controller-button').onclick=()=>{
+  if(modalOpen())return;
+  setHudMenu(false);resetInputs();showControllerSetup(setupDialog);
+};
+document.querySelector('#assistant-map').onclick=()=>{
+  setHudMenu(false);mapButton.click();
+};
 // The item last agreed with a Market Lane trader goes straight into that stall's basket.
 let dealItem;
 function browse() {
@@ -144,10 +304,6 @@ const orderButton = document.querySelector('#visit-order');
 const hint = document.querySelector('#visit-hint');
 const talkButton = document.querySelector('#visit-talk');
 const speech = document.querySelector('#visit-speech');
-// Aunty Ama's queue: what each customer asks for (spoken lines in voice-lines.js).
-const requests = { Adwoa:'adwoa-order', Kwame:'kwame-order', Esi:'esi-order' };
-// Who thanks you, and in which words, when an errand is delivered.
-const thanks = { 'lunch-run':'kofi-thanks', 'market-day':'naa-thanks', 'coffee-run':'guard-thanks', birthday:'maame-thanks' };
 function talk(name, id, ms=4800) {
   speech.innerHTML='<strong>'+name+'</strong><span>'+line(id)+'</span>';
   speechUntil=performance.now()+ms;
@@ -168,22 +324,30 @@ function speak() {
     if(seller.id==='fanmilk')audio.cue('frozy-bell');
     talk(seller.name,reply??seller.line);updateHint();return;
   }
-  const local = world?.nearby(player.x,player.z);
-  if (!local || !ticket.takeTicket(local.name)) return;
-  world.greet(local,player.x,player.z);
-  talk(local.name,requests[local.name],5500);
-  updateHint();
 }
 const locationLabel = document.querySelector('#visit-area');
-const districtLabel = document.querySelector('.visit-district');
+const onlineLabel = document.querySelector('.visit-online-count');
 const controls = document.querySelector('#visit-controls');
 const soundButton = document.querySelector('#visit-sound');
-// Phones fold People, Map and Sound behind one menu button so the street stays clear.
+// Keep controls together behind one menu on all screen sizes.
 const hudActions=document.querySelector('.hud-actions'), hudMore=document.querySelector('.hud-more');
-function setHudMenu(open){hudActions.classList.toggle('menu-open',open);hudMore.setAttribute('aria-expanded',String(open));}
-hudMore.addEventListener('click',()=>setHudMenu(!hudActions.classList.contains('menu-open')));
-document.querySelector('.hud-menu').addEventListener('click',e=>{if(e.target.closest('#people-button,#atlas-button'))setHudMenu(false);});
+const hudMenu=document.querySelector('#hud-menu');
+function setHudMenu(open) {
+  hudMenu.hidden=!open;
+  hudActions.classList.toggle('menu-open',open);
+  hudMore.setAttribute('aria-expanded',String(open));
+  if(open)resetInputs();
+}
+hudMore.addEventListener('click',()=>setHudMenu(hudMenu.hidden));
+hudMenu.addEventListener('click',e=>{if(e.target.closest('#people-button,#atlas-button'))setHudMenu(false);});
 addEventListener('pointerdown',e=>{if(!e.target.closest?.('.hud-actions'))setHudMenu(false);},true);
+hudActions.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || !hudActions.classList.contains('menu-open')) return;
+  event.preventDefault();
+  event.stopPropagation();
+  setHudMenu(false);
+  hudMore.focus();
+});
 const audio = createVisitSound();
 // Speech bubbles over people talking nearby (src/chatter.js decides who says what).
 const sayLayer = document.querySelector('#say-layer');
@@ -238,7 +402,9 @@ function showNode(node) {
   if (!node || !convo) return endConvo();
   const { who } = convo;
   convo.node = node;
-  world.speech.say(who.person, node.say, { voice: who.voice, cast: who.who === 'clerk' ? 'staff' : 'crowd1', rate: who.pitch ?? 1 });
+  const cast = who.who === 'busker' ? 'fiifi' : who.who === 'trader' ? (who.shop.id === 'cotton-mat' ? 'traderM' : 'traderF')
+    : who.who === 'clerk' ? 'staff' : 'crowd1';
+  world.speech.say(who.person, node.say, { voice: who.voice, cast, rate: who.pitch ?? 1 });
   convoBox.querySelector('strong').textContent = who.name;
   convoBox.querySelector('p').textContent = node.say;
   const replies = convoBox.querySelector('.convo-replies');
@@ -308,7 +474,42 @@ const moveKeys = new Set(['w', 's', 'a', 'd', 'arrowup', 'arrowdown', 'arrowleft
 const stick = { x: 0, y: 0, id: null, sprint: false };
 const player = { x: spawn.x, z: spawn.z, yaw: spawn.yaw, pitch: spawn.pitch, facing: spawn.yaw, vx: 0, vz: 0 };
 let physics;
-let capsule;
+let capsule, seated, jumpRequested = false;
+function nearbySeat() {
+  let nearest, distance = .92;
+  for (const seat of world?.seats ?? []) {
+    const reach = Math.hypot(player.x - seat.x, player.z - seat.z);
+    if (reach < distance && Math.abs(player.y - seat.y) < .2 && !social.seatTaken?.(seat)) { nearest = seat; distance = reach; }
+  }
+  return nearest;
+}
+function toggleSeat() {
+  if (!world || modalOpen() || liftControl?.busy()) return;
+  if (seated) { standUp(); return; }
+  if (!player.grounded || Math.hypot(player.vx, player.vz) > .5) return;
+  const seat = nearbySeat();
+  if (!seat) return;
+  atlas.manual();
+  seated = { x: player.x, y: player.y, z: player.z };
+  player.pose = 1;
+  Object.assign(player, { x: seat.x, y: seat.y, z: seat.z, facing: seat.facing });
+  player.yaw = seat.facing;
+  player.vx = player.vz = 0;
+}
+function standUp() {
+  Object.assign(player, seated);
+  capsule.place(player.x, player.y, player.z);
+  seated = null;
+  player.pose = 0;
+}
+function requestJump() {
+  if (!world || modalOpen() || liftControl?.busy()) return;
+  if (seated) { standUp(); return; }
+  atlas.manual();
+  jumpRequested = true;
+}
+sitButton.onclick = toggleSeat;
+
 player.y = 0;
 const gardenWalk=createGardenWalk(gardenButton,player,()=>{
   atlas?.cancel();
@@ -369,14 +570,17 @@ let social={tick(){},info(){return null;}};
 function updateHint() {
   const inside = inRoom();
   const atCounter = counterRange();
-  const local = world.nearby(player.x,player.z);
+  const seat = !seated && nearbySeat();
+  sitButton.hidden = !seated && !(seat && player.grounded);
+  const sitLabel = seated ? 'Stand' : seat ? `Sit on ${seat.label}` : 'Sit';
+  if (sitButton.textContent !== sitLabel) sitButton.textContent = sitLabel;
   const chatting = performance.now()<speechUntil && !atCounter;
   speech.hidden = !chatting;
   const seller=vendor();
-  const talk = !atCounter && !chatting && (seller || (local && ticket.canTakeTicket()));
+  const talk = !atCounter && !chatting && seller;
   talkButton.hidden = !talk;
   if (talk) {
-    const label = seller?.label ?? ('Take '+local.name+'’s ticket');
+    const label = seller.label;
     if (talkButton.lastElementChild.textContent !== label) talkButton.lastElementChild.textContent = label;
   }
   const shop=currentShop(player.x,player.z,player.y);
@@ -390,7 +594,7 @@ function updateHint() {
   const shopLabel=shop?.food?['Order at',shop.name]:['Browse',shop?.name];
   if (shop) actionLabel(shopButton,...shopLabel);
   const activity=gardenWalk.update(performance.now());
-  const next = inLift ? liftControl.status() : activity ? activity : (inside || businessAt(player.x,player.z)) && !(shop || atCounter || talk || chatting || !document.querySelector('#nav-guide').hidden) ? (businessAt(player.x,player.z)?.food || inside ? 'Walk up to the counter to order' : 'Walk up to the counter') : '';
+  const next = seated ? '' : inLift ? liftControl.status() : activity ? activity : (inside || businessAt(player.x,player.z)) && !(shop || atCounter || talk || chatting || !document.querySelector('#nav-guide').hidden) ? (businessAt(player.x,player.z)?.food || inside ? 'Walk up to the counter to order' : 'Walk up to the counter') : '';
   if (lastHint !== next) {
     hint.textContent = next;
     hint.hidden = !next;
@@ -402,16 +606,20 @@ function updateHint() {
     inExchange(player.x,player.z)?exchange.name:inGarden(player.x,player.z)?garden.name:inGardenDistrict(player.x,player.z)?'Garden District':inCourtyard(player.x,player.z)?courtyardName:player.x>17&&player.z>20?'Market Lane':districtRoad;
   if (locationLabel.textContent !== location) {
     locationLabel.textContent = location;
-    if (playing) progress.place(location, { mall: inArcade });
+    if (playing) progress.place(location);
   }
-  const caption=(floor?`${mallName} · ${floor.mark}`:`${selectedCity.district} · ${selectedCity.name}`)+(clockText?' · '+clockText:'')+(social.caption?.()?' · '+social.caption():'');
-  if(districtLabel.textContent!==caption)districtLabel.textContent=caption;
+  const online = social.caption?.() || '';
+  if (onlineLabel.textContent !== online) {
+    onlineLabel.textContent = online;
+    onlineLabel.hidden = !online;
+  }
   const covered = inArcade || Boolean(business) || inExchange(player.x,player.z);
   audio.setRoom(inside || covered);
   audio.setScene(inside || business?.food ? 'kitchen' : covered ? 'arcade' : inGarden(player.x,player.z)||inGardenDistrict(player.x,player.z) ? 'garden'
     : inCourtyard(player.x,player.z)||(player.x>17&&player.z>20) ? 'market' : 'street', nightAmount);
 }
 
+const walkSpeed = 2.65, jogSpeed = 3.38;
 const desiredMovement = new THREE.Vector2();
 let inputHeading = 0;
 let lastInputAngle = null;
@@ -421,12 +629,27 @@ const angleDelta = (to, from) => Math.atan2(Math.sin(to-from), Math.cos(to-from)
 function move(dt) {
   if(liftControl?.busy())return liftControl.tick(dt);
   if (modalOpen()) return 0;
-  const vertical = Number(keys.has('w') || keys.has('arrowup')) - Number(keys.has('s') || keys.has('arrowdown')) - stick.y;
-  const horizontal = Number(keys.has('d')) - Number(keys.has('a')) + stick.x;
-  const turn = Number(keys.has('arrowright')) - Number(keys.has('arrowleft'));
+  const pad = gamepad.state;
+  const vertical = Number(keys.has('w') || keys.has('arrowup')) - Number(keys.has('s') || keys.has('arrowdown')) - stick.y - pad.z;
+  const horizontal = Number(keys.has('d')) - Number(keys.has('a')) + stick.x + pad.x;
+  const turn = Number(keys.has('arrowright')) - Number(keys.has('arrowleft')) + pad.lookX;
   player.yaw += turn * dt * 1.55;
+  player.pitch = clamp(player.pitch - pad.lookY * dt * .9, -.22, .78);
 
   const hasInput = Math.hypot(horizontal,vertical) > .08;
+  if ((pad.x || pad.z) && hasInput) atlas?.manual();
+  if (seated) {
+    if (!hasInput && !atlas?.target()) return 0;
+    standUp();
+  }
+  if (jumpRequested) {
+    if (player.grounded && !player.windup) player.windup = .105;
+    jumpRequested = false;
+  }
+  if (player.windup > 0) {
+    player.windup = Math.max(0, player.windup - dt);
+    if (!player.windup) capsule.jump();
+  }
   const inputAngle = Math.atan2(horizontal, vertical);
   if (!hasInput) lastInputAngle=null;
   // Capture the view on a fresh steering gesture. Camera follow cannot turn a held key into a circle.
@@ -461,8 +684,8 @@ function move(dt) {
     player.yaw+=angleDelta(toward,player.yaw)*(1-Math.exp(-dt*4));
     player.facing+=angleDelta(toward,player.facing)*(1-Math.exp(-dt*5));
   }
-  const speed = (keys.has('shift') || stick.sprint ? 3.38 : 1.58)*pivotScale;
-  const ease = 1 - Math.exp(-dt * (desiredMovement.lengthSq() ? 7 : 10));
+  const speed = (keys.has('shift') || stick.sprint || pad.sprint ? jogSpeed : walkSpeed)*pivotScale;
+  const ease = 1 - Math.exp(-dt * (player.grounded === false ? 1.45 : desiredMovement.lengthSq() ? 7 : 10));
   player.vx = lerp(player.vx, desiredMovement.x * speed, ease);
   player.vz = lerp(player.vz, desiredMovement.y * speed, ease);
 
@@ -472,6 +695,10 @@ function move(dt) {
   player.x = motion.x;
   player.z = motion.z;
   player.y = motion.y;
+  if (motion.grounded && player.pose === 3) gamepad.bump();
+  player.jumpVelocity = motion.verticalSpeed;
+  player.grounded = motion.grounded;
+  player.pose = motion.grounded ? 0 : 3;
   const distance = Math.hypot(player.x - oldX, player.z - oldZ);
   return distance;
 }
@@ -491,9 +718,10 @@ function updateCamera(dt, first = false) {
   const pitchSin = Math.sin(player.pitch);
   const pitchCos = Math.cos(player.pitch);
   const indoors = inRoom() || insideMall(player.x,player.z);
-  const restDistance = indoors ? (mobile() ? 2.6 : 2.82) : (mobile() ? 4.05 : 4.25);
+  const restDistance = seated ? 1.24 : indoors ? (mobile() ? 2.6 : 2.82) : (mobile() ? 4.05 : 4.25);
   const side = indoors ? .21 : .42;
-  cameraElevation = THREE.MathUtils.damp(cameraElevation,player.y,10,dt);
+  const seatLower = player.pose === 2 ? .58 : player.pose === 1 ? .28 : 0;
+  cameraElevation = THREE.MathUtils.damp(cameraElevation,player.y - seatLower,10,dt);
 
   anchor.set(player.x + cos * side, 1.47 + cameraElevation, player.z + sin * side);
   focusPoint.set(player.x + sin * 1.77 + cos * side, 1.51 + cameraElevation, player.z - cos * 1.77 + sin * side);
@@ -509,14 +737,36 @@ function updateCamera(dt, first = false) {
   cameraDistance = first || distance < cameraDistance ? distance : lerp(cameraDistance, distance, 1 - Math.exp(-dt * 9));
   camera.position.copy(anchor).addScaledVector(camDirection, cameraDistance);
   camera.lookAt(focusPoint);
-  world.player.group.visible = cameraDistance > .68;
+
 }
 
+function interact(jumpIfIdle = false) {
+  if (modalOpen()) return;
+  if (seated) standUp();
+  else if (!liftButton.hidden) liftButton.click();
+  else if (!shopButton.hidden) browse();
+  else if (!gardenButton.hidden) gardenButton.click();
+  else if (counterRange()) orderHere();
+  else if (!talkButton.hidden) speak();
+  else if (nearbySeat()) toggleSeat();
+  else if (jumpIfIdle) requestJump();
+}
+const gamepad = createVisitGamepad({
+  panel: () => openPanel() ?? (hudActions.classList.contains('menu-open') ? hudActions.querySelector('.hud-menu') : null),
+  interact: () => interact(true),
+  back: () => { const dialog = openPanel(); if (dialog) dialog.close(); else if(hudActions.classList.contains('menu-open'))setHudMenu(false);else toggleSeat(); },
+  talk: () => { if (!modalOpen() && !convo) startConvo(); },
+  map: () => { if (mapDialog.open) mapDialog.close(); else if (!modalOpen()) mapButton.click(); },
+  menu: () => { if (!modalOpen()) hudMore.click(); },
+  voice: active => social.pushToTalk?.(active),
+});
 window.addEventListener('keydown', event => {
   if (mapDialog.open && event.key.toLowerCase()==='m' && event.target.tagName!=='INPUT') {mapDialog.close();return;}
-  if (!world || modalOpen() || liftControl?.busy() || event.altKey || event.metaKey || event.ctrlKey) return;
+  if (!world || modalOpen() || !hudMenu.hidden || liftControl?.busy() || event.altKey || event.metaKey || event.ctrlKey) return;
   const key = event.key.toLowerCase();
   if(key==='m' && !event.repeat){event.preventDefault();if(!mapDialog.open)audio.cue('map');atlas?.open();return;}
+  if (event.code === 'Space' && !event.repeat && !event.target.closest?.('input,button,select,textarea')) { event.preventDefault(); requestJump(); return; }
+  if (key === 'x' && !event.repeat) { toggleSeat(); return; }
   if (moveKeys.has(key)) {
     atlas?.manual();
     event.preventDefault();
@@ -528,11 +778,7 @@ window.addEventListener('keydown', event => {
   } else if (key === 't' && !event.repeat && !convo) {
     startConvo();
   } else if (key === 'e' && !event.repeat) {
-    if (!liftButton.hidden) liftButton.click();
-    else if (!shopButton.hidden) browse();
-    else if (!gardenButton.hidden) gardenButton.click();
-    else if (counterRange()) orderHere();
-    else if (!talkButton.hidden) speak();
+    interact();
   }
 });
 window.addEventListener('keyup', event => keys.delete(event.key.toLowerCase()));
@@ -544,7 +790,7 @@ orderButton.addEventListener('click', orderHere);
 talkButton.addEventListener('click',speak);
 function showSound(enabled) {
   soundButton.setAttribute('aria-pressed', String(enabled));
-  document.querySelector('#visit-sound-status').textContent = enabled ? 'Sound on' : 'Sound off';
+  document.querySelector('#visit-sound-status').textContent = enabled ? 'On' : 'Off';
 }
 soundButton.addEventListener('click', () => showSound(audio.toggle()));
 // Music can go quiet on its own while the street, voices and footsteps keep playing.
@@ -566,7 +812,7 @@ addEventListener('keydown', firstGesture, true);
 canvas.addEventListener('pointerdown', event => {
   if (!world || modalOpen() || liftControl?.busy() || event.button !== 0 || drag) return;
   atlas?.manual();
-  drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
+  drag = { id: event.pointerId, x: event.clientX, y: event.clientY, startX:event.clientX, startY:event.clientY, start:performance.now() };
   canvas.focus({ preventScroll: true });
   canvas.setPointerCapture(event.pointerId);
   canvas.classList.add('looking');
@@ -579,8 +825,16 @@ canvas.addEventListener('pointermove', event => {
   drag.x = event.clientX;
   drag.y = event.clientY;
 });
+let lastTap;
 function stopLook(event) {
   if (drag?.id !== event.pointerId) return;
+  if (event.pointerType === 'touch' && event.type === 'pointerup' && performance.now()-drag.start < 240 &&
+      Math.hypot(drag.startX-event.clientX,drag.startY-event.clientY)<12) {
+    const now=performance.now();
+    if(lastTap && now-lastTap.time<330 && Math.hypot(event.clientX-lastTap.x,event.clientY-lastTap.y)<32) {
+      requestJump(); lastTap=null;
+    } else lastTap={time:now,x:event.clientX,y:event.clientY};
+  } else lastTap=null;
   drag = null;
   canvas.classList.remove('looking');
 }
@@ -626,7 +880,7 @@ for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
   joystick.addEventListener(name, stopStick);
 }
 
-async function run() {
+async function run(profile, openVoice) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -662,7 +916,14 @@ async function run() {
   window.addEventListener('resize', fit);
   fit();
 
+  await storesReady;
   world = await buildVisitWorld(scene, Math.min(renderer.capabilities.getMaxAnisotropy(), 6));
+  const boutique = await boutiqueReady;
+  if (profile?.look || boutique?.equipped?.outfit) {
+    const original = world.player;
+    world.player = await createDressedPlayer(scene, profile?.look ?? 0, boutique?.equipped?.outfit);
+    original.dispose();
+  }
   world.setQuality(quality.settings);
   // Fiifi strums in time with what his speaker is playing.
   world.busker.listen(() => audio.beat('busker'));
@@ -671,6 +932,28 @@ async function run() {
   capsule = physics.character(player.x,player.z);
   world.start(physics);
   physics.step();
+  let party, pavilion, roomTheme;
+  let lastMinute=-1;
+  if (boutique?.equipped?.pet || boutique?.equipped?.escort) {
+    import('./boutique-party.js').then(async ({ createBoutiqueParty })=>{
+      party=createBoutiqueParty(scene,physics,player);
+      await party.set(boutique.equipped);
+      document.querySelector('#assistant-map').hidden=boutique.equipped.escort!=='street-assistant';
+    }).catch(()=>{});
+  }
+  const hostedLabel=document.querySelector('#hosted-theme');
+  async function setRoomTheme(theme) {
+    if(theme===roomTheme)return;
+    roomTheme=theme;
+    lastMinute=-1;
+    pavilion?.dispose();pavilion=null;
+    const item=boutiqueCatalog.find(item=>item.kind==='room'&&item.id===theme);
+    hostedLabel.textContent=item?.name??'';hostedLabel.hidden=!item;
+    if(item){
+      const {hostedPavilion}=await import('./boutique-models.js');
+      if(roomTheme===theme)pavilion=hostedPavilion(scene,theme);
+    }
+  }
   // Recorded street talk where there is a take of the line, a murmur where there isn't yet.
   // The bubble stays up as long as the recording runs.
   world.speech.onSay(line => {
@@ -695,32 +978,46 @@ async function run() {
   atlas=createAtlas({dialog:mapDialog,player,findRoute:world.findRoute,resetInputs,onClose:resumeWalk,liftControl});
   const minimap=createMinimap({button:document.querySelector('.minimap'),player,atlas,liftControl,walkObjective:gardenWalk.objective});
   // The shared-street client is large and not needed to walk, so it loads after the street is up.
-  // `?online` uses TradeCity's own room server (server/rooms.mjs) instead of the OhMyGame one.
-  if(new URLSearchParams(location.search).has('online')){
+  // The friends preview and `?online` use TradeCity's own room server (server/rooms.mjs).
+  if(sharedStreet){
     peopleButton.hidden=true;
-    import('./online-street.js').then(({setupOnlineStreet})=>{social=setupOnlineStreet({scene,world,player});});
+    import('./online-street.js').then(({setupOnlineStreet})=>{
+      social=setupOnlineStreet({scene,world,player,profile,boutique,onTheme:setRoomTheme,onInvitation:showRoomInvite,voiceControls: {
+        dialog: voiceDialog, button: voiceButton, talkButton: voiceTalkButton, speaker: voiceSpeaker,
+        canTalk: () => !modalOpen() && hudMenu.hidden && !document.documentElement.hasAttribute('data-vendor-call') && !liftControl?.busy(),
+      }});
+      profileButton.hidden = false;
+      roomInviteButton.hidden = false;
+      profileButton.onclick = () => {
+        if (modalOpen() || liftControl?.busy()) return;
+        setHudMenu(false);
+        atlas.manual();
+        resetInputs();
+        const title = h('h1', { id: 'player-setup-title' }, profile.name);
+        setupDialog.className = 'district-dialog player-panel account-panel';
+        setupDialog.replaceChildren(title, h('div.player-actions',
+          h('button.player-secondary', { onclick: () => showWardrobe(setupDialog, { profile, finish(next) { profile = next; social.changeProfile(next); } }) }, 'Change outfit'),
+          h('button.player-secondary', { onclick: signOutOfPreview }, 'Sign out'),
+          h('button.player-text', { onclick: () => setupDialog.close() }, 'Back to the street')));
+        setupDialog.showModal();
+      };
+      if (openVoice) voiceButton.click();
+    });
   }else import('./street-room.js').then(({setupStreetRoom})=>{
     social=setupStreetRoom({scene,world,dialog:peopleDialog,button:peopleButton,player});
     peopleButton.disabled=false;
   });
   mapButton.disabled=false;
   controls.hidden = false;
+  moveTools.hidden = false;
   loader.done();
-  // The control hints step aside once you have used the controls, or after a short while.
-  const fadeHints=()=>controls.classList.add('hints-faded');
-  setTimeout(fadeHints,14000);
-  const learnt=new Set();
-  const learn=kind=>{learnt.add(kind);if(learnt.size>=2)setTimeout(fadeHints,2500);};
-  canvas.addEventListener('pointermove',()=>{if(drag)learn('look');},{passive:true});
-  joystick.addEventListener('pointerdown',()=>learn('move'));
-  addEventListener('keydown',e=>{if(/^(w|a|s|d|arrow)/i.test(e.key))learn('move');});
-  const cueFor={stamp:'stamp',paid:'pay',cash:'cash',step:'tick',errand:'errand'};
-  progress.subscribe(news=>{for(const n of news){
-    if(cueFor[n.kind])audio.cue(cueFor[n.kind]);
-    if(n.kind==='errand'&&thanks[n.errand.id])setTimeout(()=>talk(n.errand.client,thanks[n.errand.id]),900);
-  }});
-  mountProgressHud({ hud: document.querySelector('.visit-hud'), stage: document.querySelector('.visit'), routeTo: id => atlas.routeTo(id) });
+  progress.subscribe(news => { for (const { kind } of news) if (kind === 'paid' || kind === 'cash') audio.cue(kind === 'paid' ? 'pay' : 'cash'); });
+  updateActiveOrders();
+  setInterval(updateActiveOrders, 15_000);
+  window.addEventListener('focus', updateActiveOrders);
   playing = true;
+  ordersButton.disabled = false;
+  guideButton.disabled = false;
   lastHint = null; locationLabel.textContent = '';
   updateHint();
   updateHint();
@@ -728,7 +1025,6 @@ async function run() {
   let previous = 0;
   let accumulated = 0;
   const clock=new Intl.DateTimeFormat('en-GB',{timeZone:selectedCity.timeZone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
-  let lastMinute=-1;
   let stepDistance = 0;
   let gaitSpeed = 0;
   renderer.setAnimationLoop(timestamp => {
@@ -739,17 +1035,18 @@ async function run() {
     previous = timestamp;
     if (document.hidden) return;
     quality.sample(timestamp,dt);
+    gamepad.tick();
     const minute=Math.floor(Date.now()/60000);
     if(minute!==lastMinute){
       // ?hour=7.5 pins the in-game clock, handy for checking light at any time of day.
       const pinned=new URLSearchParams(location.search).get('hour');
       const value=pinned!==null&&!isNaN(+pinned)?`${String(Math.floor(+pinned)%24).padStart(2,'0')}:${String(Math.round((+pinned%1)*60)).padStart(2,'0')}`:clock.format(new Date());
+      localTime.textContent = value;
       const [hr,min]=value.split(':').map(Number);
-      world.setHour(hr+min/60);
-      const hour=hr+min/60;
+      const hour=roomTheme==='palm-after-dark'?19.8:hr+min/60;
+      world.setHour(hour);
       gameHour=hour;
       nightAmount=hour>=19.5||hour<5.5?1:hour>=18.5?hour-18.5:hour<6.5?6.5-hour:0;
-      clockText=value;
       lastMinute=minute;
     }
     if(!modalOpen())atlas.update();
@@ -759,17 +1056,19 @@ async function run() {
       const speed = moved / fixedStep;
       gaitSpeed = speed;
       stepDistance += moved;
-      const stride = speed > 2.2 ? 1.13 : .69;
+      const stride = speed > walkSpeed + .15 ? 1.13 : .86;
+      if (player.pose !== 0) stepDistance = 0;
       if (stepDistance >= stride) {
         stepDistance %= stride;
         audio.step();
       }
       world.player.group.position.set(player.x,player.y,player.z);
       world.player.group.rotation.y = -player.facing;
-      world.tick(fixedStep,player);
+      party?.tick(fixedStep);
+      world.tick(fixedStep,player,[],party?.leaders());
       physics.step();
       const glance = angleDelta(player.facing,player.yaw) * (1-THREE.MathUtils.smoothstep(speed,.06,.76));
-      world.player.animate(fixedStep,speed,glance);
+      world.player.animate(fixedStep,speed,glance,Number(player.pose === 1 || player.pose === 2),0,false,player.pose,player.jumpVelocity,player.windup);
       accumulated -= fixedStep;
     }
     social.tick(dt,gaitSpeed);
@@ -794,13 +1093,14 @@ async function run() {
     renderer.render(scene, camera);
   });
 
-  if (import.meta.env.DEV) globalThis.__TC_DEBUG__ = { renderer, scene, camera, player, audio, physics, world, get social() { return social.info(); },
+  if (import.meta.env.DEV) globalThis.__TC_DEBUG__ = { renderer, scene, camera, player, audio, physics, world,
+    get social() { return social.info(); }, get party() { return party; },
     teleport(x, z, y = 0) { player.x = x; player.y = y; player.z = z; capsule.place(x, y, z); },
     // Walks with a held key for `seconds` of game time, independent of the frame rate; returns the path.
     walk(seconds, key = 'w') {
       keys.add(key); const path = [];
       for (let i = 0; i < seconds / fixedStep; i++) {
-        move(fixedStep); world.tick(fixedStep, player); physics.step();
+        move(fixedStep); party?.tick(fixedStep); world.tick(fixedStep, player, [], party?.leaders()); physics.step();
         if (i % 30 === 0) path.push([+player.x.toFixed(2), +player.z.toFixed(2)]);
       }
       keys.delete(key); return path;
@@ -812,7 +1112,7 @@ async function run() {
         position: { x: Number(player.x.toFixed(2)), z: Number(player.z.toFixed(2)) },
         area: currentShop(player.x,player.z,player.y)?.id ?? (insideMall(player.x,player.z)?'mall':inRoom()?'restaurant':inExchange(player.x,player.z)?exchange.id:inGarden(player.x,player.z)?garden.id:inGardenDistrict(player.x,player.z)?'garden district':inCourtyard(player.x,player.z)?'palm court':player.x>17&&player.z>20?'market lane':'street'), navigation:atlas.info(), atCounter: counterRange(),
         mallLevel:insideMall(player.x,player.z)?floorNumber(player.y):null,lift:liftControl.info(),
-        shared:social.info(), ambientShoppers:world.ambientCount(), ticket: dialog.open, pedestrians:world.positions(), pedestrianGaits:world.pedestrianGaits(), floorHeight:Number(player.y.toFixed(3)),
+        shared:social.info(), theme:roomTheme, audio:audio.info(), ambientShoppers:world.ambientCount(), ticket: dialog.open, pedestrians:world.positions(), pedestrianGaits:world.pedestrianGaits(), floorHeight:Number(player.y.toFixed(3)),
         gardenWalk:gardenWalk.info(),minimap:minimap.info(), viewYaw:player.yaw, facing:player.facing, streetLife:world.streetState(),
         avatarPose: {
           speed: +gaitSpeed.toFixed(3),
@@ -822,14 +1122,37 @@ async function run() {
           })),
           headYaw: +world.player.body.getObjectByName('Head').rotation.y.toFixed(3),
         },
-        camera: Number(cameraDistance.toFixed(2)),
+        camera: Number(cameraDistance.toFixed(2)), pose: player.pose, grounded: player.grounded,
         drawCalls: renderer.info.render.calls,
       }),
     };
   }
 }
 
-run().catch(error => {
-  console.error('TradeCity could not open the 3D visit:', error);
-  hint.textContent = 'The 3D scene could not load. Reload the preview to try again.';
-});
+async function signOutOfPreview() {
+  const button = setupDialog.querySelector('button:focus');
+  if (button) button.disabled = true;
+  try {
+    await api('/auth/signout', { method: 'POST' });
+    clearPlayerProfile();
+    location.reload();
+  } catch (error) {
+    setupDialog.append(h('p.setup-error', { role: 'alert' }, error.message));
+    if (button) button.disabled = false;
+  }
+}
+
+function startVisit() {
+  const enter = (profile, openVoice) => run(profile, openVoice).catch(error => {
+    console.error('TradeCity could not open the 3D visit:', error);
+    hint.textContent = 'The 3D scene could not load. Reload the preview to try again.';
+  });
+  const profile = savedPlayerProfile();
+  if (sharedStreet) showArrival(setupDialog, enter, { returning: profile, signOut: signOutOfPreview });
+  else enter(profile);
+}
+const orderCode = new URLSearchParams(location.search).get('order');
+if (/^TC-[2-9A-HJ-NP-Z]{6}$/.test(orderCode ?? '')) {
+  openOrders(orderCode, true);
+  ordersDialog.addEventListener('close', startVisit, { once: true });
+} else startVisit();

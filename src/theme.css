@@ -83,38 +83,24 @@ kbd {
 .visit::after { box-shadow: none; background: none; }
 
 .visit-location {
-  gap: 0;
+  gap: 4px;
   padding: 0;
-  max-width: min(62vw, 380px);
+  max-width: min(66vw, 350px);
   background: none;
   border: 0;
   clip-path: none;
-  transform: rotate(-1.5deg);
-  transform-origin: left top;
 }
-.visit-area {
+.visit-area, .visit-online-count {
   justify-self: start;
-  padding: 10px 18px 8px;
-  background: var(--tc-sun);
-  border: var(--tc-line);
-  box-shadow: var(--tc-shadow);
-  color: var(--tc-night);
-  font: 900 clamp(18px, 2.1vw, 30px)/1 var(--tc-display);
-  text-shadow: 3px 3px 0 var(--tc-magenta);
-  white-space: nowrap;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.visit-district {
-  justify-self: start;
-  margin: 10px 0 0 12px;
-  padding: 6px 10px;
-  background: var(--tc-night);
+  white-space: nowrap;
   color: var(--tc-white);
-  font: 800 12px/1 var(--tc-body);
-  letter-spacing: .12em;
+  background: #14112be8;
 }
+.visit-area { padding: 6px 10px; font: 800 clamp(13px, 1.5vw, 17px)/1.2 var(--tc-body); }
+.visit-online-count { padding: 3px 7px; font: 750 11px/1.2 var(--tc-body); }
 
 .hud-actions { gap: 10px; align-items: center; }
 .visit-sound {
@@ -275,19 +261,7 @@ kbd {
   padding: 6px 0 2px;
 }
 
-/* Desktop key hints and touch controls */
-.visit-desktop-input, .visit-touch-look {
-  gap: 8px;
-  padding: 6px 10px;
-  border: 0;
-  border-radius: 0;
-  background: #14112BD9;
-  color: var(--tc-white);
-  font: 800 11px/1 var(--tc-body);
-  letter-spacing: .08em;
-  text-transform: uppercase;
-}
-.visit-desktop-input > span { background: #FFFFFF40; }
+/* Touch controls */
 @media (pointer: coarse), (max-width: 700px) {
   .visit-stick {
     background: #14112BB3;
@@ -298,52 +272,25 @@ kbd {
   #stick-knob { background: var(--tc-sun); border: 3px solid var(--tc-night); }
 }
 
-/* Minimap: a painted roundel */
+/* Compact map shortcut */
 .minimap {
-  width: clamp(150px, 15vw, 200px);
-  padding: 12px;
-  display: grid;
-  grid-template-columns: 1fr;
-  justify-items: center;
-  gap: 8px;
-  background: none;
+  width: clamp(82px, 9vw, 114px);
+  bottom: max(15px, env(safe-area-inset-bottom));
+  padding: 5px;
   border: 0;
-  border-radius: 0;
+  background: none;
   box-shadow: none;
-  color: var(--tc-white);
 }
 .minimap canvas {
   aspect-ratio: 1;
   border-radius: 50%;
-  border: var(--tc-line);
-  outline: 9px solid var(--tc-sun);
+  border: 2px solid var(--tc-night);
+  outline: 2px solid #e9d88d;
   outline-offset: 0;
-  box-shadow: 0 0 0 12px var(--tc-night), 8px 8px 0 12px var(--tc-night);
+  box-shadow: 0 0 0 4px #14112bbb;
   background: var(--tc-wall);
 }
-.minimap:hover canvas { outline-color: #FFE27A; }
-.minimap-caption {
-  margin-top: 14px;
-  padding: 5px 10px;
-  background: var(--tc-night);
-  color: var(--tc-white);
-  font: 800 11px/1.25 var(--tc-body);
-  letter-spacing: .1em;
-  max-width: 100%;
-  /* Long places ("Mango Junction Mall · Food Court") wrap onto a second line instead of being cut off. */
-  white-space: normal;
-  text-align: center;
-  text-wrap: balance;
-}
-.minimap kbd { position: absolute; top: 4px; right: 4px; margin: 0; }
-@media (pointer: coarse), (max-width: 700px) {
-  .minimap { width: clamp(112px, 26vw, 140px); padding: 10px; }
-  .minimap canvas { outline-width: 6px; box-shadow: 0 0 0 9px var(--tc-night), 5px 5px 0 9px var(--tc-night); }
-  .minimap-caption { margin-top: 10px; font-size: 10px; letter-spacing: .06em; padding-inline: 7px; }
-  .visit:has(.minimap:not([hidden])) .visit-stage-note {
-    bottom: calc(max(14px, env(safe-area-inset-bottom)) + 170px);
-  }
-}
+.minimap:hover canvas, .minimap:focus-visible canvas { outline-color: var(--tc-sun); }
 
 /* Dialog boards (map, shop, people, lift, order) ---------------------- */
 .district-dialog, .visit-ticket {
@@ -375,7 +322,7 @@ kbd {
   text-shadow: 3px 3px 0 var(--tc-magenta);
 }
 .district-close, .ticket-close,
-#district-atlas .district-close, #mall-lift-dialog .district-close, #shop-counter .district-close {
+#district-atlas .district-close, #mall-lift-dialog .district-close, #shop-counter .district-close, #my-orders .district-close {
   display: grid;
   place-items: center;
   width: 46px;
@@ -721,13 +668,7 @@ kbd {
 
 /* Phones ------------------------------------------------------------- */
 @media (max-width: 500px) {
-  .visit-location { max-width: calc(100vw - 2 * var(--hud-pad) - 112px); }
-  .hud-actions { flex-direction: column; align-items: stretch; }
-  .hud-actions .visit-sound { justify-content: center; }
-  .visit-district { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-  #nav-guide { top: calc(var(--hud-pad) + 172px); left: var(--hud-pad); right: var(--hud-pad); }
-  .visit-area { padding: 8px 12px 6px; font-size: clamp(16px, 4.6vw, 22px); }
-  .visit-district { font-size: 10px; letter-spacing: .08em; margin-top: 8px; }
+  #nav-guide { top: calc(var(--hud-pad) + 62px); left: var(--hud-pad); right: var(--hud-pad); }
   .hud-actions { gap: 6px; }
   .visit-sound { min-height: 44px; padding: 6px 9px; font-size: 11px; box-shadow: 3px 3px 0 var(--tc-night); }
   #visit-sound { box-shadow: 3px 3px 0 var(--tc-sun); }
@@ -844,7 +785,6 @@ body:has(.city-atlas) { background: var(--tc-wall); }
   color: var(--tc-magenta); -webkit-text-stroke: 1.5px var(--tc-night); paint-order: stroke fill;
   text-shadow: 3px 3px 0 var(--tc-night); margin-top: 6px;
 }
-.loader-note { font: 700 14px/1.3 var(--tc-body); color: var(--tc-muted); }
 .loader-bar { width: 100%; height: 20px; margin-top: 10px; border: 3px solid var(--tc-night); background: var(--tc-paper); overflow: hidden; }
 .loader-bar i {
   display: block; height: 100%; transform-origin: left; transform: scaleX(0);
@@ -852,51 +792,30 @@ body:has(.city-atlas) { background: var(--tc-wall); }
   border-right: 3px solid var(--tc-night); transition: transform .35s ease-out;
 }
 .loader-step { font: 800 12px/1 var(--tc-body); letter-spacing: .1em; text-transform: uppercase; }
-.loader-tip {
-  margin: 0; max-width: min(420px, 86vw); text-align: center;
-  font: 700 15px/1.45 var(--tc-body); color: var(--tc-muted-on-dark);
-}
-.loader-tip::before { content: 'TIP'; display: inline-block; margin-right: 10px; padding: 3px 7px; background: var(--tc-cyan); color: var(--tc-night); font: 900 11px/1 var(--tc-display); vertical-align: 2px; }
 @media (prefers-reduced-motion: reduce) { .loader-bar i, .visit-loader { transition: none; } }
 
 /* Wallet, errand card and toasts ------------------------------------- */
 .hud-wallet {
-  display: grid; align-content: center; gap: 3px;
-  min-height: 46px; padding: 5px 12px;
-  background: var(--tc-sun); color: var(--tc-night);
-  border: var(--tc-line); box-shadow: 4px 4px 0 var(--tc-night);
-  transform: rotate(-2deg);
-}
-.hud-wallet small { font: 800 9px/1 var(--tc-body); letter-spacing: .14em; text-transform: uppercase; }
-.hud-wallet b { font: 900 18px/1 var(--tc-display); }
-.hud-wallet.is-bump { animation: wallet-bump .5s ease-out; }
-@keyframes wallet-bump { 30% { transform: rotate(-2deg) scale(1.18); } }
-
-.errand-card {
-  position: absolute; z-index: 2;
-  top: calc(max(var(--hud-pad), env(safe-area-inset-top)) + 92px);
-  left: max(var(--hud-pad), env(safe-area-inset-left));
-  width: min(300px, 40vw);
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 4px;
+  border-bottom: 1px solid #14112B33;
   color: var(--tc-night);
 }
-.errand-tag {
-  display: inline-block; margin: 0 0 -4px 8px; position: relative; z-index: 1;
-  padding: 7px 11px; border: 0; cursor: pointer;
-  background: var(--tc-night); color: var(--tc-sun);
-  font: 800 11px/1 var(--tc-body); letter-spacing: .12em; text-transform: uppercase;
-  transform: rotate(-2deg);
+.hud-wallet small { font: 700 13px/1 var(--tc-body); }
+.hud-wallet b { font: 850 15px/1 var(--tc-body); }
+
+#errand-card {
+  width: min(390px, calc(100vw - 28px));
+  max-height: calc(100dvh - 36px);
+  padding: 0;
 }
-.errand-tag::after { content: ' ▾'; }
-.errand-card:not(.is-open) .errand-tag::after { content: ' ▸'; }
-.errand-card:not(.is-open) .errand-body { display: none; }
-/* One thing at a time: the errand card steps aside while you're talking to someone. */
-body:has(#visit-convo:not([hidden])) .errand-card { visibility: hidden; }
-.errand-body {
-  padding: 14px 15px 13px;
-  background: var(--tc-white);
-  border: var(--tc-line); box-shadow: var(--tc-shadow);
-  transform: rotate(-.6deg);
-}
+.errand-body { position: relative; padding: 20px; }
+.errand-body .district-close { position: absolute; top: 12px; right: 12px; }
+.errand-body .errand-title { margin: 4px 50px 0 0; }
+
 .errand-client { display: inline-block; margin-bottom: 5px; padding: 3px 7px; background: var(--tc-cyan); border: 2px solid var(--tc-night); font: 800 10px/1 var(--tc-body); letter-spacing: .1em; text-transform: uppercase; }
 .errand-title { display: block; font: 900 19px/1.05 var(--tc-display); text-transform: uppercase; color: var(--tc-magenta); -webkit-text-stroke: .8px var(--tc-night); paint-order: stroke fill; }
 .errand-body p { margin: 6px 0 10px; font: 600 13px/1.4 var(--tc-body); color: var(--tc-muted); }
@@ -935,91 +854,131 @@ li.is-now .errand-check { background: var(--tc-sun); }
 .tc-toast[hidden] { display: none; }
 .tc-toast.is-in { transform: rotate(-1.5deg); opacity: 1; }
 .tc-toast svg { flex: 0 0 22px; width: 22px; height: 22px; fill: var(--tc-sun); stroke: var(--tc-night); stroke-width: 2; stroke-linejoin: round; }
-.tc-toast.is-step svg { fill: none; stroke-width: 4; stroke-linecap: round; }
 .tc-toast span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tc-toast b { flex: none; padding: 5px 8px; background: var(--tc-magenta); border: 2.5px solid var(--tc-night); font: 900 12px/1 var(--tc-display); }
 .tc-toast.is-errand, .tc-toast.is-cash { background: var(--tc-sun); }
 .tc-toast.is-errand b, .tc-toast.is-cash b { background: var(--tc-white); }
 .tc-toast.is-paid b { background: var(--tc-white); }
-.tc-toast.is-step { background: var(--tc-cyan); }
 
-@media (max-width: 700px) {
-  .errand-card { width: calc(100vw - 2 * var(--hud-pad) - 120px); top: calc(max(var(--hud-pad), env(safe-area-inset-top)) + 84px); }
-  .errand-body { padding: 11px 12px; }
-  .errand-body p { display: none; }
-  .tc-toast { font-size: 12px; }
-  .hud-wallet { min-height: 40px; padding: 4px 9px; box-shadow: 3px 3px 0 var(--tc-night); }
-  .hud-wallet b { font-size: 15px; }
+@media (max-width: 700px) { .tc-toast { font-size: 12px; } }
+@media (prefers-reduced-motion: reduce) { .tc-toast { transition: none; } }
+
+/* Street menu stays closed until requested. */
+.hud-actions { position: relative; flex-direction: row; align-items: flex-start; }
+.hud-more {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-height: 42px;
+  padding: 0;
+  background: var(--tc-white);
 }
-@media (prefers-reduced-motion: reduce) { .tc-toast, .hud-wallet.is-bump { transition: none; animation: none; } }
-
-/* Calm HUD ------------------------------------------------------------
-   The street is the show: the minimap no longer repeats the place name
-   (the plate at top-left says it), control hints fade once used, and on
-   phones People, Map and Sound fold behind one menu button. */
-.minimap-caption { display: none; }
-.hud-more { display: none; }
-.hud-menu { display: contents; }
-.quality-key { opacity: .62; }
-/* Music: a small note beside Sound on wide screens (crossed out when off); a full row in the phone menu. */
-#visit-music { min-width: 40px; justify-content: center; padding-inline: 9px; }
-#visit-music .music-label, #visit-music b { display: none; }
-.music-note { position: relative; font: 900 17px/1 var(--tc-display); font-style: normal; }
-#visit-music[aria-pressed="false"] .music-note { opacity: .45; }
-#visit-music[aria-pressed="false"] .music-note::after { content: ''; position: absolute; left: -3px; right: -3px; top: 50%; height: 2px; background: currentColor; transform: rotate(-35deg); }
-#visit-quality b { font-weight: 900; }
-.visit-desktop-input, .visit-touch-look { transition: opacity .8s ease; }
-.visit-controls.hints-faded .visit-desktop-input,
-.visit-controls.hints-faded .visit-touch-look { opacity: 0; visibility: hidden; transition: opacity .8s ease, visibility 0s .8s; }
-
-@media (max-width: 700px) {
-  .visit-district { display: none; }
-  .hud-wallet small { display: none; }
-  .hud-wallet { justify-content: center; }
-  .visit-location { max-width: calc(100vw - 2 * var(--hud-pad) - 136px); }
-  .visit-area { font-size: clamp(15px, 4.4vw, 22px); }
-  .hud-actions { position: relative; flex-direction: row; align-items: stretch; gap: 8px; }
-  .hud-more {
-    display: grid;
-    place-items: center;
-    width: 44px;
-    min-height: 40px;
-    padding: 0;
-    background: var(--tc-sun);
-  }
-  .hud-more i, .hud-more i::before, .hud-more i::after {
-    display: block; width: 18px; height: 3px; background: var(--tc-night); content: '';
-  }
-  .hud-more i { position: relative; }
-  .hud-more i::before { position: absolute; top: -6px; }
-  .hud-more i::after { position: absolute; top: 6px; }
-  .hud-actions.menu-open .hud-more { background: var(--tc-white); }
-  .hud-menu {
-    display: none;
-    position: absolute;
-    top: calc(100% + 10px);
-    right: 0;
-    min-width: 190px;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .hud-actions.menu-open .hud-menu { display: flex; }
-  /* The open menu sits above the errand card and route guide below it. */
-  .visit-hud:has(.menu-open) { z-index: 5; }
-  .hud-menu .visit-sound { justify-content: flex-start; }
-  .hud-menu #visit-sound-status { display: inline; }
-  .hud-menu #visit-music { justify-content: flex-start; gap: 8px; }
-  .hud-menu #visit-music .music-label, .hud-menu #visit-music b { display: inline; }
+.hud-more i, .hud-more i::before, .hud-more i::after {
+  display: block; width: 17px; height: 2px; background: var(--tc-night); content: '';
 }
+.hud-more i { position: relative; }
+.hud-more i::before { position: absolute; top: -5px; }
+.hud-more i::after { position: absolute; top: 5px; }
+.hud-actions.menu-open .hud-more { background:#e5f1e8; }
+.hud-menu {
+  pointer-events:auto;
+  position:absolute;
+  top:calc(100% + 9px);
+  right:0;
+  width:min(17rem,calc(100vw - 24px));
+  max-height:calc(100dvh - max(78px,calc(72px + env(safe-area-inset-top) + env(safe-area-inset-bottom))));
+  overflow:auto;
+  overscroll-behavior:contain;
+  padding:8px;
+  border:1px solid #d6ded5;
+  border-radius:14px;
+  background:#fafbf7;
+  color:#202923;
+  box-shadow:0 12px 35px #0c1c2b55;
+}
+.visit-hud:has(.menu-open) { z-index:6; }
+.hud-menu-group { display:grid; min-width:0; }
+.hud-menu-group + .hud-menu-group, .hud-menu-settings { border-top:1px solid #dfe6dd; margin-top:4px; padding-top:4px; }
+.hud-menu-group h2 {
+  margin:0;
+  padding:6px 10px 2px;
+  color:#4d6054;
+  font:750 12px/1.25 var(--tc-body);
+}
+.hud-menu .visit-sound, .hud-menu #visit-sound, .hud-menu #atlas-button, .hud-menu #people-button,
+.hud-menu summary {
+  width:100%;
+  margin:0;
+  min-height:42px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:8px;
+  padding:6px 10px;
+  border:0;
+  border-radius:7px;
+  box-shadow:none;
+  background:transparent;
+  color:inherit;
+  text-align:left;
+  text-transform:none;
+  letter-spacing:0;
+  font:700 14px/1.2 var(--tc-body);
+}
+.hud-menu .visit-sound:not(:disabled):hover, .hud-menu summary:hover { background:#e7f1e8; }
+.hud-menu .visit-sound:active { transform:none; }
+.hud-menu .visit-sound:disabled { opacity:.55; }
+.hud-menu .visit-sound b { color:#4d6054; font-size:12px; }
+.hud-menu .visit-sound kbd { box-shadow:none; border:1px solid #d6ded5; border-radius:5px; background:#edf1eb; }
+.hud-menu summary { cursor:pointer; list-style:none; }
+.hud-menu summary::-webkit-details-marker { display:none; }
+.hud-menu summary::after { content:''; width:7px; height:7px; margin:0 4px 3px 0; border:solid #4d6054; border-width:0 2px 2px 0; transform:rotate(45deg); }
+.hud-menu details[open] summary::after { transform:rotate(225deg); margin-bottom:0; }
+.hud-menu-settings .hud-menu-group { padding-inline-start:7px; }
+.hud-menu #visit-exit {
+  margin-top:4px;
+  border-top:1px solid #dfe6dd;
+  border-radius:0 0 7px 7px;
+  color:#74372c;
+}
+.hud-menu :is(button,a,summary):focus-visible { outline:2px solid #297153; outline-offset:-2px; }
+.hud-speaker {
+  position:absolute;
+  top:calc(100% + 7px);
+  right:0;
+  display:flex;
+  align-items:center;
+  gap:7px;
+  max-width:min(10.5rem,45vw);
+  min-height:34px;
+  padding:4px 9px;
+  border:1px solid #bbefce;
+  border-radius:9px;
+  background:#182521f5;
+  color:white;
+  font:750 12px/1.1 var(--tc-body);
+  cursor:pointer;
+}
+.hud-speaker span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.hud-speaker i {
+  width:3px;
+  height:12px;
+  margin-inline:5px;
+  border-radius:3px;
+  background:#b9f6ce;
+  box-shadow:4px 0 #b9f6ce, -4px 0 #b9f6ce;
+  flex:none;
+}
+.hud-speaker b { color:#b9f6ce; white-space:nowrap; }
+.hud-actions.menu-open .hud-speaker { visibility:hidden; }
 
 @media (pointer: coarse), (max-width: 700px) {
-  /* Thumb joystick on the right, minimap tucked bottom-left. */
+  /* Leave one thumb for movement and the other for the map and mic. */
+  .visit { --touch-map-size:clamp(78px, 24vw, 98px); }
   .visit-stick { width: clamp(118px, 34vw, 150px); order: 3; margin-left: auto; }
-  .visit-touch-look { order: 1; margin-left: 0; }
   .visit-stick.sprinting { border-color: var(--tc-magenta); box-shadow: 4px 4px 0 var(--tc-magenta); }
   .visit-stick.sprinting #stick-knob { background: var(--tc-magenta); }
-  .minimap { left: max(10px, env(safe-area-inset-left)); right: auto; width: clamp(122px, 32vw, 148px); padding: 8px; }
-  .minimap canvas { outline-width: 4px; box-shadow: 0 0 0 6px var(--tc-night), 4px 4px 0 6px var(--tc-night); }
+  .minimap { left: max(10px, env(safe-area-inset-left)); right: auto; width: var(--touch-map-size); }
   .visit-stage-note,
   .visit:has(.minimap:not([hidden])) .visit-stage-note {
     bottom: calc(max(14px, env(safe-area-inset-bottom)) + clamp(118px, 34vw, 150px) + 22px);
@@ -1146,4 +1105,18 @@ li.is-now .errand-check { background: var(--tc-sun); }
   .convo-replies { grid-template-columns: 1fr 1fr; }
   .convo-replies button { min-height: 44px; padding: 6px 10px; font-size: 13px; line-height: 1.15; text-wrap: balance; }
   .convo-replies button:only-child, .convo-replies button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+
+.visit-place-line { display:flex; align-items:flex-start; gap:4px; min-width:0; }
+.visit-clock, .visit-service-note { padding:5px 7px; color:var(--tc-white); background:#14112be8; font:750 12px/1.25 var(--tc-body); }
+.visit-clock { align-self:stretch; display:grid; place-items:center; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.visit-order-status { pointer-events:auto; justify-self:start; min-height:32px; padding:4px 8px; border:var(--tc-line); color:var(--tc-night); background:var(--tc-sun); font:750 12px/1.2 var(--tc-body); }
+.hud-voice { min-height:42px; padding-inline:9px; font:750 13px/1 var(--tc-body); text-transform:none; }
+.hud-voice[aria-pressed=true] { background:#116046; color:white; }
+@media (max-width:400px) { .visit-location { max-width:calc(100vw - 134px); } .hud-actions { gap:4px; } }
+.visit-move-tools { position:absolute; z-index:4; right:max(12px, env(safe-area-inset-right)); bottom:calc(max(14px, env(safe-area-inset-bottom)) + 51px); display:flex; gap:4px; }
+.visit-move-tools button { min-height:40px; padding-inline:8px; font:750 12px/1.2 var(--tc-body); text-transform:none; }
+
+@media (pointer: coarse), (max-width: 700px) {
+  .visit-move-tools { bottom:calc(max(14px, env(safe-area-inset-bottom)) + clamp(122px, 35vw, 154px)); }
 }

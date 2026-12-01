@@ -55,7 +55,7 @@ const tokens = value => String(value??'').normalize('NFD').replace(/\p{Diacritic
 const stopWords = new Set(['a','an','at','buy','can','do','find','for','get','how','i','in','is','me','my','near','please','some','the','to','want','where']);
 const contains=(list,word)=>list.some(term=>term===word || (word.length>=3 && term.startsWith(word)));
 
-export const destinations = [...places,marketLane,palmCourt].map(place=>{
+const describe = place=>{
   const area=areaInfo[place.id], own=ownDetails[place.id];
   const kind=place.id===garden.id?'activities':area?'area':
     place.mall && !place.products?'stairs':place.food || place.id==='ama' || place.id==='fanmilk'?'food':
@@ -76,8 +76,14 @@ export const destinations = [...places,marketLane,palmCourt].map(place=>{
     searchAction:tokens([place.category,activity,...products].filter(Boolean).join(' ')),
     searchExtra:tokens([place.keywords,own?.extra,location,kind].filter(Boolean).join(' ')),
   };
-});
+};
+export const destinations = [...places,marketLane,palmCourt].map(describe);
 export const landmarkPlaces = destinations.filter(place=>place.area);
+// Real stores (src/stores.js) rename shops after this module loads; the lists are rebuilt in place.
+export function refreshDestinations() {
+  destinations.splice(0,destinations.length,...[...places,marketLane,palmCourt].map(describe));
+  landmarkPlaces.splice(0,landmarkPlaces.length,...destinations.filter(place=>place.area));
+}
 export const mapLayer = place => place.mall?String(place.level):'street';
 
 function nearest(a,b,player,layer) {

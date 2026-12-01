@@ -1,3 +1,4 @@
+import { vendorDesk } from './vendor-voice.js';
 // TradeCity for vendors: the orders coming in from the street, the products on sale, the
 // store's hours, pickup and delivery, and sales. Works on a phone at the counter.
 import './business.css';
@@ -11,11 +12,20 @@ const MODES = {
   own: 'Payments go into your own Paystack account. TradeCity sends a monthly statement for its commission.',
 };
 let me, vendorId, info, tab = 'orders', list = 'new', counts = { new: 0, active: 0 }, heardNew = null, timer = null;
+let closeDesk;
 const main = h('main');
 
 // ── Start ──────────────────────────────────────────────────────────────────────────────────
 async function start() {
   me = await api('/auth/me');
+  if (me.preview && !me.vendors.length) {
+    const button = h('button.primary', { onclick: () => busy(button, async () => {
+      await api('/auth/preview', { method: 'POST', body: { role: 'vendor' } });
+      await start();
+    }).catch(() => {}) }, 'Open demo store');
+    return clear(app, h('section.signin.board', h('h1', 'Try the vendor dashboard'),
+      h('p', 'This shared demo store receives orders placed in the preview. Use sample details.'), button));
+  }
   if (!me.user) return signInCard(app, { title: 'Your store on TradeCity', intro: 'Sign in with the phone number or email TradeCity has for your store.', onSignedIn: start });
   const wanted = Number(new URLSearchParams(location.search).get('vendor'));
   vendorId = wanted || me.vendors[0]?.id;
@@ -38,7 +48,7 @@ function frame() {
       me.vendors.map(v => h('option', { value: v.id, selected: v.id === vendorId }, v.name)))
     : h('span.store', info.store.name);
   const tabs = h('nav.tabs', { 'aria-label': 'Sections' },
-    [['orders', 'Orders'], ['products', 'Products'], ['store', 'Store'], ['sales', 'Sales']].map(([key, label]) =>
+    [['orders', 'Orders'], ['products', 'Products'], ['store', 'Store'], ['voice', 'Voice desk'], ['sales', 'Sales']].map(([key, label]) =>
       h('button', { dataset: { tab: key }, onclick: () => show(key) }, label, key === 'orders' ? h('span.badge', { hidden: true }) : null)));
   clear(app, h('header.topbar', h('span.mark', 'TRADECITY'), switcher, chipSlot, h('button', { onclick: signOut }, 'Sign out')), tabs, notice, main);
   paintStatus();
@@ -48,14 +58,15 @@ const chipSlot = h('span'), notice = h('div');
 function paintStatus() {
   const live = info.store.status === 'live', paused = info.store.status === 'paused';
   clear(chipSlot, live ? null : statusChip(paused ? 'paused' : 'draft'));
-  clear(notice, live ? null : h('div.callout.warn', { style: 'max-width:860px;margin:14px auto 0' },
+  clear(notice, me.preview ? h('div.callout.warn', { style: 'max-width:860px;margin:14px auto 0' }, 'Shared demo store. Payments and notifications are simulated.') : live ? null : h('div.callout.warn', { style: 'max-width:860px;margin:14px auto 0' },
     paused ? 'Your store is paused: shoppers can’t order right now. Contact TradeCity to reopen.' : 'Your store isn’t live in the street yet. Add your products and store details; TradeCity will switch it on.'));
 }
 function show(next) {
+  closeDesk?.();closeDesk=null;
   tab = next;
   if (next !== 'store') loadInfo().then(paintStatus, () => {});
   for (const b of app.querySelectorAll('.tabs button')) b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false');
-  ({ orders: ordersTab, products: productsTab, store: storeTab, sales: salesTab })[tab]();
+  ({ orders: ordersTab, products: productsTab, store: storeTab, voice: () => { closeDesk=vendorDesk(main,vendorId,text=>{chime();toast(text);}); }, sales: salesTab })[tab]();
 }
 
 // ── New-order alerts ───────────────────────────────────────────────────────────────────────

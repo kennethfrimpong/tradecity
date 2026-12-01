@@ -1,0 +1,59 @@
+:root { font-family:'DM Sans Variable',system-ui,sans-serif; color:#262520; background:#f5f1e8; }
+*,*::before,*::after { box-sizing:border-box; }
+body { margin:0; }
+[hidden] { display:none!important; }
+button,a { font:inherit; }
+button { cursor:pointer; }
+button:disabled { cursor:wait; opacity:.6; }
+button:focus-visible,a:focus-visible,canvas:focus-visible { outline:3px solid #add49d; outline-offset:4px; }
+.boutique-header { display:flex; align-items:center; justify-content:space-between; gap:18px; padding:16px max(24px,calc((100vw - 1210px)/2)); border-bottom:1px solid #d8d0c2; min-height:67px; }
+.boutique-brand { display:flex; align-items:baseline; gap:11px; font-weight:850; color:inherit; text-decoration:none; }
+.boutique-brand span { color:#626054; font-size:.87rem; font-weight:650; }
+.boutique-back { color:#324942; font-weight:750; white-space:nowrap; }
+.boutique-content { max-width:1258px; margin:auto; padding:clamp(25px,5vw,64px) clamp(16px,4vw,40px) 54px; }
+.boutique-heading h1 { margin:0; font:510 clamp(49px,8vw,104px)/.91 'Fraunces Variable',Georgia,serif; letter-spacing:-.07em; }
+.boutique-heading p { margin:.75rem 0 1.85rem; color:#56554b; }
+.boutique-filters { display:flex; gap:7px; flex-wrap:wrap; padding-bottom:14px; }
+.boutique-filters button { min-height:42px; padding:8px 15px; background:transparent; border:1px solid #bfb6a6; color:#262520; border-radius:80px; font-size:.91rem; font-weight:750; }
+.boutique-filters button[aria-pressed=true] { background:#30433b; border-color:#30433b; color:#f9f6ee; }
+.boutique-filters button:last-child { margin-left:auto; }
+.boutique-spotlight { display:grid; grid-template-columns:minmax(0,1.65fr) minmax(260px,1fr); overflow:hidden; background:#ede7da; border:1px solid #d8cdbb; min-height:490px; }
+.boutique-stage { min-height:490px; position:relative; isolation:isolate; overflow:hidden; background:radial-gradient(ellipse at 53% 28%, var(--tone,#876852), #302724 84%); }
+.boutique-stage canvas { width:100%; height:100%; display:block; position:absolute; inset:0; touch-action:pan-y; cursor:grab; }
+.boutique-stage canvas:active { cursor:grabbing; }
+.boutique-stage p { position:absolute; bottom:12px; left:14px; margin:0; color:#fff1dc; font-size:.78rem; pointer-events:none; }
+.boutique-loading { position:absolute; top:12px; left:14px; color:#fff4e4; font-size:.86rem; pointer-events:none; }
+.boutique-detail { padding:clamp(22px,4vw,56px); align-self:center; }
+.boutique-kind { color:#57594d; font-size:.72rem; letter-spacing:.14em; text-transform:uppercase; font-weight:820; }
+.boutique-detail h2 { margin:.55rem 0 .25rem; font:600 clamp(36px,5vw,61px)/.98 'Fraunces Variable',Georgia,serif; letter-spacing:-.047em; }
+.boutique-subtitle { display:block; color:#524c42; margin:0 0 1rem; font-size:.93rem; }
+.boutique-detail p { margin:0 0 1.5rem; color:#4f4c42; line-height:1.55; }
+.boutique-price { display:block; margin-bottom:.75rem; font-size:1.22rem; }
+.boutique-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:.5rem; }
+.boutique-actions button { min-height:45px; border-radius:6px; font-weight:750; }
+.boutique-primary { background:#294437; border:1px solid #294437; color:#fffbf0; padding:9px 14px; }
+.boutique-secondary { color:#2d3630; border:1px solid #aaa491; background:transparent; padding:9px 12px; }
+.boutique-notice { color:#5e4232; font-weight:700; margin:.55rem 0; }
+.boutique-notice:empty { display:none; }
+.boutique-shelf { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr)); gap:9px; margin-top:13px; }
+.boutique-shelf button { color:inherit;text-align:left;display:grid;grid-template-columns:24px 1fr; gap:3px 9px; align-items:center; background:#f9f6ed; border:1px solid #dad2c3; padding:12px; min-height:68px; }
+.boutique-shelf button[aria-pressed=true] { background:#e1e4d6;border-color:#637361; }
+.boutique-shelf i { width:21px;height:34px;grid-row:span 2;border-radius:3px;background:var(--sample);box-shadow:inset 0 0 0 1px #0002; }
+.boutique-shelf small { color:#635d52; }
+@media(max-width:720px) {
+  .boutique-header { padding-inline:16px; min-height:57px; }
+  .boutique-filters button:last-child { margin-left:0; }
+  .boutique-spotlight { grid-template-columns:1fr; min-height:0; }
+  .boutique-stage { min-height:clamp(315px,94vw,416px); }
+  .boutique-detail { padding:21px 18px; }
+  .boutique-shelf { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+.boutique-zoom { position:absolute; right:13px; bottom:12px; min-height:38px; color:#fff5e1; background:#241e1dce; border:1px solid #f8ead279; border-radius:6px; padding:6px 13px; font-size:.81rem; font-weight:750; }
+.boutique-zoom:hover, .boutique-zoom[aria-pressed=true] { color:#25251e; background:#f1e5cf; border-color:#f1e5cf; }
+
+.boutique-spotlight.comparing {display:flex; flex-direction:column}
+.comparing .boutique-stage {width:100%;height:clamp(275px,42vw,540px);min-height:0;background:radial-gradient(ellipse at center,#948573,#504c47)}
+.boutique-editions {position:absolute;inset:12px 0 auto;display:grid;grid-template-columns:repeat(3,1fr);text-align:center;pointer-events:none;color:white;font-weight:700;font-size:clamp(12px,1.5vw,17px);text-shadow:0 1px 4px #352c24}
+.comparing .boutique-detail {align-self:stretch;padding:18px 24px}
+.comparing .boutique-detail h2 {font-size:clamp(24px,3vw,38px)}
+.comparing .boutique-detail :is(.boutique-kind,.boutique-price,.boutique-subtitle,p){display:none}

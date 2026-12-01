@@ -82,6 +82,15 @@ export function requireAdmin(c: Context<AppEnv>): User {
   if (!user.isAdmin) throw forbidden();
   return user;
 }
+
+export const PREVIEW_VENDOR_EMAIL = 'preview-vendor@example.test';
+
+async function createSession(tx: Sql | Tx, user: User, now: Date) {
+  const raw = token();
+  await tx`insert into sessions (token_hash, user_id, last_seen_at, expires_at)
+    values (${sha256(raw)}, ${user.id}, ${now}, ${new Date(now.getTime() + SESSION_DAYS * 86_400_000)})`;
+  return raw;
+}
 // The signed-in person's role at this vendor; throws unless they belong to it (admins pass).
 export async function requireMember(c: Context<AppEnv>, vendorId: number, owner = false): Promise<'owner' | 'staff' | 'admin'> {
   const user = requireUser(c), { sql } = c.get('deps');
@@ -92,6 +101,7 @@ export async function requireMember(c: Context<AppEnv>, vendorId: number, owner 
 }
 
 export const authRoutes: Route = (app: Hono<AppEnv>, deps: Deps) => {
+  const sessionCookie = { httpOnly: true, sameSite: 'Lax' as const, secure: deps.config.production || deps.config.publicOrigin.startsWith('https://'), path: '/', maxAge: SESSION_DAYS * 86_400 };
   // Loads the session for every route registered after this one.
   app.use(async (c, next) => {
     const found = await sessionUser(deps, getCookie(c, COOKIE));
@@ -100,6 +110,7 @@ export const authRoutes: Route = (app: Hono<AppEnv>, deps: Deps) => {
   });
 
   app.post('/auth/code', async c => {
+    if (deps.config.preview) throw forbidden('Use a demo sign-in in this preview.');
     const body = z.object({ address: z.string().min(3).max(200) }).parse(await c.req.json());
     const address = parseAddress(body.address), key = addressOf(address);
     await limit(deps.sql, deps, `ip:${clientIp(c)}`, 20, 3_600_000);
@@ -120,6 +131,7 @@ export const authRoutes: Route = (app: Hono<AppEnv>, deps: Deps) => {
   });
 
   app.post('/auth/verify', async c => {
+    if (deps.config.preview) throw forbidden('Use a demo sign-in in this preview.');
     const body = z.object({ address: z.string().min(3).max(200), code: z.string().regex(/^\d{6}$/, 'Enter the 6-digit code') }).parse(await c.req.json());
     const address = parseAddress(body.address), key = addressOf(address), now = deps.now();
     await limit(deps.sql, deps, `verify-ip:${clientIp(c)}`, 60, 3_600_000);
@@ -136,15 +148,34 @@ export const authRoutes: Route = (app: Hono<AppEnv>, deps: Deps) => {
         return { error: badRequest('wrong_code', left ? `That code isn’t right. ${left} ${left === 1 ? 'try' : 'tries'} left.` : 'That code isn’t right. Ask for a new one.') };
       }
       await tx`update login_codes set used_at = ${now} where id = ${row.id}`;
-      const user = await userFor(tx, address), raw = token();
-      await tx`insert into sessions (token_hash, user_id, last_seen_at, expires_at)
-        values (${sha256(raw)}, ${user.id}, ${now}, ${new Date(now.getTime() + SESSION_DAYS * 86_400_000)})`;
+      const user = await userFor(tx, address), raw = await createSession(tx, user, now);
       return { user, raw };
     });
     if ('error' in result) throw result.error;
-    setCookie(c, COOKIE, result.raw!, { httpOnly: true, sameSite: 'Lax', secure: deps.config.production, path: '/', maxAge: SESSION_DAYS * 86_400 });
+    setCookie(c, COOKIE, result.raw!, sessionCookie);
     return c.json({ user: result.user });
   });
+
+  async function previewSignIn(c: Context<AppEnv>, role: 'shopper' | 'vendor') {
+    await limit(deps.sql, deps, `preview:${clientIp(c)}`, 30, 3_600_000);
+    const email = role === 'vendor' ? PREVIEW_VENDOR_EMAIL : `shopper-${token().toLowerCase()}@example.test`;
+    const { user, raw } = await deps.sql.begin(async tx => {
+      const user = await userFor(tx, { channel: 'email', email });
+      if (user.isAdmin) throw forbidden();
+      const oldSession = c.get('sessionHash');
+      if (oldSession) await tx`delete from sessions where token_hash = ${oldSession}`;
+      return { user, raw: await createSession(tx, user, deps.now()) };
+    });
+    setCookie(c, COOKIE, raw, sessionCookie);
+    return c.json({ user });
+  }
+  if (deps.config.preview) {
+    app.post('/auth/guest', c => previewSignIn(c, 'shopper'));
+    app.post('/auth/preview', async c => {
+      const { role } = z.object({ role: z.enum(['shopper', 'vendor']) }).parse(await c.req.json());
+      return previewSignIn(c, role);
+    });
+  }
 
   app.post('/auth/signout', async c => {
     const hash = c.get('sessionHash');
@@ -155,11 +186,12 @@ export const authRoutes: Route = (app: Hono<AppEnv>, deps: Deps) => {
 
   app.get('/auth/me', async c => {
     const user = c.get('user');
-    if (!user) return c.json({ user: null, vendors: [] });
+    const mode = deps.config.preview ? { preview: true } : {};
+    if (!user) return c.json({ user: null, vendors: [], ...mode });
     const vendors = await deps.sql`
       select v.id, v.display_name as name, v.status, m.role from vendor_members m join vendors v on v.id = m.vendor_id
       where m.user_id = ${user.id} order by v.display_name`;
-    return c.json({ user, vendors });
+    return c.json({ user, vendors, ...mode });
   });
 
   app.patch('/auth/me', async c => {

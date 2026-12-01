@@ -7,6 +7,7 @@ import { dirname } from 'node:path';
 export interface Config {
   port: number;
   production: boolean;
+  preview: boolean;
   publicOrigin: string;          // where the game and the dashboards are served from
   databaseUrl: string | null;    // null → embedded PGlite in dataDir
   dataDir: string;
@@ -31,6 +32,7 @@ function devSecret(dataDir: string): Buffer {
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const production = env.NODE_ENV === 'production';
+  const preview = env.TRADECITY_PREVIEW === 'on';
   const dataDir = env.DATA_DIR || './data';
   const key = env.KEY_ENCRYPTION_KEY ? Buffer.from(env.KEY_ENCRYPTION_KEY, 'base64') : production ? null : devSecret(dataDir);
   if (!key || key.length !== 32) throw new Error('KEY_ENCRYPTION_KEY must be 32 bytes, base64 (openssl rand -base64 32)');
@@ -40,9 +42,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (!['console', 'smtp'].includes(email)) throw new Error(`Unknown EMAIL_DRIVER ${email}`);
   if (production && (sms === 'console' || email === 'console')) throw new Error('Production needs real SMS and email drivers');
   if (production && env.PAYSTACK_BASE_URL && env.PAYSTACK_BASE_URL !== 'https://api.paystack.co') throw new Error('Production talks to the real Paystack only');
+  if (preview && (production || env.PAYSTACK_BASE_URL !== 'http://standin:8788' || env.PAYSTACK_SECRET_KEY !== 'sk_test_tradecity_preview')) {
+    throw new Error('The friends preview requires the isolated payment stand-in');
+  }
   return {
     port: Number(env.PORT) || 8787,
     production,
+    preview,
     publicOrigin: (env.PUBLIC_ORIGIN || 'http://localhost:5173').replace(/\/$/, ''),
     databaseUrl: env.DATABASE_URL || null,
     dataDir,

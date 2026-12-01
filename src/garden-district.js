@@ -61,6 +61,10 @@ export function buildGardenDistrict(b,m,paintedSign) {
     }
     for(const y of [.649,.776])draw(0,y,-.204,1.65,.088,.045,m.laminate);
     block(x,z,Math.abs(Math.sin(rotation))>.7 ? .45 : 1.65,Math.abs(Math.sin(rotation))>.7 ? 1.65 : .47,0,.83);
+    for (const offset of [-.37, .37]) {
+      const [sx, sz] = rotate(offset, .02);
+      b.seat(sx, .04, sz, Math.PI - rotation, 'bench');
+    }
   }
 
   // The park loop follows the lawn, then widens around the shaded tables.

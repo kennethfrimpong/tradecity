@@ -3,25 +3,10 @@
 // townspeople, a small name tag shows only when you're close, and the caption under the place
 // name says how many people are on your copy of the street. Nothing else on screen.
 import * as THREE from 'three';
-import { actor, playerAvatar } from './visit-people.js';
-import { dressStreetPerson } from './street-wardrobe.js';
+import { createDressedPlayer, playerLooks } from './player-looks.js';
+import { setupProximityVoice } from './proximity-voice.js';
 import { decodeSnapshot, encodePosition } from '../server/protocol.mjs';
 
-// Twelve outfits; the server only relays the number.
-const LOOKS = [
-  ['visitor', null],
-  ['customer', { top: '#705066', bottom: '#584b4d', print: 1, hair: 'braids' }],
-  ['neighbor', { top: '#897b57', bottom: '#565344', hair: 'crop', accessories: ['glasses', 'backpack'] }],
-  ['browser', { top: '#9b4a3c', bottom: '#47483f', hair: 'crop', accessories: ['satchel'] }],
-  ['reader', { top: '#3c7d8c', bottom: '#3b3338', hair: 'puff', accessories: ['earrings'] }],
-  ['customer', { top: '#2f6b8a', bottom: '#2d3436', hair: 'cap', hairColor: 0x2b2b2b }],
-  ['neighbor', { top: '#d9a52e', bottom: '#3d3a33', print: 1, hair: 'cap', hairColor: 0x1f5d4a }],
-  ['browser', { top: '#3f7d4e', bottom: '#2f3640', hair: 'braids', accessories: ['backpack'] }],
-  ['reader', { top: '#b84a3a', bottom: '#4a4560', print: 1, hair: 'wrap', hairColor: 0xe0b13a }],
-  ['customer', { top: '#e7e1d3', bottom: '#5a4a3a', hair: 'crop', accessories: ['glasses'] }],
-  ['neighbor', { top: '#7b3fa0', bottom: '#2a2b2e', hair: 'puff' }],
-  ['browser', { top: '#ff7a1a', bottom: '#3b3338', print: 1, hair: 'wrap', hairColor: 0x14112b }],
-];
 const DELAY = 150;        // ms behind the newest snapshot, so motion stays smooth through jitter
 const TAG_NEAR = 9;       // metres: name tags show only this close
 const SEND_EVERY = .1;    // seconds between position updates
@@ -40,12 +25,6 @@ function nameTag(name) {
   sprite.scale.set(.92, .2, 1); sprite.position.y = 2.05;
   return sprite;
 }
-async function dressed(scene, look, own) {
-  const [model, outfit] = LOOKS[look] ?? LOOKS[0];
-  const person = own ? await playerAvatar(scene, model) : await actor(scene, model, 'Idle', { relaxedStanding: true });
-  if (outfit) dressStreetPerson(person, outfit);
-  return person;
-}
 const turnBy = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
 export function roomsUrl() {
@@ -54,27 +33,43 @@ export function roomsUrl() {
   return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/rooms`;
 }
 
-export function setupOnlineStreet({ scene, world, player }) {
+export function setupOnlineStreet({ scene, world, player, profile, voiceControls, onInvitation, onTheme, boutique }) {
   const asked = new URLSearchParams(location.search).get('online')?.trim();
-  if (asked) localStorage.setItem('tradecity.name', asked.slice(0, 16));
-  const name = localStorage.getItem('tradecity.name') || 'Visitor';
-  let look = Number(localStorage.getItem('tradecity.look'));
-  if (!Number.isInteger(look) || look < 0 || look >= LOOKS.length) {
-    look = Math.floor(Math.random() * LOOKS.length);
-    localStorage.setItem('tradecity.look', look);
+  let name = profile?.name ?? (asked?.slice(0, 16) || localStorage.getItem('tradecity.name') || 'Visitor');
+  const storedLook = Number(localStorage.getItem('tradecity.look'));
+  let look = profile?.look ?? (playerLooks[storedLook] ? storedLook : 0);
+  let outfitRevision = 0;
+
+  function wear(outfit) {
+    const current = ++outfitRevision;
+    createDressedPlayer(scene, outfit, boutique?.equipped?.outfit).then(next => {
+      if (current !== outfitRevision) return next.dispose();
+      const previous = world.player;
+      next.group.position.copy(previous.group.position);
+      next.group.quaternion.copy(previous.group.quaternion);
+      next.group.visible = previous.group.visible;
+      world.player = next;
+      previous.dispose();
+    }).catch(error => console.error('Could not change outfit:', error));
   }
-  // You wear your own outfit too, so you look to yourself the way others see you.
-  if (look !== 0) dressed(scene, look, true).then(next => {
-    const previous = world.player;
-    next.group.position.copy(previous.group.position);
-    next.group.quaternion.copy(previous.group.quaternion);
-    next.group.visible = previous.group.visible;
-    world.player = next; previous.dispose();
-  });
+  if (!profile && look !== 0) wear(look);
 
+  const wardrobeToken = boutique?.roomToken;
   const others = new Map();   // id → { name, look, avatar, tag, frames: [[time, x, y, z, yaw, speed, jump]], yaw }
-  let socket, me = null, room = null, status = 'connecting', retry = 1000, sendIn = 0, lastSent = '';
+  let socket, incoming, reconnect, me = null, room = null, status = 'connecting', retry = 1000, sendIn = 0, lastSent = '';
 
+  const voice = setupProximityVoice({ ...voiceControls, player, send: message => {
+    if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
+  }, positionOf: id => others.get(id)?.frames.at(-1)?.slice(1, 4) });
+  const fragment = new URLSearchParams(location.hash.slice(1));
+  let invitation = fragment.get('roomInvite'), host = fragment.get('host');
+  if (invitation || host) {
+    fragment.delete('roomInvite');
+    fragment.delete('host');
+    history.replaceState(history.state, '', location.pathname + location.search + (fragment.size ? '#' + fragment : ''));
+    if (!/^[\w-]{32}$/.test(invitation)) invitation = null;
+    if (!/^[\w-]+\.[\w-]{43}$/.test(host)) host = null;
+  }
   function forget(id) {
     const other = others.get(id); if (!other) return;
     if (other.tag) { other.tag.material.map.dispose(); other.tag.material.dispose(); }
@@ -84,14 +79,14 @@ export function setupOnlineStreet({ scene, world, player }) {
   function roster(list) {
     const present = new Set(list.map(([id]) => id));
     for (const id of others.keys()) if (!present.has(id)) forget(id);
-    for (const [id, who, outfit] of list) {
+    for (const [id, who, look, premium] of list) {
       if (id === me) continue;
       const known = others.get(id);
-      if (known && known.look === outfit) continue;
+      if (known && known.look === look && known.premium === premium) continue;
       if (known) forget(id);
-      const other = { name: who, look: outfit, avatar: null, tag: null, frames: [], yaw: 0 };
+      const other = { name: who, look, premium, avatar: null, tag: null, frames: [], yaw: 0 };
       others.set(id, other);
-      dressed(scene, outfit, false).then(avatar => {
+      createDressedPlayer(scene, look, premium).then(avatar => {
         if (others.get(id) !== other) { avatar.dispose(); return; }
         other.avatar = avatar; other.tag = nameTag(who);
         avatar.group.add(other.tag); avatar.group.visible = false;
@@ -106,34 +101,103 @@ export function setupOnlineStreet({ scene, world, player }) {
       if (other.frames.length > 12) other.frames.shift();
     }
   }
-  function connect() {
-    status = 'connecting';
-    socket = new WebSocket(roomsUrl());
-    socket.binaryType = 'arraybuffer';
-    socket.onopen = () => { retry = 1000; socket.send(JSON.stringify({ t: 'hi', name, look })); lastSent = ''; };
-    socket.onmessage = ({ data }) => {
-      if (data instanceof ArrayBuffer) { const list = decodeSnapshot(data); if (list) snapshot(list); return; }
-      let message; try { message = JSON.parse(data); } catch { return; }
-      if (message.t === 'welcome') { me = message.id; room = message.room; status = 'connected'; }
-      else if (message.t === 'roster') roster(message.players);
+  function offline(code) {
+    voice.disconnect();
+    status = code === 4003 ? 'removed' : 'offline'; me = room = null;
+    for (const id of [...others.keys()]) forget(id);
+    if (status !== 'removed') { reconnect = setTimeout(connect, retry); retry = Math.min(15000, retry * 2); }
+  }
+  function connect(ticket) {
+    const url = new URL(roomsUrl());
+    if (ticket) url.searchParams.set('transfer', ticket);
+    const joiningInvite = !ticket && invitation;
+    if (joiningInvite) url.searchParams.set('invite', joiningInvite);
+    const hosting = !ticket && !joiningInvite && host;
+    if (hosting) url.searchParams.set('host', hosting);
+    const candidate = new WebSocket(url);
+    candidate.binaryType = 'arraybuffer';
+    if (ticket) incoming = candidate;
+    else { status = 'connecting'; socket = candidate; }
+    candidate.onopen = () => {
+      retry = 1000;
+      if (!ticket) candidate.send(JSON.stringify({ t: 'hi', name, look, wardrobe: wardrobeToken, zone: Intl.DateTimeFormat().resolvedOptions().timeZone }));
+      lastSent = '';
     };
-    socket.onclose = () => {
-      status = 'offline'; me = null;
-      for (const id of [...others.keys()]) forget(id);
-      setTimeout(connect, retry); retry = Math.min(15000, retry * 2);
+    candidate.onmessage = ({ data }) => {
+      if (data instanceof ArrayBuffer) { const list = decodeSnapshot(data); if (candidate === socket && list) snapshot(list); return; }
+      let message; try { message = JSON.parse(data); } catch { return; }
+      if (message.t === 'welcome') {
+        if (candidate === incoming) { closeSocket(socket); incoming = null; socket = candidate; }
+        if (room && room !== message.room) for (const id of [...others.keys()]) forget(id);
+        invitation = host = null;
+        onTheme?.(message.theme);
+        me = message.id; room = message.room; status = 'connected'; lastSent = '';
+        publishPosition(0);
+        voice.welcome(message);
+      }
+      else if (candidate === socket && message.t?.startsWith('voice-')) voice.receive(message);
+      else if (candidate === socket && message.t === 'room-invite-ready') onInvitation?.(message);
+      else if (candidate === socket && message.t === 'roster') roster(message.players);
+      else if (candidate === socket && message.t === 'transfer' && typeof message.ticket === 'string' && !incoming) connect(message.ticket);
+    };
+    candidate.onclose = event => {
+      if (candidate === incoming) {
+        incoming = null;
+        if (socket.readyState !== WebSocket.OPEN) offline(event.code);
+      } else if (candidate === socket && !incoming) {
+        if (hosting && host) { host = null; onInvitation?.({error:'Private hosting expired or the room is full. You’re joining the public street.'}); }
+        if (joiningInvite && invitation) { invitation = null; onInvitation?.({ error: 'That room invite expired. You’re joining the public street.' }); }
+        offline(event.code);
+      }
     };
   }
   connect();
-  window.addEventListener('pagehide', () => { socket.onclose = null; socket.close(); }, { once: true });
+  function closeSocket(peer) {
+    if (!peer) return;
+    peer.onclose = peer.onmessage = peer.onopen = null;
+    peer.close();
+  }
+  function disconnect() {
+    voice.disconnect();
+    clearTimeout(reconnect);
+    closeSocket(incoming); incoming = null;
+    closeSocket(socket);
+  }
+  window.addEventListener('pagehide', disconnect, { once: true });
 
   const round = n => Math.round(n * 100) / 100;
+  function publishPosition(speed) {
+    const at=[round(player.x),round(player.y ?? 0),round(player.z),round(-player.facing),round(speed),player.pose ?? 0];
+    const key=at.join();
+    if(key!==lastSent || Math.random()<.05){socket.send(encodePosition(...at));lastSent=key;}
+  }
   return {
+    invite() {
+      if (status !== 'connected' || socket?.readyState !== WebSocket.OPEN) onInvitation?.({ error: 'Connect to the shared street first.' });
+      else socket.send(JSON.stringify({ t: 'room-invite' }));
+    },
+    pushToTalk: voice.talk,
+    focusSpeaker: voice.focusSpeaker,
+    seatTaken: seat => [...others.values()].some(other => {
+      const frame = other.frames.at(-1);
+      return (frame?.[6] >> 1) === 1 && Math.hypot(frame[1] - seat.x, frame[2] - seat.y, frame[3] - seat.z) < .32;
+    }),
+    changeProfile(profile) {
+      if (name === profile.name && look === profile.look) return;
+      if (look !== profile.look) wear(profile.look);
+      name = profile.name;
+      look = profile.look;
+      if (status === 'removed') return;
+      disconnect();
+      me = room = null;
+      for (const id of [...others.keys()]) forget(id);
+      connect();
+    },
     tick(dt, speed) {
+      voice.tick();
       if (status === 'connected' && (sendIn -= dt) <= 0) {
         sendIn = SEND_EVERY;
-        const at = [round(player.x), round(player.y ?? 0), round(player.z), round(-player.facing), round(speed)], key = at.join();
-        // Standing still sends nothing new, except a reminder every so often.
-        if (key !== lastSent || Math.random() < .05) { socket.send(encodePosition(...at)); lastSent = key; }
+        publishPosition(speed);
       }
       const at = performance.now() - DELAY;
       for (const other of others.values()) {
@@ -143,21 +207,22 @@ export function setupOnlineStreet({ scene, world, player }) {
         let i = frames.length - 1;
         while (i > 0 && frames[i - 1][0] > at) i--;
         const b = frames[i], a = frames[Math.max(0, i - 1)];
-        const span = b[0] - a[0], k = span > 0 && !b[6] ? THREE.MathUtils.clamp((at - a[0]) / span, 0, 1) : 1;
+        const span = b[0] - a[0], k = span > 0 && !(b[6] & 1) ? THREE.MathUtils.clamp((at - a[0]) / span, 0, 1) : 1;
         const x = a[1] + (b[1] - a[1]) * k, y = a[2] + (b[2] - a[2]) * k, z = a[3] + (b[3] - a[3]) * k;
         const yaw = a[4] + turnBy(a[4], b[4]) * k, gait = a[5] + (b[5] - a[5]) * k;
         avatar.group.visible = true;
         avatar.group.position.set(x, y, z);
         other.yaw += turnBy(other.yaw, yaw) * Math.min(1, dt * 12);
         avatar.group.rotation.y = other.yaw;
-        avatar.animate(dt, gait);
+        const pose = b[6] >> 1;
+        avatar.animate(dt, gait, 0, Number(pose === 1 || pose === 2), 0, false, pose);
         const near = Math.hypot(x - player.x, z - player.z, y - (player.y ?? 0)) < TAG_NEAR;
         other.tag.material.opacity += ((near ? 1 : 0) - other.tag.material.opacity) * Math.min(1, dt * 6);
         other.tag.visible = other.tag.material.opacity > .01;
       }
     },
     // "2 online" under the place name, only when there's someone else to see.
-    caption: () => status === 'connected' && others.size ? `${others.size + 1} online` : '',
-    info: () => ({ status, me, room, name, look, others: [...others.values()].map(o => ({ name: o.name, look: o.look, at: o.avatar?.group.position.toArray().map(round) })) }),
+    caption: () => status === 'removed' ? 'Disconnected by a moderator' : status === 'connected' && others.size ? `${others.size + 1} online` : '',
+    info: () => ({ status, me, room, name, look, voice: voice.info(), others: [...others.values()].map(o => ({ name: o.name, look: o.look, at: o.avatar?.group.position.toArray().map(round) })) }),
   };
 }
