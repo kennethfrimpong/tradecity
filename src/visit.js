@@ -936,7 +936,7 @@ async function run(profile, openVoice) {
   let lastMinute=-1;
   if (boutique?.equipped?.pet || boutique?.equipped?.escort) {
     import('./boutique-party.js').then(async ({ createBoutiqueParty })=>{
-      party=createBoutiqueParty(scene,physics,player);
+      party=createBoutiqueParty(scene,physics,player,world.findRoute);
       await party.set(boutique.equipped);
       document.querySelector('#assistant-map').hidden=boutique.equipped.escort!=='street-assistant';
     }).catch(()=>{});

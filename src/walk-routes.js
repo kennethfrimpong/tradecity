@@ -63,8 +63,8 @@ export function createRoutes(obstacles,level=0) {
     return -1;
   }
   const fields=new Map();
-  function field(dest) {
-    if(fields.has(dest.id))return fields.get(dest.id);
+  function field(dest, origin) {
+    if(dest.id && fields.has(dest.id))return fields.get(dest.id);
     const goal=closest(dest.point),next=new Int32Array(count).fill(-1);
     const cost=new Float64Array(count).fill(Infinity);
     const queue=[];
@@ -86,6 +86,7 @@ export function createRoutes(obstacles,level=0) {
     while(queue.length){
       const [id,value]=pop();
       if(value>cost[id])continue;
+      if(!dest.id && id===origin)break;
       for(const [dx,dy] of neighbors) {
         const col=id%cols+dx,row=Math.floor(id/cols)+dy,n=row*cols+col;
         if(col<0||col>=cols||row<0||row>=rows||!walkable[n])continue;
@@ -96,7 +97,9 @@ export function createRoutes(obstacles,level=0) {
         if(d<cost[n]){cost[n]=d;next[n]=id;push(n,d);}
       }
     }
-    const result={next,goal};fields.set(dest.id,result);return result;
+    const result={next,goal};
+    if(dest.id)fields.set(dest.id,result);
+    return result;
   }
   function clear(a,b){
     const samples=Math.max(1,Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])/.19));
@@ -109,8 +112,10 @@ export function createRoutes(obstacles,level=0) {
     return true;
   }
   return function route(from,dest,pedestrian=false) {
-    const {next,goal}=field(dest);let id=closest(from);
-    if(id<0 || (id!==goal&&next[id]<0)) return [];
+    let id=closest(from);
+    if(id<0)return [];
+    const {next,goal}=field(dest,id);
+    if(id!==goal&&next[id]<0)return [];
     const path=[from];let direction;
     while(id!==goal) {
       const n=next[id],d=n-id;

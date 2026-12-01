@@ -18,7 +18,7 @@ const petSizes = {
   'guinea-pig': [.11, .22],
 };
 
-export function createBoutiqueParty(scene, physics, player) {
+export function createBoutiqueParty(scene, physics, player, findRoute) {
   let members = [], revision = 0;
   let trail = [];
   let head = rememberFacing();
@@ -59,7 +59,7 @@ export function createBoutiqueParty(scene, physics, player) {
       const actor = await (choice.pet ? boutiquePet(scene, choice.id) : boutiquePerson(scene, choice.id, undefined, undefined, true));
       actor.group.visible = false;
       const [radius, height] = petSizes[choice.id] ?? [.23, 1.68];
-      return { ...choice, actor, radius, height, vx: 0, vz: 0, pace: 0, ahead: 0, retry: 0 };
+      return { ...choice, actor, radius, height, vx: 0, vz: 0, pace: 0, ahead: 0, retry: 0, stalled: 0, route: [] };
     }));
     const next = results.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
     if (version !== revision) {
@@ -89,6 +89,8 @@ export function createBoutiqueParty(scene, physics, player) {
       actor.group.rotation.y = Math.atan2(head.fx * actor.direction, head.fz * actor.direction);
       actor.group.visible = true;
       member.vx = member.vz = member.pace = member.ahead = 0;
+      member.stalled = 0;
+      member.route = [];
       return;
     }
     actor.group.visible = false;
@@ -119,6 +121,15 @@ export function createBoutiqueParty(scene, physics, player) {
     }
     const pivot = member.ahead > .02 ? sampleTrail(lag * (1 - member.ahead)) : sampleTrail(lag);
     const outside = offset(pivot, 1.26 * member.ahead, side);
+    if (member.stalled > .36 && member.retry <= 0) {
+      // The offset can put a follower on the far side of a bench while the
+      // player walks past it. Use the same routes as street pedestrians.
+      const path = findRoute([from.x,from.z], { point: [pivot.x,pivot.z] }, true, level);
+      member.route = path.slice(1).map(([x,z]) => ({ x, y:from.y, z }));
+      member.retry = .60;
+    }
+    while (member.route.length && separation(from, member.route[0]) < .40) member.route.shift();
+    if (member.route.length && clear(from, member.route[0])) return member.route[0];
     if (clear(pivot, outside) && clear(from, outside)) return outside;
     if (clear(from, pivot)) return pivot;
     // A follower that cannot take the direct line uses the most recent
@@ -139,6 +150,7 @@ export function createBoutiqueParty(scene, physics, player) {
       return;
     }
     const from = actor.group.position;
+    member.retry -= dt;
     const target = destination(member, from, dt);
     const dx = target.x - from.x, dz = target.z - from.z, distance = Math.hypot(dx, dz);
     let ux = distance ? dx / distance : 0, uz = distance ? dz / distance : 0;
@@ -172,6 +184,8 @@ export function createBoutiqueParty(scene, physics, player) {
     member.vz = damp(member.vz, uz * wanted, response, dt);
     const next = capsule.move(member.vx, member.vz);
     member.pace = separation(from, next) / dt;
+    const behind = separation(head, next) > member.lag + .70;
+    member.stalled = behind && member.pace < .23 ? member.stalled + dt : 0;
     from.set(next.x, next.y, next.z);
     actor.animate(dt, member.pace, member.pet ? false : gazeAt(actor, player) * (1 - smoothstep(member.pace, .15, 1.65)));
   }

@@ -124,13 +124,13 @@ export async function createVisitPhysics(obstacles,slabs=[],slopes=[]) {
   const upright = { x: 0, y: 0, z: 0, w: 1 };
   const staticOnly = RAPIER.QueryFilterFlags.ONLY_FIXED;
   function clearFollowerPath(from, to, radius, height) {
-    // Sweep above kerbs, with enough clearance for the whole body at doors.
-    const base = Math.min(.18, height * .30);
+    // Clear small floor seams without ignoring the bases of street furniture.
+    const base = Math.min(.07, height * .22);
     const center = Math.max(radius, (height - base) / 2);
     const shape = new RAPIER.Capsule(center - radius, radius);
     const start = { x: from.x, y: from.y + base + center, z: from.z };
     const delta = { x: to.x - from.x, y: 0, z: to.z - from.z };
-    return !world.castShape(start, upright, delta, shape, .005, 1, true, staticOnly);
+    return !world.castShape(start, upright, delta, shape, .005, 1, false, staticOnly);
   }
 
   function followerSpawn(point, radius, height) {
