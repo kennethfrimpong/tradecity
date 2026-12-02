@@ -59,34 +59,40 @@ export function createDispatchUI({button,dialog,hud,player,scene,physics,send,ro
     return node;
   }
   const brake=press('Brake',-1), accelerator=press('Accelerate',1);
-  const destination=h('strong'), drivingDetail=h('span'), telemetry=h('output');
+  const crewLabel=h('small'),destination=h('strong'),drivingDetail=h('span'),telemetry=h('output');
+  const passengers=h('span.dispatch-count');
+  const controls=h('div.dispatch-controls');
+  const banner=h('div.dispatch-banner',h('div',crewLabel,destination),telemetry,
+    h('button.dispatch-end',{type:'button','aria-label':'Shift options',onclick:open},'⋯'));
+  const detail=h('p.dispatch-detail',drivingDetail,' ',passengers);
   function drawHud(){
     hud.hidden=!active();
     if(!active()){hud.replaceChildren();held=0;return;}
+    if(!banner.isConnected)hud.replaceChildren(banner,detail,controls);
     const {phase,stop,open:door,waiting,calls,off,unpaid,ready,served,signal,signalled,count}=state;
+    crewLabel.textContent=controlName[role]+' · Route 01';
     destination.textContent=(phase==='driving'?'Next · ':'')+dispatchStops[stop].name;
-    const details=phase==='driving'?signal||'':'At the stop';
-    drivingDetail.textContent=details;
+    drivingDetail.textContent=phase==='driving'?signal||'':'At the stop';
+    passengers.textContent=count+' onboard'+(role==='mate'?' · '+cedis(state.fares)+' demo fares':'');
     const action=(label,type,disabled=false)=>control(label,()=>sendAction(type),true,disabled);
+    if(role==='driver'&&(phase==='driving'||ready&&served)){
+      // The stop-to-drive update must keep the pressed touch button in the document.
+      if(controls.firstElementChild!==brake)controls.replaceChildren(brake,accelerator);
+      return;
+    }
+    held=0;
     let actions;
-    if(role==='driver'){
-      actions=phase==='driving'||ready&&served?
-        [brake,accelerator]:
-        h('span.dispatch-instruction',signal||'Waiting for the mate to clear the stop.');
-    } else if(phase==='driving') {
-      actions=[unpaid?action('Collect '+cedis(unpaid*250),'fares'):null,
-        action('Call next stop','signal',signalled)];
-    } else if (served && ready) actions=h('span.dispatch-instruction','Ready to depart.');
-    else if(off)actions=door?action('Let '+off+' off','alight'):action('Open door','floor');
-    else if(waiting&&!calls)actions=action('Call destination','call');
-    else if(waiting)actions=door?action('Board '+waiting,'board'):action('Open door','floor');
-    else if(door)actions=action('Close door','floor');
+    if(role==='driver')actions=[h('span.dispatch-instruction',signal||'Waiting for the mate to clear the stop.')];
+    else if(phase==='driving')actions=[unpaid?action('Collect '+cedis(unpaid*250),'fares'):null,
+      action('Call next stop','signal',signalled)];
+    else if (served && ready) actions=[h('span.dispatch-instruction','Ready to depart.')];
+    else if(off)actions=[door?action('Let '+off+' off','alight'):action('Open door','floor')];
+    else if(waiting&&!calls)actions=[action('Call destination','call')];
+    else if(waiting)actions=[door?action('Board '+waiting,'board'):action('Open door','floor')];
+    else if(door)actions=[action('Close door','floor')];
     else actions=[unpaid?action('Collect '+cedis(unpaid*250),'fares'):null,
       action(stop===dispatchStops.length-1?'Finish shift':'Signal ready','ready',Boolean(unpaid))];
-    hud.replaceChildren(h('div.dispatch-banner',h('div',h('small',controlName[role]+' · Route 01'),destination),telemetry,
-      h('button.dispatch-end',{type:'button','aria-label':'Shift options',onclick:open},'⋯')),
-      h('p.dispatch-detail',drivingDetail,' ',count+' onboard',role==='mate'?' · '+cedis(state.fares)+' demo fares':''),
-      h('div.dispatch-controls',actions));
+    controls.replaceChildren(...actions.filter(Boolean));
   }
   function buildModel(){
     if(model)return;

@@ -83,7 +83,7 @@ button.ludo-token {pointer-events:auto;cursor:pointer;border:1px solid white;out
 .dispatch-banner small {display:block;color:#dfc68c;font-size:.68rem;text-transform:uppercase;letter-spacing:.08em}
 .dispatch-banner output {font-size:.72rem;color:#f9d792;text-align:right}
 .dispatch-detail {margin:5px 0;font-size:.75rem;color:#f3ddaa}
-.dispatch-detail span:not(:empty)::after {content:' ·'}
+.dispatch-detail span:first-child:not(:empty)::after {content:' ·'}
 .dispatch-end {font:inherit;min-width:34px;min-height:32px;border:1px solid #839082;border-radius:7px;color:inherit;background:#15251c;cursor:pointer}
 .dispatch-controls {display:flex;gap:5px;align-items:center;flex-wrap:wrap}
 .dispatch-hud .rec-control,.dispatch-hud .rec-primary {padding:7px 10px;min-height:42px;touch-action:none;font-size:.83rem}
