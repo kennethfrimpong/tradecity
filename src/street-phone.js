@@ -94,7 +94,10 @@ export function createStreetPhone({dialog,strip,scene,send,player,position,route
     if(ride){
       const driver=ride.role==='driver',stop=rideStops[ride.from];
       const ready=ride.phase==='waiting'&&!driver, start=ride.phase==='boarded'&&driver;
-      const go=action('Walk to pickup',()=>{dialog.close();routeTo(ride.from,stop);},true);
+      const go=action('Walk to pickup',()=>{
+        if(routeTo(ride.from))dialog.close();
+        else notice('Move onto a walking path to get directions, or head to '+stop.name+'.');
+      },true);
       const headings={matching:'Finding a taxi',pickup:'Taxi on the way',waiting:'Taxi at pickup',boarded:driver?'Rider on board':'You’re on board',moving:'On the way'};
       const instructions={
         matching:'Looking for drivers in this street.',
@@ -215,7 +218,11 @@ export function createStreetPhone({dialog,strip,scene,send,player,position,route
         syncStrip();showRides();
       }else if(message.t==='ride-note'){pending=false;notice(message.message);showRides();}
       else if(message.t==='ride-vehicles'){updateVehicles(message.vehicles);updateRideMap();}
-      else if(message.t==='ride-exit'){if(message.completed)receipt=ride;assigned=false;held=false;position(message.x,message.z,Math.PI/2,'exit');}
+      else if(message.t==='ride-exit'){
+        if(message.completed){receipt=ride;bookFrom='';bookTo='';}
+        assigned=false;held=false;
+        position(message.x,message.z,Math.PI/2,'exit');
+      }
     },
     step(dt,input){
       const car=ownCar();

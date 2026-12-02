@@ -3,6 +3,7 @@ import { courtyard, courtyardName, inCourtyard, places, stalls } from './distric
 import { exchange, garden, inExchange, inGarden, inGardenDistrict } from './garden-layout.js';
 import { eastLocation, eastPlaces } from './east-junction-layout.js';
 import { floorNumber, insideMall, mallLevels, mallName } from './mall-layout.js';
+import { rideStops } from '../server/ride-stops.mjs';
 
 export const filters = [
   ['nearby','Nearby'], ['shops','Shop'], ['food','Eat'], ['services','Services'], ['activities','Things to do'], ['transit','Transport'],
@@ -85,7 +86,12 @@ const describe = place=>{
     searchExtra:tokens([place.keywords,own?.extra,location,kind].filter(Boolean).join(' ')),
   };
 };
-const allPlaces = () => [...places,marketLane,palmCourt,...eastPlaces];
+const pickups = Object.entries(rideStops).map(([id, stop]) => ({
+  id:'ride-'+id, name:stop.name+' taxi pickup', category:'Transport', location:'Junction Road',
+  point:[stop.x,stop.walkZ], look:[stop.x,stop.z], arrival:'Wait on the pavement, then board when your taxi arrives.',
+  keywords:'gojunction taxi pickup ride',
+}));
+const allPlaces = () => [...places,marketLane,palmCourt,...eastPlaces,...pickups];
 export const destinations = allPlaces().map(describe);
 export const landmarkPlaces = destinations.filter(place=>place.area);
 // Real stores (src/stores.js) rename shops after this module loads; the lists are rebuilt in place.
