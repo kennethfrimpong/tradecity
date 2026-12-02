@@ -57,3 +57,14 @@ button:focus-visible,a:focus-visible,canvas:focus-visible { outline:3px solid #a
 .comparing .boutique-detail {align-self:stretch;padding:18px 24px}
 .comparing .boutique-detail h2 {font-size:clamp(24px,3vw,38px)}
 .comparing .boutique-detail :is(.boutique-kind,.boutique-price,.boutique-subtitle,p){display:none}
+
+.boutique-spotlight { border-radius: 12px; box-shadow: 0 12px 34px #3d2f2212; }
+.boutique-detail { background: #ede7da; }
+.boutique-shelf button { border-radius: 8px; }
+.boutique-shelf i { height: 38px; }
+.boutique-shelf button:focus-visible { outline: 2px solid #2e6950; outline-offset: 2px; }
+@media (max-width: 700px) {
+  .boutique-content { padding-top: 24px; }
+  .boutique-heading p { margin-bottom: 1rem; }
+  .boutique-detail { padding: 18px; }
+}

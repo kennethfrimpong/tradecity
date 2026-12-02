@@ -140,7 +140,7 @@ export function createRealCounter(dialog, viewOrder, shopHelp) {
         ? h('p.real-hint', 'Collect from the store', store.pickup.address ? `: ${store.pickup.address}` : '', store.pickup.notes ? `. ${store.pickup.notes}` : '.')
         : [h('label', 'Deliver to', zone), h('label', 'Address', address)]);
       const short = store.minOrder && subtotal() < store.minOrder;
-      clear(summary, h('ul.real-summary', lines().map(l => h('li', h('span', `${l.qty} × ${l.name}`), h('span', cedis(l.price * l.qty)))),
+      clear(summary, h('h2', 'Order summary'), h('ul.real-summary', lines().map(l => h('li', h('span', `${l.qty} × ${l.name}`), h('span', cedis(l.price * l.qty)))),
         way === 'delivery' ? h('li', h('span', 'Delivery'), h('span', cedis(fee()))) : null,
         h('li.total', h('span', 'Total'), h('span', cedis(subtotal() + fee())))),
         short ? h('p.real-error', `${store.name} takes orders from ${cedis(store.minOrder)}.`) : null);
@@ -168,7 +168,10 @@ export function createRealCounter(dialog, viewOrder, shopHelp) {
         await startPaying(attempt, r);
       } catch (err) { attempt.error = err.message; }
       finally { attempt.busy = false; redraw(attempt); }
-    } }, h('h2', 'Pickup or delivery'), choice, where, h('label', preview ? 'Sample contact phone' : 'Contact phone', phone), h('label', service ? 'When would you like it?' : 'Note (optional)', note), summary, problem,
+    } }, h('h2', 'Pickup or delivery'), choice, where, h('label', preview ? 'Sample contact phone' : 'Contact phone', phone),
+      service ? h('label', 'When would you like it?', note)
+        : h('details.real-note-field', h('summary', 'Add a note'), h('label', 'Note for the store', note)),
+      summary, problem,
       h('p.real-hint', preview ? 'This payment is simulated.' : 'Pay with MoMo or card through Paystack. The store confirms your order after payment.'));
     if (!ways.length) return clear(body, h('p.real-error', `${store.name} isn’t set up for pickup or delivery yet.`));
     clear(body, form);
@@ -246,7 +249,7 @@ export function createRealCounter(dialog, viewOrder, shopHelp) {
     actions(secondary('Back to street', { 'data-close': '' }), h('button.district-primary', { onclick: () => {
       dialog.close();
       viewOrder(o.code);
-    } }, 'View order'))];
+    } }, 'Track order'))];
   }
 
   dialog.addEventListener('click', e => { if (store && e.target.closest('[data-close]')) dialog.close(); });

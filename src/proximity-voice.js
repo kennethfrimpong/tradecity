@@ -49,7 +49,9 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
   const close = action('×', () => dialog.close(), 'voice-close');
   close.setAttribute('aria-label', 'Close nearby voice');
   const header = element('header', '', 'voice-header');
-  header.append(heading, close);
+  const badge = element('span', 'Off', 'voice-state');
+  badge.setAttribute('aria-hidden', 'true');
+  header.append(heading, badge, close);
   const message = element('p', '', 'voice-message');
   message.setAttribute('role', 'status');
   const controls = element('div', '', 'voice-controls');
@@ -193,6 +195,8 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
     button.hidden=false;
     button.textContent=active?'Voice on':'Voice';
     button.setAttribute('aria-pressed',String(active));
+    badge.textContent = active ? 'On' : joinTimer || checkingAccount ? 'Connecting' : 'Off';
+    badge.classList.toggle('active', active);
     drawMic();
     const connected=[...peers.values()].filter(p=>p.pc.connectionState==='connected').length;
     const failed=[...peers.values()].some(p=>p.failed || p.pc.connectionState==='failed');
@@ -204,7 +208,7 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
         people.length ? 'No nearby players match your voice settings.' :
         'Voice is on. Meet on the same street and floor to talk.' :
         (joinTimer||checkingAccount) ? 'Activating voice…' : !capable ? myId ? 'Voice is unavailable in this room or browser.' : 'Waiting for the street connection…' :
-        'Voice is off. Choose your settings, then activate.');
+        'Set who can talk with you and how to use your mic.');
     if(message.textContent!==status)message.textContent=status;
     const help=selection(modeOptions)==='off' ? 'Hear nearby players with your microphone off.' :
       selection(modeOptions)==='tap' ? 'Your mic starts muted. Tap the mic to switch it on or off.' :

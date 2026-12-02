@@ -145,6 +145,26 @@ function visitHref(withVoice=false){
   return url.href;
 }
 
+const currencyNames=new Intl.DisplayNames('en',{type:'currency'});
+const clocks=new Map();
+function cityInfo(city){
+  return `<p class="home-city-country">${city.country}</p>
+    <div class="home-city-facts"><span><time class="home-city-time"></time> local</span><span class="home-city-currency"><b>${city.currency}</b><span>${currencyNames.of(city.currency)}</span></span></div>`;
+}
+function updateHomeClock(){
+  const clock=main.querySelector('.home-city-time');
+  if(!clock||document.hidden)return;
+  const city=selected();
+  if(!clocks.has(city.timeZone))clocks.set(city.timeZone,new Intl.DateTimeFormat('en',{timeZone:city.timeZone,hour:'numeric',minute:'2-digit'}));
+  const date=new Date();
+  clock.textContent=clocks.get(city.timeZone).format(date);
+  clock.dateTime=date.toISOString();
+}
+if(liveHome){
+  setInterval(updateHomeClock,15000);
+  document.addEventListener('visibilitychange',updateHomeClock);
+}
+
 const openCity = (label=`Enter ${selected().label}`,description=label) => selected().upcoming
   ? `<span class="home-upcoming">${dot} Coming soon</span>`
   : `<a class="home-primary" href="${visitHref()}"${description===label?'':` aria-label="${description}"`}>${label}${icon('diagonal')}</a>`;
@@ -321,8 +341,9 @@ function afterHours(){
   const neighborhood=liveHome&&streetPreviewNames[city.id];
   return `<section class="home-design home-night-original${liveHome?' home-live':''}">${sceneSlot()}${liveHome&&!isFeatured(city.id)?`<div class="home-preview-map" aria-hidden="true">${atlasMap(places,city.id,{locator:true})}</div>`:''}<div class="home-night-shade"></div>${header(true)}
     <div class="home-night-panel"><div>${liveHome&&city.upcoming?openCity():status()}</div>
-      <h1>${city.label}<br><i>${city.upcoming?(neighborhood?'after dark.':'next.'):(state.night?'after dark.':'at sundown.')}</i></h1>
-      <div class="home-area-caption"><p><span class="home-current-area">${city.upcoming?(neighborhood?neighborhood+' · '+city.country:city.country):stop().name+' · '+city.country}</span></p>
+      <h1>${city.label}${liveHome?'':`<br><i>${city.upcoming?'next.':state.night?'after dark.':'at sundown.'}</i>`}</h1>
+      ${liveHome?cityInfo(city):''}
+      <div class="home-area-caption"${liveHome&&city.upcoming&&!neighborhood?' hidden':''}><p><span class="home-current-area">${liveHome?(neighborhood||stop().name):city.upcoming?city.country:stop().name+' · '+city.country}</span></p>
       ${liveHome&&(!city.upcoming||neighborhood)?`<button class="home-cycle" type="button" data-action="cycle" aria-label="${state.paused?'Play':'Pause'} ${neighborhood?'city preview':'neighborhood rotation'}">${icon(state.paused?'play':'pause')}</button>`:''}
       ${neighborhood?`<button class="home-cycle" type="button" data-action="preview-next" aria-label="Next preview scene" title="Next preview scene">${icon('skip')}</button>`:''}</div>
       ${city.upcoming?'':`<div class="home-night-toggle" aria-label="Preview lighting"><button type="button" data-action="day" aria-pressed="${!state.night}">${icon('sunrise')} Sundown</button><button type="button" data-action="night" aria-pressed="${state.night}">${icon('moon')} Night</button></div>`}
@@ -360,6 +381,7 @@ function sceneImage(){
 function render(){
   main.innerHTML=views[state.concept]();
   subtitle=main.querySelector('.home-preview-subtitle');
+  updateHomeClock();
   main.querySelector('.home-stage-slot').append(host);
   const city=selected();
   if(liveHome){
@@ -418,7 +440,7 @@ function scheduleRotation() {
   rotation=setTimeout(()=>{
     if(!dialog.open&&!playerDialog.open&&!pointers.size){
       state.stop=adjacentStop(1).id;
-      main.querySelector('.home-current-area').textContent=stop().name+' · '+selected().country;
+      main.querySelector('.home-current-area').textContent=stop().name;
       main.querySelector('.home-primary').href=visitHref();
       updateStageBackground();
       updateStage();

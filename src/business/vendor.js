@@ -2,9 +2,12 @@ import { vendorDesk } from './vendor-voice.js';
 // TradeCity for vendors: the orders coming in from the street, the products on sale, the
 // store's hours, pickup and delivery, and sales. Works on a phone at the counter.
 import './business.css';
+import '@fontsource-variable/dm-sans';
+import './vendor-dashboard.css';
 import { api, ago, ask, busy, cedis, clear, clock, field, forInput, h, sheet, STATUS, statusChip, toast, toggle, toPesewas, signInCard } from './kit.js';
 
 const app = document.getElementById('app');
+document.body.classList.add('vendor-dashboard');
 const DAYS = [['mon', 'Mon'], ['tue', 'Tue'], ['wed', 'Wed'], ['thu', 'Thu'], ['fri', 'Fri'], ['sat', 'Sat'], ['sun', 'Sun']];
 const MODES = {
   managed: 'TradeCity collects payments and pays you out.',
@@ -50,15 +53,17 @@ function frame() {
   const tabs = h('nav.tabs', { 'aria-label': 'Sections' },
     [['orders', 'Orders'], ['products', 'Products'], ['store', 'Store'], ['voice', 'Voice desk'], ['sales', 'Sales']].map(([key, label]) =>
       h('button', { dataset: { tab: key }, onclick: () => show(key) }, label, key === 'orders' ? h('span.badge', { hidden: true }) : null)));
-  clear(app, h('header.topbar', h('span.mark', 'TRADECITY'), switcher, chipSlot, h('button', { onclick: signOut }, 'Sign out')), tabs, notice, main);
+  clear(app, h('header.topbar', h('div.vendor-topbar-inner',
+    h('div.vendor-brand', h('span.mark', 'TradeCity'), switcher), chipSlot,
+    h('button', { onclick: signOut }, 'Sign out'))), tabs, notice, main);
   paintStatus();
 }
 // A store in draft or paused isn't visible in the street yet; say so until TradeCity switches it on.
-const chipSlot = h('span'), notice = h('div');
+const chipSlot = h('span'), notice = h('div.vendor-notice');
 function paintStatus() {
   const live = info.store.status === 'live', paused = info.store.status === 'paused';
-  clear(chipSlot, live ? null : statusChip(paused ? 'paused' : 'draft'));
-  clear(notice, me.preview ? h('div.callout.warn', { style: 'max-width:860px;margin:14px auto 0' }, 'Shared demo store. Payments and notifications are simulated.') : live ? null : h('div.callout.warn', { style: 'max-width:860px;margin:14px auto 0' },
+  clear(chipSlot, statusChip(live ? 'live' : paused ? 'paused' : 'draft'));
+  clear(notice, me.preview ? h('div.callout.warn', 'Shared demo store · Simulated payments') : live ? null : h('div.callout.warn',
     paused ? 'Your store is paused: shoppers can’t order right now. Contact TradeCity to reopen.' : 'Your store isn’t live in the street yet. Add your products and store details; TradeCity will switch it on.'));
 }
 function show(next) {

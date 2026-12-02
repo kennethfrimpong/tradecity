@@ -317,3 +317,25 @@ button[aria-pressed="true"] .home-switch::after { transform:translateX(12px);bac
   .home-audio-settings .home-mobile-light button[aria-pressed="true"] { background:#f6bd9a25;color:#ffdbb7; }
   .home-voice-demo-link { right:var(--pad); bottom:123px; }
 }
+
+.home-live .home-night-panel h1 { margin-bottom:12px; }
+.home-live .home-night-panel .home-city-country {
+  color:#f6bf91;
+  margin:0 0 13px;
+  font:550 clamp(25px,3.2vw,49px)/1.08 "Fraunces Variable",Georgia,serif;
+  letter-spacing:-.045em;
+}
+.home-city-facts { display:flex;flex-wrap:wrap;align-items:center;gap:5px 12px;color:#f4ddcb;font-size:12px; }
+.home-city-time,.home-city-currency b { font-variant-numeric:tabular-nums;font-weight:760; }
+.home-city-currency { display:flex;align-items:center;gap:6px; }
+.home-city-currency::before { content:"";width:3px;height:3px;margin-right:4px;border-radius:50%;background:#e6bd9c; }
+.home-city-currency span { color:#d8c5bc; }
+.home-live .home-area-caption { margin-top:9px; }
+.home-live .home-area-caption p { color:#ded0c8; }
+@media (max-width:740px) {
+  .home-live .home-night-panel h1 { margin-bottom:8px; }
+  .home-live .home-night-panel .home-city-country { margin-bottom:10px;font-size:clamp(22px,6vw,32px); }
+  .home-city-facts { gap:5px 9px; }
+  .home-city-currency span { display:none; }
+  .home-live .home-area-caption { margin-top:4px; }
+}

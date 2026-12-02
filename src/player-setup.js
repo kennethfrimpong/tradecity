@@ -79,17 +79,19 @@ export function showArrival(dialog, enter, { returning, signOut } = {}) {
   const arrival = () => {
     const look = returning && playerLooks[returning.look];
     show(dialog, 'arrival-panel',
-      h('div.arrival-art', h('img', { src: marketScreenshot, alt: 'Market Lane in TradeCity Accra' }), h('span.arrival-city', 'TradeCity Accra')),
-      h('div.arrival-copy', title(returning ? 'Welcome back, ' + returning.name : 'Mango Junction'),
+      h('div.arrival-art', h('img', { src: marketScreenshot, alt: '' }), h('span.arrival-city', 'Market Lane · Accra')),
+      h('div.arrival-copy', h('small.arrival-kicker', returning ? 'Welcome back' : 'TradeCity Accra'),
+        title(returning ? returning.name : 'Mango Junction'),
         returning ? h('p', [playerCharacters.find(([id]) => id === look?.[0])?.[1], look?.[1]].filter(Boolean).join(' · ') || 'Your saved TradeCity profile') : null,
         button('district-primary', returning ? 'Continue as ' + returning.name : 'Explore as guest', explore),
         h('div.player-actions', button('player-secondary', returning ? 'Change outfit' : 'Customize character', () => {
           showWardrobe(dialog, { profile: returning ?? { ...guest, name: requested }, finish, back: arrival, first: !returning });
-        }), button('player-text', 'Nearby voice', seeVoice),
-        h('a.player-text',{href:'?city=tradecity&boutique=1'},'Boutique'),
-        button('player-text', 'Controller', () => showControllerSetup(dialog,{back:arrival,enter:explore})),
-        button('player-text', 'How to play', () => showPlayGuide(dialog, { online: true, start: explore, back: arrival })),
-        returning && signOut ? button('player-text', 'Sign out', signOut) : null)));
+        }), button('player-text', 'How to play', () => showPlayGuide(dialog, { online: true, start: explore, back: arrival }))),
+        h('details.arrival-options', h('summary', 'More options'),
+          h('div.player-actions', button('player-text', 'Nearby voice', seeVoice),
+            button('player-text', 'Controller', () => showControllerSetup(dialog, { back: arrival, enter: explore })),
+            h('a.player-text', { href: '?city=tradecity&boutique=1' }, 'Boutique'),
+            returning && signOut ? button('player-text', 'Sign out', signOut) : null))));
   };
   arrival();
   const stopWatching=watchControllerMenu(dialog,()=>{
@@ -108,12 +110,12 @@ export function showPlayGuide(dialog, { online, start, back } = {}) {
   const keys = (...values) => h('span.guide-keys', values.map(value => h('kbd', value)));
   const gesture = className => h(`span.${className}`, { 'aria-hidden': 'true' });
   const items = [
-    [touch ? gesture('guide-stick') : keys('W', 'A', 'S', 'D'), 'Move', touch ? 'Drag to move. Double-tap the street to jump. Tap Sit beside a free seat.' : 'Use WASD to move, Shift to jog, Space to jump and X to sit beside a free seat.'],
+    [touch ? gesture('guide-stick') : keys('W', 'A', 'S', 'D'), 'Move', touch ? 'Use the stick to move. Double-tap the street to jump. Tap Sit when a seat is nearby.' : 'Use WASD to move, Shift to jog, Space to jump and X to sit beside a free seat.'],
     [touch ? gesture('guide-drag') : keys('E', 'T'), 'Look and interact', touch ? 'Drag the street to look around. Tap an action when it appears.' : 'Drag to look around. Press E to act or T to talk.'],
     [touch ? gesture('guide-pin') : keys('M'), 'Find your way', 'Open the map, pick a stop and choose Guide me.'],
     [gesture('guide-bag'), 'Shop and check orders', 'Browse at the counter. Track purchases under My orders.'],
   ];
-  if (online) items.push([gesture('guide-friends'), 'Play together', 'Open the same link and meet at the same spot. Look for your friend’s name.']);
+  if (online) items.push([gesture('guide-friends'), 'Meet and talk', 'Invite a friend from People. Meet on the same street and open Voice to talk.']);
   show(dialog, 'guide-panel', h('header.player-panel-header', title('How to play')),
     h('div.guide-grid', items.map(([illustration, label, text]) => h('article.guide-tile', h('div.guide-visual', { 'aria-hidden': 'true' }, illustration),
       h('div', h('h2', label), h('p', text))))),

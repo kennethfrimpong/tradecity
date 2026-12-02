@@ -30,6 +30,7 @@ import { createVisitGamepad } from './visit-gamepad.js';
 import { createDressedPlayer } from './player-looks.js';
 import { shopVoice } from './shop-voice.js';
 import boutiqueCatalog from '../commerce/src/boutique-catalog.json';
+import './night-panels.css';
 // Real stores replace demo shops before the street is built; started now so it overlaps loading.
 const storesReady = loadRealStores();
 const boutiqueReady = api('/boutique').catch(() => null);

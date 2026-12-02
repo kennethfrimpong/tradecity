@@ -40,18 +40,30 @@ async function start() {
     event.preventDefault(); go(key);
   } }, h('span.ops-nav-icon', { 'aria-hidden': 'true' }, pages[key][1]), pages[key][0]);
   const signedIn = me.user.email ?? me.user.phone;
-  const sidebar = h('aside.ops-sidebar', h('a.ops-brand', { href: '#overview', onclick: event => { event.preventDefault(); go('overview'); } },
-    h('span.ops-brand-mark', { 'aria-hidden': 'true' }, h('i'), h('i'), h('i')), h('span', 'TradeCity', h('small', 'Studio'))),
-  h('nav.ops-nav', { 'aria-label': 'Studio navigation' }, nav('overview'),
+  const brand = h('a.ops-brand', { href: '#overview', onclick: event => { event.preventDefault(); go('overview'); } },
+    h('span.ops-brand-mark', { 'aria-hidden': 'true' }, h('i'), h('i'), h('i')), h('span', 'TradeCity', h('small', 'Studio')));
+  const sidebar = h('aside.ops-sidebar', h('div.ops-sidebar-head', brand,
+    h('button.ops-mobile-nav', { type: 'button', 'aria-controls': 'ops-navigation', 'aria-expanded': 'false',
+      onclick: event => {
+        const button = event.currentTarget;
+        button.setAttribute('aria-expanded', String(button.getAttribute('aria-expanded') !== 'true'));
+      } }, 'Sections')),
+  h('nav.ops-nav', { id: 'ops-navigation', 'aria-label': 'Studio navigation' }, nav('overview'),
     h('div.ops-nav-group', h('span', 'Platform'), nav('people'), nav('rooms'), nav('voice'), nav('features'), nav('system')),
     h('div.ops-nav-group', h('span', 'Commerce'), nav('stores'), nav('orders'), nav('money'), nav('applications'))),
   h('footer.ops-account', h('span.ops-avatar', { 'aria-hidden': 'true' }, (me.user.name ?? signedIn).slice(0, 2).toUpperCase()),
     h('div', h('strong', 'Administrator'), h('small', { title: signedIn }, signedIn))));
-  const topbar = h('header.ops-topbar', h('span.ops-workspace', 'Workspace'),
+  const topbar = h('header.ops-topbar',
     h('span.ops-environment', h('i', { 'aria-hidden': 'true' }), me.preview ? 'Friends preview' : 'Commerce'),
     h('span.ops-test-label', me.preview ? 'Test payments' : ''),
     h('button.ops-signout', { type: 'button', onclick: signOut }, 'Sign out'));
   clear(app, h('a.ops-skip', { href: '#ops-main' }, 'Skip to content'), h('div.ops-shell', sidebar, h('div.ops-workspace-body', topbar, main)));
+  sidebar.addEventListener('keydown', event => {
+    const toggle = sidebar.querySelector('.ops-mobile-nav[aria-expanded="true"]');
+    if (event.key !== 'Escape' || !toggle) return;
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.focus();
+  });
   window.addEventListener('hashchange', () => { if (location.hash !== '#ops-main') show(sectionFromLocation()); });
   show(sectionFromLocation());
 }
@@ -67,6 +79,7 @@ function go(next, filter) {
 }
 function show(next, moveFocus = false) {
   tab = next;
+  app.querySelector('.ops-mobile-nav')?.setAttribute('aria-expanded', 'false');
   for (const item of app.querySelectorAll('.ops-nav-link')) item.setAttribute('aria-current', item.dataset.tab === tab ? 'page' : 'false');
   const target = h('div.ops-view', h('div.ops-loading', { role: 'status' }, 'Loading…'));
   view = target;
