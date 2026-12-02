@@ -111,7 +111,7 @@ export function showPlayGuide(dialog, { online, start, back } = {}) {
   const keys = (...values) => h('span.guide-keys', values.map(value => h('kbd', value)));
   const gesture = className => h(`span.${className}`, { 'aria-hidden': 'true' });
   const items = [
-    [touch ? gesture('guide-stick') : keys('W', 'A', 'S', 'D'), 'Move', touch ? 'Use the stick to move. Double-tap the street to jump. Tap Sit when a seat is nearby.' : 'Use WASD to move, Shift to jog, Space to jump and X to sit beside a free seat.'],
+    [touch ? gesture('guide-stick') : keys('W', 'A', 'S', 'D'), 'Move', touch ? 'Use the stick to move. Double-tap the street to jump. Tap Sit when a seat is nearby.' : 'Use WASD to move, Shift to sprint, Space to jump and X to sit beside a free seat.'],
     [touch ? gesture('guide-drag') : keys('E', 'T'), 'Look and interact', touch ? 'Drag the street to look around. Tap an action when it appears.' : 'Drag to look around. Press E to act or T to talk.'],
     [touch ? gesture('guide-pin') : keys('M'), 'Find your way', 'Open the map, pick a stop and choose Guide me.'],
     [touch ? gesture('guide-phone') : keys('P'), 'Phone', touch ? 'Tap the handset to open your apps.' : 'Press P to open the handset, or use D-pad Up on a controller.'],
@@ -193,11 +193,11 @@ export function showWardrobe(dialog, { profile, finish, back, first = false }) {
   const outfits = h('div.wardrobe-choices', { role: 'group', 'aria-label': 'Outfit' });
   const message = h('p.setup-error', { role: 'alert' });
   let walking = false;
-  const walk = button('player-preview-toggle', 'Preview jog', () => {
+  const walk = button('player-preview-toggle', 'Preview walk', () => {
     walking = !walking;
     preview.walk(walking);
     walk.setAttribute('aria-pressed', String(walking));
-    walk.textContent = walking ? 'Stop preview' : 'Preview jog';
+    walk.textContent = walking ? 'Stop preview' : 'Preview walk';
   });
   walk.setAttribute('aria-pressed', 'false');
   stage.append(walk);

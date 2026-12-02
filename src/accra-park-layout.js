@@ -1,0 +1,113 @@
+// The same geometry drives visuals, collision, wayfinding and validation on the room worker.
+export const accraPark = { left:4, right:81, front:100.2, back:177 };
+export const parkGate = { x:25.8, width:9 };
+export const parkArrival = {id:'accra-park',name:'Accra Park',description:'Great Lawn, waterside walk and hedge maze',x:25.8,z:111,yaw:Math.PI,pitch:.15};
+export const mazeStart = [26, 113.1];
+export const mazeCourse = 'accra-hedge-1';
+const left=8, front=116, size=4, width=9, depth=10;
+const count=width*depth;
+const start=4, finish=width*(depth-1)+7;
+const walls=Array.from({length:count},()=>[true,true,true,true]);
+const visited=new Set([start]);
+const stack=[start];
+const directions=[[0,-1],[1,0],[0,1],[-1,0]];
+let seed=0x281189;
+function random(max) {
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+  return Math.floor(seed/4294967296*max);
+}
+function neighbor(index,direction) {
+  const [dx,dz]=directions[direction], x=index%width+dx, z=Math.floor(index/width)+dz;
+  return x>=0&&x<width&&z>=0&&z<depth ? z*width+x : -1;
+}
+function open(index,direction,next) {
+  walls[index][direction]=walls[next][(direction+2)%4]=false;
+}
+while(stack.length){
+  const index=stack.at(-1), options=directions.map((_,d)=>[d,neighbor(index,d)]).filter(([,next])=>next>=0&&!visited.has(next));
+  if(!options.length){stack.pop();continue;}
+  const [d,next]=options[random(options.length)];
+  open(index,d,next); visited.add(next); stack.push(next);
+}
+// A few links create route choices and make the return leg less predictable.
+for(const [index,d] of [[4,1],[16,2],[28,2],[39,1],[49,2],[68,1],[72,1],[78,2]])open(index,d,neighbor(index,d));
+walls[start][0]=false;
+walls[finish][2]=false;
+const center = index => [left+((index%width)+.5)*size, front+(Math.floor(index/width)+.5)*size];
+const near = (a,b,distance) => Math.hypot(a[0]-b[0],a[1]-b[1])<=distance;
+export const mazeFinish = [center(finish)[0],front+depth*size+2.3];
+export const mazeCheckpoints = [18, 43, 82].map(center);
+export const mazeCheckpointCount=mazeCheckpoints.length;
+export const mazeBounds = { left:left-1.3, right:left+width*size+1.3, front:110.4, back:160.7 };
+export const hedgeHeight = 2.45;
+export const hedgeThickness = .52;
+export const mazeWalls=[];
+for(let index=0;index<count;index++){
+  const [x,z]=center(index), [north,east,south,west]=walls[index];
+  if(north)mazeWalls.push({x,z:z-size/2,w:size+hedgeThickness,d:hedgeThickness});
+  if(west)mazeWalls.push({x:x-size/2,z,w:hedgeThickness,d:size+hedgeThickness});
+  if(east&&index%width===width-1)mazeWalls.push({x:x+size/2,z,w:hedgeThickness,d:size+hedgeThickness});
+  if(south&&index>=count-width)mazeWalls.push({x,z:z+size/2,w:size+hedgeThickness,d:hedgeThickness});
+}
+
+export const parkPaths = [
+  [[25.8,100.1],[25.8,110.6],[47.7,110.6],[51.6,117.6],[51.6,136.4],[50.3,146.1],[46.6,157.8],[47.7,166],[60.4,171.2],[75.4,165.9],[76.2,143.4],[76.4,126.3],[70.4,113.8],[59.8,110.7],[47.7,110.6]],
+  [[25.8,110.6],mazeStart,[26,118]],
+  [[38,153],mazeFinish,[46.6,157.8]],
+  [[51.6,136.4],[60.2,138],[69.2,136.4],[76.2,133.6]],
+  [[47.7,166],[57.2,163.4],[63.6,163.4],[69.9,159.6],[75.4,159.5]],
+];
+export const parkStepSurface = (x,z) => {
+  if(x>8&&x<44&&z>116&&z<156)return 'trail';
+  if(x>54.1&&x<73.9&&Math.abs(z-163.4)<1.04)return 'stone';
+  for(const [index,path] of parkPaths.entries()){
+    const width=index===0?1.61:index===3?1.47:1.10;
+    for(let i=1;i<path.length;i++){
+      const [ax,az]=path[i-1], [bx,bz]=path[i], dx=bx-ax,dz=bz-az;
+      const t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz)));
+      if(Math.hypot(x-ax-t*dx,z-az-t*dz)<=width)return 'trail';
+    }
+  }
+  return 'grass';
+};
+export const parkLamps = [[22.2,103],[30,109],[43.2,110.5],[50,117],[50,127],[51.5,138],[46.3,152],[43.9,159],[49,166],[56,169],[72,168],[75.8,155],[75,142],[74,126],[70,115],[21.4,113.4],[33,113.3],[55.6,137.7],[66.5,136.9]];
+export const insidePark = (x,z) => x>accraPark.left && x<accraPark.right && z>=accraPark.front && z<accraPark.back;
+export const atMazeStart = (x,z) => near([x,z],mazeStart,2.55);
+export const atMazeFinish = (x,z) => near([x,z],mazeFinish,1.45);
+export const inMazeCourse = (x,z) => x>mazeBounds.left && x<mazeBounds.right && z>mazeBounds.front && z<mazeBounds.back;
+export const mazeMarkerAt = (x,z) => mazeCheckpoints.findIndex(point=>near([x,z],point,1.13));
+
+export const parkPlace = {id:parkArrival.id,name:parkArrival.name,category:'Park & recreation',point:mazeStart,look:[26,131],
+  keywords:'park hedge maze friends solo race leaderboard landscape lawn pond palm gardens exchange'};
+
+export const parkTrees = [
+  [18,103,6,1],[22,106,6.3,1],[30,104,6.7,1],[35,107,6.8,1],[40,104,7.1],[6.8,109,6],[12.7,110,5],
+  [17,114,5.4,1],[31,114,6,1],[37,112.4,5.6,1],[43,113,6],[47.2,117,6.4],[48.5,124,7.2],[48.1,131,6],
+  [47.2,139,7],[47.5,147,6.5],[45.8,151.5,6],[42,160,6.8],[45.6,164,7],[51,168.9,8],[57,172.6,7],
+  [65,173.3,8.7],[70,171.8,7.6],[77.3,170.4,8.2],[78.6,159.5,6.2],[78,152.7,7.4],[79,144,8.4],[77.8,135.8,7.1],
+  [78.7,128.1,7.8],[71.5,110,6.8],[67.1,107.5,6.4],[61.6,106.6,7.2],[56.4,107.5,6.7,1],[52.3,107.1,5.6,1],
+  [57.8,118.8,7.2],[69.2,119,6.8],[54.8,134.8,6.8],[72.9,131.5,6.9],[63.6,144,7.5],[71.5,144,6.8],
+  [57.8,145,6.4],[52.8,151,6.4],[50.6,160.9,7.2],[66.6,168.6,7],[75.4,161.1,6.4],
+  [6.3,119,6.1],[6.4,130,5.8],[6.3,138.7,7.3],[6.3,148.8,7.4],[7.1,157.5,7.2],[12.4,163.8,7.8],
+  [19,161.4,6.8],[26,166.2,7.7],[34.5,162,7.3],[10.1,171,7.8],[23.7,172.6,8.0],[35.8,172.7,8.0],
+];
+export const pondCenter=[64.6,158];
+export const pondOutline=Array.from({length:52},(_,i)=>{
+  const angle=i/52*Math.PI*2;
+  const ripple=1+.085*Math.cos(angle*3-.56)+.048*Math.sin(angle*5);
+  return [pondCenter[0]+10.1*ripple*Math.cos(angle),pondCenter[1]+10.0*ripple*Math.sin(angle)];
+});
+export const pondBands=Array.from({length:44},(_,index)=>{
+  const d=.5,z=147.3+d*(index+.5);
+  const intersections=pondOutline.flatMap(([x0,z0],i)=>{
+    const [x1,z1]=pondOutline[(i+1)%pondOutline.length];
+    return (z0<=z&&z1>z)||(z1<=z&&z0>z)?[x0+(x1-x0)*(z-z0)/(z1-z0)]:[];
+  }).sort((a,b)=>a-b);
+  if(intersections.length<2)return null;
+  const first=intersections[0],last=intersections.at(-1);
+  return {x:(first+last)/2,z,w:last-first,d};
+}).filter(Boolean);
+export const parkBackdropTrees=Array.from({length:23},(_,i)=>{
+  if(i<12)return [3+i*7.4,180+(i%3)*4.3,7.9+i%5*1.1];
+  return [85+(i%3)*3.8,103+(i-12)*7.2,8.5+i%4*1.37];
+});

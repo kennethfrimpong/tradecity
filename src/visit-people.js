@@ -140,6 +140,7 @@ export async function actor(scene, id, idle = 'Idle', { rides = false, relaxedSt
       facing:+group.rotation.y.toFixed(3),turnSteps:pivot.count() }) : undefined,
     animate(dt,speed=0,attention=0,seatWeight=0,pitch=0,carrying=false,pose=0,verticalSpeed,windup=0){
     const previous=pace;
+    let footstep=null;
     pace=THREE.MathUtils.damp(pace,speed,13,dt);
     const airborne=pose===3;
     if(airLast&&!airborne)landing=.19;
@@ -148,12 +149,16 @@ export async function actor(scene, id, idle = 'Idle', { rides = false, relaxedSt
     landing=Math.max(0,landing-dt);
     jumpBlend=THREE.MathUtils.damp(jumpBlend,airborne?1:0,airborne?16:12,dt);
     const moving=THREE.MathUtils.smoothstep(pace,.025,.67) * (1-seatWeight) * (1-jumpBlend*.86);
-    const running=playerPace ? THREE.MathUtils.smoothstep(pace,1.75,2.55) : THREE.MathUtils.smoothstep(pace,1.9,2.95);
+    const running=playerPace ? THREE.MathUtils.smoothstep(pace,2.6,3.9) : THREE.MathUtils.smoothstep(pace,1.9,2.95);
     clock+=dt;
     if(walk&&jog){
       const walkDistance=playerStride?.walk ?? (walkingStyle ? walkingStyle.distance*group.scale.x : 1.25*walk.getClip().duration);
       const stride=THREE.MathUtils.lerp(walkDistance,playerStride?.jog ?? 2.60*jog.getClip().duration,running);
-      phase=(phase+dt*pace/stride)%1;
+      const next=(phase+dt*pace/stride);
+      // The gait cycles place a heel at phases .34 and .84 after jog phase alignment.
+      const priorStep=Math.floor((phase+.16)*2), nextStep=Math.floor((next+.16)*2);
+      if(playerPace && speed>.44 && !airborne && !seatWeight && nextStep!==priorStep)footstep=nextStep%2?'left':'right';
+      phase=next%1;
       walk.paused=jog.paused=true;
       walk.time=phase*walk.getClip().duration;
       // The jog clip lands later than the walk clip. Align their contact phases before blending.
@@ -203,6 +208,7 @@ export async function actor(scene, id, idle = 'Idle', { rides = false, relaxedSt
       }
       spine.rotation.x+=.11*compression;
     } else if (!seatWeight) applyStanding?.(dt,rest,delta/dt,attention);
+    return footstep;
   }};
 
 }

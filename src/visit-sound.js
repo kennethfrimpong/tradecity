@@ -8,14 +8,19 @@ import { createMusicRotation, fieldPlaylist, radioPlaylists, recordings } from '
 // day, footsteps that change with the floor, and one-shots for game events. The clips are
 // made by tools/make-sounds.mjs; until they exist the old filtered-noise bed stands in.
 const urls = import.meta.glob('./assets/sound/*.mp3', { query: '?url', import: 'default', eager: true });
-const urlOf = file => urls['./assets/sound/' + file];
-const clip = name => { const c = manifest.clips?.[name]; return c && c.files.every(urlOf) ? c : null; };
+const footstepUrls=import.meta.glob('./assets/footsteps/*.mp3',{query:'?url',import:'default',eager:true});
+const footstepClips=Object.fromEntries(['stone','tile','trail','grass'].map(surface=>[
+  'footstep-'+surface,{files:Array.from({length:6},(_,i)=>`${surface}-${i+1}.mp3`)},
+]));
+const urlOf = file => urls['./assets/sound/' + file] ?? footstepUrls['./assets/footsteps/' + file];
+const clip = name => { const c = footstepClips[name] ?? manifest.clips?.[name]; return c && c.files.every(urlOf) ? c : null; };
 const PREF = 'tradecity.sound', MUSIC_PREF = 'tradecity.music';
 const STREET_CLIP_CACHE = 72;
 // Clips are normalised when made (beds by loudness, one-shots by peak); these set the balance.
 // Positional sounds are the level heard right next to the source; distance takes them down.
 const LEVELS = {
-  bed: .8, 'step-pavement': .42, 'step-tile': .36, pay: .6, cash: .7, stamp: .9, errand: .55, tick: .9, serve: .8, scoop: .7,
+  bed: .8, 'step-pavement': .42, 'step-tile': .36,
+  'footstep-stone': .52, 'footstep-tile': .47, 'footstep-trail': .50, 'footstep-grass': .49, pay: .6, cash: .7, stamp: .9, errand: .55, tick: .9, serve: .8, scoop: .7,
   'shop-door': .5, voice: .75, 'frozy-bell': .5, 'lift-ding': .32, 'lift-doors': .55, 'lift-hum': .9, map: .7,
   'car-engine': 1.6, 'trotro-engine': 1.8, 'car-horn': .75, 'van-door': .7, 'car-door': .6,
   goat: .55, sheep: .5, rooster: .3, 'far-horn': .2, 'far-moto': .3, 'far-dog': .22,
@@ -44,7 +49,7 @@ export function createVisitSound() {
   onSoundLevels(levels => { environment = levels.environment / 100; mix(); });
   let enabled = false, indoor = false, zone = 'street', night = 0, started = false;
   const buffers = new Map(), ready = new Map();
-  const streetCache = new Set();
+  const streetCache = new Set(), recentFootstep=new Map();
   const bedGains = new Map();
   const loops = new Map(), vehicles = new Map(), timers = {}, recent = [];
   // The listener: the player's position and the camera's facing, flattened onto the ground.
@@ -116,6 +121,7 @@ export function createVisitSound() {
   async function startBeds() {
     if (started) return;
     started = true;
+    for(const name of Object.keys(footstepClips))void load(name);
     const names = Object.keys(manifest.clips ?? {}).filter(n => n.startsWith('amb-') && clip(n));
     if (!names.length) return startFallback();
     await Promise.all(names.map(async name => {
@@ -186,14 +192,14 @@ export function createVisitSound() {
   }
 
   let talking = null;
-  function play(name, { gain = 1, rate = 1, pan = 0, bus = sfx, solo = false } = {}) {
+  function play(name, { gain = 1, rate = 1, pan = 0, bus = sfx, solo = false, take } = {}) {
     if (!enabled || context?.state !== 'running') return false;
     const loaded = buffers.get(name);
     if (!loaded) { if (clip(name)) load(name); return false; }
     loaded.then(list => {
       if (!list?.length) return;
       const source = context.createBufferSource(), level = context.createGain(), panner = context.createStereoPanner();
-      source.buffer = list[Math.floor(Math.random() * list.length)];
+      source.buffer = list[take ?? Math.floor(Math.random() * list.length)];
       source.playbackRate.value = rate;
       level.gain.value = gain * (LEVELS[name] ?? (LINES[name] ? LEVELS.voice : .7));
       panner.pan.value = pan;
@@ -600,8 +606,15 @@ export function createVisitSound() {
       if (zone === nextZone && night === n) return;
       zone = nextZone; night = n; mix();
     },
-    step() {
-      if (!play(indoor ? 'step-tile' : 'step-pavement', { gain: .8 + Math.random() * .25, rate: .92 + Math.random() * .16 })) synthStep();
+    step({foot,running,surface=indoor?'tile':'stone'}) {
+      const name='footstep-'+surface;
+      const side=foot==='left' ? 0 : 3, key=name+side;
+      const previous=recentFootstep.get(key);
+      let take=side+Math.floor(Math.random()*(previous===undefined?3:2));
+      if(previous!==undefined&&take>=previous)take++;
+      recentFootstep.set(key,take);
+      const options={take,pan:foot==='left'?-.095:.095,gain:running?spread(.96,1.13):spread(.65,.84),rate:running?spread(.91,1.0):spread(.96,1.05)};
+      if(!play(name,options)&&!play(indoor?'step-tile':'step-pavement',{gain:.72,rate:options.rate}))synthStep();
     },
     cue(name, options) { if (name === 'errand') stinger(); return play(name, options); },
     // A line of dialogue (src/voice-lines.js), close by and centred.

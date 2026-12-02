@@ -189,7 +189,7 @@ function clerk(ctx, seen, pick, end) {
     { key: 'buy', text: 'I’d like to buy something', next: () => ctx.browse() ? null : menu(SHOP_COUNTER) },
     { key: 'best', text: 'What do you recommend?', next: () => {
       const [item, , price] = pick(shop.products);
-      return menu(price ? `Our ${item[0].toLowerCase() + item.slice(1)} is the best around. ${cedisText(price)} cedis.` : `${item}? I can do that for you today.`);
+      return {...menu(price ? `Our ${item[0].toLowerCase() + item.slice(1)} is the best around. ${cedisText(price)} cedis.` : `${item}? I can do that for you today.`),product:item};
     } },
     { key: 'hours', text: 'When are you open?', next: () => menu(opens === undefined ? SHOP_HOURS
       : opens === 0 && closes === 24 ? 'You can come by any time.' :

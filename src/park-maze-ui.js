@@ -1,0 +1,151 @@
+import { h } from './business/kit.js';
+import { atMazeFinish, atMazeStart, inMazeCourse, mazeCheckpointCount, mazeMarkerAt } from './accra-park-layout.js';
+import './park-maze-ui.css';
+
+const ready={phase:'idle'};
+const totalMask=(1<<mazeCheckpointCount)-1;
+const format=ms=>{
+  const centiseconds=Math.floor(ms/10);
+  return `${Math.floor(centiseconds/6000)}:${String(Math.floor(centiseconds/100)%60).padStart(2,'0')}.${String(centiseconds%100).padStart(2,'0')}`;
+};
+
+export function createMazeUI({button,dialog,strip,player,send,room,onOpen,onClose,canOpen}) {
+  let state=ready, board=null, connected=false, selected='solo', tab='play', notice='', practice=null, saved=null;
+  const close=()=>dialog.close();
+  const elapsed=()=>state.ms+(state.phase==='running'?performance.now()-state.at:0);
+  const control=(label,action,primary=false,disabled=false)=>h('button',{type:'button',className:primary?'maze-primary':'maze-secondary',onclick:action,disabled},label);
+  const action=(type)=>{notice='';if(!send({t:'maze-'+type})){notice='Connecting to the shared street.';draw();}};
+  const currentState=()=>practice?.state ?? state;
+
+  function boardView(){
+    const section=h('section.maze-board',{ 'aria-label':'Weekly leaderboard'},
+      h('div.maze-tabs',{'aria-label':'Leaderboard mode'},['solo','team'].map(mode=>
+        h('button',{type:'button','aria-pressed':String(selected===mode),onclick:()=>{selected=mode;draw();dialog.querySelector('.maze-tabs [aria-pressed="true"]')?.focus();}},mode==='solo'?'Solo':'Teams'))));
+    if(!connected){section.append(h('p.maze-detail','Connect to the shared street to see ranked times.'));return section;}
+    if(!board){section.append(h('p.maze-detail','Loading times…'));return section;}
+    const rows=board[selected];
+    section.append(h('p.maze-detail','Week of '+new Intl.DateTimeFormat('en-GH',{day:'numeric',month:'long',timeZone:'UTC'}).format(new Date(board.week))),
+      rows.length?h('ol.maze-times',rows.map(row=>h('li',h('span',row.names.join(' + ')),h('time',format(row.ms))))):h('p.maze-empty','No finishes yet. Set the first time.'));
+    return section;
+  }
+
+  function copyInvite(){
+    const code=room()?.code;
+    if(!code)return;
+    const url=new URL(location.href);
+    url.search='';url.hash='';
+    for(const [key,value] of Object.entries({city:'tradecity',arrival:'accra-park',enter:'1',room:code}))url.searchParams.set(key,value);
+    const field=dialog.querySelector('input');
+    if(field){field.value=url.href;field.hidden=false;field.focus();field.select();}
+    navigator.clipboard?.writeText(url.href).then(()=>{const message=dialog.querySelector('.maze-notice');if(message)message.textContent='Invite link copied.';}).catch(()=>{});
+  }
+  function playView() {
+    const run=currentState();
+    if(run.phase==='finished'){
+      return h('div.maze-result',h('strong',format(run.ms)),h('p',practice?'Practice complete.':saved===false?'Finished. Your time could not be saved.':saved===true?'Your time is recorded.':'Run complete.'),
+        control('Weekly leaderboard',()=>switchTab('board'),true), control('Another run',()=>{practice=null;state=ready;draw();}));
+    }
+    if(run.phase==='running'){
+      return h('div.maze-block',h('p',`${run.collected} of ${mazeCheckpointCount} waymarks found.`),
+        control('Resume run',close,true),control('End run',()=>{if(practice){practice=null;state=ready;draw();}else action('leave');}));
+    }
+    if(run.phase==='lobby'){
+      return h('div.maze-block',h('h2','Your team'), h('p.maze-detail',`${run.players.length} / 4 players at the maze lobby`),
+        h('ul.maze-runners',run.players.map(name=>h('li',name))),
+        run.host ? control('Start team run',()=>action('go'),true,run.players.length<2) : h('p.maze-detail','The host starts once everyone is at the entrance.'),
+        control('Leave team',()=>action('leave')), inviteControls());
+    }
+    const near=atMazeStart(player.x,player.z);
+    return h('div.maze-block',
+      h('p','Find all three brass waymarks, then walk through the finish gate. Teams share waymarks and finish together.'),
+      near?h('div.maze-options',
+        control(connected?'Start solo':'Start solo practice',()=>{
+          if(connected)action('solo');
+          else {practice={start:performance.now(),mask:0,state:{phase:'running',mode:'solo',collected:0}};close();}
+        },true),
+        control('Play with friends',()=>action('team'),false,!connected)):
+        h('p.maze-detail','Return to the maze entrance for another run. Follow the path back to the park gate.'),
+      connected&&near?inviteControls():null,
+      !connected&&near?h('p.maze-detail','Ranked runs and teams are available on the shared street.'):null);
+  }
+  function inviteControls(){
+    if(!room()?.code)return null;
+    return h('div.maze-share',control('Copy friend invite',copyInvite),h('input',{readOnly:true,hidden:true,'aria-label':'Maze invite link'}));
+  }
+  function switchTab(next){
+    tab=next;
+    if(next==='board'&&connected)send({t:'maze-board'});
+    draw();dialog.querySelector('.maze-nav [aria-pressed="true"]')?.focus();
+  }
+  function draw(){
+    if(!dialog.open)return;
+    const pressed=name=>String(name===tab);
+    dialog.replaceChildren(
+      h('header.maze-head',h('div',h('p','Accra Park'),h('h1',{id:'maze-title',tabIndex:-1},'Hedge maze')),
+        h('button.maze-close',{type:'button',onclick:close,'aria-label':'Close hedge maze'},'×')),
+      h('nav.maze-nav',{'aria-label':'Hedge maze'},
+        h('button',{type:'button','aria-pressed':pressed('play'),onclick:()=>switchTab('play')},'Play'),
+        h('button',{type:'button','aria-pressed':pressed('board'),onclick:()=>switchTab('board')},'Leaderboard')),
+      tab==='board'?boardView():playView(),
+      h('p.maze-notice',{role:'status'},notice || state.reason || ''),
+    );
+  }
+  function show(next='play'){
+    tab=next;
+    if(!dialog.open){onOpen();dialog.showModal();}
+    draw();
+    dialog.querySelector('h1').focus();
+  }
+  button.onclick=()=>{notice='';show();};
+  strip.onclick=()=>{if(!dialog.open&&canOpen())show();};
+  dialog.addEventListener('close',onClose);
+  function receive(message){
+    if(message.t==='maze-board'){
+      board=message;
+      if(message.saved!==undefined)saved=message.saved;
+      if(tab==='board'||state.phase==='finished')draw();
+    }else if(message.t==='maze-note'){
+      notice=message.reason;draw();
+    }else if(message.t==='maze-state'){
+      const previous=state.phase;
+      state={...message,at:performance.now()};
+      notice='';
+      if(state.phase==='running'&&previous!=='running'){saved=null;if(dialog.open)close();}
+      else if(state.phase==='finished'&&canOpen())show();
+      else draw();
+    }
+  }
+  function update(now){
+    const {x,z,y}=player;
+    if(practice?.state.phase==='running'){
+      if(!inMazeCourse(x,z)||now-practice.start>480000)practice=null;
+      else{
+        const mark=Math.abs(y)<.55?mazeMarkerAt(x,z):-1;
+        if(mark>=0)practice.mask|=1<<mark;
+        practice.state.collected=practice.mask.toString(2).replaceAll('0','').length;
+        if(practice.mask===totalMask&&atMazeFinish(x,z)){
+          practice.state.phase='finished';practice.state.ms=now-practice.start;
+          if(canOpen())show();
+        }
+      }
+    }
+    const run=currentState(), near=atMazeStart(x,z), finish=atMazeFinish(x,z);
+    button.hidden=!((near||finish)&&Math.abs(y)<.55);
+    const label=finish?'Maze results':'Hedge maze';
+    if(button.lastElementChild.textContent!==label)button.lastElementChild.textContent=label;
+    strip.hidden=run.phase!=='running';
+    if(!strip.hidden){
+      const time=format(practice?now-practice.start:elapsed());
+      const copy=run.collected===mazeCheckpointCount ? (run.mode==='team'&&run.finishers? `Finish together • ${run.finishers}/${run.size} at gate` : 'Go to the finish gate') :
+        `${run.collected} / ${mazeCheckpointCount} waymarks`;
+      const [display,status]=strip.children;
+      if(display.textContent!==time)display.textContent=time;
+      if(status.textContent!==copy)status.textContent=copy;
+    }
+  }
+  return {receive,update,connection(active){
+    connected=active;
+    if(!active){board=null;if(state.phase==='running'||state.phase==='lobby')state={phase:'stopped',reason:'The room connection ended.'};}
+    draw();
+  },info:()=>({...currentState(),connected,board})};
+}

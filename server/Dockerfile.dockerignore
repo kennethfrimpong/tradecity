@@ -18,3 +18,10 @@
 !src/mall-layout.js
 !src/mall-wing-layout.js
 !src/garden-layout.js
+
+!server/street-rides.mjs
+!server/ride-stops.mjs
+!server/park-maze.mjs
+!server/park-maze-board.mjs
+!src/accra-park-layout.js
+!src/accra-brand-catalog.js

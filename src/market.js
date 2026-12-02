@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { parkBackdropTrees, parkTrees } from './accra-park-layout.js';
 import { grove } from './garden-layout.js';
 import { eastTrees } from './east-junction-layout.js';
 
@@ -43,6 +44,8 @@ export async function furnishMarket(scene) {
     const palm=i%3===1||i>9;
     place(palm?'palm':'acacia',x,.055,z,palm?5.7+(i%3)*.44:4.1+(i%4)*.36,i*2.39,false);
   }
+  for (const [i,[x,z,height,palm]] of parkTrees.entries())place(palm?'palm':'acacia',x,.006,z,height,i*2.39,i%12===0);
+  for(const [i,[x,z,height]] of parkBackdropTrees.entries())place(i%5===0?'palm':'acacia',x,-.13,z,height,i*1.34,false);
   for (const [i, [x, z]] of eastTrees.entries()) {
     const palm = i === 2 || i === 4;
     place(palm ? 'palm' : 'acacia', x, .48, z, palm ? 5.6 : 4.15 + i % 3 * .35, i * 2.39, i < 3);

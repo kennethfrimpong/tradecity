@@ -150,8 +150,7 @@ function productDialog(product) {
       h('p.detail-price', productPrice(product)),
       nkutoProductDetails[product.id] ? h('p.clerk-note', intro(product)) : null,
       listenButton(product), stockText(product) ? h('p.stock', stockText(product)) : null,
-      h('div.detail-actions', canAdd(product) ? button('Add to basket', () => add(product), 'primary') : null,
-        product.url ? h('a', {href:product.url, target:'_blank', rel:'noopener'}, 'View on Nkuto Haven') : null),
+      canAdd(product) ? h('div.detail-actions', button('Add to basket', () => add(product), 'primary')) : null,
     )),
     h('footer.detail-footer', basketButton()),
   );
@@ -230,11 +229,16 @@ function directory(products) {
 function kiosk(products) {
   if (kioskLobby()) {
     const settings = brandSettings[store];
-    return h('section.kiosk-start', h('h2', 'Choose a category'), h('div.kiosk-categories', settings.categories.map((name, index) => {
+    const featured = [...new Set([
+      ...settings.picks.map(id => products.find(product => keyOf(product) === id && canAdd(product))),
+      ...products.filter(canAdd),
+    ].filter(Boolean))].slice(0, 4);
+    return h('div.kiosk-lobby-content', h('section.kiosk-start', h('h2', 'Shop by category'), h('div.kiosk-categories', settings.categories.map((name, index) => {
       const product = products.find(item => keyOf(item) === settings.picks[index]) ?? products.find(item => settings.group(item) === name);
       const count = products.filter(item => settings.group(item) === name).length;
       return button([image(product, '', 'eager'), h('span.kiosk-category-copy', h('strong', name), h('span', `${count} products`))], () => setCategory(name), 'kiosk-category');
-    })));
+    }))), h('section.kiosk-featured', h('h2', 'Featured products'),
+      h('div.kiosk-products', (featured.length ? featured : products.slice(0, 4)).map(product => tile(product)))));
   }
   return h('div.kiosk-products', products.map(product => tile(product)));
 }

@@ -26,6 +26,8 @@ import { decodePosition, encodeSnapshot } from './protocol.mjs';
 import { resourceSampler, startRoomOperations } from './room-ops.mjs';
 import { voiceEnabled, voiceOperator, voiceWorker } from './voice-pilot.mjs';
 import { createStreetRides } from './street-rides.mjs';
+import { createParkMaze } from './park-maze.mjs';
+import { createMazeBoard } from './park-maze-board.mjs';
 
 const PORT = Number(process.env.PORT) || 2567;
 const WORKERS = Math.max(1, Number(process.env.WORKERS) || 1);
@@ -73,6 +75,7 @@ function primary() {
   const invitations = new Map();
   const roomCodes = new Map();
   const hostClaims = new Map(), hostedRooms = new Map();
+  const mazeBoard=createMazeBoard(process.env.MAZE_SCORES_PATH);
   const sampleResources = resourceSampler();
   let health, resources;
   let stopping = false, access = defaultAccess, accountRestrictions = [];
@@ -120,6 +123,11 @@ function primary() {
       if (w && message?.t === 'load') { w.players = message.players; w.seats = message.seats; w.stats = message.stats; w.rooms = message.rooms ?? w.rooms; }
       if (message?.t === 'moderated' && pending.get(message.request)?.worker === proc.id) pending.get(message.request).done(message.result);
       if (message?.t === 'voice-report') void saveVoiceReport(proc,message);
+      if (message?.t === 'maze-board-read' || message?.t === 'maze-board-write') {
+        const time=Date.now();
+        const saved=message.score ? mazeBoard.save(time,message.score) : undefined;
+        if(proc.isConnected())proc.send({t:'maze-board-result',recipients:message.recipients,board:mazeBoard.board(time),saved});
+      }
       if (message?.t === 'hosted-room-closed' && hostedRooms.get(message.key) === proc.id) hostedRooms.delete(message.key);
       if (message?.t === 'room-code-open') roomCodes.set(message.code, { worker: proc.id, room: message.room });
       if (message?.t === 'room-code-close' && roomCodes.get(message.code)?.worker === proc.id) roomCodes.delete(message.code);
@@ -288,6 +296,11 @@ function primary() {
 function worker() {
   const rooms = new Map();        // room id → { id, players: Map<id, player>, dirty }
   const rides = createStreetRides(send, markActive);
+  const recipients=players=>players.map(p=>[p.room.id,p.id]);
+  const maze=createParkMaze({send,
+    requestBoard(player){process.send({t:'maze-board-read',recipients:recipients([player])});},
+    record(score, players){process.send({t:'maze-board-write',score,recipients:recipients(players)});},
+  });
   let nextPlayer = 1, nextRoom = 1, access = defaultAccess;
   const canUseVoice = () => voiceEnabled && access.nearbyVoice.enabled;
   const prefix = `w${cluster.worker.id}r`;
@@ -341,7 +354,7 @@ function worker() {
     if (moved) Object.assign(player, moved);
     room.players.set(player.id, player);
     stats.joined++;
-    send(socket, { t: 'welcome', id: player.id, room: room.id, roomName: roomName(room.id), code: room.code, resume: player.resume, cap: CAPACITY, autoCap: AUTO_CAPACITY, theme: room.host?.theme, voice: canUseVoice(), voiceAccount: Boolean(boutiqueKey && FEATURES_URL) });
+    send(socket, { t: 'welcome', id: player.id, room: room.id, roomName: roomName(room.id), code: room.code, resume: player.resume, cap: CAPACITY, autoCap: AUTO_CAPACITY, theme: room.host?.theme, voice: canUseVoice(), maze:true, voiceAccount: Boolean(boutiqueKey && FEATURES_URL) });
     if (player.name) roster(room);
     load();
     return player;
@@ -385,7 +398,7 @@ function worker() {
     activity(player, Date.now());
     player.room = next;
     next.players.set(player.id, player);
-    send(player.socket, { t: 'welcome', id: player.id, room: next.id, roomName: roomName(next.id), code: next.code, resume: player.resume, cap: CAPACITY, autoCap: AUTO_CAPACITY, theme: next.host?.theme, voice: canUseVoice(), voiceAccount: Boolean(boutiqueKey && FEATURES_URL) });
+    send(player.socket, { t: 'welcome', id: player.id, room: next.id, roomName: roomName(next.id), code: next.code, resume: player.resume, cap: CAPACITY, autoCap: AUTO_CAPACITY, theme: next.host?.theme, voice: canUseVoice(), maze:true, voiceAccount: Boolean(boutiqueKey && FEATURES_URL) });
     roster(next);
     load(true);
     return { ok: true, room: next.id };
@@ -401,6 +414,7 @@ function worker() {
     const { room } = player;
     if (!room.players.has(player.id)) return;
     rides.leave(player);
+    maze.leave(player);
     if (!room.players.delete(player.id)) return;
     player.voice = null;
     if (player.invitation && room.held.has(player.invitation.ticket)) closeInvitation(room, player.invitation.ticket);
@@ -472,6 +486,7 @@ function worker() {
       // the game shows them at the new spot, so nobody is seen sliding through walls.
       const jump = was && Math.hypot(x - was[0], z - was[2]) > MAX_STEP ? 1 : 0;
       player.at = [x, y, z, yaw, speed, jump | (pose << 1)];
+      maze.track(player,position);
       player.room.dirty = true;
       return;
     }
@@ -490,6 +505,7 @@ function worker() {
     } else if (message?.t === 'room-invite' && player.name) { markActive(player); shareRoom(player); }
     else if (message?.t === 'room-activity' && player.name) markActive(player);
     else if (typeof message?.t === 'string' && message.t.startsWith('ride-') && player.name) rides.receive(player, message);
+    else if (typeof message?.t === 'string' && message.t.startsWith('maze-') && player.name) {markActive(player);maze.receive(player,message);}
     else if (typeof message?.t === 'string' && message.t.startsWith('voice-') && canUseVoice()){
       if(message.t==='voice-talk' && message.active===true && player.voice)markActive(player);
       voice.receive(player, message);
@@ -516,7 +532,10 @@ function worker() {
   setInterval(() => { for (const room of rooms.values()) for (const p of room.players.values()) { p.budget = BUDGET; p.heard = 0; } }, 1000);
   setInterval(() => {
     const now=Date.now();
-    for(const room of rooms.values())measurePresence(room,now);
+    for(const room of rooms.values()){
+      measurePresence(room,now);
+      for(const player of room.players.values())maze.expire(player,now);
+    }
     load(true);
   }, 1000);
   if (voiceEnabled) setInterval(() => { for (const room of rooms.values()) voice.refresh(room); }, 300);
@@ -552,6 +571,11 @@ function worker() {
         if (message.ticket) process.send({ t: 'arrived', ticket: message.ticket });
         socket.resume();
       });
+    } else if (message?.t === 'maze-board-result') {
+      for (const [room,id] of message.recipients) {
+        const player=rooms.get(room)?.players.get(id);
+        if(player)send(player.socket,{t:'maze-board',...message.board,saved:message.saved});
+      }
     } else if (message?.t === 'feature-policy') {
       const oldVoice = canUseVoice();
       access = message.access;

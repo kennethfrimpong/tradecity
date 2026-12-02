@@ -21,7 +21,7 @@ docker build -q -t tradecity-rooms:1 -f server/Dockerfile . >/dev/null
 docker rm -f tradecity-rooms >/dev/null 2>&1 || true
 docker run -d --name tradecity-rooms --network tradecity -p 127.0.0.1:2567:2567 -p 127.0.0.1:2568:2568 \
   "$@" --mount type=volume,source=tradecity-room-ops,target=/ops \
-  -e WORKERS=3 -e ROOMS_AUDIT_PATH=/ops/moderation.jsonl --init \
+  -e WORKERS=3 -e ROOMS_AUDIT_PATH=/ops/moderation.jsonl -e MAZE_SCORES_PATH=/ops/accra-maze.json --init \
   --cpus 3.5 --cpu-shares 4096 --memory 768m --memory-swap 768m --pids-limit 128 \
   --read-only --cap-drop ALL --security-opt no-new-privileges \
   --restart unless-stopped --log-opt max-size=5m --log-opt max-file=2 tradecity-rooms:1

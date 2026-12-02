@@ -195,6 +195,10 @@ export function createSpeech() {
     random,
     pick,
     say,
+    stop(person) {
+      const index=active.findIndex(line=>line.person===person);
+      if(index>=0)active.splice(index,1);
+    },
     talking: person => active.some(line => line.person === person),
     // Run something a little later on the game clock (the clerk answering, say).
     after(seconds, fn) { later.push({ at: clock + seconds, fn }); },

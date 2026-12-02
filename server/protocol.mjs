@@ -10,8 +10,9 @@
 // flags bit 0: teleport without interpolation. Bits 1–2: standing, chair, floor seat or airborne.
 export const SNAPSHOT = 1, POSITION = 2, ENTRY = 14;
 // Generous bounds around the walkable district; also keeps every value inside an int16.
-export const BOUNDS = { x: [-75, 85], y: [-2, 30], z: [-65, 115] };
+export const BOUNDS = { x: [-75, 85], y: [-2, 30], z: [-65, 180] };
 const CM = 100, ANGLE = 10000, SPEED = 50;
+export const MAX_GAIT_SPEED = 5.1;
 const clamp = (v, [lo, hi]) => Math.min(hi, Math.max(lo, v));
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -24,7 +25,7 @@ export function encodePosition(x, y, z, yaw, speed, pose = 0) {
   out.setInt16(3, Math.round(clamp(y, BOUNDS.y) * CM), true);
   out.setInt16(5, Math.round(clamp(z, BOUNDS.z) * CM), true);
   out.setInt16(7, Math.round(wrap(yaw) * ANGLE), true);
-  out.setUint8(9, Math.round(clamp(speed, [0, 4]) * SPEED));
+  out.setUint8(9, Math.round(clamp(speed, [0, MAX_GAIT_SPEED]) * SPEED));
   if (pose) out.setUint8(10, pose & 3);
   return out.buffer;
 }
@@ -34,7 +35,7 @@ export function decodePosition(bytes) {
   if ((v.byteLength !== 10 && v.byteLength !== 11) || v.getUint8(0) !== POSITION) return null;
   return [
     clamp(v.getInt16(1, true) / CM, BOUNDS.x), clamp(v.getInt16(3, true) / CM, BOUNDS.y), clamp(v.getInt16(5, true) / CM, BOUNDS.z),
-    wrap(v.getInt16(7, true) / ANGLE), clamp(v.getUint8(9) / SPEED, [0, 4]),
+    wrap(v.getInt16(7, true) / ANGLE), clamp(v.getUint8(9) / SPEED, [0, MAX_GAIT_SPEED]),
     ...(v.byteLength === 11 ? [v.getUint8(10) & 3] : []),
   ];
 }

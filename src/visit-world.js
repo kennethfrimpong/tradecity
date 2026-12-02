@@ -1,4 +1,6 @@
 import { buildPavementTraders, pavementVendors } from './pavement-traders.js';
+import { buildAccraPark } from './accra-park.js';
+import { insidePark } from './accra-park-layout.js';
 import { buildGardenDistrict } from './garden-district.js';
 import { exchangeShop, gardenLamps } from './garden-layout.js';
 import * as THREE from 'three';
@@ -722,6 +724,7 @@ export async function buildVisitWorld(scene, anisotropy) {
   buildMarketLane(builder,m,paintedSign);
   buildPalmCourt(builder,m,paintedSign);
   buildGardenDistrict(builder,m,paintedSign);
+  const parkLight=buildAccraPark(builder,m,scene,paintedSign);
   const setEastNight = buildEastJunction(builder,m,paintedSign,scene);
   buildPavementTraders(builder, m);
   const adverts = buildStreetAdverts(builder);
@@ -849,7 +852,7 @@ export async function buildVisitWorld(scene, anisotropy) {
     if(inBounds(x,z,mallWing)){
       gardenLight.position.set(x,Math.round(y / 4.12) * 4.12 + 3.16,z + (z < 51 ? 1.75 : -1.75));
       gardenLight.intensity=14+nightStrength*24;
-    }else if(z>67 && x<49.2){
+    }else if(!insidePark(x,z)&&z>67&&x<49.2){
       const nearest=gardenLamps.reduce((best,p)=>Math.hypot(p[0]-x,p[1]-z)<Math.hypot(best[0]-x,best[1]-z)?p:best);
       gardenLight.position.set(nearest[0],3.03,nearest[1]);
       gardenLight.intensity=nightStrength*39;
@@ -881,6 +884,7 @@ export async function buildVisitWorld(scene, anisotropy) {
     nightStrength=1-light;
     for (const lamp of streetLamps) lamp.intensity=62*nightStrength;
     setEastNight(nightStrength);
+    parkLight(nightStrength);
     adverts.setNight(nightStrength);
   }
   const streetPositions=[...people.pedestrianPositions,...life.crossing.positions,...busker.positions];

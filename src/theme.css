@@ -1100,3 +1100,18 @@ li.is-now .errand-check { background: var(--tc-sun); }
   min-height:39px; min-width:max-content; padding:4px 10px; border:0; border-radius:6px; background:#f1c78d;
   color:#261b21; font:800 12px/1.2 var(--tc-body); cursor:pointer;
 }
+
+.visit-convo > header { display:flex; align-items:center; justify-content:space-between; gap:.7rem; margin-bottom:.48rem; }
+.visit-convo .convo-close {
+  width:44px; height:44px; flex:none; background:#fff4dd; color:#211d34; border:2px solid #211d34;
+  font:800 1.3rem/1 Manrope,system-ui,sans-serif; cursor:pointer;
+}
+.visit-convo .convo-close:focus-visible { outline:3px solid #edaf3c; outline-offset:2px; }
+.convo-copy:has(.convo-product:not([hidden])) { display:grid; grid-template-columns:78px minmax(0,1fr); align-items:center; gap:.75rem; margin-bottom:.65rem; }
+.convo-copy:has(.convo-product:not([hidden])) p { margin:0; }
+.convo-product { display:grid; gap:.2rem; padding:.24rem; border:1px solid #211d34; background:#fff5e0; text-align:center; }
+.convo-product[hidden] { display:none; }
+.convo-product img { width:100%; aspect-ratio:1.24; object-fit:cover; }
+.convo-product span { font-size:.65rem; line-height:1.08; font-weight:760; }
+.convo-replies button > img { width:36px; height:34px; object-fit:cover; flex:none; }
+.convo-replies button:has(img) { text-align:left; }

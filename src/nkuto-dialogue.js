@@ -55,7 +55,7 @@ export const nkutoVoiceTakes = {
 };
 
 export function nkutoConversation(ctx, seen) {
-  const node = (say, replies, end = false) => ({ say, replies, end, cast: 'nkuto' });
+  const node = (say, replies, end = false, product) => ({ say, replies, end, product, cast: 'nkuto' });
   const back = {text: 'Other products', next: () => menu(speech.topics)};
   const menu = say => node(say, [
     ...groups.slice(0, 3).map(([text], index) => ({text, next: () => group(index)})),
@@ -66,11 +66,11 @@ export function nkutoConversation(ctx, seen) {
     // Return to all products from the second page instead of adding a fifth reply.
     const navigation = index === 0 ? {text: groups[3][0], next: () => group(3)} : back;
     return node(say, [...products.map(([text, id]) => ({
-      text, next: () => node(nkutoProductDetails[id], [
+      text, product:id, next: () => node(nkutoProductDetails[id], [
         {text: 'Show me this product', next: () => ctx.browse(id) ? null : menu(speech.unavailable)},
         {text: 'Back to this shelf', next: () => group(index)},
         back,
-      ]),
+      ],false,id),
     })), navigation]);
   }
   return menu(seen ? speech.back : speech.hello);

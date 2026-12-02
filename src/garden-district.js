@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { exchangeBounds, exchangeShops, gardenBounds, gardenDistrict, gardenGate, gardenLamps, gardenWalk, grove } from './garden-layout.js';
+import { parkGate } from './accra-park-layout.js';
 import { gardenMarketGates } from './east-junction-layout.js';
 
 const flat = { shadow: false };
@@ -29,7 +30,10 @@ export function buildGardenDistrict(b,m,paintedSign) {
     edge = z + width / 2;
   }
   wall(right,.45,(edge+back)/2,.18,.90,back-edge,m.curb);
-  wall((left+right)/2,.45,back,right-left,.90,.18,m.curb);
+  for(const [a,b] of [[left,parkGate.x-parkGate.width/2],[parkGate.x+parkGate.width/2,right]]){
+    wall((a+b)/2,.45,back,b-a,.90,.18,m.curb);
+  }
+  floor(parkGate.x,98.15,5.4,4.20,.017,sidewalk,.14);
   for(const [a,edge] of [[left,gardenGate.x-gardenGate.width/2],[gardenGate.x+gardenGate.width/2,right]]) {
     wall((a+edge)/2,.50,front,edge-a,1,.16,m.curb);
   }

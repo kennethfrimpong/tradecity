@@ -1,11 +1,12 @@
 import { mallForecourt, mallGarden, mallMapCenter, mallWing } from './mall-wing-layout.js';
+import { accraPark, mazeWalls, parkPaths, pondOutline } from './accra-park-layout.js';
 import { exchange, exchangeBounds, exchangeShops, garden, gardenBounds, gardenDistrict, gardenGate, gardenWalk, grove } from './garden-layout.js';
 import { courtyard, courtyardBounds, courtyardName, districtRoad, shops, stalls } from './district.js';
 import { atrium, bridge, lift, mall, mallLevels, mallName, mallShops, stairs } from './mall-layout.js';
 import { businesses } from './high-street.js';
 import { eastBlocks, eastCrossings, eastRoads, eastSquare, eastTrees, gardenMarketGates, lanternRoads } from './east-junction-layout.js';
 
-export const districtMapView = { x: 8, z: 45.5, width: 161, height: 123 };
+export const districtMapView = { x: 8, z: 82, width: 161, height: 193 };
 
 // Both travel screens use the same local geometry and world coordinates.
 export function drawDistrictMap(canvas, size, camera) {
@@ -36,8 +37,8 @@ export function drawDistrictMap(canvas, size, camera) {
     stroke([[x+.25,z+hh-.26],[x+ww*.50,z+.25],[x+ww-.25,z+hh-.26]],'#14112B66',Math.max(.55,scale*.075));
   }
   ctx.fillStyle='#1E1A40';ctx.fillRect(0,0,w,h);
-  for(let x=-72;x<90;x+=2.5)rect(x,-18,.025,132,'#262150');
-  for(let z=-17;z<115;z+=2.5)rect(-72,z,162,.025,'#262150');
+  for(let x=-72;x<90;x+=2.5)rect(x,-18,.025,198,'#262150');
+  for(let z=-17;z<180;z+=2.5)rect(-72,z,162,.025,'#262150');
   rect(-68,3,102,19.2,'#3A3470');rect(-68,7.55,102,11.5,'#14112B');
   for(const [x,z,ww,hh] of [[-15.8,3.1,31.8,4.7],[-15.7,19.1,31.8,2.63]]){
     for(let row=z;row<z+hh;row+=.53){
@@ -124,6 +125,14 @@ export function drawDistrictMap(canvas, size, camera) {
     ctx.beginPath();ctx.arc(X(x),Z(z),1.06*scale,0,Math.PI*2);
     ctx.fillStyle='#38A477';ctx.fill();ctx.strokeStyle='#14112B';ctx.stroke();
   }
+  rect(accraPark.left,accraPark.front,accraPark.right-accraPark.left,accraPark.back-accraPark.front,'#32544D');
+  rect(51.5,112.7,23.2,27,'#528667');
+  ctx.beginPath();
+  pondOutline.forEach(([x,z],i)=>i?ctx.lineTo(X(x),Z(z)):ctx.moveTo(X(x),Z(z)));
+  ctx.closePath();ctx.fillStyle='#42798B';ctx.fill();
+  for(const path of parkPaths)stroke(path,'#A69C83',Math.max(1,scale*1.50));
+  rect(8,116,36,40,'#827A67');
+  for(const {x,z,w,d} of mazeWalls)rect(x-w/2,z-d/2,w,d,'#243F33');
   if (size) return { ctx, X, Z, scale };
   if(camera) {
     label(districtRoad.toUpperCase(),11.6,14.9,Math.max(10,Math.min(14,scale*1.3)),'#FFFFFF');
