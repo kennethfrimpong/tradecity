@@ -68,8 +68,8 @@ export function createMinimap({ button, player, atlas, liftControl, walkObjectiv
     }
     ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
     const map = getMap(layer);
-    // Small (phone) minimaps show a wider area, so streets and shops stay recognisable.
-    const span = layer === 'street' ? (w < 150 ? 44 : 34) : (w < 150 ? 24 : 19);
+    // Resizing the HUD changes the drawing resolution and leaves the map coverage alone.
+    const span=layer==='street'?44:24;
     const scale = Math.min(w, h * 1.25) / span;
     const zoom = scale / map.scale;
     const cx = w / 2, cy = h / 2 + 2;

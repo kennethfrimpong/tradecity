@@ -272,9 +272,9 @@ kbd {
   #stick-knob { background: var(--tc-sun); border: 3px solid var(--tc-night); }
 }
 
-/* Compact map shortcut */
+/* Circular minimap */
 .minimap {
-  width: clamp(82px, 9vw, 114px);
+  width: clamp(138px, min(15vw, 24dvh), 190px);
   bottom: max(15px, env(safe-area-inset-bottom));
   padding: 5px;
   border: 0;
