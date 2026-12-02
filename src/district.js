@@ -1,3 +1,4 @@
+import { rideStops } from '../server/ride-stops.mjs';
 import { pavementTraders } from './pavement-layout.js';
 import { exchange, exchangeShop, exchangeShops, garden, inExchange } from './garden-layout.js';
 import { floorShop, insideMall, mallEntrances, mallShops } from './mall-layout.js';
@@ -32,6 +33,7 @@ export const places = [
   ...[...stalls,...pavementTraders].map(s=>({...s,keywords:'market lane stall trader '+s.products.flat().join(' ')})),
   {id:'taxi-rank',name:'Market Lane taxi rank',category:'Transport',point:[23.52,20.24],keywords:'taxi pickup cab transport market lane'},
   {id:'stop',name:'Mall trotro stop',category:'Transport',point:[-8.15,19.95],keywords:'bus tro tro station transport'},
+  ...Object.entries(rideStops).map(([id,stop])=>({id:'ride-'+id,name:stop.name+' taxi pickup',category:'Transport',point:[stop.x,stop.walkZ],keywords:'taxi pickup'})),
   exchange,garden,...exchangeShops,
   ...businesses.map(shop=>({...shop,keywords:`${shop.location ?? 'Junction Road'} high street ${shop.tagline} ${shop.category} ${shop.products.flat().join(' ')}`})),
   ...courtyard.map(store=>({...store,look:[store.x+store.side*2.2,store.z],keywords:'Palm Court '+store.tagline+' '+store.products.flat().join(' ')})),

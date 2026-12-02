@@ -21,7 +21,7 @@ export function roomsUrl() {
   return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/rooms`;
 }
 
-export function setupOnlineStreet({ scene, world, player, profile, voiceControls, onInvitation, onRoomJoin, onPresence, onTheme, boutique }) {
+export function setupOnlineStreet({ scene, world, player, profile, voiceControls, onInvitation, onRoomJoin, onPresence, onTheme, boutique, rides }) {
   const asked = new URLSearchParams(location.search).get('online')?.trim();
   let name = profile?.name ?? (asked?.slice(0, 16) || localStorage.getItem('tradecity.name') || 'Visitor');
   const storedLook = Number(localStorage.getItem('tradecity.look'));
@@ -155,9 +155,11 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
         setPresence('active');
         publishPosition(0);
         voice.welcome(message);
+        rides?.welcome(message.id);
         if(joiningCode) (onResult ?? onRoomJoin)?.(null);
       }
       else if (candidate === socket && message.t?.startsWith('voice-')) voice.receive(message);
+      else if (candidate === socket && message.t?.startsWith('ride-')) rides?.receive(message);
       else if (candidate === socket && message.t === 'room-invite-ready') onInvitation?.({ ...message, roomName: message.roomName ?? roomName });
       else if (candidate === socket && message.t === 'roster') roster(message.players);
       else if (candidate === socket && message.t === 'room-presence') setPresence(message.state,message.deadline);
@@ -165,6 +167,7 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
     };
     candidate.onclose = event => {
       clearTimeout(codeTimeout);
+      if(candidate===socket)rides?.welcome(null);
       if(recovering && !welcomed){
         resumeTicket=null;
         reconnect=setTimeout(()=>connect(),600);
@@ -253,7 +256,8 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
         const span = b[0] - a[0], k = span > 0 && !(b[6] & 1) ? THREE.MathUtils.clamp((at - a[0]) / span, 0, 1) : 1;
         const x = a[1] + (b[1] - a[1]) * k, y = a[2] + (b[2] - a[2]) * k, z = a[3] + (b[3] - a[3]) * k;
         const yaw = a[4] + turnBy(a[4], b[4]) * k, gait = a[5] + (b[5] - a[5]) * k;
-        avatar.group.visible = true;
+        avatar.group.visible = !rides?.inCar(id);
+        if(!avatar.group.visible){other.tag.visible=false;continue;}
         avatar.group.position.set(x, y, z);
         other.yaw += turnBy(other.yaw, yaw) * Math.min(1, dt * 12);
         avatar.group.rotation.y = other.yaw;
@@ -267,6 +271,10 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
       }
     },
     caption: () => status === 'removed' ? 'Disconnected by a moderator' : '',
+    sendRide(message) {
+      if(status==='connected' && socket?.readyState===WebSocket.OPEN){socket.send(JSON.stringify(message));return true;}
+      return false;
+    },
     room: () => status === 'connected' ? { name: roomName, code, players: others.size + 1, capacity } : null,
     info: () => ({ status, me, room, roomName, code, capacity, autoCapacity, name, look, voice: voice.info(), others: [...others.values()].map(o => ({ name: o.name, look: o.look, at: o.avatar?.group.position.toArray().map(round) })) }),
   };

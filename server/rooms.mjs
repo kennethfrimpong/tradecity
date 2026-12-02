@@ -25,6 +25,7 @@ import { normalizeRoomCode, roomCodeAlphabet, roomName } from './room-names.mjs'
 import { decodePosition, encodeSnapshot } from './protocol.mjs';
 import { resourceSampler, startRoomOperations } from './room-ops.mjs';
 import { voiceEnabled, voiceOperator, voiceWorker } from './voice-pilot.mjs';
+import { createStreetRides } from './street-rides.mjs';
 
 const PORT = Number(process.env.PORT) || 2567;
 const WORKERS = Math.max(1, Number(process.env.WORKERS) || 1);
@@ -286,6 +287,7 @@ function primary() {
 // ── A worker: its own rooms and players. ──────────────────────────────────────────────────────
 function worker() {
   const rooms = new Map();        // room id → { id, players: Map<id, player>, dirty }
+  const rides = createStreetRides(send, markActive);
   let nextPlayer = 1, nextRoom = 1, access = defaultAccess;
   const canUseVoice = () => voiceEnabled && access.nearbyVoice.enabled;
   const prefix = `w${cluster.worker.id}r`;
@@ -397,6 +399,8 @@ function worker() {
   }
   function leave(player) {
     const { room } = player;
+    if (!room.players.has(player.id)) return;
+    rides.leave(player);
     if (!room.players.delete(player.id)) return;
     player.voice = null;
     if (player.invitation && room.held.has(player.invitation.ticket)) closeInvitation(room, player.invitation.ticket);
@@ -456,6 +460,7 @@ function worker() {
     if (player.budget <= 0) return;
     player.budget--;
     if (binary) {
+      if (player.inTaxi) return;
       const position = player.name && decodePosition(data);
       if (!position) return;
       if(movementCounts(player.activityPose,position)){
@@ -484,6 +489,7 @@ function worker() {
       if (player.outfit !== outfit) { player.outfit = outfit; roster(player.room); }
     } else if (message?.t === 'room-invite' && player.name) { markActive(player); shareRoom(player); }
     else if (message?.t === 'room-activity' && player.name) markActive(player);
+    else if (typeof message?.t === 'string' && message.t.startsWith('ride-') && player.name) rides.receive(player, message);
     else if (typeof message?.t === 'string' && message.t.startsWith('voice-') && canUseVoice()){
       if(message.t==='voice-talk' && message.active===true && player.voice)markActive(player);
       voice.receive(player, message);
@@ -496,6 +502,7 @@ function worker() {
     stats.lagMs = Math.max(0, begun - expected);
     expected = begun + TICK;
     for (const room of rooms.values()) {
+      rides.tick(room, Date.now(), TICK / 1000);
       if (!room.dirty) continue;
       room.dirty = false;
       const list = [];

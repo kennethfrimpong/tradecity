@@ -36,6 +36,8 @@ import { clearPlayerProfile, guestPlayerProfile, savedPlayerProfile, savePlayerP
 import { createVisitGamepad } from './visit-gamepad.js';
 import { createDressedPlayer } from './player-looks.js';
 import { shopVoice } from './shop-voice.js';
+import { shopAssistant } from './shop-assistant.js';
+import { createStreetPhone } from './street-phone.js';
 import boutiqueCatalog from '../commerce/src/boutique-catalog.json';
 import './night-panels.css';
 // Real stores replace demo shops before the street is built; started now so it overlaps loading.
@@ -89,6 +91,7 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
           <button class="visit-sound" id="atlas-button" type="button" disabled>Neighborhood map <kbd>M</kbd></button>
           <button class="visit-sound" id="people-button" type="button" disabled>People</button>
           <button type="button" id="room-invite-button" class="visit-sound" hidden>Rooms</button>
+          <button type="button" id="street-phone-button" class="visit-sound" aria-haspopup="dialog" disabled>Phone</button>
           <button type="button" id="assistant-map" class="visit-sound" hidden>Ask assistant for directions</button>
         </section>
         <section class="hud-menu-group" aria-label="Shopping">
@@ -126,6 +129,7 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
       <button type="button" id="visit-chat" class="visit-order" hidden><kbd>T</kbd>${icon('talk')}<span></span></button>
       <button type="button" id="visit-talk" class="visit-order" hidden><kbd>E</kbd>${icon('deal')}<span></span></button>
       <button type="button" id="visit-shop" class="visit-order" hidden><kbd>E</kbd>${icon('bag')}<span>Browse shop</span></button>
+      <span id="shop-assistance-indicator" class="shop-assistance-indicator" hidden>Voice assistance available</span>
       <button type="button" id="visit-garden" class="visit-order" hidden><kbd>E</kbd>${icon('leaf')}<span>Start garden loop</span></button>
       <button type="button" id="visit-lift" class="visit-order" hidden><kbd>E</kbd>${icon('lift')}<span>Use the lift</span></button>
       <button type="button" id="visit-order" class="visit-order" hidden><kbd>E</kbd>${icon('bowl')}<span>Order at the counter</span></button>
@@ -142,6 +146,8 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
   <dialog id="nearby-voice-dialog" aria-label="Nearby voice"></dialog>
   <button type="button" id="shop-voice-prompt" class="voice-service-button voice-service-primary voice-service-hud" aria-haspopup="dialog" hidden></button>
   <dialog id="shop-voice-dialog" class="voice-service-dialog" aria-labelledby="shop-voice-title"></dialog>
+  <div id="ride-strip" hidden></div>
+  <dialog id="street-phone" class="district-dialog player-panel account-panel" aria-labelledby="street-phone-title"></dialog>
   <dialog class="district-dialog" id="district-atlas" aria-label="Neighborhood map"></dialog>
   <dialog class="district-dialog player-panel account-panel" id="room-invite-dialog" aria-labelledby="room-invite-title"></dialog>
   <dialog class="district-dialog" id="street-room" aria-label="Shared street"></dialog>
@@ -180,6 +186,7 @@ const setupDialog = document.querySelector('#player-setup');
 const guideButton = document.querySelector('#play-guide-button');
 const profileButton = document.querySelector('#player-profile-button');
 const shopButton = document.querySelector('#visit-shop');
+const shopAssistanceIndicator = document.querySelector('#shop-assistance-indicator');
 const gardenButton = document.querySelector('#visit-garden');
 const liftButton = document.querySelector('#visit-lift');
 const liftDialog = document.querySelector('#mall-lift-dialog');
@@ -202,13 +209,15 @@ function showPresence(state) {
 const roomInviteDialog = document.querySelector('#room-invite-dialog');
 const voiceDialog = document.querySelector('#nearby-voice-dialog');
 const shopVoiceDialog=document.querySelector('#shop-voice-dialog');
+const phoneDialog=document.querySelector('#street-phone');
 const voiceButton = document.querySelector('#nearby-voice');
 const voiceTalkButton = document.querySelector('#voice-talk');
 const voiceSpeaker = document.querySelector('#voice-speaker');
 const sitButton = document.querySelector('#visit-sit');
 const moveTools = document.querySelector('.visit-move-tools');
-let liftControl;
-const openPanel = () => [dialog, mapDialog, shopDialog, ordersDialog, setupDialog, peopleDialog, roomInviteDialog, voiceDialog, shopVoiceDialog, liftDialog].find(panel => panel.open);
+let liftControl,phone, riding=false, justExitedRide=false;
+let assistant;
+const openPanel = () => [dialog, mapDialog, shopDialog, ordersDialog, setupDialog, peopleDialog, roomInviteDialog, voiceDialog, shopVoiceDialog, phoneDialog, liftDialog].find(panel => panel.open);
 const modalOpen = () => Boolean(openPanel());
 peopleButton.onclick = () => {
   if(liftControl?.busy())return;
@@ -218,6 +227,7 @@ peopleButton.onclick = () => {
 };
 peopleDialog.addEventListener('close', resumeWalk);
 roomInviteDialog.addEventListener('close', resumeWalk);
+phoneDialog.addEventListener('close', resumeWalk);
 function showRoomInvite(message) {
   if (!roomInviteDialog.open) {
     if (message?.error) { serviceNote.hidden = false; serviceNote.textContent = message.error; }
@@ -322,7 +332,15 @@ function renderService() {
 }
 onFeaturesChanged(renderService);
 watchFeatures();
-const shopHelp=shopVoice(shopVoiceDialog,document.querySelector('#shop-voice-prompt'));
+const shopHelp=shopVoice(shopVoiceDialog,document.querySelector('#shop-voice-prompt'),{
+  room:()=>social.room?.()?.name,
+  checkout:(store,items)=>retail.open({id:store.slot,real:store},{assistedBasket:items}),
+  onStatus(store,state) {
+    const shop=currentShop(player.x,player.z,player.y);
+    if((state==='offered'||state==='active')&&shop?.real===store)assistant?.show(shop).catch(()=>{});
+    else if(state!=='offered'&&state!=='active')assistant?.stop();
+  },
+});
 const retail = createShopCounter(shopDialog,resumeWalk,openOrders,shopHelp);
 const myOrders = createMyOrders(ordersDialog, resumeWalk);
 function openOrders(code, fromPayment = false) {
@@ -353,7 +371,7 @@ const engagement = createEngagement();
 let dealItem;
 function browse() {
   const shop=currentShop(player.x,player.z,player.y), add=dealItem?.shop===shop?.id?dealItem.index:undefined; dealItem=undefined;
-  if(shop && !modalOpen()) { resetInputs(); atlas.manual(); if(shop.mall||shop.centre)audio.cue('shop-door'); retail.open(shop,{add}); engagement.openCounter(shop.id); greetShopper(shop); }
+  if(shop && !modalOpen()) { resetInputs(); atlas.manual(); if(shop.mall||shop.centre)audio.cue('shop-door'); retail.open(shop,{add}); if(shop.real)shopHelp.visit(shop.real); engagement.openCounter(shop.id); greetShopper(shop); }
 }
 shopButton.onclick=browse;
 mapButton.onclick=()=>{if(!liftControl?.busy()){audio.cue('map');atlas?.open();}};
@@ -642,6 +660,7 @@ function updateHint() {
     if (talkButton.lastElementChild.textContent !== label) talkButton.lastElementChild.textContent = label;
   }
   const shop=currentShop(player.x,player.z,player.y);
+  shopAssistanceIndicator.hidden=!(shop?.real&&shopHelp.online(shop.real))||riding;
   const inArcade=insideMall(player.x,player.z);
   const inLift=liftControl?.busy();
   const floor=inArcade?mallLevels[floorNumber(player.y)]:null;
@@ -694,9 +713,11 @@ const angleDelta = (to, from) => Math.atan2(Math.sin(to-from), Math.cos(to-from)
 
 function move(dt) {
   if(liftControl?.busy())return liftControl.tick(dt);
-  if (modalOpen()) return 0;
   const pad = gamepad.state;
   const vertical = Number(keys.has('w') || keys.has('arrowup')) - Number(keys.has('s') || keys.has('arrowdown')) - stick.y - pad.z;
+  riding=Boolean(phone?.step(dt,!modalOpen()&&vertical>.25));
+  if(riding)return 0;
+  if (modalOpen()) return 0;
   const horizontal = Number(keys.has('d')) - Number(keys.has('a')) + stick.x + pad.x;
   const turn = Number(keys.has('arrowright')) - Number(keys.has('arrowleft')) + pad.lookX;
   player.yaw += turn * dt * 1.55;
@@ -784,7 +805,7 @@ function updateCamera(dt, first = false) {
   const pitchSin = Math.sin(player.pitch);
   const pitchCos = Math.cos(player.pitch);
   const indoors = inRoom() || insideMall(player.x,player.z) || Boolean(businessAt(player.x,player.z));
-  const restDistance = seated ? 1.24 : indoors ? (mobile() ? 2.6 : 2.82) : (mobile() ? 4.05 : 4.25);
+  const restDistance = riding ? 5.6 : seated ? 1.24 : indoors ? (mobile() ? 2.6 : 2.82) : (mobile() ? 4.05 : 4.25);
   const side = indoors ? .21 : .42;
   const seatLower = player.pose === 2 ? .58 : player.pose === 1 ? .28 : 0;
   cameraElevation = THREE.MathUtils.damp(cameraElevation,player.y - seatLower,10,dt);
@@ -807,7 +828,7 @@ function updateCamera(dt, first = false) {
 }
 
 function interact(jumpIfIdle = false) {
-  if (modalOpen()) return;
+  if (modalOpen() || riding) return;
   if (seated) standUp();
   else if (!liftButton.hidden) liftButton.click();
   else if (!shopButton.hidden) browse();
@@ -834,6 +855,8 @@ window.addEventListener('keydown', event => {
   if (event.code === 'Space' && !event.repeat && !event.target.closest?.('input,button,select,textarea')) { event.preventDefault(); requestJump(); return; }
   if (key === 'x' && !event.repeat) { toggleSeat(); return; }
   if (moveKeys.has(key)) {
+    if(justExitedRide&&event.repeat)return;
+    justExitedRide=false;
     atlas?.manual();
     event.preventDefault();
     keys.add(key);
@@ -984,6 +1007,7 @@ async function run(profile, openVoice) {
 
   await storesReady;
   world = await buildVisitWorld(scene, Math.min(renderer.capabilities.getMaxAnisotropy(), 6));
+  assistant=shopAssistant(scene,world,player);
   const boutique = await boutiqueReady;
   if (profile?.look || boutique?.equipped?.outfit) {
     const original = world.player;
@@ -1042,13 +1066,38 @@ async function run(profile, openVoice) {
   liftControl=createMallLift({visual:world.mallLift,player,dialog:liftDialog,resetInputs,onClose:resumeWalk,
     position(x,y,z){player.x=x;player.y=y;player.z=z;capsule.place(x,y,z);}});
   atlas=createAtlas({dialog:mapDialog,player,findRoute:world.findRoute,resetInputs,onClose:resumeWalk,liftControl});
+  phone=createStreetPhone({dialog:phoneDialog,strip:document.querySelector('#ride-strip'),scene,player,
+    send:message=>social.sendRide?.(message),
+    routeTo:id=>atlas.routeTo('ride-'+id),
+    links:{Map:()=>mapButton.click(),Orders:()=>ordersButton.click(),
+      Friends:()=>{if(openVoicePanel())voiceDialog.querySelector('.voice-nearby')?.scrollIntoView({block:'nearest'});}},
+    position(x,z,yaw,transition){
+      if(transition==='board'){
+        if(seated)standUp();
+        atlas.cancel();jumpRequested=false;
+        if(phoneDialog.open)phoneDialog.close();
+      }
+      if(transition==='exit'){
+        resetInputs();
+        justExitedRide=true;
+      }
+      const heading=Math.PI-yaw;
+      Object.assign(player,{x,y:0,z,facing:heading,yaw:heading,vx:0,vz:0,windup:0});
+      capsule.place(x,0,z);
+    }});
+  const phoneButton=document.querySelector('#street-phone-button');
+  phoneButton.disabled=false;
+  phoneButton.onclick=()=>{
+    if(liftControl.busy()||modalOpen())return;
+    resetInputs();setHudMenu(false);phone.open();
+  };
   const minimap=createMinimap({button:document.querySelector('.minimap'),player,atlas,liftControl,walkObjective:gardenWalk.objective});
   // The shared-street client is large and not needed to walk, so it loads after the street is up.
   // The friends preview and `?online` use TradeCity's own room server (server/rooms.mjs).
   if(sharedStreet){
     peopleButton.hidden=true;
     import('./online-street.js').then(({setupOnlineStreet})=>{
-      social=setupOnlineStreet({scene,world,player,profile,boutique,onTheme:setRoomTheme,onInvitation:showRoomInvite,onPresence:showPresence,onRoomJoin(error){
+      social=setupOnlineStreet({scene,world,player,profile,boutique,rides:phone,onTheme:setRoomTheme,onInvitation:showRoomInvite,onPresence:showPresence,onRoomJoin(error){
         if(!error)return;
         if(!modalOpen())roomInviteDialog.showModal();
         showRoomInvite({error});
@@ -1141,12 +1190,15 @@ async function run(profile, openVoice) {
       world.player.group.rotation.y = -player.facing;
       party?.tick(fixedStep);
       world.tick(fixedStep,player,[],party?.leaders());
+      assistant.tick(fixedStep);
       physics.step();
       const glance = angleDelta(player.facing,player.yaw) * (1-THREE.MathUtils.smoothstep(speed,.06,.76));
       world.player.animate(fixedStep,speed,glance,Number(player.pose === 1 || player.pose === 2),0,false,player.pose,player.jumpVelocity,player.windup);
       accumulated -= fixedStep;
     }
     social.tick(dt,gaitSpeed);
+    phone.render(dt,gameHour);
+    world.player.group.visible=!riding;
     world.fan.rotation.y += dt * 9;
     updateCamera(dt);
     if(!modalOpen()){
