@@ -339,3 +339,96 @@ button[aria-pressed="true"] .home-switch::after { transform:translateX(12px);bac
   .home-city-currency span { display:none; }
   .home-live .home-area-caption { margin-top:4px; }
 }
+
+.home-mobile-map-icon { display:none; }
+.home-volume-controls { display:grid; gap:8px; padding:7px 8px; border-bottom:1px solid var(--warm-border); }
+.home-volume-controls .sound-level { display:grid; grid-template-columns:1fr auto; gap:3px 8px; align-items:center; color:var(--warm-ink); font-size:12px; font-weight:700; }
+.home-volume-controls input { grid-column:1/-1; width:100%; min-height:24px; margin:0; accent-color:#eec09a; }
+.home-volume-controls output { font-variant-numeric:tabular-nums; }
+.home-map-arrival { display:grid; gap:4px; font-weight:740; font-size:12px; }
+.home-map-arrival select { min-height:42px; background:#2e2535; color:#f9e6d3; padding:0 8px; border:1px solid #efbd9a60; border-radius:7px; }
+.home-atlas-details .home-primary { font-size:12px; min-height:42px; padding:0 10px; }
+
+@media (max-width:740px) {
+  .home-live { min-height:max(460px,100svh); }
+  .home-live .home-header { display:flex; justify-content:flex-end; align-items:center; gap:6px; padding-top:max(10px, env(safe-area-inset-top)); }
+  .home-live .home-brand-row { display:contents; }
+  .home-live .home-brand { margin-right:auto; gap:6px; font-size:21px; }
+  .home-live .home-audio-settings { order:1; }
+  .home-live .home-audio-settings > summary,
+  .home-live .home-header .home-atlas-hud { display:grid; place-items:center; width:44px; min-width:44px; height:44px; min-height:44px; padding:0; border-radius:8px; background:#211a26dd; }
+  .home-live .home-audio-settings .home-popover-panel { left:auto; right:0; width:min(230px,calc(100vw - 32px)); }
+  .home-live .home-header .home-atlas-hud { order:2; position:static; }
+  .home-live .home-atlas-hud .home-atlas-map,.home-live .home-atlas-hud-title { display:none; }
+  .home-live .home-mobile-map-icon { display:grid; place-items:center; }
+  .home-live .home-mobile-map-icon svg { width:20px; height:20px; color:#f2ceaf; }
+  .home-live .home-profile { order:3; width:44px; min-width:44px; box-shadow:none; }
+  .home-live .home-profile .home-profile-identity { display:block; min-height:42px; padding:4px; }
+  .home-live .home-profile-identity .home-profile-copy,.home-live .home-profile-identity > svg { display:none; }
+  .home-live .home-profile-identity .home-portrait { height:33px; }
+  .home-live.home-night-original .home-night-panel {
+    inset:auto var(--pad) calc(76px + env(safe-area-inset-bottom)); width:auto; transform:none; max-width:none;
+  }
+  .home-live.home-night-original .home-night-panel h1 { font-size:clamp(48px,14.8vw,86px); margin:0 0 5px; }
+  .home-live .home-night-panel .home-city-country,.home-live .home-city-facts { display:none; }
+  .home-live .home-area-caption { margin:3px 0 8px; gap:2px; }
+  .home-live .home-area-caption p { font-size:14px; }
+  .home-live .home-area-caption button { width:44px; height:44px; }
+  .home-live .home-night-panel > .home-primary { width:100%; max-width:360px; min-height:47px; }
+  .home-live .home-night-panel .home-upcoming { padding:4px 7px; margin-bottom:10px; font-size:11px; }
+  .home-live .home-city-slider { inset:auto var(--pad) calc(14px + env(safe-area-inset-bottom)); }
+  .home-live .home-city-slider .home-night-stops { display:none; }
+  .home-live .home-slider-controls { margin:0; }
+  .home-live .home-slider-controls button,.home-live .home-continent-picker summary { min-height:44px; }
+  .home-live .home-voice-demo-link { bottom:calc(167px + env(safe-area-inset-bottom)); }
+  .home-live .home-preview-map { top:22%; width:86%; right:7%; }
+  .home-atlas-details { flex-wrap:wrap; }
+  .home-atlas-details label { flex:1 0 155px; }
+  .home-atlas-details select { width:100%; }
+}
+.home-slider-controls button.home-join-room { width:auto; padding:0 10px; }
+#home-player-dialog.home-join-sheet .room-code-form { padding:16px 18px 19px; }
+.home-join-sheet .room-code-form { display:grid; grid-template-columns:1fr auto; align-items:end; gap:8px; }
+.home-join-sheet .room-code-form label { display:grid; gap:5px; min-width:0; font-size:13px; }
+.home-join-sheet .room-code-form input {
+  width:100%; min-width:0; min-height:44px; padding:6px 10px; border:1px solid #efbe9361; border-radius:6px;
+  background:#332636; color:#f7dfcd; font-size:16px; text-transform:uppercase;
+}
+.home-join-sheet .room-code-status { grid-column:1/-1; color:#ffcfab; }
+.home-join-sheet .room-code-status:empty { display:none; }
+
+@media (max-width:740px) {
+  .home-live .home-audio-settings .home-popover-panel {
+    position:fixed; left:auto; right:var(--pad); top:calc(max(10px, env(safe-area-inset-top)) + 52px);
+    width:min(230px,calc(100vw - 2 * var(--pad))); max-height:calc(100svh - 76px); overflow:auto;
+  }
+  .home-live .home-stage-note {
+    clip-path:inset(50%); width:1px; height:1px; overflow:hidden; white-space:nowrap; padding:0;
+  }
+}
+
+.home-play-mobile { display:none; }
+@media (max-width:740px) {
+  .home-live.home-night-original .home-night-panel {
+    display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:4px 12px;
+  }
+  .home-live .home-night-panel > div:first-child { grid-column:1/-1; }
+  .home-live .home-night-panel > div:first-child:has(.home-state:not(.is-upcoming)) { display:none; }
+  .home-live .home-night-panel h1 { grid-column:1/-1; }
+  .home-live .home-area-caption { grid-column:1; margin:0; min-height:47px; min-width:0; }
+  .home-live .home-area-caption p { line-height:1.16; font-weight:760; min-width:0; overflow-wrap:anywhere; }
+  .home-live .home-area-caption button { flex:none; }
+  .home-live .home-night-panel > .home-primary {
+    grid-column:2; width:auto; min-width:94px; padding:0 13px; gap:10px; justify-content:space-between;
+  }
+  .home-live .home-play-desktop { display:none; }
+  .home-live .home-play-mobile { display:inline; }
+}
+
+.home-region-short { display:none; }
+@media (max-width:360px) {
+  .home-live .home-region-label { display:none; }
+  .home-live .home-region-short { display:inline; }
+  .home-live .home-slider-controls { gap:7px; }
+  .home-live .home-slider-controls > div { flex:none; }
+}

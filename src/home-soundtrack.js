@@ -1,3 +1,4 @@
+import { onSoundLevels, soundLevels } from './sound-levels.js';
 import { createMusicRotation, recordings } from './recorded-music.js';
 
 const cityTracks = {
@@ -64,7 +65,9 @@ export function createHomeSoundtrack(onChange) {
     fadeFrame = requestAnimationFrame(frame);
   }
 
-  const targetVolume = () => dialogue ? .16 : .36;
+  let environment = soundLevels().environment / 100;
+  const targetVolume = () => (dialogue ? .16 : .36) * environment;
+  onSoundLevels(levels => { environment = levels.environment / 100; if (status === 'playing') level(targetVolume(), .18); });
   async function start(changeTrack = false, gesture = false) {
     if (!enabled || suspended || document.hidden || (pending && (!gesture || trustedAttempt))) return;
     const request = ++revision;

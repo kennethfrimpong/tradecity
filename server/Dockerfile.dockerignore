@@ -4,6 +4,8 @@
 !server/package.json
 !server/package-lock.json
 !server/rooms.mjs
+!server/room-names.mjs
+!server/room-presence.mjs
 !server/room-ops.mjs
 !server/voice-pilot.mjs
 !server/protocol.mjs
@@ -11,5 +13,8 @@
 !server/walker.mjs
 !src/
 !src/high-street.js
+!src/east-business-catalog.js
+!src/east-junction-layout.js
 !src/mall-layout.js
+!src/mall-wing-layout.js
 !src/garden-layout.js

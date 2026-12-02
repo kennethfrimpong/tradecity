@@ -1,3 +1,4 @@
+import { setSoundLevel } from './sound-levels.js';
 import { api, h } from './business/kit.js';
 import { clearPlayerProfile, playerOutfit, savedPlayerProfile, showWardrobe } from './player-setup.js';
 import { readVoicePreferences, saveVoicePreferences } from './voice-preferences.js';
@@ -72,21 +73,27 @@ export function mountHomePlayer(dock, dialog, enterWithVoice) {
     const preferences = readVoicePreferences();
     const choice = (label, key, options) => {
       const select = h('select', { name: key }, options.map(([id, text]) => h('option', { value: id }, text)));
-      select.value = preferences[key];
+      select.value = String(preferences[key]);
       return h('label', label, select);
     };
-    const note = h('p', 'Choose your settings here, then activate your microphone in Accra.');
+    const note = h('p', 'Your microphone starts muted when you enter.');
     const form = h('form.home-voice-form',
+      choice('When entering Accra', 'enabled', [['false', 'Voice off'], ['true', 'Voice on']]),
       choice('Who can talk with you', 'audience', [['all', 'Anyone nearby'], ['friends', 'Friends only']]),
       choice('Microphone', 'mode', [['hold', 'Hold to talk'], ['tap', 'Tap to toggle'], ['off', 'Listen only']]),
       h('label', 'Voice volume', h('input', { name: 'volume', type: 'range', min: 0, max: 100, value: preferences.volume })),
       h('footer', button('Enter Accra & open voice', () => {
-        saveVoicePreferences(Object.fromEntries(new FormData(form)));
+        save();
         enterWithVoice();
       }), h('button', { type: 'submit' }, 'Save settings')));
+    const save = () => {
+      const {volume, ...voice}=Object.fromEntries(new FormData(form));
+      saveVoicePreferences(voice);
+      setSoundLevel('voice', volume);
+    };
     form.onsubmit = event => {
       event.preventDefault();
-      saveVoicePreferences(Object.fromEntries(new FormData(form)));
+      save();
       dialog.close();
     };
     open('Nearby voice', note, form);

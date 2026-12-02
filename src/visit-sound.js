@@ -1,3 +1,4 @@
+import { onSoundLevels, soundLevels } from './sound-levels.js';
 import manifest from './sound-manifest.json';
 import { LINES } from './voice-lines.js';
 import { createMusicRotation, fieldPlaylist, radioPlaylists, recordings } from './recorded-music.js';
@@ -37,6 +38,8 @@ const TONES = { radio: [280, 3000], speaker: [90, 8000], pa: [110, 5200], shop: 
 
 export function createVisitSound() {
   let context, output, beds, sfx, world, muffle, noise, fallback, musicBus;
+  let environment = soundLevels().environment / 100;
+  onSoundLevels(levels => { environment = levels.environment / 100; mix(); });
   let enabled = false, indoor = false, zone = 'street', night = 0, started = false;
   const buffers = new Map(), ready = new Map();
   const bedGains = new Map();
@@ -68,7 +71,7 @@ export function createVisitSound() {
   function mix() {
     if (!context) return;
     const now = context.currentTime;
-    output.gain.setTargetAtTime(enabled ? .9 : 0, now, .05);
+    output.gain.setTargetAtTime(enabled ? .9 * environment : 0, now, .05);
     const levels = targetLevels();
     for (const [name, gain] of bedGains) gain.gain.setTargetAtTime((levels[name] ?? 0) * LEVELS.bed, now, .8);
     // Walls take the top off traffic and the town outside.

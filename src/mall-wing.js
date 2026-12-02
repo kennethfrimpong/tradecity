@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mallLevels } from './mall-layout.js';
-import { gardenStage, mallConnector, mallGarden, mallWing, wingShops } from './mall-wing-layout.js';
+import { gardenStage, mallConnector, mallForecourt, mallGarden, mallWing, wingShops } from './mall-wing-layout.js';
 
 const matte = color => new THREE.MeshStandardMaterial({ color, roughness: .78 });
 const glow = (color, strength) => new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: strength });
@@ -70,7 +70,34 @@ export function buildMallWing(b, m, sign) {
   wall(left, 6.18, (front + 45) / 2, .26, 12.36, 45 - front, stone);
   wall(left, 6.18, (51 + back) / 2, .26, 12.36, back - 51, stone);
   wall(left, 7.86, 48, .25, 9.0, 6, glass);
-  deck(left - 2.9, left, 32, back, 0, m.insideTile);
+  const court = mallForecourt;
+  deck(court.left, left, court.front, court.back, 0, m.insideTile);
+  deck(left - 2.9, left, 31.8, court.front, 0, m.insideTile);
+  const courtWidth=left-court.left, courtLength=court.back-court.front;
+  const courtCenter=(left+court.left)/2, courtZ=(court.front+court.back)/2;
+  wall(court.left, .72, courtZ, .30, 1.44, courtLength, stone);
+  box(court.left,1.46,courtZ,.44,.15,courtLength,ink);
+  wall(courtCenter, .72, court.back, courtWidth, 1.44, .30, stone);
+  wall(court.left+(courtWidth-3.2)/2, .72, court.front, courtWidth-3.2, 1.44, .30, stone);
+  box(court.left-20, -.25, courtZ, 40, .35, courtLength+28, m.curb, flat);
+  for (let i=0; i<6; i++) {
+    const z=court.front+2.1+i*6.3;
+    const x=court.left-6-(i%2)*2.1, height=4.6+(i%3)*1.35;
+    box(x,height/2,z,5.4,height,5.8,[stone,m.chalk,paving][i%3]);
+    box(x,height+.085,z,5.66,.22,6.05,ink);
+    for (const dz of [-1.68,0,1.68]) {
+      box(x+2.72,height*.62,z+dz,.044,.98,.89,glass,flat);
+      box(x+2.76,height*.47,z+dz,.12,.064,1.0,brass,flat);
+    }
+    if (i===5)continue;
+    const px=court.left+1.02, pz=z+1;
+    box(px,.225,pz,1.40,.45,1.73,stone);
+    box(px,.46,pz,1.23,.04,1.53,m.soil,flat);
+    ellipsoid(px,.74,pz,.51,.39,.66,m.leaf[i% m.leaf.length],flat);
+    block(px,pz,1.40,1.73,0,.54);
+    cylinder(px+1.06,1.30,z-1.43,.032,.059,2.6,ink,flat);
+    box(px+1.06,2.58,z-1.43,.24,.12,.24,lamp,flat);
+  }
   box(left - .92, 3.24, 48, 1.91, .18, 6.95, ink);
   sign(['MANGO JUNCTION MALL', 'GARDEN ENTRANCE'], left - .146, 4.30, 48, 6.9, 1.08, '#244247', -Math.PI / 2);
   for (let x = left + 1.2; x < right - .9; x += 2.35) {

@@ -53,4 +53,4 @@ export const wingShops = tenants.flatMap((floor, level) => floor.map(([name, dis
 
 export const inBounds = (x, z, {left, right, front, back}) => x >= left && x <= right && z >= front && z <= back;
 
-export const mallForecourt = {left: -64, right: mallWing.left, front: 20.5, back: 69.2};
+export const mallForecourt = {left: -69.4, right: mallWing.left, front: 33.12, back: 69.2};

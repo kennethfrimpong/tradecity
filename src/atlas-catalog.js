@@ -1,3 +1,4 @@
+import { inBounds, mallForecourt } from './mall-wing-layout.js';
 import { courtyard, courtyardName, inCourtyard, places, stalls } from './district.js';
 import { exchange, garden, inExchange, inGarden, inGardenDistrict } from './garden-layout.js';
 import { eastLocation, eastPlaces } from './east-junction-layout.js';
@@ -45,6 +46,7 @@ const stallIds=new Set(stalls.map(place=>place.id));
 const courtyardIds=new Set(courtyard.map(place=>place.id));
 
 export function playerArea({x,z,y}) {
+  if (inBounds(x,z,mallForecourt)) return 'Mall Garden Entrance';
   if (insideMall(x,z)) return mallName+' · '+mallLevels[floorNumber(y)].name;
   if (inExchange(x,z)) return exchange.name;
   if (inGarden(x,z)) return garden.name;

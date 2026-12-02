@@ -1,3 +1,4 @@
+import { readVoicePreferences } from './voice-preferences.js';
 import * as THREE from 'three';
 import marketScreenshot from './assets/cities/accra-market-welcome.webp';
 import { api, clear, h } from './business/kit.js';
@@ -87,9 +88,9 @@ export function showArrival(dialog, enter, { returning, signOut } = {}) {
         h('div.player-actions', button('player-secondary', returning ? 'Change outfit' : 'Customize character', () => {
           showWardrobe(dialog, { profile: returning ?? { ...guest, name: requested }, finish, back: arrival, first: !returning });
         }), button('player-text', 'How to play', () => showPlayGuide(dialog, { online: true, start: explore, back: arrival }))),
+        h('button.player-text.arrival-voice-state', { type:'button', onclick:seeVoice }, readVoicePreferences().enabled ? 'Voice on' : 'Voice off'),
         h('details.arrival-options', h('summary', 'More options'),
-          h('div.player-actions', button('player-text', 'Nearby voice', seeVoice),
-            button('player-text', 'Controller', () => showControllerSetup(dialog, { back: arrival, enter: explore })),
+          h('div.player-actions', button('player-text', 'Controller', () => showControllerSetup(dialog, { back: arrival, enter: explore })),
             h('a.player-text', { href: '?city=tradecity&boutique=1' }, 'Boutique'),
             returning && signOut ? button('player-text', 'Sign out', signOut) : null))));
   };

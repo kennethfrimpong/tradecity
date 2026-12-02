@@ -1,3 +1,6 @@
+import { roomCodeForm, roomCodeLink } from './room-code.js';
+import { h } from './business/kit.js';
+import { connectSoundSliders, soundSliders } from './sound-levels.js';
 import '@fontsource-variable/dm-sans';
 import '@fontsource-variable/fraunces';
 import '@fontsource-variable/manrope';
@@ -87,6 +90,7 @@ const brand = `<div class="home-brand"><span class="home-mark" aria-hidden="true
 const root=document.querySelector('#app');
 root.innerHTML=`<main class="home-root" id="home-root"></main><dialog class="home-dialog" aria-labelledby="home-dialog-title"></dialog><dialog id="home-player-dialog"></dialog>`;
 const main=root.querySelector('main');
+connectSoundSliders(main);
 const dialog=root.querySelector('.home-dialog');
 const playerDialog=root.querySelector('#home-player-dialog');
 const host=document.createElement('div');
@@ -165,9 +169,9 @@ if(liveHome){
   document.addEventListener('visibilitychange',updateHomeClock);
 }
 
-const openCity = (label=`Enter ${selected().label}`,description=label) => selected().upcoming
+const openCity = (label=`Enter ${selected().label}`,description=label,compact=false) => selected().upcoming
   ? `<span class="home-upcoming">${dot} Coming soon</span>`
-  : `<a class="home-primary" href="${visitHref()}"${description===label?'':` aria-label="${description}"`}>${label}${icon('diagonal')}</a>`;
+  : `<a class="home-primary" href="${visitHref()}"${description===label?'':` aria-label="${description}"`}>${compact?`<span class="home-play-desktop">${label}</span><span class="home-play-mobile">Play</span>`:label}${icon('diagonal')}</a>`;
 const flag = () => selected().upcoming?modelCities.includes(state.city)?'3D city concept':'Future destination':'Playable city';
 const photo = (id,fallback=marketPhoto) => {
   const source=image(id)??fallback;
@@ -175,8 +179,9 @@ const photo = (id,fallback=marketPhoto) => {
 };
 const arrivalButton = (item,child,extra='') => `<button type="button" class="${extra}" data-stop="${item.id}" aria-pressed="${state.stop===item.id}">${child}</button>`;
 const audioSettings = () => `<details class="home-popover home-audio-settings">
-  <summary aria-label="Home audio and lighting" title="Home audio and lighting">${icon('mute')}</summary>
+  <summary aria-label="Sound settings" title="Sound settings">${icon('mute')}</summary>
   <div class="home-popover-panel">
+    <div class="home-volume-controls">${soundSliders()}</div>
     <button type="button" data-action="home-music" aria-pressed="false"><span>Music</span><span class="home-switch" aria-hidden="true"></span></button>
     ${previewVoice?.supported?`<button type="button" data-action="preview-audio" aria-pressed="true"><span>Preview dialogue</span><span class="home-switch" aria-hidden="true"></span></button>`:''}
     <p class="home-audio-state" hidden>Tap or press a key to start sound.</p>
@@ -188,9 +193,9 @@ const audioSettings = () => `<details class="home-popover home-audio-settings">
 const header = (mapHUD=false) => `<header class="home-header${mapHUD?' has-atlas-hud':''}">${liveHome?`<div class="home-brand-row">${brand}${audioSettings()}</div>`:brand}${liveHome?'<div class="home-profile"></div>':`<nav aria-label="Home controls">
   ${mapHUD?'':`<button type="button" data-action="cities" aria-haspopup="dialog">${icon('atlas')} <span>World Atlas</span></button>`}
   <button type="button" class="home-concepts" data-action="concepts" aria-haspopup="dialog">${icon('grid')}<span>Concepts</span></button>
-</nav>`}${mapHUD?`<button type="button" class="home-atlas-hud" data-action="cities" aria-haspopup="dialog">
+</nav>`}${mapHUD?`<button type="button" class="home-atlas-hud" data-action="cities" aria-label="Map" title="Map" aria-haspopup="dialog">
   ${atlasMap(places,state.city,{locator:true})}
-  <span class="home-atlas-hud-title">World map${icon('diagonal')}</span>
+  <span class="home-atlas-hud-title">World map${icon('diagonal')}</span><span class="home-mobile-map-icon">${icon('atlas')}</span>
 </button>`:''}</header>`;
 const sceneSlot = () => '<div class="home-stage-slot"></div>';
 const status = () => `<span class="${selected().upcoming?'home-state is-upcoming':'home-state'}">${dot}${flag()}</span>`;
@@ -319,13 +324,14 @@ function citySelector() {
   return `<section class="home-city-slider" aria-label="Explore cities">
     <div class="home-slider-controls">
       <details class="home-popover home-continent-picker">
-        <summary aria-label="Continent: ${state.region==='All'?'Featured cities':state.region}">${icon('region')}<span>${state.region==='All'?'Featured cities':state.region}</span>${icon('down')}</summary>
+        <summary aria-label="Continent: ${state.region==='All'?'Featured cities':state.region}">${icon('region')}<span class="home-region-label">${state.region==='All'?'Featured cities':state.region}</span><span class="home-region-short">Cities</span>${icon('down')}</summary>
         <div class="home-popover-panel" aria-label="Choose a continent">
           ${['All',...Object.keys(continents)].map(region=>`<button type="button" data-region="${region}"${state.region===region?' aria-current="true"':''}>
             <span>${region==='All'?'Featured cities':region}</span>${state.region===region?icon('check'):''}</button>`).join('')}
         </div>
       </details>
       <div>
+        <button type="button" class="home-join-room" data-action="join-room" aria-haspopup="dialog">Join room</button>
         <button type="button" data-action="city-previous" aria-label="Previous city"${disabled}>${icon('previous')}</button>
         <button type="button" data-action="city-next" aria-label="Next city"${disabled}>${icon('next')}</button>
       </div>
@@ -349,7 +355,7 @@ function afterHours(){
       ${liveHome&&(!city.upcoming||neighborhood)?`<button class="home-cycle" type="button" data-action="cycle" aria-label="${state.paused?'Play':'Pause'} ${neighborhood?'city preview':'neighborhood rotation'}">${icon(state.paused?'play':'pause')}</button>`:''}
       ${neighborhood?`<button class="home-cycle" type="button" data-action="preview-next" aria-label="Next preview scene" title="Next preview scene">${icon('skip')}</button>`:''}</div>
       ${city.upcoming?'':`<div class="home-night-toggle" aria-label="Preview lighting"><button type="button" data-action="day" aria-pressed="${!state.night}">${icon('sunrise')} Sundown</button><button type="button" data-action="night" aria-pressed="${state.night}">${icon('moon')} Night</button></div>`}
-      ${liveHome&&city.upcoming?'':openCity()}
+      ${liveHome&&city.upcoming?'':openCity(undefined,undefined,liveHome)}
     </div>
     ${neighborhood?'<aside class="home-preview-subtitle" aria-label="Preview dialogue" role="status" hidden><b></b><span class="home-subtitle-line"></span></aside><button type="button" class="home-voice-demo-link" data-action="voice-demo" hidden>Watch room demo</button>':''}
     ${liveHome?citySelector():city.upcoming?'':`<nav class="home-night-stops" aria-label="Night viewpoints">${stops.map(item=>arrivalButton(item,`<span class="home-night-thumb" style="${photo(item.id)}"></span><b>${item.name}</b>`)).join('')}</nav>`}
@@ -588,11 +594,23 @@ function selectAtlasCity(id) {
   const city=find(id);
   const canPreview=liveHome||isFeatured(id);
   dialog.querySelector('.home-dialog-atlas-map').innerHTML=atlasMap(places,id,{interactive:true});
+  const arrivalControl=liveHome && !city.upcoming ? `<label class="home-map-arrival">Start in
+    <select aria-label="Accra arrival" data-map-arrival>${stops.map(stop=>`<option value="${stop.id}"${stop.id===state.stop?' selected':''}>${stop.name}</option>`).join('')}</select>
+    </label><a class="home-primary" data-enter-arrival href="${visitHref()}">Enter Accra ${icon('diagonal')}</a>` : '';
   dialog.querySelector('.home-atlas-details').innerHTML=`<div><h3>${city.label}</h3><p>${city.country} · ${city.upcoming?'Coming soon':'Playable city'}</p></div>
-    ${canPreview?`<button type="button" data-preview="${id}">${city.upcoming?(isFeatured(id)?'Preview in 3D':'Show city'):'Show Accra'} ${icon('arrow')}</button>`:''}`;
+    ${arrivalControl || (canPreview?`<button type="button" data-preview="${id}">${city.upcoming?(isFeatured(id)?'Preview in 3D':'Show city'):'Show Accra'} ${icon('arrow')}</button>`:'')}`;
   for(const row of dialog.querySelectorAll('[data-destination]')){
     row.setAttribute('aria-pressed',String(row.dataset.destination===id));
   }
+}
+
+function showJoinRoom() {
+  playerDialog.className='home-player-sheet home-join-sheet';
+  playerDialog.setAttribute('aria-labelledby','home-join-title');
+  playerDialog.replaceChildren(h('header', h('h2',{id:'home-join-title'},'Join a room'),
+    h('button',{type:'button',onclick:()=>playerDialog.close()},'Close')),
+    roomCodeForm(code=>location.assign(roomCodeLink(visitHref(),code))));
+  playerDialog.showModal();
 }
 
 function showDialog(type){
@@ -633,6 +651,8 @@ function click(event){
     const ids=region==='All'?modelCities:continents[region];
     change({region,city:ids.includes(state.city)?state.city:ids[0],centered:false});
     main.querySelector('.home-continent-picker summary')?.focus({preventScroll:true});
+  }else if(action==='join-room'){
+    showJoinRoom();
   }else if(action==='home-music'){
     soundtrack.toggle();
   }else if(action==='preview-audio'){
@@ -665,6 +685,13 @@ function click(event){
   else if(action==='zoom-in'||action==='zoom-out')stage.zoom(action==='zoom-in'?1.22:1/1.22);
 }
 main.addEventListener('click',click);
+dialog.addEventListener('change',({target})=>{
+  if(!target.matches('[data-map-arrival]'))return;
+  const enter=dialog.querySelector('[data-enter-arrival]');
+  const url=new URL(enter.href);
+  url.searchParams.set('arrival',target.value);
+  enter.href=url.href;
+});
 dialog.addEventListener('click',event=>{
   if(event.target===dialog)dialog.close();
   else click(event);

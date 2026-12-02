@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { createDressedPlayer, playerLooks } from './player-looks.js';
 import { nameTag } from './player-name-tag.js';
 import { setupProximityVoice } from './proximity-voice.js';
+import { normalizeRoomCode, roomName as friendlyRoomName } from '../server/room-names.mjs';
 import { decodeSnapshot, encodePosition } from '../server/protocol.mjs';
 
 const DELAY = 150;        // ms behind the newest snapshot, so motion stays smooth through jitter
@@ -20,7 +21,7 @@ export function roomsUrl() {
   return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/rooms`;
 }
 
-export function setupOnlineStreet({ scene, world, player, profile, voiceControls, onInvitation, onTheme, boutique }) {
+export function setupOnlineStreet({ scene, world, player, profile, voiceControls, onInvitation, onRoomJoin, onPresence, onTheme, boutique }) {
   const asked = new URLSearchParams(location.search).get('online')?.trim();
   let name = profile?.name ?? (asked?.slice(0, 16) || localStorage.getItem('tradecity.name') || 'Visitor');
   const storedLook = Number(localStorage.getItem('tradecity.look'));
@@ -43,35 +44,36 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
 
   const wardrobeToken = boutique?.roomToken;
   const others = new Map();   // id → { name, look, avatar, tag, frames: [[time, x, y, z, yaw, speed, jump]], yaw }
-  let socket, incoming, reconnect, me = null, room = null, status = 'connecting', retry = 1000, sendIn = 0, lastSent = '';
+  let socket, incoming, reconnect, resumeTicket, presenceState='active', lastActivity=0, me = null, room = null, roomName = '', code = '', capacity = 0, autoCapacity = 0, status = 'connecting', retry = 1000, sendIn = 0, lastSent = '';
 
   const voice = setupProximityVoice({ ...voiceControls, player, send: message => {
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
   }, positionOf: id => others.get(id)?.frames.at(-1)?.slice(1, 4) });
   const fragment = new URLSearchParams(location.hash.slice(1));
-  let invitation = fragment.get('roomInvite'), host = fragment.get('host');
-  if (invitation || host) {
+  let invitation = fragment.get('roomInvite'), host = fragment.get('host'), initialCode = normalizeRoomCode(fragment.get('roomCode'));
+  if (invitation || host || fragment.has('roomCode')) {
     fragment.delete('roomInvite');
     fragment.delete('host');
+    fragment.delete('roomCode');
     history.replaceState(history.state, '', location.pathname + location.search + (fragment.size ? '#' + fragment : ''));
     if (!/^[\w-]{32}$/.test(invitation)) invitation = null;
     if (!/^[\w-]+\.[\w-]{43}$/.test(host)) host = null;
   }
   function forget(id) {
     const other = others.get(id); if (!other) return;
-    if (other.tag) { other.tag.material.map.dispose(); other.tag.material.dispose(); }
+    if (other.tag) { other.tag.userData.dispose(); }
     other.avatar?.dispose();
     others.delete(id);
   }
   function roster(list) {
     const present = new Set(list.map(([id]) => id));
     for (const id of others.keys()) if (!present.has(id)) forget(id);
-    for (const [id, who, look, premium] of list) {
+    for (const [id, who, look, premium, away] of list) {
       if (id === me) continue;
       const known = others.get(id);
-      if (known && known.look === look && known.premium === premium) continue;
+      if (known && known.look === look && known.premium === premium) { known.away=away; continue; }
       if (known) forget(id);
-      const other = { name: who, look, premium, avatar: null, tag: null, frames: [], yaw: 0 };
+      const other = { name: who, look, premium, away, avatar: null, tag: null, frames: [], yaw: 0 };
       others.set(id, other);
       createDressedPlayer(scene, look, premium).then(avatar => {
         if (others.get(id) !== other) { avatar.dispose(); return; }
@@ -88,22 +90,48 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
       if (other.frames.length > 12) other.frames.shift();
     }
   }
+  function setPresence(state, deadline) {
+    presenceState=state;
+    if(state!=='active')voice.talk(false);
+    onPresence?.(state,deadline);
+  }
+  function noteActivity(force=false) {
+    const now=performance.now();
+    if(status!=='connected' || socket?.readyState!==WebSocket.OPEN ||
+      (!force && presenceState==='active' && now-lastActivity<4000))return;
+    lastActivity=now;
+    socket.send(JSON.stringify({t:'room-activity'}));
+  }
+  function userActivity(event) { if(event.isTrusted && !document.hidden && !event.repeat)noteActivity(); }
+  for(const type of ['pointerdown','keydown','wheel'])window.addEventListener(type,userActivity,{capture:true,passive:true});
   function offline(code) {
     voice.disconnect();
-    status = code === 4003 ? 'removed' : 'offline'; me = room = null;
+    status = code === 4003 ? 'removed' : code === 4005 ? 'idle' : 'offline';
+    me = room = null;
     for (const id of [...others.keys()]) forget(id);
-    if (status !== 'removed') { reconnect = setTimeout(connect, retry); retry = Math.min(15000, retry * 2); }
+    if (status === 'idle') { resumeTicket=null; setPresence('released'); }
+    else if (status === 'removed') { resumeTicket=null; setPresence('active'); }
+    else {
+      if(code!==1006)resumeTicket=null;
+      reconnect=setTimeout(()=>connect(null,null,null,resumeTicket),retry);
+      retry=Math.min(15000,retry*2);
+    }
   }
-  function connect(ticket) {
+  function connect(ticket, requestedCode, onResult, recovering) {
     const url = new URL(roomsUrl());
     if (ticket) url.searchParams.set('transfer', ticket);
-    const joiningInvite = !ticket && invitation;
+    const joiningCode = !ticket && (requestedCode || initialCode);
+    const joiningInvite = !ticket && !joiningCode && (recovering || invitation);
     if (joiningInvite) url.searchParams.set('invite', joiningInvite);
-    const hosting = !ticket && !joiningInvite && host;
+    if (joiningCode) url.searchParams.set('code', joiningCode);
+    const hosting = !ticket && !joiningCode && !joiningInvite && host;
     if (hosting) url.searchParams.set('host', hosting);
     const candidate = new WebSocket(url);
     candidate.binaryType = 'arraybuffer';
-    if (ticket) incoming = candidate;
+    let welcomed = false;
+    const codeTimeout=joiningCode?setTimeout(()=>{ if(!welcomed)candidate.close(); },9000):null;
+    const codeSwitch = Boolean(requestedCode && socket?.readyState === WebSocket.OPEN && status === 'connected');
+    if (ticket || codeSwitch) incoming = candidate;
     else { status = 'connecting'; socket = candidate; }
     candidate.onopen = () => {
       retry = 1000;
@@ -114,20 +142,40 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
       if (data instanceof ArrayBuffer) { const list = decodeSnapshot(data); if (candidate === socket && list) snapshot(list); return; }
       let message; try { message = JSON.parse(data); } catch { return; }
       if (message.t === 'welcome') {
+        welcomed = true;
+        clearTimeout(codeTimeout);
         if (candidate === incoming) { closeSocket(socket); incoming = null; socket = candidate; }
         if (room && room !== message.room) for (const id of [...others.keys()]) forget(id);
         invitation = host = null;
+        initialCode = '';
+        resumeTicket = message.resume;
         onTheme?.(message.theme);
-        me = message.id; room = message.room; status = 'connected'; lastSent = '';
+        me = message.id; room = message.room; roomName = message.roomName ?? friendlyRoomName(room);
+        code = message.code ?? ''; capacity = message.cap; autoCapacity = message.autoCap ?? capacity; status = 'connected'; lastSent = '';
+        setPresence('active');
         publishPosition(0);
         voice.welcome(message);
+        if(joiningCode) (onResult ?? onRoomJoin)?.(null);
       }
       else if (candidate === socket && message.t?.startsWith('voice-')) voice.receive(message);
-      else if (candidate === socket && message.t === 'room-invite-ready') onInvitation?.(message);
+      else if (candidate === socket && message.t === 'room-invite-ready') onInvitation?.({ ...message, roomName: message.roomName ?? roomName });
       else if (candidate === socket && message.t === 'roster') roster(message.players);
+      else if (candidate === socket && message.t === 'room-presence') setPresence(message.state,message.deadline);
       else if (candidate === socket && message.t === 'transfer' && typeof message.ticket === 'string' && !incoming) connect(message.ticket);
     };
     candidate.onclose = event => {
+      clearTimeout(codeTimeout);
+      if(recovering && !welcomed){
+        resumeTicket=null;
+        reconnect=setTimeout(()=>connect(),600);
+        return;
+      }
+      if(joiningCode && !welcomed){
+        if(candidate===incoming)incoming=null;
+        if(candidate===socket){initialCode='';status='code-error';}
+        (onResult ?? onRoomJoin)?.('This room is full or the code has expired. Check the code and try again.');
+        return;
+      }
       if (candidate === incoming) {
         incoming = null;
         if (socket.readyState !== WebSocket.OPEN) offline(event.code);
@@ -142,7 +190,7 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
   function closeSocket(peer) {
     if (!peer) return;
     peer.onclose = peer.onmessage = peer.onopen = null;
-    peer.close();
+    peer.close(1000);
   }
   function disconnect() {
     voice.disconnect();
@@ -163,6 +211,14 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
       if (status !== 'connected' || socket?.readyState !== WebSocket.OPEN) onInvitation?.({ error: 'Connect to the shared street first.' });
       else socket.send(JSON.stringify({ t: 'room-invite' }));
     },
+    joinRoom(requested, done) {
+      if (incoming) return done('Another room is already connecting.');
+      if (status === 'connected' && code === requested) return done('You are already in this room.');
+      if(status!=='connected')disconnect();
+      connect(null, requested, done);
+    },
+    joinPublic() { disconnect(); initialCode=''; resumeTicket=null; connect(); },
+    markActive: () => noteActivity(true),
     pushToTalk: voice.talk,
     focusSpeaker: voice.focusSpeaker,
     seatTaken: seat => [...others.values()].some(other => {
@@ -187,7 +243,7 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
         publishPosition(speed);
       }
       const at = performance.now() - DELAY;
-      for (const other of others.values()) {
+      for (const [id, other] of others) {
         const { avatar, frames } = other;
         if (!avatar || !frames.length) continue;
         // Find the two snapshots either side of the moment being shown and blend between them.
@@ -203,13 +259,15 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
         avatar.group.rotation.y = other.yaw;
         const pose = b[6] >> 1;
         avatar.animate(dt, gait, 0, Number(pose === 1 || pose === 2), 0, false, pose);
-        const near = Math.hypot(x - player.x, z - player.z, y - (player.y ?? 0)) < TAG_NEAR;
+        const talking = voice.isSpeaking(id);
+        other.tag.userData.state(talking?'speaking':other.away?'away':'active');
+        const near = talking || Math.hypot(x - player.x, z - player.z, y - (player.y ?? 0)) < TAG_NEAR;
         other.tag.material.opacity += ((near ? 1 : 0) - other.tag.material.opacity) * Math.min(1, dt * 6);
         other.tag.visible = other.tag.material.opacity > .01;
       }
     },
-    // "2 online" under the place name, only when there's someone else to see.
-    caption: () => status === 'removed' ? 'Disconnected by a moderator' : status === 'connected' && others.size ? `${others.size + 1} online` : '',
-    info: () => ({ status, me, room, name, look, voice: voice.info(), others: [...others.values()].map(o => ({ name: o.name, look: o.look, at: o.avatar?.group.position.toArray().map(round) })) }),
+    caption: () => status === 'removed' ? 'Disconnected by a moderator' : '',
+    room: () => status === 'connected' ? { name: roomName, code, players: others.size + 1, capacity } : null,
+    info: () => ({ status, me, room, roomName, code, capacity, autoCapacity, name, look, voice: voice.info(), others: [...others.values()].map(o => ({ name: o.name, look: o.look, at: o.avatar?.group.position.toArray().map(round) })) }),
   };
 }

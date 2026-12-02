@@ -1,4 +1,5 @@
 import './proximity-voice.css';
+import { onSoundLevels, setSoundLevel } from './sound-levels.js';
 import { readVoicePreferences, saveVoicePreferences } from './voice-preferences.js';
 import { api, h } from './business/kit.js';
 import { voiceAccount, voiceSafety } from './voice-account.js';
@@ -14,7 +15,7 @@ function readSaved(key, fallback) {
 }
 const blockKey = 'tradecity.voice.blocks';
 
-export function setupProximityVoice({ dialog, button, talkButton, speaker, player, send, positionOf, canTalk }) {
+export function setupProximityVoice({ dialog, button, talkButton, speaker, player, send, positionOf, canTalk, onStatus }) {
   const hash = new URLSearchParams(location.hash.slice(1));
   if (hash.has('voice')) {
     hash.delete('voice');
@@ -28,7 +29,9 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
   let { audience, mode } = preferences;
   let volume = preferences.volume / 100;
   let capable = false, myId, room, ice, context, mic, pendingMic, micRevision=0;
-  let speaking=false, wanted=false, joinTimer, nearby=[];
+  let speaking=false, wanted=preferences.enabled, joinTimer, nearby=[];
+  let restoreMic=wanted, restoreNotice=wanted, welcomeRevision=0, lastMeter=0;
+  let audibleTalkers = new Set();
   let heldPointer, openedFromActivation=false, speakerKey='';
   let accountRequired=false, identity, checkingAccount=false, signInBlock;
   let note = '', reportTarget;
@@ -71,7 +74,8 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
   const resume=action('Resume audio', ()=>unlockAudio());
   const primary=action('Activate voice', activate, 'voice-primary');
   const leave=action('Turn off voice', ()=>{
-    wanted=false;openedFromActivation=false;
+    wanted=false;restoreNotice=false;restoreMic=false;openedFromActivation=false;
+    saveVoicePreferences({ enabled: false });
     send({t:'voice-leave'});
     reset();
     render();
@@ -96,9 +100,9 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
   controls.append(audienceOptions,modeOptions,volumeField);
   modeOptions.onchange=renderControls;
   volumeInput.oninput=()=>{
-    volume=Number(volumeInput.value)/100;
-    saveVoicePreferences({ volume: volumeInput.value });
+    setSoundLevel('voice', volumeInput.value);
   };
+  onSoundLevels(levels=>{volume=levels.voice/100;volumeInput.value=levels.voice;});
   footer.append(resume,leave,primary);
   dialog.classList.add('proximity-voice');
   signInBlock=element('div');
@@ -119,7 +123,8 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
     audience=selection(audienceOptions);
     talk(false);
     mode=selection(modeOptions);
-    saveVoicePreferences({ audience, mode });
+    saveVoicePreferences({ audience, mode, enabled:true });
+    restoreMic=false;restoreNotice=false;
     if(ice) {
       if(audience==='friends'){
         acceptNearby(nearby.filter(([, , user])=>contacts.has(user) && people.some(p=>p[2]===user && p[3])));
@@ -176,7 +181,8 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
   }
   function showSpeakers(talkers=[]) {
     if(!speaker)return;
-    const [first]=talkers;
+    const [other]=talkers;
+    const first=other??(speaking?{id:'self', name:'You'}:null);
     const key=first ? first.id+':'+first.name+':'+talkers.length : '';
     if(speakerKey===key)return;
     speakerKey=key;
@@ -185,15 +191,17 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
     speaker.dataset.player=first.id;
     speaker.querySelector('span').textContent=first.name;
     const count=speaker.querySelector('b');
-    count.hidden=talkers.length===1;
-    count.textContent='+'+(talkers.length-1);
-    const others=talkers.length-1;
-    speaker.setAttribute('aria-label',first.name+(others ? ' and '+others+' others speaking' : ' is speaking'));
+    const others=Math.max(0,talkers.length-1);
+    count.hidden=!others;
+    count.textContent='+'+others;
+    speaker.setAttribute('aria-label',first.id==='self'?'You are speaking':first.name+(others ? ' and '+others+' others speaking' : ' is speaking'));
   }
   function renderControls() {
     const active=Boolean(ice), enabled=feature('nearbyVoice');
     button.hidden=false;
-    button.textContent=active?'Voice on':'Voice';
+    const starting=wanted&&(!myId||capable)&&enabled.enabled;
+    button.textContent=active?'Voice on':starting?'Voice…':'Voice';
+    onStatus?.(active?'on':starting?'starting':'off');
     button.setAttribute('aria-pressed',String(active));
     badge.textContent = active ? 'On' : joinTimer || checkingAccount ? 'Connecting' : 'Off';
     badge.classList.toggle('active', active);
@@ -217,7 +225,7 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
     roomLabel.textContent=room?'Room '+room:'';
     primary.textContent=active?'Apply settings':joinTimer?'Activating…':'Activate voice';
     primary.disabled=!enabled.enabled || !capable || Boolean(joinTimer || pendingMic || checkingAccount);
-    leave.hidden=!active && !joinTimer;
+    leave.hidden=!active && !joinTimer && !readVoicePreferences().enabled;
     resume.hidden=!active || (context?.state==='running' && ![...peers.values()].some(peer=>peer.playbackBlocked));
     nearbySection.hidden=!active;
     safety.hidden=!accountRequired;
@@ -258,7 +266,7 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
       });
       row.append(label,contact);
       if (!connected) { list.append(row); continue; }
-      const indicator = element('small', peers.get(id)?.talking && !muted.has(user) ? 'Speaking' : '');
+      const indicator = element('small', audibleTalkers.has(id) && !muted.has(user) ? 'Speaking' : '');
       indicator.dataset.voiceSpeaking = id;
       label.append(indicator);
       const mute=action(muted.has(user) ? 'Unmute' : 'Mute',()=>{
@@ -331,6 +339,7 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
     clearTimeout(peer.deadline);
     peer.pc.close();
     peer.source?.disconnect();
+    peer.meter?.disconnect();
     peer.gain?.disconnect();
     peer.pan?.disconnect();
     releasePlayback(peer);
@@ -356,6 +365,7 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
     for (const id of peers.keys()) removePeer(id);
     ice = null;
     nearby = []; people=[];
+    audibleTalkers.clear();
     showSpeakers();
     note = '';
     reportTarget = null;
@@ -368,6 +378,7 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
       if(peers.get(id)!==peer)return;
       releasePlayback(peer);
       peer.source?.disconnect();
+      peer.meter?.disconnect();
       peer.gain?.disconnect();
       peer.pan?.disconnect();
       peer.stream = new MediaStream([track]);
@@ -381,7 +392,10 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
       peer.gain = context.createGain();
       peer.gain.gain.value = 0;
       peer.pan=context.createStereoPanner?.();
-      peer.source.connect(peer.gain);
+      peer.meter=context.createAnalyser();
+      peer.meter.fftSize=256;
+      peer.samples=new Float32Array(peer.meter.fftSize);
+      peer.source.connect(peer.meter).connect(peer.gain);
       if(peer.pan)peer.gain.connect(peer.pan).connect(context.destination);
       else peer.gain.connect(context.destination);
     };
@@ -477,6 +491,49 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
     render();
   }
 
+  async function recoverMic(fromGesture = false) {
+    if(!wanted || !restoreMic || mic || pendingMic || mode==='off' || !capable) return;
+    let permission;
+    try { permission=(await navigator.permissions?.query({name:'microphone'}))?.state; } catch {}
+    if(!wanted || !restoreMic || pendingMic) return;
+    if(permission==='granted' || (!permission && fromGesture)){
+      restoreMic=false;
+      void enableMic();
+    }
+  }
+
+  async function restoreSession(revision) {
+    if(!wanted || !capable) return;
+    unlockAudio();
+    if(accountRequired && !identity) {
+      checkingAccount=true;
+      renderControls();
+      try {
+        const account=await api('/voice/account');
+        if(revision!==welcomeRevision || !wanted) return;
+        if(account.restriction) throw new Error('Voice is restricted. Open Voice safety to view the decision.');
+        identity=account.token;
+      } catch(error) {
+        if(revision!==welcomeRevision || !wanted) return;
+        wanted=false;restoreNotice=false;stopMic();
+        note=error.status===401?'Open Nearby voice to sign in and resume.':error.message;
+        return;
+      } finally {
+        if(revision===welcomeRevision){checkingAccount=false;renderControls();}
+      }
+    }
+    if(revision!==welcomeRevision || !wanted)return;
+    void recoverMic();
+    join();
+  }
+
+  function restoreAudioOnInput() {
+    if(!wanted)return;
+    if(context?.state!=='running')unlockAudio();
+    if(restoreMic)void recoverMic(true);
+  }
+  window.addEventListener('pointerdown', restoreAudioOnInput, true);
+  window.addEventListener('keydown', restoreAudioOnInput, true);
   window.addEventListener('keydown', event => {
     if (event.code !== 'KeyV' || event.repeat || event.ctrlKey || event.metaKey || event.altKey ||
         event.target.closest?.('input, textarea, select, [contenteditable]') || !mic || !canTalk()) return;
@@ -526,16 +583,18 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
       capable=Boolean(message.voice && window.RTCPeerConnection && AudioOutput);
       myId=message.id;room=message.room;accountRequired=Boolean(message.voiceAccount);
       render();
-      if (!capable) return;
-      join();
+      const revision=++welcomeRevision;
+      if (capable) void restoreSession(revision);
     },
-    disconnect() { reset(!wanted); myId=null;room=null;capable=false;render(); },
+    disconnect() { ++welcomeRevision;checkingAccount=false;reset(!wanted); myId=null;room=null;capable=false;render(); },
     receive(message) {
       switch (message.t) {
         case 'voice-ready':
           if(!wanted){send({t:'voice-leave'});break;}
           clearTimeout(joinTimer);joinTimer=undefined;
           ice=message.ice;
+          if(restoreNotice && mode!=='off' && !mic)note='Voice is on. Apply settings to enable your microphone if needed.';
+          restoreNotice=false;
           if(message.pass)localStorage.setItem(playerKey,message.pass);
           finishActivation();render();break;
         case 'voice-people': if(ice){
@@ -555,14 +614,14 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
           const peer = peers.get(message.from);
           if (peer) {
             peer.talking = message.active;
-            const indicator = list.querySelector(`[data-voice-speaking="${message.from}"]`);
-            if (indicator) indicator.textContent = message.active && !muted.has(peer.user) ? 'Speaking' : '';
+            if(!message.active)peer.spokeUntil=0;
           }
           break;
         }
         case 'voice-policy':
           capable = Boolean(message.enabled && window.RTCPeerConnection && AudioOutput);
-          if (!capable) { wanted = false; reset(); }
+          if (!capable) { reset(); restoreMic=wanted; }
+          else if(wanted)void restoreSession(++welcomeRevision);
           note = capable ? '' : message.message || 'Nearby voice is paused.';
           render(); break;
         case 'voice-error': wanted = false; reset(); note = message.error; render(); break;
@@ -574,9 +633,13 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
       row?.scrollIntoView({block:'nearest'});
       row?.querySelector('[data-voice-mute]')?.focus({preventScroll:true});
     },
+    isSpeaking: id => audibleTalkers.has(id),
     tick() {
       if (!ice || !context) return;
       if (speaking && !canTalk()) talk(false);
+      const now=performance.now();
+      const measure=now-lastMeter>=85;
+      if(measure)lastMeter=now;
       const talkers=[];
       for (const [id, peer] of peers) {
         if (!peer.gain) continue;
@@ -586,15 +649,27 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
         const quiet = !p || document.documentElement.hasAttribute('data-vendor-call') || muted.has(peer.user) || Math.abs(p[1] - player.y) > 1.6;
         const level=quiet ? 0 : volume*Math.max(0,1-distance/16);
         peer.gain.gain.setTargetAtTime(level,context.currentTime,.045);
-        if(speaker && level>0 && peer.talking && peer.pc.connectionState==='connected' &&
-          !peer.playbackBlocked && context.state==='running'){
+        if (measure && !quiet && distance<16 && peer.meter && context.state==='running') {
+          peer.meter.getFloatTimeDomainData(peer.samples);
+          let squares=0;
+          for(const sample of peer.samples)squares+=sample*sample;
+          if(Math.sqrt(squares/peer.samples.length)>.016)peer.spokeUntil=now+360;
+        }
+        if(!quiet && distance<16 && peer.pc.connectionState==='connected' && (peer.talking || peer.spokeUntil>now)){
           const name=nearby.find(row=>row[0]===id)?.[1];
           if(name)talkers.push({id,name,distance});
         }
         peer.pan?.pan.setTargetAtTime(Math.max(-1, Math.min(1, (dx * Math.cos(player.yaw) - dz * Math.sin(player.yaw)) / 7)), context.currentTime, .055);
       }
-      if(speaker)showSpeakers(talkers.sort((a,b)=>a.distance-b.distance || a.id-b.id));
+      const active = new Set(talkers.map(item=>item.id));
+      if(active.size!==audibleTalkers.size || [...active].some(id=>!audibleTalkers.has(id))){
+        audibleTalkers=active;
+        for(const indicator of list.querySelectorAll('[data-voice-speaking]')){
+          indicator.textContent=active.has(Number(indicator.dataset.voiceSpeaking))?'Speaking':'';
+        }
+      }
+      showSpeakers(talkers.sort((a,b)=>a.distance-b.distance || a.id-b.id));
     },
-    info: () => ({ listening: Boolean(ice), speaking, peers: [...peers.values()].map(p => p.pc.connectionState) }),
+    info: () => ({ listening: Boolean(ice), speaking, volume, talkers: [...audibleTalkers], peers: [...peers.values()].map(p => p.pc.connectionState) }),
   };
 }

@@ -1,4 +1,4 @@
-import { mallGarden, mallMapCenter, mallWing } from './mall-wing-layout.js';
+import { mallForecourt, mallGarden, mallMapCenter, mallWing } from './mall-wing-layout.js';
 import { exchange, exchangeBounds, exchangeShops, garden, gardenBounds, gardenDistrict, gardenGate, gardenWalk, grove } from './garden-layout.js';
 import { courtyard, courtyardBounds, courtyardName, districtRoad, shops, stalls } from './district.js';
 import { atrium, bridge, lift, mall, mallLevels, mallName, mallShops, stairs } from './mall-layout.js';
@@ -50,6 +50,7 @@ export function drawDistrictMap(canvas, size, camera) {
   for(let z=8.55;z<18.9;z+=1.17)rect(-.72,z,2.23,.5,'#FFFFFF');
   rect(16.3,-7,10,9.6,'#2A2552');
   rect(-5.15,-7.87,10.8,10.65,'#3A3470');rect(-.82,2.5,2.55,.36,'#3A3470');
+  rect(mallForecourt.left,mallForecourt.front,mallForecourt.right-mallForecourt.left,mallForecourt.back-mallForecourt.front,'#50526d');
   rect(mallWing.left,mallWing.front,mallWing.right-mallWing.left,mallWing.back-mallWing.front,'#443974');
   rect(mallGarden.left,mallGarden.front,mallGarden.right-mallGarden.left,mallGarden.back-mallGarden.front,'#356456');
   rect(-12,22,24,mall.back-22,'#14112B');rect(-11.65,22.35,23.3,mall.back-22.7,'#6B5FD6');rect(-2.82,21.8,5.64,1,'#6B5FD6');

@@ -15,16 +15,18 @@ const stat = (label, value) => h('div.ops-system-stat', h('small', label), h('st
 const mb = value => value == null ? '—' : `${count(Math.round(value / 1_048_576))} MB`;
 
 function capacityPanel(data) {
+  const automatic = data.autoCapacity ?? data.capacity;
+  const open = data.automaticOpenSeats ?? data.openSeats;
   const target = h('input', { type: 'number', min: 0, max: 100000, value: Math.max(data.projectedPeak ?? 0, data.observedPeak + data.capacity) });
   const output = h('output', { 'aria-live': 'polite' });
   function estimate() {
-    const additional = Math.ceil(Math.max(0, target.valueAsNumber - data.players - data.openSeats) / data.capacity);
+    const additional = Math.ceil(Math.max(0, target.valueAsNumber - data.players - open) / automatic);
     output.textContent = Number.isFinite(additional) ? `${count(additional)} additional ${additional === 1 ? 'room' : 'rooms'}` : 'Enter a player count';
   }
   target.addEventListener('input', estimate);
   estimate();
   return section('Room capacity', null,
-    h('div.ops-system-grid', stat('Seats per room', count(data.capacity)), stat('Open seats', count(data.openSeats)), stat('Observed peak players', count(data.observedPeak))),
+    h('div.ops-system-grid', stat('Seats per room', count(data.capacity)), stat('Automatic seats per room', count(automatic)), stat('Open automatic seats', count(open)), stat('Observed peak players', count(data.observedPeak))),
     h('div.ops-capacity', h('p.muted', `${count(data.samples)} one-minute samples collected since ${clock(data.since)}.`),
       h('p', data.projectedPeak === null ? 'A 30-minute estimate appears after 10 samples.' : `30-minute trend estimate: ${count(data.projectedPeak)} concurrent players.`),
       field('Target concurrent players', target), output,
@@ -47,9 +49,9 @@ function hardwarePanel(data) {
     stat('Latest peak tick', `${count(data.tickMs)} ms`), stat('Workers reporting', count(data.workers)), stat('Rate-limit removals', count(data.dropped))));
 }
 
-async function openRoom(id, refreshPage) {
+async function openRoom(id, refreshPage, defaultName = `Room ${id}`) {
   const body = h('div', h('p.muted', 'Loading room…'));
-  const dialog = sheet(`Room ${id}`, body);
+  const dialog = sheet(defaultName, body);
   async function render() {
     const data = await roomFetch('snapshot');
     if (!dialog.open) return;
@@ -59,7 +61,7 @@ async function openRoom(id, refreshPage) {
     clear(body, h('div.ops-room-meta', h('span', `${room.players.length} / ${data.capacity} players · Worker ${room.worker}`),
       h('button.secondary', { onclick: () => render().catch(error => toast(error.message, 'error')) }, 'Refresh roster')),
     table('Room players', ['Player', 'Connection', 'Joined', 'Latency', 'Actions'], room.players.map(player => [
-      player.name ?? 'Connecting…', h('div.ops-cell-stack', (player.country && regions.of(player.country)) || 'Country unavailable',
+      h('div.ops-cell-stack', player.name ?? 'Connecting…', player.away ? h('small.muted','Away') : null), h('div.ops-cell-stack', (player.country && regions.of(player.country)) || 'Country unavailable',
         player.zone ? h('small.muted', `Device · ${player.zone}`) : null), clock(player.joinedAt), player.rttMs == null ? '—' : `${player.rttMs} ms`,
       h('div.ops-player-actions', h('button.secondary', { onclick: () => confirmAction('move', room, player, candidates, updated) }, 'Move'),
         h('button.danger', { onclick: () => confirmAction('kick', room, player, candidates, updated) }, 'Kick')),
@@ -122,7 +124,7 @@ export async function rooms(target) {
   const refresh = () => rooms(target).catch(error => toast(error.message, 'error'));
   clear(target, section('Active rooms', h('small.muted', `${count(data.players)} connected · ${clock(data.at)}`),
     table('Active rooms', ['Room', 'Occupied seats', 'Worker', 'Opened'], data.roomList.map(room => [
-      rowLink(room.theme ? room.id + ' · Private' : room.id, () => openRoom(room.id, refresh)), `${room.players.length} / ${data.capacity}`, room.worker, clock(room.createdAt),
+      rowLink((room.name || room.id) + (room.theme ? ' · Private' : ''), () => openRoom(room.id, refresh, room.name)), `${room.players.length} / ${data.capacity}`, room.worker, clock(room.createdAt),
     ]), 'No rooms are active. Rooms open when players connect.')),
   h('div.ops-system-layout', capacityPanel(data), hardwarePanel(data)),
   benchmarkPanel(),

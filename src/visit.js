@@ -1,3 +1,7 @@
+import { formatRoomCode } from '../server/room-names.mjs';
+import { roomCodeForm, roomCodeLink } from './room-code.js';
+import { connectSoundSliders, soundSliders } from './sound-levels.js';
+import { readVoicePreferences } from './voice-preferences.js';
 import { createEngagement } from './engagement.js';
 import * as THREE from 'three';
 import { homeUrl,selectedCity,arrival as spawn } from './cities.js';
@@ -39,6 +43,8 @@ const storesReady = loadRealStores();
 const boutiqueReady = api('/boutique').catch(() => null);
 const sharedStreet = import.meta.env.VITE_PREVIEW_MULTIPLAYER === '1' || new URLSearchParams(location.search).has('online');
 
+const initialVoice = sharedStreet && readVoicePreferences().enabled;
+
 // Line icons for the action buttons: on phones they stand in for the keyboard letters.
 const ICONS = {
   talk: '<path d="M4 5h16v11H11l-5 4v-4H4z"/><path d="M8 10h.01M12 10h.01M16 10h.01"/>',
@@ -53,6 +59,7 @@ const app = document.querySelector('#app');
 document.title = `${selectedCity.district} · ${selectedCity.name}`;
 app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} business district">
   <canvas id="visit-canvas" tabindex="-1" aria-label="Walkable business district"></canvas>
+  <section class="visit-presence" aria-label="Room inactivity" hidden><span role="status"></span><button type="button"></button></section>
   <div id="say-layer" class="say-layer" aria-hidden="true"></div>
   <section class="visit-loader" role="status" aria-live="polite">
     <div class="loader-board">
@@ -60,6 +67,7 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
       <strong class="loader-place">${spawn.name}</strong>
       <div class="loader-bar" aria-hidden="true"><i></i></div>
       <span class="loader-step">Painting the street…</span>
+      <span class="loader-voice" data-voice-state="${initialVoice?'starting':'off'}"${sharedStreet?'':' hidden'}>${initialVoice?'Voice on · connecting':'Voice off'}</span>
     </div>
   </section>
   <header class="visit-hud">
@@ -68,18 +76,19 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
       <button type="button" class="visit-order-status" hidden aria-haspopup="dialog" aria-controls="my-orders"></button>
       <span class="visit-service-note" role="status" hidden></span>
       <span class="visit-online-count" id="hosted-theme" hidden></span>
-      <span class="visit-online-count" hidden></span>
+      <span id="visit-connection" class="visit-online-count" hidden></span>
+      <button type="button" id="visit-room" class="visit-room" aria-haspopup="dialog" aria-controls="room-invite-dialog" hidden></button>
     </div>
     <div class="hud-actions">
       <button type="button" id="nearby-voice" class="visit-sound hud-voice" aria-label="Nearby voice" aria-haspopup="dialog" aria-controls="nearby-voice-dialog" hidden>Voice</button>
       <button type="button" class="visit-sound hud-more" aria-expanded="false" aria-controls="hud-menu" aria-label="Menu"><i aria-hidden="true"></i></button>
-      <button type="button" id="voice-speaker" class="hud-speaker" aria-haspopup="dialog" aria-controls="nearby-voice-dialog" hidden><i aria-hidden="true"></i><span></span><b hidden></b></button>
+      <button type="button" id="voice-speaker" class="hud-speaker" aria-haspopup="dialog" aria-controls="nearby-voice-dialog" hidden><i aria-hidden="true"></i><span></span><small>Speaking</small><b hidden></b></button>
       <nav class="hud-menu" id="hud-menu" aria-label="Street menu" hidden>
         <section class="hud-menu-group" aria-label="Explore">
           <h2>Explore</h2>
           <button class="visit-sound" id="atlas-button" type="button" disabled>Neighborhood map <kbd>M</kbd></button>
           <button class="visit-sound" id="people-button" type="button" disabled>People</button>
-          <button type="button" id="room-invite-button" class="visit-sound" hidden>Invite to room</button>
+          <button type="button" id="room-invite-button" class="visit-sound" hidden>Rooms</button>
           <button type="button" id="assistant-map" class="visit-sound" hidden>Ask assistant for directions</button>
         </section>
         <section class="hud-menu-group" aria-label="Shopping">
@@ -96,7 +105,8 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
         <details class="hud-menu-settings">
           <summary>Settings</summary>
           <div class="hud-menu-group">
-            <button type="button" id="visit-sound" class="visit-sound" aria-label="Sound" aria-pressed="false">Sound <b id="visit-sound-status">Off</b></button>
+            <div class="hud-volume-controls">${soundSliders()}</div>
+            <button type="button" id="visit-sound" class="visit-sound" aria-label="Environment sound" aria-pressed="false">Environment <b id="visit-sound-status">Off</b></button>
             <button type="button" id="visit-music" class="visit-sound" aria-label="Music" aria-pressed="true">Music <b>On</b></button>
             <button type="button" id="visit-quality" class="visit-sound" aria-label="Graphics quality">Graphics quality <b></b></button>
             <a class="visit-sound" href="./credits.txt" target="_blank" rel="noopener">Credits</a>
@@ -156,6 +166,8 @@ const loader=(()=>{
   };
 })();
 
+connectSoundSliders(app);
+const launchVoice=document.querySelector('.loader-voice');
 const canvas = document.querySelector('#visit-canvas');
 const joystick = document.querySelector('#visit-stick');
 const knob = document.querySelector('#stick-knob');
@@ -175,6 +187,18 @@ const mapButton = document.querySelector('#atlas-button');
 const peopleDialog = document.querySelector('#street-room');
 const peopleButton = document.querySelector('#people-button');
 const roomInviteButton = document.querySelector('#room-invite-button');
+const roomButton=document.querySelector('#visit-room');
+const presenceNotice=document.querySelector('.visit-presence');
+function showPresence(state) {
+  roomButton.classList.toggle('is-away', state==='away' || state==='warning');
+  presenceNotice.hidden=state!=='warning' && state!=='released';
+  const rejoin=state==='released';
+  if(presenceNotice.hidden)return;
+  presenceNotice.querySelector('span').textContent=rejoin?'Your seat was freed while you were away.':'This room needs seats. Yours will be released in about a minute.';
+  const action=presenceNotice.querySelector('button');
+  action.textContent=rejoin?'Rejoin street':'Stay in room';
+  action.onclick=rejoin?()=>social.joinPublic():()=>social.markActive();
+}
 const roomInviteDialog = document.querySelector('#room-invite-dialog');
 const voiceDialog = document.querySelector('#nearby-voice-dialog');
 const shopVoiceDialog=document.querySelector('#shop-voice-dialog');
@@ -200,21 +224,50 @@ function showRoomInvite(message) {
     return;
   }
   const close = h('button.player-secondary', { onclick: () => roomInviteDialog.close() }, 'Close');
-  const header = h('header.player-panel-header', h('h1', { id: 'room-invite-title' }, 'Invite to my room'), close);
+  const room = social.room?.();
+  const header = h('header.player-panel-header', h('h1', { id: 'room-invite-title' }, room?.name || 'Join a room'), close);
   const expiry = message?.expires ? new Date(message.expires).toLocaleTimeString('en-GB', { timeZone: selectedCity.timeZone, hour: '2-digit', minute: '2-digit' }) : '';
-  const content = h('p', { role: 'status' }, message?.error || (expiry ? `One seat reserved until ${expiry} local time. Copy the invite and send it to your friend.` : 'Reserving a seat…'));
-  roomInviteDialog.replaceChildren(header, content);
+  const content = h('p', { role: 'status', hidden: !message }, message?.error || (expiry ? `One seat reserved until ${expiry} local time.` : 'Reserving a seat…'));
+  const form=roomCodeForm((code, status, submit)=>{
+    submit.disabled=true;
+    status.textContent='Joining…';
+    social.joinRoom(code, error=>{
+      if(!error){roomInviteDialog.close();return;}
+      status.textContent=error;
+      submit.disabled=false;
+    });
+  });
+  const publicCode = formatRoomCode(room?.code);
+  const shareCurrent = publicCode ? h('div.room-code-card',
+    h('div',h('small','Room code'),h('strong', publicCode)),
+    h('button.player-secondary', { type:'button', onclick: async event => {
+      const button=event.currentTarget;
+      try { await navigator.clipboard.writeText(publicCode); button.textContent='Copied'; }
+      catch { const selection=getSelection(); selection.selectAllChildren(button.previousElementSibling.lastElementChild); }
+    } }, 'Copy code'),
+    navigator.share ? h('button.player-secondary',{type:'button',onclick:async()=>{
+      try { await navigator.share({title:'Join '+room.name,url:roomCodeLink(location.href,room.code)}); } catch {}
+    }},'Share') : null) : null;
+  const reserve=room ? h('button.player-secondary',{type:'button',onclick:()=>{
+    showRoomInvite({waiting:true}); social.invite();
+  }},'Reserve an invite link') : h('button.player-secondary',{type:'button',onclick:()=>{
+    roomInviteDialog.close(); social.joinPublic();
+  }},'Join the public street');
+  roomInviteDialog.replaceChildren(header,shareCurrent,form,h('div.player-actions',reserve),content);
   if (!message?.ticket) return;
   const link = new URL(location.href);
   link.searchParams.delete('ohmygamePlaytest');
   const fragment = new URLSearchParams({ roomInvite: message.ticket });
   link.hash = fragment;
   const input = h('input', { type: 'url', 'aria-label': 'Room invite link', readOnly: true, value: link.href });
+  const share = navigator.share ? h('button.player-secondary', { onclick: async () => {
+    try { await navigator.share({ title: 'Join ' + (message.roomName || room?.name || 'TradeCity'), url: link.href }); } catch {}
+  } }, 'Share') : null;
   const copy = h('button.district-primary', { onclick: async () => {
     try { await navigator.clipboard.writeText(link.href); content.textContent = 'Invite link copied.'; }
     catch { input.focus(); input.select(); }
   } }, 'Copy invite');
-  roomInviteDialog.append(h('label.wardrobe-field', 'Room invite link', input), copy);
+  roomInviteDialog.append(h('label.wardrobe-field', 'Room invite link', input), h('div.player-actions', share, copy));
 }
 roomInviteButton.onclick = () => {
   if (modalOpen()) return;
@@ -222,8 +275,8 @@ roomInviteButton.onclick = () => {
   resetInputs();
   roomInviteDialog.showModal();
   showRoomInvite();
-  social.invite();
 };
+roomButton.onclick = roomInviteButton.onclick;
 voiceDialog.addEventListener('close', resumeWalk);
 function openVoicePanel() {
   if (modalOpen() || liftControl?.busy()) return;
@@ -235,7 +288,7 @@ function openVoicePanel() {
 }
 voiceButton.onclick = openVoicePanel;
 voiceSpeaker.onclick = () => {
-  if (openVoicePanel()) social.focusSpeaker?.(Number(voiceSpeaker.dataset.player));
+  if (openVoicePanel() && voiceSpeaker.dataset.player !== 'self') social.focusSpeaker?.(Number(voiceSpeaker.dataset.player));
 };
 let atlas;
 function resumeWalk() { resetInputs(); if (!modalOpen()) canvas.focus({preventScroll:true}); }
@@ -331,7 +384,7 @@ function speak() {
   }
 }
 const locationLabel = document.querySelector('#visit-area');
-const onlineLabel = document.querySelector('.visit-online-count');
+const onlineLabel = document.querySelector('#visit-connection');
 const controls = document.querySelector('#visit-controls');
 const soundButton = document.querySelector('#visit-sound');
 // Keep controls together behind one menu on all screen sizes.
@@ -612,6 +665,14 @@ function updateHint() {
   if (locationLabel.textContent !== location) {
     locationLabel.textContent = location;
     if (playing) progress.place(location);
+  }
+  const room = social.room?.();
+  roomButton.hidden=!room;
+  if(room){
+    const label=room.name + (room.code ? ' · ' + formatRoomCode(room.code) : '');
+    if(roomButton.textContent!==label)roomButton.textContent=label;
+    const title=`${label}, ${room.players} of ${room.capacity} players. Room options`;
+    if(roomButton.title!==title){roomButton.title=title;roomButton.setAttribute('aria-label',title);}
   }
   const online = social.caption?.() || '';
   if (onlineLabel.textContent !== online) {
@@ -987,8 +1048,17 @@ async function run(profile, openVoice) {
   if(sharedStreet){
     peopleButton.hidden=true;
     import('./online-street.js').then(({setupOnlineStreet})=>{
-      social=setupOnlineStreet({scene,world,player,profile,boutique,onTheme:setRoomTheme,onInvitation:showRoomInvite,voiceControls: {
+      social=setupOnlineStreet({scene,world,player,profile,boutique,onTheme:setRoomTheme,onInvitation:showRoomInvite,onPresence:showPresence,onRoomJoin(error){
+        if(!error)return;
+        if(!modalOpen())roomInviteDialog.showModal();
+        showRoomInvite({error});
+      },voiceControls: {
         dialog: voiceDialog, button: voiceButton, talkButton: voiceTalkButton, speaker: voiceSpeaker,
+        onStatus(state) {
+          if(launchVoice.dataset.voiceState===state)return;
+          launchVoice.dataset.voiceState=state;
+          launchVoice.textContent=state==='on'?'Voice on':state==='starting'?'Voice on · connecting':'Voice off';
+        },
         canTalk: () => !modalOpen() && hudMenu.hidden && !document.documentElement.hasAttribute('data-vendor-call') && !liftControl?.busy(),
       }});
       profileButton.hidden = false;

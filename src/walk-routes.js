@@ -6,7 +6,7 @@ import { gardenDistrict, gardenGate } from './garden-layout.js';
 import { insideMall, mallLevels, mallWalkSurface } from './mall-layout.js';
 import { eastCrossings, eastJunction, gardenMarketGates, inEastJunction } from './east-junction-layout.js';
 
-const step=.5, left=-64.5, top=-7.5;
+const step=.5, left=-70, top=-7.5;
 const cols=Math.ceil((eastJunction.right-left)/step)+1, rows=Math.ceil((gardenDistrict.back-top)/step)+1;
 const point=i=>[left+(i%cols)*step,top+Math.floor(i/cols)*step];
 const neighbors=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[-1,1],[1,-1]];
