@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { parkAccess } from './accra-park-layout.js';
 import { eastApproachBuildings, eastBenches, eastBlocks, eastBuildings, eastCrossings, eastEntry, eastJunction, eastLamps, eastRoads, eastShopHeight, eastSquare, eastTrees, gardenMarketGates, lanternGate, lanternRoads } from './east-junction-layout.js';
 
 export function buildEastJunction(b, m, sign, scene) {
@@ -81,7 +82,10 @@ export function buildEastJunction(b, m, sign, scene) {
   for (const [left, right] of [[37.3, lanternGate.left], [lanternGate.right, 83.6]]) {
     wallEdge((left + right) / 2, lanternGate.z, right - left, .23);
   }
-  wallEdge(66.4, eastJunction.back, 34.4, .24);
+  const [parkLaneLeft,,parkLaneRight]=parkAccess.approach;
+  for(const [left,right] of [[eastJunction.left+15.2,parkLaneLeft],[parkLaneRight,eastJunction.right]]) {
+    wallEdge((left+right)/2,eastJunction.back,right-left,.24);
+  }
   wallEdge(83.6, 80.75, .26, 31.5);
   wallEdge(83.6, .025, .26, 15.15);
   wallEdge(83.6, 42.04, .26, 45.92);
