@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mallLevels } from './mall-layout.js';
 import { nkutoHaven } from './accra-brand-catalog.js';
+import { createNkutoPackaging } from './nkuto-packaging.js';
 
 const flat = { shadow: false };
 const material = (color, options) => new THREE.MeshStandardMaterial({ color, roughness: .73, ...options });
@@ -311,44 +312,59 @@ export function makeMallInteriors(b, m, plaque) {
       counter(tint,stone,1.59);
       lightTracks(warmLight);
     } else if (display === 'beauty') {
+      const packs=createNkutoPackaging(mesh);
       box(11.88,1.63,0,.085,3.25,7.10,cork);
       slatWall(11.80,-3.28,57,oak);
+      const sheaRows=[1,2,3,4];
       for (const [section,v] of [-2.25,0,2.25].entries()) {
         box(11.71,1.49,v,.16,2.34,2.10,sand);
+        let row=0;
         shelves(11.52,v,1.98,.43,[.62,1.14,1.66,2.18],oak,(h,center)=>{
           box(11.399,h-.049,center,.028,.018,1.91,warmLight);
-          if(section===0) for (const [i,d] of range(7,-.73,.241).entries()) {
-            jars(11.49,h,center+d,[amber,ivory,tint][i%3],.078,.13+(i%3)*.032);
+          if(section===0) {
+            for (const [i,d] of [-.69,-.47,-.25,.12,.38,.64].entries()) {
+              packs.jar(11.49+(i%3)*.018,h,center+d,row===0&&i>=3?0:sheaRows[row],(i%3-1)*.11);
+            }
+            const shelfNames=['BALANCE / 500 G JARS','GLO · COCONUT OIL','SWEET ALMOND','TEA TREE & HONEY'];
+            sign(shelfNames[row],11.287,h-.031,center,1.30,.073,'#4b3021');
+          } else if(section===1) {
+            for (const [i,d] of [-.65,-.47,-.29,.28,.46,.64].entries()) packs.dropper(11.49,h,center+d,Number(i>=3),(i%3-1)*.13);
+            sign('OIL BLENDS',11.288,h-.03,center-.46,.66,.072,'#4b3021');
+            sign('LUXE SHIMMER',11.288,h-.03,center+.46,.66,.072,'#4b3021');
+          } else if(row<2) {
+            for(const d of [-.62,-.08,.49])packs.gift(11.51,h,center+d,row===0,false);
+          } else {
+            for(const [i,d] of [-.62,-.42,-.22,.18,.38,.58].entries())packs.lip(11.45,h,center+d,i%2);
+            sign('LIP CARE',11.288,h-.03,center,.80,.072,'#4b3021');
           }
-          if(section===1)for (const [i,d] of range(7,-.73,.241).entries()) {
-            const v=center+d;
-            round(11.49,h+.086,v,.049,.051,.168,i%2?amber:brass);
-            round(11.49,h+.183,v,.033,.043,.032,dark);
-            oval(11.49,h+.223,v,.027,.036,.027,dark);
-            box(11.445,h+.077,v,.014,.067,.064,cream);
-          }
-          if(section===2)for(const [i,d] of range(4,-.68,.452).entries()){
-            const v=center+d;
-            box(11.49,h+.088,v,.242,.176,.32,i%2?tint:cream);
-            box(11.451,h+.177,v,.262,.018,.34,walnut);
-            box(11.354,h+.083,v,.018,.167,.031,brass);
-          }
+          row++;
         });
       }
-      const pots = (u,v) => {
-        round(u,.404,v,.425,.415,.80,cork);
-        round(u,.816,v,.461,.461,.041,stone);
-        block(u,v,.80,.80,.83);
+      const plinth = (u,v,radius,height) => {
+        round(u,height/2,v,radius-.04,radius-.057,height-.034,cork);
+        round(u,height-.041,v,radius-.012,radius-.013,.016,brass);
+        round(u,height-.018,v,radius,radius,.038,stone);
+        block(u,v,radius*1.77,radius*1.77,height);
       };
-      pots(8.03,-2.07); pots(8.00,2.45);
-      for (const d of [-.20,.04,.23]) jars(8.05,.84,-2.07+d,amber,.071,.112);
-      for (const d of [-.18,.02,.23]) box(8,.89,2.45+d,.193,.082,.135,amber);
-      sign('TESTERS',7.62,.99,-2.07,.74,.14,'#745439');
+      plinth(8.02,-2.25,.50,.83);
+      plinth(8.04,2.42,.46,.94);
+      box(8.14,.85,-2.25,.36,.043,.52,walnut);
+      packs.jar(8.11,.874,-2.42,1,.18);
+      packs.jar(8.15,.874,-2.19,0,-.15);
+      packs.jar(7.91,.834,-2.06,2,.13);
+      packs.dropper(7.94,.834,-2.42,0,.22);
+      packs.gift(8.03,.943,2.34,false,true);
+      packs.lip(7.80,.943,2.53);
+      packs.lip(7.88,.943,2.65,1);
+      sign('DISCOVER THE SHEA RANGE',7.51,.67,-2.25,.74,.123,'#4b3021');
+      sign('THE NKUTO GIFT BOX',7.568,.77,2.42,.70,.122,'#4b3021');
       for (const [v,label] of [[-2.25,'SHEA BUTTER'],[0,'BODY OILS'],[2.25,'GIFT SETS']]) {
         sign(label,11.38,2.60,v,1.68,.23,nkutoHaven.color);
       }
       sign(['NKUTO HAVEN','GHANAIAN SHEA SKINCARE'],11.44,3.17,0,2.59,.38,nkutoHaven.color);
       counter(walnut,stone,1.78);
+      packs.dropper(10.14,.964,.48,1,.17);
+      packs.jar(10.16,.964,.69,4,-.11);
       sign('NKUTO HAVEN',9.76,.53,0,1.09,.22,'#71502e');
       box(9.752,.17,0,.027,.027,1.69,brass,flat);
       lightTracks(warmLight);
