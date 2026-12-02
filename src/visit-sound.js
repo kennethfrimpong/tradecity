@@ -10,6 +10,7 @@ const urls = import.meta.glob('./assets/sound/*.mp3', { query: '?url', import: '
 const urlOf = file => urls['./assets/sound/' + file];
 const clip = name => { const c = manifest.clips?.[name]; return c && c.files.every(urlOf) ? c : null; };
 const PREF = 'tradecity.sound', MUSIC_PREF = 'tradecity.music';
+const STREET_CLIP_CACHE = 72;
 // Clips are normalised when made (beds by loudness, one-shots by peak); these set the balance.
 // Positional sounds are the level heard right next to the source; distance takes them down.
 const LEVELS = {
@@ -42,16 +43,43 @@ export function createVisitSound() {
   onSoundLevels(levels => { environment = levels.environment / 100; mix(); });
   let enabled = false, indoor = false, zone = 'street', night = 0, started = false;
   const buffers = new Map(), ready = new Map();
+  const streetCache = new Set();
   const bedGains = new Map();
   const loops = new Map(), vehicles = new Map(), timers = {}, recent = [];
   // The listener: the player's position and the camera's facing, flattened onto the ground.
   const ear = { x: 0, z: 0, fx: 0, fz: -1 };
 
+  function rememberStreetClip(name) {
+    if (!name.startsWith('talk-')) return;
+    streetCache.delete(name);
+    streetCache.add(name);
+    if (streetCache.size > STREET_CLIP_CACHE) {
+      const oldest = streetCache.values().next().value;
+      streetCache.delete(oldest);
+      ready.delete(oldest);
+      buffers.delete(oldest);
+    }
+  }
+
   async function load(name) {
-    if (buffers.has(name)) return buffers.get(name);
+    if (buffers.has(name)) {
+      if (ready.has(name)) rememberStreetClip(name);
+      return buffers.get(name);
+    }
     const c = clip(name);
-    const pending = c ? Promise.all(c.files.map(f => fetch(urlOf(f)).then(r => r.arrayBuffer()).then(b => context.decodeAudioData(b))))
-      .then(list => { ready.set(name, list); return list; }).catch(() => null) : Promise.resolve(null);
+    if (!c) return null;
+    const pending = Promise.all(c.files.map(async file => {
+      const result = await fetch(urlOf(file));
+      if (!result.ok) throw new Error('Sound could not load');
+      return context.decodeAudioData(await result.arrayBuffer());
+    })).then(list => {
+      ready.set(name, list);
+      rememberStreetClip(name);
+      return list;
+    }).catch(() => {
+      buffers.delete(name);
+      return null;
+    });
     buffers.set(name, pending);
     return pending;
   }
@@ -101,9 +129,9 @@ export function createVisitSound() {
       source.start(0, Math.random() * buffer.duration);
       bedGains.set(name, gain);
     }));
-    // One-shots load in the background; street talk waits until you're where it's spoken.
-    for (const name of Object.keys(manifest.clips)) if (!name.startsWith('amb-') && !name.startsWith('talk-')) load(name);
-    if (wanted) preload(wanted);
+    // One-shots load in the background. Spoken street, preview and radio lines load on demand.
+    for (const name of Object.keys(manifest.clips))
+      if (!/^(amb|talk|preview|radio)-/.test(name)) void load(name);
     mix();
   }
 
@@ -195,26 +223,21 @@ export function createVisitSound() {
     f: ['abena-hello', 'abena-advance', 'abena-lunch', 'akosua-hello', 'ama-hello', 'adwoa-order', 'esi-order', 'naa-thanks', 'maame-thanks', 'shopF-1', 'shopF-2', 'shopF-food'],
     m: ['yaw-hello', 'yaw-call', 'kwame-order', 'kofi-thanks', 'shopM-1', 'shopM-2', 'shopM-food'],
   };
-  // Recorded street talk (talk-* clips) loads by area, a few at a time so it never competes
-  // with the game for the connection.
-  let wanted = null, preloading = false;
-  async function preload(prefix) {
-    wanted = prefix;
-    if (!context || preloading) return;
-    preloading = true;
-    const names = Object.keys(manifest.clips).filter(n => n.startsWith(prefix) && clip(n) && !buffers.has(n));
-    for (let i = 0; i < names.length; i += 4) await Promise.all(names.slice(i, i + 4).map(load));
-    preloading = false;
-  }
-  // A recorded line spoken by someone at (x, z): returns its length in seconds, or 0 when there
-  // is no recording yet (the caller then murmurs instead).
-  function talk(name, x, z, rate = 1) {
-    const list = ready.get(name);
-    if (!list?.length) { if (clip(name) && !buffers.has(name) && context) load(name); return 0; }
-    if (!enabled || context.state !== 'running') return list[0].duration / rate;
-    const where = placement(x, z, 16);
-    if (where.gain > .003) play(name, { gain: .35 + .65 * where.gain, rate, pan: where.pan, bus: world });
-    return list[0].duration / rate;
+  function talk(name, x, z, rate, { stillSpeaking, onPlay, onMissing }) {
+    if (!enabled || context?.state !== 'running' || placement(x, z, 16).gain <= .003) return;
+    if (!clip(name)) { onMissing(); return; }
+    const start = list => {
+      if (!stillSpeaking() || !enabled || context.state !== 'running') return;
+      const where = placement(x, z, 16);
+      if (where.gain <= .003) return;
+      if (!list?.length) { onMissing(); return; }
+      rememberStreetClip(name);
+      if (play(name, { gain: .35 + .65 * where.gain, rate, pan: where.pan, bus: world }))
+        onPlay(list[0].duration / rate);
+    };
+    const cached = ready.get(name);
+    if (cached) start(cached);
+    else void load(name).then(start);
   }
 
   function murmur(x, z, voice = 'f', seconds = 2) {
@@ -533,7 +556,6 @@ export function createVisitSound() {
     say: name => play(name, { solo: true }),
     murmur,
     talk,
-    preload,
     update,
     // For checking the mix from the dev console.
     // Where a playing song is: { seconds, bpm }, for people who move in time with it.
