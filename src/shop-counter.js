@@ -2,6 +2,9 @@ import { displayPhoto } from './district.js';
 import { money } from './menu.js';
 import { progress } from './progress.js';
 import { createRealCounter } from './real-shop.js';
+import { accraBrands } from './accra-brand-catalog.js';
+import { h } from './business/kit.js';
+import { catalogImage } from './accra-brand-media.js';
 export function createShopCounter(dialog,onClose,viewOrder,shopHelp) {
   // Shops a real vendor has taken over sell for real money (src/real-shop.js).
   const real=createRealCounter(dialog,viewOrder,shopHelp);
@@ -9,7 +12,39 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp) {
   // Prices agreed by bargaining at a Market Lane stall: shop id → {item index: price}.
   const deals=new Map();
   const priceOf=(i)=>deals.get(shop.id)?.[i]??shop.products[i][2];
-  let shop,view,receiptNumber=0;
+  let shop,view,practice,receiptNumber=0;
+  const closeButton = () => h('button.district-close',{type:'button','data-close':'','aria-label':'Close shop'},'×');
+  function productImage(src,alt) {
+    const image=catalogImage(src);
+    return image ? h('img',{src:image,alt,loading:'lazy'}) : null;
+  }
+  function showProduct(product, opener) {
+    const title=h('h1',{tabIndex:-1},product.name);
+    const gallery=h('div.brand-gallery', product.images.map((src,index)=>productImage(src,`${product.name}, photo ${index+1}`)));
+    dialog.replaceChildren(h('header.atlas-head',h('div',h('small',shop.name),title),closeButton()),
+      gallery,h('footer.atlas-foot.brand-catalog-actions',
+        h('button',{type:'button',onclick:()=>{brandCatalog();dialog.querySelector(`[data-gallery="${opener}"]`)?.focus();}},'Back to products'),
+        h('a.district-primary',{href:product.url,target:'_blank',rel:'noopener'},'View on Nkuto Haven')));
+    dialog.scrollTop=0;
+    title.focus();
+  }
+  function brandCatalog() {
+    const brand = accraBrands[shop.id];
+    const title = h('h1', {tabIndex:-1}, shop.name);
+    const rows = brand.catalog.map((product,index) => h('li.brand-product',
+      product.images?.length || product.photo ? productImage(product.images?.[0] ?? product.photo,'') : null,
+      h('div', product.images ? h('button.brand-product-link',{type:'button','data-gallery':index,onclick:()=>showProduct(product,index)},product.name) : h('strong', product.name),
+        h('small', product.unit)),
+      h('div.brand-product-price', product.price === null ? null : h('b', money(product.price)),
+        product.unavailable ? h('small', 'Sold out at source') : product.sourceOnly ? h('small', 'Starting price') : null)));
+    const links = [brand.source ? h('a.district-primary', {href:brand.source, target:'_blank', rel:'noopener'}, shop.id==='ama'?'View on Bolt Food':'Visit Nkuto Haven') : null,
+      shop.id==='ama' ? h('button', {type:'button','data-plating':''}, 'Build a practice plate') : null];
+    dialog.replaceChildren(
+      h('header.atlas-head', h('div',h('small','Store preview · '+shop.category),title),closeButton()),
+      h('p.brand-catalog-note', shop.id==='sips-munchies'?'Drinks preview · Ordering opens when the supplier menu is ready.':'Browse the catalog. Orders are placed on the brand’s site.'),
+      h('ul.stock-list.brand-product-list', rows),h('footer.atlas-foot.brand-catalog-actions', links));
+    title.focus();
+  }
   function render(focus=false){
     const cart=baskets.get(shop.id),total=shop.products.reduce((sum,p,i)=>sum+priceOf(i)*cart[i],0);
     const rows=shop.products.map(([name,unit,listed],i)=>{
@@ -33,6 +68,7 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp) {
   dialog.addEventListener('click',e=>{
     const b=e.target.closest('button');if(!b||view==='real')return;
     if(b.hasAttribute('data-close'))return dialog.close();
+    if(b.hasAttribute('data-plating')){dialog.close();return practice?.();}
     if(b.hasAttribute('data-item')){
       const i=Number(b.dataset.item),cart=baskets.get(shop.id);
       cart[i]=Math.max(0,Math.min(20,cart[i]+Number(b.dataset.change)));
@@ -47,8 +83,12 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp) {
     }
   });
   dialog.addEventListener('close',()=>{if(view==='receipt')baskets.delete(shop.id);if(view==='real')real.close();onClose();});
-  return {open(store,{add,assistedBasket}={}){
+  return {open(store,{add,assistedBasket,practicePlate}={}){
       if(store.real){shop=store;view='real';return real.open(store,assistedBasket);}
+      if(accraBrands[store.id]){
+        shop=store;view='brand';practice=practicePlate;
+        dialog.showModal();brandCatalog();return;
+      }
       shop=store;view='browse';if(!baskets.has(shop.id))baskets.set(shop.id,shop.products.map(()=>0));
       // Coming from a bargain: the agreed item is already in the basket.
       if(add!==undefined){const cart=baskets.get(shop.id);cart[add]=Math.max(1,cart[add]);}

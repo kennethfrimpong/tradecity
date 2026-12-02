@@ -3,11 +3,12 @@ import { pavementTraders } from './pavement-layout.js';
 import { exchange, exchangeShop, exchangeShops, garden, inExchange } from './garden-layout.js';
 import { floorShop, insideMall, mallEntrances, mallShops } from './mall-layout.js';
 import { businessAt, businessCounter, businesses } from './high-street.js';
+import { accraBrands, catalogProducts, waakyeWura } from './accra-brand-catalog.js';
 export { businessAt };
 
 const displays=import.meta.glob('./assets/arcade/*.jpg',{eager:true,query:'?url',import:'default'});
 export const districtRoad = 'Junction Road';
-export const displayPhoto=id=>displays['./assets/arcade/'+id+'.jpg'];
+export const displayPhoto=id=>accraBrands[id] ? null : displays['./assets/arcade/'+id+'.jpg'];
 export { insideMall };
 export const shops=mallShops.filter(store=>store.level===0);
 export const stalls=[
@@ -24,8 +25,10 @@ export const courtyard = [
   { id:'kofi-repairs',name:'Kofi’s Phone Repair', sign:'KOFI’S PHONE REPAIR', tagline:'SCREENS • CHARGERS • CHECKS', category:'Electronics repair', x:19.0,z:62.5,span:5.3,side:1,point:[22.6,62.5],color:'#775b35',products:[['Battery diagnosis','One device check',25],['Screen protector','Fitted',20],['Charging port clean','One device',28]] },
 ];
 export const inCourtyard = (x,z) => x>courtyardBounds.left && x<courtyardBounds.right && z>=courtyardBounds.front && z<courtyardBounds.back;
+export const waakyeShop = {id:'ama',name:waakyeWura.name,category:waakyeWura.category,food:true,street:true,
+  point:[.5,-3.9],keywords:'restaurant food egg rice plantain lunch waakyewura',products:catalogProducts(waakyeWura)};
 export const places = [
-  {id:'ama',name:'Aunty Ama’s Waakye',category:'Kitchen',point:[.5,-3.9],keywords:'restaurant food egg rice plantain lunch'},
+  waakyeShop,
   ...mallEntrances,
   ...mallShops.map(shop=>({...shop,keywords:shop.products.flat().join(' ')+' mall floor level '+shop.level})),
   {id:'momo',name:"Abena's Cash Point",category:'Street services',point:[-7.4,5.5],keywords:'agent mobile money cash'},
@@ -33,7 +36,11 @@ export const places = [
   ...[...stalls,...pavementTraders].map(s=>({...s,keywords:'market lane stall trader '+s.products.flat().join(' ')})),
   {id:'taxi-rank',name:'Market Lane taxi rank',category:'Transport',point:[23.52,20.24],keywords:'taxi pickup cab transport market lane'},
   {id:'stop',name:'Mall trotro stop',category:'Transport',point:[-8.15,19.95],keywords:'bus tro tro station transport'},
-  ...Object.entries(rideStops).map(([id,stop])=>({id:'ride-'+id,name:stop.name+' taxi pickup',category:'Transport',point:[stop.x,stop.walkZ],keywords:'taxi pickup'})),
+  ...Object.entries(rideStops).map(([id,stop])=>({
+    id:'ride-'+id,name:stop.name+' taxi pickup',category:'Transport',location:districtRoad,
+    point:[stop.x,stop.walkZ],look:[stop.x,stop.z],arrival:'Wait on the pavement, then board when your taxi arrives.',
+    keywords:'gojunction taxi pickup ride',
+  })),
   exchange,garden,...exchangeShops,
   ...businesses.map(shop=>({...shop,keywords:`${shop.location ?? 'Junction Road'} high street ${shop.tagline} ${shop.category} ${shop.products.flat().join(' ')}`})),
   ...courtyard.map(store=>({...store,look:[store.x+store.side*2.2,store.z],keywords:'Palm Court '+store.tagline+' '+store.products.flat().join(' ')})),

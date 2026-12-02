@@ -10,9 +10,9 @@ const methods = [
   { id: 'plate', title: 'Build a Plate', description: 'Scoop your own portion and arrange each side by hand.', icon: 'plate' },
 ];
 
-// You're standing at Aunty Ama's counter, so the order is served there: no rider, no delivery fee.
+// The practice order is served at the counter.
 const counterSteps = [
-  { title: 'Order taken', detail: 'Aunty Ama has your ticket.' },
+  { title: 'Order taken', detail: 'The kitchen has your practice ticket.' },
   { title: 'Dishing up', detail: 'Rice, stew and your sides are going onto the plate.' },
   { title: 'Ready at the counter', detail: 'Here’s your waakye. Eat inside or take it away.' },
 ];

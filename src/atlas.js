@@ -81,7 +81,7 @@ export function createAtlas({dialog,player,findRoute,resetInputs,onClose,liftCon
     const current=currentLayer();
     const showCurrent=layer===current || layer==='street'&&current==='0';
     const showDestination=selected && (mapLayer(selected)===layer || layer==='street'&&selected.level===0);
-    const pool=layer==='street'?landmarkPlaces:destinations.filter(place=>mapLayer(place)===layer);
+    const pool=layer==='street'?[...landmarkPlaces,...destinations.filter(place=>place.featured && (place.level??0)===0)]:destinations.filter(place=>mapLayer(place)===layer);
     const filtered=results.filter(place=>mapLayer(place)===layer);
     const candidates=[...new Set([
       ...(showDestination?[selected]:[]),
@@ -136,7 +136,8 @@ export function createAtlas({dialog,player,findRoute,resetInputs,onClose,liftCon
     const label=document.createElement('span');
     label.textContent=filter==='activities' && place.activity ? place.activity : place.name;
     const sub=document.createElement('small');
-    sub.textContent=filter==='activities' && place.activity ? place.name : place.category+' · '+place.location;
+    const status=place.real&&!place.real.preview?'Real shop':place.featured?'Store preview':null;
+    sub.textContent=filter==='activities' && place.activity ? place.name : [place.category,place.location,status].filter(Boolean).join(' · ');
     label.append(sub);
     button.append(icon,label);
     list.append(button);
@@ -173,7 +174,16 @@ export function createAtlas({dialog,player,findRoute,resetInputs,onClose,liftCon
         all.onclick=()=>{filter='nearby';renderList(true);search.focus();};
         list.append(all);
       }
-    }else results.forEach(addPlace);
+    }else {
+      const featured=!query&&filter==='nearby'?destinations.filter(place=>place.featured):[];
+      if(featured.length){
+        const label=document.createElement('h3');
+        label.textContent='At Mall Crossing';
+        list.append(label);
+        featured.forEach(addPlace);
+      }
+      results.filter(place=>!featured.includes(place)).forEach(addPlace);
+    }
     if(!query&&filter==='nearby'){
       const label=document.createElement('h3');
       label.textContent='Around Mango Junction';

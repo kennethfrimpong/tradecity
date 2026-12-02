@@ -3,7 +3,7 @@ import { pavementTraders } from './pavement-layout.js';
 // shops (its slot): before the world is built, their name, tagline and products replace the
 // made-up ones, so the sign, menu board, map search and counter all show the real store.
 // With no connection to the commerce service the street keeps its demo shops.
-import { courtyard, places, stalls } from './district.js';
+import { courtyard, places, stalls, waakyeShop } from './district.js';
 import { mallShops } from './mall-layout.js';
 import { businesses } from './high-street.js';
 import { exchangeShops } from './garden-layout.js';
@@ -13,10 +13,17 @@ export const realStores = new Map();   // slot id → store from GET /api/stores
 
 export async function loadRealStores(timeout = 2500) {
   try {
-    const res = await fetch('/api/stores', { signal: AbortSignal.timeout(timeout) });
+    const signal = AbortSignal.timeout(timeout);
+    const [res,mode] = await Promise.all([
+      fetch('/api/stores', {signal}),
+      fetch('/api/auth/me', {signal}).then(res=>res.ok?res.json():null).catch(()=>null),
+    ]);
     if (!res.ok) return realStores;
     const { stores } = await res.json();
-    for (const store of stores) if (store.slot && store.products.length) realStores.set(store.slot, store);
+    for (const store of stores) if (store.slot && store.products.length) {
+      const seededDemo = store.slot === 'produce-mat' && store.name === 'Market Lane Demo Store';
+      realStores.set(store.slot, {...store, preview:!mode || mode.preview === true || seededDemo});
+    }
     applyRealStores();
   } catch {}
   return realStores;
@@ -26,7 +33,7 @@ export async function loadRealStores(timeout = 2500) {
 const like = (old, text) => old && old === old.toUpperCase() ? text.toUpperCase() : text;
 
 function applyRealStores() {
-  const everywhere = [stalls, pavementTraders, mallShops, businesses, courtyard, exchangeShops, places];
+  const everywhere = [[waakyeShop], stalls, pavementTraders, mallShops, businesses, courtyard, exchangeShops, places];
   for (const list of everywhere) for (const shop of list) {
     const store = realStores.get(shop.id);
     if (!store) continue;

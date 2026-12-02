@@ -1,4 +1,5 @@
 import { selectedCity } from './cities.js';
+import { waakyeWura } from './accra-brand-catalog.js';
 export const prototypes = {
   street: {
     name: 'Street Walk',
@@ -27,8 +28,8 @@ export const sides = {
 
 export const kitchens = {
   ama: {
-    name: 'Aunty Ama’s Waakye',
-    initial: 'A',
+    name: waakyeWura.name,
+    initial: 'W',
     dish: 'Waakye',
     description: 'Rice and black-eyed peas, with the sides and shito you choose.',
     price: 32,

@@ -7,14 +7,16 @@ import { buildMallLift } from './mall-lift.js';
 import { mallConnector } from './mall-wing-layout.js';
 import { buildMallWing } from './mall-wing.js';
 import { makeMallInteriors } from './mall-interiors.js';
+import { accraBrands, nkutoHaven, sipsAndMunchies } from './accra-brand-catalog.js';
+import { brandImage, catalogImage } from './accra-brand-media.js';
 
 const flat={shadow:false};
 const finish=color=>new THREE.MeshStandardMaterial({color,roughness:.72});
 
 const floorBoards=[
-  ['G   GROUND FLOOR','GROCERIES  /  TEXTILES  /  BOOKS  /  TECH'],
-  ['1   FIRST FLOOR','FASHION  /  SKINCARE  /  LIVING  /  SPORT'],
-  ['2   FOOD COURT','GRILLS  /  PIZZA  /  COFFEE  /  SEATING'],
+  ['G   GROUND FLOOR','SIPS & MUNCHIES  /  NKUTO HAVEN  /  BOOKS  /  TECH'],
+  ['1   FIRST FLOOR','FASHION  /  TEXTILES  /  LIVING  /  SPORT'],
+  ['2   FOOD COURT','GRILLS  /  PIZZA  /  COFFEE  /  GROCERIES'],
 ];
 
 export function buildArcade(b,m,scene,paintedSign) {
@@ -43,12 +45,12 @@ export function buildArcade(b,m,scene,paintedSign) {
     mesh(new THREE.PlaneGeometry(w,h),mat,x,y,z,{rotation:[0,rotation,0],shadow:false});
   }
 
-  function photo(url,x,y,z,w,h,rotation=0) {
+  function photo(url,x,y,z,w,h,rotation=0,masked=false) {
     if(!url)return;
     const map=loader.load(url);
     map.colorSpace=THREE.SRGBColorSpace;
     map.anisotropy=4;
-    const material=new THREE.MeshStandardMaterial({map,emissiveMap:map,emissive:0xffffff,emissiveIntensity:.28,roughness:.72});
+    const material=new THREE.MeshStandardMaterial({map,emissiveMap:map,emissive:0xffffff,emissiveIntensity:.28,roughness:.72,alphaTest:masked ? .3 : 0});
     mesh(new THREE.PlaneGeometry(w,h),material,x,y,z,{rotation:[0,rotation,0],shadow:false});
   }
 
@@ -184,6 +186,12 @@ export function buildArcade(b,m,scene,paintedSign) {
   for(let i=-20;i<=20;i++)box(i*.57,3.171,21.22,.022,.093,1.82,m.oak,flat);
   box(0,6.74,21.82,10.45,1.28,.19,teal);
   wayfinding([mallName.toUpperCase(),'SHOPS  ·  FOOD COURT'],0,6.74,21.703,10.23,1.16,Math.PI);
+  for (const [x, brand, note] of [[-5.8,sipsAndMunchies,'DRINKS BAR  ·  GROUND FLOOR'],[5.8,nkutoHaven,'SHEA SKINCARE  ·  GROUND FLOOR']]) {
+    const frame=finish(brand.accent);
+    box(x,2.47,21.82,4.86,.96,.17,frame,flat);
+    plaque([brand.name,note],x,2.47,21.724,4.70,.81,brand.color,Math.PI,'Fraunces,serif');
+    box(x,2.95,21.715,4.75,.025,.10,lightBar,flat);
+  }
   box(0,12.47,22,24.39,.39,.31,teal);
   floor(0,24.23,24.2,4.72,12.72,ivory);
   floor(0,47.07,24.2,3.2,12.72,ivory);
@@ -208,9 +216,10 @@ export function buildArcade(b,m,scene,paintedSign) {
   for(const shop of arcadeShops){
     const {wing,z,color,name,category,level,display}=shop;
     const y=mallLevels[level].y, face=wing*6.88, sign=-wing*Math.PI/2, tint=finish(color);
+    const brand=accraBrands[shop.id];
     const shopFloor={
       home:m.oak, fabric:m.laminate, books:m.laminate,
-      fashion:m.laminate, coffee:m.tileGreen,
+      fashion:m.laminate, coffee:m.tileGreen, drinks:m.tileGreen,
     }[display]??m.insideTile;
     box(wing*9.4,y+.013,z,4.99,.023,7.19,shopFloor,flat);
     for(const s of [-1,1]){
@@ -223,9 +232,21 @@ export function buildArcade(b,m,scene,paintedSign) {
       for(const border of [-1,1])box(face,y+1.37,panel+border*.77,.125,2.73,.066,teal);
     }
     box(face,y+3.11,z,.18,.72,7.19,tint);
-    const type=display==='fashion'||display==='home'||display==='coffee'?'Fraunces,serif':display==='tech'||display==='beauty'?'"DM Sans",sans-serif':'"Barlow Condensed",sans-serif';
+    const type=brand||display==='fashion'||display==='home'||display==='coffee'?'Fraunces,serif':display==='tech'||display==='beauty'?'"DM Sans",sans-serif':'"Barlow Condensed",sans-serif';
     plaque([name,category],face-wing*.097,y+3.11,z,6.89,.59,color,sign,type);
     box(face-wing*.03,y+2.735,z,.13,.018,7.05,shopLight,flat);
+    if(brand){
+      const trim=finish(brand.accent);
+      for(const s of [-1,1]) {
+        const jamb=z+s*1.61;
+        box(face-wing*.02,y+1.42,jamb,.23,2.80,.10,trim,flat);
+        box(face-wing*.14,y+1.91,jamb+s*1.10,.061,.71,1.43,tint,flat);
+        if(display==='beauty'&&s<0)photo(brandImage('nkuto-logo-dark'),face-wing*.182,y+1.92,jamb+s*1.10,1.24,.69,sign,true);
+        else if(display==='beauty')photo(catalogImage(nkutoHaven.catalog[2].images[0]),face-wing*.182,y+1.92,jamb+s*1.10,1.30,.62,sign,true);
+        else plaque(s<0?'CHILLED DRINKS':'YOGURT & BRUKINA',face-wing*.182,y+1.91,jamb+s*1.10,1.34,.48,color,sign,'Fraunces,serif');
+      }
+      if(shop.real&&!shop.real.preview)plaque('REAL SHOP',face-wing*.16,y+.48,z+2.66,1.18,.33,'#194f3d',sign);
+    }
     const poster=displayPhoto(shop.id);
     if(poster){
       box(face+wing*.17,y+1.48,z+2.63,.07,1.97,1.34,teal);

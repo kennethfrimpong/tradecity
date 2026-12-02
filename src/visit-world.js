@@ -27,6 +27,8 @@ import { inBounds, mallWing } from './mall-wing-layout.js';
 import { buildStreetAdverts } from './street-adverts.js';
 import { eastJunction } from './east-junction-layout.js';
 import { buildWestEnd } from './west-end.js';
+import { waakyeWura } from './accra-brand-catalog.js';
+import { waakyeShop } from './district.js';
 
 export const doorway = { z: 2.7, left: -.82, right: 1.73 };
 export const counter = { x: .5, z: -4.1 };
@@ -395,18 +397,18 @@ function storefront(b, m) {
   block(1.66, 2.10, .09, 1.12, 0, 2.6);
 
   const sign = paintedSign([
-    { text: 'Aunty Ama’s', x:762, y:77, size:130, color: '#fff0cc', family:'Georgia, serif', weight:700 },
-    { text: '•   W A A K Y E    K I T C H E N   •', x:762, y:161, size:33, color:'#edbb64' },
-  ], '#17473c',1520,195);
+    { text: waakyeShop.name, x:762, y:77, size:116, color: '#fff0cc', family:'Georgia, serif', weight:700 },
+    { text: 'WAAKYE  ·  RICE MEALS  ·  TAKEAWAY', x:762, y:161, size:35, color:waakyeWura.accent },
+  ], waakyeWura.color,1520,195);
   box(.28, 3.40, 2.942, 6.25, .813, .08, m.oak);
   mesh(new THREE.PlaneGeometry(6.13, .74), sign, .28, 3.40, 2.987, flat);
 
   // Corrugated canopy and its brackets are above the walkable doorway.
-  const clothGreen = new THREE.MeshStandardMaterial({color:0x466f59,roughness:.98,side:THREE.DoubleSide});
-  const clothOat = new THREE.MeshStandardMaterial({color:0xd5bd8e,roughness:.98,side:THREE.DoubleSide});
+  const clothRed = new THREE.MeshStandardMaterial({color:0x743930,roughness:.98,side:THREE.DoubleSide});
+  const clothOat = new THREE.MeshStandardMaterial({color:0xe3ae68,roughness:.98,side:THREE.DoubleSide});
   for (let i=0;i<28;i++) {
     const width=10.98/28, x=-5.18+(i+.5)*width;
-    const fabric=i%4===0?clothOat:clothGreen;
+    const fabric=i%4===0?clothOat:clothRed;
     box(x,2.94,3.54,width+.001,.032,1.57,fabric,{rotation:[.15,0,0]});
     const hem=new THREE.Shape();
     hem.moveTo(-width/2,0); hem.lineTo(width/2,0); hem.lineTo(width/2,-.079);
@@ -427,13 +429,23 @@ function storefront(b, m) {
   }
   const fascia = paintedSign([
     { text: 'WAAKYE', y: 68, size: 67, color: '#422f24' },
-    { text: 'REGULAR  32  /  LARGE  42', y: 162, size: 49, color: '#633f2b' },
+    { text: 'SILVER  ·  GOLD  ·  PLATINUM', y: 162, size: 33, color: '#633f2b' },
   ], '#eddfbd', 528, 230);
   mesh(new THREE.PlaneGeometry(.88, .68), fascia, -1.63, .77, 5.13, { shadow: false, rotation: [-.11, 0, 0] });
   box(-1.63, .6, 5.07, .95, 1.06, .09, m.oak, { rotation: [-.11, 0, 0] });
   line([-1.99, .03, 4.81], [-1.99, .98, 5.05], .035, m.oak);
   line([-1.24, .03, 4.81], [-1.24, .98, 5.05], .035, m.oak);
   block(-1.63, 5.0, 1, .51, 0, 1.1);
+  const blade=paintedSign([
+    {text:'WAAKYE',y:60,size:71,color:'#ffedc5',family:'Georgia'},
+    {text:'WURA',y:145,size:79,color:waakyeWura.accent,family:'Georgia'},
+  ],waakyeWura.color,490,210);
+  box(4.82,2.64,3.58,.122,.51,1.22,m.oak);
+  for(const side of [-1,1])mesh(new THREE.PlaneGeometry(1.15,.46),blade,4.82+side*.068,2.64,3.58,{shadow:false,rotation:[0,side*Math.PI/2,0]});
+  if(waakyeShop.real&&!waakyeShop.real.preview){
+    const marker=paintedSign([{text:'REAL SHOP',y:49,size:58,color:'#e1faea'}],'#194f3d',460,111);
+    mesh(new THREE.PlaneGeometry(1.02,.31),marker,-1.58,1.65,2.93,flat);
+  }
 }
 
 function outdoorDetails(b, m) {
@@ -611,10 +623,10 @@ function interior(b, m, scene) {
   }
 
   const board = paintedSign([
-    { text: 'TODAY AT THE COUNTER', y: 67, size: 48, color: '#e3c895', weight: 760 },
-    { text: 'WAAKYE', y: 169, size: 110, color: '#fff0d3', family:'Georgia, serif', weight: 900 },
-    { text: 'Regular  ₵32   /   Large  ₵42', y: 268, size: 49, color: '#eed8b1', weight: 720 },
-  ], '#253f36', 940, 330);
+    { text: 'WAAKYE WURA', y: 65, size: 42, color: waakyeWura.accent, weight: 760 },
+    { text: 'Choose your pack', y: 157, size: 93, color: '#fff0d3', family:'Georgia, serif', weight: 800 },
+    { text: 'SILVER  ·  GOLD  ·  DIAMOND  ·  PLATINUM', y: 264, size: 38, color: '#eed8b1', weight: 720 },
+  ], waakyeWura.color, 940, 330);
   box(.26, 2.64, -7.64, 4.96, .98, .08, m.oak);
   mesh(new THREE.PlaneGeometry(4.82, .88), board, .26, 2.64, -7.595, flat);
   const sidesBoard = paintedSign([
@@ -624,6 +636,13 @@ function interior(b, m, scene) {
   ], '#ded0af', 430, 230);
   box(-3.66, 2.57, -7.65, 1.58, .82, .06, m.oak);
   mesh(new THREE.PlaneGeometry(1.51, .76), sidesBoard, -3.66, 2.57, -7.615, flat);
+  const riceBoard=paintedSign([
+    {text:'RICE MEALS',y:46,size:48,color:'#6d3123'},
+    {text:'Plain rice  ·  Jollof',y:113,size:34,color:'#383128'},
+    {text:'Fried rice & chicken',y:174,size:34,color:'#383128'},
+  ],'#ded0af',440,230);
+  box(4.17,2.57,-7.65,1.64,.82,.065,m.oak);
+  mesh(new THREE.PlaneGeometry(1.55,.76),riceBoard,4.17,2.57,-7.61,flat);
   for (const [x,z] of [[4.64,-6.81], [4.64,-7.09]]) {
     for (let i = 0; i < 5; i++) box(x, .907 + i*.041, z, .34, .031, .24, m.paper);
   }

@@ -41,7 +41,9 @@ export function createRealCounter(dialog, viewOrder, shopHelp) {
   const subtotal = () => lines().reduce((sum, l) => sum + l.price * l.qty, 0);
   const canOrder = () => feature('ordering').enabled && store.open && store.acceptingOrders;
 
-  const head = (kicker, title) => h('header.atlas-head', h('div', h('small', kicker), h('h1', { tabIndex: -1 }, title)),
+  const head = (kicker, title, badge = false) => h('header.atlas-head', h('div',
+    badge ? h('span.merchant-mark', store.preview ? 'Demo orders' : 'Real shop') : null,
+    h('small', kicker), h('h1', { tabIndex: -1 }, title)),
     h('button.district-close', { 'data-close': '', 'aria-label': 'Close shop' }, '×'));
   const content = (...children) => h('div.real-body', children);
   const actions = (...buttons) => h('footer.real-actions', buttons);
@@ -65,7 +67,7 @@ export function createRealCounter(dialog, viewOrder, shopHelp) {
           h('button', { 'aria-label': `Add ${p.name}`, 'data-p': `${p.id}1`, disabled: soldOut || qty >= max || !canOrder(), onclick: change(1) }, '+')));
     });
     const closed = !feature('ordering').enabled ? feature('ordering').message || 'New orders are paused.' : !store.acceptingOrders ? `${store.name} isn’t taking orders right now.` : !store.open ? `${store.name} is closed now. You can look, and order when it opens.` : null;
-    return [head(`Real shop · ${store.category ?? 'TradeCity'}`, store.name),
+    return [head(store.category ?? 'TradeCity', store.name, true),
       content(store.tagline ? h('p.real-tagline', store.tagline) : null, closed ? h('p.real-note', closed) : null,
         shopHelp?.link(store),h('ul.stock-list.real-list', rows)),
       actions(h('div.real-basket-total', h('small', 'Basket total'), h('strong', cedis(subtotal()))),

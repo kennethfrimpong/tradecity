@@ -97,7 +97,7 @@ const OPINIONS = {
   books: 'Page Turner Books. Nice place to sit and read small.',
   tech: 'Ring Ring Mobile, for cables and earphones. Cheap.',
   kiki: 'Adjoa Studio, upstairs. Her dresses are fine paa.',
-  'skin-gourmet': 'Shea Kitchen. Raw shea butter, my skin thanks me every day.',
+  'skin-gourmet': 'Nkuto Haven is on the ground floor. Look for the shea butter and body oils.',
   'casa-trasacco': 'Casa Mango, for the house. Those woven baskets!',
   decathlon: 'Stride Sports, if you’re a runner. Good shoes.',
   papaye: 'Golden Fry in the Food Court. Jollof and grilled chicken. Hmm!',

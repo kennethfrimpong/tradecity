@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mallLevels } from './mall-layout.js';
+import { nkutoHaven } from './accra-brand-catalog.js';
 
 const flat = { shadow: false };
 const material = (color, options) => new THREE.MeshStandardMaterial({ color, roughness: .73, ...options });
@@ -312,11 +313,26 @@ export function makeMallInteriors(b, m, plaque) {
     } else if (display === 'beauty') {
       box(11.88,1.63,0,.085,3.25,7.10,cork);
       slatWall(11.80,-3.28,57,oak);
-      for (const v of [-2.25,0,2.25]) {
+      for (const [section,v] of [-2.25,0,2.25].entries()) {
         box(11.71,1.49,v,.16,2.34,2.10,sand);
         shelves(11.52,v,1.98,.43,[.62,1.14,1.66,2.18],oak,(h,center)=>{
           box(11.399,h-.049,center,.028,.018,1.91,warmLight);
-          for (const [i,d] of range(8,-.77,.22).entries()) jars(11.49,h,center+d,i%3?amber:ivory,.074,.12+(i%3)*.038);
+          if(section===0) for (const [i,d] of range(7,-.73,.241).entries()) {
+            jars(11.49,h,center+d,[amber,ivory,tint][i%3],.078,.13+(i%3)*.032);
+          }
+          if(section===1)for (const [i,d] of range(7,-.73,.241).entries()) {
+            const v=center+d;
+            round(11.49,h+.086,v,.049,.051,.168,i%2?amber:brass);
+            round(11.49,h+.183,v,.033,.043,.032,dark);
+            oval(11.49,h+.223,v,.027,.036,.027,dark);
+            box(11.445,h+.077,v,.014,.067,.064,cream);
+          }
+          if(section===2)for(const [i,d] of range(4,-.68,.452).entries()){
+            const v=center+d;
+            box(11.49,h+.088,v,.242,.176,.32,i%2?tint:cream);
+            box(11.451,h+.177,v,.262,.018,.34,walnut);
+            box(11.354,h+.083,v,.018,.167,.031,brass);
+          }
         });
       }
       const pots = (u,v) => {
@@ -328,9 +344,55 @@ export function makeMallInteriors(b, m, plaque) {
       for (const d of [-.20,.04,.23]) jars(8.05,.84,-2.07+d,amber,.071,.112);
       for (const d of [-.18,.02,.23]) box(8,.89,2.45+d,.193,.082,.135,amber);
       sign('TESTERS',7.62,.99,-2.07,.74,.14,'#745439');
-      sign(['RAW INGREDIENTS','SHEA · COCOA · BLACK SOAP'],11.44,2.83,0,2.59,.46,'#704630');
+      for (const [v,label] of [[-2.25,'SHEA BUTTER'],[0,'BODY OILS'],[2.25,'GIFT SETS']]) {
+        sign(label,11.38,2.60,v,1.68,.23,nkutoHaven.color);
+      }
+      sign(['NKUTO HAVEN','GHANAIAN SHEA SKINCARE'],11.44,3.17,0,2.59,.38,nkutoHaven.color);
       counter(walnut,stone,1.78);
+      sign('NKUTO HAVEN',9.76,.53,0,1.09,.22,'#71502e');
+      box(9.752,.17,0,.027,.027,1.69,brass,flat);
       lightTracks(warmLight);
+    } else if (display === 'drinks') {
+      const bottleColors=[material(0xb89967),material(0xf1bc42),material(0xca7b8c),material(0xeae0bb),material(0xb49a71)];
+      const greenTile=material(0x376d58,{roughness:.38});
+      box(11.86,1.63,0,.13,3.22,7.12,teal);
+      for (let i=0;i<24;i++) box(11.757,.91, -3.43+i*.295,.02,1.74,.277,greenTile);
+      function bottle(u,h,v,index) {
+        const tone=bottleColors[index];
+        round(u,h+.15,v,.062,.066,.29,tone);
+        round(u,h+.306,v,.048,.061,.055,tone);
+        round(u,h+.345,v,.05,.05,.035,dark);
+        box(u-.055,h+.145,v,.026,.095,.082,index===2?m.peach:cream);
+      }
+      for (const [i,v] of [-2.49,-1.64,1.55,2.40].entries()) {
+        box(11.73,1.36,v,.09,2.16,.81,dark);
+        box(11.42,.315,v,.64,.13,.81,dark);
+        box(11.42,2.47,v,.64,.11,.81,dark);
+        for(const side of [-1,1])box(11.42,1.39,v+side*.38,.64,2.08,.062,dark);
+        box(11.095,1.44,v,.04,1.70,.70,caseGlass);
+        for (const h of [.73,1.19,1.65,2.11]) {
+          box(11.41,h-.027,v,.56,.045,.66,steel);
+          box(11.13,h-.04,v,.03,.025,.65,whiteLight);
+          for(const d of [-.207,0,.207])bottle(11.33,h,v+d,i===3&&h>1.6?4:i);
+        }
+      }
+      sign(['SIPS & MUNCHIES','TIGERNUT · PINEAPPLE · BRUKINA'],11.61,2.69,0,2.65,.51,'#17483b');
+      counter(tint,ivory,2.68);
+      for(const v of range(21,-1.18,.117))box(9.759,.43,v,.042,.78,.037,greenTile);
+      sign('BOTTLED COLD',9.728,.54,0,1.27,.22,'#17483b');
+      box(9.728,.925,0,.034,.021,2.61,brass);
+      vitrine(10.16,.985,.70,.60,.80,.38);
+      for(const [i,v] of [.44,.70,.96].entries())bottle(10.17,1.001,v,i+2);
+      bench(8.52,2.64,1.89,.65,teal);
+      round(8.54,.38,1.77,.065,.19,.74,dark);
+      round(8.54,.755,1.77,.36,.36,.055,oak);
+      block(8.54,1.77,.72,.72,.81);
+      for(const v of [-1.3,1.3]) {
+        line([9.28,3.25,v],[9.28,2.72,v],.012,brass);
+        round(9.28,2.65,v,.113,.211,.19,tint);
+        round(9.28,2.543,v,.189,.20,.025,warmLight);
+      }
+      lightTracks(whiteLight);
     } else if (display === 'home') {
       box(11.88,1.61,0,.10,3.22,7.1,sand);
       slatWall(11.79,-3.4,59,walnut);

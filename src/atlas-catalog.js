@@ -3,7 +3,7 @@ import { courtyard, courtyardName, inCourtyard, places, stalls } from './distric
 import { exchange, garden, inExchange, inGarden, inGardenDistrict } from './garden-layout.js';
 import { eastLocation, eastPlaces } from './east-junction-layout.js';
 import { floorNumber, insideMall, mallLevels, mallName } from './mall-layout.js';
-import { rideStops } from '../server/ride-stops.mjs';
+import { accraBrands } from './accra-brand-catalog.js';
 
 export const filters = [
   ['nearby','Nearby'], ['shops','Shop'], ['food','Eat'], ['services','Services'], ['activities','Things to do'], ['transit','Transport'],
@@ -26,8 +26,8 @@ const areaInfo = {
 const ownDetails = {
   'mall-garden': {purpose:'Meet friends, sit by the fountain, or take the lift to the upper galleries.'},
   'mall-stage': {purpose:'Find the small performance stage at the back of Garden Court.'},
-  ama:{purpose:'Choose a meal, build a waakye plate, or try the Kitchen Line.',activity:'Build a waakye plate',
-    arrival:'Walk up to the serving counter to order.',extra:'restaurant build plate cook chicken shito cooking kitchen line'},
+  ama:{purpose:'Find Waakye Wura’s rice packs at the Junction Road kitchen.',activity:'Build a waakye plate',
+    arrival:'Walk up to the serving counter to see the menu.',extra:'restaurant build plate cook chicken shito cooking kitchen line'},
   momo:{purpose:'Greet the agent at the cyan mobile money kiosk.',arrival:'Use the greeting prompt at the window.',extra:'cash out cash in money transfer'},
   fanmilk:{purpose:'Visit the Frozy ice-cream cart and talk to the hawker.',arrival:'Use the greeting prompt at the cart.',extra:'icecream cold dessert'},
   'taxi-rank':{purpose:'Watch taxis pick up and drop off shoppers.',arrival:'The taxi pickup is beside Market Lane.'},
@@ -80,18 +80,13 @@ const describe = place=>{
     kind==='food'?'Use the order prompt at the counter.':kind==='services'?'Open the service menu at the counter.':'Use the browse prompt to see what’s for sale.':purpose);
   const activity=own?.activity??area?.activity;
   return {
-    ...place, kind, location, purpose, arrival, activity, area:Boolean(area), labelLeft:area?.labelLeft, mapPoint:area?.mapPoint??place.point,
+    ...place, kind, location, purpose, arrival, activity, featured:Boolean(accraBrands[place.id]), area:Boolean(area), labelLeft:area?.labelLeft, mapPoint:area?.mapPoint??place.point,
     searchName:tokens(place.name),
     searchAction:tokens([place.category,activity,...products].filter(Boolean).join(' ')),
     searchExtra:tokens([place.keywords,own?.extra,location,kind].filter(Boolean).join(' ')),
   };
 };
-const pickups = Object.entries(rideStops).map(([id, stop]) => ({
-  id:'ride-'+id, name:stop.name+' taxi pickup', category:'Transport', location:'Junction Road',
-  point:[stop.x,stop.walkZ], look:[stop.x,stop.z], arrival:'Wait on the pavement, then board when your taxi arrives.',
-  keywords:'gojunction taxi pickup ride',
-}));
-const allPlaces = () => [...places,marketLane,palmCourt,...eastPlaces,...pickups];
+const allPlaces = () => [...places,marketLane,palmCourt,...eastPlaces];
 export const destinations = allPlaces().map(describe);
 export const landmarkPlaces = destinations.filter(place=>place.area);
 // Real stores (src/stores.js) rename shops after this module loads; the lists are rebuilt in place.

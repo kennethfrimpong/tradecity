@@ -8,7 +8,7 @@ import { homeUrl,selectedCity,arrival as spawn } from './cities.js';
 import './game-ui.css';
 import './visit.css';
 import './district.css';
-import { businessAt, currentShop, inCourtyard, insideMall } from './district.js';
+import { businessAt, currentShop, inCourtyard, insideMall, waakyeShop } from './district.js';
 import { playerArea } from './atlas-catalog.js';
 import { eastLocation } from './east-junction-layout.js';
 import { createAtlas } from './atlas.js';
@@ -135,6 +135,7 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
       <button type="button" id="visit-talk" class="visit-order" hidden><kbd>E</kbd>${icon('deal')}<span></span></button>
       <button type="button" id="visit-shop" class="visit-order" hidden><kbd>E</kbd>${icon('bag')}<span>Browse shop</span></button>
       <span id="shop-assistance-indicator" class="shop-assistance-indicator" hidden>Voice assistance available</span>
+      <span id="real-shop-indicator" class="merchant-mark" hidden>Real shop</span>
       <button type="button" id="visit-garden" class="visit-order" hidden><kbd>E</kbd>${icon('leaf')}<span>Start garden loop</span></button>
       <button type="button" id="visit-lift" class="visit-order" hidden><kbd>E</kbd>${icon('lift')}<span>Use the lift</span></button>
       <button type="button" id="visit-order" class="visit-order" hidden><kbd>E</kbd>${icon('bowl')}<span>Order at the counter</span></button>
@@ -656,7 +657,9 @@ function orderHere() {
   player.vx = 0;
   player.vz = 0;
   resetInputs();
-  ticket.open();
+  retail.open(waakyeShop,{practicePlate:ticket.open});
+  if(waakyeShop.real)shopHelp.visit(waakyeShop.real);
+  engagement.openCounter(waakyeShop.id);
 }
 
 // The shared street (OhMyGame or our own room server); replaced once it loads.
@@ -678,6 +681,8 @@ function updateHint() {
     if (talkButton.lastElementChild.textContent !== label) talkButton.lastElementChild.textContent = label;
   }
   const shop=currentShop(player.x,player.z,player.y);
+  const nearbyStore = shop ?? (atCounter ? waakyeShop : null);
+  document.querySelector('#real-shop-indicator').hidden = riding || !nearbyStore?.real || nearbyStore.real.preview;
   shopAssistanceIndicator.hidden=!(shop?.real&&shopHelp.online(shop.real))||riding;
   const inArcade=insideMall(player.x,player.z);
   const inLift=liftControl?.busy();
@@ -697,7 +702,7 @@ function updateHint() {
   }
   orderButton.hidden = !atCounter;
   const business = businessAt(player.x,player.z);
-  const location = inLift?mallName:shop?shop.name:business?business.name:floor?floor.name:inside?'Aunty Ama’s Waakye':
+  const location = inLift?mallName:shop?shop.name:business?business.name:floor?floor.name:inside?waakyeShop.name:
     playerArea(player);
   if (locationLabel.textContent !== location) {
     locationLabel.textContent = location;

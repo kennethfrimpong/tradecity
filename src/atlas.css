@@ -365,3 +365,4 @@
   }
   .atlas-filters button { min-height: 36px; }
 }
+.map-pin[data-merchant="real"] i { background:#194f3d; color:#fff; }

@@ -16,13 +16,13 @@ const staffModels=['agent','hawker','neighbor','ama','customer','agent','neighbo
 const galleryClerks=['Nii','Efua','Dede','Kojo','Abena','Fiifi'];
 const uniforms=['#447477','#be8960','#7f6950','#546364','#763949','#a18461','#4d6566','#386b9e','#d0ad63','#91465d','#685346','#416768','#c08463','#695884','#9da283'];
 const visits=[
-  ['Nana','reader','measured','#395d70','#443d58','puff',['books','provisions']],
-  ['Aba','customer','quick','#ad6848','#595647','wrap',['cloth','tech']],
-  ['Kweku','browser','long','#426259','#494650','crop',['provisions','books']],
-  ['Afi','visitor','stroll','#74718a','#50463e','cap',['tech','cloth'],[2.05,24.96]],
-  ['Adoma','reader','measured','#b46754','#4b514b','wrap',['kiki','casa-trasacco']],
-  ['Kwabena','visitor','long','#637fa0','#514d48','cap',['decathlon','skin-gourmet']],
-  ['Enyo','customer','quick','#aa7299','#4d5552','braids',['skin-gourmet','decathlon']],
+  ['Nana','reader','measured','#395d70','#443d58','puff',['books','sips-munchies']],
+  ['Aba','customer','quick','#ad6848','#595647','wrap',['sips-munchies','tech']],
+  ['Kweku','browser','long','#426259','#494650','crop',['provisions','papaye']],
+  ['Afi','visitor','stroll','#74718a','#50463e','cap',['tech','skin-gourmet'],[2.05,24.96]],
+  ['Adoma','reader','measured','#b46754','#4b514b','wrap',['kiki','cloth']],
+  ['Kwabena','visitor','long','#637fa0','#514d48','cap',['decathlon','cloth']],
+  ['Enyo','customer','quick','#aa7299','#4d5552','braids',['skin-gourmet','sips-munchies']],
   ['Yawson','neighbor','stroll','#b19763','#424e55','crop',['casa-trasacco','kiki'],[-4.60,35.11]],
   ['Atsu','neighbor','stroll','#a18442','#434d55','crop',['pizzaman','papaye']],
   ['Dzifa','customer','measured','#b47850','#4c6267','puff',['osu-coffee','pizzaman']],
@@ -51,7 +51,7 @@ const browsing={
   books:[8.27,-1.08,8.29,-2.16], tech:[8.42,1.02,8.32,2.04],
   fashion:[8.69,1.24,8.63,2.70], beauty:[8.24,-1.01,8.08,-2.03],
   home:[8.30,-.67,8.77,-2.00], sport:[8.62,-.87,8.26,-2.25],
-  food:[8.54,-.83,11.30,-.30], coffee:[8.40,.78,10.02,.73],
+  food:[8.54,-.83,11.30,-.30], coffee:[8.40,.78,10.02,.73], drinks:[8.46,-.91,11.3,-1.64],
 };
 const { smoothstep }=THREE.MathUtils;
 const posePoint=new THREE.Vector3(), fromHand=new THREE.Vector3(), toHand=new THREE.Vector3();

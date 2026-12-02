@@ -386,6 +386,20 @@ kbd {
 .stock-list { margin: 8px 20px; }
 .stock-list li { padding: 12px 0; border-top: 2px solid #14112B1F; }
 .stock-list li:first-child { border-top: 0; }
+.merchant-mark { display:inline-flex; align-items:center; gap:5px; width:max-content; padding:4px 7px; border:1px solid #a2d9c0; border-radius:5px; background:#194f3d; color:#fff; font:750 11px/1.2 var(--tc-body); white-space:nowrap; }
+.merchant-mark::before { content:'✓'; color:#c7f5d9; }
+.merchant-mark[hidden] { display:none; }
+.visit-actions .merchant-mark { align-self:center; }
+.brand-catalog-note { margin:14px 20px 0; font-size:13px; }
+.brand-product { display:grid !important; grid-template-columns:minmax(0,1fr) auto; }
+.brand-product:has(img:not([hidden])) { grid-template-columns:54px minmax(0,1fr) auto; }
+.brand-product img { width:54px; height:54px; border-radius:6px; object-fit:contain; background:#f4eee1; }
+.brand-product-link { color:inherit; border:0; padding:0; background:none; font:800 15px/1.2 var(--tc-body); text-align:left; cursor:pointer; text-decoration:underline; text-underline-offset:.2em; }
+.brand-gallery { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; padding:16px 20px; }
+.brand-gallery img { width:100%; aspect-ratio:1; object-fit:contain; background:#f3eee5; border-radius:8px; }
+.brand-product-price { text-align:right; }
+.brand-catalog-actions { flex-wrap:wrap; }
+.brand-catalog-actions:empty { display:none; }
 .stock-list strong { font: 800 16px/1.2 var(--tc-body); }
 .atlas-foot small, .stock-list small { color: var(--tc-muted); font: 600 12px/1.3 var(--tc-body); }
 .quantity button { min-width: 44px; min-height: 44px; padding: 0; font-size: 18px; box-shadow: 3px 3px 0 var(--tc-night); }
