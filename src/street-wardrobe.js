@@ -5,6 +5,16 @@ import { dyeBaseLayers } from './modest-clothing.js';
 
 const ink=new THREE.MeshStandardMaterial({color:0x201916,roughness:.91});
 const weaveColors=new Map();
+const shirtMarks=new Map();
+function shirtMark(url){
+  if(!shirtMarks.has(url)){
+    const texture=new THREE.TextureLoader().load(url);
+    texture.colorSpace=THREE.SRGBColorSpace;
+    texture.anisotropy=4;
+    shirtMarks.set(url,texture);
+  }
+  return shirtMarks.get(url);
+}
 function apronCloth(color){
   if(weaveColors.has(color))return weaveColors.get(color);
   const patch=document.createElement('canvas');
@@ -77,17 +87,23 @@ function apron(body,color){
   mesh.boundingSphere=cloth.boundingSphere.clone();
 }
 
-function dye(cloth,{top,bottom,print=0}){
+function dye(cloth,{top,bottom,print=0,mark}){
   const material=cloth.material.clone();
   material.roughness=.95;
-  material.customProgramCacheKey=()=> 'street-cloth-v1';
+  const logo=mark && shirtMark(mark.url);
+  material.customProgramCacheKey=()=> logo ? 'street-cloth-v1-mark' : 'street-cloth-v1';
   material.onBeforeCompile=shader=>{
     shader.uniforms.cTop={value:new THREE.Color(top)};
     shader.uniforms.cBottom={value:new THREE.Color(bottom??top)};
     shader.uniforms.printKind={value:print};
+    if(logo){
+      shader.uniforms.clothLogo={value:logo};
+      shader.uniforms.logoHeight={value:mark.height};
+    }
     shader.vertexShader='varying vec3 fabricPoint;\n'+shader.vertexShader;
     shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n fabricPoint=position;');
-    shader.fragmentShader='varying vec3 fabricPoint; uniform vec3 cTop; uniform vec3 cBottom; uniform float printKind;\n'+shader.fragmentShader;
+    shader.fragmentShader='varying vec3 fabricPoint; uniform vec3 cTop; uniform vec3 cBottom; uniform float printKind;\n'+
+      (logo?'uniform sampler2D clothLogo; uniform float logoHeight;\n':'')+shader.fragmentShader;
     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
       float ground = clamp(.34 + dot(diffuseColor.rgb,vec3(.28,.54,.18))*1.24, .36, 1.14);
       float topHalf=smoothstep(.92,.97,fabricPoint.y);
@@ -97,6 +113,14 @@ function dye(cloth,{top,bottom,print=0}){
       float stripe=(1.-smoothstep(.07,.17,abs(p.y)))*step(1.5,printKind);
       float design=(printKind<1.5?diamond:stripe)*topHalf;
       fabric=mix(fabric, mix(fabric*1.55,vec3(.53,.33,.11),.35),design*.74);
+      ${logo?`
+      // Print in the shirt's rest pose so the logo deforms with the cloth and sleeves.
+      float back = 1.0 - step(0.0, fabricPoint.z);
+      vec2 printUV = vec2((mix(fabricPoint.x, -fabricPoint.x, back) + .018 * (1. - back)) / mix(.203,.257,back), (fabricPoint.y - logoHeight) / .126) + .5;
+      vec2 insideMark = step(vec2(0.0),printUV) * step(printUV,vec2(1.0));
+      vec4 markInk = texture2D(clothLogo, clamp(printUV,0.0,1.0));
+      fabric = mix(fabric,markInk.rgb,markInk.a * insideMark.x * insideMark.y * smoothstep(.036,.055,abs(fabricPoint.z)) * .93);
+      ` : ''}
       diffuseColor.rgb=fabric*ground;
     `);
   };

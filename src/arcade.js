@@ -24,6 +24,7 @@ export function buildArcade(b,m,scene,paintedSign) {
   const bronze=finish(0xb19460), teal=finish(0x263e3b), ivory=finish(0xece4d2);
   const strips=mallLevels.map(level=>finish(level.shade));
   const loader=new THREE.TextureLoader();
+  const photoTextures=new Map();
   const glass=m.glass.clone();
   glass.opacity=.28;
   const lightBar=new THREE.MeshStandardMaterial({color:0xffedcc,emissive:0xffc680,emissiveIntensity:.52});
@@ -47,9 +48,13 @@ export function buildArcade(b,m,scene,paintedSign) {
 
   function photo(url,x,y,z,w,h,rotation=0,masked=false) {
     if(!url)return;
-    const map=loader.load(url);
-    map.colorSpace=THREE.SRGBColorSpace;
-    map.anisotropy=4;
+    if(!photoTextures.has(url)){
+      const texture=loader.load(url);
+      texture.colorSpace=THREE.SRGBColorSpace;
+      texture.anisotropy=4;
+      photoTextures.set(url,texture);
+    }
+    const map=photoTextures.get(url);
     const material=new THREE.MeshStandardMaterial({map,emissiveMap:map,emissive:0xffffff,emissiveIntensity:.28,roughness:.72,alphaTest:masked ? .3 : 0});
     mesh(new THREE.PlaneGeometry(w,h),material,x,y,z,{rotation:[0,rotation,0],shadow:false});
   }
@@ -191,6 +196,34 @@ export function buildArcade(b,m,scene,paintedSign) {
     box(x,2.47,21.82,4.86,.96,.17,frame,flat);
     plaque([brand.name,note],x,2.47,21.724,4.70,.81,brand.color,Math.PI,'Fraunces,serif');
     box(x,2.95,21.715,4.75,.025,.10,lightBar,flat);
+  }
+  // Seating hugs the display windows to keep the approach from the crossing clear.
+  const frontageStone=finish(0x8c7960);
+  const frontageInlay=[finish(0xb38850),finish(0x3e6359),finish(0xd1ac71)];
+  for(const [x,brand] of [[-5.8,sipsAndMunchies],[5.8,nkutoHaven]]){
+    const tint=finish(brand.color);
+    box(x,.022,20.68,4.46,.018,.97,frontageStone,flat);
+    for(let i=0;i<18;i++){
+      const u=x-2.04+i*.24;
+      for(const side of [-1,1])box(u,.036,20.68+side*.42,.215,.009,.059,frontageInlay[i%3],flat);
+    }
+    box(x,.46,21.24,1.67,.073,.40,m.oak,flat);
+    for(const d of [-.61,.61]){
+      box(x+d,.217,21.24,.108,.43,.32,tint,flat);
+      b.seat(x+d*.61,.026,21.22,0,'mall bench');
+    }
+    box(x,.642,21.417,1.68,.201,.045,tint,flat);
+    block(x,21.24,1.70,.44,0,.70);
+    for(const side of [-1,1]){
+      const u=x+side*1.58;
+      cylinder(u,.21,21.27,.247,.207,.42,tint,flat,20);
+      cylinder(u,.423,21.27,.228,.228,.02,m.soil,flat,20);
+      for(let leaf=0;leaf<8;leaf++){
+        const a=leaf*Math.PI/4;
+        ellipsoid(u+.145*Math.cos(a),.545+(leaf%3)*.05,21.27+.135*Math.sin(a),.093,.135,.124,m.leaf[leaf%m.leaf.length]);
+      }
+      block(u,21.27,.47,.47,0,.63);
+    }
   }
   box(0,12.47,22,24.39,.39,.31,teal);
   floor(0,24.23,24.2,4.72,12.72,ivory);

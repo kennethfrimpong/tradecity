@@ -10,6 +10,7 @@ import { actor } from './visit-people.js';
 import { REMARKS, nextLines, orderFor, thanksFor } from './chatter.js';
 import { CLERKS } from './conversations.js';
 import { PITCHES, crowdReactions, talker } from './district-talk.js';
+import { brandImage } from './accra-brand-media.js';
 
 const shops=[...mallShops,...exchangeShops];
 const staffModels=['agent','hawker','neighbor','ama','customer','agent','neighbor','hawker','ama','hawker','agent','neighbor','customer','reader','hawker'];
@@ -112,6 +113,11 @@ export async function mallPeople(scene,speech){
       const person=await actor(scene,model,model==='agent'||model==='hawker'?'Serve':'Idle');
       const palette={top:uniforms[index % uniforms.length],bottom:'#3d4545',hair:index%2?'crop':'wrap',hairColor:0x463b30};
       if(shop.food)palette.apron=shop.color;
+      if(shop.id==='skin-gourmet'){
+        palette.top='#573425';
+        palette.bottom='#342d29';
+        palette.mark={url:brandImage('nkuto-logo-dark'),height:1.30};
+      }
       dressStreetPerson(person,palette);
       person.group.position.set(...layout.clerk);
       person.group.rotation.y=layout.heading;

@@ -423,6 +423,12 @@ function storefront(b, m) {
 
   box(.24, .05, 4.49, 3.41, .12, .49, m.curb, flat);
   box(.24, -.005, 4.88, 3.81, .04, .40, m.curb, flat);
+  const frontBorder = new THREE.MeshStandardMaterial({color:0xac6745,roughness:.86});
+  const frontBand = new THREE.MeshStandardMaterial({color:0xc89f6e,roughness:.82});
+  for (const side of [-1,1]) for(let i=0;i<13;i++){
+    const xx=.25+side*(2.08+i*.239), zz=5.70+(i%2)*.095;
+    box(xx,.018,zz,.207,.008,.062,i%3?frontBorder:frontBand,flat);
+  }
   for (const x of [-4.86, 5.1]) {
     box(x, .17, 2.89, .5, .34, .11, m.skirting);
     line([x + .08, 3.48, 2.94], [x + .08, .08, 2.94], .042, m.zinc);

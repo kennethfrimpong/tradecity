@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mallLevels } from './mall-layout.js';
 import { nkutoHaven } from './accra-brand-catalog.js';
-import { catalogImage } from './accra-brand-media.js';
+import { brandImage, catalogImage } from './accra-brand-media.js';
 import { createNkutoPackaging } from './nkuto-packaging.js';
 
 const flat = { shadow: false };
@@ -412,7 +412,10 @@ export function makeMallInteriors(b, m, plaque, photo) {
       counter(walnut,stone,1.78);
       packs.dropper(10.14,.964,.48,1,.17);
       packs.jar(10.16,.964,.69,4,-.11);
-      sign('NKUTO HAVEN',9.76,.53,0,1.09,.22,'#71502e');
+      const counterMark=brandImage('nkuto-logo-dark');
+      box(9.753,.55,0,.034,.52,1.04,brass,flat);
+      box(9.730,.55,0,.018,.485,1.004,dark,flat);
+      photo(counterMark,wing*9.716,y+.56,z,.77,.435,-wing*Math.PI/2,true);
       box(9.752,.17,0,.027,.027,1.69,brass,flat);
       lightTracks(warmLight,[-2.4,-1.25,1.25,2.4]);
     } else if (display === 'drinks') {
