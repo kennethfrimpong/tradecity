@@ -1,20 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { rideFare, rideStops } from './ride-stops.mjs';
+import { rideFare, rideRoute, rideStops } from './ride-stops.mjs';
 
-const northbound = 10.75;
-const eastTurn = 82;
-const westTurn = -23;
 const MAX_RIDES = 3;
 const MATCH_MS = 12000;
 const PICKUP_MS = 90000;
 const INACTIVITY_MS = 45000;
 
-function route(from, to) {
-  if(from.x<to.x)return [[from.x,from.z],[to.x,to.z]];
-  // Make a loop through the opposite lane, so the taxi arrives on the pickup side.
-  return [[from.x,from.z],[eastTurn-2,from.z],[eastTurn,northbound+3],[eastTurn-2,northbound],
-    [westTurn+2,northbound],[westTurn,northbound+3],[westTurn+2,to.z],[to.x,to.z]];
-}
 const hasStop = id => typeof id==='string' && Object.hasOwn(rideStops,id);
 const near = (player, stop) => player.at && Math.abs(player.at[1])<1 && Math.hypot(player.at[0]-stop.x,player.at[2]-stop.walkZ)<4.3;
 const round = value => Math.round(value*100)/100;
@@ -50,7 +41,7 @@ export function createStreetRides(send, markActive) {
         const stop=rideStops[completed?ride.to:ride.from];
         passenger.at=[stop.x+(passenger===ride.driver?1:0),0,stop.walkZ,Math.PI/2,0,1];
         room.dirty=true;
-        sendTo(passenger,{t:'ride-exit',x:passenger.at[0],z:passenger.at[2]});
+        sendTo(passenger,{t:'ride-exit',x:passenger.at[0],z:passenger.at[2],completed});
       }
       if(message)error(passenger,message);
     }
@@ -62,7 +53,11 @@ export function createStreetRides(send, markActive) {
     ride.phase='pickup';
     ride.until=now+PICKUP_MS;
     const stop=rideStops[ride.from];
-    ride.x=stop.x-10;ride.z=stop.z;
+    let approach=stop.x-10;
+    for(const other of [...cars(ride.rider.room).values()].filter(car=>car!==ride&&car.phase!=='matching').sort((a,b)=>b.x-a.x)){
+      if(Math.abs(other.z-stop.z)<2.05&&Math.abs(other.x-approach)<4.8)approach=other.x-4.8;
+    }
+    ride.x=approach;ride.z=stop.z;
     ride.path=[[ride.x,ride.z],[stop.x,stop.z]];
     ride.segment=1;
     ride.speed=0;
@@ -119,7 +114,7 @@ export function createStreetRides(send, markActive) {
   }
   function depart(ride,now){
     ride.phase='moving';
-    ride.path=route(rideStops[ride.from],rideStops[ride.to]);
+    ride.path=rideRoute(ride.from,ride.to);
     ride.segment=1;
     ride.until=now+INACTIVITY_MS;
     if(ride.driver){ride.driver.inTaxi=true;markActive(ride.driver);}
@@ -136,9 +131,20 @@ export function createStreetRides(send, markActive) {
       const ahead=x*Math.sin(heading)+z*Math.cos(heading);
       return ahead>0&&ahead<3.8&&Math.abs(x*Math.cos(heading)-z*Math.sin(heading))<1.1;
     });
-    const target=accelerating&&!occupied ? Math.min(onLast?Math.sqrt(4.4*distance):3,5.5) : 0;
+    const turning = Math.abs(dz) > .025;
+    let limit = occupied ? 0 : Math.min(onLast ? Math.sqrt(4.4 * distance) : 5.5, turning ? 2.1 : 5.5);
+    let clear = distance;
+    for(const other of cars(room).values()){
+      if(other===ride || other.phase==='matching')continue;
+      const ahead=(other.x-ride.x)*Math.sin(heading)+(other.z-ride.z)*Math.cos(heading);
+      const across=Math.abs((other.x-ride.x)*Math.cos(heading)-(other.z-ride.z)*Math.sin(heading));
+      if(ahead<=0 || across>2.05)continue;
+      clear=Math.min(clear,Math.max(0,ahead-4.35));
+      limit=Math.min(limit,Math.max(0,(ahead-4.55)*1.3));
+    }
+    const target=accelerating ? limit : 0;
     ride.speed+=Math.max(-4.8*dt,Math.min(2.5*dt,target-ride.speed));
-    const step=Math.min(distance,ride.speed*dt);
+    const step=Math.min(clear,ride.speed*dt);
     if(distance>0){
       ride.x+=step*dx/distance;
       ride.z+=step*dz/distance;
@@ -152,6 +158,7 @@ export function createStreetRides(send, markActive) {
   function broadcast(room){
     const vehicles=[...cars(room).values()].filter(ride=>ride.phase!=='matching').map(ride=>({id:ride.id,
       x:round(ride.x),z:round(ride.z),yaw:round(ride.yaw),speed:round(ride.speed),door:ride.phase==='waiting'||ride.phase==='boarded',
+      remaining:Math.ceil(ride.path.slice(ride.segment).reduce(([distance,x,z],[a,b])=>[distance+Math.hypot(a-x,b-z),a,b],[0,ride.x,ride.z])[0]),
       rider:ride.rider.inTaxi?ride.rider.id:null,driver:ride.driver?.inTaxi?ride.driver.id:null}));
     const message=JSON.stringify({t:'ride-vehicles',vehicles});
     for(const player of room.players.values())send(player.socket,message);

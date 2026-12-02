@@ -1,3 +1,5 @@
+import durations from './city-preview-voice-durations.json' with { type: 'json' };
+
 const cities = {
   lagos: {
     locale:'en-NG',
@@ -122,9 +124,10 @@ function timeLines(city, lines, delay) {
   let time = delay;
   return lines.map(([role, text]) => {
     const from = time;
-    const to = from + Math.max(2.05, .65 + text.split(/\s+/).length * .32);
+    const clip = previewClip(city, role, text);
+    const to = from + Math.max(2.05, durations[clip] ? durations[clip] + .24 : .65 + text.split(/\s+/).length * .32);
     time = to + .19;
-    return { role, text, from, to, clip:previewClip(city,role,text) };
+    return { role, text, from, to, clip };
   });
 }
 

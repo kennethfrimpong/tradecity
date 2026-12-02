@@ -16,15 +16,17 @@ const levels = {
   high: { ratio: 2, shadows: true, shadowSize: 2048, lights: 4, fps: 0, reach: 60, crowd: Infinity },
   desktop: { ratio: 1.6, shadows: true, shadowSize: 2048, lights: 4, fps: 0, reach: 28, crowd: Infinity },
   phone: { ratio: 1.25, shadows: true, shadowSize: 1024, lights: 3, fps: 0, reach: 16, crowd: 45 },
+  ride: { ratio: 1, shadows: true, shadowSize: 1024, lights: 3, fps: 0, reach: 13, crowd: 43 },
   saver: { ratio: 1, shadows: false, shadowSize: 1024, lights: 2, fps: 30, reach: 0, crowd: 26 },
 };
 
 export function createQuality({ phone, apply }) {
   let mode = 'auto';
   try { mode = localStorage.getItem(KEY) || 'auto'; } catch {}
-  if (!levels[mode] && mode !== 'auto') mode = 'auto';
+  if (!qualityModes.some(([key]) => key === mode)) mode = 'auto';
   let slowDevice = false;
-  const resolve = () => mode === 'auto' ? (slowDevice ? 'saver' : phone() ? 'phone' : 'desktop') : mode;
+  let riding = false;
+  const resolve = () => mode === 'auto' ? (slowDevice ? 'saver' : riding ? 'ride' : phone() ? 'phone' : 'desktop') : mode;
   let level = resolve();
 
   // Watches frame times from 3 s to 9 s after start; Auto drops to Battery saver
@@ -52,6 +54,10 @@ export function createQuality({ phone, apply }) {
     get mode() { return mode; },
     get level() { return level; },
     get settings() { return levels[level]; },
+    setRide(on) {
+      riding = on;
+      if(resolve()!==level)refresh();
+    },
     set(next) {
       mode = next;
       try { localStorage.setItem(KEY, next); } catch {}

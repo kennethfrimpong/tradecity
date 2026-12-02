@@ -132,9 +132,9 @@ export function roadCar(model, { length, color, number, taxi = false, plateRegio
   const center = bounds.getCenter(new THREE.Vector3());
   const size = bounds.getSize(new THREE.Vector3());
   const scale = length / size.z;
-  const plate = registration(number, taxi, plateRegion);
+  let plate = registration(number, taxi, plateRegion);
   plate.flipY = false;
-  const tails = new Set(), heads = new Set();
+  const tails = new Set(), heads = new Set(), plates = new Set();
   const axleNodes = [];
   model.updateMatrixWorld(true);
   model.traverse(mesh => {
@@ -151,6 +151,7 @@ export function roadCar(model, { length, color, number, taxi = false, plateRegio
     } else if (name === 'Plate') {
       mesh.material.map = plate;
       mesh.material.color.set(0xffffff);
+      plates.add(mesh.material);
     } else if (name === 'LED_Red' || (taxi && name === 'Lamp_Red')) {
       mesh.material.emissive.set(0xff2412);
       tails.add(mesh.material);
@@ -221,7 +222,13 @@ export function roadCar(model, { length, color, number, taxi = false, plateRegio
     for (const lamp of heads) lamp.emissiveIntensity = night ? 1.5 : .05;
   }
 
-  return { group: root, wheels, lights, length, w: size.x * scale, height: size.y * scale, ...doorMotion };
+  function setPlate(next) {
+    plate.dispose();
+    plate = registration(next, taxi, plateRegion);
+    plate.flipY = false;
+    for (const material of plates) material.map = plate;
+  }
+  return { group: root, wheels, lights, setPlate, length, w: size.x * scale, height: size.y * scale, ...doorMotion };
 }
 
 export async function seatDriver(car, look) {

@@ -4,6 +4,7 @@ import { readVoicePreferences, saveVoicePreferences } from './voice-preferences.
 import { api, h } from './business/kit.js';
 import { voiceAccount, voiceSafety } from './voice-account.js';
 import { feature, onFeaturesChanged } from './platform-features.js';
+import { nearbyVoiceGain } from './voice-distance.js';
 
 const reasons = ['Harassment', 'Hate speech', 'Threats', 'Disruptive audio', 'Other'];
 const playerKey = 'tradecity.voice.player';
@@ -647,7 +648,7 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
         const dx = (p?.[0] ?? player.x) - player.x, dz = (p?.[2] ?? player.z) - player.z;
         const distance = Math.hypot(dx, dz);
         const quiet = !p || document.documentElement.hasAttribute('data-vendor-call') || muted.has(peer.user) || Math.abs(p[1] - player.y) > 1.6;
-        const level=quiet ? 0 : volume*Math.max(0,1-distance/16);
+        const level=quiet ? 0 : volume*nearbyVoiceGain(distance);
         peer.gain.gain.setTargetAtTime(level,context.currentTime,.045);
         if (measure && !quiet && distance<16 && peer.meter && context.state==='running') {
           peer.meter.getFloatTimeDomainData(peer.samples);

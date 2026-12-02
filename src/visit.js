@@ -83,17 +83,20 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
       <button type="button" id="visit-room" class="visit-room" aria-haspopup="dialog" aria-controls="room-invite-dialog" hidden></button>
     </div>
     <div class="hud-actions">
-      <button type="button" id="handset-quick" class="handset-quick" aria-label="Open phone" aria-haspopup="dialog" aria-controls="street-phone" hidden></button>
+      <div class="hud-action-row">
+      <button type="button" id="handset-quick" class="handset-quick" aria-label="Open phone" title="Phone · P" aria-haspopup="dialog" aria-controls="street-phone" hidden><i class="handset-outline" aria-hidden="true"></i></button>
       <button type="button" id="nearby-voice" class="visit-sound hud-voice" aria-label="Nearby voice" aria-haspopup="dialog" aria-controls="nearby-voice-dialog" hidden>Voice</button>
+      <button type="button" id="atlas-button" class="visit-sound hud-direct" aria-label="Neighborhood map" title="Map · M" aria-haspopup="dialog" aria-controls="district-atlas" disabled><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2V5Zm6-2v16m6-14v16"/></svg></button>
+      <button type="button" id="visit-exit" class="visit-sound hud-direct" aria-label="Leave street" title="Leave street"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4H5v16h7m-2-8h11m-4-4 4 4-4 4"/></svg></button>
       <button type="button" class="visit-sound hud-more" aria-expanded="false" aria-controls="hud-menu" aria-label="Menu"><i aria-hidden="true"></i></button>
+      </div>
+      <div id="handset-shortcuts" class="handset-shortcuts" role="group" aria-label="Recent and suggested apps" hidden></div>
       <button type="button" id="voice-speaker" class="hud-speaker" aria-haspopup="dialog" aria-controls="nearby-voice-dialog" hidden><i aria-hidden="true"></i><span></span><small>Speaking</small><b hidden></b></button>
       <nav class="hud-menu" id="hud-menu" aria-label="Street menu" hidden>
         <section class="hud-menu-group" aria-label="Explore">
           <h2>Explore</h2>
-          <button class="visit-sound" id="atlas-button" type="button" disabled>Neighborhood map <kbd>M</kbd></button>
           <button class="visit-sound" id="people-button" type="button" disabled>People</button>
           <button type="button" id="room-invite-button" class="visit-sound" hidden>Rooms</button>
-          <button type="button" id="street-phone-button" class="visit-sound" aria-haspopup="dialog" disabled>Phone</button>
           <button type="button" id="assistant-map" class="visit-sound" hidden>Ask assistant for directions</button>
         </section>
         <section class="hud-menu-group" aria-label="Shopping">
@@ -113,11 +116,11 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
             <div class="hud-volume-controls">${soundSliders()}</div>
             <button type="button" id="visit-sound" class="visit-sound" aria-label="Environment sound" aria-pressed="false">Environment <b id="visit-sound-status">Off</b></button>
             <button type="button" id="visit-music" class="visit-sound" aria-label="Music" aria-pressed="true">Music <b>On</b></button>
+            <button type="button" id="visit-speech-bubbles" class="visit-sound" aria-label="NPC speech bubbles" aria-pressed="true">NPC speech bubbles <b>On</b></button>
             <button type="button" id="visit-quality" class="visit-sound" aria-label="Graphics quality">Graphics quality <b></b></button>
             <a class="visit-sound" href="./credits.txt" target="_blank" rel="noopener">Credits</a>
           </div>
         </details>
-        <button type="button" id="visit-exit" class="visit-sound">Leave street</button>
       </nav>
     </div>
   </header>
@@ -377,7 +380,7 @@ function browse() {
   if(shop && !modalOpen()) { resetInputs(); atlas.manual(); if(shop.mall||shop.centre)audio.cue('shop-door'); retail.open(shop,{add}); if(shop.real)shopHelp.visit(shop.real); engagement.openCounter(shop.id); greetShopper(shop); }
 }
 shopButton.onclick=browse;
-mapButton.onclick=()=>{if(!liftControl?.busy()){audio.cue('map');atlas?.open();}};
+mapButton.onclick=()=>{if(!liftControl?.busy()){setHudMenu(false);audio.cue('map');atlas?.open();}};
 liftButton.onclick=()=>{atlas?.manual();liftControl?.open();};
 const orderButton = document.querySelector('#visit-order');
 const hint = document.querySelector('#visit-hint');
@@ -432,6 +435,19 @@ const audio = createVisitSound();
 const sayLayer = document.querySelector('#say-layer');
 const bubbles = [...Array(4)].map(() => { const b = document.createElement('div'); b.className = 'say-bubble'; b.hidden = true; sayLayer.append(b); return b; });
 const headPoint = new THREE.Vector3(), speakerPoint = new THREE.Vector3();
+const bubbleButton = document.querySelector('#visit-speech-bubbles');
+const bubblePreference = 'tradecity.npc-speech-bubbles';
+function showSpeechBubbles(on) {
+  sayLayer.hidden = !on;
+  bubbleButton.setAttribute('aria-pressed', String(on));
+  bubbleButton.lastElementChild.textContent = on ? 'On' : 'Off';
+}
+try { showSpeechBubbles(localStorage.getItem(bubblePreference) !== 'off'); } catch {}
+bubbleButton.onclick = () => {
+  const on = sayLayer.hidden;
+  showSpeechBubbles(on);
+  try { localStorage.setItem(bubblePreference, on ? 'on' : 'off'); } catch {}
+};
 // Who can hear whom: both outdoors, or both inside the same business.
 const sameRoom = (x, z, y = player.y) => Math.abs(y - player.y) < 2.5 &&
   (businessAt(x, z)?.id ?? null) === (businessAt(player.x, player.z)?.id ?? null);
@@ -798,6 +814,16 @@ const focusPoint = new THREE.Vector3();
 const camDirection = new THREE.Vector3();
 const ray = new THREE.Ray();
 const rayHit = new THREE.Vector3();
+const speechRay = new THREE.Ray(), speechEnd = new THREE.Vector3(), speechHit = new THREE.Vector3();
+function speechBlocked(ear, speaker) {
+  speechRay.origin.set(ear.x, ear.y + 1.55, ear.z);
+  speechEnd.set(speaker.x, speaker.y + 1.45, speaker.z);
+  speechRay.direction.subVectors(speechEnd, speechRay.origin);
+  const length = speechRay.direction.length();
+  speechRay.direction.normalize();
+  return world.walls.some(box => !box.containsPoint(speechRay.origin) && !box.containsPoint(speechEnd) &&
+    speechRay.intersectBox(box, speechHit) && speechHit.distanceToSquared(speechRay.origin) < length * length);
+}
 let cameraDistance = 3.9;
 let cameraElevation = 0;
 
@@ -1064,14 +1090,14 @@ async function run(profile, openVoice) {
   // The bubble stays up as long as the recording runs.
   world.speech.onSay(line => {
     const p = line.person.group.position;
-    if (!sameRoom(p.x, p.z, p.y)) return;
     audio.talk(talkId(line.text, line.voice, line.cast), p.x, p.z, line.rate, {
-      stillSpeaking: () => world.speech.active().includes(line) && world.speech.now() < line.until && sameRoom(p.x, p.z, p.y),
+      position:p, blocked:speechBlocked,
+      stillSpeaking: () => world.speech.active().includes(line) && world.speech.now() < line.until,
       onPlay(seconds) {
         line.seconds = Math.max(line.seconds, world.speech.now() - line.start + seconds + .5);
         line.until = line.start + line.seconds;
       },
-      onMissing: () => audio.murmur(p.x, p.z, line.voice, line.seconds * .85),
+      onMissing: () => { if(sameRoom(p.x, p.z, p.y))audio.murmur(p.x, p.z, line.voice, line.seconds * .85, p, speechBlocked); },
     });
   });
   world.player.group.position.set(player.x, player.y, player.z);
@@ -1111,7 +1137,7 @@ async function run(profile, openVoice) {
   phone=createStreetPhone({dialog:phoneDialog,strip:document.querySelector('#ride-strip'),scene,player,
     send:message=>social.sendRide?.(message),
     routeTo:id=>atlas.routeTo('ride-'+id),
-    handsetOptions:{quick:handsetQuick,clock:()=>localTime.textContent,currentRoom:()=>social.room?.(),
+    handsetOptions:{shortcuts:document.querySelector('#handset-shortcuts'),openApp:openPhone,clock:()=>localTime.textContent,currentRoom:()=>social.room?.(),
       joinRoom:(code,done)=>social.joinRoom?social.joinRoom(code,done):done('Join the shared street first.'),
       routeTo:id=>atlas.routeTo(id),openOrder:openOrders,shoot:streetPhoto},
     position(x,z,yaw,transition){
@@ -1125,14 +1151,12 @@ async function run(profile, openVoice) {
         justExitedRide=true;
       }
       const heading=Math.PI-yaw;
-      Object.assign(player,{x,y:0,z,facing:heading,yaw:heading,vx:0,vz:0,windup:0});
-      capsule.place(x,0,z);
+      const look=transition==='aboard'?angleDelta(player.yaw,player.facing):0;
+      Object.assign(player,{x,y:0,z,facing:heading,yaw:heading+look,vx:0,vz:0,windup:0});
+      if(transition!=='aboard')capsule.place(x,0,z);
     }});
-  const phoneButton=document.querySelector('#street-phone-button');
-  phoneButton.disabled=false;
-  phoneButton.onclick=()=>openPhone();
   handsetQuick.hidden=false;
-  handsetQuick.onclick=()=>openPhone(phone.shortcut());
+  handsetQuick.onclick=()=>openPhone();
   const minimap=createMinimap({button:document.querySelector('.minimap'),player,atlas,liftControl,walkObjective:gardenWalk.objective});
   // The shared-street client is large and not needed to walk, so it loads after the street is up.
   // The friends preview and `?online` use TradeCity's own room server (server/rooms.mjs).
@@ -1216,6 +1240,8 @@ async function run(profile, openVoice) {
       lastMinute=minute;
     }
     if(!modalOpen())atlas.update();
+    phone.render(dt,gameHour);
+    const wasRiding=riding;
     accumulated += dt;
     while (accumulated >= fixedStep) {
       const moved = move(fixedStep);
@@ -1235,12 +1261,14 @@ async function run(profile, openVoice) {
       assistant.tick(fixedStep);
       physics.step();
       const glance = angleDelta(player.facing,player.yaw) * (1-THREE.MathUtils.smoothstep(speed,.06,.76));
-      world.player.animate(fixedStep,speed,glance,Number(player.pose === 1 || player.pose === 2),0,false,player.pose,player.jumpVelocity,player.windup);
-      raisePhone(fixedStep,world.player,phoneDialog.open&&!riding);
+      if(!riding){
+        world.player.animate(fixedStep,speed,glance,Number(player.pose === 1 || player.pose === 2),0,false,player.pose,player.jumpVelocity,player.windup);
+        raisePhone(fixedStep,world.player,phoneDialog.open);
+      }
       accumulated -= fixedStep;
     }
     social.tick(dt,gaitSpeed);
-    phone.render(dt,gameHour);
+    if(riding!==wasRiding)quality.setRide(riding);
     world.player.group.visible=!riding;
     world.fan.rotation.y += dt * 9;
     updateCamera(dt);
@@ -1256,9 +1284,9 @@ async function run(profile, openVoice) {
     if(liftPhase!==lastLiftPhase){if(liftPhase==='open'||liftPhase==='arrive'){audio.cue('lift-ding');audio.cue('lift-doors');}lastLiftPhase=liftPhase;}
     // Traffic, animals and the town around you, heard from where the player stands and facing the camera's way.
     camera.getWorldDirection(listenDirection);
-    audio.update(dt,{x:player.x,z:player.z,fx:listenDirection.x,fz:listenDirection.z,hour:gameHour,lift:liftPhase==='ride'||liftPhase==='call',...world.soundState(),
+    audio.update(dt,{x:player.x,y:player.y,z:player.z,fx:listenDirection.x,fz:listenDirection.z,hour:gameHour,lift:liftPhase==='ride'||liftPhase==='call',...world.soundState(),
     music:phone.radioPlaying()?[]:[...musicAround({x:player.x,z:player.z,y:player.y,kitchen:inRoom()},gameHour),...world.music()]});
-    drawBubbles(camera);
+    if(!sayLayer.hidden)drawBubbles(camera);
     renderer.render(scene, camera);
   });
 

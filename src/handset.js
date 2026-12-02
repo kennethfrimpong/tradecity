@@ -79,7 +79,7 @@ function mark(id){
   return node;
 }
 
-export function createHandset({dialog,quick,rides,status,renderRides,player,clock,currentRoom,joinRoom,routeTo,openOrder,shoot}){
+export function createHandset({dialog,shortcuts,openApp,rides,status,renderRides,player,clock,currentRoom,joinRoom,routeTo,openOrder,shoot}){
   const display=h('div.handset-display');
   const time=h('time');
   const signal=h('span.handset-signal',{'aria-label':'Room disconnected'},h('i'),h('i'),h('i'),h('i'));
@@ -99,8 +99,6 @@ export function createHandset({dialog,quick,rides,status,renderRides,player,cloc
   const homeTime=h('strong');
   const homeDate=h('p',new Intl.DateTimeFormat('en-GH',{timeZone:'Africa/Accra',weekday:'short',day:'numeric',month:'short'}).format(new Date()));
   const launcher=h('section.handset-launcher',h('div.handset-intro',homeTime,homeDate),live,appsLabel,launchGrid,dock);
-  const quickIcon=h('span.handset-quick-icon',{'aria-hidden':'true'});
-  clear(quick,quickIcon);
   screen.style.setProperty('--wallpaper','url("'+wallpaper+'")');
   display.append(screen);
   clear(dialog,display);
@@ -136,17 +134,19 @@ export function createHandset({dialog,quick,rides,status,renderRides,player,cloc
     refreshQuick();
     if(focus&&canFocus())back.focus({preventScroll:true});
   }
-  function activeShortcut(){return rideAlert?'rides':latestRadio.playing?'radio':recent[0];}
+  const hudApps = new Map(Object.keys(apps).map(id => [id, h('button.handset-quick', {
+    type:'button', 'aria-label':'Open '+apps[id].name, title:apps[id].name, 'aria-haspopup':'dialog',
+    'aria-controls':'street-phone', onclick:()=>openApp(id),
+  },mark(id))]));
+  let shortcutOrder='';
   function refreshQuick(){
-    const id=activeShortcut(), label=id?'Open '+apps[id].name:'Open phone';
-    quick.dataset.app=id??'';
-    quick.dataset.active=rideAlert||latestRadio.playing?'true':'false';
-    quick.setAttribute('aria-label',label);
-    quick.title=label+' · P opens phone home';
-    if(quickIcon.dataset.id!==(id??'')){
-      quickIcon.dataset.id=id??'';
-      clear(quickIcon,id?mark(id):h('i.handset-outline'));
-    }
+    const active=[...(rideAlert?['rides']:[]),...(latestRadio.playing?['radio']:[])];
+    const ids=[...new Set([...active,...recent,'rides','radio'])].slice(0,3);
+    for(const id of ids)hudApps.get(id).dataset.active=String(active.includes(id));
+    if(ids.join()===shortcutOrder)return;
+    shortcutOrder=ids.join();
+    clear(shortcuts,ids.map(id=>hudApps.get(id)));
+    shortcuts.hidden=false;
   }
   function tile(id){
     return h('button.handset-tile',{type:'button',onclick:()=>go(id),'data-app-tile':id},mark(id),h('span',apps[id].name));
@@ -323,7 +323,7 @@ export function createHandset({dialog,quick,rides,status,renderRides,player,cloc
   showHome(false);
   refreshQuick();
   return {
-    open,back:backOrClose,shortcut:activeShortcut,radioPlaying:radio.isPlaying,
+    open,back:backOrClose,radioPlaying:radio.isPlaying,
     alert(text){
       if(rideAlert===text)return;
       rideAlert=text;

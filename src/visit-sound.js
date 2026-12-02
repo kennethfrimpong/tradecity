@@ -1,6 +1,7 @@
 import { onSoundLevels, soundLevels } from './sound-levels.js';
 import manifest from './sound-manifest.json';
 import { LINES } from './voice-lines.js';
+import { nearbyVoiceGain } from './voice-distance.js';
 import { createMusicRotation, fieldPlaylist, radioPlaylists, recordings } from './recorded-music.js';
 
 // TradeCity's mix: looping ambience beds that crossfade with where you are and the time of
@@ -47,7 +48,8 @@ export function createVisitSound() {
   const bedGains = new Map();
   const loops = new Map(), vehicles = new Map(), timers = {}, recent = [];
   // The listener: the player's position and the camera's facing, flattened onto the ground.
-  const ear = { x: 0, z: 0, fx: 0, fz: -1 };
+  const ear = { x: 0, y: 0, z: 0, fx: 0, fz: -1 };
+  const speech = new Set();
 
   function rememberStreetClip(name) {
     if (!name.startsWith('talk-')) return;
@@ -223,44 +225,82 @@ export function createVisitSound() {
     f: ['abena-hello', 'abena-advance', 'abena-lunch', 'akosua-hello', 'ama-hello', 'adwoa-order', 'esi-order', 'naa-thanks', 'maame-thanks', 'shopF-1', 'shopF-2', 'shopF-food'],
     m: ['yaw-hello', 'yaw-call', 'kwame-order', 'kofi-thanks', 'shopM-1', 'shopM-2', 'shopM-food'],
   };
-  function talk(name, x, z, rate, { stillSpeaking, onPlay, onMissing }) {
-    if (!enabled || context?.state !== 'running' || placement(x, z, 16).gain <= .003) return;
+  const voiceDistance = p => Math.hypot(p.x - ear.x, p.y - ear.y, p.z - ear.z);
+  function mixSpeech(voice, now, first = false) {
+    const p = voice.position;
+    const distance = voiceDistance(p);
+    if (now >= voice.checkAt && distance < 16) {
+      voice.muffled = voice.blocked(ear, p);
+      voice.checkAt = now + .14;
+    }
+    voice.target = nearbyVoiceGain(distance) * LEVELS.voice * (voice.muffled ? .25 : 1) * voice.strength;
+    const pan = placement(p.x, p.z, 16).pan;
+    const cutoff = Math.min(voice.ceiling, voice.muffled ? 780 : Math.max(3500, 13500 - distance * 685));
+    if (first) {
+      voice.gain.value = voice.target;
+      voice.pan.value = pan;
+      voice.cutoff.value = cutoff;
+    } else {
+      voice.gain.setTargetAtTime(voice.target, now, .085);
+      voice.pan.setTargetAtTime(pan, now, .085);
+      voice.cutoff.setTargetAtTime(cutoff, now, .1);
+    }
+  }
+  function speechSource(name, buffer, rate, position, blocked, strength = 1, ceiling = Infinity) {
+    const source = context.createBufferSource(), level = context.createGain();
+    const panner = context.createStereoPanner(), filter = context.createBiquadFilter();
+    source.buffer = buffer;
+    source.playbackRate.value = rate;
+    filter.type = 'lowpass';
+    filter.Q.value = .55;
+    const voice = {name, position, blocked, strength, ceiling, checkAt:0, muffled:false, gain:level.gain, pan:panner.pan, cutoff:filter.frequency};
+    mixSpeech(voice, context.currentTime, true);
+    filter.connect(level).connect(panner).connect(output);
+    speech.add(voice);
+    source.addEventListener('ended', () => {
+      speech.delete(voice);
+      source.disconnect(); filter.disconnect(); level.disconnect(); panner.disconnect();
+    }, {once:true});
+    return {source, filter};
+  }
+  const unblocked = () => false;
+  function talk(name, x, z, rate, { stillSpeaking, onPlay, onMissing, position = {x, y:ear.y, z}, blocked = unblocked }) {
+    if (!enabled || context?.state !== 'running' || voiceDistance(position) >= 16) return;
     if (!clip(name)) { onMissing(); return; }
     const start = list => {
       if (!stillSpeaking() || !enabled || context.state !== 'running') return;
-      const where = placement(x, z, 16);
-      if (where.gain <= .003) return;
+      if (voiceDistance(position) >= 16) return;
       if (!list?.length) { onMissing(); return; }
       rememberStreetClip(name);
-      if (play(name, { gain: .35 + .65 * where.gain, rate, pan: where.pan, bus: world }))
-        onPlay(list[0].duration / rate);
+      const {source,filter} = speechSource(name, list[Math.floor(Math.random() * list.length)], rate, position, blocked);
+      source.connect(filter);
+      source.start();
+      recent.push(name); if (recent.length > 24) recent.shift();
+      onPlay(source.buffer.duration / rate);
     };
     const cached = ready.get(name);
     if (cached) start(cached);
     else void load(name).then(start);
   }
 
-  function murmur(x, z, voice = 'f', seconds = 2) {
+  function murmur(x, z, voice = 'f', seconds = 2, position = {x, y:ear.y, z}, blocked = unblocked) {
     if (!enabled || context?.state !== 'running') return false;
     const names = MURMUR[voice] ?? MURMUR.f;
     for (const name of names) if (!buffers.has(name)) load(name);
     const loaded = names.filter(name => ready.get(name)?.length);
-    const where = placement(x, z, 15);
-    if (!loaded.length || where.gain < .004) return false;
+    if (!loaded.length || voiceDistance(position) >= 16 || seconds < .22) return false;
     const buffer = ready.get(loaded[Math.floor(Math.random() * loaded.length)])[0];
     const rate = spread(.93, 1.07), length = Math.min(seconds, buffer.duration / rate - .1);
     const offset = Math.random() * Math.max(0, buffer.duration - length * rate);
-    const source = context.createBufferSource(), filter = context.createBiquadFilter(), level = context.createGain(), panner = context.createStereoPanner();
-    source.buffer = buffer; source.playbackRate.value = rate;
-    filter.type = 'lowpass'; filter.frequency.value = indoor ? 520 : 700; filter.Q.value = .5;
-    const now = context.currentTime, peak = .55 * where.gain * LEVELS.voice;
-    level.gain.setValueAtTime(0, now);
-    level.gain.linearRampToValueAtTime(peak, now + .08);
-    level.gain.setValueAtTime(peak, now + Math.max(.1, length - .15));
-    level.gain.linearRampToValueAtTime(0, now + length);
-    panner.pan.value = where.pan;
-    source.connect(filter).connect(level).connect(panner).connect(world);
-    source.start(now, offset, length);
+    const {source,filter} = speechSource('murmur', buffer, rate, position, blocked, .46, 700);
+    const envelope = context.createGain(), now = context.currentTime;
+    envelope.gain.setValueAtTime(0, now);
+    envelope.gain.linearRampToValueAtTime(1, now + .08);
+    envelope.gain.setValueAtTime(1, now + Math.max(.09, length - .15));
+    envelope.gain.linearRampToValueAtTime(0, now + length);
+    source.connect(envelope).connect(filter);
+    source.addEventListener('ended', () => envelope.disconnect(), {once:true});
+    source.start(now, offset, length * rate);
     return true;
   }
 
@@ -465,7 +505,8 @@ export function createVisitSound() {
   function update(dt, s) {
     if (!started || !enabled || context.state !== 'running') return;
     const facing = Math.hypot(s.fx, s.fz) || 1;
-    Object.assign(ear, { x: s.x, z: s.z, fx: s.fx / facing, fz: s.fz / facing });
+    Object.assign(ear, { x: s.x, y: s.y ?? 0, z: s.z, fx: s.fx / facing, fz: s.fz / facing });
+    for (const voice of speech) mixSpeech(voice, context.currentTime);
 
     for (const t of s.traffic ?? []) {
       const where = placement(t.x, t.z, 38), effort = Math.min(1, t.speed / (t.pace || 4.5));
@@ -556,6 +597,7 @@ export function createVisitSound() {
     say: name => play(name, { solo: true }),
     murmur,
     talk,
+    speechMix: () => [...speech].map(({name, target, muffled, pan}) => ({name, gain:target, muffled, pan:pan.value})),
     update,
     // For checking the mix from the dev console.
     // Where a playing song is: { seconds, bpm }, for people who move in time with it.

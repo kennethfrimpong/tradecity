@@ -4,9 +4,9 @@ On 2 December 2026, the assigned Accra cast batch generated 1,043 unique v4 take
 reported 15,465 credits for the batch. The six previously recorded character lines remain in the
 game. Dialogue without a recording uses subtitles and a soft murmur in the street.
 
-The remaining 91 lines need casting. They include 63 city-preview lines (5,177 prompt characters)
-and 28 Sideband radio lines (3,829 prompt characters). The one-credit-per-character estimate is
-9,006 credits before retakes and any Voice Library multipliers.
+The second batch recorded 63 city-preview lines and 28 Sideband radio lines. ElevenLabs
+reported 3,966 credits for those 91 takes. The city previews use measured clip durations for
+their captions and speaker cues.
 
 The free dry run and CSV export give the current counts and the exact lines. The CSV includes the
 recording status, voice slot, clip ID, acting directions and subtitle for each line.
@@ -71,8 +71,8 @@ Things to check:
 ## City previews
 
 All 63 scripted preview lines are in the same ElevenLabs recording queue. The four roles per
-city cover the buyer, seller and the two nearby-voice participants. The voice slots are empty
-until the cast is chosen. Current previews use device speech when a recording is missing.
+city cover the buyer, seller and the two nearby-voice participants. Previews use the
+recorded cast, with device speech available as a fallback.
 The Accra room-demo clip uses the recorded takes captured during the multiplayer rehearsal.
 
 - Lagos uses natural Nigerian English suited to the Marina market.

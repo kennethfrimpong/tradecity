@@ -775,8 +775,19 @@ li.is-now .errand-check { background: var(--tc-sun); }
 @media (max-width: 700px) { .tc-toast { font-size: 12px; } }
 @media (prefers-reduced-motion: reduce) { .tc-toast { transition: none; } }
 
-/* Street menu stays closed until requested. */
-.hud-actions { position: relative; flex-direction: row; align-items: flex-start; }
+/* Street controls remain in place when suggested apps change. */
+.hud-actions { position:relative; display:grid; justify-items:end; gap:7px; }
+.hud-action-row { display:flex; align-items:center; gap:6px; }
+.hud-action-row .hud-direct { display:grid; place-items:center; width:39px; min-height:42px; padding:0; }
+.hud-direct svg { width:20px; height:20px; }
+.handset-shortcuts { display:flex; gap:6px; padding-right:2px; }
+.handset-shortcuts .handset-quick { width:36px; height:36px; }
+.handset-shortcuts .handset-icon { width:25px; height:25px; }
+@media (max-width:500px) {
+  .hud-action-row { gap:4px; }
+  .hud-action-row .hud-more, .hud-action-row .hud-direct { width:36px; }
+  .visit-hud .visit-location { min-width:0; max-width:calc(100vw - 223px); }
+}
 .hud-more {
   display: grid;
   place-items: center;
@@ -1020,6 +1031,10 @@ li.is-now .errand-check { background: var(--tc-sun); }
 .visit-place-line { display:flex; align-items:flex-start; gap:4px; min-width:0; }
 .visit-clock, .visit-service-note { padding:5px 7px; color:var(--tc-white); background:#14112be8; font:750 12px/1.25 var(--tc-body); }
 .visit-clock { align-self:stretch; display:grid; place-items:center; white-space:nowrap; font-variant-numeric:tabular-nums; }
+@media (max-width:500px) {
+  .visit-place-line { flex-direction:column; }
+  .visit-clock { align-self:flex-start; }
+}
 .visit-order-status { pointer-events:auto; justify-self:start; min-height:32px; padding:4px 8px; border:var(--tc-line); color:var(--tc-night); background:var(--tc-sun); font:750 12px/1.2 var(--tc-body); }
 .hud-voice { min-height:42px; padding-inline:9px; font:750 13px/1 var(--tc-body); text-transform:none; }
 .hud-voice[aria-pressed=true] { background:#116046; color:white; }

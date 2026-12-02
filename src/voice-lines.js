@@ -38,24 +38,24 @@ export const VOICES = {
   traderM: 'm2aLp3TuimlUi7bUPZ1Z', // Efe, using Dela for the first audition
   fiifi: 'rfBxmoWuHgAsuCL8TK4F',    // Fiifi, using Kwabena for the first audition
   // Cast these preview roles with city-specific performers in ElevenLabs before recording.
-  'radio-rhythm-0': '', // Adjoa
-  'radio-rhythm-1': '', // Fiifi
-  'radio-city-0': '', // Kojo
-  'radio-city-1': '', // Esi
-  'radio-night-0': '', // Naa
-  'radio-night-1': '', // Kweku
-  'preview-lagos-buyer': '',
-  'preview-lagos-seller': '',
-  'preview-lagos-first': '',
-  'preview-lagos-second': '',
-  'preview-london-buyer': '',
-  'preview-london-seller': '',
-  'preview-london-first': '',
-  'preview-london-second': '',
-  'preview-new-york-buyer': '',
-  'preview-new-york-seller': '',
-  'preview-new-york-first': '',
-  'preview-new-york-second': '',
+  'radio-rhythm-0': 'v411uyEKbaj63pTJHHbK', // Adjoa
+  'radio-rhythm-1': 'rfBxmoWuHgAsuCL8TK4F', // Fiifi
+  'radio-city-0': 'bDFumwYri07axD9161yA', // Kojo
+  'radio-city-1': 'Y4Xi1YBz9HedbrvzwylK', // Esi
+  'radio-night-0': 'D9xwB6HNBJ9h4YvQFWuE', // Naa
+  'radio-night-1': 'YPceHjvgNX4Xkfv4m9lc', // Kweku
+  'preview-lagos-buyer': 'ideEOMYLgcyF9rr94ycz', // Tunde
+  'preview-lagos-seller': 'eOHsvebhdtt0XFeHVMQY', // Bisi
+  'preview-lagos-first': 'b8XX4QShLFkd3yZQlz8T', // Sade
+  'preview-lagos-second': 'zwbf3iHXH6YGoTCPStfx', // Kunle
+  'preview-london-buyer': 'lDGeel1fnWlsSRjTLoXj', // Ellis
+  'preview-london-seller': 'ZTcel8Lkn2zVO3kGsfRD', // Nina
+  'preview-london-first': 'jUPSOpRcPt8GMPsWx5fy', // Mina
+  'preview-london-second': 'XPItcki6tTIlq8JhllXm', // Arthur
+  'preview-new-york-buyer': 'zfpxqh60b0TrMkJHDLsR', // Andre
+  'preview-new-york-seller': 'oWjuL7HSoaEJRMDMP3HD', // Marisol
+  'preview-new-york-first': 'Gvx1qZk9R4BUiBfsNPBU', // Nia
+  'preview-new-york-second': 'GorLj2SsI4u2JqL58gAA', // Julian
 };
 
 // id: [speaker, say]
