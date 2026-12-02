@@ -1,3 +1,4 @@
+import { insidePark } from './accra-park-layout.js';
 import { destinations, filters, findDestinations, landmarkPlaces, mapLayer, playerArea, symbols } from './atlas-catalog.js';
 import { createNeighborhoodMap } from './neighborhood-map.js';
 import { courtyardName, inCourtyard, stalls } from './district.js';
@@ -232,7 +233,9 @@ export function createAtlas({dialog,player,findRoute,resetInputs,onClose,liftCon
     if(stage.ride)return waitingAtLift?`Take the lift to Level ${mallLevels[stage.target].mark}`:`Head to the lift for Level ${mallLevels[stage.target].mark}`;
     if(insideMall(player.x,player.z))return active.mall?mallLevels[stage.level].name:'Head to the mall exit';
     if(active.mall || active.id==='mall')return 'Enter the mall from Junction Road';
-    if(inGardenDistrict(player.x,player.z))return active.point[1]>=gardenDistrict.front?active.location:'Head through the Palm Court gateway';
+    const toPark=insidePark(...active.point);
+    if(insidePark(player.x,player.z))return toPark?'Follow the park paths':'Head to the Garden Exchange gate';
+    if(inGardenDistrict(player.x,player.z))return toPark?'Enter through the Accra Park gate':active.point[1]>=gardenDistrict.front?active.location:'Head through the Palm Court gateway';
     if(inCourtyard(player.x,player.z))return active.point[1]>=gardenDistrict.front?'Use the Garden Exchange gateway':courtyardName;
     if(active.point[1]>40 && player.z>21 && player.x>14)return 'Use the Palm Court gateway';
     return active.location;

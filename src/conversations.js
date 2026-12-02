@@ -2,9 +2,10 @@
 // Shoppers introduce themselves, give directions (and point) and recommend places; clerks talk
 // about their shop. Both remember you between visits (localStorage). Text for now, with the
 // murmur under it; written so the fixed lines can be recorded later.
+import { gamesPlace, parkPlace } from './accra-park-layout.js';
 import { courtyard, inCourtyard, stalls } from './district.js';
 import { isNkutoShop, nkutoConversation } from './nkuto-dialogue.js';
-import { exchangeShops, inGardenDistrict } from './garden-layout.js';
+import { exchange, exchangeShops, inGardenDistrict } from './garden-layout.js';
 import { eastLocation } from './east-junction-layout.js';
 import { businesses, isOpenAt } from './high-street.js';
 import { insideMall, mallLevels, mallShops } from './mall-layout.js';
@@ -114,6 +115,7 @@ export function conversation(ctx) {
   const seen = remembered(ctx.id);
   note(ctx.id, { met: (seen?.met ?? 0) + 1, last: Date.now() });
   const end = say => ({ say, replies: [], end: true });
+  if (ctx.who === 'park') return parkVisitor(ctx,seen,pick,end);
   if (ctx.who === 'busker') return busker(ctx, seen, pick, end);
   if (ctx.who === 'clerk' && isNkutoShop(ctx.shop)) return nkutoConversation(ctx, seen);
   return ctx.who === 'trader' ? trader(ctx, seen, pick, end) : ctx.who === 'clerk' ? clerk(ctx, seen, pick, end) : shopper(ctx, seen, pick, end);
@@ -128,6 +130,21 @@ function busker(ctx, seen, pick, end) {
     { text: 'See you', next: () => end(pick(buskerLines.goodbye)) },
   ] });
   return node(seen ? buskerLines.return : buskerLines.hello);
+}
+
+function parkVisitor(ctx,seen,pick,end) {
+  const show=place=>({text:'Show me on the map',next:()=>{ctx.route(place.id);return end(LOCAL_ROUTE[0]);}});
+  const directions=(place,say)=>({say,replies:[show(place),{text:'Thanks',next:()=>end(pick(BYES))}]});
+  const point=(place,say)=>()=>{ctx.point(...place.point);return directions(place,say);};
+  return {
+    say:seen ? 'Oh, you’re back. How’s your walk going?' : `Hi, I’m ${ctx.name}. Welcome to Accra Park.`,
+    replies:[
+      {text:'Where are the games tables?',next:point(gamesPlace,'Look for the terrace beside the lawn pavilion. The board tables are just outside it.')},
+      {text:'Where is the hedge maze?',next:point(parkPlace,'The tall hedges are near the park entrance. Look for the sign between the stone posts.')},
+      {text:'Back to Garden Exchange',next:point(exchange,'Take the main gate out of the park, then follow the path back to the shops.')},
+      {text:'See you',next:()=>end(pick(BYES))},
+    ],
+  };
 }
 
 function shopper(ctx, seen, pick, end) {

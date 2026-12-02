@@ -1,5 +1,5 @@
 import { mallForecourt, mallGarden, mallMapCenter, mallWing } from './mall-wing-layout.js';
-import { accraPark, mazeWalls, parkPaths, pondOutline } from './accra-park-layout.js';
+import { accraPark, gamesTerrace, mazeWalls, parkPaths, pondOutline } from './accra-park-layout.js';
 import { exchange, exchangeBounds, exchangeShops, garden, gardenBounds, gardenDistrict, gardenGate, gardenWalk, grove } from './garden-layout.js';
 import { courtyard, courtyardBounds, courtyardName, districtRoad, shops, stalls } from './district.js';
 import { atrium, bridge, lift, mall, mallLevels, mallName, mallShops, stairs } from './mall-layout.js';
@@ -131,6 +131,7 @@ export function drawDistrictMap(canvas, size, camera) {
   pondOutline.forEach(([x,z],i)=>i?ctx.lineTo(X(x),Z(z)):ctx.moveTo(X(x),Z(z)));
   ctx.closePath();ctx.fillStyle='#42798B';ctx.fill();
   for(const path of parkPaths)stroke(path,'#A69C83',Math.max(1,scale*1.50));
+  rect(gamesTerrace.left,gamesTerrace.front,gamesTerrace.right-gamesTerrace.left,gamesTerrace.back-gamesTerrace.front,'#A68161');
   rect(8,116,36,40,'#827A67');
   for(const {x,z,w,d} of mazeWalls)rect(x-w/2,z-d/2,w,d,'#243F33');
   if (size) return { ctx, X, Z, scale };

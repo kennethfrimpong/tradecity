@@ -602,7 +602,7 @@ function nearbySeat() {
   let nearest, distance = .92;
   for (const seat of world?.seats ?? []) {
     const reach = Math.hypot(player.x - seat.x, player.z - seat.z);
-    if (reach < distance && Math.abs(player.y - seat.y) < .2 && !social.seatTaken?.(seat)) { nearest = seat; distance = reach; }
+    if (reach < distance && Math.abs(player.y - seat.y) < .2 && !social.seatTaken?.(seat) && !world.parkSeatTaken(seat)) { nearest = seat; distance = reach; }
   }
   return nearest;
 }
@@ -1101,7 +1101,7 @@ async function run(profile, openVoice) {
   loader.step('Opening the shops…', .96);
   physics = await createVisitPhysics(world.obstacles,world.slabs,world.slopes);
   capsule = physics.character(player.x,player.z);
-  world.start(physics);
+  await world.start(physics,player);
   physics.step();
   let party, pavilion, roomTheme;
   let lastMinute=-1;

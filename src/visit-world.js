@@ -1,4 +1,5 @@
 import { buildPavementTraders, pavementVendors } from './pavement-traders.js';
+import { parkPeople } from './park-people.js';
 import { buildAccraPark } from './accra-park.js';
 import { insidePark } from './accra-park-layout.js';
 import { buildGardenDistrict } from './garden-district.js';
@@ -690,6 +691,7 @@ function interior(b, m, scene) {
 
 export async function buildVisitWorld(scene, anisotropy) {
   const speech = createSpeech();
+  const park=parkPeople(scene,speech);
   const [m, people, life, crowd, companions, mallCast, shoppers, busker] = await Promise.all([
     materials(anisotropy),loadPeople(scene),loadStreetLife(scene,speech),courtyardPeople(scene,speech),streetCompanions(scene),mallPeople(scene,speech),highStreetCrowd(scene,speech),streetBusker(scene,speech),makeSky(scene),furnishMarket(scene),
   ]);
@@ -800,6 +802,7 @@ export async function buildVisitWorld(scene, anisotropy) {
     }
   }
   function setQuality({shadows,shadowSize,lights,reach,crowd}){
+    park.quality({shadows,reach,crowd});
     shadowReach=reach;crowdReach=crowd;
     activeLights=Math.min(lights,pool.length);
     pool.forEach((slot,i)=>{slot.light.visible=i<activeLights;if(i>=activeLights){slot.anchor=null;slot.light.intensity=0;}});
@@ -894,18 +897,18 @@ export async function buildVisitWorld(scene, anisotropy) {
   const shopperNeighbors=[...companions.positions,...streetPositions];
   // People you can walk up to and talk to on Junction Road (src/conversations.js).
   // Each crowd owns the ids it hands out (shopper-*, court-*, mall-*).
-  const owner = id => id.startsWith('court-') ? crowd : id.startsWith('mall-') || id === 'clerk-skin-gourmet' ? mallCast : id.startsWith('shopper-') ? shoppers : id.startsWith('market-') ? life : id === 'busker' ? busker : null;
+  const owner = id => id.startsWith('park-') ? park : id.startsWith('court-') ? crowd : id.startsWith('mall-') || id === 'clerk-skin-gourmet' ? mallCast : id.startsWith('shopper-') ? shoppers : id.startsWith('market-') ? life : id === 'busker' ? busker : null;
   const talkers = {
     people: () => [...shoppers.people().map(n => ({ ...n, who: 'shopper' })),
       ...Object.values(speech.staff).filter(c => highStreet.isOpen(c.shop.id) && c.person.group.visible)
         .map(c => ({ id: 'clerk-' + c.shop.id, name: c.name, voice: c.voice, person: c.person, p: c.person.group.position, who: 'clerk', shop: c.shop })),
-      ...crowd.talkers(), ...mallCast.talkers(), ...life.talkers(), ...busker.talkers()],
+      ...crowd.talkers(), ...mallCast.talkers(), ...life.talkers(), ...busker.talkers(), ...park.talkers()],
     engage: id => owner(id)?.engage(id), release: id => owner(id)?.release(id), point: (id, x, z) => owner(id)?.point(id, x, z),
   };
   return { ...collision, ...people, fan, findRoute, mallLift, setHour, speech, talkers, setQuality, trackLight, ambientCount:mallCast.ambientCount,
-    soundState:life.sound, busker, music:busker.music,
-    streetState:()=>({...life.state(),crowd:crowd.state(),companions:companions.state(),shoppers:shoppers.state(),mall:mallCast.state()}),
-    start(physics){vendors.start(physics);people.start(physics);life.start(physics);crowd.start(physics,findRoute);companions.start(physics);mallCast.start(physics,findRoute);shoppers.start(physics,findRoute,highStreet.isOpen);highStreet.start(physics);busker.start(physics);},
+    soundState:life.sound, busker, music:busker.music, parkSeatTaken:park.seatTaken,
+    streetState:()=>({...life.state(),crowd:crowd.state(),companions:companions.state(),shoppers:shoppers.state(),mall:mallCast.state(),park:park.state()}),
+    start(physics,player){vendors.start(physics);people.start(physics);life.start(physics);crowd.start(physics,findRoute);companions.start(physics);mallCast.start(physics,findRoute);shoppers.start(physics,findRoute,highStreet.isOpen);highStreet.start(physics);busker.start(physics);return park.start(physics,findRoute,player);},
     tick(dt,p,remote=[],escorts=[]){
       speech.tick(dt);
       people.tick(dt,p,escorts.length?[...crossingNeighbors,...escorts]:crossingNeighbors,life.crossing.vendorGuest);
@@ -914,6 +917,7 @@ export async function buildVisitWorld(scene, anisotropy) {
       companions.update(dt,p,companionNeighbors);
       shoppers.update(dt,p,escorts.length?[...shopperNeighbors,...escorts]:shopperNeighbors);
       mallCast.tick(dt,p);
+      park.tick(dt,p,escorts);
       busker.update(dt,p,speech.hour??12);
       highStreet.tick(dt,p,shoppers.positions);
       shopPeople.tick(dt,p);

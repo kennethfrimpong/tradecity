@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildParkGameTables } from './park-game-tables.js';
 import {
   accraPark, hedgeHeight, mazeCheckpoints, mazeFinish, mazeStart, mazeWalls, parkGate, parkLamps, parkPaths, parkTrees, pondBands, pondCenter, pondOutline,
 } from './accra-park-layout.js';
@@ -231,9 +232,10 @@ export function buildAccraPark(builder, m, scene, paintedSign) {
     box(69.7,3.28,123.9+edge*1.32,6.22,.11,2.70,red,{rotation:[edge*.24,0,0]});
   }
   bench(68.2,123.2,Math.PI);bench(71.1,123.2,Math.PI);
-  gate([51.7,114.7],'GREAT LAWN','TERRACE & BOARDWALK',amber,Math.PI);
+  gate([51.7,114.7],'GREAT LAWN','GAMES & BOARDWALK',amber,Math.PI);
+  buildParkGameTables(builder,m,paintedSign);
 
-  const litPoints=[...parkLamps.filter((_,index)=>index%2===0),[26,115.4],[38,156.1],...mazeCheckpoints];
+  const litPoints=[...parkLamps.filter((_,index)=>index%2===0),[26,115.4],[38,156.1],[63.2,124.8],...mazeCheckpoints];
   const lights=litPoints.map(([x,z])=>{
     const light=new THREE.PointLight('#ffd39b',0,13,1.85);
     light.position.set(x,3.0,z);scene.add(light);return light;

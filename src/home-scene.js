@@ -7,7 +7,7 @@ const v = (x,y,z) => new THREE.Vector3(x,y,z);
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const mapSpots = {
   market:[25,0,30], arcade:[.6,0,16], 'palm-court':[25,0,52], garden:[28,0,79],
-  'east-junction':[59,0,47],
+  'east-junction':[59,0,47], 'accra-park':[59,0,124],
   'lantern-row':[68,0,83],
 };
 const streetShots = {
@@ -15,6 +15,7 @@ const streetShots = {
   arcade:{ from:[5.4,3.05,12.5], to:[-3.6,1.2,22.6] },
   'palm-court':{ from:[25.2,2.45,47.3], to:[26.3,1.34,60.1] },
   garden:{ from:[31.1,2.22,80.14], to:[45.2,1.48,80.05] },
+  'accra-park':{ from:[52.8,2.6,117.4], to:[64.6,1.24,124.7] },
   'east-junction':{ from:[49.7,2.93,14.6], to:[66.7,4.38,5.3] },
   'lantern-row':{ from:[76.6,2.76,82.0], to:[55.8,1.52,83.2] },
 };
@@ -70,7 +71,7 @@ export function createHomeScene(canvas, onPins, onReady, onPreviewCue, onSpeaker
       worldScene.add(nightFill,windowLight);
       next.setQuality({shadows:true,shadowSize:1536,lights:2,reach:30,crowd:49});
       const simulation=await createVisitPhysics(next.obstacles,next.slabs,next.slopes);
-      next.start(simulation);
+      await next.start(simulation,streetGuest);
       simulation.step();
       next.player.group.visible=false;
       worldScene.fog.density=.009;
