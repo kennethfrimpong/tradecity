@@ -35,7 +35,7 @@ let store = Object.hasOwn(brandSettings, params.get('store')) ? params.get('stor
 const baskets = new Map();
 let category = '', query = '', sort = 'featured', availability = false, selected = null, phase = 'browse';
 const root = document.querySelector('#catalog-preview');
-const main = h('main#storefront', {tabIndex:-1});
+const main = h('main', {id:'storefront', tabIndex:-1});
 const chrome = h('header.preview-bar');
 const announcement = h('div.sr-only', {role:'status'});
 const modal = h('dialog.product-dialog', {'aria-labelledby':'product-title'});
@@ -45,6 +45,7 @@ root.append(skip, chrome, main, announcement, modal);
 const price = value => value === null ? 'Price coming soon' : new Intl.NumberFormat('en-GH', {
   style:'currency', currency:'GHS', currencyDisplay:'narrowSymbol', maximumFractionDigits:0,
 }).format(value).replace('GH₵', '₵');
+const productPrice = product => (product.sourceOnly ? 'From ' : '') + price(product.price);
 const keyOf = product => product.id ?? product.name;
 const brand = () => accraBrands[store];
 const canAdd = product => product.price !== null && !product.unavailable && !product.sourceOnly;
@@ -101,8 +102,10 @@ function renderChrome() {
   chrome.replaceChildren(
     h('div.preview-identity', h('a', {href:'./'}, 'TradeCity'), h('span', 'Catalog previews')),
     h('nav.layout-switch', {'aria-label':'Catalog layout'}, Object.entries(designs).map(([id, name]) =>
-      button(name, () => {
+      button(name, event => {
         if (design === id) return;
+        chrome.querySelector('.layout-switch [aria-pressed="true"]').setAttribute('aria-pressed','false');
+        event.currentTarget.setAttribute('aria-pressed','true');
         design = id; phase = 'browse'; updateUrl(); render();
       }, '', {'aria-pressed':String(id===design)}))),
     storeMenu,
@@ -128,7 +131,7 @@ function gotoPhase(next) {
 }
 function productDialog(product) {
   const photos = media(product);
-  const title = h('h2#product-title', product.name);
+  const title = h('h2', {id:'product-title'}, product.name);
   const imageView = photos.length ? h('img.product-main-image', {src:catalogImage(photos[0]), alt:product.name}) : image(product);
   const gallery = h('div.detail-gallery', imageView);
   if (photos.length > 1) {
@@ -144,7 +147,7 @@ function productDialog(product) {
     h('div.detail-top', h('span', brand().name), button('×', () => modal.close(), 'icon', {'aria-label':'Close product'})),
     h('div.product-detail', gallery, h('div.detail-info',
       h('p.category-text', brandSettings[store].group(product)), title, h('p', product.unit),
-      h('p.detail-price', product.sourceOnly ? 'From ' + price(product.price) : price(product.price)),
+      h('p.detail-price', productPrice(product)),
       nkutoProductDetails[product.id] ? h('p.clerk-note', intro(product)) : null,
       listenButton(product), stockText(product) ? h('p.stock', stockText(product)) : null,
       h('div.detail-actions', canAdd(product) ? button('Add to basket', () => add(product), 'primary') : null,
@@ -185,7 +188,7 @@ function tile(product) {
       h('h3', button(product.name, () => productDialog(product), 'text-button')),
       h('p.tile-unit', product.unit),
       h('div.tile-bottom',
-        h('div', h('strong', product.sourceOnly ? 'From ' + price(product.price) : price(product.price)),
+        h('div', h('strong', productPrice(product)),
           stockText(product) ? h('small.stock', stockText(product)) : null),
         canAdd(product) ? button('+', () => add(product), 'quick-add', {'aria-label':'Add '+product.name}) : null,
       ),
@@ -209,7 +212,7 @@ function directory(products) {
     const id = keyOf(item);
     entries.append(h('div.index-entry', {role:'listitem'},
       button([image(item), h('span.index-item', h('strong',item.name),h('small',item.unit)),
-        h('span.index-price', price(item.price), stockText(item) ? h('small.stock',stockText(item)) : null)], () => {
+        h('span.index-price', productPrice(item), stockText(item) ? h('small.stock',stockText(item)) : null)], () => {
         selected = id;
         if (matchMedia('(max-width: 730px)').matches) productDialog(item);
         else redrawResults(id);
@@ -218,7 +221,7 @@ function directory(products) {
   return h('div.shop-index', entries,
     h('article.index-detail', image(product, '', 'eager'), h('div',
       h('p.category-text', brandSettings[store].group(product)),
-      h('h3', product.name), h('p', intro(product)), h('p.detail-price', price(product.price)),
+      h('h3', product.name), h('p', intro(product)), h('p.detail-price', productPrice(product)),
       h('div.detail-actions', canAdd(product) ? button('Add to basket', () => add(product), 'primary') : null,
         button('Product details', () => productDialog(product), 'secondary')),
     )),
@@ -319,7 +322,7 @@ function renderBasket() {
 function render() {
   document.body.dataset.layout = design;
   document.body.dataset.store = store;
-  renderChrome();
+  if (!chrome.childElementCount) renderChrome();
   if (phase === 'basket') { renderBasket(); return; }
   if (phase === 'receipt') {
     main.replaceChildren(h('section.receipt', h('h1','Practice order placed'), h('p', `You’ve completed counter pickup checkout at ${brand().name}.`),
