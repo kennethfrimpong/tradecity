@@ -1,7 +1,8 @@
 // Shared taxis travel in the two inner lanes. Ambient buses and cars keep the outer lanes.
-const eastbound = 14.6;
+const eastbound = 14.4;
 const westbound = 11.8;
-export const ambientWestbound = 9.15;
+export const ambientWestbound = 8.8;
+export const ambientEastbound = 17.42;
 export const rideStops = {
   mall: { name: 'Mall crossing', x: -17.4, z: eastbound, walkZ: 19.7 },
   market: { name: 'Market Lane', x: 27.3, z: eastbound, walkZ: 19.7 },

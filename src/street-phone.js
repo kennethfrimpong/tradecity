@@ -65,7 +65,7 @@ export function createStreetPhone({dialog,strip,scene,send,player,position,route
     const canvas=h('canvas.ride-map',{width:560,height:220,'aria-label':'Route from '+stopLabel(from)+' to '+stopLabel(to)});
     const stops=[rideStops[from],rideStops[to]];
     const left=Math.min(...stops.map(p=>p.x))-17, right=Math.max(...stops.map(p=>p.x))+13;
-    const X=x=>25+(x-left)*510/(right-left), Z=z=>108+(z-14.6)*9;
+    const X=x=>25+(x-left)*510/(right-left), Z=z=>108+(z-stops[0].z)*9;
     const colors=['#146951','#ce5736'];
     const paths=rideRoute(from,to);
     map={canvas,draw(car){

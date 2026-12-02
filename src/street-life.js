@@ -5,7 +5,7 @@ import { roadCar, seatDriver } from './traffic-vehicle.js';
 import { marketPeople } from './trade-people.js';
 import { trotro } from './street-minibus.js';
 import { approachSpeed, distanceToStopLine, streetCrossing, zebra } from './street-crossing.js';
-import { ambientWestbound } from '../server/ride-stops.mjs';
+import { ambientEastbound, ambientWestbound } from '../server/ride-stops.mjs';
 
 const assets={
   sedan:new URL('./assets/streetlife/sedan.glb',import.meta.url).href,
@@ -29,11 +29,11 @@ export async function loadStreetLife(scene,speech){
   const sideModel=ownCopy(crossover.scene), parkModel=ownCopy(sedan.scene), taxiModel=ownCopy(taxi.scene);
   const traffic=[
     {...roadCar(sedan.scene,{length:4.52,color:0x577086,number:'GR 4863 R'}),x:12,z:ambientWestbound,dir:-1,pace:4.5},
-    {...trotro(),service:true,x:-19,z:16.7,dir:1,pace:3.35},
-    {...roadCar(taxi.scene,{length:3.94,color:0x718373,number:'GR 2194 T',taxi:true}),taxi:true,x:19,z:16.7,dir:1,pace:4.5},
+    {...trotro(),service:true,x:-19,z:ambientEastbound,dir:1,pace:3.35},
+    {...roadCar(taxi.scene,{length:3.94,color:0x718373,number:'GR 2194 T',taxi:true}),taxi:true,x:19,z:ambientEastbound,dir:1,pace:4.5},
     {...roadCar(crossover.scene,{length:4.55,color:0x643e3a,number:'GR 5057 W'}),x:35,z:ambientWestbound,dir:-1,pace:4.9},
     {...roadCar(sedanCopy,{length:4.52,color:0xb8b2a6,number:'GE 7310 X'}),x:-40,z:ambientWestbound,dir:-1,pace:4.7},
-    {...roadCar(crossoverCopy,{length:4.55,color:0x2f4d6b,number:'GW 1452 Y'}),x:-48,z:16.7,dir:1,pace:4.6},
+    {...roadCar(crossoverCopy,{length:4.55,color:0x2f4d6b,number:'GW 1452 Y'}),x:-48,z:ambientEastbound,dir:1,pace:4.6},
   ];
   await Promise.all([seatDriver(traffic[0],'customer'),seatDriver(traffic[2],'neighbor'),seatDriver(traffic[3],'browser'),seatDriver(traffic[4],'reader'),seatDriver(traffic[5],'visitor')]);
   for(const t of traffic){t.group.userData.vehicle=true;t.speed=t.pace;t.group.rotation.y=t.dir*Math.PI/2;t.group.position.set(t.x,-.067,t.z);scene.add(t.group);}
