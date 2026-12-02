@@ -19,8 +19,8 @@ import voiceDemoCaptions from './assets/cities/home/nearby-voice-demo.vtt?url&no
 import marketPhoto from './assets/cities/accra-market-welcome.webp';
 
 const concepts = [
-  { id:'night', name:'After Hours', summary:'Palm Court by night with the World Atlas in the corner.' },
-  { id:'street-only', name:'Street Only', summary:'One street and one way in. Open the atlas when you need it.' },
+  { id:'night', name:'After Hours', summary:'Palm Court by night with a world map in the corner.' },
+  { id:'street-only', name:'Street Only', summary:'One street and one way in. Open the map when you need it.' },
   { id:'night-map', name:'Night Map', summary:'Look down on Accra after dark and select a place to start.' },
   { id:'map', name:'Living Map', summary:'Rotate, zoom, and choose your arrival from above.' },
   { id:'street', name:'Street Window', summary:'Switch between four live views at street level.' },
@@ -191,11 +191,11 @@ const audioSettings = () => `<details class="home-popover home-audio-settings">
   </div>
 </details>`;
 const header = (mapHUD=false) => `<header class="home-header${mapHUD?' has-atlas-hud':''}">${liveHome?`<div class="home-brand-row">${brand}${audioSettings()}</div>`:brand}${liveHome?'<div class="home-profile"></div>':`<nav aria-label="Home controls">
-  ${mapHUD?'':`<button type="button" data-action="cities" aria-haspopup="dialog">${icon('atlas')} <span>World Atlas</span></button>`}
+  ${mapHUD?'':`<button type="button" data-action="map" aria-haspopup="dialog">${icon('atlas')} <span>Map</span></button>`}
   <button type="button" class="home-concepts" data-action="concepts" aria-haspopup="dialog">${icon('grid')}<span>Concepts</span></button>
-</nav>`}${mapHUD?`<button type="button" class="home-atlas-hud" data-action="cities" aria-label="Map" title="Map" aria-haspopup="dialog">
-  ${atlasMap(places,state.city,{locator:true})}
-  <span class="home-atlas-hud-title">World map${icon('diagonal')}</span><span class="home-mobile-map-icon">${icon('atlas')}</span>
+</nav>`}${mapHUD?`<button type="button" class="home-atlas-hud" data-action="map" aria-label="Map" title="Map" aria-haspopup="dialog">
+  ${atlasMap(places,"tradecity",{locator:true})}
+  <span class="home-atlas-hud-title">Accra map${icon('diagonal')}</span><span class="home-mobile-map-icon">${icon('atlas')}</span>
 </button>`:''}</header>`;
 const sceneSlot = () => '<div class="home-stage-slot"></div>';
 const status = () => `<span class="${selected().upcoming?'home-state is-upcoming':'home-state'}">${dot}${flag()}</span>`;
@@ -590,19 +590,26 @@ const conceptChoice = item => `<button type="button" data-concept="${item.id}" a
   <span class="home-concept-art" data-treatment="${item.id}" style="${photo('concept-'+item.id)}"></span><span><b>${item.name}</b><small>${item.summary}</small></span>${icon('diagonal')}
 </button>`;
 
-function selectAtlasCity(id) {
-  const city=find(id);
-  const canPreview=liveHome||isFeatured(id);
-  dialog.querySelector('.home-dialog-atlas-map').innerHTML=atlasMap(places,id,{interactive:true});
-  const arrivalControl=liveHome && !city.upcoming ? `<label class="home-map-arrival">Start in
-    <select aria-label="Accra arrival" data-map-arrival>${stops.map(stop=>`<option value="${stop.id}"${stop.id===state.stop?' selected':''}>${stop.name}</option>`).join('')}</select>
-    </label><a class="home-primary" data-enter-arrival href="${visitHref()}">Enter Accra ${icon('diagonal')}</a>` : '';
-  dialog.querySelector('.home-atlas-details').innerHTML=`<div><h3>${city.label}</h3><p>${city.country} · ${city.upcoming?'Coming soon':'Playable city'}</p></div>
-    ${arrivalControl || (canPreview?`<button type="button" data-preview="${id}">${city.upcoming?(isFeatured(id)?'Preview in 3D':'Show city'):'Show Accra'} ${icon('arrow')}</button>`:'')}`;
-  for(const row of dialog.querySelectorAll('[data-destination]')){
-    row.setAttribute('aria-pressed',String(row.dataset.destination===id));
+function paintArrivalMap(){
+  const map=dialog.querySelector('.home-arrival-map');
+  if(!map || !dialog.open)return;
+  const layout=cities[0].drawMap(map);
+  if(!layout)return;
+  const {ctx,X,Z}=layout;
+  const chosen=dialog.querySelector('[data-map-arrival]').value;
+  for(const stop of stops){
+    const active=stop.id===chosen;
+    ctx.beginPath();
+    ctx.arc(X(stop.x),Z(stop.z),active?7:3.5,0,Math.PI*2);
+    ctx.fillStyle=active?'#ffd43b':'#fff';
+    ctx.strokeStyle='#14112b';
+    ctx.lineWidth=2;
+    ctx.fill();
+    ctx.stroke();
   }
 }
+const arrivalMapResize=new ResizeObserver(paintArrivalMap);
+dialog.addEventListener('close',()=>arrivalMapResize.disconnect());
 
 function showJoinRoom() {
   playerDialog.className='home-player-sheet home-join-sheet';
@@ -615,33 +622,30 @@ function showJoinRoom() {
 
 function showDialog(type){
   const concept=type==='concepts';
-  dialog.classList.toggle('home-atlas-dialog',!concept);
-  dialog.innerHTML=`<header><div><h2 id="home-dialog-title">${concept?'Compare home screens':'World Atlas'}</h2></div><button type="button" data-action="close" aria-label="Close">${icon('close')}</button></header>
+  dialog.classList.toggle('home-map-dialog',!concept);
+  dialog.innerHTML=`<header><h2 id="home-dialog-title">${concept?'Compare home screens':'Accra map'}</h2><button type="button" data-action="close" aria-label="Close">${icon('close')}</button></header>
   ${concept?`<div class="home-choice-grid">${concepts.map(conceptChoice).join('')}</div>`:
-    `<div class="home-atlas-dialog-body"><div class="home-dialog-atlas-map"></div><section class="home-atlas-details" aria-live="polite"></section>
-      <div class="home-city-directory" aria-label="Destinations">${places.map(place=>`<button type="button" data-destination="${place.id}"><span>${dot}<b>${place.label}</b><small>${place.country}</small></span><small>${place.upcoming?modelCities.includes(place.id)?'3D preview':'Coming soon':'Playable'}</small>${icon('arrow')}</button>`).join('')}</div></div>`}`;
-  if(!concept)selectAtlasCity(state.city);
+    `<div class="home-map-dialog-body">
+      <canvas class="home-arrival-map" aria-label="Mango Junction street map"></canvas>
+      <div class="home-map-controls"><label class="home-map-arrival">Start in
+        <select data-map-arrival>${stops.map(stop=>`<option value="${stop.id}"${stop.id===state.stop?' selected':''}>${stop.name}</option>`).join('')}</select>
+      </label><a class="home-primary" data-enter-arrival href="${visitHref()}">Play ${icon('diagonal')}</a></div>
+    </div>`}`;
   dialog.showModal();
+  if(!concept)arrivalMapResize.observe(dialog.querySelector('.home-arrival-map'));
 }
 
 function click(event){
   const button=event.target.closest('button');
   if(!button)return;
-  const { action,concept,destination,preview,stop,step }=button.dataset;
+  const { action,concept,preview,stop,step }=button.dataset;
   if(concept){
     dialog.close();
     change({concept,city:'tradecity',stop:defaultStop(concept),centered:false,night:true});
     main.querySelector('[data-action="concepts"]').focus({preventScroll:true});
-  }else if(destination){
-    const fromMap=button.classList.contains('home-atlas-point');
-    selectAtlasCity(destination);
-    if(fromMap)dialog.querySelector(`.home-atlas-map [data-destination="${destination}"]`).focus({preventScroll:true});
   }else if(preview){
-    const fromAtlas=dialog.open;
-    if(fromAtlas)dialog.close();
-    if(liveHome)chooseCity(preview,fromAtlas?undefined:button);
-    else change({city:preview,centered:false},fromAtlas?undefined:button);
-    if(fromAtlas)main.querySelector('[data-action="cities"]')?.focus({preventScroll:true});
+    if(liveHome)chooseCity(preview,button);
+    else change({city:preview,centered:false},button);
   }else if(action==='city-previous'||action==='city-next'){
     const ids=regionalIds();
     const step=action==='city-next'?1:-1;
@@ -674,7 +678,7 @@ function click(event){
     change({stop,centered:true},button);
   }else if(step){
     change({stop:adjacentStop(Number(step)).id},button);
-  }else if(action==='concepts'||action==='cities')showDialog(action);
+  }else if(action==='concepts'||action==='map')showDialog(action);
   else if(action==='close')dialog.close();
   else if(action==='street-view'){
     change({concept:'night',centered:false});
@@ -691,6 +695,7 @@ dialog.addEventListener('change',({target})=>{
   const url=new URL(enter.href);
   url.searchParams.set('arrival',target.value);
   enter.href=url.href;
+  paintArrivalMap();
 });
 dialog.addEventListener('click',event=>{
   if(event.target===dialog)dialog.close();

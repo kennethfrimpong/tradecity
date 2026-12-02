@@ -1,13 +1,13 @@
 import './style.css';
-import { atlasUrl } from './cities.js';
+import { homeUrl } from './cities.js';
 import { deliverySteps, freshMeal, heatLevels, kitchens, mealLines, money, prototypes, sides, subtotal } from './menu.js';
 
 const files = import.meta.glob('./assets/*.{jpg,webp,png}', { eager: true, query: '?url', import: 'default' });
 const art = Object.fromEntries(Object.entries(files).map(([path, url]) => [path.split('/').pop().split('.')[0], url]));
 const root = document.querySelector('#app');
 document.title = 'TradeCity | Restaurant prototypes';
-const worldAtlas = new URL(atlasUrl());
-worldAtlas.searchParams.delete('prototypes');
+const home = new URL(homeUrl());
+home.searchParams.delete('prototypes');
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const state = {
   view: 'chooser',
@@ -244,7 +244,7 @@ function render(moveFocus = true) {
     <div class="topbar-inner">
       <button type="button" class="brand" data-action="choose" aria-label="TradeCity, choose a restaurant prototype">${mark}<span>TradeCity<span class="brand-period">.</span></span></button>
       <div class="topbar-right">
-        <a class="switcher" href="${worldAtlas.href}">World Atlas</a>
+        <a class="switcher" href="${home.href}">TradeCity home</a>
         ${state.view === 'chooser' ? '' : action('All prototypes', 'choose', { classes: 'switcher' })}
         <span class="demo-label"><i></i> Demo mode</span>
       </div>

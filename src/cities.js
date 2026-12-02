@@ -46,9 +46,3 @@ export function homeUrl(){
   for (const key of ['city','arrival','order','room','home','atlas','enter','voice','online','hour']) u.searchParams.delete(key);
   return u.href;
 }
-
-export function atlasUrl(){
-  const u=new URL(homeUrl());
-  u.searchParams.set('atlas','1');
-  return u.href;
-}

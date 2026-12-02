@@ -416,7 +416,7 @@ kbd {
 .street-looks span { border: 2px solid var(--tc-night); border-radius: 0; font-weight: 800; }
 .street-looks input:checked + span { background: var(--tc-sun); color: var(--tc-night); }
 .phone-share, .atlas-foot { border-top-color: #14112B26; }
-.street-credits, .city-back { color: var(--tc-night); font-weight: 800; }
+.street-credits { color: var(--tc-night); font-weight: 800; }
 
 /* Lift */
 #mall-lift-dialog {
@@ -453,14 +453,6 @@ kbd {
   text-shadow: 3px 3px 0 var(--tc-night);
 }
 .atlas-location { color: var(--tc-sun); font: 800 12px/1.2 var(--tc-body); letter-spacing: .12em; }
-#district-atlas .city-back {
-  color: var(--tc-white);
-  font: 800 12px/1 var(--tc-body);
-  letter-spacing: .12em;
-  text-decoration: none;
-  border-bottom: 3px solid var(--tc-sun);
-  padding-bottom: 3px;
-}
 .atlas-map {
   background: var(--tc-wall);
   border: var(--tc-line);
@@ -674,86 +666,6 @@ kbd {
   #visit-sound { box-shadow: 3px 3px 0 var(--tc-sun); }
   .visit-ticket, .district-dialog { box-shadow: none; border-width: 3px; }
   .visit-order { font-size: 13px; }
-}
-
-/* Entry screen: TradeCity arrival picker ------------------------------ */
-body:has(.city-atlas) { background: var(--tc-wall); }
-.city-atlas { background: var(--tc-wall); color: var(--tc-white); font: 600 15px/1.4 var(--tc-body); }
-.city-atlas :focus-visible { outline: 3px solid var(--tc-sun); outline-offset: 4px; }
-.world-map::after, .arrival-map::after { box-shadow: inset 0 0 0 4px var(--tc-night); }
-.city-view { background: var(--tc-wall); }
-.single-city .city-view { animation: none; }
-.city-title { filter: none; }
-.city-title h2 {
-  font: 900 clamp(48px, 7.4vw, 112px)/.92 var(--tc-display);
-  text-transform: uppercase;
-  letter-spacing: -.01em;
-  color: var(--tc-white);
-  -webkit-text-stroke: .035em var(--tc-night);
-  paint-order: stroke fill;
-  text-shadow: .06em .06em 0 var(--tc-magenta), .085em .085em 0 var(--tc-night);
-  transform: rotate(-2deg);
-  transform-origin: left bottom;
-}
-.city-atlas .atlas-mode {
-  clip-path: none;
-  margin: 18px 0 0 6px;
-  padding: 7px 12px;
-  background: var(--tc-night);
-  color: var(--tc-sun);
-  font: 800 clamp(11px, 1.05vw, 14px)/1 var(--tc-body);
-  letter-spacing: .12em;
-  transform: rotate(-1.5deg);
-}
-.map-compass { border: var(--tc-line); background: var(--tc-white); color: var(--tc-night); box-shadow: 3px 3px 0 var(--tc-night); }
-.map-compass b { background: var(--tc-white); color: var(--tc-night); font: 900 12px/1 var(--tc-display); top: -9px; border: 2px solid var(--tc-night); padding: 2px 4px; }
-.map-compass i { background: linear-gradient(90deg, var(--tc-magenta) 50%, var(--tc-night) 50%); }
-.arrival-pin i {
-  width: 30px; height: 30px; border: var(--tc-line); outline: 0;
-  background: var(--tc-white); color: var(--tc-night);
-  font: 900 14px/1 var(--tc-display);
-  box-shadow: 3px 3px 0 var(--tc-night);
-}
-.arrival-pin[aria-pressed=true] i { background: var(--tc-magenta); color: var(--tc-night); border-color: var(--tc-night); }
-.arrival-pin span {
-  left: calc(100% + 2px);
-  padding: 6px 10px;
-  background: var(--tc-white); color: var(--tc-night);
-  border: var(--tc-line); box-shadow: 3px 3px 0 var(--tc-night);
-  font: 800 clamp(11px, 1.05vw, 14px)/1 var(--tc-body); letter-spacing: .1em;
-}
-.arrival-pin:hover span, .arrival-pin[aria-pressed=true] span { background: var(--tc-sun); color: var(--tc-night); border-color: var(--tc-night); }
-.arrival-form { background: var(--tc-wall); border-left: 4px solid var(--tc-night); gap: 24px; }
-.arrival-form legend { font: 900 clamp(20px, 2.1vw, 30px)/1 var(--tc-display); text-transform: uppercase; color: var(--tc-sun); text-shadow: 3px 3px 0 var(--tc-night); margin-bottom: 16px; }
-.arrival-form label {
-  margin: 0 0 10px; gap: 12px; min-height: 60px; padding: 10px 12px;
-  background: var(--tc-white); color: var(--tc-night);
-  border: var(--tc-line); box-shadow: var(--tc-shadow);
-  transition: transform .08s;
-}
-.arrival-form label:nth-of-type(odd) { transform: rotate(-.6deg); }
-.arrival-form label:nth-of-type(even) { transform: rotate(.5deg); }
-.arrival-form label:hover { background: var(--tc-paper); }
-.arrival-form label b { flex: 0 0 30px; height: 30px; border: var(--tc-line); background: var(--tc-white); color: var(--tc-night); font: 900 14px/1 var(--tc-display); }
-.arrival-form label:has(input:checked) { background: var(--tc-sun); border-color: var(--tc-night); }
-.arrival-form label:has(input:checked) b { background: var(--tc-magenta); border-color: var(--tc-night); color: var(--tc-night); }
-.arrival-form label:has(input:focus-visible) { outline: 3px solid var(--tc-cyan); }
-.arrival-form strong { font: 900 clamp(14px, 1.3vw, 18px)/1.1 var(--tc-display); text-transform: uppercase; }
-.arrival-form small { color: var(--tc-muted); font: 700 12px/1.3 var(--tc-body); padding-top: 4px; }
-.city-atlas .enter-city {
-  min-height: 58px; padding: 10px 16px;
-  background: var(--tc-magenta); color: var(--tc-night);
-  border: var(--tc-line); box-shadow: var(--tc-shadow);
-  font: 900 clamp(16px, 1.5vw, 21px)/1 var(--tc-display);
-}
-.city-atlas .enter-city:hover { background: #FF5C9F; }
-.city-atlas .enter-city:active { transform: translate(4px, 4px); box-shadow: 1px 1px 0 var(--tc-night); }
-.enter-city span { font: 900 22px/1 var(--tc-display); }
-@media (max-width: 620px) {
-  .arrival-form { border-left: 0; border-top: 4px solid var(--tc-night); }
-  .arrival-form label { min-height: 50px; margin-bottom: 8px; }
-  .city-title h2 { font-size: clamp(38px, 12vw, 64px); }
-  .arrival-map .map-compass { display: none; }
 }
 
 /* Loading screen ------------------------------------------------------ */
@@ -993,8 +905,6 @@ li.is-now .errand-check { background: var(--tc-sun); }
   #district-atlas .atlas-head { align-items: flex-start; gap: 8px; }
   #district-atlas .atlas-head > div:first-child { min-width: 0; flex: 1; }
   #district-atlas .atlas-head h1 { font-size: clamp(22px, 7.4vw, 30px); line-height: 1.02; overflow-wrap: anywhere; }
-  #district-atlas .atlas-head-actions { flex-direction: column-reverse; align-items: flex-end; gap: 6px; }
-  #district-atlas .city-back { font-size: 10px; letter-spacing: .08em; }
   #district-atlas .atlas-body { grid-template: "search" auto "map" clamp(220px, 46dvh, 420px) "results" minmax(96px, 1fr) / minmax(0, 1fr); }
   #district-atlas .atlas-map { box-shadow: 5px 5px 0 var(--tc-magenta); margin-right: 5px; }
   /* One row of filters that scrolls sideways, and the map buttons in a slim column on the right. */

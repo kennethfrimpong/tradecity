@@ -347,7 +347,7 @@ button[aria-pressed="true"] .home-switch::after { transform:translateX(12px);bac
 .home-volume-controls output { font-variant-numeric:tabular-nums; }
 .home-map-arrival { display:grid; gap:4px; font-weight:740; font-size:12px; }
 .home-map-arrival select { min-height:42px; background:#2e2535; color:#f9e6d3; padding:0 8px; border:1px solid #efbd9a60; border-radius:7px; }
-.home-atlas-details .home-primary { font-size:12px; min-height:42px; padding:0 10px; }
+.home-map-controls .home-primary { font-size:12px; min-height:42px; padding:0 10px; }
 
 @media (max-width:740px) {
   .home-live { min-height:max(460px,100svh); }
@@ -382,9 +382,9 @@ button[aria-pressed="true"] .home-switch::after { transform:translateX(12px);bac
   .home-live .home-slider-controls button,.home-live .home-continent-picker summary { min-height:44px; }
   .home-live .home-voice-demo-link { bottom:calc(167px + env(safe-area-inset-bottom)); }
   .home-live .home-preview-map { top:22%; width:86%; right:7%; }
-  .home-atlas-details { flex-wrap:wrap; }
-  .home-atlas-details label { flex:1 0 155px; }
-  .home-atlas-details select { width:100%; }
+  .home-map-controls { flex-wrap:wrap; }
+  .home-map-controls label { flex:1 0 155px; }
+  .home-map-controls select { width:100%; }
 }
 .home-slider-controls button.home-join-room { width:auto; padding:0 10px; }
 #home-player-dialog.home-join-sheet .room-code-form { padding:16px 18px 19px; }

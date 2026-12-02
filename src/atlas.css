@@ -31,14 +31,6 @@
   text-transform: uppercase;
   letter-spacing: .05em;
 }
-.atlas-head-actions { display: flex; gap: 14px; align-items: center; }
-#district-atlas .city-back {
-  color: var(--game-muted);
-  font: 700 15px/1 var(--game-display);
-  letter-spacing: .045em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
 #district-atlas .district-close {
   flex: 0 0 auto;
   width: 44px;
@@ -325,8 +317,6 @@
   #district-atlas { width: calc(100% - 14px); height: calc(100dvh - 16px); }
   .atlas-shell { padding: 9px 10px 10px; gap: 8px; }
   #district-atlas .atlas-head h1 { font-size: 32px; }
-  .atlas-head-actions { gap: 6px; }
-  #district-atlas .city-back { font-size: 13px; }
   .atlas-body {
     grid-template: "search" auto "map" clamp(176px,33dvh,292px) "results" minmax(68px,1fr) / minmax(0,1fr);
     gap: 7px;

@@ -1,4 +1,3 @@
-import { atlasUrl } from './cities.js';
 import { destinations, filters, findDestinations, landmarkPlaces, mapLayer, playerArea, symbols } from './atlas-catalog.js';
 import { createNeighborhoodMap } from './neighborhood-map.js';
 import { courtyardName, inCourtyard, stalls } from './district.js';
@@ -22,7 +21,7 @@ export function createAtlas({dialog,player,findRoute,resetInputs,onClose,liftCon
   dialog.innerHTML=`<div class="atlas-shell">
     <header class="atlas-head">
       <div><span class="atlas-location"></span><h1>Mango Junction</h1></div>
-      <div class="atlas-head-actions"><a class="city-back" href="${atlasUrl()}">City atlas ↗</a><button class="district-close" aria-label="Close map" data-close>×</button></div>
+      <button class="district-close" aria-label="Close map" data-close>×</button>
     </header>
     <div class="atlas-body">
       <section class="atlas-map" aria-label="Neighborhood map view">
