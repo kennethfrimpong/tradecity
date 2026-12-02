@@ -480,6 +480,7 @@ export function makeStreetPreview(id) {
         box(x+1,height+.61,-3.1,2.4,1.18,2.3,'#594c56');
       }
     }
+    box(6.37,.055,1.98,4.64,.25,1.57,surface.pavement);
     sign('JUNIPER DELI', 6.36, 3.05, 1.26, 4.3, '#793945');
     sign('CORNER GROCERY', 11.98, 3.05, 1.26, 4.3, '#793945');
     box(10.25, .49, 1.1, .46, .68, .39, '#354f68');

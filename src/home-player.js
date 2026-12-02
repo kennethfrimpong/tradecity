@@ -2,20 +2,57 @@ import { api, h } from './business/kit.js';
 import { clearPlayerProfile, playerOutfit, savedPlayerProfile, showWardrobe } from './player-setup.js';
 import { readVoicePreferences, saveVoicePreferences } from './voice-preferences.js';
 
-const button = (label, onclick) => h('button', { type: 'button', onclick }, label);
+const button = (label, onclick, attributes = {}) => h('button', { type: 'button', onclick, ...attributes }, label);
+const portraits = import.meta.glob('./assets/cities/home/portraits/*.webp',{eager:true,query:'?url',import:'default'});
+const portraitUrl = index => portraits[`./assets/cities/home/portraits/${index}.webp`] ?? portraits['./assets/cities/home/portraits/0.webp'];
+
+function playerIcon(symbol) {
+  const paths={
+    wardrobe:'m8 4 4 2 4-2 5 4-3 4-2-1v9H8v-9l-2 1-3-4 5-4Z',
+    voice:'M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3Zm-6-3a6 6 0 0 0 12 0m-6 6v4m-3 0h6',
+    chevron:'m9 6 6 6-6 6',
+  };
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 24 24');
+  svg.setAttribute('aria-hidden','true');
+  const path=document.createElementNS(svg.namespaceURI,'path');
+  for(const [key,value] of Object.entries({d:paths[symbol],fill:'none',stroke:'currentColor','stroke-width':1.65,'stroke-linecap':'round','stroke-linejoin':'round'}))path.setAttribute(key,value);
+  svg.append(path);
+  return svg;
+}
 
 export function mountHomePlayer(dock, dialog, enterWithVoice) {
   const profile = savedPlayerProfile();
-  const name = profile ? 'Welcome back, ' + profile.name : 'Guest player';
-  const outfit = playerOutfit(profile);
-  const actions = h('div.home-profile-actions',
-    button(profile ? 'Outfit' : 'Create character', () => showWardrobe(dialog, {
-      profile: profile ?? { name: '', look: 0 },
-      finish: refresh, back: () => dialog.close(),
-    })),
-    button('Voice', showVoice),
-    profile ? button('Sign out', signOut) : null);
-  dock.replaceChildren(h('div.home-profile-copy', h('b', name), outfit ? h('small', outfit) : null), actions);
+  const image = portraitUrl(profile?.look ?? 0);
+  const wardrobe = () => showWardrobe(dialog, {
+    profile: profile ?? { name: '', look: 0 },
+    finish: refresh, back: () => dialog.close(),
+  });
+  const action=(icon,label,run,attributes)=>button([playerIcon(icon),h('span',label)],run,{'aria-haspopup':'dialog',...attributes});
+  const portrait=h('div.home-portrait',{'aria-hidden':'true'},image?h('img',{src:image,alt:'',decoding:'async'}):null);
+  const identity=h('div.home-profile-copy',
+    h('small.home-profile-greeting',profile?'Welcome back':'Playing as'),
+    h('strong',profile?.name??'Guest'),
+    profile?h('small.home-outfit',playerOutfit(profile)):null);
+  const actions=h('div.home-profile-actions',
+    action('wardrobe',profile?'Wardrobe':'Character',wardrobe,profile?{}:{'aria-label':'Create character'}),
+    action('voice','Voice',showVoice));
+  dock.replaceChildren(h('button.home-profile-identity', {
+    type:'button', onclick:showProfile, 'aria-haspopup':'dialog', 'aria-label':'Profile options',
+  },portrait,identity,playerIcon('chevron')),actions);
+
+  function showProfile() {
+    const playerImage=image?h('img',{src:image,alt:'',decoding:'async'}):null;
+    open('Player profile',
+      h('div.home-profile-sheet-identity',h('div.home-portrait',{'aria-hidden':'true'},playerImage),
+        h('div.home-profile-copy',h('small.home-profile-greeting',profile?'Welcome back':'Playing as'),
+          h('strong',profile?.name??'Guest'),
+          profile?h('small.home-outfit',playerOutfit(profile)):null)),
+      h('div.home-profile-sheet-actions',
+        action('wardrobe',profile?'Wardrobe':'Create character',wardrobe),
+        action('voice','Nearby voice',showVoice),
+        profile?button('Sign out',signOut):null));
+  }
 
   function refresh() {
     mountHomePlayer(dock, dialog, enterWithVoice);
@@ -28,7 +65,7 @@ export function mountHomePlayer(dock, dialog, enterWithVoice) {
     dialog.replaceChildren(
       h('header', h('h2', { id: 'home-player-title' }, title), button('Close', () => dialog.close())),
       ...content);
-    dialog.showModal();
+    if(!dialog.open)dialog.showModal();
   }
 
   function showVoice() {

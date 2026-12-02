@@ -42,7 +42,7 @@ export function createHomeScene(canvas, onPins, onReady, onPreviewCue) {
   let lastFrame=0, physicsTime=0, clock=0, lastView='', visible=true, timer=0;
   let width=0,height=0;
   const streetGuest={x:24,y:0,z:26,facing:0};
-  let previewClock=0, lastCue='', lastShot;
+  let previewClock=0, previewNext, lastCue='', lastShot;
 
   function resize(){
     const rect=canvas.getBoundingClientRect();
@@ -97,7 +97,8 @@ export function createHomeScene(canvas, onPins, onReady, onPreviewCue) {
       const preview=previewFor(view.city);
       const motion=view.paused||view.dialogOpen()?0:dt;
       previewClock+=motion;
-      const {from,toward,shot,cue}=preview.tick(previewClock,motion);
+      const {from,toward,shot,cue,nextAt}=preview.tick(previewClock,motion);
+      previewNext=nextAt;
       if(lastCue!==cue?.id||lastShot!==shot){
         lastCue=cue?.id;
         lastShot=shot;
@@ -211,6 +212,7 @@ export function createHomeScene(canvas, onPins, onReady, onPreviewCue) {
     view=next;
     if(previousMode!==variant()||cityChanged){
       previewClock=0;
+      previewNext=undefined;
       lastCue='';
       lastShot=undefined;
       reset();
@@ -240,5 +242,8 @@ export function createHomeScene(canvas, onPins, onReady, onPreviewCue) {
   function magnify(amount){zoom=clamp(zoom*amount,.76,1.82);}
   timer=requestAnimationFrame(loop);
   window.addEventListener('pagehide',event=>{if(!event.persisted)cancelAnimationFrame(timer);});
-  return {update,rotate,pan,zoom:magnify,reset};
+  function nextPreviewScene(){
+    if(variant()==='city-street'&&Number.isFinite(previewNext))previewClock=previewNext+.04;
+  }
+  return {update,rotate,pan,zoom:magnify,reset,nextPreviewScene};
 }

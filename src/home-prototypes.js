@@ -4,11 +4,14 @@ import '@fontsource-variable/manrope';
 import './home-prototypes.css';
 import './tradecity-home.css';
 import { streetPreviewNames } from './city-street-previews.js';
+import { createHomeSoundtrack } from './home-soundtrack.js';
 import { mountHomePlayer } from './home-player.js';
 import { cities, futureCities } from './cities.js';
 import { modelCities } from './home-diorama.js';
 import { createHomeScene } from './home-scene.js';
 import { atlasMap } from './home-atlas.js';
+import voiceDemo from './assets/cities/home/nearby-voice-demo.mp4';
+import voiceDemoCaptions from './assets/cities/home/nearby-voice-demo.vtt?url&no-inline';
 import marketPhoto from './assets/cities/accra-market-welcome.webp';
 
 const concepts = [
@@ -42,6 +45,7 @@ const continentOf = id => Object.keys(continents).find(name=>continents[name].in
 const isFeatured = id => modelCities.includes(id);
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let previewAudio=false, activeCue=null, recentSpeech='';
+const soundtrack=liveHome?createHomeSoundtrack(()=>renderAudioSettings()):null;
 const voiceOutput=window.speechSynthesis;
 const places=[...cities,...futureCities];
 const featured=modelCities.map(id=>places.find(city=>city.id===id));
@@ -54,6 +58,11 @@ const state = { concept:'night',city:'tradecity',region:'All',stop:'palm-court',
 const svgPaths = {
   atlas:'<path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16"/>',
   grid:'<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>',
+  region:'<circle cx="12" cy="12" r="9"/><path d="M3.5 12h17M12 3a15 15 0 0 1 0 18m0-18a15 15 0 0 0 0 18"/>',
+  down:'<path d="m6 9 6 6 6-6"/>',
+  skip:'<path d="m6 5 10 7-10 7zM18 5v14"/>',
+  check:'<path d="m5 12 4 4 10-10"/>',
+  mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0m-6 6v4"/>',
   audio:'<path d="M4 9h4l5-4v14l-5-4H4zM17 8a5 5 0 0 1 0 8m2-11a9 9 0 0 1 0 14"/>',
   mute:'<path d="M4 9h4l5-4v14l-5-4H4zm13 1 4 4m0-4-4 4"/>',
   arrow:'<path d="M4 12h14m-5-5 5 5-5 5"/>',
@@ -144,7 +153,17 @@ const photo = (id,fallback=marketPhoto) => {
   return source?`background-image:url('${source}')`:'';
 };
 const arrivalButton = (item,child,extra='') => `<button type="button" class="${extra}" data-stop="${item.id}" aria-pressed="${state.stop===item.id}">${child}</button>`;
-const header = (mapHUD=false) => `<header class="home-header${mapHUD?' has-atlas-hud':''}">${brand}${liveHome?'<div class="home-profile"></div>':`<nav aria-label="Home controls">
+const audioSettings = () => `<details class="home-popover home-audio-settings">
+  <summary aria-label="Home audio and lighting" title="Home audio and lighting">${icon('mute')}</summary>
+  <div class="home-popover-panel">
+    <button type="button" data-action="home-music" aria-pressed="false"><span>Music</span><span class="home-switch" aria-hidden="true"></span></button>
+    ${voiceOutput?`<button type="button" data-action="preview-audio" aria-pressed="false"><span>Preview dialogue</span><span class="home-switch" aria-hidden="true"></span></button>`:''}
+    <a class="home-track-credit" hidden target="_blank" rel="noopener"></a>
+    ${state.city==='tradecity'?'<div class="home-mobile-light"><span>Lighting</span><button type="button" data-action="day" aria-pressed="'+!state.night+'">Sundown</button><button type="button" data-action="night" aria-pressed="'+state.night+'">Night</button></div>':''}
+    <a class="home-audio-credits" href="./credits.txt" target="_blank" rel="noopener">Music credits</a>
+  </div>
+</details>`;
+const header = (mapHUD=false) => `<header class="home-header${mapHUD?' has-atlas-hud':''}">${liveHome?`<div class="home-brand-row">${brand}${audioSettings()}</div>`:brand}${liveHome?'<div class="home-profile"></div>':`<nav aria-label="Home controls">
   ${mapHUD?'':`<button type="button" data-action="cities" aria-haspopup="dialog">${icon('atlas')} <span>World Atlas</span></button>`}
   <button type="button" class="home-concepts" data-action="concepts" aria-haspopup="dialog">${icon('grid')}<span>Concepts</span></button>
 </nav>`}${mapHUD?`<button type="button" class="home-atlas-hud" data-action="cities" aria-haspopup="dialog">
@@ -275,7 +294,13 @@ function citySelector() {
   const disabled=ids.length<=1?' disabled':'';
   return `<section class="home-city-slider" aria-label="Explore cities">
     <div class="home-slider-controls">
-      <select aria-label="Continent" data-region-select>${['All',...Object.keys(continents)].map(region=>`<option value="${region}"${state.region===region?' selected':''}>${region==='All'?'Featured cities':region}</option>`).join('')}</select>
+      <details class="home-popover home-continent-picker">
+        <summary aria-label="Continent: ${state.region==='All'?'Featured cities':state.region}">${icon('region')}<span>${state.region==='All'?'Featured cities':state.region}</span>${icon('down')}</summary>
+        <div class="home-popover-panel" aria-label="Choose a continent">
+          ${['All',...Object.keys(continents)].map(region=>`<button type="button" data-region="${region}"${state.region===region?' aria-current="true"':''}>
+            <span>${region==='All'?'Featured cities':region}</span>${state.region===region?icon('check'):''}</button>`).join('')}
+        </div>
+      </details>
       <div>
         <button type="button" data-action="city-previous" aria-label="Previous city"${disabled}>${icon('previous')}</button>
         <button type="button" data-action="city-next" aria-label="Next city"${disabled}>${icon('next')}</button>
@@ -293,15 +318,15 @@ function afterHours(){
   const city=selected();
   const neighborhood=liveHome&&streetPreviewNames[city.id];
   return `<section class="home-design home-night-original${liveHome?' home-live':''}">${sceneSlot()}${liveHome&&!isFeatured(city.id)?`<div class="home-preview-map" aria-hidden="true">${atlasMap(places,city.id,{locator:true})}</div>`:''}<div class="home-night-shade"></div>${header(true)}
-    <div class="home-night-panel"><div>${neighborhood?openCity():status()}</div>
+    <div class="home-night-panel"><div>${liveHome&&city.upcoming?openCity():status()}</div>
       <h1>${city.label}<br><i>${city.upcoming?(neighborhood?'after dark.':'next.'):(state.night?'after dark.':'at sundown.')}</i></h1>
       <div class="home-area-caption"><p><span class="home-current-area">${city.upcoming?(neighborhood?neighborhood+' · '+city.country:city.country):stop().name+' · '+city.country}</span></p>
       ${liveHome&&(!city.upcoming||neighborhood)?`<button class="home-cycle" type="button" data-action="cycle" aria-label="${state.paused?'Play':'Pause'} ${neighborhood?'city preview':'neighborhood rotation'}">${icon(state.paused?'play':'pause')}</button>`:''}
-      ${neighborhood&&voiceOutput?`<button class="home-cycle" type="button" data-action="preview-audio" aria-label="Preview audio" aria-pressed="${previewAudio}" title="Preview audio">${icon(previewAudio?'audio':'mute')}</button>`:''}</div>
+      ${neighborhood?`<button class="home-cycle" type="button" data-action="preview-next" aria-label="Next preview scene" title="Next preview scene">${icon('skip')}</button>`:''}</div>
       ${city.upcoming?'':`<div class="home-night-toggle" aria-label="Preview lighting"><button type="button" data-action="day" aria-pressed="${!state.night}">${icon('sunrise')} Sundown</button><button type="button" data-action="night" aria-pressed="${state.night}">${icon('moon')} Night</button></div>`}
-      ${neighborhood?'':openCity()}
+      ${liveHome&&city.upcoming?'':openCity()}
     </div>
-    ${neighborhood?'<p class="home-preview-subtitle" role="status" hidden><b></b><span></span></p>':''}
+    ${neighborhood?'<aside class="home-preview-subtitle" aria-label="Preview dialogue" hidden><div class="home-subtitle-meta"><span class="home-subtitle-context"></span><button type="button" class="home-voice-demo-link" data-action="voice-demo" hidden>Watch room demo</button></div><div role="status"><b></b><span class="home-subtitle-line"></span></div></aside>':''}
     ${liveHome?citySelector():city.upcoming?'':`<nav class="home-night-stops" aria-label="Night viewpoints">${stops.map(item=>arrivalButton(item,`<span class="home-night-thumb" style="${photo(item.id)}"></span><b>${item.name}</b>`)).join('')}</nav>`}
   </section>`;
 }
@@ -334,7 +359,11 @@ function render(){
   main.innerHTML=views[state.concept]();
   main.querySelector('.home-stage-slot').append(host);
   const city=selected();
-  if(liveHome)mountHomePlayer(main.querySelector('.home-profile'),playerDialog,()=>{location.href=visitHref(true);});
+  if(liveHome){
+    mountHomePlayer(main.querySelector('.home-profile'),playerDialog,()=>{location.href=visitHref(true);});
+    soundtrack.select(state.city);
+    renderAudioSettings();
+  }
   updateStageBackground();
   stageBack.dataset.city=city.id;
   const mode=city.upcoming?'preview':isMap(state.concept)?'map':state.concept;
@@ -390,7 +419,7 @@ function scheduleRotation() {
       main.querySelector('.home-primary').href=visitHref();
       updateStageBackground();
       updateStage();
-      if(!reducedMotion.matches)canvas.animate([{opacity:.45},{opacity:1}],{duration:460});
+      if(!reducedMotion.matches)canvas.animate([{filter:'brightness(.69)'},{filter:'brightness(1)'}],{duration:380});
     }
     scheduleRotation();
   },8000);
@@ -401,14 +430,68 @@ reducedMotion.addEventListener('change',event=>{
   change({paused:event.matches});
 });
 
+function renderAudioSettings() {
+  const settings=main.querySelector('.home-audio-settings');
+  if(!settings)return;
+  settings.querySelector('summary').innerHTML=icon(soundtrack.enabled||previewAudio?'audio':'mute');
+  settings.querySelector('[data-action="home-music"]').setAttribute('aria-pressed',String(soundtrack.enabled));
+  settings.querySelector('[data-action="preview-audio"]')?.setAttribute('aria-pressed',String(previewAudio));
+  const credit=settings.querySelector('.home-track-credit');
+  const track=soundtrack.current;
+  credit.hidden=!track||!soundtrack.enabled;
+  if(track&&soundtrack.enabled){
+    credit.textContent=`${track.title} · ${track.artist} · ${track.license}`;
+    credit.href=track.source;
+  }
+}
+
+document.addEventListener('pointerdown',event=>{
+  for(const popover of main.querySelectorAll('.home-popover[open]')){
+    if(!popover.contains(event.target))popover.open=false;
+  }
+});
+
+document.addEventListener('keydown',event=>{
+  if(event.key!=='Escape')return;
+  const popover=main.querySelector('.home-popover[open]');
+  if(!popover)return;
+  popover.open=false;
+  popover.querySelector('summary').focus({preventScroll:true});
+  event.preventDefault();
+});
+
 function renderSubtitle(cue) {
   const subtitle=main.querySelector('.home-preview-subtitle');
   if(!subtitle)return;
-  subtitle.hidden=!cue;
+  const voiceScene=host.dataset.shot==='2';
+  subtitle.hidden=!cue&&!voiceScene;
+  subtitle.classList.toggle('is-nearby',voiceScene);
+  subtitle.querySelector('.home-subtitle-context').textContent=cue?.kind??'Nearby voice · preview';
+  subtitle.querySelector('.home-voice-demo-link').hidden=!voiceScene;
+  const line=subtitle.querySelector('[role="status"]');
+  line.hidden=!cue;
   if(cue){
-    subtitle.querySelector('b').textContent=cue.name;
-    subtitle.querySelector('span').textContent=cue.text;
+    subtitle.querySelector('b').textContent=cue.name+(cue.player?' · Speaking':'');
+    subtitle.querySelector('.home-subtitle-line').textContent=cue.text;
   }
+}
+
+function showVoiceDemo() {
+  playerDialog.className='home-voice-demo-sheet';
+  playerDialog.setAttribute('aria-labelledby','home-voice-demo-title');
+  playerDialog.innerHTML=`<header><h2 id="home-voice-demo-title">Nearby voice in Accra</h2><button type="button">Close</button></header>
+    <video controls playsinline preload="metadata" aria-label="Two TradeCity test players talking in Accra"><source src="${voiceDemo}" type="video/mp4"><track kind="captions" label="English" srclang="en" src="${voiceDemoCaptions}" default></video>
+    <p>Captured in a shared room with two connected test players and recorded TradeCity voices.</p>`;
+  const video=playerDialog.querySelector('video');
+  playerDialog.querySelector('button').onclick=()=>playerDialog.close();
+  soundtrack.suspend(true);
+  voiceOutput?.cancel();
+  playerDialog.addEventListener('close',()=>{
+    video.pause();
+    soundtrack.suspend(false);
+  },{once:true});
+  playerDialog.showModal();
+  video.play().catch(()=>{});
 }
 
 function speakPreviewCue(cue) {
@@ -418,7 +501,8 @@ function speakPreviewCue(cue) {
   const line=new SpeechSynthesisUtterance(cue.text);
   line.lang=cue.locale;
   const voices=voiceOutput.getVoices();
-  line.voice=voices.find(voice=>voice.localService&&voice.lang===cue.locale)??null;
+  const local=voices.filter(voice=>voice.localService&&voice.lang.toLowerCase()===cue.locale.toLowerCase());
+  line.voice=local[cue.role==='buyer'||cue.role==='second'?1:0]??local[0]??null;
   line.rate=.96;
   voiceOutput.speak(line);
 }
@@ -427,8 +511,9 @@ function previewCue(cue,shot) {
   const last=host.dataset.shot;
   host.dataset.shot=shot??'';
   const changedShot=Boolean(last)&&shot!==undefined&&last!==String(shot);
-  if(changedShot&&!reducedMotion.matches)canvas.animate([{opacity:.62},{opacity:1}],{duration:380});
+  if(changedShot&&!reducedMotion.matches)canvas.animate([{filter:'brightness(.75)'},{filter:'brightness(1)'}],{duration:300});
   activeCue=cue;
+  soundtrack?.duck(Boolean(cue&&previewAudio));
   if(!cue)voiceOutput?.cancel();
   renderSubtitle(cue);
   speakPreviewCue(cue);
@@ -500,12 +585,24 @@ function click(event){
     const ids=regionalIds();
     const step=action==='city-next'?1:-1;
     chooseCity(ids[(ids.indexOf(state.city)+step+ids.length)%ids.length],button);
+  }else if(button.dataset.region){
+    const region=button.dataset.region;
+    const ids=region==='All'?modelCities:continents[region];
+    change({region,city:ids.includes(state.city)?state.city:ids[0],centered:false});
+    main.querySelector('.home-continent-picker summary')?.focus({preventScroll:true});
+  }else if(action==='home-music'){
+    soundtrack.toggle();
   }else if(action==='preview-audio'){
     previewAudio=!previewAudio;
-    button.setAttribute('aria-pressed',String(previewAudio));
-    button.innerHTML=icon(previewAudio?'audio':'mute');
+    soundtrack.duck(Boolean(previewAudio&&activeCue));
+    renderAudioSettings();
     if(previewAudio){recentSpeech='';speakPreviewCue(activeCue);}
     else voiceOutput.cancel();
+  }else if(action==='voice-demo'){
+    showVoiceDemo();
+  }else if(action==='preview-next'){
+    voiceOutput?.cancel();
+    stage.nextPreviewScene?.();
   }else if(action==='cycle'){
     if(!state.paused)voiceOutput?.cancel();
     change({paused:!state.paused},button);
@@ -529,12 +626,6 @@ dialog.addEventListener('click',event=>{
   else click(event);
 });
 main.addEventListener('change',event=>{
-  if(event.target.matches('[data-region-select]')){
-    const region=event.target.value;
-    const ids=region==='All'?modelCities:continents[region];
-    change({region,city:ids.includes(state.city)?state.city:ids[0],centered:false},event.target);
-    return;
-  }
   if(event.target.matches('.home-map-select select, .home-street-select select, .home-window-stops select')){
     change({stop:event.target.value,centered:true});
     main.querySelector('select')?.focus({preventScroll:true});

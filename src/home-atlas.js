@@ -6,7 +6,7 @@ const mapLabels = new Set(['tradecity','london','new-york','tokyo','sao-paulo','
 function markers(cities, selected, {interactive,locator}) {
   return cities.map(city => {
     const [x,y]=projectWorldPoint(city.coordinates);
-    const dot=`class="home-atlas-point ${city.id===selected?'is-current':''}" style="left:${(x*100).toFixed(2)}%;top:${(y*100).toFixed(2)}%"`;
+    const dot=`class="home-atlas-point ${city.id===selected?'is-current':''}${locator&&x>.69?' point-east':''}" style="left:${(x*100).toFixed(2)}%;top:${(y*100).toFixed(2)}%"`;
     if(interactive&&mapLabels.has(city.id)){
       return `<button type="button" ${dot} data-destination="${city.id}" aria-label="${city.label} on the map" aria-pressed="${city.id===selected}"></button>`;
     }
