@@ -24,6 +24,7 @@
 .voice-service-sorted { list-style:none; padding:0; margin:0; display:grid; gap:.6rem; }
 .voice-service-sorted li { padding:.5rem .65rem; background:#eef4ee; border-radius:7px; overflow-wrap:anywhere; }
 .voice-service-shop { margin:.4rem 0 .8rem; }
+.voice-service-stack[hidden], .voice-service-button[hidden] { display:none; }
 
 .shop-assistance-indicator {
   align-self:center;

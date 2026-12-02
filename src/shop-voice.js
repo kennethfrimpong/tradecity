@@ -55,7 +55,13 @@ export function shopVoice(dialog,prompt,{room,checkout,onStatus}) {
     info.textContent='';
     resume();
     if(callShop===store.vendorId && !prompt.hidden)return;
-    if(callShop!==store.vendorId){call?.dispose();call=null;clear(callPanel,draft);draft.hidden=true;}
+    if(callShop!==store.vendorId){
+      call?.dispose();
+      call=null;
+      clear(callPanel);
+      clear(draft);
+      draft.hidden=true;
+    }
     await details();
   }
   let revision=0;
