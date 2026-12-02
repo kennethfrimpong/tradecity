@@ -4,6 +4,7 @@
 // murmur under it; written so the fixed lines can be recorded later.
 import { courtyard, inCourtyard, stalls } from './district.js';
 import { exchangeShops, inGardenDistrict } from './garden-layout.js';
+import { eastLocation } from './east-junction-layout.js';
 import { businesses, isOpenAt } from './high-street.js';
 import { insideMall, mallLevels, mallShops } from './mall-layout.js';
 import {
@@ -40,16 +41,23 @@ const NEED_OF = {
 };
 const door = shop => shop.at(shop.doorU, 0);
 const PLACES = [
-  ...businesses.map(b => ({ shop: b, id: b.id, name: b.name, need: NEED_OF[b.kind], area: 'road', at: door(b), level: 0, open: h => isOpenAt(b, h) })),
+  ...businesses.map(b => ({ shop: b, id: b.id, get name() { return b.name; }, need: NEED_OF[b.kind],
+    area: b.district === 'lantern' ? 'lantern' : b.compact && b.cx >= 34 ? 'east' : 'road', at: door(b), level: 0, open: h => isOpenAt(b, h) })),
   ...courtyard.map(c => ({ shop: c, id: c.id, name: c.name, need: NEED_OF[c.id], area: 'court', at: c.point, level: 0, open: () => true })),
   ...mallShops.map(m => ({ shop: m, id: m.id, name: m.name, need: NEED_OF[m.display], area: 'mall', at: m.point, level: m.level, open: () => true })),
   ...stalls.map(m => ({ shop: m, id: m.id, name: m.name, need: m.id === 'produce-mat' ? 'groceries' : 'clothes', area: 'market', at: m.point, level: 0, open: () => true })),
   ...exchangeShops.map(e => ({ shop: e, id: e.id, name: e.name, need: NEED_OF[e.display], area: 'exchange', at: e.point, level: 0, open: () => true })),
 ];
-const AREA = { market: 'on Market Lane', road: 'on Junction Road', court: 'at Palm Court', mall: 'in the mall', exchange: 'at the Garden Exchange' };
-const WELCOME_TO = { market: 'Market Lane', road: 'Junction Road', court: 'Palm Court', mall: 'the mall', exchange: 'the Garden Exchange' };
-export const areaAt = (x, z) => insideMall(x, z) ? 'mall' : inCourtyard(x, z) ? 'court' : inGardenDistrict(x, z) ? 'exchange'
-  : x > 15 && z > 26 && z < 41 ? 'market' : 'road';
+const AREA = { market: 'on Market Lane', road: 'on Junction Road', court: 'at Palm Court', mall: 'in the mall', exchange: 'at the Garden Exchange',
+  east: 'in East Junction', lantern: 'on Lantern Row' };
+const WELCOME_TO = { market: 'Market Lane', road: 'Junction Road', court: 'Palm Court', mall: 'the mall', exchange: 'the Garden Exchange',
+  east: 'East Junction', lantern: 'Lantern Row' };
+export function areaAt(x, z) {
+  const east = eastLocation(x, z);
+  if (east) return east === 'Lantern Row' ? 'lantern' : 'east';
+  return insideMall(x, z) ? 'mall' : inCourtyard(x, z) ? 'court' : inGardenDistrict(x, z) ? 'exchange'
+    : x > 15 && z > 26 && z < 41 ? 'market' : 'road';
+}
 const levelAt = y => mallLevels.reduce((best, l, i) => Math.abs(l.y - y) < Math.abs(mallLevels[best].y - y) ? i : best, 0);
 const floor = level => level === 2 ? 'up in the Food Court' : level === 1 ? 'upstairs on the first floor' : 'on the ground floor';
 
@@ -160,7 +168,8 @@ function shopper(ctx, seen, pick, end) {
     const local = open.filter(p => p.area === here);
     const place = pick(local.length && Math.random() < .7 ? local : open.length ? open : PLACES);
     ctx.point(...place.at);
-    return { say: place.shop.real ? `Try ${place.shop.name}. You can see what they’re selling at the counter.` : OPINIONS[place.id], replies: [
+    const opinion = place.shop.real ? null : OPINIONS[place.id];
+    return { say: opinion ?? `Try ${place.shop.name}. Have a look when you get to the counter.`, replies: [
       { text: 'Show me the way', next: () => { ctx.route(place.id); return end(LOCAL_ROUTE[1]); } },
       { text: 'Nice, thanks!', next: () => menu(pick(MORE)) },
     ] };
@@ -181,7 +190,8 @@ function clerk(ctx, seen, pick, end) {
       return menu(price ? `Our ${item[0].toLowerCase() + item.slice(1)} is the best around. ${cedisText(price)} cedis.` : `${item}? I can do that for you today.`);
     } },
     { key: 'hours', text: 'When are you open?', next: () => menu(opens === undefined ? SHOP_HOURS
-      : closes === 24 ? `Every day, from ${clock(opens)} till midnight.` : `Every day, ${clock(opens)} to ${clock(closes)}.`) },
+      : opens === 0 && closes === 24 ? 'You can come by any time.' :
+        closes === 24 ? `Every day, from ${clock(opens)} till midnight.` : `Every day, ${clock(opens)} to ${clock(closes)}.`) },
     { key: 'trade', text: shop.real ? 'How do I order?' : 'How’s business?', next: () => menu(shop.real ? vendorHelp.checkout : BUSINESS[timeOf(ctx.hour)]) },
   ];
   function menu(say) {

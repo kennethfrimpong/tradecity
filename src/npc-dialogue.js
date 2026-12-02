@@ -10,6 +10,16 @@ export const localNotes = {
     'If you’re going between shops, use the map to pick a stop. It’s easy to walk past a sign when the road gets busy.',
     'I’m passing through on my way to Palm Court. It’s nice to get off the main road for a minute.',
   ],
+  east: [
+    'I usually grab a coffee first, then see what’s new in the shops across Junction Road.',
+    'If you’re meeting someone, try Agoo Square. There are benches just past the side streets.',
+    'You can use the crossing by the wide storefronts. The shop signs are easier to see from this side.',
+  ],
+  lantern: [
+    'I’m taking the footpath into Palm Gardens after I pick this up. It’s just past the shops.',
+    'If you’re eating here, the small cafés put the pickup counter at the back.',
+    'Where are you headed? I’m waiting by the shops while my friend gets something to eat.',
+  ],
   court: [
     'If you want to sit away from the road for a bit, Palm Court is where I usually come.',
     'I came through for Naa’s Kitchen. I always find myself stopping in Palm Court on the way back.',

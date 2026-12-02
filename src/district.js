@@ -32,7 +32,7 @@ export const places = [
   {id:'taxi-rank',name:'Market Lane taxi rank',category:'Transport',point:[23.52,20.24],keywords:'taxi pickup cab transport market lane'},
   {id:'stop',name:'Mall trotro stop',category:'Transport',point:[-8.15,19.95],keywords:'bus tro tro station transport'},
   exchange,garden,...exchangeShops,
-  ...businesses.map(shop=>({...shop,keywords:'Junction Road high street '+shop.tagline+' '+shop.category+' '+shop.products.flat().join(' ')})),
+  ...businesses.map(shop=>({...shop,keywords:`${shop.location ?? 'Junction Road'} high street ${shop.tagline} ${shop.category} ${shop.products.flat().join(' ')}`})),
   ...courtyard.map(store=>({...store,look:[store.x+store.side*2.2,store.z],keywords:'Palm Court '+store.tagline+' '+store.products.flat().join(' ')})),
 ];
 export function currentShop(x,z,height=0) {

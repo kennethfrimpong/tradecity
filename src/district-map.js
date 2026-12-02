@@ -2,7 +2,7 @@ import { exchange, exchangeBounds, exchangeShops, garden, gardenBounds, gardenDi
 import { courtyard, courtyardBounds, courtyardName, districtRoad, shops, stalls } from './district.js';
 import { atrium, bridge, lift, mall, mallLevels, mallName, mallShops, stairs } from './mall-layout.js';
 import { businesses } from './high-street.js';
-import { eastBlocks, eastBuildings, eastCrossings, eastRoads, eastSquare, eastTrees } from './east-junction-layout.js';
+import { eastBlocks, eastCrossings, eastRoads, eastSquare, eastTrees, gardenMarketGates, lanternRoads } from './east-junction-layout.js';
 
 export const districtMapView = { x: 8, z: 45.5, width: 161, height: 123 };
 
@@ -73,12 +73,6 @@ export function drawDistrictMap(canvas, size, camera) {
   }
   // Furniture and roof outlines correspond to visible landmarks on both pavements.
   roof(12.2,22,9.6,7.5,'#5A5296');
-  // High-street businesses, with a sun-yellow doorway on the street side.
-  for (const shop of businesses) {
-    const {left,right,front,back}=shop.bounds;
-    roof(left,front,right-left,back-front,shop.brand);
-    rect(shop.at(shop.doorU,0)[0]-1,shop.face-(shop.dir>0?.1:.25),2,.35,'#FFD43B');
-  }
   rect(-4.83,-7.52,10.07,9.82,'#FF3D8B');
   rect(-4.7,-5.65,9.63,.72,'#14112B');
   rect(-4.65,2.28,3.83,.38,'#14112B');rect(1.74,2.28,3.52,.38,'#14112B');
@@ -110,13 +104,18 @@ export function drawDistrictMap(canvas, size, camera) {
     ctx.strokeStyle='#14112B';ctx.lineWidth=.7;ctx.stroke();
   }
   for(const [left,front,right,back] of eastBlocks)rect(left,front,right-left,back-front,'#3A3470');
-  for(const [left,front,right,back] of eastRoads)rect(left,front,right-left,back-front,'#14112B');
+  for(const [left,front,right,back] of [...eastRoads,...lanternRoads])rect(left,front,right-left,back-front,'#14112B');
+  for (const {x,z,path} of gardenMarketGates) rect(x-4.2,z-path/2,7.1,path,'#5A5296');
   rect(eastSquare.left,eastSquare.front,eastSquare.right-eastSquare.left,eastSquare.back-eastSquare.front,'#71614F');
   for(let x=36;x<82;x+=3.4){
     if(!eastCrossings.some(c=>Math.abs(c-x)<1.8))rect(x,13.4,1.45,.11,'#FFD43B');
   }
   for(const x of eastCrossings)for(let z=8.4;z<18.9;z+=1.17)rect(x-1.1,z,2.2,.45,'#FFFFFF');
-  for(const [x,z,width,depth,,,color] of eastBuildings)roof(x-width/2,z-depth/2,width,depth,color);
+  for (const shop of businesses) {
+    const {left,right,front,back}=shop.bounds;
+    roof(left,front,right-left,back-front,shop.facade??shop.brand);
+    rect(shop.at(shop.doorU,0)[0]-.79,shop.face-.15,1.58,.3,'#FFD43B');
+  }
   for(const [x,z] of eastTrees){
     ctx.beginPath();ctx.arc(X(x),Z(z),1.06*scale,0,Math.PI*2);
     ctx.fillStyle='#38A477';ctx.fill();ctx.strokeStyle='#14112B';ctx.stroke();
@@ -135,6 +134,7 @@ export function drawDistrictMap(canvas, size, camera) {
   label('3 LEVELS',0,30.5,Math.max(8,scale*.73),'#FFD43B');
   label('EAST JUNCTION',52.1,14.7,Math.max(9,scale*.96));
   label('AGOO SQUARE',59.2,61.2,Math.max(9,scale*.96));
+  label('LANTERN ROW',68,84.8,Math.max(9,scale*.96));
   const barX = w - 16 - 5 * scale, barY = h - 14;
   ctx.strokeStyle = ctx.fillStyle = '#FFFFFF';
   ctx.lineWidth = 1;

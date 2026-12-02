@@ -1,6 +1,7 @@
 // Junction Road's high street: every building on the road is a real business you can walk into.
 // South side faces north onto the road (front at z 2.6); north side faces south (front at z 22).
-// All names and brands are TradeCity's own.
+// The tenant catalog can be replaced by a vendor without changing the site plan.
+import { eastBusinessSpecs } from './east-business-catalog.js';
 
 export const streetWest = -64.3;   // the road runs on into the haze beyond this
 const SOUTH = { face: 2.6, dir: 1, depth: 10.15 };
@@ -49,20 +50,21 @@ export const isOpenAt = (shop, hour) => hour >= shop.hours[0] && hour < shop.hou
 export const opensAt = shop => `${shop.hours[0]}:00`;
 
 // Placement in world space. u runs along the street, v runs from the shopfront (0) to the back wall.
-export const businesses = list.map(spec => {
+export const businesses = [...list, ...eastBusinessSpecs].map(spec => {
   const { row } = spec, width = spec.x1 - spec.x0, cx = (spec.x0 + spec.x1) / 2;
   const depth = row.depth, face = row.face, dir = row.dir;
   const at = (u, v) => [cx + u, face - dir * v];
-  const counterV = spec.kind === 'grocery' ? 2.6 : spec.kind === 'bank' ? depth - 3.4 : depth - 3.0;
-  const counterU = spec.kind === 'grocery' ? width / 2 - 2.6 : 0;
+  const nearEntrance = spec.kind === 'grocery' && !spec.compact;
+  const counterV = spec.compact ? depth - 2.18 : nearEntrance ? 2.6 : spec.kind === 'bank' ? depth - 3.4 : depth - 3.0;
+  const counterU = nearEntrance ? width / 2 - 2.6 : 0;
   const zs = [face, face - dir * depth];
   return {
-    ...spec, width, depth, face, dir, cx, at, hours: HOURS[spec.kind],
-    doorU: spec.kind === 'grocery' ? -width / 2 + 3.0 : 0,
+    ...spec, width, depth, face, dir, cx, at, hours: spec.hours ?? HOURS[spec.kind],
+    doorU: nearEntrance ? -width / 2 + 3.0 : 0,
     counter: { u: counterU, v: counterV },
     bounds: { left: spec.x0 + .14, right: spec.x1 - .14, front: Math.min(...zs), back: Math.max(...zs) },
-    point: at(counterU, counterV - (spec.kind === 'grocery' ? -1.05 : 1.05)),
-    look: at(counterU, counterV + (spec.kind === 'grocery' ? -1.2 : 1.2)),
+    point: at(counterU, counterV + (nearEntrance ? 1.05 : -1.05)),
+    look: at(counterU, counterV + (nearEntrance ? -1.2 : 1.2)),
     street: true,
   };
 });

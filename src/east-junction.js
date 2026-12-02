@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { eastBenches, eastBlocks, eastBuildings, eastCrossings, eastEntry, eastJunction, eastLamps, eastRoads, eastSquare, eastTrees } from './east-junction-layout.js';
+import { eastApproachBuildings, eastBenches, eastBlocks, eastBuildings, eastCrossings, eastEntry, eastJunction, eastLamps, eastRoads, eastShopHeight, eastSquare, eastTrees, gardenMarketGates, lanternGate, lanternRoads } from './east-junction-layout.js';
 
 export function buildEastJunction(b, m, sign, scene) {
   const { box, block, cylinder, floor, line, mesh } = b;
@@ -7,7 +7,6 @@ export function buildEastJunction(b, m, sign, scene) {
   const paint = color => new THREE.MeshStandardMaterial({ color, roughness: .83 });
   const trim = paint('#e3d4b6'), timber = paint('#6d4c38'), dark = paint('#292e30');
   const glass = paint('#3b555c'), shutter = paint('#62736a');
-  const awnings = [paint('#74614a'), paint('#4a665b'), paint('#944e3f')];
   const grass = paint('#6d7049'), brick = paint('#a58167');
   const windowGlow = new THREE.MeshStandardMaterial({ color: '#5d6456', emissive: '#dc8741', roughness: .55 });
   const lampGlow = new THREE.MeshStandardMaterial({ color: '#ffead1', emissive: '#ffcc8b' });
@@ -21,7 +20,18 @@ export function buildEastJunction(b, m, sign, scene) {
   for (const [left, front, right, back] of eastBlocks) {
     surface([left, front, right, back], -.087, m.earth);
   }
-  for (const road of eastRoads) surface(road, -.058, m.asphalt);
+  for (const road of [...eastRoads, ...lanternRoads]) surface(road, -.058, m.asphalt);
+  surface([16.3, 3.7, 34, 7.55], .025, m.paver[0]);
+  surface([68.35, 65, 69.1, 81], .023, m.paver[1]);
+  surface([76.7, 65, 77.65, 81], .023, m.paver[1]);
+  surface([49.2, 78.55, 69.1, 81], .023, m.paver[1]);
+  surface([76.7, 78.55, 83.6, 81], .023, m.paver[1]);
+  surface([49.2, 87.5, 83.6, 88.05], .023, m.paver[1]);
+  for (const {x, z, path} of gardenMarketGates) surface([x, z-path/2, 52.1, z+path/2], .026, m.paver[1]);
+  for (const z of [68.4, 72.9, 77.4]) box(72.9, -.053, z, .1, .005, 1.9, m.paint, flat);
+  for (let x = 53.3; x < 82; x += 4.2) box(x, -.053, 84.2, 1.85, .005, .1, m.paint, flat);
+  for (let z = 81.65; z < 87.1; z += .73) box(61.5, -.05, z, 1.86, .008, .33, trim, flat);
+  for (let x = 69.8; x < 76.5; x += .71) box(x, -.05, 79.95, .32, .008, 1.32, trim, flat);
   surface([34, 3.7, 83.6, 7.55], .025, m.curb);
   surface([34, 19.05, 55, 22.4], .025, m.paver[0]);
   surface([63.8, 19.05, 71.6, 22.4], .025, m.paver[1]);
@@ -65,10 +75,14 @@ export function buildEastJunction(b, m, sign, scene) {
     }
   }
   wallEdge(58.8, -7.47, 49.7, .25);
-  wallEdge(34, .05, .22, 15.3);
+  wallEdge(34, -1.97, .22, 11.1);
   wallEdge(35.65, 22.52, 3.3, .22);
   wallEdge(37.35, 43.75, .26, 42.5);
-  wallEdge(60.45, 65.0, 46.3, .24);
+  for (const [left, right] of [[37.3, lanternGate.left], [lanternGate.right, 83.6]]) {
+    wallEdge((left + right) / 2, lanternGate.z, right - left, .23);
+  }
+  wallEdge(66.4, eastJunction.back, 34.4, .24);
+  wallEdge(83.6, 80.75, .26, 31.5);
   wallEdge(83.6, .025, .26, 15.15);
   wallEdge(83.6, 42.04, .26, 45.92);
   wallEdge(83.6, 13.31, .22, 11.5, false);
@@ -79,19 +93,20 @@ export function buildEastJunction(b, m, sign, scene) {
   // Preserve the approach between the old end and the new shops.
   block(34, (eastEntry.back + 22.5) / 2, .22, 22.5 - eastEntry.back, -.11, 3.4);
   rectangle([83.6, 7.55, 113, 19.05], -.169, .222, m.asphalt);
-  rectangle([34, -27, 132, 82], -.25, .30, m.earth);
+  rectangle([34, -27, 132, 111], -.25, .30, m.earth);
   rectangle([113, 7.55, 126, 26], -.169, .222, m.asphalt);
   for (let x = 85.4; x < 110; x += 4.8) box(x, -.054, 13.45, 2.05, .006, .095, m.paint, flat);
 
-  const signBackgrounds = ['#2c5146', '#5b412d', '#4f494b'];
-  function building([x, z, w, d, stories, face, color, style, name], index, solid = true) {
+  function building([id, x, z, w, d, stories, face, color, style], index) {
+    const aboveShop = Boolean(id);
+    if (aboveShop && stories === 1) return;
+    const base = aboveShop ? eastShopHeight + .025 : 0;
     const wall = paint(color);
     const facade = z + face * d / 2;
-    const h = 3.25 + (stories - 1) * 2.47;
-    const balcony = style === 'balcony', veranda = style === 'veranda';
-    if (solid) block(x, z, w, d, -.1, h + .35, true);
-    box(x, h / 2, z, w, h, d, wall);
-    box(x, .25, z, w + .04, .50, d + .04, brick);
+    const h = (aboveShop ? eastShopHeight + .19 : 3.25) + (stories - 1) * 2.47;
+    const balcony = style === 'balcony';
+    box(x, (h + base) / 2, z, w, h - base, d, wall);
+    if (!aboveShop) box(x, .25, z, w + .04, .50, d + .04, brick);
     box(x, h + .05, z, w + .26, .15, d + .25, trim);
     for (const dx of [-1, 1]) box(x + dx * (w / 2 - .14), h + .26, z, .25, .32, d, wall);
     box(x, h + .26, z - face * (d / 2 - .14), w, .32, .25, wall);
@@ -103,8 +118,8 @@ export function buildEastJunction(b, m, sign, scene) {
     }
     const bays = w > 9 ? 4 : w > 5.2 ? 3 : 2;
     const bay = (w - .42) / bays;
-    for (let row = 0; row < stories; row++) {
-      const y = row ? 4.43 + (row - 1) * 2.47 : 1.46;
+    for (let row = aboveShop ? 1 : 0; row < stories; row++) {
+      const y = row ? (aboveShop ? 4.90 : 4.43) + (row - 1) * 2.47 : 1.46;
       if (row) box(x, y - .89, facade + face * .045, w + .17, .13, .17, trim);
       for (let i = 0; i < bays; i++) {
         const center = x - w / 2 + .21 + (i + .5) * bay;
@@ -147,40 +162,17 @@ export function buildEastJunction(b, m, sign, scene) {
         box(x + dx * w, y - .59, rear, Math.min(w * .21, 1.5) + .13, .09, .17, trim, flat);
       }
     }
-    if (veranda) {
-      box(x, 2.88, facade + face * .72, w + .1, .17, 1.58, awnings[index % 3]);
-      box(x, .047, facade + face * .66, w, .09, 1.34, m.paver[2], flat);
-      for (const dx of [-.43, -.14, .14, .43]) {
-        box(x + w * dx, 1.43, facade + face * 1.43, .15, 2.8, .15, dark);
-        if (solid) block(x + w * dx, facade + face * 1.43, .17, .17, 0, 2.8);
-      }
-    } else if (style === 'studio') {
-      box(x, 2.81, facade + face * .30, w * .92, .13, .80, awnings[index % 3]);
-      for (const dx of [-.46, .46]) box(x + w * dx, h / 2, facade + face * .14, .215, h, .27, trim);
-      const accents = Math.max(2, Math.floor(w / 1.45));
-      for (let n = 1; n < accents; n++) {
-        box(x - w / 2 + w * n / accents, 1.65, facade + face * .46, .062, 2.26, .24, timber);
-      }
-    } else {
-      box(x, 2.79, facade + face * .34, w * .92, .125, .82, index % 2 ? timber : shutter);
-    }
-    if (name) {
-      const plate = sign([{text: name, y: 98, size: 69, color: '#f6e9cb', family:'Georgia, serif'}], signBackgrounds[index % 3], 820, 166);
-      const span = Math.min(w * .76, 5.6);
-      box(x, 2.98, facade + face * .10, span + .12, .48, .08, trim);
-      mesh(new THREE.PlaneGeometry(span, .42), plate, x, 2.98, facade + face * .148, { rotation: [0, face === 1 ? 0 : Math.PI, 0], shadow: false });
-    }
   }
-  eastBuildings.forEach((entry, i) => building(entry, i));
+  [...eastApproachBuildings, ...eastBuildings].forEach(building);
   const horizon = [
     [89, -.2, 8.7, 9, 3, 1, '#ac9e86', 'veranda'], [98, -.9, 8.1, 8.5, 4, 1, '#bdac9b', 'studio'],
     [109, -1.6, 12.2, 11.5, 4, 1, '#8a9c9d', 'studio'], [91, 28.4, 10.2, 12, 3, -1, '#b78c71', 'balcony'],
     [102, 30.1, 10.5, 13, 5, -1, '#a4978a', 'studio'], [98, 56, 12.4, 10, 4, -1, '#968d83', 'balcony'],
-    [77, 74, 12, 9.5, 3, -1, '#b7ac91', 'veranda'], [59.5, 74.5, 13.4, 10, 3, -1, '#b98b73', 'studio'],
+    [77, 104, 12, 9.5, 3, -1, '#b7ac91', 'veranda'], [59.5, 104.5, 13.4, 10, 3, -1, '#b98b73', 'studio'],
     [121.5, 4.5, 11.7, 10.4, 4, 1, '#a5927c', 'balcony'], [126.3, 19.4, 8.4, 11.7, 6, -1, '#9caaa2', 'studio'],
     [95.5, 73.7, 9.8, 8, 4, -1, '#bbc3b5', 'studio'], [109.4, 69, 14, 9.5, 3, -1, '#917d69', 'veranda'],
   ];
-  horizon.forEach((entry, i) => building(entry, i + eastBuildings.length, false));
+  horizon.forEach((entry, i) => building([null, ...entry], i + eastBuildings.length));
 
   function lamp(x, z, h, i) {
     const arm = z < 13 ? 1 : z < 22 ? -1 : 0;
@@ -197,6 +189,17 @@ export function buildEastJunction(b, m, sign, scene) {
     lightSources.push(bulb);
   }
   eastLamps.forEach(([x, z, h], i) => lamp(x, z, h, i));
+  for (const z of [71.6, 75.8]) {
+    const span = 8.75;
+    const wire = t => [68.5 + t * span, 5.11 - .49 * Math.sin(Math.PI * t), z];
+    for (let i = 0; i < 10; i++) line(wire(i / 10), wire((i + 1) / 10), .011, dark, flat);
+    for (const t of [.12, .27, .42, .58, .73, .88]) {
+      const [x, y] = wire(t);
+      cylinder(x, y - .08, z, .028, .028, .16, dark, flat);
+      cylinder(x, y - .22, z, .076, .098, .16, lampGlow, flat, 10);
+      cylinder(x, y - .29, z, .10, .10, .027, dark, flat, 10);
+    }
+  }
 
   for (const [x, z] of eastTrees) {
     box(x, .23, z, 1.76, .43, 1.75, brick);
@@ -221,12 +224,14 @@ export function buildEastJunction(b, m, sign, scene) {
   }
   for (const z of [58.55, 63.35]) box(59.95, 2.91, z, 6.50, .19, .18, timber);
   for (let x = 56.85; x <= 63.2; x += .39) box(x, 3.05, 60.95, .23, .115, 5.13, shutter);
-  for (const [x, z, label] of [[52.1, 23.3, 'AGOO LANE'], [61.8, 63.8, 'AGOO SQUARE']]) {
+  for (const [x, z, label] of [[53.6, 21.7, 'AGOO LANE'], [61.8, 63.8, 'AGOO SQUARE'], [67, 78.8, 'LANTERN ROW']]) {
     const panel = sign.wayfinding(label, 750, 172);
-    for (const offset of [-.80, .80]) cylinder(x + offset, 1.19, z, .047, .071, 2.38, dark);
+    for (const offset of [-.80, .80]) {
+      cylinder(x + offset, 1.19, z, .047, .071, 2.38, dark);
+      block(x + offset, z, .16, .16, 0, 2.53);
+    }
     box(x, 2.28, z, 1.91, .46, .06, dark);
     mesh(new THREE.PlaneGeometry(1.84, .43), panel, x, 2.28, z - .036, { rotation: [0, Math.PI, 0], shadow: false });
-    block(x, z, 1.85, .15, 0, 2.53);
   }
 
   return hourLight => {

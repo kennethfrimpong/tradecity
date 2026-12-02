@@ -34,6 +34,19 @@ const looks = [
   { model: 'visitor', gait: 'measured', top: '#627873', bottom: '#3d3d44', hair: 'cap', side: 'east', start: [68.5, 20.6] },
   { model: 'reader', gait: 'stroll', top: '#c39560', bottom: '#4d4854', hair: 'wrap', side: 'square', start: [51.2, 57.4] },
   { model: 'neighbor', gait: 'balanced', top: '#5e7151', bottom: '#4e4236', hair: 'crop', side: 'square', start: [67.8, 57.3] },
+  { model: 'customer', gait: 'measured', top: '#ae6d55', bottom: '#433c4b', hair: 'puff', side: 'east-south', start: [38.6, 5.7] },
+  { model: 'browser', gait: 'balanced', top: '#576e86', bottom: '#364440', hair: 'crop', side: 'east-south', start: [55, 5.4] },
+  { model: 'reader', gait: 'stroll', top: '#977c49', bottom: '#393d45', hair: 'wrap', side: 'east-south', start: [69.3, 5.6] },
+  { model: 'visitor', gait: 'measured', top: '#5e7064', bottom: '#4b403e', hair: 'cap', side: 'east-south', start: [78.5, 5.5] },
+  { model: 'neighbor', gait: 'balanced', top: '#87715b', bottom: '#454752', hair: 'crop', side: 'east-south', start: [26.1, 5.6] },
+  { model: 'customer', gait: 'quick', top: '#696387', bottom: '#384444', hair: 'braids', side: 'east', start: [54, 36.8] },
+  { model: 'visitor', gait: 'balanced', top: '#926140', bottom: '#49414c', hair: 'cap', side: 'east', start: [79.9, 41.9] },
+  { model: 'browser', gait: 'measured', top: '#5a7164', bottom: '#4e403d', hair: 'crop', side: 'east', start: [58.7, 42.4] },
+  { model: 'reader', gait: 'stroll', top: '#a56850', bottom: '#3d4743', hair: 'wrap', side: 'square', start: [43.5, 52.1] },
+  { model: 'customer', gait: 'balanced', top: '#6d8791', bottom: '#443d45', hair: 'puff', side: 'lantern', start: [58.1, 79.9] },
+  { model: 'neighbor', gait: 'measured', top: '#c07d53', bottom: '#49504c', hair: 'crop', side: 'lantern', start: [78.1, 79.7] },
+  { model: 'visitor', gait: 'stroll', top: '#5f687b', bottom: '#383d45', hair: 'cap', side: 'lantern', start: [67.4, 87.4] },
+  { model: 'reader', gait: 'balanced', top: '#9b7958', bottom: '#43414d', hair: 'braids', side: 'lantern', start: [74.8, 69.3] },
 ];
 
 // Pavement stops (shared ids so the route fields are computed once).
@@ -42,21 +55,26 @@ const pavement = {
   north: [-61, -54, -47, -40, -33, -26, -19, -14].map((x, i) => ({ id: 'hs-north-' + i, point: [x, 20.45 + (i % 2) * .35] })),
   east: [[40, 20.4], [48, 20.65], [53.9, 29.6], [67, 20.5], [75.6, 23.0], [80.35, 35.2]]
     .map((point, i) => ({ id: 'hs-east-' + i, point })),
+  'east-south': [[21.6, 5.45], [32.2, 5.3], [39.8, 5.2], [49.1, 5.4], [62.5, 5.45], [73.6, 5.35], [81.4, 5.25]]
+    .map((point, i) => ({ id: 'hs-east-south-' + i, point })),
+  lantern: [[53.1, 79.8], [61.5, 79.5], [66.4, 79.9], [69.5, 68.6], [75.4, 74.1], [82.2, 79.7], [70.8, 87.5], [51.3, 92.25]]
+    .map((point, i) => ({ id: 'hs-lantern-' + i, point })),
   square: [[46.7, 56.4], [52, 63], [56.9, 56.6], [63.1, 55.7], [67.9, 63.1], [65.2, 43.3]]
     .map((point, i) => ({ id: 'hs-square-' + i, point })),
 };
 // What people carry out of each kind of shop.
-const BAGS = { burger: 'paper', chicken: 'paper', bakery: 'paper', chopbar: 'rubber', grocery: 'rubber', pharmacy: 'rubber', phone: 'rubber', fashion: 'tote' };
+const BAGS = { burger: 'paper', chicken: 'paper', bakery: 'paper', chopbar: 'rubber', grocery: 'rubber', pharmacy: 'rubber', phone: 'rubber', fashion: 'tote', books: 'paper', home: 'tote' };
 
 // The queue forms beside the counter (the front of it stays free for the player) and runs
 // away from the counter, one place every 0.8 m.
 const counters = businesses.map(s => {
-  const side = s.kind === 'grocery' ? -1.6 : 1.45;
-  const point = s.at(s.counter.u + side, s.counter.v + (s.kind === 'grocery' ? 1.05 : -1.05));
+  const nearEntrance = s.kind === 'grocery' && !s.compact;
+  const side = s.compact ? Math.min(.72, (s.width - 2.1) / 2) : nearEntrance ? -1.6 : 1.45;
+  const point = s.at(s.counter.u + side, s.counter.v + (nearEntrance ? 1.05 : -1.22));
   const face = s.at(s.counter.u + side, s.counter.v);
   const ax = point[0] - face[0], az = point[1] - face[1], length = Math.hypot(ax, az) || 1;
   const places = [0, 1, 2].map(k => ({ id: `hs-shop-${s.id}-${k}`, point: [point[0] + ax / length * .8 * k, point[1] + az / length * .8 * k] }));
-  return { shop: s, places, face, queue: [] };
+  return { shop: s, district: s.district ?? (s.dir > 0 ? 'south' : 'north'), places, face, queue: [] };
 });
 
 export async function highStreetCrowd(scene, speech) {
@@ -71,7 +89,7 @@ export async function highStreetCrowd(scene, speech) {
     person.body.getObjectByName('RightHand').add(phone);
     phone.position.set(.011, .058, .019); phone.visible = false;
     return { look, person, p: person.group.position, vx: 0, vz: 0, grip: handGrip(person), bags: {}, carry: null, carryLeft: 0,
-      path: [], index: 0, wait: 1 + i * .5, goal: null, counter: null, place: -1, patience: 0, stuck: 0, visits: 0,
+      path: [], index: 0, wait: .7 + (i % 8) * .42, goal: null, counter: null, place: -1, patience: 0, stuck: 0, visits: 0,
       pace: .92 + (i % 4) * .08, voice: voiceOf(look), phone, hand: arm(person, 'Right'),
       // Everyone speaks a little higher or lower, so two people on one recorded voice still differ.
       pitch: [1, .95, 1.05, .92, 1.08, .97, 1.03][i % 7],
@@ -100,11 +118,13 @@ export async function highStreetCrowd(scene, speech) {
 
   function plan(npc) {
     const here = npc.p.x;
-    const choices = counters.filter(c => npc.look.side === (c.shop.dir > 0 ? 'south' : 'north') && isOpen(c.shop.id)
+    const newDistrict = npc.look.side !== 'south' && npc.look.side !== 'north';
+    const choices = counters.filter(c => npc.look.side === c.district && isOpen(c.shop.id)
       && c.queue.length < 3 && c.shop.id !== npc.lastShop);
-    if (random() < .35 && choices.length) {
+    if (choices.length && random() < (newDistrict ? .62 : .35)) {
       // Prefer a business near where they are, as people do.
-      const near = choices.sort((a, b) => Math.abs(a.places[0].point[0] - here) - Math.abs(b.places[0].point[0] - here)).slice(0, 3);
+      const distance = ({ places }) => Math.hypot(places[0].point[0] - here, places[0].point[1] - npc.p.z);
+      const near = choices.sort((a, b) => distance(a) - distance(b)).slice(0, 3);
       const counter = near[Math.floor(random() * near.length)];
       counter.queue.push(npc);
       npc.counter = counter; npc.place = counter.queue.length - 1; npc.patience = 0;

@@ -111,13 +111,14 @@ async function shopSlots() {
   const { places } = await import('../district.js');
   const seen = new Set();
   slots = places.filter(p => p.products?.length && !seen.has(p.id) && seen.add(p.id))
-    .map(p => ({ id: p.id, name: p.name, category: p.category })).sort((a, b) => a.name.localeCompare(b.name));
+    .map(p => ({ id: p.id, name: p.name, category: p.category, location: p.location })).sort((a, b) => a.name.localeCompare(b.name));
   return slots;
 }
 async function slotSelect(current, vendorId) {
   const taken = new Map(vendors.filter(v => v.slot_id && v.id !== vendorId).map(v => [v.slot_id, v.display_name]));
   return h('select', h('option', { value: '' }, '— Not in the street yet —'), (await shopSlots()).map(s =>
-    h('option', { value: s.id, selected: s.id === current, disabled: taken.has(s.id) }, `${s.name} · ${s.category}${taken.has(s.id) ? ` (${taken.get(s.id)})` : ''}`)));
+    h('option', { value: s.id, selected: s.id === current, disabled: taken.has(s.id) },
+      [s.name, s.category, s.location, taken.get(s.id)].filter(Boolean).join(' · '))));
 }
 const slotName = id => slots?.find(s => s.id === id)?.name ?? id;
 

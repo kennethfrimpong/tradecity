@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { exchangeBounds, exchangeShops, gardenBounds, gardenDistrict, gardenGate, gardenLamps, gardenWalk, grove } from './garden-layout.js';
+import { gardenMarketGates } from './east-junction-layout.js';
 
 const flat = { shadow: false };
 const standard = (color, roughness = .72) => new THREE.MeshStandardMaterial({color,roughness});
@@ -19,7 +20,15 @@ export function buildGardenDistrict(b,m,paintedSign) {
   const {left,right,front,back}=gardenDistrict;
   box((left+right)/2,-.205,(front+back)/2,75,.22,back-front+28,m.earth,flat);
   floor((left+right)/2,(front+back)/2,right-left,back-front,0,m.earth,.18);
-  for(const x of [left,right])wall(x,.45,(front+back)/2,.18,.90,back-front,m.curb);
+  wall(left,.45,(front+back)/2,.18,.90,back-front,m.curb);
+  let edge = front;
+  for (const { z, width, path } of gardenMarketGates) {
+    const gateFront = z - width / 2;
+    wall(right,.45,(edge+gateFront)/2,.18,.90,gateFront-edge,m.curb);
+    b.floor(right-2.1,z,4.2,path,.023,sidewalk,.12);
+    edge = z + width / 2;
+  }
+  wall(right,.45,(edge+back)/2,.18,.90,back-edge,m.curb);
   wall((left+right)/2,.45,back,right-left,.90,.18,m.curb);
   for(const [a,edge] of [[left,gardenGate.x-gardenGate.width/2],[gardenGate.x+gardenGate.width/2,right]]) {
     wall((a+edge)/2,.50,front,edge-a,1,.16,m.curb);

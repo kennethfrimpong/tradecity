@@ -189,6 +189,7 @@
 
 #shop-counter.real-counter .atlas-head { border-width: 0 0 1px; }
 #shop-counter.real-counter .atlas-head h1, #my-orders .atlas-head h1 { font-size: clamp(29px, 6vw, 42px); }
+#shop-counter .atlas-head h1:focus { outline: none; }
 #shop-counter .real-actions,
 :is(#shop-counter, #my-orders) .atlas-foot {
   border-top: 1px solid var(--sheet-line);
@@ -200,6 +201,8 @@
 #my-orders > :is(p, ul, ol) { margin: 12px clamp(14px, 4vw, 22px); }
 #my-orders .atlas-foot { padding: 10px clamp(14px, 4vw, 22px); }
 #shop-counter .atlas-foot .district-primary { box-shadow: none; border-color: var(--sheet-night); }
+.visit #shop-counter .atlas-foot small { color: var(--sheet-muted); }
+.visit #shop-counter .atlas-foot strong { color: var(--sheet-ink); }
 #shop-counter :is(.real-form input, .real-form select, .real-form textarea) {
   border-color: #a9958e;
   background: #fffaf5;

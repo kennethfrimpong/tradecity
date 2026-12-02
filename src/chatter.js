@@ -104,6 +104,8 @@ const WELCOME = {
   fashion: ['Akwaaba! Everything is new this week.', 'You’re welcome, feel free to try anything on.'],
   chopbar: ['You’re welcome! Fufu or banku?', 'Sit anywhere, my dear. Light soup is ready.'],
   salon: ['You’re welcome, my dear! Braids or nails?', 'Sit, sit. Someone will be with you now.'],
+  books: ['Have a look through the new books by the door.', 'You’re welcome. Are you looking for a gift?'],
+  home: ['Take a look at the display by the window.', 'You’re welcome. Ask if you want to see another colour.'],
 };
 const NEXT = ['Next, please!', 'Who’s next?', 'Come, my dear.', 'Yes please?'];
 const THANKS = {
@@ -119,7 +121,11 @@ const GREET = {
 };
 
 export function timeOfDay(hour) { return hour < 12 ? 'morning' : hour < 17.5 ? 'day' : 'evening'; }
-export const welcomeFor = (kind, hour) => [...WELCOME[kind], ...GREET[timeOfDay(hour)]];
+export const welcomeFor = (shop, hour) => {
+  const lines = shop.compact || shop.real ? WELCOME[shop.kind]?.filter(line => !/Akwaaba|Chale!|Ten gig|Braids or nails|Fufu or|Light soup/.test(line)) : WELCOME[shop.kind];
+  const time = GREET[timeOfDay(hour)];
+  return [...(lines ?? []), ...(shop.compact ? time.slice(0, 1) : time)];
+};
 export const nextLines = () => NEXT;
 export const thanksFor = food => THANKS[food ? 'food' : 'other'];
 

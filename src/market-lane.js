@@ -32,8 +32,6 @@ export function buildMarketLane(b,m,sign){
     b.mesh(new THREE.PlaneGeometry(w,h),mat,x,y,z,{rotation:[0,Math.PI,0],shadow:false});
   };
   b.box(24,-.09,29.8,19.8,.18,22,m.paver[2],flat);
-  // Keep the new district connected around the existing street-end buildings.
-  b.block(30.4,25.86,7.8,7.3,0,4,true);
   b.wall(14.1,1.35,35.3,.35,2.7,11.2,m.peach);
   b.wall(19.15,1.65,40.65,10.3,3.3,.32,m.yellow);
   b.wall(30.95,1.65,40.65,5.9,3.3,.32,m.yellow);
@@ -42,7 +40,6 @@ export function buildMarketLane(b,m,sign){
   const returnSign=sign.wayfinding('MARKET LANE',1360,180);
   b.mesh(new THREE.PlaneGeometry(3.53,.47),returnSign,26.15,3.23,40.778,{shadow:false});
   b.wall(33.7,1.6,35.4,.32,3.2,10.4,m.cream);
-  b.block(19.9,1.51,7.3,12.18,0,3);
   for(const x of [16.3,19.7,22.65,30.3,32.7]){
     b.box(x,1.33,40.41,2.1,2.58,.16,m.green);
     for(let k=0;k<15;k++) b.box(x,.21+k*.16,40.314,2.07,.026,.02,m.zinc);

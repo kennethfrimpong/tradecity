@@ -48,8 +48,7 @@ export async function createVisitPhysics(obstacles,slabs=[],slopes=[]) {
     // West end of the walkable street; the businesses' own walls line both sides.
     [-64.45, 1.3, 13, .26, 3.2, 43],
     // Keep the Market Lane flank closed while Junction Road connects to East Junction.
-    [16.37, 1.3, -.18, .26, 3.2, 15.85],
-    [25.1, 1.3, 7.75, 17.7, 3.2, .22],
+    [25.15, 1.3, -7.75, 17.85, 3.2, .22],
     [33.86, 1.3, (eastEntry.back + 41) / 2, .26, 3.2, 41 - eastEntry.back],
     [-14.2, 1.3, 34.31, 4.6, 3.2, .26],
     [14.2, 1.3, 34.31, 4.6, 3.2, .26],

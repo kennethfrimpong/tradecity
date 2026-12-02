@@ -3,7 +3,7 @@
 import { courtyardBounds } from './district.js';
 import { gardenDistrict, gardenGate } from './garden-layout.js';
 import { insideMall, mallLevels, mallWalkSurface } from './mall-layout.js';
-import { eastCrossings, eastEntry, eastJunction, inEastJunction } from './east-junction-layout.js';
+import { eastCrossings, eastJunction, gardenMarketGates, inEastJunction } from './east-junction-layout.js';
 
 const step=.5, left=-64.5, top=-7.5;
 const cols=Math.ceil((eastJunction.right-left)/step)+1, rows=Math.ceil((gardenDistrict.back-top)/step)+1;
@@ -48,9 +48,10 @@ export function createRoutes(obstacles,level=0) {
       ? x<gardenDistrict.left+.35 || x>gardenDistrict.right-.35 || z>gardenDistrict.back-.35
       : z>=front ? !gate&&(x<west+.35 || x>east-.35 || z>back-.25) : x>33.5 || x<-64.2;
     const mallGround=insideMall(x,z);
-    const approach=x>=16 && x<eastJunction.left && z>=eastEntry.front+.35 && z<=eastEntry.back-.35;
+    const approach=x>=16 && x<eastJunction.left && z>=-7.4 && z<=18.8;
+    const gardenLink=gardenMarketGates.some(gate => Math.abs(x-gate.x)<.75 && Math.abs(z-gate.z)<gate.width/2-.42);
     const allowed=level||mallGround?mallWalkSurface(x,z,level):
-      inEastJunction(x,z,.35)||approach||!outside&&!(x>16&&z<19)&&!(z>33.8&&x<14.5);
+      inEastJunction(x,z,.35)||approach||gardenLink||!outside&&!(x>16&&z<19)&&!(z>33.8&&x<14.5);
     walkable[i]=allowed;
   }
   for(const {min,max} of solid){

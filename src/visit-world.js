@@ -17,10 +17,12 @@ import { furnishMarket } from './market.js';
 import { loadStreetLife } from './street-life.js';
 import { loadPeople } from './visit-people.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { businessAt } from './high-street.js';
 import { buildHighStreet, highStreetPeople } from './business-builder.js';
 import { createSpeech } from './chatter.js';
 import { buildStreetExtension, extensionLamps } from './street-extension.js';
 import { buildEastJunction } from './east-junction.js';
+import { buildStreetAdverts } from './street-adverts.js';
 import { eastJunction } from './east-junction-layout.js';
 import { buildWestEnd } from './west-end.js';
 
@@ -432,35 +434,8 @@ function storefront(b, m) {
   block(-1.63, 5.0, 1, .51, 0, 1.1);
 }
 
-function neighbor(b, m, x, width, depth, height, material, label, green) {
-  const { box, block, mesh } = b;
-  const facade = 2.42;
-  const z = facade - depth / 2;
-  box(x, .5 * height, z, width, height, depth, material);
-  block(x, z, width, depth, 0, height, true);
-  box(x, height + .08, z, width + .32, .2, depth + .37, m.curb);
-  box(x, .27, facade + .03, width, .54, .09, green ? m.darkGreen : m.rust);
-  const doorX = x + width * .13;
-  box(doorX, 1.31, facade + .045, width * .42, 2.29, .09, m.shade);
-  for (let y = .19; y <= 2.48; y += .095) {
-    box(doorX, y, facade + .115, width * .415, .044, .035, y % .3 < .065 ? m.iron : m.zinc);
-  }
-  box(doorX, 2.45, facade + .14, width * .44, .16, .35, m.iron);
-  box(doorX, .20, facade + .32, width * .45, .10, .53, m.curb);
-  box(x - width * .18, 1.75, facade + .038, width * .20, .8, .065, m.shade);
-  for (let i = 0; i < 5; i++) box(x - width * .18, 1.425 + i * .15, facade + .13, width * .21, .042, .17, m.rust);
-  box(x, 2.76, facade + .14, width + .045, .11, .82, green ? m.darkGreen : m.zinc);
-  if (label) {
-    const sign = paintedSign([{ text: label, y: 122, size: 88, color: '#303d35' }], green ? '#ccc6a8' : '#daccb2', 720, 230);
-    mesh(new THREE.PlaneGeometry(width * .72, .48), sign, x, Math.min(height - .31, 3.11), facade + .068, { shadow: false });
-  }
-}
-
 function outdoorDetails(b, m) {
   const { box, cylinder, ellipsoid, mesh, line, block } = b;
-  // The shuttered shells either side of Aunty Ama's are now real businesses (business-builder.js).
-  neighbor(b, m, 23.0, 9.5, 9.5, 4.8, m.cream, '', true);
-  neighbor(b,m,30,7,8.4,4.1,m.chalk,'',true);
   for (const x of [-13.65, 12.2]) {
     cylinder(x, 3.42, 6.84, .084, .137, 6.9, m.curb);
     box(x, 6.09, 6.82, 1.22, .07, .095, m.rust);
@@ -538,22 +513,6 @@ function outdoorDetails(b, m) {
     block(x, z, .54, .53, 0, .39);
   }
 
-  // Build the other side of the road so the neighborhood still reads when
-  // the player turns around or walks sideways along the pavement.
-  for (const [x, width, height, color] of [[17,9.6,4.5,m.chalk]]) {
-    box(x, height * .5, 25.8, width, height, 7.5, color);
-    block(x, 25.8, width, 7.5, 0, height, true);
-    box(x, height+.105, 25.8, width+.39, .19, 7.8, m.rust);
-    box(x, .31, 22.02, width+.03, .62, .11, m.skirting);
-    box(x, 1.38, 22.005, 1.37, 2.75, .07, m.darkGreen);
-    for (const dx of [-width*.30, width*.30]) {
-      const wx = x + dx;
-      box(wx, 1.91, 22.0, 1.16, 1.26, .085, m.iron);
-      box(wx, 1.22, 21.94, 1.27, .10, .27, m.curb);
-      for (let i = 0; i < 7; i++) box(wx, 1.36 + i*.16, 21.91, 1.14, .043, .078, m.zinc);
-    }
-    box(x, 2.9, 21.74, width * .77, .1, 1.02, m.zinc);
-  }
   for (const [x,z] of [[-6.66,20.31],[5.0,20.11],[11.01,20.80]]) {
     block(x,z,.72,.72,0,.54);
   }
@@ -737,6 +696,7 @@ export async function buildVisitWorld(scene, anisotropy) {
   buildPalmCourt(builder,m,paintedSign);
   buildGardenDistrict(builder,m,paintedSign);
   const setEastNight = buildEastJunction(builder,m,paintedSign,scene);
+  const adverts = buildStreetAdverts(builder);
   const fan = interior(builder, m, scene);
   const collision = builder.finish();
   const shopPeople = await highStreetPeople(scene, highStreet.spots, highStreet, speech);
@@ -820,8 +780,10 @@ export async function buildVisitWorld(scene, anisotropy) {
   }
   function poolLights(x,y,z){
     visitor.set(x,y+1.4,z);
+    const shop = businessAt(x,z)?.id;
+    const rank = anchor => anchor.source.userData.shopInterior === shop && shop ? -1 : anchor.point.distanceToSquared(visitor);
     const wanted=anchors.filter(a=>a.source.intensity>0&&a.point.distanceTo(visitor)<a.source.distance+14)
-      .sort((a,b)=>a.point.distanceToSquared(visitor)-b.point.distanceToSquared(visitor)).slice(0,activeLights);
+      .sort((a,b)=>rank(a)-rank(b)).slice(0,activeLights);
     for(const slot of pool)if(slot.anchor&&!wanted.includes(slot.anchor))slot.anchor=null;
     for(const anchor of wanted){
       if(pool.some(slot=>slot.anchor===anchor))continue;
@@ -839,6 +801,7 @@ export async function buildVisitWorld(scene, anisotropy) {
   const noonHaze=new THREE.Color(0xdacbb7), goldenHaze=new THREE.Color(0xe8b48a), nightHaze=new THREE.Color(0x354052);
   function trackLight(x,z,y){
     poolLights(x,y,z);
+    adverts.track(x,z);
     skyTint.position.set(x,y,z);
     sun.target.position.set(x,0,z);
     sun.position.copy(sun.target.position).add(lightDirection);
@@ -855,7 +818,7 @@ export async function buildVisitWorld(scene, anisotropy) {
     }
     const target = exchange ? 15 : shop ? 15 * THREE.MathUtils.smoothstep(x*shop.wing,4.9,7.3) : 0;
     shopFill.intensity = THREE.MathUtils.lerp(shopFill.intensity,target,.12);
-    if(z>67){
+    if(z>67 && x<49.2){
       const nearest=gardenLamps.reduce((best,p)=>Math.hypot(p[0]-x,p[1]-z)<Math.hypot(best[0]-x,best[1]-z)?p:best);
       gardenLight.position.set(nearest[0],3.03,nearest[1]);
       gardenLight.intensity=nightStrength*39;
@@ -886,6 +849,7 @@ export async function buildVisitWorld(scene, anisotropy) {
     nightStrength=1-light;
     for (const lamp of streetLamps) lamp.intensity=62*nightStrength;
     setEastNight(nightStrength);
+    adverts.setNight(nightStrength);
   }
   const streetPositions=[...people.pedestrianPositions,...life.crossing.positions,...busker.positions];
   const crossingNeighbors=[...crowd.positions,...companions.positions,...life.crossing.positions,...busker.positions];
@@ -915,7 +879,7 @@ export async function buildVisitWorld(scene, anisotropy) {
       shoppers.update(dt,p,escorts.length?[...shopperNeighbors,...escorts]:shopperNeighbors);
       mallCast.tick(dt,p);
       busker.update(dt,p,speech.hour??12);
-      highStreet.tick(dt,p);
+      highStreet.tick(dt,p,shoppers.positions);
       shopPeople.tick(dt,p);
       updateMovers(p.x,p.z);
     }

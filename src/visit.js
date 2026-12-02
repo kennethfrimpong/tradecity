@@ -720,7 +720,7 @@ function updateCamera(dt, first = false) {
   const cos = Math.cos(player.yaw);
   const pitchSin = Math.sin(player.pitch);
   const pitchCos = Math.cos(player.pitch);
-  const indoors = inRoom() || insideMall(player.x,player.z);
+  const indoors = inRoom() || insideMall(player.x,player.z) || Boolean(businessAt(player.x,player.z));
   const restDistance = seated ? 1.24 : indoors ? (mobile() ? 2.6 : 2.82) : (mobile() ? 4.05 : 4.25);
   const side = indoors ? .21 : .42;
   const seatLower = player.pose === 2 ? .58 : player.pose === 1 ? .28 : 0;

@@ -75,6 +75,14 @@ export function drawLogo(ctx, s, x, y, r) {
         ctx.beginPath(); ctx.arc(side * 14 * k, 18 * k, 10 * k, 0, Math.PI * 2); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(side * 9 * k, 10 * k); ctx.lineTo(-side * 18 * k, -30 * k); ctx.stroke();
       } break;
+    case 'books':
+      for (const side of [-1, 1]) {
+        ctx.beginPath(); ctx.roundRect(side < 0 ? -33 * k : 3 * k, -24 * k, 30 * k, 45 * k, 4 * k); ctx.fill();
+      }
+      break;
+    case 'home':
+      ctx.beginPath(); ctx.moveTo(-33 * k, -1 * k); ctx.lineTo(0, -29 * k); ctx.lineTo(33 * k, -1 * k); ctx.stroke();
+      ctx.fillRect(-21 * k, 0, 42 * k, 27 * k); break;
   }
   ctx.restore();
 }
@@ -194,12 +202,12 @@ export function buildHighStreet(b, m, scene) {
     const diner = (u, v, lookU, lookV, top) => spots.push({ kind: 'diner', at: look(u, v), toward: look(lookU, lookV), top, shop: s.id });
 
     // ---- Shell -------------------------------------------------------------
-    const facade = tinted({ burger: '#F1E7D6', chicken: '#4A4240', phone: '#F1EEF6', pharmacy: '#F4F4EF', bakery: '#D9A27A',
+    const facade = tinted(s.facade ?? { burger: '#F1E7D6', chicken: '#4A4240', phone: '#F1EEF6', pharmacy: '#F4F4EF', bakery: '#D9A27A',
       grocery: '#EFE6D6', bank: '#D8D2C4', fashion: '#F1DFE6', chopbar: '#E0C79A', salon: '#EADCF2' }[s.kind]);
     const inside = tinted({ burger: '#F6EFE3', chicken: '#F3E9DE', phone: '#FBFAFD', pharmacy: '#F7FAF7', bakery: '#F5E6CF',
-      grocery: '#F6F3EC', bank: '#EEEAE1', fashion: '#FBF1F4', chopbar: '#EBD9B4', salon: '#F7EEF9' }[s.kind]);
+      grocery: '#F6F3EC', bank: '#EEEAE1', fashion: '#FBF1F4', chopbar: '#EBD9B4', salon: '#F7EEF9', books: '#f0e3cf', home: '#efe8d9' }[s.kind]);
     const floorMat = tile({ burger: '#D9D5CC', chicken: '#BDB3A9', phone: '#ECEBEF', pharmacy: '#F0F1EE', bakery: '#C9A27C',
-      grocery: '#E3E1DA', bank: '#CFCAC0', fashion: '#E9E2DC', chopbar: '#B79B78', salon: '#E8E0EC' }[s.kind]);
+      grocery: '#E3E1DA', bank: '#CFCAC0', fashion: '#E9E2DC', chopbar: '#B79B78', salon: '#E8E0EC', books: '#bca186', home: '#d0c1ac' }[s.kind]);
     wl(-half + .13, H / 2, D / 2, .26, H, D, facade);
     wl(half - .13, H / 2, D / 2, .26, H, D, facade);
     wl(0, H / 2, D - .13, W, H, .26, facade);
@@ -213,13 +221,16 @@ export function buildHighStreet(b, m, scene) {
     bx(0, .06, D - .29, W - .56, .12, .03, darkSteel, flat);
     // Ceiling light panels (each shop has its own glow, so it can go dark at closing time).
     const lit = glow.clone();
+    if (s.compact && s.food) lit.emissive.set(0xffdcac);
     for (let u = -half + 1.6; u < half - 1; u += 2.4) for (let v = 1.6; v < D - 1; v += 2.4) bx(u, 3.36, v, .9, .03, .9, lit, flat);
-    const light = new THREE.PointLight(['bank', 'pharmacy', 'phone', 'grocery'].includes(s.kind) ? 0xf3f7ff : 0xffe7c8, 20, 10, 1.45);
-    light.position.set(X(0), 3.05, Z(D * .48));
+    const light = new THREE.PointLight(['bank', 'pharmacy', 'phone', 'grocery'].includes(s.kind) ? 0xf3f7ff : 0xffe7c8,
+      s.compact ? 14 : 20, 10, s.compact ? 1.6 : 1.45);
+    light.position.set(X(0), s.compact ? 2.66 : 3.05, Z(D * .48));
+    light.userData.shopInterior = s.id;
     scene.add(light);
 
     // ---- Shopfront: pilasters, bulkheads, glazing, door, fascia and canopy ---
-    const dU = s.doorU, dHalf = 1.0;
+    const dU = s.doorU, dHalf = W < 4 ? .76 : 1;
     wl(-half + .25, H / 2, .13, .5, H, .26, facade);
     wl(half - .25, H / 2, .13, .5, H, .26, facade);
     wl(0, (3.0 + H) / 2, .13, W - 1.0, H - 3.0, .26, facade);
@@ -237,16 +248,17 @@ export function buildHighStreet(b, m, scene) {
     bx(dU, 2.76, .13, dHalf * 2, .44, .025, m.glass, flat);
     for (const side of [-1, 1]) {
       const leaf = new THREE.Group();
-      leaf.add(new THREE.Mesh(new THREE.BoxGeometry(1.0, 2.44, .03), doorGlass));
+      leaf.add(new THREE.Mesh(new THREE.BoxGeometry(dHalf, 2.44, .03), doorGlass));
       // The frame is one mesh: four bars merged.
-      const bars = [[-.48, 0, .05, 2.44], [.48, 0, .05, 2.44], [0, 1.19, 1.0, .06], [0, -1.19, 1.0, .06]]
+      const edge = dHalf / 2 - .025;
+      const bars = [[-edge, 0, .05, 2.44], [edge, 0, .05, 2.44], [0, 1.19, dHalf, .06], [0, -1.19, dHalf, .06]]
         .map(([x, y, w, h]) => new THREE.BoxGeometry(w, h, .045).translate(x, y, 0));
       leaf.add(new THREE.Mesh(mergeGeometries(bars), darkSteel));
       bars.forEach(bar => bar.dispose());
-      const push = new THREE.Mesh(new THREE.BoxGeometry(.04, .5, .06), steel); push.position.set(-side * .38, 0, 0); leaf.add(push);
-      leaf.position.set(X(dU + side * .5), 1.25, Z(.2));
+      const push = new THREE.Mesh(new THREE.BoxGeometry(.04, .5, .06), steel); push.position.set(-side * dHalf * .38, 0, 0); leaf.add(push);
+      leaf.position.set(X(dU + side * dHalf * .5), 1.25, Z(.2));
       scene.add(leaf);
-      doors.push({ leaf, closed: X(dU + side * .5), open: X(dU + side * 1.45), point: s.at(dU, .1), t: 0 });
+      doors.push({ leaf, closed: leaf.position.x, open: X(dU + side * dHalf * 1.45), point: s.at(dU, .1), t: 0 });
     }
     b.floor(X(dU), Z(-.12), 2.2, .5, .02, m.curb, .1);
     // Roller shutter: rolled up into its box while open, pulled down after closing time.
@@ -258,15 +270,25 @@ export function buildHighStreet(b, m, scene) {
     shutter.scale.y = .001;
     shutter.visible = false;
     scene.add(shutter);
-    fronts.push({ shop: s, lit, light, shutter, open: true, wanted: true, t: 0, place: [X(0), Z(-.05)], move: null, doors: doors.slice(-2) });
+    const front = { shop: s, lit, light, shutter, open: true, wanted: true, t: 0, place: [X(0), Z(-.05)], move: null, doors: doors.slice(-2) };
+    front.doors.forEach(door => { door.front = front; });
+    fronts.push(front);
     // Fascia sign and canopy.
     const signY = H >= 5.2 ? 3.62 : (3.18 + H) / 2, signH = H >= 5.2 ? .82 : Math.min(1.05, H - 3.3);
     bx(0, signY, -.03, W - 1.3, signH + .1, .06, darkSteel);
     pl(0, signY, -.07, W - 1.45, signH, fasciaMaterial(s, W - 1.45, signH));
     if (s.kind !== 'bank') {
-      bx(0, 3.06, -.62, W - .6, .12, 1.2, brand);
-      bx(0, 2.97, -1.2, W - .6, .22, .05, accent);
+      const reach = s.frontage === 'studio' ? .74 : 1.2;
+      bx(0, 3.06, -reach * .52, W - .6, .12, reach, brand);
+      bx(0, 2.97, -reach, W - .6, .16, .05, accent);
       for (const u of [-half + .6, half - .6]) b.line([X(u), 3.2, Z(-1.15)], [X(u), 3.9, Z(-.02)], .02, darkSteel);
+      if (s.compact) {
+        bx(0, 2.985, -reach * .57, W - .92, .026, .049, lit, flat);
+        const entryLight = new THREE.PointLight(0xffd2a0, 0, 6.8, 2);
+        entryLight.position.set(X(0), 2.83, Z(-reach));
+        scene.add(entryLight);
+        front.entryLight = entryLight;
+      }
     }
     if (s.upper) for (let u = -half + 1.6; u < half - 1; u += 2.3) {
       bx(u, 4.6, -.02, 1.25, .95, .06, m.window);
@@ -333,6 +355,67 @@ export function buildHighStreet(b, m, scene) {
     };
     const posMachines = (us, v) => { for (const u of us) { bx(u, 1.2, v, .34, .24, .05, screenOff, { rotation: [-.35, 0, 0] }); bx(u, 1.08, v + .05, .1, .1, .1, black); } };
     const cv = s.counter.v, cu = s.counter.u;
+
+    if (s.compact) {
+      const narrow = W < 5.2;
+      const range = Math.min(2.12, half - .5);
+      const lane = narrow ? half - .36 : half - .58;
+      counter(-range, range, cv, { front: brand, top: wood, d: .62 });
+      posMachines([Math.min(range - .35, .65)], cv - .06);
+      staff(0, cv + .83, s.food ? 'customer' : 'reader', cv - 1.7, { apron: s.food ? s.brand : undefined });
+      const tag = s.food ? 'ORDER & PICKUP' : s.kind === 'salon' ? 'APPOINTMENTS' : 'CHECKOUT';
+      const sign = textMaterial(tag, s.brand, s.ink, { glow: .35 });
+      pl(0, 2.85, D - .31, Math.min(2.5, W - .7), .27, sign);
+      if (s.food) {
+        const menu = menuMaterial(s, s.products.slice(0, 3), s.category, true);
+        pl(0, 2.02, D - .32, Math.min(2.9, W - .7), 1.19, menu);
+        // Order and pickup share the rear counter. Window seating leaves the door axis open.
+        for (const v of [2.02, 4.1].filter(v => v < cv - 1.9)) {
+          const u = -half + .9;
+          table(u, v, .84, .65, { top: wood });
+          chair(u, v - .56, [0, -1], accent);
+          pendant(u, v);
+          if (v < 3) diner(u, v - .56, u, v, s.accent);
+        }
+        bx(lane, .68, 1.92, .30, 1.36, .91, darkSteel);
+        pl(lane - .18, 1.1, 1.9, .42, .44, textMaterial('PICKUP', s.brand, s.ink, { size: .27 }));
+        blk(lane, 1.92, .32, .91, 0, 1.36);
+      } else if (s.kind === 'phone') {
+        // Low demo tables keep the support counter visible from the door.
+        for (const side of [-1, 1]) {
+          const u = side * (half - .66);
+          table(u, 2.42, .73, 1.02, { h: .90, top: white });
+          for (const v of [2.24, 2.59]) bx(u, .95, v, .16, .035, .24, glassCase);
+          wallShelvesV(side * lane, 3.52, Math.max(4.35, cv - 1.4), [1.08, 1.55], side);
+        }
+      } else if (s.kind === 'salon') {
+        for (const v of [2.1, 3.72]) {
+          const u = -half + 1.0;
+          ps(-half + .26, 1.65, v, .83, 1.12, mirror, 1);
+          chair(u, v, [1, 0], brand);
+          bx(-half + .38, .91, v, .25, .05, .9, wood);
+          blk(u, v, .47, .48, 0, .9);
+        }
+      } else {
+        // Merchandising follows the category. Lower displays preserve a straight aisle to checkout.
+        for (const side of [-1, 1]) {
+          const u = side * lane;
+          if (s.kind === 'fashion' && !narrow) {
+            b.line([X(u), 1.79, Z(1.72)], [X(u), 1.79, Z(4.97)], .035, darkSteel);
+            for (let v = 1.83; v < 4.90; v += .23) bx(u - side * .08, 1.44, v, .43, .63, .105, pick(goods), flat);
+            blk(u, 3.33, .56, 3.3, 0, 1.85);
+          } else wallShelvesV(u, 1.67, Math.max(3.25, cv - 1.33), [.55, .99, 1.45], side);
+        }
+        if (!narrow) {
+          const u = -half + 1.88;
+          table(u, 2.60, .92, 1.40, { h: .76, top: wood });
+          if (s.kind === 'home') {
+            for (const v of [2.16, 2.68, 3.06]) b.cylinder(X(u), .88, Z(v), .17, .14, .24, pick(goods), flat, 14);
+          } else for (const v of [2.2, 2.51, 2.83]) bx(u, .836, v, .52, .12, .19, pick(goods), flat);
+        }
+      }
+      continue;
+    }
 
     if (s.kind === 'burger') {
       counter(cu - 2.8, cu + 2.8, cv, { front: brand, top: white });
@@ -593,7 +676,11 @@ export function buildHighStreet(b, m, scene) {
   // Opening hours: at closing time the lights go down and the shutter comes down (and blocks the
   // doorway). A shop never closes on a player who is still inside; it waits until they leave.
   function setHour(hour) {
-    for (const front of fronts) front.wanted = isOpenAt(front.shop, hour);
+    const night = 1 - THREE.MathUtils.smoothstep(Math.sin((hour - 6) * Math.PI / 12), -.09, .27);
+    for (const front of fronts) {
+      front.wanted = isOpenAt(front.shop, hour);
+      if (front.entryLight) front.entryLight.intensity = front.wanted ? 13 + 30 * night : 0;
+    }
   }
   function start(physics) {
     fronts.forEach((front, i) => {
@@ -615,16 +702,16 @@ export function buildHighStreet(b, m, scene) {
   }
 
   // Sliding doors open as you approach.
-  function tick(dt, player) {
+  function tick(dt, player, pedestrians = []) {
     for (const front of fronts) {
       settle(front, player);
       front.t = THREE.MathUtils.damp(front.t, front.open ? 0 : 1, 1.6, dt);
       front.shutter.scale.y = Math.max(.001, front.t);
       front.shutter.visible = front.t > .01;
     }
+    const nearby = [player, ...pedestrians];
     for (const door of doors) {
-      const front = fronts.find(f => f.doors.includes(door));
-      const near = front?.open !== false && Math.hypot(door.point[0] - player.x, door.point[1] - player.z) < 2.6;
+      const near = door.front.open && nearby.some(p => (door.point[0] - p.x) ** 2 + (door.point[1] - p.z) ** 2 < 2.6 ** 2);
       door.t = THREE.MathUtils.damp(door.t, near ? 1 : 0, 5, dt);
       door.leaf.position.x = THREE.MathUtils.lerp(door.closed, door.open, door.t);
     }
@@ -755,10 +842,10 @@ export async function highStreetPeople(scene, spots, highStreet, speech) {
     const voice = clerk.model === 'ama' || clerk.hair !== 'crop' ? 'f' : 'm';
     const say = text => highStreet.isOpen(shop.id) && speech.say(clerk.person, text, { voice, cast: 'staff', rate: [1, .96, 1.04][shop.id.length % 3] });
     speech.staff[shop.id] = {
-      person: clerk.person, name: CLERKS[shop.id], shop, voice, say,
+      person: clerk.person, name: shop.clerk ?? CLERKS[shop.id], shop, voice, say,
       next: () => say(speech.pick(nextLines())),
       thanks: () => say(speech.pick(thanksFor(EATERIES.has(shop.kind)))),
-      welcome: () => say(speech.pick(welcomeFor(shop.kind, speech.hour))),
+      welcome: () => say(speech.pick(welcomeFor(shop, speech.hour))),
     };
   }
   // All the meals are one mesh.

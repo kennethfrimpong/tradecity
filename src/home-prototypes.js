@@ -207,6 +207,7 @@ const intro = {
   'palm-court':'Food counters, a barber, and repairs',
   garden:'A covered market beside Palm Gardens',
   'east-junction':'Side streets and shaded seating at Agoo Square',
+  'lantern-row':'Evening shops and a footpath to Palm Gardens',
 };
 function adjacentStop(step){
   const index=stops.findIndex(item=>item.id===state.stop);
