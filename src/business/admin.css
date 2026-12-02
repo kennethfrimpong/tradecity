@@ -269,3 +269,9 @@
 @media (max-width: 540px) {
   .ops-engagement-metrics { grid-template-columns: 1fr; }
 }
+.ops-engagement-tabs { display: flex; gap: 6px; }
+.ops-engagement-tabs .secondary { font-size: 12px; white-space: nowrap; }
+.ops-engagement-tabs [aria-pressed=true] { color: #b4efd9; border-color: #527e70; background: #1c362f; }
+@media (max-width: 540px) {
+  .ops-panel-head:has(.ops-engagement-tabs) { align-items: flex-start; flex-wrap: wrap; }
+}

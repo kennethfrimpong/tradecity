@@ -88,3 +88,10 @@ button:focus-visible,a:focus-visible,canvas:focus-visible { outline:3px solid #a
 @media(max-width: 440px) {
   .boutique-angles button, .boutique-motion { padding-inline: 9px; }
 }
+
+.boutique { min-height: 100svh; background: #f5f1e8; color: #262520; font-family: 'DM Sans Variable', system-ui, sans-serif; }
+.boutique-stage canvas { top: 9px; bottom: 61px; height: calc(100% - 70px); }
+.comparing .boutique-stage canvas { top: 29px; bottom: 61px; height: calc(100% - 90px); }
+@media(max-width: 540px) {
+  .comparing .boutique-stage { height: 325px; }
+}
