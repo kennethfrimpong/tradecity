@@ -167,8 +167,8 @@ export function makeCityShowcase(id, scene, box, sign, glass) {
       const step=a ? smooth(elapsed,0,1.35) : 1;
       position(person,people.x+(a?-.48-(1-step)*.85:.61),people.z+(a?.37-(1-step)*.26:-.19),a?-1.14:1.96,id==='london'?.16:.20);
       const speaking=speaker===(a?'first':'second');
-      tag.material.color.set(speaking?'#c1f5dc':'#ffffff');
-      tag.scale.set(speaking?1.15:1.06,.24,1);
+      tag.visible=!speaking;
+      tag.scale.set(1.06,.24,1);
       if(dt>0){
         const advance=a&&elapsed<1.35 ? (step-smooth(elapsed-dt,0,1.35))*.89/dt : 0;
         person.animate(dt,advance,a?-.08:.09);
@@ -190,7 +190,7 @@ export function makeCityShowcase(id, scene, box, sign, glass) {
     const lines=shot===1?story.shopping:shot===2?story.talking:[];
     const line=lines.find(({from,to})=>elapsed>=from&&elapsed<to);
     const kind=shot===2?'Nearby voice · preview':story.tradeKind;
-    const cue=line?{id:`${id}-${loop}-${shot}-${line.from}`,name:names[line.role],text:line.text,locale:story.locale,kind,player:shot===2,role:line.role}:null;
+    const cue=line?{clip:line.clip,id:`${id}-${loop}-${shot}-${line.from}`,name:names[line.role],text:line.text,locale:story.locale,kind,player:shot===2,role:line.role}:null;
     const camera=[arrival,order,people][shot];
     const nextAt=start+[opening,shopEnd,span()][shot];
     tradeLight.visible=shot===1;
@@ -203,6 +203,8 @@ export function makeCityShowcase(id, scene, box, sign, glass) {
     handset.visible=handoff.visible=false;
     if(shot===1)trade(elapsed,dt,line?.role);
     if(shot===2)nearby(elapsed,dt,line?.role);
-    return {from:camera.from,toward:camera.toward,shot,cue,nextAt};
+    const actor={seller:clerk,buyer,first:players[0]?.person,second:players[1]?.person}[line?.role];
+    const speaker=actor?.body.getObjectByName('Head');
+    return {from:camera.from,toward:camera.toward,shot,cue,nextAt,speaker};
   }};
 }

@@ -4,7 +4,8 @@ import '@fontsource-variable/manrope';
 import './home-prototypes.css';
 import './tradecity-home.css';
 import { streetPreviewNames } from './city-street-previews.js';
-import { createHomeSoundtrack } from './home-soundtrack.js';
+import { createHomeSoundtrack, homeAudioPreference, saveHomeAudioPreference } from './home-soundtrack.js';
+import { createHomePreviewVoice } from './home-preview-voice.js';
 import { mountHomePlayer } from './home-player.js';
 import { cities, futureCities } from './cities.js';
 import { modelCities } from './home-diorama.js';
@@ -44,9 +45,9 @@ const continents = {
 const continentOf = id => Object.keys(continents).find(name=>continents[name].includes(id));
 const isFeatured = id => modelCities.includes(id);
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-let previewAudio=false, activeCue=null, recentSpeech='';
-const soundtrack=liveHome?createHomeSoundtrack(()=>renderAudioSettings()):null;
-const voiceOutput=window.speechSynthesis;
+let previewAudio=homeAudioPreference('dialogue'), activeCue=null, audioGesture=false, subtitle;
+const soundtrack=liveHome?createHomeSoundtrack(renderAudioSettings):null;
+const previewVoice=liveHome?createHomePreviewVoice(renderAudioSettings):null;
 const places=[...cities,...futureCities];
 const featured=modelCities.map(id=>places.find(city=>city.id===id));
 const find = id => places.find(place=>place.id===id);
@@ -157,7 +158,8 @@ const audioSettings = () => `<details class="home-popover home-audio-settings">
   <summary aria-label="Home audio and lighting" title="Home audio and lighting">${icon('mute')}</summary>
   <div class="home-popover-panel">
     <button type="button" data-action="home-music" aria-pressed="false"><span>Music</span><span class="home-switch" aria-hidden="true"></span></button>
-    ${voiceOutput?`<button type="button" data-action="preview-audio" aria-pressed="false"><span>Preview dialogue</span><span class="home-switch" aria-hidden="true"></span></button>`:''}
+    ${previewVoice?.supported?`<button type="button" data-action="preview-audio" aria-pressed="true"><span>Preview dialogue</span><span class="home-switch" aria-hidden="true"></span></button>`:''}
+    <p class="home-audio-state" hidden>Tap or press a key to start sound.</p>
     <a class="home-track-credit" hidden target="_blank" rel="noopener"></a>
     ${state.city==='tradecity'?'<div class="home-mobile-light"><span>Lighting</span><button type="button" data-action="day" aria-pressed="'+!state.night+'">Sundown</button><button type="button" data-action="night" aria-pressed="'+state.night+'">Night</button></div>':''}
     <a class="home-audio-credits" href="./credits.txt" target="_blank" rel="noopener">Music credits</a>
@@ -326,7 +328,7 @@ function afterHours(){
       ${city.upcoming?'':`<div class="home-night-toggle" aria-label="Preview lighting"><button type="button" data-action="day" aria-pressed="${!state.night}">${icon('sunrise')} Sundown</button><button type="button" data-action="night" aria-pressed="${state.night}">${icon('moon')} Night</button></div>`}
       ${liveHome&&city.upcoming?'':openCity()}
     </div>
-    ${neighborhood?'<aside class="home-preview-subtitle" aria-label="Preview dialogue" hidden><div class="home-subtitle-meta"><span class="home-subtitle-context"></span><button type="button" class="home-voice-demo-link" data-action="voice-demo" hidden>Watch room demo</button></div><div role="status"><b></b><span class="home-subtitle-line"></span></div></aside>':''}
+    ${neighborhood?'<aside class="home-preview-subtitle" aria-label="Preview dialogue" role="status" hidden><b></b><span class="home-subtitle-line"></span></aside><button type="button" class="home-voice-demo-link" data-action="voice-demo" hidden>Watch room demo</button>':''}
     ${liveHome?citySelector():city.upcoming?'':`<nav class="home-night-stops" aria-label="Night viewpoints">${stops.map(item=>arrivalButton(item,`<span class="home-night-thumb" style="${photo(item.id)}"></span><b>${item.name}</b>`)).join('')}</nav>`}
   </section>`;
 }
@@ -357,6 +359,7 @@ function sceneImage(){
 
 function render(){
   main.innerHTML=views[state.concept]();
+  subtitle=main.querySelector('.home-preview-subtitle');
   main.querySelector('.home-stage-slot').append(host);
   const city=selected();
   if(liveHome){
@@ -433,7 +436,9 @@ reducedMotion.addEventListener('change',event=>{
 function renderAudioSettings() {
   const settings=main.querySelector('.home-audio-settings');
   if(!settings)return;
-  settings.querySelector('summary').innerHTML=icon(soundtrack.enabled||previewAudio?'audio':'mute');
+  const blocked=soundtrack.status==='blocked'||(previewAudio&&previewVoice.blocked);
+  settings.querySelector('.home-audio-state').hidden=!blocked;
+  settings.querySelector('summary').innerHTML=icon(!blocked&&(soundtrack.enabled||previewAudio)?'audio':'mute');
   settings.querySelector('[data-action="home-music"]').setAttribute('aria-pressed',String(soundtrack.enabled));
   settings.querySelector('[data-action="preview-audio"]')?.setAttribute('aria-pressed',String(previewAudio));
   const credit=settings.querySelector('.home-track-credit');
@@ -461,19 +466,28 @@ document.addEventListener('keydown',event=>{
 });
 
 function renderSubtitle(cue) {
-  const subtitle=main.querySelector('.home-preview-subtitle');
   if(!subtitle)return;
   const voiceScene=host.dataset.shot==='2';
-  subtitle.hidden=!cue&&!voiceScene;
+  main.querySelector('.home-voice-demo-link').hidden=!voiceScene;
+  subtitle.hidden=!cue;
   subtitle.classList.toggle('is-nearby',voiceScene);
-  subtitle.querySelector('.home-subtitle-context').textContent=cue?.kind??'Nearby voice · preview';
-  subtitle.querySelector('.home-voice-demo-link').hidden=!voiceScene;
-  const line=subtitle.querySelector('[role="status"]');
-  line.hidden=!cue;
   if(cue){
     subtitle.querySelector('b').textContent=cue.name+(cue.player?' · Speaking':'');
     subtitle.querySelector('.home-subtitle-line').textContent=cue.text;
   }
+}
+
+function positionSubtitle(point) {
+  if(!subtitle || subtitle.hidden)return;
+  subtitle.classList.toggle('is-anchored',Boolean(point));
+  if(!point)return;
+  const w=subtitle.offsetWidth, h=subtitle.offsetHeight;
+  const center=Math.max(w/2+14,Math.min(point.width-w/2-14,point.x));
+  const y=Math.max(h+25,point.y);
+  subtitle.style.setProperty('--speech-x',center.toFixed(1)+'px');
+  subtitle.style.setProperty('--speech-y',y.toFixed(1)+'px');
+  const tip=Math.max(10-w/2,Math.min(w/2-10,point.x-center));
+  subtitle.style.setProperty('--speech-tail',tip.toFixed(1)+'px');
 }
 
 function showVoiceDemo() {
@@ -485,7 +499,7 @@ function showVoiceDemo() {
   const video=playerDialog.querySelector('video');
   playerDialog.querySelector('button').onclick=()=>playerDialog.close();
   soundtrack.suspend(true);
-  voiceOutput?.cancel();
+  previewVoice?.stop();
   playerDialog.addEventListener('close',()=>{
     video.pause();
     soundtrack.suspend(false);
@@ -495,16 +509,21 @@ function showVoiceDemo() {
 }
 
 function speakPreviewCue(cue) {
-  if(!previewAudio||!cue||recentSpeech===cue.id||state.paused||dialog.open||playerDialog.open||document.hidden)return;
-  recentSpeech=cue.id;
-  voiceOutput.cancel();
-  const line=new SpeechSynthesisUtterance(cue.text);
-  line.lang=cue.locale;
-  const voices=voiceOutput.getVoices();
-  const local=voices.filter(voice=>voice.localService&&voice.lang.toLowerCase()===cue.locale.toLowerCase());
-  line.voice=local[cue.role==='buyer'||cue.role==='second'?1:0]??local[0]??null;
-  line.rate=.96;
-  voiceOutput.speak(line);
+  if(!previewAudio||!cue||state.paused||dialog.open||playerDialog.open||document.hidden)return;
+  if(!audioGesture&&soundtrack.status==='blocked')return;
+  previewVoice.speak(cue);
+}
+
+function unlockHomeAudio(event) {
+  if(!event.isTrusted||event.repeat||dialog.open||playerDialog.open)return;
+  audioGesture=true;
+  soundtrack.unlock();
+  previewVoice.unlock();
+  speakPreviewCue(activeCue);
+}
+if(liveHome){
+  document.addEventListener('click',unlockHomeAudio);
+  document.addEventListener('keydown',unlockHomeAudio);
 }
 
 function previewCue(cue,shot) {
@@ -514,13 +533,13 @@ function previewCue(cue,shot) {
   if(changedShot&&!reducedMotion.matches)canvas.animate([{filter:'brightness(.75)'},{filter:'brightness(1)'}],{duration:300});
   activeCue=cue;
   soundtrack?.duck(Boolean(cue&&previewAudio));
-  if(!cue)voiceOutput?.cancel();
+  if(!cue)previewVoice?.stop();
   renderSubtitle(cue);
   speakPreviewCue(cue);
 }
-window.addEventListener('pagehide',()=>voiceOutput?.cancel());
-document.addEventListener('visibilitychange',()=>{if(document.hidden)voiceOutput?.cancel();});
-for(const element of [dialog,playerDialog])element.addEventListener('focusin',()=>{if(element.open)voiceOutput?.cancel();});
+window.addEventListener('pagehide',()=>previewVoice?.stop());
+document.addEventListener('visibilitychange',()=>{if(document.hidden)previewVoice?.stop();});
+for(const element of [dialog,playerDialog])element.addEventListener('focusin',()=>{if(element.open)previewVoice?.stop();});
 
 function change(update, trigger){
   const data=trigger?.dataset;
@@ -594,17 +613,18 @@ function click(event){
     soundtrack.toggle();
   }else if(action==='preview-audio'){
     previewAudio=!previewAudio;
+    saveHomeAudioPreference('dialogue',previewAudio);
     soundtrack.duck(Boolean(previewAudio&&activeCue));
     renderAudioSettings();
-    if(previewAudio){recentSpeech='';speakPreviewCue(activeCue);}
-    else voiceOutput.cancel();
+    if(previewAudio){previewVoice.unlock();speakPreviewCue(activeCue);}
+    else previewVoice.stop();
   }else if(action==='voice-demo'){
     showVoiceDemo();
   }else if(action==='preview-next'){
-    voiceOutput?.cancel();
+    previewVoice?.stop();
     stage.nextPreviewScene?.();
   }else if(action==='cycle'){
-    if(!state.paused)voiceOutput?.cancel();
+    if(!state.paused)previewVoice?.stop();
     change({paused:!state.paused},button);
   }else if(stop){
     change({stop,centered:true},button);
@@ -687,7 +707,7 @@ stage=createHomeScene(canvas,pins=>{
   host.classList.toggle('is-loading',status==='loading');
   if(status==='ready'||status==='fallback')scheduleRotation();
   stageNote.textContent=status==='loading'?'Loading city preview…':status==='fallback'?'Still preview': '';
-},previewCue);
+},previewCue,positionSubtitle);
 render();
 window.addEventListener('popstate',()=>{readLocation();render();});
 window.addEventListener('pageshow',event=>{if(event.persisted&&liveHome)render();});

@@ -85,10 +85,15 @@ const plan = Object.entries(SOUNDS).flatMap(([name, [prompt, seconds, opts = {}]
     id: hash('tradecity', MODEL, prompt.trim(), `seconds=${seconds}`, `loop=${Boolean(opts.loop)}`, `take=${take}`),
   })));
 // Spoken lines: v4 costs about one credit per character of `say`.
-for (const [name, l] of Object.entries(LINES))
-  plan.push({ name, take: 0, speaker: l.speaker, voice: l.voice, say: l.say, text: l.text, id: hash('tradecity', VOICE_MODEL, l.voice, l.say) });
+const uncast = [];
+for (const [name, l] of Object.entries(LINES)) {
+  const entry = { name, take: 0, speaker: l.speaker, voice: l.voice, say: l.say, text: l.text };
+  if (l.voice) plan.push({ ...entry, id: hash('tradecity', VOICE_MODEL, l.voice, l.say) });
+  else uncast.push(entry);
+}
 const file = x => new URL(`${x.id}.mp3`, audioDir);
 const picked = name => only.some(o => o.endsWith('*') ? name.startsWith(o.slice(0, -1)) : o === name);
+const pendingCast = withVoices ? uncast.filter(x => !only.length || picked(x.name)) : [];
 const missing = plan.filter(x => !existsSync(file(x)) && (x.voice ? withVoices : true) && (!only.length || picked(x.name)));
 const todo = [...new Map(missing.map(x => [x.id, x])).values()];
 const cost = x => x.voice ? x.say.length : x.seconds * 40;
@@ -98,7 +103,13 @@ if (process.argv.includes('--voice-list')) {
   for (const x of plan.filter(x => x.voice && (!only.length || picked(x.name)))) {
     console.log(csv([existsSync(file(x)) ? 'Recorded' : 'Missing', x.speaker, x.name, x.say, x.text, x.say.length]));
   }
+  for (const x of pendingCast) {
+    console.log(csv(['Needs casting', x.speaker, x.name, x.say, x.text, x.say.length]));
+  }
   process.exit(0);
+}
+if (pendingCast.length) {
+  console.log(`${pendingCast.length} preview lines await ElevenLabs casting in src/voice-lines.js`);
 }
 const credits = todo.reduce((n, x) => n + cost(x), 0);
 console.log(`${plan.length} clip entries, ${todo.length} unique takes to make (roughly ${Math.round(credits)} credits at most)`);

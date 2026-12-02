@@ -85,6 +85,30 @@ const cities = {
   },
 };
 
+const direction = {
+  buyer:'[naturally, to the person at the counter]',
+  seller:'[warmly and conversationally, at the counter]',
+  first:'[casually, talking to a nearby friend]',
+  second:'[casually, replying to a nearby friend]',
+};
+const voiceSlot=(city,role)=>`preview-${city}-${role}`;
+function previewClip(city,role,text) {
+  let hash=2166136261;
+  for(const char of text)hash=Math.imul(hash^char.codePointAt(0),16777619);
+  return `${voiceSlot(city,role)}-${(hash>>>0).toString(36)}`;
+}
+
+export function previewVoiceLines() {
+  const lines={};
+  for(const [city,{trade,nearby}] of Object.entries(cities)){
+    const scripts=[...trade.map(scene=>scene.lines),...nearby];
+    for(const [role,text] of scripts.flat()){
+      lines[previewClip(city,role,text)]={speaker:voiceSlot(city,role),say:direction[role]+' '+text};
+    }
+  }
+  return lines;
+}
+
 function shuffled(values, random) {
   const result = values.slice();
   for (let end = result.length - 1; end > 0; end--) {
@@ -94,13 +118,13 @@ function shuffled(values, random) {
   return result;
 }
 
-function timeLines(lines, delay) {
+function timeLines(city, lines, delay) {
   let time = delay;
   return lines.map(([role, text]) => {
     const from = time;
     const to = from + Math.max(2.05, .65 + text.split(/\s+/).length * .32);
     time = to + .19;
-    return { role, text, from, to };
+    return { role, text, from, to, clip:previewClip(city,role,text) };
   });
 }
 
@@ -111,8 +135,8 @@ export function cityPreviewDialogue(city, random = Math.random) {
   const conversations = shuffled(nearby, random);
   return loop => {
     const scene = trades[loop % trades.length];
-    const shopping = timeLines(scene.lines, 2.1);
-    const talking = timeLines(conversations[loop % conversations.length], .5);
+    const shopping = timeLines(city, scene.lines, 2.1);
+    const talking = timeLines(city, conversations[loop % conversations.length], .5);
     return {
       locale, tradeKind:scene.kind, shopping, talking,
       handoff:shopping.at(-1).from,

@@ -7,32 +7,107 @@ const cityTracks = {
   'new-york':['night-on-the-docks-trumpet','jazz-brunch','backbay-lounge'],
 };
 const generic = ['with-these-hands','lobby-time'];
+const AudioOutput = window.AudioContext ?? window.webkitAudioContext;
+const preference = name => 'tradecity.home.' + name;
+
+export function homeAudioPreference(name) {
+  try { return localStorage.getItem(preference(name)) !== 'off'; }
+  catch { return true; }
+}
+
+export function saveHomeAudioPreference(name, enabled) {
+  try { localStorage.setItem(preference(name), enabled ? 'on' : 'off'); }
+  catch {}
+}
 
 export function createHomeSoundtrack(onChange) {
   const audio = new Audio();
   audio.preload = 'none';
+  audio.volume = 0;
   const next = createMusicRotation();
-  let enabled = false, suspended = false, city, current, dialogue = false, revision = 0;
-  const volume = () => { audio.volume = dialogue ? .16 : .36; };
-  function choose(id) {
-    return next((cityTracks[id] ?? generic).map(key => recordings[key]).filter(Boolean));
+  let enabled = homeAudioPreference('music'), suspended = false, city, current, dialogue = false;
+  let revision = 0, fadeFrame, fadeUntil = 0, pending = false, trustedAttempt = false, status = '', context, gain;
+
+  function attachMixer() {
+    if (!AudioOutput || context) return;
+    try {
+      context = new AudioOutput();
+      gain = context.createGain();
+      gain.gain.value = 0;
+      context.createMediaElementSource(audio).connect(gain).connect(context.destination);
+      audio.volume = 1;
+    } catch { gain = undefined; }
   }
-  async function start(changeTrack = false) {
+
+  function level(target, seconds = 0) {
+    if (gain) {
+      const now = context.currentTime;
+      const volume = gain.gain;
+      if (volume.cancelAndHoldAtTime) volume.cancelAndHoldAtTime(now);
+      else {
+        const current = volume.value;
+        volume.cancelScheduledValues(now);
+        volume.setValueAtTime(current, now);
+      }
+      if (seconds) volume.linearRampToValueAtTime(target, now + seconds);
+      else volume.setValueAtTime(target, now);
+      return;
+    }
+    cancelAnimationFrame(fadeFrame);
+    const from = audio.volume, start = performance.now();
+    if (!seconds) { audio.volume = target; return; }
+    const frame = now => {
+      const mix = Math.min(1, (now - start) / (seconds * 1000));
+      audio.volume = from + (target - from) * mix;
+      if (mix < 1) fadeFrame = requestAnimationFrame(frame);
+    };
+    fadeFrame = requestAnimationFrame(frame);
+  }
+
+  const targetVolume = () => dialogue ? .16 : .36;
+  async function start(changeTrack = false, gesture = false) {
+    if (!enabled || suspended || document.hidden || (pending && (!gesture || trustedAttempt))) return;
     const request = ++revision;
-    if (!enabled || suspended || document.hidden) return;
+    pending = true;
+    trustedAttempt = gesture;
     if (!current || changeTrack) {
-      current = choose(city);
-      if (!current) return;
+      current = next((cityTracks[city] ?? generic).map(key => recordings[key]).filter(Boolean));
+      if (!current) { pending = false; return; }
       audio.src = current.url;
     }
-    volume();
-    try { await audio.play(); }
-    catch {
-      if (request === revision) enabled = false;
+    attachMixer();
+    level(0);
+    try {
+      const resumed = gesture && gain && context.state !== 'running' ? context.resume() : null;
+      // Start both operations inside the trusted input event where the browser requires it.
+      await Promise.all([audio.play(), resumed]);
+      if (request !== revision) return;
+      if (gain && context.state !== 'running') {
+        audio.pause();
+        status = 'blocked';
+      } else {
+        status = 'playing';
+        fadeUntil = performance.now() + 3000;
+        level(targetVolume(), 3);
+      }
+    } catch (error) {
+      if (request !== revision) return;
+      status = error.name === 'NotAllowedError' ? 'blocked' : 'unavailable';
     }
-    if (request === revision) onChange();
+    if (request === revision) {
+      pending = false;
+      onChange();
+    }
   }
-  function pause() { revision++; audio.pause(); }
+
+  function pause() {
+    revision++;
+    pending = false;
+    audio.pause();
+    level(0);
+    status = '';
+  }
+
   audio.addEventListener('ended', () => start(true));
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); else start(); });
   window.addEventListener('pagehide', pause);
@@ -40,6 +115,7 @@ export function createHomeSoundtrack(onChange) {
   return {
     get enabled() { return enabled; },
     get current() { return current; },
+    get status() { return status; },
     select(id) {
       if (city === id) return;
       city = id;
@@ -48,9 +124,13 @@ export function createHomeSoundtrack(onChange) {
       if (enabled) start(true);
       else onChange();
     },
+    unlock() {
+      if (enabled && audio.paused && (status === 'blocked' || status === '')) start(false, true);
+    },
     toggle() {
       enabled = !enabled;
-      if (enabled) start();
+      saveHomeAudioPreference('music', enabled);
+      if (enabled) start(false, true);
       else pause();
       onChange();
     },
@@ -60,8 +140,9 @@ export function createHomeSoundtrack(onChange) {
       else start();
     },
     duck(active) {
+      if (dialogue === active) return;
       dialogue = active;
-      volume();
+      if (status === 'playing') level(targetVolume(), Math.max(.55, (fadeUntil - performance.now()) / 1000));
     },
   };
 }

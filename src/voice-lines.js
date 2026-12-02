@@ -2,6 +2,7 @@ import { DELIVERY, talkScript } from './chatter.js';
 import { businesses } from './high-street.js';
 import { exchangeShops } from './garden-layout.js';
 import { mallShops } from './mall-layout.js';
+import { previewVoiceLines } from './city-preview-dialogue.js';
 import { conversationTakes } from './npc-dialogue.js';
 
 // Every spoken line in TradeCity, and who says it. The game shows `text` (the line without its
@@ -35,6 +36,19 @@ export const VOICES = {
   traderF: 'eOHsvebhdtt0XFeHVMQY', // Afia, using Olabisi for the first audition
   traderM: 'm2aLp3TuimlUi7bUPZ1Z', // Efe, using Dela for the first audition
   fiifi: 'rfBxmoWuHgAsuCL8TK4F',    // Fiifi, using Kwabena for the first audition
+  // Cast these preview roles with city-specific performers in ElevenLabs before recording.
+  'preview-lagos-buyer': '',
+  'preview-lagos-seller': '',
+  'preview-lagos-first': '',
+  'preview-lagos-second': '',
+  'preview-london-buyer': '',
+  'preview-london-seller': '',
+  'preview-london-first': '',
+  'preview-london-second': '',
+  'preview-new-york-buyer': '',
+  'preview-new-york-seller': '',
+  'preview-new-york-first': '',
+  'preview-new-york-second': '',
 };
 
 // id: [speaker, say]
@@ -87,6 +101,8 @@ for (const [cast, lines] of Object.entries(conversationTakes)) {
     SCRIPT[`talk-${speaker}-${hash(text)}`] ??= [speaker, text];
   }
 }
+
+for(const [id,{speaker,say}] of Object.entries(previewVoiceLines()))SCRIPT[id]=[speaker,say];
 
 export const LINES = Object.fromEntries(Object.entries(SCRIPT).map(([id, [speaker, say]]) =>
   [id, { speaker, voice: VOICES[speaker], say, text: say.replace(/\[[^\]]*\]\s*/g, '').trim() }]));

@@ -3,7 +3,7 @@
 Three cast auditions are ready for review. After approval, record the remaining lines in batches.
 The game uses subtitles and a soft murmur when a recorded line is unavailable.
 
-The original queue had 592 missing clip entries. With the interactive dialogue added, the queue has
+The original queue had 592 missing clip entries. With the interactive Accra dialogue added, that batch has
 833 spoken-line entries, 6 already recorded and 827 missing. With the current cast, the missing
 entries use 821 unique takes and an estimated 27,726 credits. Recasting can change that estimate.
 
@@ -101,3 +101,20 @@ Things to check:
 - that the bubbles last as long as the recordings
 - that clips load smoothly on a phone near Junction Road
 - that only the clips you meant to keep are committed
+
+
+## City previews
+
+All 63 scripted preview lines are in the same ElevenLabs recording queue. The four roles per
+city cover the buyer, seller and the two nearby-voice participants. The voice slots are empty
+until the cast is chosen. Current previews use device speech when a recording is missing.
+The Accra room-demo clip uses the recorded takes captured during the multiplayer rehearsal.
+
+- Lagos uses natural Nigerian English suited to the Marina market.
+- London uses conversational London English suited to a riverside coffee cart.
+- New York uses conversational Brooklyn English suited to a neighborhood deli.
+
+Export the current preview batch with `node tools/make-sounds.mjs --voice-list '--only=preview-*'`.
+Choose and audition each role, add its ElevenLabs voice ID to `src/voice-lines.js`, then record
+the batch through the existing sound tool. The preview uses the same clip IDs for captions
+and recordings so the lines stay matched after casting.

@@ -15,7 +15,7 @@ const streetShots = {
   garden:{ from:[31.1,2.22,80.14], to:[45.2,1.48,80.05] },
 };
 const marketDispatchShot = { from:[24.6,2.48,27.5], to:[24.7,1.35,35.3] };
-export function createHomeScene(canvas, onPins, onReady, onPreviewCue) {
+export function createHomeScene(canvas, onPins, onReady, onPreviewCue, onSpeakerPosition) {
   let renderer;
   try { renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power',preserveDrawingBuffer:false}); }
   catch { onReady('fallback'); return { update(){}, zoom(){}, rotate(){}, pan(){}, reset(){} }; }
@@ -97,7 +97,7 @@ export function createHomeScene(canvas, onPins, onReady, onPreviewCue) {
       const preview=previewFor(view.city);
       const motion=view.paused||view.dialogOpen()?0:dt;
       previewClock+=motion;
-      const {from,toward,shot,cue,nextAt}=preview.tick(previewClock,motion);
+      const {from,toward,shot,cue,nextAt,speaker}=preview.tick(previewClock,motion);
       previewNext=nextAt;
       if(lastCue!==cue?.id||lastShot!==shot){
         lastCue=cue?.id;
@@ -110,7 +110,8 @@ export function createHomeScene(canvas, onPins, onReady, onPreviewCue) {
       target.set(...toward);
       const portraitBridge=mobile&&view.city==='london'&&shot===0;
       if(portraitBridge)target.x+=3.1;
-      return {scene:preview.scene,fov:portraitBridge?73:mobile?67:52,mode,shot};
+      if(mobile&&shot!==0)target.y-=.24;
+      return {scene:preview.scene,fov:portraitBridge?73:mobile?67:52,mode,shot,speaker};
     }
     if(mode==='model'){
       const id=view.city;
@@ -197,6 +198,16 @@ export function createHomeScene(canvas, onPins, onReady, onPreviewCue) {
       windowLight.position.set(x+1.7,2.65,z+.9);
     }
     renderer.render(frame.scene,camera);
+    if(mode==='city-street'){
+      const head=frame.speaker;
+      if(head){
+        head.getWorldPosition(projected);
+        projected.y+=.30;
+        projected.project(camera);
+        const x=(projected.x+1)*width/2, y=(1-projected.y)*height/2;
+        onSpeakerPosition(projected.z>-1&&projected.z<1&&x>=0&&x<=width&&y>=0&&y<=height?{x,y,width}:null);
+      }else onSpeakerPosition(null);
+    }
     sendPins(mode);
     notify('ready');
   }
