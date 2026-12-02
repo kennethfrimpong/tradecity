@@ -12,7 +12,7 @@ export const symbols = {
 };
 
 const areaInfo = {
-  mall:{purpose:'Browse 11 shops and food counters across three floors.',mapPoint:[0,32.0]},
+  mall:{purpose:'Explore 29 shops and food counters, with a garden court across three floors.',mapPoint:[0,32.0]},
   'market-lane':{purpose:'Shop for produce or printed cotton at the pavement stalls.',mapPoint:[24.6,35.4]},
   'palm-court':{purpose:'Find hot meals, alterations, a barber and phone repair.',mapPoint:[25.8,56.3]},
   ...Object.fromEntries(eastPlaces.map(place => [place.id, place])),
@@ -22,6 +22,8 @@ const areaInfo = {
 };
 
 const ownDetails = {
+  'mall-garden': {purpose:'Meet friends, sit by the fountain, or take the lift to the upper galleries.'},
+  'mall-stage': {purpose:'Find the small performance stage at the back of Garden Court.'},
   ama:{purpose:'Choose a meal, build a waakye plate, or try the Kitchen Line.',activity:'Build a waakye plate',
     arrival:'Walk up to the serving counter to order.',extra:'restaurant build plate cook chicken shito cooking kitchen line'},
   momo:{purpose:'Greet the agent at the cyan mobile money kiosk.',arrival:'Use the greeting prompt at the window.',extra:'cash out cash in money transfer'},
@@ -61,9 +63,9 @@ const contains=(list,word)=>list.some(term=>term===word || (word.length>=3 && te
 
 const describe = place=>{
   const area=areaInfo[place.id], own=ownDetails[place.id];
-  const kind=place.id===garden.id?'activities':area?'area':
+  const kind=[garden.id,'mall-garden','mall-stage'].includes(place.id)?'activities':area?'area':
     place.mall && !place.products?'stairs':place.food || place.id==='ama' || place.id==='fanmilk'?'food':
-    place.category==='Transport'?'transit':place.side || place.id==='momo' || place.kind==='bank' || place.kind==='salon'?'services':'shops';
+    place.category==='Transport'?'transit':place.side && !place.mall || place.id==='momo' || place.kind==='bank' || place.kind==='salon'?'services':'shops';
   const location=place.mall?mallName+' · '+mallLevels[place.level].name:place.location??
     place.centre??(stallIds.has(place.id)?marketLane.name:courtyardIds.has(place.id)?courtyardName:
       place.id===garden.id || place.id===exchange.id?'Garden District':place.street?'Junction Road':'Mango Junction');

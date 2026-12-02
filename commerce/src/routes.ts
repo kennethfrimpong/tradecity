@@ -4,6 +4,7 @@ import type { Route } from './app.ts';
 import { adminRoutes } from './admin.ts';
 import { authRoutes } from './auth.ts';
 import { boutiqueRoutes } from './boutique.ts';
+import { engagementRoutes } from './engagement.ts';
 import { featureRoutes } from './features.ts';
 import { orderRoutes } from './orders/routes.ts';
 import { operationsRoutes } from './operations.ts';
@@ -13,4 +14,4 @@ import { webhookRoutes } from './webhooks.ts';
 import { vendorVoiceRoutes } from './vendor-voice.ts';
 import { voiceModerationRoutes } from './voice-moderation.ts';
 
-export const routes: Route[] = [authRoutes, voiceModerationRoutes, vendorVoiceRoutes, boutiqueRoutes, featureRoutes, storeRoutes, adminRoutes, orderRoutes, operationsRoutes, webhookRoutes];
+export const routes: Route[] = [authRoutes, voiceModerationRoutes, vendorVoiceRoutes, boutiqueRoutes, featureRoutes, storeRoutes, adminRoutes, orderRoutes, operationsRoutes, engagementRoutes, webhookRoutes];

@@ -1,3 +1,4 @@
+import { createEngagement } from './engagement.js';
 import * as THREE from 'three';
 import { homeUrl,selectedCity,arrival as spawn } from './cities.js';
 import './game-ui.css';
@@ -295,10 +296,11 @@ document.querySelector('#assistant-map').onclick=()=>{
   setHudMenu(false);mapButton.click();
 };
 // The item last agreed with a Market Lane trader goes straight into that stall's basket.
+const engagement = createEngagement();
 let dealItem;
 function browse() {
   const shop=currentShop(player.x,player.z,player.y), add=dealItem?.shop===shop?.id?dealItem.index:undefined; dealItem=undefined;
-  if(shop && !modalOpen()) { resetInputs(); atlas.manual(); if(shop.mall||shop.centre)audio.cue('shop-door'); retail.open(shop,{add}); greetShopper(shop); }
+  if(shop && !modalOpen()) { resetInputs(); atlas.manual(); if(shop.mall||shop.centre)audio.cue('shop-door'); retail.open(shop,{add}); engagement.openCounter(shop.id); greetShopper(shop); }
 }
 shopButton.onclick=browse;
 mapButton.onclick=()=>{if(!liftControl?.busy()){audio.cue('map');atlas?.open();}};
@@ -1083,6 +1085,7 @@ async function run(profile, openVoice) {
       minimap.update(timestamp);
     }
     world.trackLight(player.x,player.z,player.y);
+    engagement.tick(timestamp, player, camera, world.walls, !modalOpen() && hudMenu.hidden);
     // Lift: a chime and the doors whenever the car opens at a floor.
     const liftPhase=liftControl.info().phase;
     if(liftPhase!==lastLiftPhase){if(liftPhase==='open'||liftPhase==='arrive'){audio.cue('lift-ding');audio.cue('lift-doors');}lastLiftPhase=liftPhase;}

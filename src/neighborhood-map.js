@@ -1,8 +1,9 @@
+import { mallMapCenter } from './mall-wing-layout.js';
 import { symbols } from './atlas-catalog.js';
 import { districtMapView, drawDistrictMap, drawMallMap } from './district-map.js';
 
 const clamp=(n,min,max)=>Math.max(min,Math.min(n,max));
-const defaultCamera=layer=>layer==='street'?{x:districtMapView.x,z:districtMapView.z,zoom:1}:{x:0,z:35.3,zoom:1};
+const defaultCamera=layer=>layer==='street'?{x:districtMapView.x,z:districtMapView.z,zoom:1}:{...mallMapCenter,zoom:1};
 
 export function createNeighborhoodMap({root,player,getLayer,onPick,onLayerChange}) {
   const canvas=root.querySelector('canvas');

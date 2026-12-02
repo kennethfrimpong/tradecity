@@ -1,3 +1,4 @@
+import { engagement } from './engagement.js';
 // TradeCity admin: onboarding vendors by hand into shops in the street, how each gets paid,
 // every order, money owed both ways, and the (closed) vendor applications.
 import './business.css';
@@ -19,6 +20,7 @@ const pages = {
   features: ['Features', '◇', 'Set feature availability and messages shown to players.'],
   rooms: ['Rooms', '▧', 'Inspect live rosters, moderate connections and plan room capacity.'],
   voice: ['Voice safety', '◉', 'Review voice reports and appeals, and manage the vendor voice pilot.'],
+  analytics: ['Analytics', '▥', 'See store visits, counter activity and ad-board impressions.'],
   stores: ['Stores', '▦', 'Vendor onboarding, shop assignments and storefront status.'],
   orders: ['Orders', '□', 'Track fulfilment, payment and refund status across stores.'],
   money: ['Money', '₵', 'Review vendor balances, payouts and commission statements.'],
@@ -50,7 +52,7 @@ async function start() {
       } }, 'Sections')),
   h('nav.ops-nav', { id: 'ops-navigation', 'aria-label': 'Studio navigation' }, nav('overview'),
     h('div.ops-nav-group', h('span', 'Platform'), nav('people'), nav('rooms'), nav('voice'), nav('features'), nav('system')),
-    h('div.ops-nav-group', h('span', 'Commerce'), nav('stores'), nav('orders'), nav('money'), nav('applications'))),
+    h('div.ops-nav-group', h('span', 'Commerce'), nav('stores'), nav('analytics'), nav('orders'), nav('money'), nav('applications'))),
   h('footer.ops-account', h('span.ops-avatar', { 'aria-hidden': 'true' }, (me.user.name ?? signedIn).slice(0, 2).toUpperCase()),
     h('div', h('strong', 'Administrator'), h('small', { title: signedIn }, signedIn))));
   const topbar = h('header.ops-topbar',
@@ -85,7 +87,7 @@ function show(next, moveFocus = false) {
   view = target;
   const title = h('h1', { tabIndex: -1 }, pages[tab][0]);
   clear(main, h('div.ops-page-head', h('div', title, h('p', pages[tab][2])),
-    h('div.ops-page-actions', tab === 'overview' ? select('Reporting period', days, [[7, 'Last 7 days'], [30, 'Last 30 days'], [90, 'Last 90 days']], value => {
+    h('div.ops-page-actions', ['overview', 'analytics'].includes(tab) ? select('Reporting period', days, [[7, 'Last 7 days'], [30, 'Last 30 days'], [90, 'Last 90 days']], value => {
       days = Number(value); show(tab);
     }) : null, h('button.secondary', { type: 'button', onclick: () => show(tab) }, 'Refresh'))), target);
   if (moveFocus) { window.scrollTo(0, 0); title.focus({ preventScroll: true }); }
@@ -96,6 +98,7 @@ function show(next, moveFocus = false) {
     voice: () => voiceModeration(target),
     features: () => platformFeatures(target),
     stores: () => vendorsTab(target),
+    analytics: () => engagement(target, days),
     orders: () => ordersTab(target),
     money: () => moneyTab(target),
     applications: () => applicationsTab(target),

@@ -25,6 +25,7 @@ export async function loadStreetLife(scene,speech){
   let night=false;
   // Copy before roadCar repaints and merges the originals.
   const sedanCopy=ownCopy(sedan.scene),crossoverCopy=ownCopy(crossover.scene);
+  const sideModel=ownCopy(crossover.scene), parkModel=ownCopy(sedan.scene), taxiModel=ownCopy(taxi.scene);
   const traffic=[
     {...roadCar(sedan.scene,{length:4.52,color:0x577086,number:'GR 4863 R'}),x:12,z:10.75,dir:-1,pace:4.5},
     {...trotro(),service:true,x:-19,z:16.7,dir:1,pace:3.35},
@@ -35,6 +36,42 @@ export async function loadStreetLife(scene,speech){
   ];
   await Promise.all([seatDriver(traffic[0],'customer'),seatDriver(traffic[2],'neighbor'),seatDriver(traffic[3],'browser'),seatDriver(traffic[4],'reader'),seatDriver(traffic[5],'visitor')]);
   for(const t of traffic){t.group.userData.vehicle=true;t.speed=t.pace;t.group.rotation.y=t.dir*Math.PI/2;t.group.position.set(t.x,-.067,t.z);scene.add(t.group);}
+  const sideLane = new THREE.CatmullRomCurve3([
+    [57.15, 31], [57.15, 40], [57.65, 46.1], [59.35, 48.15],
+    [61.35, 45.95], [61.55, 39], [61.55, 30], [59.35, 25.95], [57.2, 27.8],
+  ].map(([x,z]) => new THREE.Vector3(x, -.066, z)), true, 'centripetal');
+  const sideLength = sideLane.getLength(), direction = new THREE.Vector3(), next = new THREE.Vector3();
+  const sideCar = roadCar(sideModel, {length:4.55, color:0x77665a, number:'GE 3961 A'});
+  const parked = roadCar(parkModel, {length:4.52, color:0x8c8e82, number:'GR 6214 K'});
+  const parkedTaxi = roadCar(taxiModel, {length:3.94, color:0x6d7965, number:'GR 6524 N', taxi:true});
+  sideCar.group.position.copy(sideLane.getPointAt(.12));
+  parked.group.position.set(64.95,-.067,85.8);
+  parkedTaxi.group.position.set(76.3,-.067,85.92);
+  parked.group.rotation.y=parkedTaxi.group.rotation.y=Math.PI/2;
+  sideCar.group.userData.vehicle=true;
+  scene.add(sideCar.group,parked.group,parkedTaxi.group);
+  await seatDriver(sideCar,'visitor');
+  let sideProgress=.12, sideSpeed=2.4, sideCollider;
+  function updateSideLane(dt, player, pedestrians) {
+    sideLane.getTangentAt(sideProgress,direction);
+    const at=sideCar.group.position;
+    const blocked = point => {
+      if ((point.y ?? 0) > 1.2) return false;
+      const dx=point.x-at.x,dz=point.z-at.z;
+      const along=dx*direction.x+dz*direction.z;
+      return along>-.7 && along<3.7 && Math.abs(dx*direction.z-dz*direction.x)<1.42;
+    };
+    const stops = blocked(player) || pedestrians.some(blocked);
+    sideSpeed=THREE.MathUtils.damp(sideSpeed, stops?0:2.35, stops?5:1.8,dt);
+    sideProgress=(sideProgress+sideSpeed*dt/sideLength)%1;
+    sideLane.getPointAt(sideProgress,next);
+    sideLane.getTangentAt(sideProgress,direction);
+    sideCar.group.rotation.y=Math.atan2(direction.x,direction.z);
+    at.copy(next);
+    sideCollider(at.x,at.z);
+    sideCar.lights(stops, night);
+    for (const {pivot,radius} of sideCar.wheels) pivot.rotation.x=(pivot.rotation.x+sideSpeed*dt/radius)%(Math.PI*2);
+  }
   const animals=[[goat,-12.4,6.8,.83],[sheep,11.3,6.7,.76]].map(([asset,x,z,h],i)=>{
     const root=asset.scene,group=new THREE.Group();group.add(root);scene.add(group);
     const bounds=new THREE.Box3().setFromObject(root);const scale=h/(bounds.max.y-bounds.min.y);
@@ -45,12 +82,15 @@ export async function loadStreetLife(scene,speech){
     return {group,mixer,idle,walk,x,z,phase:i*1.3,pace:0,sign:i?-1:1,wait:1+i};
   });
   function start(physics){
+    sideCollider=physics.movingObstacle(sideCar.group.position.x,sideCar.group.position.z,2.22,4.58,sideCar.height);
+    for (const {group,length,w,height} of [parked,parkedTaxi]) physics.movingObstacle(group.position.x,group.position.z,length,w,height);
     for(const t of traffic)t.collider=physics.movingObstacle(t.x,t.z,t.length,t.w,t.height);
     for(const a of animals)a.collider=physics.movingObstacle(a.x,a.z,.58,.42,.66);
     crossing.start(physics);
   }
   function update(dt,p,otherPositions,nearby){
     crossing.update(dt,p,traffic,nearby);
+    updateSideLane(dt,p,nearby);
     // Drivers also stop at the line for the player waiting at, or walking over, the zebra.
     const playerCrossing=Math.abs(p.x-zebra.x)<zebra.halfWidth+.45 && p.z>zebra.firstStripe-1.3 && p.z<zebra.lastStripe+1.3;
     const crossingActive=crossing.requested()||playerCrossing;
@@ -105,10 +145,12 @@ export async function loadStreetLife(scene,speech){
     }
   }
   const state=()=>({market:traders.state(),traffic:traffic.map(t=>[+t.x.toFixed(2),t.z,+t.speed.toFixed(2)]),animals:animals.map(a=>[a.group.position.x,a.group.position.z]),
+    sideTraffic:[+sideCar.group.position.x.toFixed(2),+sideCar.group.position.z.toFixed(2),+sideSpeed.toFixed(2)],
     crossing:crossing.state(),crossingActive:crossing.requested()});
   // What the sound engine needs: where each vehicle and animal is, and what it is doing.
   const sound=()=>({
-    traffic:traffic.map((t,i)=>({id:i,x:t.x,z:t.z,speed:t.speed,pace:t.pace,trotro:Boolean(t.service),door:t.opening??0,blocked:Boolean(t.blocked)})),
+    traffic:[...traffic.map((t,i)=>({id:i,x:t.x,z:t.z,speed:t.speed,pace:t.pace,trotro:Boolean(t.service),door:t.opening??0,blocked:Boolean(t.blocked)})),
+      {id:traffic.length,x:sideCar.group.position.x,z:sideCar.group.position.z,speed:sideSpeed,pace:2.35}],
     animals:animals.map((a,i)=>({id:i,kind:i?'sheep':'goat',x:a.group.position.x,z:a.group.position.z})),
   });
   return {start,update,state,sound,crossing,setNight:value=>{night=value;},

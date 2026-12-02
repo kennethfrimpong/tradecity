@@ -1,3 +1,4 @@
+import { buildPavementTraders, pavementVendors } from './pavement-traders.js';
 import { buildGardenDistrict } from './garden-district.js';
 import { exchangeShop, gardenLamps } from './garden-layout.js';
 import * as THREE from 'three';
@@ -10,7 +11,7 @@ import { streetCompanions } from './street-companions.js';
 import { highStreetCrowd } from './high-street-people.js';
 import { createRoutes } from './walk-routes.js';
 import { buildArcade } from './arcade.js';
-import { floorNumber, insideMall, mallLevels, mallShops } from './mall-layout.js';
+import { floorNumber, insideMall, mallLevels, mallStoreAt } from './mall-layout.js';
 import { mallPeople } from './mall-people.js';
 import { food } from './plate-view.js';
 import { furnishMarket } from './market.js';
@@ -22,6 +23,7 @@ import { buildHighStreet, highStreetPeople } from './business-builder.js';
 import { createSpeech } from './chatter.js';
 import { buildStreetExtension, extensionLamps } from './street-extension.js';
 import { buildEastJunction } from './east-junction.js';
+import { inBounds, mallWing } from './mall-wing-layout.js';
 import { buildStreetAdverts } from './street-adverts.js';
 import { eastJunction } from './east-junction-layout.js';
 import { buildWestEnd } from './west-end.js';
@@ -696,10 +698,11 @@ export async function buildVisitWorld(scene, anisotropy) {
   buildPalmCourt(builder,m,paintedSign);
   buildGardenDistrict(builder,m,paintedSign);
   const setEastNight = buildEastJunction(builder,m,paintedSign,scene);
+  buildPavementTraders(builder, m);
   const adverts = buildStreetAdverts(builder);
   const fan = interior(builder, m, scene);
   const collision = builder.finish();
-  const shopPeople = await highStreetPeople(scene, highStreet.spots, highStreet, speech);
+  const [shopPeople, vendors] = await Promise.all([highStreetPeople(scene, highStreet.spots, highStreet, speech), pavementVendors(scene)]);
   const routes=mallLevels.map(level=>createRoutes(collision.obstacles,level.number));
   const findRoute=(from,dest,pedestrian=false,level=0)=>routes[level](from,dest,pedestrian);
 
@@ -806,19 +809,22 @@ export async function buildVisitWorld(scene, anisotropy) {
     sun.target.position.set(x,0,z);
     sun.position.copy(sun.target.position).add(lightDirection);
     const level = floorNumber(y);
-    const shop = insideMall(x,z) && mallShops.find(store => store.level === level && x*store.wing > 4.8 && Math.abs(z-store.z) < 3.6);
+    const shop = insideMall(x,z) && mallStoreAt(x,z,level);
     const exchange=exchangeShop(x,z);
     if(exchange){
       shopFill.position.set(exchange.x,2.50,exchange.z);
       shopFill.color.set(0xffe9cc);
     }else if (shop) {
       const cooler = shop.display === 'grocery' || shop.display === 'tech' || shop.display === 'sport';
-      shopFill.position.set(shop.wing*9.06,mallLevels[level].y+2.55,shop.z-.35);
+      shopFill.position.set(shop.x,mallLevels[level].y+2.55,shop.z-.35);
       shopFill.color.set(cooler ? 0xf5fbff : 0xffe9cc);
     }
-    const target = exchange ? 15 : shop ? 15 * THREE.MathUtils.smoothstep(x*shop.wing,4.9,7.3) : 0;
+    const target = exchange ? 15 : shop ? shop.gallery ? 24 : 15 * THREE.MathUtils.smoothstep(x*shop.wing,4.9,7.3) : 0;
     shopFill.intensity = THREE.MathUtils.lerp(shopFill.intensity,target,.12);
-    if(z>67 && x<49.2){
+    if(inBounds(x,z,mallWing)){
+      gardenLight.position.set(x,Math.round(y / 4.12) * 4.12 + 3.16,z + (z < 51 ? 1.75 : -1.75));
+      gardenLight.intensity=14+nightStrength*24;
+    }else if(z>67 && x<49.2){
       const nearest=gardenLamps.reduce((best,p)=>Math.hypot(p[0]-x,p[1]-z)<Math.hypot(best[0]-x,best[1]-z)?p:best);
       gardenLight.position.set(nearest[0],3.03,nearest[1]);
       gardenLight.intensity=nightStrength*39;
@@ -869,7 +875,7 @@ export async function buildVisitWorld(scene, anisotropy) {
   return { ...collision, ...people, fan, findRoute, mallLift, setHour, speech, talkers, setQuality, trackLight, ambientCount:mallCast.ambientCount,
     soundState:life.sound, busker, music:busker.music,
     streetState:()=>({...life.state(),crowd:crowd.state(),companions:companions.state(),shoppers:shoppers.state(),mall:mallCast.state()}),
-    start(physics){people.start(physics);life.start(physics);crowd.start(physics,findRoute);companions.start(physics);mallCast.start(physics,findRoute);shoppers.start(physics,findRoute,highStreet.isOpen);highStreet.start(physics);busker.start(physics);},
+    start(physics){vendors.start(physics);people.start(physics);life.start(physics);crowd.start(physics,findRoute);companions.start(physics);mallCast.start(physics,findRoute);shoppers.start(physics,findRoute,highStreet.isOpen);highStreet.start(physics);busker.start(physics);},
     tick(dt,p,remote=[],escorts=[]){
       speech.tick(dt);
       people.tick(dt,p,escorts.length?[...crossingNeighbors,...escorts]:crossingNeighbors,life.crossing.vendorGuest);
@@ -881,6 +887,7 @@ export async function buildVisitWorld(scene, anisotropy) {
       busker.update(dt,p,speech.hour??12);
       highStreet.tick(dt,p,shoppers.positions);
       shopPeople.tick(dt,p);
+      vendors.update(dt,p);
       updateMovers(p.x,p.z);
     }
   };

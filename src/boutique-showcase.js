@@ -40,12 +40,13 @@ export function startShowcase(canvas, unavailable) {
   renderer.setAnimationLoop(now=>{
     const dt=previous?Math.min(.055,(now-previous)/1000):.016;
     previous=now;clock+=dt;
-    for(const actor of actors)actor.animate(dt,walking ? actor.direction===1?1.15:1.6 : 0,0.001);
+    for(const actor of actors)actor.animate(dt,walking ? 1.05 : 0,0.001);
     const pet=item?.kind==='pet', pavilion=item?.kind==='room', dog=item?.id==='koko-beagle', pair=item?.id==='vip-detail';
     const smallPet=item?.height;
     const fullHeight=pavilion?1.10:pet?(smallPet?smallPet*.54:dog?.245:.176):.91;
-    const fullDistance=pavilion?(camera.aspect<1?8.5:7.5):pet?(smallPet?Math.max(smallPet*3.4,item.length*2.4):dog?1.38:1.04):pair&&camera.aspect<.9?4.82:3.79;
-    const portraitDistance=pet?(smallPet?Math.max(.21,smallPet*1.7):dog?.68:.51):pair?(camera.aspect<1?3.25:2.58):1.53;
+    const viewportAspect=canvas.clientWidth/Math.max(canvas.clientHeight,1);
+    const fullDistance=pavilion?(viewportAspect<1?8.5:7.5):pet?(smallPet?Math.max(smallPet*3.4,item.length*2.4):dog?1.38:1.04):pair&&viewportAspect<.9?4.82:3.79;
+    const portraitDistance=pet?(smallPet?Math.max(.21,smallPet*1.7):dog?.68:.51):pair?(viewportAspect<1?3.25:2.58):1.53;
     viewBlend=reduced.matches?Number(closeView):THREE.MathUtils.damp(viewBlend,Number(closeView),7.5,dt);
     target.set(0,fullHeight,0);
     closeTarget.set(0,pair?1.18:1.24,0);
@@ -78,13 +79,13 @@ export function startShowcase(canvas, unavailable) {
     }
   });
   return {
-    async show(next, editions) {
+    async show(next, editions, selectedEdition) {
       const current=++revision;
       const stage=new THREE.Group();
       const builds=editions ? editions.map(edition=>boutiquePerson(stage,next.id,undefined,edition)) :
         next.kind==='room' ? [hostedPavilion(stage,next.id,true)] :
         next.kind==='pet' ? [boutiquePet(stage,next.id)] :
-        next.id==='vip-detail' ? [boutiquePerson(stage,next.id),boutiquePerson(stage,'vip-trailing')] : [boutiquePerson(stage,next.id)];
+        next.id==='vip-detail' ? [boutiquePerson(stage,next.id),boutiquePerson(stage,'vip-trailing')] : [boutiquePerson(stage,next.id,undefined,selectedEdition)];
       const results=await Promise.allSettled(builds);
       const models=results.filter(result=>result.status==='fulfilled').map(result=>result.value);
       const error=results.find(result=>result.status==='rejected');
@@ -106,7 +107,11 @@ export function startShowcase(canvas, unavailable) {
       }
     },
     walk(on){walking=on;},
-    closeUp(on){closeView=on;},
+    view(view){
+      const front=item?.kind==='pet'?1.15:.14;
+      angle=view==='back'?front+Math.PI:view==='side'?front+Math.PI/2:front;
+      closeView=view==='detail';
+    },
     react(){actors[0]?.react?.();},
   };
 }

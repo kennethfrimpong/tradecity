@@ -4,10 +4,10 @@ import copperFilm from './assets/street-ads/copper-pot.mp4';
 import weftPoster from './assets/street-ads/weft-and-palm.webp';
 import weftFilm from './assets/street-ads/weft-and-palm.mp4';
 
-const boards = [
-  { x: 43.7, y: 8.62, z: 22.76, width: 9.15, face: -1, poster: copperPoster, film: copperFilm },
-  { x: 70.4, y: 8.17, z: 3.33, width: 7.75, face: 1, poster: weftPoster, film: weftFilm },
-];
+import { adBoards } from './ad-board-layout.js';
+
+const media = { copper: { poster: copperPoster, film: copperFilm }, weft: { poster: weftPoster, film: weftFilm } };
+const boards = adBoards.map(board => ({ ...board, ...media[board.design] }));
 
 export function buildStreetAdverts(builder) {
   const textureLoader = new THREE.TextureLoader();
@@ -75,7 +75,7 @@ export function buildStreetAdverts(builder) {
       for (const screen of screens) {
         const { board } = screen;
         const near = (x - board.x) ** 2 + (z - board.z) ** 2 < (screen.wanted ? 57 : 51) ** 2;
-        const wantsVideo = near && (z - board.z) * board.face > 1 && !document.hidden && !reducedMotion.matches;
+        const wantsVideo = !board.posterOnly && near && (z - board.z) * board.face > 1 && !document.hidden && !reducedMotion.matches;
         if (wantsVideo && !screen.wanted) {
           screen.wanted = true;
           play(screen);

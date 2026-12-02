@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { displayPhoto } from './district.js';
-import { atrium, bridge, lift, mall, mallLevels, mallName, mallShops, stairs } from './mall-layout.js';
+import { arcadeShops, atrium, bridge, lift, mall, mallLevels, mallName, stairs } from './mall-layout.js';
 import { streetFixtures } from './street-fixtures.js';
 import { zebra, stopLineOffset } from './street-crossing.js';
 import { buildMallLift } from './mall-lift.js';
+import { mallConnector } from './mall-wing-layout.js';
+import { buildMallWing } from './mall-wing.js';
 import { makeMallInteriors } from './mall-interiors.js';
 
 const flat={shadow:false};
@@ -144,7 +146,13 @@ export function buildArcade(b,m,scene,paintedSign) {
   for(const level of mallLevels)deck(level);
 
   // Three storeys read from the street. Keep the original crossing and entrance.
-  for(const x of [mall.left,mall.right])wall(x,6.23,(mall.front+mall.back)/2,.29,12.46,mall.back-mall.front,ivory);
+  wall(mall.right,6.23,(mall.front+mall.back)/2,.29,12.46,mall.back-mall.front,ivory);
+  wall(mall.left,6.23,(mall.front+mallConnector.front)/2,.29,12.46,mallConnector.front-mall.front,ivory);
+  for(const {y} of mallLevels) {
+    box(mall.left,y+3.69,(mallConnector.front+mallConnector.back)/2,.36,.53,mallConnector.back-mallConnector.front,teal);
+    wayfinding('←  GARDEN COURT',mall.left+.19,y+3.69,45.78,4.68,.43,Math.PI/2);
+  }
+  buildMallWing(b,m,plaque);
   wall(0,6.23,mall.back,24.26,12.46,.24,m.chalk);
   for(const level of mallLevels){
     const y=level.y;
@@ -197,7 +205,7 @@ export function buildArcade(b,m,scene,paintedSign) {
 
   const shopLight=new THREE.MeshStandardMaterial({color:0xffe8c3,emissive:0xe8b477,emissiveIntensity:.56});
   const buildInterior=makeMallInteriors(b,m,plaque);
-  for(const shop of mallShops){
+  for(const shop of arcadeShops){
     const {wing,z,color,name,category,level,display}=shop;
     const y=mallLevels[level].y, face=wing*6.88, sign=-wing*Math.PI/2, tint=finish(color);
     const shopFloor={

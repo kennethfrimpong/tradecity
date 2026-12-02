@@ -9,7 +9,7 @@ import './boutique.css';
 const filters = { outfit:'Outfits', pet:'Pets', escort:'Escorts', room:'Private rooms' };
 const params = new URLSearchParams(location.search);
 const defaultId = catalog.find(item=>item.id===params.get('item'))?.id ?? catalog[0].id;
-let selected = catalog.find(item=>item.id===defaultId), category = selected.kind, showOwned=false, revision=0, busy=false, walk=false;
+let selected = catalog.find(item=>item.id===defaultId), category = selected.kind, showOwned=false, revision=0, busy=false, walk=false, fabric=0;
 let account = { owned: [], equipped: {}, preview: false }, ready=false;
 const openStreet = new URL(location.href);
 for (const key of ['boutique','receipt','reference','trxref','item','atlas']) openStreet.searchParams.delete(key);
@@ -19,21 +19,22 @@ const button=(text, action, props={})=>h('button', { type:'button', onclick:acti
 const canvas=h('canvas', { tabIndex:0, 'aria-label':'Rotatable 3D product preview. Use the left and right arrow keys.' });
 const noModel=h('span.boutique-loading',{role:'status'},'Preparing 3D preview…');
 const lines=h('nav.boutique-filters',{'aria-label':'Boutique categories'});
-const zoom=button('Close-up',()=>{
-  const on=zoom.getAttribute('aria-pressed')!=='true';
-  zoom.setAttribute('aria-pressed',String(on));
-  zoom.textContent=on?'Full view':'Close-up';
-  showcase.closeUp?.(on);
-},{'aria-pressed':'false',className:'boutique-zoom'});
+const angles=h('div.boutique-angles',{'aria-label':'View of the model'});
+const previewToggle=button('Movement',()=>{
+  walk=!walk;showcase.walk?.(walk);
+  previewToggle.setAttribute('aria-pressed',String(walk));
+},{'aria-pressed':'false',className:'boutique-motion'});
+const stageTools=h('div.boutique-stage-tools',angles,previewToggle);
+const fabrics=h('div.boutique-swatches',{'aria-label':'Fabric choices'});
 let comparison=params.get('compare')==='1';
 const legends=h('div.boutique-editions',{'aria-label':'Fabrics from left to right'});
-const stage=h('section.boutique-stage',canvas,noModel,legends, h('p','Drag to rotate'),zoom);
+const stage=h('section.boutique-stage',canvas,noModel,legends,stageTools);
 const details=h('section.boutique-detail');
 const notice=h('p.boutique-notice',{role:'status'});
 const shelf=h('div.boutique-shelf');
 const page=h('main.boutique', h('header.boutique-header', h('a.boutique-brand',{href:openStreet.href},'TradeCity',h('span','Boutique')),
   h('a.boutique-back',{href:openStreet.href},'Back to the street')),h('div.boutique-content',
-  h('div.boutique-heading',h('h1','The Boutique'),h('p','Outfits, companions, and private events in TradeCity Accra.')),
+  h('div.boutique-heading',h('h1','The Boutique')),
   lines,h('div.boutique-spotlight',stage,details),notice,shelf));
 replacePage();
 
@@ -59,15 +60,25 @@ function drawShelf() {
     return button([swatch,h('strong',item.name),h('small',item.subtitle)],()=>choose(item),{'aria-pressed':String(selected?.id===item.id)});
   }));
 }
+function drawPreviewTools(item) {
+  stageTools.hidden=item.kind==='room';
+  previewToggle.hidden=item.kind==='pet';
+  previewToggle.setAttribute('aria-pressed',String(walk));
+  const options = item.kind==='pet'
+    ? [['front','Front'],['side','Side'],['detail','Close-up']]
+    : [['front','Front'],['back','Back'],['detail','Detail']];
+  clear(angles, options.map(([view,label])=>button(label,event=>{
+    showcase.view?.(view);
+    for (const control of angles.children) control.setAttribute('aria-pressed',String(control===event.currentTarget));
+  },{'aria-pressed':String(view==='front')})));
+}
+
 function drawDetails() {
   const item=selected;
   if(!item){clear(details,h('h2','Your collection is empty here'),h('p','Choose another category or return to the full catalog.'));return;}
   const owned=account.owned.includes(item.id), worn=account.equipped[item.kind]===item.id;
   const cost=owned?'In your collection':cedis(item.price);
   const primary=(text,action)=>button(text,action,{className:'boutique-primary',disabled:busy||!ready});
-  const toggleWalk=button(walk?'Stop animation':'Show movement',()=>{
-    walk=!walk;showcase.walk?.(walk);drawDetails();
-  },{className:'boutique-secondary'});
   let actions;
   if(!owned) actions=account.preview ? primary('Test checkout',()=>purchase(item)) : h('small','Checkout is available in the friends preview.');
   else if(item.kind==='room') actions=primary('Host private room',()=>host(item));
@@ -76,15 +87,26 @@ function drawDetails() {
     comparison=!comparison;
     choose(item);
   },{className:'boutique-secondary','aria-pressed':String(comparison)}) : null;
-  if(compare && comparison) actions=null;
+  const editions=fabricEditions[item.id];
+  fabrics.hidden=!editions;
+  clear(fabrics, editions?.map((edition,index)=>{
+    const swatch=h('i',{'aria-hidden':'true'});
+    swatch.style.background=edition.colors ? `linear-gradient(115deg,${edition.colors.join(',')})` : item.finish;
+    return button([swatch,edition.name],()=>{
+      fabric=index;comparison=false;choose(item);
+    }, {'aria-pressed':String(!comparison&&index===fabric)});
+  }) ?? []);
+  if(editions && (comparison || fabric!==0)) actions=null;
   const react=item.kind==='pet'?button('See reaction',()=>showcase.react?.(),{className:'boutique-secondary'}):null;
   clear(details,h('span.boutique-kind',filters[item.kind]),h('h2',item.name),h('strong.boutique-subtitle',item.subtitle),
-    h('p',item.description),h('strong.boutique-price',cost),
-    h('div.boutique-actions',compare,actions,item.kind==='room'?null:toggleWalk,react),
-    !comparison && !owned && account.preview ? h('small','Test purchase. No charge.') : null);
+    h('p',item.description),fabrics, !comparison && fabric===0?h('strong.boutique-price',cost):null,
+    h('div.boutique-actions',compare,actions,react),
+    !comparison && fabric!==0 ? h('small','Preview fabric') : null,
+    !comparison && fabric===0 && !owned && account.preview ? h('small','Test purchase. No charge.') : null);
 }
 async function choose(item) {
   const request=++revision;
+  if(item?.id!==selected?.id)fabric=0;
   if(!fabricEditions[item?.id])comparison=false;
   if(comparison)params.set('compare','1');else params.delete('compare');
   stage.closest('.boutique-spotlight').classList.toggle('comparing',comparison);
@@ -94,12 +116,12 @@ async function choose(item) {
   drawFilters();drawShelf();drawDetails();
   if(!item){stage.hidden=true;return;}
   stage.hidden=false;
-  zoom.hidden=item.kind==='room';zoom.textContent='Close-up';zoom.setAttribute('aria-pressed','false');
+  drawPreviewTools(item);
   stage.style.setProperty('--tone',item.finish);
   params.set('item',item.id);
   history.replaceState(null,'',location.pathname+'?'+params.toString());
   noModel.hidden=false;noModel.textContent='Preparing 3D preview…';
-  try { await showcase.show(item,comparison?fabricEditions[item.id]:null); if(request===revision)noModel.hidden=true; }
+  try { await showcase.show(item,comparison?fabricEditions[item.id]:null,fabricEditions[item.id]?.[fabric]); if(request===revision)noModel.hidden=true; }
   catch(error) {
     console.error('Boutique model could not load', item.id, error);
     if(request===revision)noModel.textContent='3D preview could not load.';

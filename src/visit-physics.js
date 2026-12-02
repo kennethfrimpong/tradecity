@@ -50,7 +50,6 @@ export async function createVisitPhysics(obstacles,slabs=[],slopes=[]) {
     // Keep the Market Lane flank closed while Junction Road connects to East Junction.
     [25.15, 1.3, -7.75, 17.85, 3.2, .22],
     [33.86, 1.3, (eastEntry.back + 41) / 2, .26, 3.2, 41 - eastEntry.back],
-    [-14.2, 1.3, 34.31, 4.6, 3.2, .26],
     [14.2, 1.3, 34.31, 4.6, 3.2, .26],
     [0, 1.3, -8.00, 32.55, 3.2, .26],
   ];

@@ -1,3 +1,4 @@
+import { pavementTraders } from './pavement-layout.js';
 // Real stores in the street. A vendor TradeCity has onboarded takes over one of the game's
 // shops (its slot): before the world is built, their name, tagline and products replace the
 // made-up ones, so the sign, menu board, map search and counter all show the real store.
@@ -25,7 +26,7 @@ export async function loadRealStores(timeout = 2500) {
 const like = (old, text) => old && old === old.toUpperCase() ? text.toUpperCase() : text;
 
 function applyRealStores() {
-  const everywhere = [stalls, mallShops, businesses, courtyard, exchangeShops, places];
+  const everywhere = [stalls, pavementTraders, mallShops, businesses, courtyard, exchangeShops, places];
   for (const list of everywhere) for (const shop of list) {
     const store = realStores.get(shop.id);
     if (!store) continue;

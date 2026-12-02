@@ -1,3 +1,5 @@
+import { gardenStage, inBounds, mallGarden, mallWing, wingShops } from './mall-wing-layout.js';
+
 export const mall = { left:-12, right:12, front:22, back:48.6 };
 export const atrium = { left:-3.46, right:3.46, front:27.65, back:41.48 };
 export const bridge = { level:1, front:33.93, back:36.37 };
@@ -25,12 +27,15 @@ const entries = [
   [2,-1,1,'osu-coffee','Junction Coffee','Coffee & pastries','#6B3F26','coffee',[['Iced coffee','One glass',30],['Butter croissant','One pastry',22],['Sobolo','One bottle',18]]],
 ];
 
-export const mallShops = entries.map(([level,wing,bay,id,name,category,color,display,products])=>{
+export const arcadeShops = entries.map(([level,wing,bay,id,name,category,color,display,products])=>{
   const z=bay===0?30.35:38.95;
   return { id,name,category,level,wing,x:wing*9.05,z,point:[wing*8.55,z],look:[wing*10.69,z],color,display,products,
     food:display==='food'||display==='coffee',mall:true };
 });
+export const mallShops = [...arcadeShops, ...wingShops];
 export const mallEntrances = [
+  {id:'mall-garden',name:'Garden Court',category:'Mall garden & seating',point:[-21.1,48.3],mall:true,level:0,keywords:'galleria park garden trees fountain benches festival west mall'},
+  {id:'mall-stage',name:'Garden Stage',category:'Open-air performance space',point:gardenStage.point,mall:true,level:0,keywords:'mall stage plaza garden show live music fashion runway'},
   {id:'mall',name:mallName,category:'Shopping mall',point:[0,24.4],keywords:'mall entrance shopping centre shops food court ground floor arcade',level:0},
   ...mallLevels.map(floor=>({id:'mall-stairs-'+floor.number,mall:true,level:floor.number,name:'Stairs · '+floor.name,
     category:floor.number===2?'Down to the First Floor':floor.number===1?'Up to the Food Court':'Up to the First Floor',
@@ -39,17 +44,24 @@ export const mallEntrances = [
 ];
 
 const within=(x,z,bounds)=>x>bounds.left&&x<bounds.right&&z>bounds.front&&z<bounds.back;
-export const insideMall=(x,z)=>within(x,z,mall);
+export const insideMall=(x,z)=>inBounds(x,z,mall)||inBounds(x,z,mallWing);
 export function floorNumber(height) {
   if(height>=6.18)return 2;
   return height>=2.06?1:0;
 }
 export function mallWalkSurface(x,z,level) {
+  if(inBounds(x,z,mallWing))return !level||!within(x,z,mallGarden);
   if(!insideMall(x,z)||within(x,z,lift)||within(x,z,stairs))return false;
   return !level||!within(x,z,atrium)||level===bridge.level&&z>bridge.front&&z<bridge.back;
 }
 export function floorShop(x,z,height) {
   const level=floorNumber(height);
   if(Math.abs(height-mallLevels[level].y)>.45)return null;
-  return mallShops.find(store=>store.level===level&&x*store.wing>7.38&&Math.abs(z-store.z)<2.65)??null;
+  const store=mallStoreAt(x,z,level);
+  return store && (store.gallery || Math.abs(z-store.z)<2.65) ? store : null;
+}
+
+export function mallStoreAt(x,z,level) {
+  if(inBounds(x,z,mallWing))return wingShops.find(store=>store.level===level&&inBounds(x,z,store.bounds))??null;
+  return arcadeShops.find(store=>store.level===level&&x*store.wing>7.38&&Math.abs(z-store.z)<3.58)??null;
 }

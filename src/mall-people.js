@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { arm } from './character-poses.js';
 import { exchangeShops, inGardenDistrict } from './garden-layout.js';
 import { insideMall, mallLevels, mallShops } from './mall-layout.js';
+import { wingShops } from './mall-wing-layout.js';
 import { gazeAt, turnToward, walkVelocity } from './pedestrian-motion.js';
 import { handGrip, shoppingBag } from './street-props.js';
 import { dressStreetPerson } from './street-wardrobe.js';
@@ -12,6 +13,7 @@ import { PITCHES, crowdReactions, talker } from './district-talk.js';
 
 const shops=[...mallShops,...exchangeShops];
 const staffModels=['agent','hawker','neighbor','ama','customer','agent','neighbor','hawker','ama','hawker','agent','neighbor','customer','reader','hawker'];
+const galleryClerks=['Nii','Efua','Dede','Kojo','Abena','Fiifi'];
 const uniforms=['#447477','#be8960','#7f6950','#546364','#763949','#a18461','#4d6566','#386b9e','#d0ad63','#91465d','#685346','#416768','#c08463','#695884','#9da283'];
 const visits=[
   ['Nana','reader','measured','#395d70','#443d58','puff',['books','provisions']],
@@ -30,6 +32,17 @@ const visits=[
   ['Efua','customer','quick','#aa5c65','#6a565d','braids',['clay-cane','greenroom']],
   ['Naki','reader','measured','#8a6949','#4a5654','wrap',['greenroom','volt-cycle']],
   ['Ebo','neighbor','stroll','#ab8d68','#4f5750','crop',['sankofa-print','clay-cane'],[31.05,80.50]],
+  ...Array.from({length: 12}, (_, index) => {
+    const floor = Math.floor(index / 4) * 6;
+    const people = [
+      ['Abena','reader','measured','#95624e','#514655','puff'],
+      ['Nii','visitor','stroll','#576b84','#494849','cap'],
+      ['Esi','customer','quick','#9e5978','#514b42','braids'],
+      ['Kobina','neighbor','long','#5b735a','#3d4558','crop'],
+    ];
+    const starts = [[-43, 45.6], [-30.1, 51.5], [-24.25, 53.4], [-47.9, 46.3], [-48, 42.4], [-31.6, 42.7], [-18.1, 46.5], [-25.8, 61], [-42.8, 41.88], [-27.4, 42.0], [-57.1, 52.5]];
+    return [...people[index % 4], [wingShops[floor + index % 4].id, wingShops[floor + (index + 2) % 6].id], starts[index]];
+  }),
 ];
 
 // The side aisle points leave the shop entrance and the player's counter approach clear.
@@ -48,6 +61,17 @@ const shopperParcelPaper=new THREE.MeshStandardMaterial({color:0xd6ae75,roughnes
 function shoppingStops(shop){
   const level=shop.level??0, y=mallLevels[level].y;
   const at=(name,point,look)=>({id:shop.id+'-'+name,point,look});
+  if (shop.gallery) {
+    const {x, side, face} = shop;
+    return {
+      shop, level, zone:'arcade', y,
+      browse:at('display',[x + 2.8,face + side * 2.86],[x + 4.1,face + side * 1.48]),
+      checkout:at('till',shop.point,shop.look),
+      leave:at('concourse',[x,face - side * 1.25],[x,face - side * 2.7]),
+      clerk:[x + .32,y + .004,face + side * 5.32], heading:side > 0 ? 0 : Math.PI,
+      handover:new THREE.Vector3(x + .32,y + 1.23,face + side * 4.03), pitch:.06,
+    };
+  }
   if(shop.centre){
     const {x,z,front}=shop, side=front===1?-1:1;
     return {
@@ -84,14 +108,14 @@ export async function mallPeople(scene,speech){
   const [staff,shoppers,diners]=await Promise.all([
     Promise.all(shops.map(async (shop,index)=>{
       const layout=stops.get(shop.id);
-      const model=staffModels[index];
-      const person=await actor(scene,model,model==='agent'||model==='hawker'||shop.food?'Serve':'Idle');
-      const palette={top:uniforms[index],bottom:'#3d4545',hair:index%2?'crop':'wrap',hairColor:0x463b30};
+      const model=staffModels[index % staffModels.length];
+      const person=await actor(scene,model,model==='agent'||model==='hawker'?'Serve':'Idle');
+      const palette={top:uniforms[index % uniforms.length],bottom:'#3d4545',hair:index%2?'crop':'wrap',hairColor:0x463b30};
       if(shop.food)palette.apron=shop.color;
       dressStreetPerson(person,palette);
       person.group.position.set(...layout.clerk);
       person.group.rotation.y=layout.heading;
-      return {person,layout,hand:arm(person,'Right'),grip:handGrip(person),voice:index%2?'m':'f'};
+      return {person,layout,name:CLERKS[shop.id] ?? galleryClerks[index % galleryClerks.length],hand:arm(person,'Right'),grip:handGrip(person),voice:index%2?'m':'f'};
     })),
     Promise.all(visits.map(async ([name,model,gait,top,bottom,hair,itinerary,start],index)=>{
       const person=await actor(scene,model,'Idle',{gait});
@@ -116,10 +140,11 @@ export async function mallPeople(scene,speech){
         step:0,path:[],index:0,elapsed:start?null:mode==='checkout'?.15:index%3,
         stuck:0,visits:0,purchases:0,strideOffset:index*1.32,pace:.96+(index%5)*.077};
     })),
-    Promise.all([[8.25,37.73,0,'#8e594e'],[10.18,39.91,0,'#467984']].map(async ([x,z,yaw,top])=>{
+    Promise.all([[8.25,37.73,8.247,0,'#8e594e'],[10.18,39.91,8.247,0,'#467984'],
+      [-44.2,47.12,.016,Math.PI,'#8e594e'],[-27.9,54.29,.016,0,'#467984']].map(async ([x,z,y,yaw,top])=>{
       const person=await actor(scene,'diner','Seated');
       dressStreetPerson(person,{top,bottom:'#404144',hair:'puff'});
-      person.group.position.set(x,8.247,z);
+      person.group.position.set(x,y,z);
       person.group.rotation.y=yaw;
       return person;
     })),
@@ -328,7 +353,7 @@ export async function mallPeople(scene,speech){
       ...shoppers.filter(npc=>npc.person.group.visible&&!(npc.mode==='checkout'&&npc.elapsed!==null))
         .map(npc=>({id:npc.id,name:npc.name,voice:npc.voice,pitch:npc.pitch,person:npc.person,p:npc.person.group.position,who:'shopper'})),
       ...staff.filter(c=>c.person.group.visible)
-        .map(c=>({id:'clerk-'+c.layout.shop.id,name:CLERKS[c.layout.shop.id],voice:c.voice,person:c.person,p:c.person.group.position,who:'clerk',shop:c.layout.shop})),
+        .map(c=>({id:'clerk-'+c.layout.shop.id,name:c.name,voice:c.voice,person:c.person,p:c.person.group.position,who:'clerk',shop:c.layout.shop})),
     ],
     engage:id=>find(id)?.engage(),release:id=>find(id)?.release(),point:(id,x,z)=>find(id)?.point(x,z),
     ambientCount:()=>groups[0].filter(npc=>npc.person.group.visible).length,

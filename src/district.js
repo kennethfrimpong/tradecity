@@ -1,3 +1,4 @@
+import { pavementTraders } from './pavement-layout.js';
 import { exchange, exchangeShop, exchangeShops, garden, inExchange } from './garden-layout.js';
 import { floorShop, insideMall, mallEntrances, mallShops } from './mall-layout.js';
 import { businessAt, businessCounter, businesses } from './high-street.js';
@@ -28,7 +29,7 @@ export const places = [
   ...mallShops.map(shop=>({...shop,keywords:shop.products.flat().join(' ')+' mall floor level '+shop.level})),
   {id:'momo',name:"Abena's Cash Point",category:'Street services',point:[-7.4,5.5],keywords:'agent mobile money cash'},
   {id:'fanmilk',name:'Frozy ice-cream cart',category:'Ice cream cart',point:[7.75,6.65],keywords:'ice cream cold snacks vendor'},
-  ...stalls.map(s=>({...s,keywords:'market lane stall trader '+s.products.flat().join(' ')})),
+  ...[...stalls,...pavementTraders].map(s=>({...s,keywords:'market lane stall trader '+s.products.flat().join(' ')})),
   {id:'taxi-rank',name:'Market Lane taxi rank',category:'Transport',point:[23.52,20.24],keywords:'taxi pickup cab transport market lane'},
   {id:'stop',name:'Mall trotro stop',category:'Transport',point:[-8.15,19.95],keywords:'bus tro tro station transport'},
   exchange,garden,...exchangeShops,
@@ -40,7 +41,7 @@ export function currentShop(x,z,height=0) {
   if(inExchange(x,z))return exchangeShop(x,z)??null;
   if(inCourtyard(x,z))return courtyard.find(store=>Math.hypot(store.point[0]-x,store.point[1]-z)<1.55);
   if(businessAt(x,z))return businessCounter(x,z);
-  const stall=stalls.find(s=>Math.hypot(s.point[0]-x,s.point[1]-z)<1.75);
+  const stall=[...stalls,...pavementTraders].find(s=>Math.hypot(s.point[0]-x,s.point[1]-z)<1.75);
   if(stall)return stall;
   return null;
 }

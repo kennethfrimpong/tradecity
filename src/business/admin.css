@@ -260,3 +260,12 @@
   .ops-mobile-store { display: block; color: var(--ops-muted); }
   .admin-studio .table[aria-label='Recent orders'] :is(th, td):is(:nth-child(2), :nth-child(5)) { display: none; }
 }
+
+.ops-engagement-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ops-engagement-metrics .ops-metric { cursor: default; }
+.ops-engagement-metrics .ops-metric:hover { border: var(--tc-line); background: linear-gradient(154deg, #18232b, #121a22 68%); }
+.ops-engagement-note { margin: 0; padding: 10px 16px; color: var(--ops-muted); font-size: 12px; }
+.ops-page-caption { color: var(--ops-muted); font-size: 12px; }
+@media (max-width: 540px) {
+  .ops-engagement-metrics { grid-template-columns: 1fr; }
+}

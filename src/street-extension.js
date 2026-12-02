@@ -1,6 +1,7 @@
 // Junction Road continues west past the old end of the street: pavements, kerbs, lane
 // markings, street lamps and the advertising boards along it.
 import * as THREE from 'three';
+import { junctionLightboxes, junctionRoofBoards, marketBoard } from './ad-board-layout.js';
 import { ADS, adMaterial } from './business-builder.js';
 
 export const extensionLamps = [[-21, 7.2], [-35, 7.2], [-49, 7.2], [-62, 7.2], [-29, 20.7], [-43, 20.7], [-57, 20.7]];
@@ -55,14 +56,11 @@ export function buildStreetExtension(b, m) {
       box(x + dx, y + h / 2 + .45, z + facing * .75, .3, .08, .16, lampHead, flat);
     }
   }
-  billboard(-34, -.6, 7.6, 1, ADS.akwaaba);
-  billboard(-58, -.6, 7.8, 1, ADS.kasa);
-  billboard(-18.6, 24.8, 7.95, -1, ADS.bank, 7.6, 3.4);
-  billboard(-44.5, 24.8, 6.6, -1, ADS.chale);
+  for (const roof of junctionRoofBoards) billboard(roof.x, roof.z, roof.y, roof.face, ADS[roof.design], roof.width);
 
   // A tall roadside board at the east end, angled to be read walking toward Market Lane.
   {
-    const x = 19.6, z = 3.6, angle = -.95, w = 6.4, h = 3.0, y = 6.8;
+    const { x, z, angle, width: w, height: h, y } = marketBoard;
     cylinder(x, (y - h / 2) / 2, z, .2, .26, y - h / 2, post);
     const nx = Math.sin(angle), nz = Math.cos(angle);
     mesh(new THREE.BoxGeometry(w + .25, h + .25, .16), post, x - nx * .1, y, z - nz * .1, { rotation: [0, angle, 0] });
@@ -71,16 +69,11 @@ export function buildStreetExtension(b, m) {
   }
 
   // Double-sided lightbox panels at the kerb, read by people walking along the pavement.
-  const lightboxes = [
-    [-25.2, 6.75, ADS.chale, ADS.pharmacy], [-38.6, 6.75, ADS.everyday, ADS.akwaaba], [-52.4, 6.75, ADS.glow, ADS.kasa],
-    [-12.8, 6.75, ADS.akwaaba, ADS.chale],
-    [-35.5, 20.6, ADS.bank, ADS.frozy], [-50.2, 20.6, ADS.mall, ADS.glow],
-  ];
-  for (const [x, z, a, c] of lightboxes) {
+  for (const { x, z, designs: [a, c] } of junctionLightboxes) {
     box(x, 1.25, z, .16, 2.3, 1.36, post);
     box(x, .06, z, .3, .12, 1.5, post);
-    mesh(new THREE.PlaneGeometry(1.2, 2.0), adMaterial(a, true), x + .085, 1.3, z, { ...flat, rotation: [0, Math.PI / 2, 0] });
-    mesh(new THREE.PlaneGeometry(1.2, 2.0), adMaterial(c, true), x - .085, 1.3, z, { ...flat, rotation: [0, -Math.PI / 2, 0] });
+    mesh(new THREE.PlaneGeometry(1.2, 2.0), adMaterial(ADS[a], true), x + .085, 1.3, z, { ...flat, rotation: [0, Math.PI / 2, 0] });
+    mesh(new THREE.PlaneGeometry(1.2, 2.0), adMaterial(ADS[c], true), x - .085, 1.3, z, { ...flat, rotation: [0, -Math.PI / 2, 0] });
     block(x, z, .3, 1.4, 0, 2.4);
   }
 

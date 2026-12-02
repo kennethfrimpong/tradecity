@@ -1,3 +1,4 @@
+import { mallGarden, mallMapCenter, mallWing } from './mall-wing-layout.js';
 import { exchange, exchangeBounds, exchangeShops, garden, gardenBounds, gardenDistrict, gardenGate, gardenWalk, grove } from './garden-layout.js';
 import { courtyard, courtyardBounds, courtyardName, districtRoad, shops, stalls } from './district.js';
 import { atrium, bridge, lift, mall, mallLevels, mallName, mallShops, stairs } from './mall-layout.js';
@@ -49,6 +50,8 @@ export function drawDistrictMap(canvas, size, camera) {
   for(let z=8.55;z<18.9;z+=1.17)rect(-.72,z,2.23,.5,'#FFFFFF');
   rect(16.3,-7,10,9.6,'#2A2552');
   rect(-5.15,-7.87,10.8,10.65,'#3A3470');rect(-.82,2.5,2.55,.36,'#3A3470');
+  rect(mallWing.left,mallWing.front,mallWing.right-mallWing.left,mallWing.back-mallWing.front,'#443974');
+  rect(mallGarden.left,mallGarden.front,mallGarden.right-mallGarden.left,mallGarden.back-mallGarden.front,'#356456');
   rect(-12,22,24,mall.back-22,'#14112B');rect(-11.65,22.35,23.3,mall.back-22.7,'#6B5FD6');rect(-2.82,21.8,5.64,1,'#6B5FD6');
   rect(atrium.left,atrium.front,atrium.right-atrium.left,atrium.back-atrium.front,'#8B80E6');
   for(const shop of shops)rect(shop.x-2.54,shop.z-3.55,5.08,7.1,shop.color+'94');
@@ -156,8 +159,8 @@ export function drawMallMap(canvas,level,size,camera){
   const ratio=Math.min(devicePixelRatio||1,2);
   canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
   const ctx=canvas.getContext('2d');ctx.scale(ratio,ratio);
-  const scale=Math.max(.1,Math.min((w-38)/24.9,(h-39)/27.3))*(camera?.zoom??1), plan=mallLevels[level];
-  const X=x=>w/2+(x-(camera?.x??0))*scale,Z=z=>h/2+(z-(camera?.z??35.3))*scale;
+  const scale=Math.max(.1,Math.min((w-38)/74.5,(h-39)/49.5))*(camera?.zoom??1), plan=mallLevels[level];
+  const X=x=>w/2+(x-(camera?.x??mallMapCenter.x))*scale,Z=z=>h/2+(z-(camera?.z??mallMapCenter.z))*scale;
   const shape=(x,z,endX,endZ,color,border)=>{
     ctx.fillStyle=color;ctx.fillRect(X(x),Z(z),(endX-x)*scale,(endZ-z)*scale);
     if(border){ctx.strokeStyle=border;ctx.lineWidth=1;ctx.strokeRect(X(x)+.5,Z(z)+.5,(endX-x)*scale-1,(endZ-z)*scale-1);}
@@ -170,6 +173,9 @@ export function drawMallMap(canvas,level,size,camera){
   for(let x=-26;x<26;x++)shape(x,12,x+.02,58,'#FFFFFF10');
   for(let z=12;z<54;z++)shape(-27,z,27,z+.02,'#FFFFFF10');
   shape(mall.left,mall.front,mall.right,mall.back,'#3A3470','#14112B');
+  shape(mallWing.left,mallWing.front,mallWing.right,mallWing.back,'#3A3470','#14112B');
+  shape(mallGarden.left,mallGarden.front,mallGarden.right,mallGarden.back,level?'#14112B':'#317353','#FFFFFF66');
+  label(level?'GARDEN BELOW':'GARDEN COURT',-36,51,'#FFE8A1',Math.max(10,scale));
   if(level)shape(atrium.left,atrium.front,atrium.right,atrium.back,'#14112B','#FFFFFF55');
   else shape(-1.62,32.82,1.62,37.93,'#2E9A6A','#14112B');
   label(level?'ATRIUM':'GARDEN',0,35.7,'#FFD43B',Math.max(9,scale*.88));
@@ -183,6 +189,13 @@ export function drawMallMap(canvas,level,size,camera){
   shape(lift.left,lift.front,lift.right,lift.back,'#14112B','#2DD4E8');
   label('LIFT',lift.x,46.81,'#FFFFFF',Math.max(8,scale*.76));
   for(const s of mallShops.filter(shop=>shop.level===level)){
+    if (s.gallery) {
+      const {left,right,front,back}=s.bounds;
+      shape(left,front,right,back,s.color,'#14112B');
+      shape(s.x-1.6,s.face-.12,s.x+1.6,s.face+.12,'#FFD43B');
+      if(!size)label(s.name,s.x,s.z+.45,'#FFFFFF',Math.max(8,scale*.66));
+      continue;
+    }
     const [a,b]=s.wing<0?[-11.87,-6.91]:[6.91,11.87];
     shape(a,s.z-3.58,b,s.z+3.58,s.color,'#14112B');
     shape(s.wing*6.93-.16,s.z-1.64,s.wing*6.93+.16,s.z+1.64,'#FFD43B');

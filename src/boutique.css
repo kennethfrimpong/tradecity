@@ -12,7 +12,6 @@ button:focus-visible,a:focus-visible,canvas:focus-visible { outline:3px solid #a
 .boutique-back { color:#324942; font-weight:750; white-space:nowrap; }
 .boutique-content { max-width:1258px; margin:auto; padding:clamp(25px,5vw,64px) clamp(16px,4vw,40px) 54px; }
 .boutique-heading h1 { margin:0; font:510 clamp(49px,8vw,104px)/.91 'Fraunces Variable',Georgia,serif; letter-spacing:-.07em; }
-.boutique-heading p { margin:.75rem 0 1.85rem; color:#56554b; }
 .boutique-filters { display:flex; gap:7px; flex-wrap:wrap; padding-bottom:14px; }
 .boutique-filters button { min-height:42px; padding:8px 15px; background:transparent; border:1px solid #bfb6a6; color:#262520; border-radius:80px; font-size:.91rem; font-weight:750; }
 .boutique-filters button[aria-pressed=true] { background:#30433b; border-color:#30433b; color:#f9f6ee; }
@@ -21,7 +20,6 @@ button:focus-visible,a:focus-visible,canvas:focus-visible { outline:3px solid #a
 .boutique-stage { min-height:490px; position:relative; isolation:isolate; overflow:hidden; background:radial-gradient(ellipse at 53% 28%, var(--tone,#876852), #302724 84%); }
 .boutique-stage canvas { width:100%; height:100%; display:block; position:absolute; inset:0; touch-action:pan-y; cursor:grab; }
 .boutique-stage canvas:active { cursor:grabbing; }
-.boutique-stage p { position:absolute; bottom:12px; left:14px; margin:0; color:#fff1dc; font-size:.78rem; pointer-events:none; }
 .boutique-loading { position:absolute; top:12px; left:14px; color:#fff4e4; font-size:.86rem; pointer-events:none; }
 .boutique-detail { padding:clamp(22px,4vw,56px); align-self:center; }
 .boutique-kind { color:#57594d; font-size:.72rem; letter-spacing:.14em; text-transform:uppercase; font-weight:820; }
@@ -48,8 +46,6 @@ button:focus-visible,a:focus-visible,canvas:focus-visible { outline:3px solid #a
   .boutique-detail { padding:21px 18px; }
   .boutique-shelf { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
-.boutique-zoom { position:absolute; right:13px; bottom:12px; min-height:38px; color:#fff5e1; background:#241e1dce; border:1px solid #f8ead279; border-radius:6px; padding:6px 13px; font-size:.81rem; font-weight:750; }
-.boutique-zoom:hover, .boutique-zoom[aria-pressed=true] { color:#25251e; background:#f1e5cf; border-color:#f1e5cf; }
 
 .boutique-spotlight.comparing {display:flex; flex-direction:column}
 .comparing .boutique-stage {width:100%;height:clamp(275px,42vw,540px);min-height:0;background:radial-gradient(ellipse at center,#948573,#504c47)}
@@ -65,6 +61,30 @@ button:focus-visible,a:focus-visible,canvas:focus-visible { outline:3px solid #a
 .boutique-shelf button:focus-visible { outline: 2px solid #2e6950; outline-offset: 2px; }
 @media (max-width: 700px) {
   .boutique-content { padding-top: 24px; }
-  .boutique-heading p { margin-bottom: 1rem; }
   .boutique-detail { padding: 18px; }
+}
+
+.boutique-heading h1 { margin-bottom: clamp(14px, 2.5vw, 29px); font-size: clamp(38px, 6vw, 76px); }
+.boutique-stage-tools { position: absolute; z-index: 1; inset: auto 12px 12px; display: flex; justify-content: space-between; gap: 8px; }
+.boutique-angles { display: flex; background: #261d1be9; border: 1px solid #f0dfbb70; border-radius: 7px; overflow: hidden; }
+.boutique-angles button, .boutique-motion {
+  color: #fff5e1; background: transparent; border: 0; min-height: 44px; padding: 6px 12px;
+  font-size: .81rem; font-weight: 740;
+}
+.boutique-angles button + button { border-left: 1px solid #f0dfbb38; }
+.boutique-angles button[aria-pressed=true], .boutique-motion[aria-pressed=true] { background: #f7ead5; color: #322823; }
+.boutique-motion { background: #261d1be9; border: 1px solid #f0dfbb70; border-radius: 7px; }
+.boutique-swatches { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 13px; }
+.boutique-swatches button {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 44px;
+  padding: 6px 9px; border: 1px solid #b6a891; border-radius: 6px; background: #f8f3e7; color: #302921; font-size: .82rem;
+}
+.boutique-swatches button[aria-pressed=true] { border-color: #365746; box-shadow: inset 0 0 0 1px #365746; }
+.boutique-swatches i { width: 17px; height: 23px; border-radius: 3px; }
+.comparing .boutique-detail { display: flex; flex-wrap: wrap; align-items: center; gap: 9px 18px; }
+.comparing .boutique-detail h2 { flex-basis: 100%; }
+.comparing .boutique-detail :is(.boutique-actions,.boutique-swatches) { margin: 0; }
+.boutique-editions { z-index: 1; padding-inline: 2px; }
+@media(max-width: 440px) {
+  .boutique-angles button, .boutique-motion { padding-inline: 9px; }
 }

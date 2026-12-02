@@ -1,3 +1,4 @@
+import { inBounds, mallForecourt } from './mall-wing-layout.js';
 // Sample the collision layout once. Each destination then has a shortest-path
 // field, so an off-route player gets new directions from their current cell.
 import { courtyardBounds } from './district.js';
@@ -51,7 +52,7 @@ export function createRoutes(obstacles,level=0) {
     const approach=x>=16 && x<eastJunction.left && z>=-7.4 && z<=18.8;
     const gardenLink=gardenMarketGates.some(gate => Math.abs(x-gate.x)<.75 && Math.abs(z-gate.z)<gate.width/2-.42);
     const allowed=level||mallGround?mallWalkSurface(x,z,level):
-      inEastJunction(x,z,.35)||approach||gardenLink||!outside&&!(x>16&&z<19)&&!(z>33.8&&x<14.5);
+      inBounds(x,z,mallForecourt)||inEastJunction(x,z,.35)||approach||gardenLink||!outside&&!(x>16&&z<19)&&!(z>33.8&&x<14.5);
     walkable[i]=allowed;
   }
   for(const {min,max} of solid){
