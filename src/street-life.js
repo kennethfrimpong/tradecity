@@ -153,6 +153,6 @@ export async function loadStreetLife(scene,speech){
       {id:traffic.length,x:sideCar.group.position.x,z:sideCar.group.position.z,speed:sideSpeed,pace:2.35}],
     animals:animals.map((a,i)=>({id:i,kind:i?'sheep':'goat',x:a.group.position.x,z:a.group.position.z})),
   });
-  return {start,update,state,sound,crossing,setNight:value=>{night=value;},
+  return {start,update,state,sound,crossing,setHour:traders.setHour,setNight:value=>{night=value;},
     talkers:traders.talkers,engage:traders.engage,release:traders.release,point:()=>{}};
 }

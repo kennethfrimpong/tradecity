@@ -198,10 +198,107 @@ function trotroRider(scene,passenger){
     riderPosition:group.getWorldPosition(goal).toArray().map(v=>+v.toFixed(2))})};
 }
 
+const commuters=[
+  ['customer','quick','#a07a58','#5d6052','crop'],
+  ['neighbor','measured','#8a5d49','#40444c','cap'],
+  ['browser','balanced','#866d83','#51453c','wrap'],
+  ['visitor','long','#637a65','#546271','crop'],
+  ['reader','stroll','#a19b69','#475a61','braids'],
+  ['neighbor','balanced','#69728b','#555149','crop'],
+  ['browser','quick','#a15f59','#604d61','braids'],
+  ['customer','long','#9c8264','#474741','cap'],
+  ['reader','measured','#608080','#4e5266','wrap'],
+  ['visitor','stroll','#8f775d','#444f4f','crop'],
+];
+async function trotroQueue(scene){
+  const people=await Promise.all(commuters.map(async ([model,gait,top,bottom,hair],i)=>{
+    const person=await actor(scene,model,'Idle',{gait});
+    dressStreetPerson(person,{top,bottom,hair,print:i%3,accessories:i%4===0?['backpack']:[]});
+    person.group.visible=false;
+    return person;
+  }));
+  const queue=[], free=people.slice(), door=new THREE.Vector3(), entry=new THREE.Vector3(), start=new THREE.Vector3();
+  let target=3, nextArrival=0, boarding=null, dwell=0, boarded=0, trips=0, service=false, doorPassed=false;
+  function setHour(hour){
+    const rush=hour>=7&&hour<9.5||hour>=16&&hour<19;
+    target=rush?people.length:hour>=6&&hour<21?3:1;
+    if(!queue.length&&free.length===people.length&&boarded===0){
+      // Already at the stop when the player arrives. The remaining commuters walk in.
+      for(let i=0;i<Math.ceil(target*.7);i++)join(true);
+    }
+  }
+  function spot(i){return [-10.3-i*.78,19.74+Math.sin(i*2.1)*.16];}
+  function join(alreadyWaiting=false){
+    const person=free.shift(),[x,z]=spot(queue.length);
+    person.group.position.set(alreadyWaiting?x:-20.85,.006,alreadyWaiting?z:20.52);
+    person.group.rotation.y=alreadyWaiting?0:-Math.PI/2;
+    person.group.visible=true;
+    person.contact.visible=true;
+    person.vx=person.vz=0;
+    queue.push(person);
+  }
+  function release(person){
+    person.group.visible=false;
+    free.push(person);
+  }
+  function update(dt,visitor,bus){
+    if(!bus.atStop&&service){service=false;doorPassed=false;dwell=0;if(boarding){release(boarding.person);boarding=null;}}
+    nextArrival-=dt;
+    if(!bus.atStop&&nextArrival<=0&&queue.length<target&&free.length){
+      join();
+      nextArrival=target>=8?1.25:6;
+    }
+    if(!service&&bus.atStop&&bus.served&&queue.length){
+      service=true;
+      trips++;
+    }
+    if(service){
+      bus.served=false;
+      dwell+=dt;
+      if(bus.opening>.85){
+        if(!boarding&&queue.length&&dwell<29)boarding={person:queue.shift(),time:0};
+        if(boarding){
+          const {person}=boarding,p=person.group.position;
+          bus.group.localToWorld(door.set(-1.28,.067,.03));
+          if(!doorPassed){
+            const atDoor=move(person,door.x,door.z,dt,1.23,visitor);
+            p.y=.006*THREE.MathUtils.smoothstep(p.z,18.05,19);
+            if(atDoor){start.copy(p);doorPassed=true;person.contact.visible=false;}
+            else if(dwell>33){queue.unshift(person);boarding=null;}
+          }else{
+            boarding.time+=dt;
+            const up=THREE.MathUtils.smoothstep(boarding.time,0,.68);
+            const inBus=THREE.MathUtils.smoothstep(boarding.time,.38,1.15);
+            bus.group.localToWorld(entry.set(-1.08+.94*inBus,.067+.495*up,.03));
+            p.copy(start).lerp(entry,up);
+            turn(person,0,-1,dt,9);
+            person.animate(dt,.7,0,0,.18);
+            if(inBus===1){
+              release(person);
+              boarding=null;
+              doorPassed=false;
+              boarded++;
+            }
+          }
+        }
+        if(!boarding&&(!queue.length||dwell>=29))bus.served=true;
+      }
+    }
+    for(const [i,person] of queue.entries()){
+      const [x,z]=spot(i+(boarding?1:0));
+      if(move(person,x,z,dt,1.02,visitor)){
+        turn(person,0,-1,dt,2.2);
+        person.animate(dt,0);
+      }
+    }
+  }
+  return {setHour,update,state:()=>({waiting:queue.length,boarding:Boolean(boarding),boarded,trips})};
+}
+
 export async function marketPeople(scene,speech){
-  const [vendor,clothSeller,buyer,passenger,produceBuyer]=await Promise.all([
+  const [vendor,clothSeller,buyer,passenger,produceBuyer,queue]=await Promise.all([
     actor(scene,'diner','Seated'),actor(scene,'hawker','Serve'),actor(scene,'customer','Idle',{rides:true,gait:'measured'}),
-    actor(scene,'neighbor','Idle',{rides:true,gait:'long'}),actor(scene,'browser','Idle',{gait:'stroll'}),
+    actor(scene,'neighbor','Idle',{rides:true,gait:'long'}),actor(scene,'browser','Idle',{gait:'stroll'}),trotroQueue(scene),
   ]);
   dressStreetPerson(vendor,{top:'#ae7546',bottom:'#745b56',apron:'#674234',hair:'wrap',hairColor:0xd29053});
   dressStreetPerson(clothSeller,{top:'#72556b',bottom:'#514c50',print:2,hair:'crop',accessories:['glasses']});
@@ -307,13 +404,14 @@ export async function marketPeople(scene,speech){
     }
     if(carries&&phase!=='exchange')exchange.carry();
     rider.update(dt,visitor,bus);
+    queue.update(dt,visitor,bus);
   }
   const returningTaxi=taxi=>phase==='taxi ride'&&(taxi.laps??0)!==taxiLap;
   const find=id=>traders.find(t=>t.id===id);
-  return {update,
+  return {update,setHour:queue.setHour,
     talkers:()=>traders.map(t=>({id:t.id,name:t.stall.id==='produce-mat'?'Afia':'Efe',voice:t.voice,person:t.person,p:t.person.group.position,who:'trader',shop:t.stall})),
     engage:id=>{const t=find(id);if(t)t.engaged=true;},release:id=>{const t=find(id);if(t)t.engaged=false;},
     needsTaxi:taxi=>returningTaxi(taxi)||['taxi rank','taxi approach','taxi handle','taxi boarding','taxi exit'].includes(phase),
     wantsTaxiDoor:taxi=>returningTaxi(taxi)||['taxi handle','taxi boarding','taxi exit'].includes(phase),
-    state:()=>({buyer:phase,...produce.state(),purchases:trades,carrying:carries,taxiFares,taxiExits,...rider.state()})};
+    state:()=>({buyer:phase,...produce.state(),purchases:trades,carrying:carries,taxiFares,taxiExits,...rider.state(),trotroQueue:queue.state()})};
 }

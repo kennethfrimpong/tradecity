@@ -832,6 +832,7 @@ export async function buildVisitWorld(scene, anisotropy) {
   }
   function setHour(hour) {
     highStreet.setHour(hour);
+    life.setHour(hour);
     speech.hour = hour;
     const elevation = Math.sin((hour-6)*Math.PI/12);
     life.setNight(elevation<.08);
