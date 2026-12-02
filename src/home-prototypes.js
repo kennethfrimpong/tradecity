@@ -206,6 +206,7 @@ const intro = {
   arcade:'The arcade shops and Junction Road',
   'palm-court':'Food counters, a barber, and repairs',
   garden:'A covered market beside Palm Gardens',
+  'east-junction':'Side streets and shaded seating at Agoo Square',
 };
 function adjacentStop(step){
   const index=stops.findIndex(item=>item.id===state.stop);

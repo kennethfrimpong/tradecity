@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { grove } from './garden-layout.js';
+import { eastTrees } from './east-junction-layout.js';
 
 const files = {
   acacia:new URL('./assets/market/shade-tree.glb',import.meta.url).href,
@@ -41,6 +42,10 @@ export async function furnishMarket(scene) {
   for(const [i,[x,z]] of grove.entries()){
     const palm=i%3===1||i>9;
     place(palm?'palm':'acacia',x,.055,z,palm?5.7+(i%3)*.44:4.1+(i%4)*.36,i*2.39,false);
+  }
+  for (const [i, [x, z]] of eastTrees.entries()) {
+    const palm = i === 2 || i === 4;
+    place(palm ? 'palm' : 'acacia', x, .48, z, palm ? 5.6 : 4.15 + i % 3 * .35, i * 2.39, i < 3);
   }
   for (const [x,z,h,a] of [[-4.64,3.45,1.29,.1],[4.84,3.44,1.46,2],[-4.44,-1.32,.8,1.4],[4.89,-3.52,1.11,.6],[-8.52,3.46,.91,2.4]]) place('plant',x,0,z,h,a);
   for(const [x,z,h,angle] of [[-6.66,20.31,1.68,1.3],[5,20.11,1.51,2.5],[11.01,20.8,1.84,.4]]) place('plant',x,0,z,h,angle);

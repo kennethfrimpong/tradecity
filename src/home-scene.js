@@ -7,12 +7,14 @@ const v = (x,y,z) => new THREE.Vector3(x,y,z);
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const mapSpots = {
   market:[25,0,30], arcade:[.6,0,16], 'palm-court':[25,0,52], garden:[28,0,79],
+  'east-junction':[59,0,47],
 };
 const streetShots = {
   market:{ from:[22.2,2.68,26.4], to:[25.5,1.2,35.8] },
   arcade:{ from:[5.4,3.05,12.5], to:[-3.6,1.2,22.6] },
   'palm-court':{ from:[25.2,2.45,47.3], to:[26.3,1.34,60.1] },
   garden:{ from:[31.1,2.22,80.14], to:[45.2,1.48,80.05] },
+  'east-junction':{ from:[57,2.7,37.4], to:[59,1.15,59.2] },
 };
 const marketDispatchShot = { from:[24.6,2.48,27.5], to:[24.7,1.35,35.3] };
 export function createHomeScene(canvas, onPins, onReady, onPreviewCue, onSpeakerPosition) {

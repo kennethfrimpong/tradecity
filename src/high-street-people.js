@@ -30,12 +30,20 @@ const looks = [
   { model: 'customer', gait: 'quick', top: '#2b4a7c', bottom: '#3b3b3b', hair: 'cap', hairColor: 0x1f1f1f, accessories: ['satchel'], side: 'north', start: [-31, 20.4] },
   { model: 'browser', gait: 'stroll', top: '#d07a9a', bottom: '#40384a', print: 2, hair: 'braids', side: 'north', start: [-48, 20.7] },
   { model: 'neighbor', gait: 'balanced', top: '#6a5acd', bottom: '#2f3640', hair: 'crop', side: 'north', start: [-16, 20.9] },
+  { model: 'customer', gait: 'stroll', top: '#b26742', bottom: '#3b4037', hair: 'braids', side: 'east', start: [47.25, 20.5] },
+  { model: 'visitor', gait: 'measured', top: '#627873', bottom: '#3d3d44', hair: 'cap', side: 'east', start: [68.5, 20.6] },
+  { model: 'reader', gait: 'stroll', top: '#c39560', bottom: '#4d4854', hair: 'wrap', side: 'square', start: [51.2, 57.4] },
+  { model: 'neighbor', gait: 'balanced', top: '#5e7151', bottom: '#4e4236', hair: 'crop', side: 'square', start: [67.8, 57.3] },
 ];
 
 // Pavement stops (shared ids so the route fields are computed once).
 const pavement = {
   south: [-61, -55, -48, -42, -35, -27, -20, -13, -8].map((x, i) => ({ id: 'hs-south-' + i, point: [x, 5.55 + (i % 3) * .35] })),
   north: [-61, -54, -47, -40, -33, -26, -19, -14].map((x, i) => ({ id: 'hs-north-' + i, point: [x, 20.45 + (i % 2) * .35] })),
+  east: [[40, 20.4], [48, 20.65], [53.9, 29.6], [67, 20.5], [75.6, 23.0], [80.35, 35.2]]
+    .map((point, i) => ({ id: 'hs-east-' + i, point })),
+  square: [[46.7, 56.4], [52, 63], [56.9, 56.6], [63.1, 55.7], [67.9, 63.1], [65.2, 43.3]]
+    .map((point, i) => ({ id: 'hs-square-' + i, point })),
 };
 // What people carry out of each kind of shop.
 const BAGS = { burger: 'paper', chicken: 'paper', bakery: 'paper', chopbar: 'rubber', grocery: 'rubber', pharmacy: 'rubber', phone: 'rubber', fashion: 'tote' };
@@ -92,7 +100,7 @@ export async function highStreetCrowd(scene, speech) {
 
   function plan(npc) {
     const here = npc.p.x;
-    const choices = counters.filter(c => (c.shop.dir > 0) === (npc.look.side === 'south') && isOpen(c.shop.id)
+    const choices = counters.filter(c => npc.look.side === (c.shop.dir > 0 ? 'south' : 'north') && isOpen(c.shop.id)
       && c.queue.length < 3 && c.shop.id !== npc.lastShop);
     if (random() < .35 && choices.length) {
       // Prefer a business near where they are, as people do.
@@ -105,8 +113,9 @@ export async function highStreetCrowd(scene, speech) {
       return;
     }
     const taken = new Set(npcs.map(n => n.goal?.id));
-    const stops = pavement[npc.look.side].filter(stop => Math.abs(stop.point[0] - here) > 4 && !taken.has(stop.id));
+    const stops = pavement[npc.look.side].filter(stop => Math.hypot(stop.point[0] - here, stop.point[1] - npc.p.z) > 4 && !taken.has(stop.id));
     const stop = stops[Math.floor(random() * stops.length)];
+    if (!stop) { npc.wait = 2; return; }
     npc.goal = { kind: 'stroll', id: stop.id };
     if (!route(npc, stop)) { npc.goal = null; npc.wait = 2; return; }
     if (!npc.call) startCall(npc);

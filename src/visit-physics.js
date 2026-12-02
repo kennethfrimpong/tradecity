@@ -2,6 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 // Built games fetch Rapier's engine as a separate .wasm file (vite.config.js swaps it in).
 import rapierWasm from '../node_modules/@dimforge/rapier3d-compat/dist/rapier_wasm3d_bg.wasm?url';
 import { courtyardBounds } from './district.js';
+import { eastEntry } from './east-junction-layout.js';
 
 export const fixedStep = 1 / 60;
 
@@ -46,11 +47,10 @@ export async function createVisitPhysics(obstacles,slabs=[],slopes=[]) {
   const borders = [
     // West end of the walkable street; the businesses' own walls line both sides.
     [-64.45, 1.3, 13, .26, 3.2, 43],
-    // East end: the south pavement stops at x 16.4, but the road runs on past Market Lane, so
-    // you can step straight out of the lane onto Junction Road. The far kerb closes it off.
+    // Keep the Market Lane flank closed while Junction Road connects to East Junction.
     [16.37, 1.3, -.18, .26, 3.2, 15.85],
     [25.1, 1.3, 7.75, 17.7, 3.2, .22],
-    [33.86, 1.3, 24.37, .26, 3.2, 33.25],
+    [33.86, 1.3, (eastEntry.back + 41) / 2, .26, 3.2, 41 - eastEntry.back],
     [-14.2, 1.3, 34.31, 4.6, 3.2, .26],
     [14.2, 1.3, 34.31, 4.6, 3.2, .26],
     [0, 1.3, -8.00, 32.55, 3.2, .26],

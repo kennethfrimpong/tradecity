@@ -20,6 +20,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildHighStreet, highStreetPeople } from './business-builder.js';
 import { createSpeech } from './chatter.js';
 import { buildStreetExtension, extensionLamps } from './street-extension.js';
+import { buildEastJunction } from './east-junction.js';
+import { eastJunction } from './east-junction-layout.js';
 import { buildWestEnd } from './west-end.js';
 
 export const doorway = { z: 2.7, left: -.82, right: 1.73 };
@@ -309,8 +311,8 @@ function seeded(seed) {
 function ground(b, m) {
   const { box, ellipsoid } = b;
   const flat = { shadow: false };
-  box(0, -.29, 8.1, 190, .40, 69, m.earth, flat);
-  box(0, -.178, 13.3, 161, .22, 11.5, m.asphalt, flat);
+  box((eastJunction.left - 95) / 2, -.29, 8.1, eastJunction.left + 95, .40, 69, m.earth, flat);
+  box((eastJunction.left - 80.5) / 2, -.178, 13.3, eastJunction.left + 80.5, .22, 11.5, m.asphalt, flat);
   box(0, -.113, 5.41, 46, .19, 4.69, m.curb, flat);
   box(0, -.106, 7.99, 42, .2, .36, m.gutter, flat);
   box(0, -.104, 20.55, 51, .195, 3.13, m.curb, flat);
@@ -458,16 +460,7 @@ function outdoorDetails(b, m) {
   const { box, cylinder, ellipsoid, mesh, line, block } = b;
   // The shuttered shells either side of Aunty Ama's are now real businesses (business-builder.js).
   neighbor(b, m, 23.0, 9.5, 9.5, 4.8, m.cream, '', true);
-  // Backdrop blocks beyond both ends of the walkable street.
-  for (const side of [-1,1]){
-    for(const [index,offset] of (side<0?[69,76,84,92]:[30,37,45,53]).entries()){
-      const x=side*offset, height=[3.7,5.25,3.24,4.17][index],paint=[m.chalk,m.peach,m.green,m.cream][index];
-      neighbor(b,m,x,7,8.4,height,paint,'',index%2===0);
-      box(x,height/2,25.86,7,height,7.3,paint);box(x,height+.13,25.86,7.3,.18,7.57,m.zinc);
-      for(const dx of [-2,0,2])box(x+dx,1.68,22.18,1.07,1.28,.09,m.window);
-      if(index===1){cylinder(x+.8,height+.59,24.1,.62,.62,1,m.shade,{},16);}
-    }
-  }
+  neighbor(b,m,30,7,8.4,4.1,m.chalk,'',true);
   for (const x of [-13.65, 12.2]) {
     cylinder(x, 3.42, 6.84, .084, .137, 6.9, m.curb);
     box(x, 6.09, 6.82, 1.22, .07, .095, m.rust);
@@ -743,6 +736,7 @@ export async function buildVisitWorld(scene, anisotropy) {
   buildMarketLane(builder,m,paintedSign);
   buildPalmCourt(builder,m,paintedSign);
   buildGardenDistrict(builder,m,paintedSign);
+  const setEastNight = buildEastJunction(builder,m,paintedSign,scene);
   const fan = interior(builder, m, scene);
   const collision = builder.finish();
   const shopPeople = await highStreetPeople(scene, highStreet.spots, highStreet, speech);
@@ -841,7 +835,7 @@ export async function buildVisitWorld(scene, anisotropy) {
   let nightStrength=0;
   const lightDirection=new THREE.Vector3();
   const noonSun=new THREE.Color(0xfff0d8), goldenSun=new THREE.Color(0xff9a57);
-  const noonSky=new THREE.Color(0xf0f3f7), warmSky=new THREE.Color(0xffd9b8);
+  const noonSky=new THREE.Color(0xf0f3f7), warmSky=new THREE.Color(0xffd9b8), moonSky=new THREE.Color(0xb7cceb);
   const noonHaze=new THREE.Color(0xdacbb7), goldenHaze=new THREE.Color(0xe8b48a), nightHaze=new THREE.Color(0x354052);
   function trackLight(x,z,y){
     poolLights(x,y,z);
@@ -877,10 +871,10 @@ export async function buildVisitWorld(scene, anisotropy) {
     // Golden hour: the low sun warms up and the haze picks up its colour; midday stays crisp.
     const golden = elevation > -.09 ? 1 - THREE.MathUtils.smoothstep(elevation, .04, .42) : 0;
     scene.backgroundIntensity = .11 + .68*light;
-    scene.environmentIntensity = .18 + .24*light;
-    skyFill.intensity = .30 + .34*light;
-    skyFill.color.copy(noonSky).lerp(warmSky, golden);
-    sun.intensity = .10 + 2.95*light;
+    scene.environmentIntensity = .23 + .19*light;
+    skyFill.intensity = .47 + .17*light;
+    skyFill.color.copy(noonSky).lerp(warmSky, golden).lerp(moonSky, 1-light);
+    sun.intensity = .19 + 2.86*light;
     lightDirection.set(15*Math.cos((hour-6)*Math.PI/12),5+19*Math.max(0,elevation),9);
     sun.color.copy(noonSun).lerp(goldenSun, golden);
     scene.fog.color.copy(elevation < -.09 ? nightHaze : noonHaze.clone().lerp(goldenHaze, golden));
@@ -890,7 +884,8 @@ export async function buildVisitWorld(scene, anisotropy) {
     skyTint.material.uniforms.horizon.value.copy(white).lerp(duskHorizon, golden);
     skyTint.material.uniforms.zenith.value.copy(white).lerp(duskZenith, golden).multiplyScalar(.55 + .45 * light);
     nightStrength=1-light;
-    for (const lamp of streetLamps) lamp.intensity=40*nightStrength;
+    for (const lamp of streetLamps) lamp.intensity=62*nightStrength;
+    setEastNight(nightStrength);
   }
   const streetPositions=[...people.pedestrianPositions,...life.crossing.positions,...busker.positions];
   const crossingNeighbors=[...crowd.positions,...companions.positions,...life.crossing.positions,...busker.positions];

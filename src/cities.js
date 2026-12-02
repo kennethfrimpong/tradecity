@@ -11,6 +11,7 @@ export const cities=[{
     {id:'arcade',name:'Mall crossing',description:'Shops & street services',x:.22,z:19.47,yaw:.02,pitch:.17},
     {id:'palm-court',name:'Palm Court',description:'Food counters, barber & repairs',x:25.8,z:53.6,yaw:.06,pitch:.17},
     {id:'garden',name:'Garden Exchange',description:'Covered shopping centre & park',x:28.42,z:80.05,yaw:Math.PI/2,pitch:.14},
+    {id:'east-junction',name:'East Junction',description:'Junction Road, Agoo Lane and the square',x:50.4,z:20.65,yaw:Math.PI/2,pitch:.13},
   ],
 }];
 export const futureCities = [

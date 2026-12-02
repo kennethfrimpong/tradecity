@@ -1,8 +1,8 @@
 import { symbols } from './atlas-catalog.js';
-import { drawDistrictMap, drawMallMap } from './district-map.js';
+import { districtMapView, drawDistrictMap, drawMallMap } from './district-map.js';
 
 const clamp=(n,min,max)=>Math.max(min,Math.min(n,max));
-const defaultCamera=layer=>layer==='street'?{x:14,z:45.5,zoom:1}:{x:0,z:35.3,zoom:1};
+const defaultCamera=layer=>layer==='street'?{x:districtMapView.x,z:districtMapView.z,zoom:1}:{x:0,z:35.3,zoom:1};
 
 export function createNeighborhoodMap({root,player,getLayer,onPick,onLayerChange}) {
   const canvas=root.querySelector('canvas');
@@ -18,7 +18,7 @@ export function createNeighborhoodMap({root,player,getLayer,onPick,onLayerChange
 
   function limit() {
     const center=defaultCamera(view.value);
-    const span=view.value==='street'?[62,60]:[13,14];
+    const span=view.value==='street'?[districtMapView.width/2,districtMapView.height/2]:[13,14];
     camera.x=clamp(camera.x,center.x-span[0],center.x+span[0]);
     camera.z=clamp(camera.z,center.z-span[1],center.z+span[1]);
   }

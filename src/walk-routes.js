@@ -3,12 +3,15 @@
 import { courtyardBounds } from './district.js';
 import { gardenDistrict, gardenGate } from './garden-layout.js';
 import { insideMall, mallLevels, mallWalkSurface } from './mall-layout.js';
+import { eastCrossings, eastEntry, eastJunction, inEastJunction } from './east-junction-layout.js';
 
 const step=.5, left=-64.5, top=-7.5;
-const cols=Math.ceil((gardenDistrict.right-left)/step)+1, rows=Math.ceil((gardenDistrict.back-top)/step)+1;
+const cols=Math.ceil((eastJunction.right-left)/step)+1, rows=Math.ceil((gardenDistrict.back-top)/step)+1;
 const point=i=>[left+(i%cols)*step,top+Math.floor(i/cols)*step];
 const neighbors=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[-1,1],[1,-1]];
 const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+const junctionCrossings=[.4,...eastCrossings];
+const betweenCrossings=(x,z)=>z>8.1 && z<18.9 && !junctionCrossings.some(at=>Math.abs(x-at)<1.04);
 
 function roundCorners(path,clear) {
   const rounded=[path[0]];
@@ -45,8 +48,16 @@ export function createRoutes(obstacles,level=0) {
       ? x<gardenDistrict.left+.35 || x>gardenDistrict.right-.35 || z>gardenDistrict.back-.35
       : z>=front ? !gate&&(x<west+.35 || x>east-.35 || z>back-.25) : x>33.5 || x<-64.2;
     const mallGround=insideMall(x,z);
-    const allowed=level||mallGround?mallWalkSurface(x,z,level):!outside&&!(x>16&&z<19)&&!(z>33.8&&x<14.5);
-    walkable[i]=allowed&&!solid.some(({min,max})=>x>=min.x-.34&&x<=max.x+.34&&z>=min.z-.34&&z<=max.z+.34);
+    const approach=x>=16 && x<eastJunction.left && z>=eastEntry.front+.35 && z<=eastEntry.back-.35;
+    const allowed=level||mallGround?mallWalkSurface(x,z,level):
+      inEastJunction(x,z,.35)||approach||!outside&&!(x>16&&z<19)&&!(z>33.8&&x<14.5);
+    walkable[i]=allowed;
+  }
+  for(const {min,max} of solid){
+    const x0=Math.max(0,Math.ceil((min.x-.34-left)/step)),x1=Math.min(cols-1,Math.floor((max.x+.34-left)/step));
+    const z0=Math.max(0,Math.ceil((min.z-.34-top)/step)),z1=Math.min(rows-1,Math.floor((max.z+.34-top)/step));
+    if(x1<x0)continue;
+    for(let row=z0;row<=z1;row++)walkable.fill(0,row*cols+x0,row*cols+x1+1);
   }
   function closest([x,z]) {
     const col=Math.round((x-left)/step),row=Math.round((z-top)/step);
@@ -92,7 +103,7 @@ export function createRoutes(obstacles,level=0) {
         if(col<0||col>=cols||row<0||row>=rows||!walkable[n])continue;
         if(dx&&dy&&(!walkable[id+dx]||!walkable[id+dy*cols]))continue;
         const [x,z]=point(n);
-        const weight=z>8.1 && z<18.9 && Math.abs(x-.4)>1.04 ? 7 : 1;
+        const weight=betweenCrossings(x,z) ? 7 : 1;
         const d=value+Math.hypot(dx,dy)*weight;
         if(d<cost[n]){cost[n]=d;next[n]=id;push(n,d);}
       }
@@ -107,7 +118,7 @@ export function createRoutes(obstacles,level=0) {
       const [x,z]=mix(a,b,i/samples);
       const col=Math.round((x-left)/step),row=Math.round((z-top)/step);
       if(col<0||col>=cols||row<0||row>=rows||!walkable[row*cols+col])return false;
-      if(z>8.1&&z<18.9&&Math.abs(x-.40)>.97)return false;
+      if(betweenCrossings(x,z))return false;
     }
     return true;
   }

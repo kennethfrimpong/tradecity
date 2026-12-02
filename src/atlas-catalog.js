@@ -1,5 +1,6 @@
 import { courtyard, courtyardName, inCourtyard, places, stalls } from './district.js';
 import { exchange, garden, inExchange, inGarden, inGardenDistrict } from './garden-layout.js';
+import { eastLocation, eastPlaces } from './east-junction-layout.js';
 import { floorNumber, insideMall, mallLevels, mallName } from './mall-layout.js';
 
 export const filters = [
@@ -14,6 +15,7 @@ const areaInfo = {
   mall:{purpose:'Browse 11 shops and food counters across three floors.',mapPoint:[0,32.0]},
   'market-lane':{purpose:'Shop for produce or printed cotton at the pavement stalls.',mapPoint:[24.6,35.4]},
   'palm-court':{purpose:'Find hot meals, alterations, a barber and phone repair.',mapPoint:[25.8,56.3]},
+  ...Object.fromEntries(eastPlaces.map(place => [place.id, place])),
   [exchange.id]:{purpose:'Browse four walk-in shops for bikes, ceramics, prints and plants.',mapPoint:[42,80.1]},
   [garden.id]:{purpose:'Follow five checkpoints around the park or meet friends by the benches.',mapPoint:[19.6,83.9],labelLeft:true,
     activity:'Walk the garden loop',arrival:'Use Start garden loop by the park sign.'},
@@ -46,6 +48,8 @@ export function playerArea({x,z,y}) {
   if (inGarden(x,z)) return garden.name;
   if (inGardenDistrict(x,z)) return 'Garden District';
   if (inCourtyard(x,z)) return courtyardName;
+  const east=eastLocation(x,z);
+  if(east)return east;
   if (x>17 && z>21) return marketLane.name;
   return 'Junction Road';
 }
@@ -60,7 +64,7 @@ const describe = place=>{
   const kind=place.id===garden.id?'activities':area?'area':
     place.mall && !place.products?'stairs':place.food || place.id==='ama' || place.id==='fanmilk'?'food':
     place.category==='Transport'?'transit':place.side || place.id==='momo' || place.kind==='bank' || place.kind==='salon'?'services':'shops';
-  const location=place.mall?mallName+' · '+mallLevels[place.level].name:
+  const location=place.mall?mallName+' · '+mallLevels[place.level].name:place.location??
     place.centre??(stallIds.has(place.id)?marketLane.name:courtyardIds.has(place.id)?courtyardName:
       place.id===garden.id || place.id===exchange.id?'Garden District':place.street?'Junction Road':'Mango Junction');
   const products=place.products?.map(([name])=>name)??[];
@@ -77,11 +81,12 @@ const describe = place=>{
     searchExtra:tokens([place.keywords,own?.extra,location,kind].filter(Boolean).join(' ')),
   };
 };
-export const destinations = [...places,marketLane,palmCourt].map(describe);
+const allPlaces = () => [...places,marketLane,palmCourt,...eastPlaces];
+export const destinations = allPlaces().map(describe);
 export const landmarkPlaces = destinations.filter(place=>place.area);
 // Real stores (src/stores.js) rename shops after this module loads; the lists are rebuilt in place.
 export function refreshDestinations() {
-  destinations.splice(0,destinations.length,...[...places,marketLane,palmCourt].map(describe));
+  destinations.splice(0,destinations.length,...allPlaces().map(describe));
   landmarkPlaces.splice(0,landmarkPlaces.length,...destinations.filter(place=>place.area));
 }
 export const mapLayer = place => place.mall?String(place.level):'street';

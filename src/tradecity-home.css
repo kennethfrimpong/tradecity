@@ -21,7 +21,7 @@
   background:radial-gradient(ellipse at 52% 26%,#d3a290 0,#86586b 55%,#3f3049 100%);
   border:1px solid #f4caaa59;
 }
-.home-portrait img { position:absolute;width:100%;height:112%;left:0;top:0;object-fit:cover;object-position:50% 20%; }
+.home-portrait img { display:block;width:100%;height:100%;object-fit:contain; }
 .home-profile-copy { display:grid;gap:3px;padding:2px 5px 2px 0;line-height:1.2; }
 .home-profile-copy strong { font:780 17px/1.12 "Manrope Variable",sans-serif;letter-spacing:-.035em;overflow-wrap:anywhere; }
 .home-profile-greeting { color:#edbd98;font-size:10px;font-weight:790;letter-spacing:.055em; }

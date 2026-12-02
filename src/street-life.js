@@ -82,9 +82,9 @@ export async function loadStreetLife(scene,speech){
       t.speed=t.speed+THREE.MathUtils.clamp(wanted-t.speed,-5.7*dt,1.55*dt);
       if(t.yielding)t.speed=Math.min(t.speed,Math.max(0,distanceToStopLine(t))/dt);
       t.x+=t.dir*t.speed*dt;
-      // The loop runs from the haze past the west end of Junction Road (x -72) to x 39.
-      const wrap=t.dir>0?t.x>39:t.x<-72;
-      if(wrap){t.x=t.dir>0?-72:39;t.served=false;t.atStop=false;t.laps=(t.laps??0)+1;}
+      // Recycle traffic past the outer blocks on either side of Junction Road.
+      const wrap=t.dir>0?t.x>110:t.x<-72;
+      if(wrap){t.x=t.dir>0?-72:110;t.served=false;t.atStop=false;t.laps=(t.laps??0)+1;}
       t.group.position.x=t.x;t.collider(t.x,t.z,wrap);
       for(const {pivot,radius} of t.wheels)pivot.rotation.x=(pivot.rotation.x+t.speed*dt/radius)%(Math.PI*2);
     }

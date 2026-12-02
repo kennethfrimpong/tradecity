@@ -3,7 +3,9 @@ import { homeUrl,selectedCity,arrival as spawn } from './cities.js';
 import './game-ui.css';
 import './visit.css';
 import './district.css';
-import { businessAt, courtyardName, currentShop, districtRoad, inCourtyard, insideMall } from './district.js';
+import { businessAt, currentShop, inCourtyard, insideMall } from './district.js';
+import { playerArea } from './atlas-catalog.js';
+import { eastLocation } from './east-junction-layout.js';
 import { createAtlas } from './atlas.js';
 import { createMinimap } from './minimap.js';
 import { createQuality, qualityModes } from './quality.js';
@@ -604,7 +606,7 @@ function updateHint() {
   orderButton.hidden = !atCounter;
   const business = businessAt(player.x,player.z);
   const location = inLift?mallName:shop?shop.name:business?business.name:floor?floor.name:inside?'Aunty Ama’s Waakye':
-    inExchange(player.x,player.z)?exchange.name:inGarden(player.x,player.z)?garden.name:inGardenDistrict(player.x,player.z)?'Garden District':inCourtyard(player.x,player.z)?courtyardName:player.x>17&&player.z>20?'Market Lane':districtRoad;
+    playerArea(player);
   if (locationLabel.textContent !== location) {
     locationLabel.textContent = location;
     if (playing) progress.place(location);
@@ -617,7 +619,7 @@ function updateHint() {
   const covered = inArcade || Boolean(business) || inExchange(player.x,player.z);
   audio.setRoom(inside || covered);
   audio.setScene(inside || business?.food ? 'kitchen' : covered ? 'arcade' : inGarden(player.x,player.z)||inGardenDistrict(player.x,player.z) ? 'garden'
-    : inCourtyard(player.x,player.z)||(player.x>17&&player.z>20) ? 'market' : 'street', nightAmount);
+    : inCourtyard(player.x,player.z)||(player.x>17&&player.z>20&&!eastLocation(player.x,player.z)) ? 'market' : 'street', nightAmount);
 }
 
 const walkSpeed = 2.65, jogSpeed = 3.38;
@@ -1111,7 +1113,7 @@ async function run(profile, openVoice) {
     globalThis.__OHMYGAME_PLAYTEST__ = {
       snapshot: () => ({
         position: { x: Number(player.x.toFixed(2)), z: Number(player.z.toFixed(2)) },
-        area: currentShop(player.x,player.z,player.y)?.id ?? (insideMall(player.x,player.z)?'mall':inRoom()?'restaurant':inExchange(player.x,player.z)?exchange.id:inGarden(player.x,player.z)?garden.id:inGardenDistrict(player.x,player.z)?'garden district':inCourtyard(player.x,player.z)?'palm court':player.x>17&&player.z>20?'market lane':'street'), navigation:atlas.info(), atCounter: counterRange(),
+        area: currentShop(player.x,player.z,player.y)?.id ?? (insideMall(player.x,player.z)?'mall':inRoom()?'restaurant':inExchange(player.x,player.z)?exchange.id:inGarden(player.x,player.z)?garden.id:inGardenDistrict(player.x,player.z)?'garden district':inCourtyard(player.x,player.z)?'palm court':eastLocation(player.x,player.z)?.toLowerCase()??(player.x>17&&player.z>20?'market lane':'street')), navigation:atlas.info(), atCounter: counterRange(),
         mallLevel:insideMall(player.x,player.z)?floorNumber(player.y):null,lift:liftControl.info(),
         shared:social.info(), theme:roomTheme, audio:audio.info(), ambientShoppers:world.ambientCount(), ticket: dialog.open, pedestrians:world.positions(), pedestrianGaits:world.pedestrianGaits(), floorHeight:Number(player.y.toFixed(3)),
         gardenWalk:gardenWalk.info(),minimap:minimap.info(), viewYaw:player.yaw, facing:player.facing, streetLife:world.streetState(),
