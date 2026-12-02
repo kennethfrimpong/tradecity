@@ -1,4 +1,4 @@
-import { api, clear, h } from './business/kit.js';
+import { api, cedis, clear, h } from './business/kit.js';
 import { vendorCall } from './vendor-call.js';
 import { voiceAccount, voiceSafety } from './voice-account.js';
 import { savedPlayerProfile } from './player-setup.js';
@@ -6,23 +6,37 @@ import { savedPlayerProfile } from './player-setup.js';
 const button=(text,onclick)=>h('button.voice-service-button',{type:'button',onclick},text);
 const name=()=>savedPlayerProfile()?.name || 'Shopper';
 
-export function shopVoice(dialog,prompt) {
+export function shopVoice(dialog,prompt,{room,checkout,onStatus}) {
   const title=h('h2',{id:'shop-voice-title'});
   const content=h('div.voice-service-stack');
   const safety=h('div');
   const info=h('p',{role:'status'});
   const methods=h('div.voice-service-stack');
   const callPanel=h('section');
-  clear(dialog,h('header.voice-service-heading',title,button('Close',()=>dialog.close())),info,content,methods,callPanel,safety);
+  const draft=h('section.voice-service-stack',{hidden:true});
+  clear(dialog,h('header.voice-service-heading',title,button('Close',()=>dialog.close())),info,content,methods,callPanel,draft,safety);
   voiceSafety(safety);
   let store, session, call, callShop;
-  let links=new Set(), posting=false;
+  const links=new Set(), availability=new Map();
+  let posting=false;
+  function check(data) {
+    const id=data.vendorId,saved=availability.get(id),at=performance.now();
+    if(saved?.until>at)return saved;
+    const record={online:saved?.online??false,until:at+15000};
+    availability.set(id,record);
+    record.result=api('/shops/'+id+'/voice').then(result=>{
+      record.online=result.online;
+      return result;
+    }).catch(()=>null);
+    return record;
+  }
   function status(next,text) {
     prompt.hidden=!['waiting','offered','active'].includes(next);
-    prompt.textContent=next==='offered'?'Vendor ready · Join':next==='active'?'Private vendor call':text.split('.')[0];
+    prompt.textContent=next==='offered'?'Shop assistant ready · Join':next==='active'?'Private shop call':text.split('.')[0];
+    onStatus?.(store,next);
     for(const entry of links) {
       if(!entry.node.isConnected){links.delete(entry);continue;}
-      entry.node.textContent=entry.id===callShop&&!prompt.hidden?prompt.textContent:'Talk to vendor';
+      entry.node.textContent=entry.id===callShop&&!prompt.hidden?prompt.textContent:entry.label;
     }
   }
   function resume() {
@@ -41,7 +55,7 @@ export function shopVoice(dialog,prompt) {
     info.textContent='';
     resume();
     if(callShop===store.vendorId && !prompt.hidden)return;
-    if(callShop!==store.vendorId){call?.dispose();call=null;clear(callPanel);}
+    if(callShop!==store.vendorId){call?.dispose();call=null;clear(callPanel,draft);draft.hidden=true;}
     await details();
   }
   let revision=0;
@@ -54,7 +68,7 @@ export function shopVoice(dialog,prompt) {
       if(current!==revision)return;
       session=result;
       if(!session.enabled){clear(content,h('p','This shop’s help desk is unavailable.'));return;}
-      clear(content,h('p',session.online?'Vendor online. Ask a quick question or send a message.':
+      clear(content,h('p',session.online?'A shop assistant can answer questions and build your basket with you.':
         session.message || 'Vendor offline. Leave a message and check here for their reply.'));
       if(session.online && prompt.hidden)compose('queue');
       compose('messages');
@@ -74,13 +88,14 @@ export function shopVoice(dialog,prompt) {
       try{
         if(!await voiceAccount(error,()=>{void details();}))return;
         if(store.vendorId!==vendor)return;
-        const result=await api('/shops/'+vendor+'/voice/'+kind,{method:'POST',body:{name:name(),[voice?'topic':'text']:input.value}});
+        const result=await api('/shops/'+vendor+'/voice/'+kind,{method:'POST',body:{name:name(),[voice?'topic':'text']:input.value,...(voice?{room:room?.()}: {})}});
         if(voice){
           if(call?.id===result.id)return;
           call?.dispose();
           clear(callPanel);
           callShop=vendor;status('waiting','Joining the queue…');
-          call=vendorCall(callPanel,result.id,{mode:'shopper',onChange:(next,text)=>status(next,text)});
+          draft.hidden=true;
+          call=vendorCall(callPanel,result.id,{mode:'shopper',onChange:status,onBasket:renderBasket});
           form.remove();
         }else {
           input.value='';
@@ -95,6 +110,27 @@ export function shopVoice(dialog,prompt) {
     }},h('label.voice-service-label',{htmlFor:input.id},voice?'What would you like to ask?':'Message to the shop'),input,submit,error);
     methods.append(form);
   }
+  let shownBasket='';
+  function renderBasket({items,version,ready}) {
+    const signature=JSON.stringify([call?.id,version,ready]);
+    if(signature===shownBasket)return;
+    shownBasket=signature;
+    const lines=items.flatMap(item=>{
+      const product=store.products.find(p=>p.id===item.productId);
+      return product ? [{...item,...product}] : [];
+    });
+    draft.hidden=!lines.length;
+    if(!lines.length){clear(draft);return;}
+    clear(draft,h('h3',ready?'Basket ready to review':'Assistant’s basket'),
+      h('ul.voice-service-sorted',lines.map(line=>h('li',line.qty+' × '+line.name+' · '+cedis(line.qty*line.price)))),
+      h('strong','Subtotal '+cedis(lines.reduce((total,line)=>total+line.qty*line.price,0))),
+      ready?button('Review and checkout',()=>{
+        dialog.close();
+        call?.dispose();
+        status('ended','Call ended.');
+        checkout(store,items);
+      }):null);
+  }
   async function messages() {
     const vendor=store.vendorId;
     const {messages}=await api('/shops/'+vendor+'/voice/messages');
@@ -106,15 +142,21 @@ export function shopVoice(dialog,prompt) {
   return {
     link(data) {
       for(const entry of links)if(!entry.node.isConnected)links.delete(entry);
-      const element=button('Talk to vendor',()=>void show(data));
+      const element=button('Message the shop',()=>void show(data));
       element.hidden=true;
-      const entry={id:data.vendorId,node:element};
+      const entry={id:data.vendorId,node:element,label:'Message the shop'};
       links.add(entry);
-      api('/shops/'+entry.id+'/voice').then(result=>{
+      check(data).result.then(result=>{
+        if(!result)return;
         element.hidden=!result.enabled;
-        if(callShop===entry.id&&!prompt.hidden)element.textContent=prompt.textContent;
+        entry.label=result.online?'Voice assistance available':'Message the shop';
+        element.textContent=callShop===entry.id&&!prompt.hidden?prompt.textContent:entry.label;
       }).catch(()=>{});
       return element;
+    },
+    online:data=>check(data).online,
+    visit(data) {
+      void api('/shops/'+data.vendorId+'/visit',{method:'POST',body:{name:name()}}).catch(()=>{});
     },
   };
 }

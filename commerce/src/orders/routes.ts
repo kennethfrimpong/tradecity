@@ -7,7 +7,7 @@ import type { AppEnv, Deps, Route } from '../app.ts';
 import { clientIp, limit, parseAddress, requireAdmin, requireMember, requireUser } from '../auth.ts';
 import { storeViews } from '../catalogue.ts';
 import type { Tx } from '../db.ts';
-import { badRequest, conflict, notFound } from '../lib/errors.ts';
+import { badRequest, conflict, forbidden, notFound } from '../lib/errors.ts';
 import { cedis, commissionOf } from '../lib/money.ts';
 import { readableCode } from '../lib/secrets.ts';
 import { confirm, refund, startPayment } from '../payments.ts';
@@ -113,8 +113,10 @@ export const orderRoutes: Route = (app, deps: Deps) => {
       const [policy] = await tx<{ enabled: boolean; message: string; max_open_orders: number | null }[]>`
         select enabled, message, max_open_orders from app_features where key = 'ordering' for share`;
       if (!policy.enabled) throw conflict('ordering_paused', policy.message || 'New orders are paused. Please check back later.');
+      await tx`select id from vendors where id = ${store.vendorId} for update`;
+      const [blocked] = await tx`select 1 from vendor_voice_blocks where vendor_id=${store.vendorId} and shopper_id=${user.id}`;
+      if (blocked) throw forbidden('This shop has restricted your account from making new orders.');
       if (policy.max_open_orders !== null) {
-        await tx`select id from vendors where id = ${store.vendorId} for update`;
         const [work] = await tx<{ count: number }[]>`select count(*)::int as count from orders where vendor_id = ${store.vendorId}
           and status in ${tx(OPEN)} and (status <> 'pending_payment' or expires_at > ${now})`;
         if (work.count >= policy.max_open_orders) throw conflict('store_busy', `${store.name} has reached its order limit. Please check back shortly.`);
@@ -130,6 +132,9 @@ export const orderRoutes: Route = (app, deps: Deps) => {
         })} on conflict (code) do nothing returning *`;
       }
       if (!created) throw new Error('could not make a unique order code');
+      await tx`insert into vendor_customer_visits (vendor_id,shopper_id,name,last_seen)
+        values (${store.vendorId},${user.id},${user.name??'Shopper #'+user.id},${now})
+        on conflict (vendor_id,shopper_id) do update set last_seen=excluded.last_seen`;
       await tx`insert into order_items ${tx(items.map(({ product, qty }) => ({
         order_id: created!.id, product_id: product.id, name: product.name, unit: product.unit, price_pesewas: product.price, qty,
       })))}`;

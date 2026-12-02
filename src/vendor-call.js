@@ -13,7 +13,7 @@ export async function callMicrophone() {
   return mic;
 }
 
-export function vendorCall(root,id,{mode,ice,mic,onChange}) {
+export function vendorCall(root,id,{mode,ice,mic,onChange,onBasket}) {
   const isHost=mode==='host';
   const status=h('p',{role:'status'});
   const resume=h('button.voice-service-button',{hidden:true,type:'button',onclick:()=>play()},'Resume audio');
@@ -32,6 +32,12 @@ export function vendorCall(root,id,{mode,ice,mic,onChange}) {
   let channel,output,cursor=0,candidates=[],newCandidates=[],descriptionSent=false;
   let timer,disposed=false,state=isHost?'offered':'waiting',busy=false,muted=false,touchId;
   let activeLabel,hadCall=isHost,pollFailed=false,revision=0;
+  let basketVersion=-1;
+  function readBasket(result) {
+    if(disposed || result.basketVersion===undefined || result.basketVersion<basketVersion)return;
+    basketVersion=result.basketVersion;
+    onBasket?.({items:result.basket,version:basketVersion,ready:result.basketReady});
+  }
   const start=new AbortController();
   function update(next,description='') {
     if(state!==next || activeLabel!==description){
@@ -133,6 +139,7 @@ export function vendorCall(root,id,{mode,ice,mic,onChange}) {
     try {
       const result=await send(id,{action:'poll',after:cursor});
       if(stale())return;
+      readBasket(result);
       if(result.state==='waiting')update('waiting','Queue position '+result.position+'. Keep browsing while you wait.');
       else if(result.state==='offered'){
         hadCall=true;
@@ -205,7 +212,7 @@ export function vendorCall(root,id,{mode,ice,mic,onChange}) {
     finally{busy=false;stop.disabled=false;}
   }
   function confirmBlock() {
-    clear(form,h('p','This account will be unable to join this shop’s queue or send messages to its help desk.'),
+    clear(form,h('p','This account will be unable to contact the shop or start new orders here.'),
       h('div.voice-service-actions',h('button.voice-service-button',{type:'button',onclick:()=>{clear(form);void finish('block');}},'Confirm block'),
         h('button.voice-service-button',{type:'button',onclick:()=>clear(form)},'Cancel')));
   }
@@ -242,6 +249,9 @@ export function vendorCall(root,id,{mode,ice,mic,onChange}) {
   continuePoll();
   return {
     id,
+    async updateBasket(items,version,ready){
+      readBasket(await send(id,{action:'basket',items,version,ready}));
+    },
     pause:()=>talk(false),
     dispose(){
       disposed=true;start.abort();clearTimeout(timer);disconnect();

@@ -24,3 +24,14 @@
 .voice-service-sorted { list-style:none; padding:0; margin:0; display:grid; gap:.6rem; }
 .voice-service-sorted li { padding:.5rem .65rem; background:#eef4ee; border-radius:7px; overflow-wrap:anywhere; }
 .voice-service-shop { margin:.4rem 0 .8rem; }
+
+.shop-assistance-indicator {
+  align-self:center;
+  color:#f9fff9;
+  background:#214f40;
+  border:1px solid #a2e0c4;
+  padding:6px 9px;
+  font-size:12px;
+  font-weight:750;
+}
+.shop-assistance-indicator[hidden] { display:none; }

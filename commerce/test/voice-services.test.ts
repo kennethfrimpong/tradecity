@@ -108,6 +108,51 @@ test('vendor desk keeps calls private, picks the first arrival, and supports off
   } finally { await t.close(); }
 });
 
+test('two on-duty staff handle the same queue and only assigned staff can update a shared basket', async () => {
+  const t = await testApp();
+  try {
+    const admin = await t.signIn('admin@example.test', { admin: true });
+    const owner = await t.signIn('owner@example.test');
+    const staff = await t.signIn('staff@example.test');
+    const first = await t.signIn('first@example.test');
+    const second = await t.signIn('second@example.test');
+    const { body: {id: vendor} } = await admin.post('/api/admin/vendors', {
+      businessName: 'Lunch Counter', displayName: 'Lunch Counter', commissionBps: 0, feeBearer: 'vendor', owner: 'owner@example.test',
+    });
+    await t.sql`update vendors set status='live' where id=${vendor}`;
+    await t.sql`insert into vendor_members(vendor_id,user_id,role) values(${vendor},${staff.user.id},'staff')`;
+    const shop='/api/shops/'+vendor, desk='/api/vendor/'+vendor;
+    const product=await owner.post(desk+'/products',{name:'Jollof',price:2100,stock:4});
+    assert.equal(product.status,201);
+    const items=[{productId:Number(product.body.id),qty:2}];
+    await admin.put('/api/admin/vendor-voice/'+vendor,{enabled:true});
+    for(const member of [owner,staff])assert.equal((await member.post(desk+'/voice/availability',{online:true})).status,200);
+    assert.equal((await staff.get(desk+'/voice')).body.staff,2);
+    const a=await first.post(shop+'/voice/queue',{name:'First',topic:'Two bowls, please.',room:'Mango Lane'});
+    const b=await second.post(shop+'/voice/queue',{name:'Second',topic:'Is lunch still available?',room:'Palm Court'});
+    assert.equal((await owner.post(desk+'/voice/next')).body.id,a.body.id);
+    assert.equal((await staff.post(desk+'/voice/next')).body.id,b.body.id);
+    const call='/api/voice/calls/'+a.body.id;
+    assert.equal((await first.post(call,{action:'join'})).body.state,'active');
+    assert.equal((await staff.post(call,{action:'basket',items,version:0,ready:false})).status,404);
+    assert.equal((await first.post(call,{action:'basket',items,version:0,ready:false})).status,403);
+    assert.equal((await owner.post(call,{action:'basket',items,version:0,ready:false})).status,200);
+    assert.equal((await owner.post(call,{action:'basket',items,version:0,ready:true})).status,409);
+    assert.deepEqual((await first.post(call,{action:'poll'})).body.basket,items);
+    assert.equal((await owner.post(call,{action:'basket',items,version:1,ready:true})).body.basketReady,true);
+    assert.equal((await first.post(call,{action:'poll'})).body.basketReady,true);
+    assert.equal((await owner.get(desk+'/customers')).body.visits.length,2);
+    const block=desk+'/customers/'+first.user.id+'/block';
+    assert.equal((await staff.put(block,{blocked:true})).status,403);
+    assert.equal((await owner.put(block,{blocked:true})).status,200);
+    const blocked=await first.post(call,{action:'poll'});
+    assert.equal(blocked.body.state,'ended');
+    assert.equal(blocked.body.basketReady,false);
+    assert.equal((await owner.put(block,{blocked:false})).status,200);
+    assert.equal((await first.post(shop+'/voice/queue',{name:'First',topic:'Another question'})).status,201);
+  } finally { await t.close(); }
+});
+
 test('account moderation stores the review and appeal and follows the player across browsers', async () => {
   const t = await testApp();
   try {

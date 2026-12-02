@@ -260,12 +260,18 @@ export function createRealCounter(dialog, viewOrder, shopHelp) {
     verify(attempt, attempt.error || undefined);
   });
   return {
-    open(shop) {
+    open(shop, items) {
       store = shop.real;
       dialog.classList.add('real-counter');
       const attempt = active();
-      view = attempt ? 'paying' : 'browse';
-      dialog.showModal(); draw();
+      if(items && !attempt) {
+        const cart=basket();
+        for(const {productId,qty} of items)if(store.products.some(product=>product.id===productId))
+          cart.set(productId,qty);
+      }
+      view = attempt ? 'paying' : items && lines().length && canOrder() ? 'checkout' : 'browse';
+      if(!dialog.open)dialog.showModal();
+      draw();
       if (attempt?.code && !attempt.busy && !attempt.order?.paidAt) verify(attempt, attempt.error || undefined);
     },
     close() { if (active()?.order?.paidAt) pending.delete(store.vendorId); store = null; dialog.classList.remove('real-counter'); },
