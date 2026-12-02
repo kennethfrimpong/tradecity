@@ -83,11 +83,15 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp) {
     }
   });
   dialog.addEventListener('close',()=>{if(view==='receipt')baskets.delete(shop.id);if(view==='real')real.close();onClose();});
-  return {open(store,{add,assistedBasket,practicePlate}={}){
+  return {open(store,{add,assistedBasket,practicePlate,productId}={}){
       if(store.real){shop=store;view='real';return real.open(store,assistedBasket);}
       if(accraBrands[store.id]){
         shop=store;view='brand';practice=practicePlate;
-        dialog.showModal();brandCatalog();return;
+        const index=accraBrands[shop.id].catalog.findIndex(product=>product.id===productId && product.images);
+        dialog.showModal();
+        if(index>=0)showProduct(accraBrands[shop.id].catalog[index],index);
+        else brandCatalog();
+        return;
       }
       shop=store;view='browse';if(!baskets.has(shop.id))baskets.set(shop.id,shop.products.map(()=>0));
       // Coming from a bargain: the agreed item is already in the basket.

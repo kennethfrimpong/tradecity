@@ -17,6 +17,7 @@ import { createQuality, qualityModes } from './quality.js';
 import { exchange, garden, inExchange, inGarden, inGardenDistrict } from './garden-layout.js';
 import { createGardenWalk } from './garden-walk.js';
 import { createShopCounter } from './shop-counter.js';
+import { isNkutoShop } from './nkuto-dialogue.js';
 import { createMyOrders, SHOPPER_STATUS } from './real-shop.js';
 import { progress } from './progress.js';
 import { api, h } from './business/kit.js';
@@ -376,11 +377,11 @@ document.querySelector('#assistant-map').onclick=()=>{
 // The item last agreed with a Market Lane trader goes straight into that stall's basket.
 const engagement = createEngagement();
 let dealItem;
-function browse() {
+function browse(productId) {
   const shop=currentShop(player.x,player.z,player.y), add=dealItem?.shop===shop?.id?dealItem.index:undefined; dealItem=undefined;
-  if(shop && !modalOpen()) { resetInputs(); atlas.manual(); if(shop.mall||shop.centre)audio.cue('shop-door'); retail.open(shop,{add}); if(shop.real)shopHelp.visit(shop.real); engagement.openCounter(shop.id); greetShopper(shop); }
+  if(shop && !modalOpen()) { resetInputs(); atlas.manual(); if(shop.mall||shop.centre)audio.cue('shop-door'); retail.open(shop,{add,productId}); if(shop.real)shopHelp.visit(shop.real); engagement.openCounter(shop.id); greetShopper(shop); }
 }
-shopButton.onclick=browse;
+shopButton.onclick=()=>browse();
 mapButton.onclick=()=>{if(!liftControl?.busy()){setHudMenu(false);audio.cue('map');atlas?.open();}};
 liftButton.onclick=()=>{atlas?.manual();liftControl?.open();};
 const orderButton = document.querySelector('#visit-order');
@@ -484,7 +485,7 @@ function startConvo(who = talkTarget) {
     pick: world.speech.pick, lastBought: progress.lastBought,
     point: (x, z) => world.talkers.point(who.id, x, z),
     route: id => atlas?.routeTo(id),
-    browse: () => { if (!currentShop(player.x, player.z, player.y)) return false; endConvo(); browse(); return true; },
+    browse: productId => { if (currentShop(player.x, player.z, player.y)?.id !== who.shop?.id) return false; endConvo(); browse(productId); return true; },
     // A price agreed at a Market Lane stall: it holds in the stall's basket, with that item added.
     // Fiifi the busker: what he's playing, the next song, and a tip into his guitar case.
     playing: () => world.busker.style(),
@@ -498,8 +499,8 @@ function showNode(node) {
   if (!node || !convo) return endConvo();
   const { who } = convo;
   convo.node = node;
-  const cast = who.who === 'busker' ? 'fiifi' : who.who === 'trader' ? (who.shop.id === 'cotton-mat' ? 'traderM' : 'traderF')
-    : who.who === 'clerk' ? 'staff' : 'crowd1';
+  const cast = node.cast ?? (who.who === 'busker' ? 'fiifi' : who.who === 'trader' ? (who.shop.id === 'cotton-mat' ? 'traderM' : 'traderF')
+    : who.who === 'clerk' ? 'staff' : 'crowd1');
   world.speech.say(who.person, node.say, { voice: who.voice, cast, rate: who.pitch ?? 1 });
   convoBox.querySelector('strong').textContent = who.name;
   convoBox.querySelector('p').textContent = node.say;
@@ -647,6 +648,7 @@ const ticket = createVisitOrder(dialog, () => {
 
 // Shop staff say hello as the counter opens; each shop keeps the same person.
 function greetShopper(shop){
+  if(isNkutoShop(shop))return;
   const staff=[...shop.id].reduce((n,c)=>n+c.charCodeAt(0),0)%2?'shopM':'shopF';
   setTimeout(()=>audio.say(staff+(shop.food?'-food':Math.random()<.5?'-1':'-2')),450);
 }
@@ -1095,6 +1097,7 @@ async function run(profile, openVoice) {
   // The bubble stays up as long as the recording runs.
   world.speech.onSay(line => {
     const p = line.person.group.position;
+    if(line.cast==='nkuto')audio.interruptSpeech(p);
     audio.talk(talkId(line.text, line.voice, line.cast), p.x, p.z, line.rate, {
       position:p, blocked:speechBlocked,
       stillSpeaking: () => world.speech.active().includes(line) && world.speech.now() < line.until,

@@ -253,7 +253,7 @@ export function createVisitSound() {
     source.playbackRate.value = rate;
     filter.type = 'lowpass';
     filter.Q.value = .55;
-    const voice = {name, position, blocked, strength, ceiling, checkAt:0, muffled:false, gain:level.gain, pan:panner.pan, cutoff:filter.frequency};
+    const voice = {name, source, position, blocked, strength, ceiling, checkAt:0, muffled:false, gain:level.gain, pan:panner.pan, cutoff:filter.frequency};
     mixSpeech(voice, context.currentTime, true);
     filter.connect(level).connect(panner).connect(output);
     speech.add(voice);
@@ -262,6 +262,16 @@ export function createVisitSound() {
       source.disconnect(); filter.disconnect(); level.disconnect(); panner.disconnect();
     }, {once:true});
     return {source, filter};
+  }
+  function interruptSpeech(position) {
+    for (const voice of speech) {
+      if (voice.position !== position) continue;
+      speech.delete(voice);
+      const now = context.currentTime;
+      voice.gain.cancelScheduledValues(now);
+      voice.gain.setTargetAtTime(0, now, .018);
+      voice.source.stop(now + .085);
+    }
   }
   const unblocked = () => false;
   function talk(name, x, z, rate, { stillSpeaking, onPlay, onMissing, position = {x, y:ear.y, z}, blocked = unblocked }) {
@@ -576,6 +586,7 @@ export function createVisitSound() {
     enable: () => setEnabled(true),
     toggle: () => setEnabled(!enabled),
     get enabled() { return enabled; },
+    interruptSpeech,
     get music() { return musicOn; },
     setMusic(on) {
       musicOn = on;

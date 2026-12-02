@@ -3,6 +3,7 @@
 // about their shop. Both remember you between visits (localStorage). Text for now, with the
 // murmur under it; written so the fixed lines can be recorded later.
 import { courtyard, inCourtyard, stalls } from './district.js';
+import { isNkutoShop, nkutoConversation } from './nkuto-dialogue.js';
 import { exchangeShops, inGardenDistrict } from './garden-layout.js';
 import { eastLocation } from './east-junction-layout.js';
 import { businesses, isOpenAt } from './high-street.js';
@@ -114,6 +115,7 @@ export function conversation(ctx) {
   note(ctx.id, { met: (seen?.met ?? 0) + 1, last: Date.now() });
   const end = say => ({ say, replies: [], end: true });
   if (ctx.who === 'busker') return busker(ctx, seen, pick, end);
+  if (ctx.who === 'clerk' && isNkutoShop(ctx.shop)) return nkutoConversation(ctx, seen);
   return ctx.who === 'trader' ? trader(ctx, seen, pick, end) : ctx.who === 'clerk' ? clerk(ctx, seen, pick, end) : shopper(ctx, seen, pick, end);
 }
 

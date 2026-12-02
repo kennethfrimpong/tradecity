@@ -11,6 +11,7 @@ import { REMARKS, nextLines, orderFor, thanksFor } from './chatter.js';
 import { CLERKS } from './conversations.js';
 import { PITCHES, crowdReactions, talker } from './district-talk.js';
 import { brandImage } from './accra-brand-media.js';
+import { isNkutoShop, nkutoCounterExchanges } from './nkuto-dialogue.js';
 
 const shops=[...mallShops,...exchangeShops];
 const staffModels=['agent','hawker','neighbor','ama','customer','agent','neighbor','hawker','ama','hawker','agent','neighbor','customer','reader','hawker'];
@@ -188,7 +189,7 @@ export async function mallPeople(scene,speech){
 
   // At the till the customer asks for something from the shop and the clerk answers; browsing
   // now and then gets a comment. Only when you're close enough to hear it.
-  let seen=null;
+  let seen=null, nkutoClerkEngaged=false, lastNkutoExchange=-1;
   const hearing=npc=>seen&&Math.abs(npc.person.group.position.y-seen.y)<1.2&&
     Math.hypot(npc.person.group.position.x-seen.x,npc.person.group.position.z-seen.z)<15;
   function speak(npc){
@@ -198,6 +199,24 @@ export async function mallPeople(scene,speech){
     if(npc.mode==='checkout'){
       const clerk=staff.find(c=>c.layout.shop===npc.layout.shop);
       const shop=npc.layout.shop;
+      if(isNkutoShop(shop)){
+        if(!clerk||nkutoClerkEngaged)return;
+        const offset=1+Math.floor(speech.random()*(nkutoCounterExchanges.length-1));
+        lastNkutoExchange=(lastNkutoExchange+offset)%nkutoCounterExchanges.length;
+        const [question,answer]=nkutoCounterExchanges[lastNkutoExchange];
+        npc.counterReplyPending=true;
+        function reply(){
+          if(npc.mode!=='checkout'||nkutoClerkEngaged||!hearing(npc)){
+            npc.counterReplyPending=false;
+            return;
+          }
+          if(speech.talking(npc.person)){speech.after(.2,reply);return;}
+          npc.counterReplyPending=false;
+          say(clerk,answer,'nkuto');
+        }
+        speech.after(say(npc,question,'nkutoShopper'),reply);
+        return;
+      }
       if(clerk&&speech.random()<.5)say(clerk,speech.pick(nextLines()),'staff');
       speech.after(clerk?.6:0,()=>npc.mode==='checkout'&&say(npc,orderFor(shop,speech.pick),'crowd1'));
       if(clerk)speech.after(2.6,()=>say(clerk,speech.pick(thanksFor(shop.food)),'staff'));
@@ -224,7 +243,7 @@ export async function mallPeople(scene,speech){
       npc.stow(posePoint,inspect*.57);
       if(frame>4.4+(npc.strideOffset%3.6) && queueClaim(reservations,shop,npc))setMode(npc,'checkout');
     }else if(mode==='checkout'){
-      if(frame>3.42){
+      if(frame>3.42&&!npc.counterReplyPending){
         reservations.delete(shop.id);
         setMode(npc,'leave');
       }
@@ -361,7 +380,9 @@ export async function mallPeople(scene,speech){
       ...staff.filter(c=>c.person.group.visible)
         .map(c=>({id:'clerk-'+c.layout.shop.id,name:c.name,voice:c.voice,person:c.person,p:c.person.group.position,who:'clerk',shop:c.layout.shop})),
     ],
-    engage:id=>find(id)?.engage(),release:id=>find(id)?.release(),point:(id,x,z)=>find(id)?.point(x,z),
+    engage(id){if(id==='clerk-skin-gourmet')nkutoClerkEngaged=true;else find(id)?.engage();},
+    release(id){if(id==='clerk-skin-gourmet')nkutoClerkEngaged=false;else find(id)?.release();},
+    point:(id,x,z)=>find(id)?.point(x,z),
     ambientCount:()=>groups[0].filter(npc=>npc.person.group.visible).length,
     state:()=>shoppers.map(npc=>({
       name:npc.name,zone:npc.layout.zone,level:npc.layout.level,shop:npc.layout.shop.id,

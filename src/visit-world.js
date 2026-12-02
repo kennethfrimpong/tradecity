@@ -889,8 +889,8 @@ export async function buildVisitWorld(scene, anisotropy) {
   const companionNeighbors=[...crowd.positions,...streetPositions,...shoppers.positions];
   const shopperNeighbors=[...companions.positions,...streetPositions];
   // People you can walk up to and talk to on Junction Road (src/conversations.js).
-  // Each crowd owns the ids it hands out (shopper-*, court-*, mall-*); clerks stay put.
-  const owner = id => id.startsWith('court-') ? crowd : id.startsWith('mall-') ? mallCast : id.startsWith('shopper-') ? shoppers : id.startsWith('market-') ? life : id === 'busker' ? busker : null;
+  // Each crowd owns the ids it hands out (shopper-*, court-*, mall-*).
+  const owner = id => id.startsWith('court-') ? crowd : id.startsWith('mall-') || id === 'clerk-skin-gourmet' ? mallCast : id.startsWith('shopper-') ? shoppers : id.startsWith('market-') ? life : id === 'busker' ? busker : null;
   const talkers = {
     people: () => [...shoppers.people().map(n => ({ ...n, who: 'shopper' })),
       ...Object.values(speech.staff).filter(c => highStreet.isOpen(c.shop.id) && c.person.group.visible)

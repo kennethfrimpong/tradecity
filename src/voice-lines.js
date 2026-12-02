@@ -4,6 +4,9 @@ import { exchangeShops } from './garden-layout.js';
 import { mallShops } from './mall-layout.js';
 import { previewVoiceLines } from './city-preview-dialogue.js';
 import { conversationTakes } from './npc-dialogue.js';
+import { nkutoVoiceTakes } from './nkuto-dialogue.js';
+import { talkCast as CAST, talkHash as hash } from './talk-id.js';
+export { talkId } from './talk-id.js';
 import { radioVoiceLines } from './radio-programming.js';
 
 // Every spoken line in TradeCity, and who says it. The game shows `text` (the line without its
@@ -26,6 +29,9 @@ export const VOICES = {
   guard: 'dInDfi2rwzYkrgMV18kn',   // Richard: deep, calm Ghanaian man
   mate: 'NWCYzEZIRjKG9C8z4tSK',    // Leonard: natural Ghanaian man
   shopM: 'm2aLp3TuimlUi7bUPZ1Z',   // Dela: friendly Ghanaian man
+  nkuto: 'wmiJT1Zvn57mFFHkEXsq',   // Aswad: Nhyira, Nkuto Haven's clerk
+  nkutoShopperF: '2vbhUP8zyKg4dEZaTWGn',
+  nkutoShopperM: 'WieROso4QtSyVNa9XQtA',
   // Passers-by and shop clerks (src/chatter.js). Two voices of each kind so a chat is two people;
   // for now they borrow minor characters' voices, swap an id to recast the crowd.
   crowdF1: '2vbhUP8zyKg4dEZaTWGn', // Stella: warm young woman
@@ -97,16 +103,15 @@ const SCRIPT = {
 
 // Street talk: every line in chatter.js, in each voice that can say it. Ids are
 // talk-<voice>-<hash of the words>, so the game can find a recording from what is said.
-const hash = text => { let h = 2166136261; for (const c of text) h = Math.imul(h ^ c.codePointAt(0), 16777619); return (h >>> 0).toString(36); };
-const CAST = { crowd1: ['crowdF1', 'crowdM1'], crowd2: ['crowdF2', 'crowdM2'], staff: ['staffF', 'staffM'],
-  traderF: ['traderF', 'traderF'], traderM: ['traderM', 'traderM'], fiifi: ['fiifi', 'fiifi'] };
-export const talkId = (text, voice, cast) => `talk-${CAST[cast]?.[voice === 'm' ? 1 : 0] ?? 'crowdF1'}-${hash(text)}`;
 for (const [cast, lines] of Object.entries(talkScript([...businesses, ...mallShops, ...exchangeShops])))
   for (const text of new Set(lines)) for (const speaker of CAST[cast]) SCRIPT[`talk-${speaker}-${hash(text)}`] = [speaker, (DELIVERY.get(text) ?? '') + text];
 for (const [cast, lines] of Object.entries(conversationTakes)) {
   for (const text of new Set(lines)) for (const speaker of new Set(CAST[cast])) {
     SCRIPT[`talk-${speaker}-${hash(text)}`] ??= [speaker, text];
   }
+}
+for (const [cast, lines] of Object.entries(nkutoVoiceTakes)) {
+  for (const text of lines) for (const speaker of new Set(CAST[cast])) SCRIPT[`talk-${speaker}-${hash(text)}`] = [speaker, '[casual] ' + text];
 }
 
 for(const [id,{speaker,say}] of Object.entries(previewVoiceLines()))SCRIPT[id]=[speaker,say];
