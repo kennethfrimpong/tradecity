@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { buildParkGameTables } from './park-game-tables.js';
 import {
-  accraPark, hedgeHeight, mazeCheckpoints, mazeFinish, mazeStart, mazeWalls, parkGate, parkLamps, parkPaths, parkTrees, pondBands, pondCenter, pondOutline,
+  accraPark, hedgeHeight, mazeCheckpoints, mazeFinish, mazeStart, mazeWalls, parkAccess, parkGate, parkLamps, parkPaths, parkTrees, pondBands, pondCenter, pondOutline,
 } from './accra-park-layout.js';
 
 const flat={shadow:false};
@@ -78,7 +78,7 @@ export function buildAccraPark(builder, m, scene, paintedSign) {
   floor((left+right)/2,(front+back)/2,right-left,back-front,0,soil);
   box(63.1,.009,126.2,23.2,.015,27,lawn,flat);
   for(const z of [front+.35,back-.35]){
-    const segments=z<front+1?[[left,parkGate.x-parkGate.width/2],[parkGate.x+parkGate.width/2,right]]:[[left,right]];
+    const segments=z<front+1?[[left,parkGate.x-parkGate.width/2],[parkGate.x+parkGate.width/2,parkAccess.lot[0]],[parkAccess.lot[2],right]]:[[left,right]];
     for(const [a,b] of segments) {
       box((a+b)/2,.35,z,b-a,.7,.28,stone);
       box((a+b)/2,.72,z,b-a,.12,.48,plinth);
@@ -90,6 +90,36 @@ export function buildAccraPark(builder, m, scene, paintedSign) {
     box(x,.72,(front+back)/2,.48,.12,back-front,plinth);
     block(x,(front+back)/2,.35,back-front,0,2.3,true);
   }
+  const asphalt=m.asphalt.clone();
+  asphalt.color.set('#9a968c');
+  for (const [l,f,r,b] of [parkAccess.approach,parkAccess.lot]) {
+    floor((l+r)/2,(f+b)/2,r-l,b-f,.027,asphalt,.13);
+  }
+  const {bays,crossingX}=parkAccess;
+  const [, , , lotBack]=parkAccess.lot;
+  for(const [i,x] of bays.entries()){
+    if(i===0)box(x,.035,105.42,2.85,.012,3.95,tint('#587584'),flat);
+    box(x+1.17,.041,105.65,.10,.01,3.9,m.paint,flat);
+    box(x,.047,107.05,1.4,.075,.22,plinth,flat);
+    block(x,107.05,1.4,.22,0,.125);
+  }
+  for(let x=63.7;x<=79.4;x+=2.18){
+    cylinder(x,.42,108.04,.07,.08,.84,castIron,flat,10);
+    cylinder(x,.656,108.04,.073,.073,.10,bronze,flat,10);
+    block(x,108.04,.17,.17,0,.84);
+  }
+  for(let z=97.86;z<105;z+=.47)box(crossingX,.045,z,1.2,.012,.22,m.paint,flat);
+  box(62.06,.04,(lotBack+108.58)/2,2.05,.04,108.58-lotBack,walk,flat);
+  for (const z of [89.7,93,95.8])box(71.47,.035,z,.088,.009,.9,m.paint,flat);
+  for (const x of [68.91,74.02]) {
+    box(x,1.18,96.56,.195,2.36,.19,castIron);
+    cylinder(x,2.37,96.56,.1,.12,.14,amber,flat,12);
+    block(x,96.56,.23,.23,0,2.42);
+  }
+  box(71.47,2.55,96.56,5.38,.90,.14,dark);
+  sign('ACCRA PARK','PARKING  /  DROP-OFF',71.47,2.55,96.482,5.22);
+  sign('LANTERN ROW','EXIT',71.47,2.55,96.64,5.22,0);
+
   // Entrance piers flank a broad path with a clear view of the maze and main lawn.
   for(const x of [22,29.6]){
     box(x,1.38,104.25,.94,2.76,.94,stone);box(x,2.82,104.25,1.12,.17,1.12,plinth);

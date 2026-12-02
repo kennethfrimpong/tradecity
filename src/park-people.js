@@ -51,10 +51,10 @@ const walking=[
 ];
 
 const seated=[
-  {name:'Nana Kofi',model:'neighbor',top:'#c39954',bottom:'#49504f',hair:'crop',table:0,side:-1},
-  {name:'Uncle Nii',model:'visitor',top:'#6c677d',bottom:'#4c433a',hair:'cap',table:0,side:1},
-  {name:'Adoma',model:'reader',top:'#925e55',bottom:'#394c62',hair:'wrap',table:1,side:-1},
-  {name:'Afi',model:'customer',top:'#5c816c',bottom:'#66483b',hair:'braids',table:1,side:1},
+  {name:'Nana Kofi',model:'neighbor',top:'#c39954',bottom:'#49504f',hair:'crop',table:2,side:-1},
+  {name:'Uncle Nii',model:'visitor',top:'#6c677d',bottom:'#4c433a',hair:'cap',table:2,side:1},
+  {name:'Adoma',model:'reader',top:'#925e55',bottom:'#394c62',hair:'wrap',seat:{x:68.65,y:.04,z:123.18,facing:Math.PI}},
+  {name:'Afi',model:'customer',top:'#5c816c',bottom:'#66483b',hair:'braids',seat:{x:71.55,y:.04,z:123.18,facing:Math.PI}},
   {name:'Afia',model:'reader',top:'#897546',bottom:'#50526b',hair:'puff',seat:{x:40.55,y:.04,z:108.8,facing:Math.PI}},
   {name:'Mawuli',model:'neighbor',top:'#5b767e',bottom:'#57463e',hair:'crop',seat:{x:56.75,y:.04,z:141.3,facing:Math.PI}},
   {name:'Akweley',model:'customer',top:'#9a586d',bottom:'#54564e',hair:'wrap',seat:{x:49.15,y:.04,z:165.4,facing:Math.PI}},

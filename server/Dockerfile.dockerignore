@@ -25,3 +25,7 @@
 !server/park-maze-board.mjs
 !src/accra-park-layout.js
 !src/accra-brand-catalog.js
+!server/terrace-games.mjs
+!server/trotro-dispatch.mjs
+!src/terrace-rules.js
+!src/dispatch-route.js

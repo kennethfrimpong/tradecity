@@ -21,7 +21,7 @@ export function roomsUrl() {
   return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/rooms`;
 }
 
-export function setupOnlineStreet({ scene, world, player, profile, voiceControls, onInvitation, onRoomJoin, onPresence, onTheme, boutique, rides, maze }) {
+export function setupOnlineStreet({ scene, world, player, profile, voiceControls, onInvitation, onRoomJoin, onPresence, onTheme, boutique, rides, maze, terrace, dispatch }) {
   const asked = new URLSearchParams(location.search).get('online')?.trim();
   let name = profile?.name ?? (asked?.slice(0, 16) || localStorage.getItem('tradecity.name') || 'Visitor');
   const storedLook = Number(localStorage.getItem('tradecity.look'));
@@ -107,6 +107,8 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
   function offline(code) {
     voice.disconnect();
     maze?.connection(false);
+    terrace?.connection(false);
+    dispatch?.connection(false);
     status = code === 4003 ? 'removed' : code === 4005 ? 'idle' : 'offline';
     me = room = null;
     for (const id of [...others.keys()]) forget(id);
@@ -158,10 +160,14 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
         voice.welcome(message);
         rides?.welcome(message.id);
         maze?.connection(message.maze===true);
+        terrace?.connection(message.terrace===true);
+        dispatch?.connection(message.dispatch===true);
         if(joiningCode) (onResult ?? onRoomJoin)?.(null);
       }
       else if (candidate === socket && message.t?.startsWith('voice-')) voice.receive(message);
       else if (candidate === socket && message.t?.startsWith('ride-')) rides?.receive(message);
+      else if (candidate === socket && message.t?.startsWith('table-')) terrace?.receive(message);
+      else if (candidate === socket && message.t?.startsWith('dispatch-')) dispatch?.receive(message);
       else if (candidate === socket && message.t?.startsWith('maze-')) maze?.receive(message);
       else if (candidate === socket && message.t === 'room-invite-ready') onInvitation?.({ ...message, roomName: message.roomName ?? roomName });
       else if (candidate === socket && message.t === 'roster') roster(message.players);
@@ -201,6 +207,8 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
   function disconnect() {
     voice.disconnect();
     maze?.connection(false);
+    terrace?.connection(false);
+    dispatch?.connection(false);
     clearTimeout(reconnect);
     closeSocket(incoming); incoming = null;
     closeSocket(socket);
@@ -260,7 +268,7 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
         const span = b[0] - a[0], k = span > 0 && !(b[6] & 1) ? THREE.MathUtils.clamp((at - a[0]) / span, 0, 1) : 1;
         const x = a[1] + (b[1] - a[1]) * k, y = a[2] + (b[2] - a[2]) * k, z = a[3] + (b[3] - a[3]) * k;
         const yaw = a[4] + turnBy(a[4], b[4]) * k, gait = a[5] + (b[5] - a[5]) * k;
-        avatar.group.visible = !rides?.inCar(id);
+        avatar.group.visible = !rides?.inCar(id) && !dispatch?.inCar(id);
         if(!avatar.group.visible){other.tag.visible=false;continue;}
         avatar.group.position.set(x, y, z);
         other.yaw += turnBy(other.yaw, yaw) * Math.min(1, dt * 12);
@@ -275,6 +283,10 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
       }
     },
     caption: () => status === 'removed' ? 'Disconnected by a moderator' : '',
+    sendActivity(message) {
+      if(status!=='connected' || socket?.readyState!==WebSocket.OPEN)return false;
+      socket.send(JSON.stringify(message));return true;
+    },
     sendMaze(message) {
       if(status==='connected' && socket?.readyState===WebSocket.OPEN){socket.send(JSON.stringify(message));return true;}
       return false;

@@ -27,6 +27,7 @@ export async function loadStreetLife(scene,speech){
   // Copy before roadCar repaints and merges the originals.
   const sedanCopy=ownCopy(sedan.scene),crossoverCopy=ownCopy(crossover.scene);
   const sideModel=ownCopy(crossover.scene), parkModel=ownCopy(sedan.scene), taxiModel=ownCopy(taxi.scene);
+  const parkParkingModels = [ownCopy(sedan.scene), ownCopy(crossover.scene)];
   const traffic=[
     {...roadCar(sedan.scene,{length:4.52,color:0x577086,number:'GR 4863 R'}),x:12,z:ambientWestbound,dir:-1,pace:4.5},
     {...trotro(),service:true,x:-19,z:ambientEastbound,dir:1,pace:3.35},
@@ -44,6 +45,13 @@ export async function loadStreetLife(scene,speech){
   const sideLength = sideLane.getLength(), direction = new THREE.Vector3(), next = new THREE.Vector3();
   const sideCar = roadCar(sideModel, {length:4.55, color:0x77665a, number:'GE 3961 A'});
   const parked = roadCar(parkModel, {length:4.52, color:0x8c8e82, number:'GR 6214 K'});
+  const parkCars=parkParkingModels.map((model,index)=>{
+    const car=roadCar(model,{length:index?4.55:4.52,color:index?0x69413b:0x416e76,number:index?'GE 2186 Q':'GR 5317 T'});
+    car.group.position.set(index?76.7:66.3,.027,105.28);
+    car.group.userData.vehicle=true;
+    scene.add(car.group);
+    return car;
+  });
   const parkedTaxi = roadCar(taxiModel, {length:3.94, color:0x6d7965, number:'GR 6524 N', taxi:true});
   sideCar.group.position.copy(sideLane.getPointAt(.12));
   parked.group.position.set(64.95,-.067,85.8);
@@ -84,12 +92,15 @@ export async function loadStreetLife(scene,speech){
   });
   function start(physics){
     sideCollider=physics.movingObstacle(sideCar.group.position.x,sideCar.group.position.z,2.22,4.58,sideCar.height);
-    for (const {group,length,w,height} of [parked,parkedTaxi]) physics.movingObstacle(group.position.x,group.position.z,length,w,height);
+    for (const {group,length,w,height} of [parked,parkedTaxi,...parkCars]) {
+      const across=group.rotation.y===0;
+      physics.movingObstacle(group.position.x,group.position.z,across?w:length,across?length:w,height);
+    }
     for(const t of traffic)t.collider=physics.movingObstacle(t.x,t.z,t.length,t.w,t.height);
     for(const a of animals)a.collider=physics.movingObstacle(a.x,a.z,.58,.42,.66);
     crossing.start(physics);
   }
-  function update(dt,p,otherPositions,nearby){
+  function update(dt,p,otherPositions,nearby,dispatch){
     crossing.update(dt,p,traffic,nearby);
     updateSideLane(dt,p,nearby);
     // Drivers also stop at the line for the player waiting at, or walking over, the zebra.
@@ -107,7 +118,7 @@ export async function loadStreetLife(scene,speech){
       const crossingLimit=approachSpeed(t,crossingActive);
       t.yielding=Number.isFinite(crossingLimit);
       wanted=Math.min(wanted,crossingLimit);
-      for(const leader of traffic){
+      for(const leader of dispatch?[...traffic,dispatch]:traffic){
         if(leader===t || leader.dir!==t.dir)continue;
         const gap=(leader.x-t.x)*t.dir-(leader.length+t.length)*.5;
         if(gap<-.1)continue;

@@ -1,6 +1,7 @@
 import { inBounds, mallForecourt } from './mall-wing-layout.js';
 import { courtyard, courtyardName, inCourtyard, places, stalls } from './district.js';
-import { gamesPlace, insidePark, parkPlace } from './accra-park-layout.js';
+import { dispatchPlace } from './dispatch-route.js';
+import { gamesPlace, insidePark, parkParkingPlace, parkPlace } from './accra-park-layout.js';
 import { exchange, garden, inExchange, inGarden, inGardenDistrict } from './garden-layout.js';
 import { eastLocation, eastPlaces } from './east-junction-layout.js';
 import { floorNumber, insideMall, mallLevels, mallName } from './mall-layout.js';
@@ -90,7 +91,7 @@ const describe = place=>{
     searchExtra:tokens([place.keywords,own?.extra,location,kind].filter(Boolean).join(' ')),
   };
 };
-const allPlaces = () => [...places,marketLane,palmCourt,parkPlace,gamesPlace,...eastPlaces];
+const allPlaces = () => [...places,marketLane,palmCourt,parkPlace,gamesPlace,parkParkingPlace,dispatchPlace,...eastPlaces];
 export const destinations = allPlaces().map(describe);
 export const landmarkPlaces = destinations.filter(place=>place.area);
 // Real stores (src/stores.js) rename shops after this module loads; the lists are rebuilt in place.

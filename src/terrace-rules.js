@@ -1,0 +1,171 @@
+export const gameNames = { oware: 'Oware', ludo: 'Ludo' };
+export const ludoColors = ['Red', 'Gold', 'Green', 'Blue'];
+
+function sow(pits, from) {
+  const after = [...pits];
+  let seeds = after[from], last = from;
+  after[from] = 0;
+  while (seeds > 0) {
+    last = (last + 1) % 12;
+    if (last === from) continue;
+    after[last]++;
+    seeds--;
+  }
+  return { after, last };
+}
+
+export function owareMoves(state) {
+  const first = state.turn * 6;
+  const hasFood = state.pits.slice(6 - first, 12 - first).some(Boolean);
+  return Array.from({ length: 6 }, (_, i) => first + i).filter(index =>
+    state.pits[index] && (hasFood || sow(state.pits, index).after.slice(6 - first, 12 - first).some(Boolean)));
+}
+
+function finishOware(state) {
+  state.score[0] += state.pits.slice(0, 6).reduce((a, b) => a + b, 0);
+  state.score[1] += state.pits.slice(6).reduce((a, b) => a + b, 0);
+  state.pits.fill(0);
+  state.winner = state.score[0] === state.score[1] ? -1 : state.score[0] > state.score[1] ? 0 : 1;
+}
+
+function moveOware(state, move) {
+  if (move.kind !== 'pit' || !owareMoves(state).includes(move.index)) return false;
+  const { after, last } = sow(state.pits, move.index);
+  const owner = state.turn;
+  const opponent = 1 - owner;
+  const capture = [];
+  for (let index = last; Math.floor(index / 6) === opponent && (after[index] === 2 || after[index] === 3); index = (index + 11) % 12) {
+    capture.push(index);
+  }
+  const captured = capture.reduce((sum, index) => sum + after[index], 0);
+  const remaining = after.slice(opponent * 6, opponent * 6 + 6).reduce((a, b) => a + b, 0);
+  // A grand slam is a legal sow, with the opposing seeds left in play.
+  const awarded = captured < remaining ? captured : 0;
+  if (awarded) for (const index of capture) after[index] = 0;
+  state.pits = after;
+  state.last = { seat: owner, index: move.index, captured: awarded };
+  state.score[owner] += awarded;
+  state.turn = opponent;
+  if (state.score[owner] >= 25) state.winner = owner;
+  else if (state.score[0] === 24 && state.score[1] === 24) state.winner = -1;
+  else {
+    const key = [state.turn, ...after].join(',');
+    if (awarded) state.positions.clear();
+    const repeated = (state.positions.get(key) ?? 0) + 1;
+    state.positions.set(key, repeated);
+    if (!owareMoves(state).length) finishOware(state);
+    else if (repeated >= 3) finishOware(state);
+  }
+  return true;
+}
+
+// The 52 shared cells and the private five-cell lanes use the same board in the UI.
+const redQuarter = [[1,6],[2,6],[3,6],[4,6],[5,6],[6,5],[6,4],[6,3],[6,2],[6,1],[6,0],[7,0],[8,0]];
+const rotate = ([x,y]) => [14-y,x];
+const rotated = (point, times) => {
+  for (let i = 0; i < times; i++) point = rotate(point);
+  return point;
+};
+export const ludoTrack = Array.from({ length: 4 }, (_, seat) => redQuarter.map(point => rotated(point, seat))).flat();
+export const ludoHomes = Array.from({ length: 4 }, (_, seat) =>
+  Array.from({ length: 5 }, (_, i) => rotated([i+1,7], seat)));
+export const ludoYards = Array.from({ length: 4 }, (_, seat) =>
+  [[1.5,1.5],[3.5,1.5],[1.5,3.5],[3.5,3.5]].map(point => rotated(point, seat)));
+const safe = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
+// The last ring cell before the start is the fork into home and isn't part of a token's circuit.
+const homeAt = 51, goal = 56;
+export const ludoCell = (seat, progress, token) => progress === -1 ? ludoYards[seat][token] :
+  progress === goal ? [7,7] : progress >= homeAt ? ludoHomes[seat][progress-homeAt] : ludoTrack[(progress + seat * 13) % 52];
+export const ludoSafeCells = [...safe].map(index => ludoTrack[index]);
+
+export function ludoMoves(state) {
+  if (!state.die) return [];
+  return state.tokens[state.turn].flatMap((progress, index, pieces) => {
+    if (progress === goal || (progress < 0 && state.die !== 6)) return [];
+    const destination = progress < 0 ? 0 : progress + state.die;
+    if (destination > goal || (destination !== goal && pieces.includes(destination))) return [];
+    return [{ index, destination }];
+  });
+}
+
+function nextLudo(state) {
+  if (state.die !== 6 || state.sixes >= 3) {
+    state.turn = (state.turn + 1) % state.tokens.length;
+    state.sixes = 0;
+  }
+  state.die = null;
+}
+
+function moveLudo(state, move, roll) {
+  if (move.kind === 'roll' && state.die === null) {
+    state.die = roll();
+    const six = state.die === 6;
+    if (six) state.sixes++;
+    else state.sixes = 0;
+    state.last = { seat: state.turn, roll: state.die };
+    if (state.sixes === 3 || !ludoMoves(state).length) {
+      state.last.skipped = true;
+      nextLudo(state);
+    }
+    return true;
+  }
+  const choice = move.kind === 'token' && ludoMoves(state).find(option => option.index === move.index);
+  if (!choice) return false;
+  const { index, destination } = choice;
+  const owner = state.turn;
+  const cell = destination < homeAt ? (destination + owner * 13) % 52 : -1;
+  let captured = 0;
+  if (cell >= 0 && !safe.has(cell)) state.tokens.forEach((pieces, seat) => {
+    if (seat !== owner) pieces.forEach((progress, number) => {
+      if (progress >= 0 && progress < homeAt && (progress + seat * 13) % 52 === cell) {
+        pieces[number] = -1;
+        captured++;
+      }
+    });
+  });
+  state.tokens[owner][index] = destination;
+  state.last = { seat: owner, index, captured, home: destination === goal };
+  if (state.tokens[owner].every(progress => progress === goal)) {
+    state.die = null;
+    state.winner = owner;
+  } else nextLudo(state);
+  return true;
+}
+
+export function newTableGame(game, seats) {
+  const round = { game, turn: 0, winner: null, last: null, revision: 0 };
+  if (game === 'oware') {
+    const pits = Array(12).fill(4);
+    return { ...round, pits, score: [0, 0], positions: new Map([[[0, ...pits].join(','), 1]]) };
+  }
+  return { ...round, tokens: Array.from({ length: seats }, () => Array(4).fill(-1)), die: null, sixes: 0 };
+}
+
+export function tableMove(state, seat, move, roll) {
+  if (state.winner !== null || seat !== state.turn) return false;
+  const moved = state.game === 'oware' ? moveOware(state, move) : moveLudo(state, move, roll);
+  if (moved) state.revision++;
+  return moved;
+}
+
+export function tableSnapshot(state) {
+  const { positions, ...visible } = state;
+  return { ...visible, legal: state.winner !== null ? [] :
+    state.game === 'oware' ? owareMoves(state) : ludoMoves(state).map(choice => choice.index) };
+}
+
+export function npcTableMove(state, random = Math.random) {
+  const pick = choices => choices[Math.floor(random() * choices.length)];
+  if (state.game === 'oware') {
+    const choices = owareMoves(state);
+    const preference = index => {
+      const { after, last } = sow(state.pits, index);
+      return Math.floor(last / 6) !== state.turn && [2, 3].includes(after[last]);
+    };
+    return { kind: 'pit', index: pick(choices.filter(preference).length ? choices.filter(preference) : choices) };
+  }
+  if (state.die === null) return { kind: 'roll' };
+  const choices = ludoMoves(state);
+  const preferred = choices.filter(move => move.destination === goal || move.destination === 0);
+  return { kind: 'token', index: pick(preferred.length ? preferred : choices)?.index };
+}

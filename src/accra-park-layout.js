@@ -55,6 +55,7 @@ export const parkPaths = [
   [[25.8,110.6],mazeStart,[26,118]],
   [[38,153],mazeFinish,[46.6,157.8]],
   [[51.6,136.4],[60.2,138],[69.2,136.4],[76.2,133.6]],
+  [[62,107.51],[62,110.65]],
   [[47.7,166],[57.2,163.4],[63.6,163.4],[69.9,159.6],[75.4,159.5]],
 ];
 export const parkStepSurface = (x,z) => {
@@ -70,7 +71,7 @@ export const parkStepSurface = (x,z) => {
   }
   return 'grass';
 };
-export const parkLamps = [[22.2,103],[30,109],[43.2,110.5],[50,117],[50,127],[51.5,138],[46.3,152],[43.9,159],[49,166],[56,169],[72,168],[75.8,155],[75,142],[74,126],[70,115],[21.4,113.4],[33,113.3],[55.6,137.7],[66.5,136.9]];
+export const parkLamps = [[22.2,103],[30,109],[43.2,110.5],[50,117],[50,127],[51.5,138],[46.3,152],[43.9,159],[49,166],[56,169],[72,168],[75.8,155],[75,142],[74,126],[70,115],[62.1,108.47],[77.2,108.37],[21.4,113.4],[33,113.3],[55.6,137.7],[66.5,136.9]];
 export const insidePark = (x,z) => x>accraPark.left && x<accraPark.right && z>=accraPark.front && z<accraPark.back;
 export const atMazeStart = (x,z) => near([x,z],mazeStart,2.55);
 export const atMazeFinish = (x,z) => near([x,z],mazeFinish,1.45);
@@ -85,7 +86,7 @@ export const parkTrees = [
   [17,114,5.4,1],[31,114,6,1],[37,112.4,5.6,1],[43,113,6],[47.2,117,6.4],[48.5,124,7.2],[48.1,131,6],
   [47.2,139,7],[47.5,147,6.5],[45.8,151.5,6],[42,160,6.8],[45.6,164,7],[51,168.9,8],[57,172.6,7],
   [65,173.3,8.7],[70,171.8,7.6],[77.3,170.4,8.2],[78.6,159.5,6.2],[78,152.7,7.4],[79,144,8.4],[77.8,135.8,7.1],
-  [78.7,128.1,7.8],[71.5,110,6.8],[67.1,107.5,6.4],[61.6,106.6,7.2],[56.4,107.5,6.7,1],[52.3,107.1,5.6,1],
+  [78.7,128.1,7.8],[71.5,111,6.8],[67.1,109.2,6.4],[61.6,106.6,7.2],[56.4,107.5,6.7,1],[52.3,107.1,5.6,1],
   [57.8,118.8,7.2],[69.2,119,6.8],[54.8,134.8,6.8],[72.9,131.5,6.9],[63.6,144,7.5],[71.5,144,6.8],
   [57.8,145,6.4],[52.8,151,6.4],[50.6,160.9,7.2],[66.6,168.6,7],[75.4,161.1,6.4],
   [6.3,119,6.1],[6.4,130,5.8],[6.3,138.7,7.3],[6.3,148.8,7.4],[7.1,157.5,7.2],[12.4,163.8,7.8],
@@ -126,3 +127,20 @@ export const parkGameTables=[
 export function parkGameSeat(table,side) {
   return {x:table.x,y:.04,z:table.z+side*.74,facing:side<0?Math.PI:0,label:'games seat'};
 }
+
+export function nearParkTable(id, x, z, y, radius = 2.12) {
+  const table = parkGameTables.find(table => table.id === id);
+  return Boolean(table && Math.abs(y) < .65 && Math.hypot(x-table.x,z-table.z) < radius);
+}
+
+export const terraceArrival = { id:'games-terrace', name:'Games Terrace', description:'Oware, Ludo and park seating',
+  x:62.9,z:120.3,yaw:Math.PI/2,pitch:.15 };
+
+export const parkAccess = {
+  approach:[69.24,87.5,73.70,96.46],
+  lot:[61.3,96.46,80.15,107.62],
+  bays:[63.0,66.3,68.9,71.5,74.1,76.7,79.3],
+  crossingX:62,
+};
+export const parkParkingPlace = {id:'park-parking',name:'Accra Park parking',category:'Transport',location:'Lantern Row',
+  point:[62.1,109.6],look:[66.7,104.3],keywords:'car park parking park road lot drop off lantern row access'};

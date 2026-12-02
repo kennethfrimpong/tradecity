@@ -26,6 +26,8 @@ import { decodePosition, encodeSnapshot } from './protocol.mjs';
 import { resourceSampler, startRoomOperations } from './room-ops.mjs';
 import { voiceEnabled, voiceOperator, voiceWorker } from './voice-pilot.mjs';
 import { createStreetRides } from './street-rides.mjs';
+import { createTerraceGames } from './terrace-games.mjs';
+import { createTrotroDispatch } from './trotro-dispatch.mjs';
 import { createParkMaze } from './park-maze.mjs';
 import { createMazeBoard } from './park-maze-board.mjs';
 
@@ -296,6 +298,8 @@ function primary() {
 function worker() {
   const rooms = new Map();        // room id → { id, players: Map<id, player>, dirty }
   const rides = createStreetRides(send, markActive);
+  const terrace = createTerraceGames(send);
+  const dispatch = createTrotroDispatch(send, markActive);
   const recipients=players=>players.map(p=>[p.room.id,p.id]);
   const maze=createParkMaze({send,
     requestBoard(player){process.send({t:'maze-board-read',recipients:recipients([player])});},
@@ -354,7 +358,7 @@ function worker() {
     if (moved) Object.assign(player, moved);
     room.players.set(player.id, player);
     stats.joined++;
-    send(socket, { t: 'welcome', id: player.id, room: room.id, roomName: roomName(room.id), code: room.code, resume: player.resume, cap: CAPACITY, autoCap: AUTO_CAPACITY, theme: room.host?.theme, voice: canUseVoice(), maze:true, voiceAccount: Boolean(boutiqueKey && FEATURES_URL) });
+    send(socket, { t: 'welcome', id: player.id, room: room.id, roomName: roomName(room.id), code: room.code, resume: player.resume, cap: CAPACITY, autoCap: AUTO_CAPACITY, theme: room.host?.theme, voice: canUseVoice(), maze:true, terrace:true, dispatch:true, voiceAccount: Boolean(boutiqueKey && FEATURES_URL) });
     if (player.name) roster(room);
     load();
     return player;
@@ -398,7 +402,7 @@ function worker() {
     activity(player, Date.now());
     player.room = next;
     next.players.set(player.id, player);
-    send(player.socket, { t: 'welcome', id: player.id, room: next.id, roomName: roomName(next.id), code: next.code, resume: player.resume, cap: CAPACITY, autoCap: AUTO_CAPACITY, theme: next.host?.theme, voice: canUseVoice(), maze:true, voiceAccount: Boolean(boutiqueKey && FEATURES_URL) });
+    send(player.socket, { t: 'welcome', id: player.id, room: next.id, roomName: roomName(next.id), code: next.code, resume: player.resume, cap: CAPACITY, autoCap: AUTO_CAPACITY, theme: next.host?.theme, voice: canUseVoice(), maze:true, terrace:true, dispatch:true, voiceAccount: Boolean(boutiqueKey && FEATURES_URL) });
     roster(next);
     load(true);
     return { ok: true, room: next.id };
@@ -413,6 +417,8 @@ function worker() {
   function leave(player) {
     const { room } = player;
     if (!room.players.has(player.id)) return;
+    dispatch.leave(player);
+    terrace.leave(player);
     rides.leave(player);
     maze.leave(player);
     if (!room.players.delete(player.id)) return;
@@ -474,7 +480,7 @@ function worker() {
     if (player.budget <= 0) return;
     player.budget--;
     if (binary) {
-      if (player.inTaxi) return;
+      if (player.inTaxi || player.dispatchCrew) return;
       const position = player.name && decodePosition(data);
       if (!position) return;
       if(movementCounts(player.activityPose,position)){
@@ -504,8 +510,10 @@ function worker() {
       if (player.outfit !== outfit) { player.outfit = outfit; roster(player.room); }
     } else if (message?.t === 'room-invite' && player.name) { markActive(player); shareRoom(player); }
     else if (message?.t === 'room-activity' && player.name) markActive(player);
-    else if (typeof message?.t === 'string' && message.t.startsWith('ride-') && player.name) rides.receive(player, message);
-    else if (typeof message?.t === 'string' && message.t.startsWith('maze-') && player.name) {markActive(player);maze.receive(player,message);}
+    else if (typeof message?.t === 'string' && message.t.startsWith('ride-') && player.name && !player.dispatchCrew) rides.receive(player, message);
+    else if (typeof message?.t === 'string' && message.t.startsWith('table-') && player.name) { markActive(player); terrace.receive(player,message); }
+    else if (typeof message?.t === 'string' && message.t.startsWith('dispatch-') && player.name) dispatch.receive(player,message);
+    else if (typeof message?.t === 'string' && message.t.startsWith('maze-') && player.name && !player.dispatchCrew) {markActive(player);maze.receive(player,message);}
     else if (typeof message?.t === 'string' && message.t.startsWith('voice-') && canUseVoice()){
       if(message.t==='voice-talk' && message.active===true && player.voice)markActive(player);
       voice.receive(player, message);
@@ -518,7 +526,10 @@ function worker() {
     stats.lagMs = Math.max(0, begun - expected);
     expected = begun + TICK;
     for (const room of rooms.values()) {
-      rides.tick(room, Date.now(), TICK / 1000);
+      const time=Date.now();
+      rides.tick(room, time, TICK / 1000);
+      terrace.tick(room,time);
+      dispatch.tick(room,time,TICK / 1000);
       if (!room.dirty) continue;
       room.dirty = false;
       const list = [];

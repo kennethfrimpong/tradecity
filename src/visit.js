@@ -15,6 +15,8 @@ import { createAtlas } from './atlas.js';
 import { createMinimap } from './minimap.js';
 import { createQuality, qualityModes } from './quality.js';
 import { exchange, garden, inExchange, inGarden, inGardenDistrict } from './garden-layout.js';
+import { createTerraceUI } from './terrace-ui.js';
+import { createDispatchUI } from './dispatch-ui.js';
 import { createMazeUI } from './park-maze-ui.js';
 import { insidePark, parkStepSurface } from './accra-park-layout.js';
 import { accraBrands } from './accra-brand-catalog.js';
@@ -142,6 +144,8 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
       <span id="shop-assistance-indicator" class="shop-assistance-indicator" hidden>Voice assistance available</span>
       <span id="real-shop-indicator" class="merchant-mark" hidden>Real shop</span>
       <button type="button" id="visit-maze" class="visit-order" hidden><kbd>E</kbd>${icon('leaf')}<span>Hedge maze</span></button>
+      <button type="button" id="visit-terrace" class="visit-order" hidden><kbd>E</kbd><span>Play board game</span></button>
+      <button type="button" id="visit-dispatch" class="visit-order" hidden><kbd>E</kbd><span>Trotro Dispatch</span></button>
       <button type="button" id="visit-garden" class="visit-order" hidden><kbd>E</kbd>${icon('leaf')}<span>Start garden loop</span></button>
       <button type="button" id="visit-lift" class="visit-order" hidden><kbd>E</kbd>${icon('lift')}<span>Use the lift</span></button>
       <button type="button" id="visit-order" class="visit-order" hidden><kbd>E</kbd>${icon('bowl')}<span>Order at the counter</span></button>
@@ -160,6 +164,9 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
   <dialog id="shop-voice-dialog" class="voice-service-dialog" aria-labelledby="shop-voice-title"></dialog>
   <div id="ride-strip" hidden></div>
   <button type="button" class="maze-strip" id="maze-strip" aria-label="Maze progress" hidden><time></time><span></span></button>
+  <aside id="dispatch-hud" class="dispatch-hud" aria-label="Trotro crew controls" hidden></aside>
+  <dialog id="terrace-dialog" class="rec-dialog" aria-labelledby="terrace-title"></dialog>
+  <dialog id="dispatch-dialog" class="rec-dialog" aria-labelledby="dispatch-title"></dialog>
   <dialog id="park-maze-dialog" aria-labelledby="maze-title"></dialog>
   <dialog id="street-phone" aria-labelledby="street-phone-title"></dialog>
   <dialog class="district-dialog" id="district-atlas" aria-label="Neighborhood map"></dialog>
@@ -202,6 +209,10 @@ const profileButton = document.querySelector('#player-profile-button');
 const shopButton = document.querySelector('#visit-shop');
 const shopAssistanceIndicator = document.querySelector('#shop-assistance-indicator');
 const gardenButton = document.querySelector('#visit-garden');
+const terraceButton = document.querySelector('#visit-terrace');
+const terraceDialog = document.querySelector('#terrace-dialog');
+const dispatchButton = document.querySelector('#visit-dispatch');
+const dispatchDialog = document.querySelector('#dispatch-dialog');
 const mazeButton = document.querySelector('#visit-maze');
 const mazeDialog = document.querySelector('#park-maze-dialog');
 const liftButton = document.querySelector('#visit-lift');
@@ -232,9 +243,9 @@ const voiceTalkButton = document.querySelector('#voice-talk');
 const voiceSpeaker = document.querySelector('#voice-speaker');
 const sitButton = document.querySelector('#visit-sit');
 const moveTools = document.querySelector('.visit-move-tools');
-let liftControl,phone, riding=false, justExitedRide=false;
+let liftControl,phone,dispatch, riding=false, justExitedRide=false;
 let assistant;
-const openPanel = () => [dialog, mapDialog, shopDialog, ordersDialog, setupDialog, peopleDialog, roomInviteDialog, voiceDialog, shopVoiceDialog, phoneDialog, liftDialog, mazeDialog].find(panel => panel.open);
+const openPanel = () => [dialog, mapDialog, shopDialog, ordersDialog, setupDialog, peopleDialog, roomInviteDialog, voiceDialog, shopVoiceDialog, phoneDialog, liftDialog, mazeDialog, terraceDialog, dispatchDialog].find(panel => panel.open);
 const modalOpen = () => Boolean(openPanel());
 peopleButton.onclick = () => {
   if(liftControl?.busy())return;
@@ -642,6 +653,9 @@ const gardenWalk=createGardenWalk(gardenButton,player,()=>{
 const maze=createMazeUI({button:mazeButton,dialog:mazeDialog,strip:document.querySelector('#maze-strip'),player,
   send:message=>social.sendMaze?.(message),room:()=>social.room?.(),
   onOpen:()=>{atlas?.manual();resetInputs();endConvo(true);},onClose:resumeWalk,canOpen:()=>!modalOpen()});
+const openRecreation=()=>{atlas?.manual();resetInputs();endConvo(true);};
+const terrace=createTerraceUI({button:terraceButton,dialog:terraceDialog,player,send:message=>social.sendActivity?.(message),
+  room:()=>social.room?.(),onOpen:openRecreation,onClose:resumeWalk});
 let world;
 let playing = false;
 let nightAmount = 0;
@@ -727,6 +741,8 @@ function updateHint() {
   const time=performance.now();
   const activity=gardenWalk.update(time);
   maze.update(time);
+  terrace.update();
+  dispatch?.update();
   const next = seated ? '' : inLift ? liftControl.status() : activity ? activity : (inside || businessAt(player.x,player.z)) && !(shop || atCounter || talk || chatting || !document.querySelector('#nav-guide').hidden) ? (businessAt(player.x,player.z)?.food || inside ? 'Walk up to the counter to order' : 'Walk up to the counter') : '';
   if (lastHint !== next) {
     hint.textContent = next;
@@ -771,7 +787,13 @@ function move(dt) {
   if(liftControl?.busy())return liftControl.tick(dt);
   const pad = gamepad.state;
   const vertical = Number(keys.has('w') || keys.has('arrowup')) - Number(keys.has('s') || keys.has('arrowdown')) - stick.y - pad.z;
-  riding=Boolean(phone?.step(dt,!modalOpen()&&vertical>.25));
+  const isPaused=modalOpen()||!hudMenu.hidden;
+  const so=dispatch?.step(dt,vertical>.25?1:vertical<-.25?-1:0,isPaused);
+  riding=Boolean(so||phone?.step(dt,!isPaused&&vertical>.25));
+  if(so){
+    player.yaw+=pad.lookX*dt*1.55;
+    player.pitch=clamp(player.pitch-pad.lookY*dt*.9,-.22,.78);
+  }
   if(riding)return 0;
   if (modalOpen()) return 0;
   const horizontal = Number(keys.has('d')) - Number(keys.has('a')) + stick.x + pad.x;
@@ -899,6 +921,8 @@ function interact(jumpIfIdle = false) {
   else if (!liftButton.hidden) liftButton.click();
   else if (!shopButton.hidden) browse();
   else if (!mazeButton.hidden) mazeButton.click();
+  else if (!terraceButton.hidden) terraceButton.click();
+  else if (!dispatchButton.hidden) dispatchButton.click();
   else if (!gardenButton.hidden) gardenButton.click();
   else if (counterRange()) orderHere();
   else if (!talkButton.hidden) speak();
@@ -933,8 +957,9 @@ window.addEventListener('keydown', event => {
   if (!world || modalOpen() || !hudMenu.hidden || liftControl?.busy() || event.altKey || event.metaKey || event.ctrlKey) return;
   const key = event.key.toLowerCase();
   if(key==='m' && !event.repeat){event.preventDefault();if(!mapDialog.open)audio.cue('map');atlas?.open();return;}
+  if (event.code === 'Space' && riding && !event.target.closest?.('button,input,select,textarea')) { event.preventDefault(); return; }
   if (event.code === 'Space' && !event.repeat && !event.target.closest?.('input,button,select,textarea')) { event.preventDefault(); requestJump(); return; }
-  if (key === 'x' && !event.repeat) { toggleSeat(); return; }
+  if (key === 'x' && !riding && !event.repeat) { toggleSeat(); return; }
   if (moveKeys.has(key)) {
     if(justExitedRide&&event.repeat)return;
     justExitedRide=false;
@@ -1174,13 +1199,7 @@ async function run(profile, openVoice) {
     }finally{avatar.visible=visible;}
     return shot.toDataURL('image/jpeg',.80);
   }
-  phone=createStreetPhone({dialog:phoneDialog,strip:document.querySelector('#ride-strip'),scene,player,
-    send:message=>social.sendRide?.(message),
-    routeTo:id=>atlas.routeTo('ride-'+id),
-    handsetOptions:{shortcuts:document.querySelector('#handset-shortcuts'),openApp:openPhone,clock:()=>localTime.textContent,currentRoom:()=>social.room?.(),
-      joinRoom:(code,done)=>social.joinRoom?social.joinRoom(code,done):done('Join the shared street first.'),
-      routeTo:id=>atlas.routeTo(id),openOrder:openOrders,shoot:streetPhoto},
-    position(x,z,yaw,transition){
+  function vehiclePosition(x,z,yaw,transition){
       if(transition==='board'){
         if(seated)standUp();
         atlas.cancel();jumpRequested=false;
@@ -1194,7 +1213,17 @@ async function run(profile, openVoice) {
       const look=transition==='aboard'?angleDelta(player.yaw,player.facing):0;
       Object.assign(player,{x,y:0,z,facing:heading,yaw:heading+look,vx:0,vz:0,windup:0});
       if(transition!=='aboard')capsule.place(x,0,z);
-    }});
+  }
+
+  dispatch=createDispatchUI({button:dispatchButton,dialog:dispatchDialog,hud:document.querySelector('#dispatch-hud'),player,scene,physics,
+    send:message=>social.sendActivity?.(message),room:()=>social.room?.(),onOpen:openRecreation,onClose:resumeWalk,position:vehiclePosition});
+  phone=createStreetPhone({dialog:phoneDialog,strip:document.querySelector('#ride-strip'),scene,player,
+    send:message=>social.sendRide?.(message),
+    routeTo:id=>atlas.routeTo('ride-'+id),
+    handsetOptions:{shortcuts:document.querySelector('#handset-shortcuts'),openApp:openPhone,clock:()=>localTime.textContent,currentRoom:()=>social.room?.(),
+      joinRoom:(code,done)=>social.joinRoom?social.joinRoom(code,done):done('Join the shared street first.'),
+      routeTo:id=>atlas.routeTo(id),openOrder:openOrders,shoot:streetPhoto},
+    position:vehiclePosition});
   handsetQuick.hidden=false;
   handsetQuick.onclick=()=>openPhone();
   const minimap=createMinimap({button:document.querySelector('.minimap'),player,atlas,liftControl,walkObjective:gardenWalk.objective});
@@ -1203,7 +1232,7 @@ async function run(profile, openVoice) {
   if(sharedStreet){
     peopleButton.hidden=true;
     import('./online-street.js').then(({setupOnlineStreet})=>{
-      social=setupOnlineStreet({scene,world,player,profile,boutique,rides:phone,maze,onTheme:setRoomTheme,onInvitation:showRoomInvite,onPresence:showPresence,onRoomJoin(error){
+      social=setupOnlineStreet({scene,world,player,profile,boutique,rides:phone,maze,terrace,dispatch,onTheme:setRoomTheme,onInvitation:showRoomInvite,onPresence:showPresence,onRoomJoin(error){
         if(!error)return;
         if(!modalOpen())roomInviteDialog.showModal();
         showRoomInvite({error});
@@ -1280,6 +1309,7 @@ async function run(profile, openVoice) {
     }
     if(!modalOpen())atlas.update();
     phone.render(dt,gameHour);
+    dispatch.render(dt,gameHour);
     const wasRiding=riding;
     accumulated += dt;
     while (accumulated >= fixedStep) {
@@ -1289,7 +1319,7 @@ async function run(profile, openVoice) {
       world.player.group.position.set(player.x,player.y,player.z);
       world.player.group.rotation.y = -player.facing;
       party?.tick(fixedStep);
-      world.tick(fixedStep,player,[],party?.leaders());
+      world.tick(fixedStep,player,[],party?.leaders(),dispatch?.obstacle());
       assistant.tick(fixedStep);
       physics.step();
       const glance = angleDelta(player.facing,player.yaw) * (1-THREE.MathUtils.smoothstep(speed,.06,.76));
@@ -1319,7 +1349,9 @@ async function run(profile, openVoice) {
     if(liftPhase!==lastLiftPhase){if(liftPhase==='open'||liftPhase==='arrive'){audio.cue('lift-ding');audio.cue('lift-doors');}lastLiftPhase=liftPhase;}
     // Traffic, animals and the town around you, heard from where the player stands and facing the camera's way.
     camera.getWorldDirection(listenDirection);
-    audio.update(dt,{x:player.x,y:player.y,z:player.z,fx:listenDirection.x,fz:listenDirection.z,hour:gameHour,lift:liftPhase==='ride'||liftPhase==='call',...world.soundState(),
+    const streetSound=world.soundState(), dispatchSound=dispatch.sound();
+    if(dispatchSound)streetSound.traffic.push(dispatchSound);
+    audio.update(dt,{x:player.x,y:player.y,z:player.z,fx:listenDirection.x,fz:listenDirection.z,hour:gameHour,lift:liftPhase==='ride'||liftPhase==='call',...streetSound,
     music:phone.radioPlaying()?[]:[...musicAround({x:player.x,z:player.z,y:player.y,kitchen:inRoom()},gameHour),...world.music()]});
     if(!sayLayer.hidden)drawBubbles(camera);
     renderer.render(scene, camera);
@@ -1345,7 +1377,7 @@ async function run(profile, openVoice) {
         area: currentShop(player.x,player.z,player.y)?.id ?? (insideMall(player.x,player.z)?'mall':inRoom()?'restaurant':inExchange(player.x,player.z)?exchange.id:insidePark(player.x,player.z)?'accra-park':inGarden(player.x,player.z)?garden.id:inGardenDistrict(player.x,player.z)?'garden district':inCourtyard(player.x,player.z)?'palm court':eastLocation(player.x,player.z)?.toLowerCase()??(player.x>17&&player.z>20?'market lane':'street')), navigation:atlas.info(), atCounter: counterRange(),
         mallLevel:insideMall(player.x,player.z)?floorNumber(player.y):null,lift:liftControl.info(),
         shared:social.info(), theme:roomTheme, audio:audio.info(), ambientShoppers:world.ambientCount(), ticket: dialog.open, pedestrians:world.positions(), pedestrianGaits:world.pedestrianGaits(), floorHeight:Number(player.y.toFixed(3)),
-        gardenWalk:gardenWalk.info(),maze:maze.info(),minimap:minimap.info(), viewYaw:player.yaw, facing:player.facing, streetLife:world.streetState(),
+        gardenWalk:gardenWalk.info(),maze:maze.info(),terrace:terrace.info(),dispatch:dispatch.info(),minimap:minimap.info(), viewYaw:player.yaw, facing:player.facing, streetLife:world.streetState(),
         avatarPose: {
           speed: +gaitSpeed.toFixed(3),
           joints: Object.fromEntries(['Hips','LeftFoot','RightFoot','Head'].map(name => {
