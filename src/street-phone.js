@@ -4,21 +4,18 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { roadCar,seatDriver } from './traffic-vehicle.js';
 import { clear,h,cedis } from './business/kit.js';
 import { rideFare,rideStops } from '../server/ride-stops.mjs';
+import { createHandset } from './handset.js';
 import './street-phone.css';
 
 const taxiAsset=new URL('./assets/streetlife/osu-door-taxi.glb',import.meta.url);
-const action=(label,onclick,primary=false)=>h('button.'+(primary?'district-primary':'player-secondary'),{type:'button',onclick},label);
+const action=(label,onclick,primary=false)=>h('button.handset-action'+(primary?'.handset-primary':''),{type:'button',onclick},label);
 const stopLabel=id=>rideStops[id].name;
 
-export function createStreetPhone({dialog,strip,scene,send,player,position,links,routeTo}) {
+export function createStreetPhone({dialog,strip,scene,send,player,position,routeTo,handsetOptions}) {
   const screen=h('div.phone-screen');
   const status=h('p.phone-status',{role:'status'});
-  clear(dialog,h('header.player-panel-header',h('h1',{id:'street-phone-title'},'Phone'),action('Close',()=>dialog.close())),
-    h('nav.phone-apps',action('Rides',()=>showRides()),...Object.entries(links).map(([label,open])=>action(label,()=>{
-      dialog.close();open();
-    }))),screen,status);
   const rideStatus=h('span',{role:'status'});
-  const openRide=action('Rides',()=>open());
+  const openRide=action('GoJunction',()=>handset.open('rides'));
   const pedal=action('Hold to drive',()=>{},true);
   pedal.style.touchAction='none';
   clear(strip,rideStatus,openRide,pedal);
@@ -33,6 +30,7 @@ export function createStreetPhone({dialog,strip,scene,send,player,position,links
   let me=null,duty=false,ride=null,offers=[],targets=[],lastInput=0,previous=false,bookFrom='',bookTo='',noticeTime=0;
   const vehicles=new Map(), spare=[];
   let asset, assigned=false;
+  const handset=createHandset({dialog,player,rides:screen,status,renderRides:showRides,...handsetOptions});
   function command(t,body={}){
     if(!send({t,...body}))notice('Join the shared street to use rides.');
   }
@@ -43,11 +41,6 @@ export function createStreetPhone({dialog,strip,scene,send,player,position,links
   }
   function button(label,t,body,primary){
     return action(label,()=>command(t,body),primary);
-  }
-  function open(){
-    status.textContent='';
-    if(!dialog.open)dialog.showModal();
-    showRides();
   }
   function select(label,current,onChange){
     const node=h('select',{'aria-label':label},Object.entries(rideStops).map(([id,stop])=>h('option',{value:id},stop.name)));
@@ -61,7 +54,7 @@ export function createStreetPhone({dialog,strip,scene,send,player,position,links
       Math.hypot(rideStops[b].x-player.x,rideStops[b].walkZ-player.z))[0];
   }
   function showRides(){
-    if(!dialog.open)return;
+    if(!dialog.open||!screen.isConnected)return;
     const focused=document.activeElement?.getAttribute('aria-label');
     if(!me){clear(screen,h('h2','Rides'),h('p','Join the shared street to book or drive.'));return;}
     if(ride){
@@ -107,6 +100,7 @@ export function createStreetPhone({dialog,strip,scene,send,player,position,links
     strip.hidden=!ride&&!offers.length&&noticeTime<=performance.now();
     rideStatus.textContent=ride?(ride.phase==='moving'?stopLabel(ride.to):ride.phase==='waiting'?'Taxi at pickup':'Ride to '+stopLabel(ride.to)):
       offers.length?'Taxi request available':status.textContent;
+    handset.alert(strip.hidden?'':rideStatus.textContent);
   }
   async function createVehicle(id){
     const entry={model:null};
@@ -138,7 +132,8 @@ export function createStreetPhone({dialog,strip,scene,send,player,position,links
   }
   function ownCar(){return me===null?null:targets.find(v=>v.driver===me||v.rider===me);}
   return {
-    open,inCar:id=>targets.some(vehicle=>vehicle.rider===id||vehicle.driver===id),
+    open:handset.open,back:handset.back,shortcut:handset.shortcut,radioPlaying:handset.radioPlaying,
+    inCar:id=>targets.some(vehicle=>vehicle.rider===id||vehicle.driver===id),
     welcome(id){
       const car=ownCar();
       if(car&&ride)position(rideStops[ride.from].x,rideStops[ride.from].walkZ,Math.PI/2,'exit');
@@ -170,6 +165,7 @@ export function createStreetPhone({dialog,strip,scene,send,player,position,links
       return true;
     },
     render(dt,hour){
+      handset.tick();
       for(const car of targets){
         const entry=vehicles.get(car.id),model=entry?.model;
         if(!model)continue;

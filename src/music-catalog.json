@@ -551,5 +551,89 @@
     "files": [
       "amb-morning-sounds-perfect-loop.m4a"
     ]
+  },
+  {
+    "id": "artifact",
+    "title": "Artifact",
+    "artist": "Kevin MacLeod",
+    "style": "Layered hand percussion",
+    "license": "CC BY 4.0",
+    "source": "https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1100324",
+    "group": "radio-rhythm",
+    "isrc": "USUAN1100324",
+    "bpm": 116,
+    "files": [
+      "artifact.m4a"
+    ]
+  },
+  {
+    "id": "balzan-groove",
+    "title": "Balzan Groove",
+    "artist": "Kevin MacLeod",
+    "style": "African-inspired percussion and bass",
+    "license": "CC BY 4.0",
+    "source": "https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1100311",
+    "group": "radio-rhythm",
+    "isrc": "USUAN1100311",
+    "bpm": 127,
+    "files": [
+      "balzan-groove.m4a"
+    ]
+  },
+  {
+    "id": "george-street-shuffle",
+    "title": "George Street Shuffle",
+    "artist": "Kevin MacLeod",
+    "style": "Small-combo jazz",
+    "license": "CC BY 4.0",
+    "source": "https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1300035",
+    "group": "radio-night",
+    "isrc": "USUAN1300035",
+    "bpm": 153,
+    "files": [
+      "george-street-shuffle.m4a"
+    ]
+  },
+  {
+    "id": "cool-vibes",
+    "title": "Cool Vibes",
+    "artist": "Kevin MacLeod",
+    "style": "Downtempo jazz",
+    "license": "CC BY 4.0",
+    "source": "https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1100863",
+    "group": "radio-night",
+    "isrc": "USUAN1100863",
+    "bpm": 83,
+    "files": [
+      "cool-vibes.m4a"
+    ]
+  },
+  {
+    "id": "groove-grove",
+    "title": "Groove Grove",
+    "artist": "Kevin MacLeod",
+    "style": "Instrumental groove",
+    "license": "CC BY 4.0",
+    "source": "https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1200054",
+    "group": "radio-city",
+    "isrc": "USUAN1200054",
+    "bpm": 70,
+    "files": [
+      "groove-grove.m4a"
+    ]
+  },
+  {
+    "id": "hard-boiled",
+    "title": "Hard Boiled",
+    "artist": "Kevin MacLeod",
+    "style": "Jazz groove",
+    "license": "CC BY 4.0",
+    "source": "https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1700076",
+    "group": "radio-city",
+    "isrc": "USUAN1700076",
+    "bpm": 126,
+    "files": [
+      "hard-boiled.m4a"
+    ]
   }
 ]

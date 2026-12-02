@@ -38,6 +38,7 @@ import { createDressedPlayer } from './player-looks.js';
 import { shopVoice } from './shop-voice.js';
 import { shopAssistant } from './shop-assistant.js';
 import { createStreetPhone } from './street-phone.js';
+import { phoneInHand } from './phone-in-hand.js';
 import boutiqueCatalog from '../commerce/src/boutique-catalog.json';
 import './night-panels.css';
 // Real stores replace demo shops before the street is built; started now so it overlaps loading.
@@ -82,6 +83,7 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
       <button type="button" id="visit-room" class="visit-room" aria-haspopup="dialog" aria-controls="room-invite-dialog" hidden></button>
     </div>
     <div class="hud-actions">
+      <button type="button" id="handset-quick" class="handset-quick" aria-label="Open phone" aria-haspopup="dialog" aria-controls="street-phone" hidden></button>
       <button type="button" id="nearby-voice" class="visit-sound hud-voice" aria-label="Nearby voice" aria-haspopup="dialog" aria-controls="nearby-voice-dialog" hidden>Voice</button>
       <button type="button" class="visit-sound hud-more" aria-expanded="false" aria-controls="hud-menu" aria-label="Menu"><i aria-hidden="true"></i></button>
       <button type="button" id="voice-speaker" class="hud-speaker" aria-haspopup="dialog" aria-controls="nearby-voice-dialog" hidden><i aria-hidden="true"></i><span></span><small>Speaking</small><b hidden></b></button>
@@ -147,7 +149,7 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
   <button type="button" id="shop-voice-prompt" class="voice-service-button voice-service-primary voice-service-hud" aria-haspopup="dialog" hidden></button>
   <dialog id="shop-voice-dialog" class="voice-service-dialog" aria-labelledby="shop-voice-title"></dialog>
   <div id="ride-strip" hidden></div>
-  <dialog id="street-phone" class="district-dialog player-panel account-panel" aria-labelledby="street-phone-title"></dialog>
+  <dialog id="street-phone" aria-labelledby="street-phone-title"></dialog>
   <dialog class="district-dialog" id="district-atlas" aria-label="Neighborhood map"></dialog>
   <dialog class="district-dialog player-panel account-panel" id="room-invite-dialog" aria-labelledby="room-invite-title"></dialog>
   <dialog class="district-dialog" id="street-room" aria-label="Shared street"></dialog>
@@ -210,6 +212,7 @@ const roomInviteDialog = document.querySelector('#room-invite-dialog');
 const voiceDialog = document.querySelector('#nearby-voice-dialog');
 const shopVoiceDialog=document.querySelector('#shop-voice-dialog');
 const phoneDialog=document.querySelector('#street-phone');
+const handsetQuick=document.querySelector('#handset-quick');
 const voiceButton = document.querySelector('#nearby-voice');
 const voiceTalkButton = document.querySelector('#voice-talk');
 const voiceSpeaker = document.querySelector('#voice-speaker');
@@ -841,14 +844,28 @@ function interact(jumpIfIdle = false) {
 const gamepad = createVisitGamepad({
   panel: () => openPanel() ?? (hudActions.classList.contains('menu-open') ? hudActions.querySelector('.hud-menu') : null),
   interact: () => interact(true),
-  back: () => { const dialog = openPanel(); if (dialog) dialog.close(); else if(hudActions.classList.contains('menu-open'))setHudMenu(false);else toggleSeat(); },
+  back: () => { const dialog = openPanel(); if(phoneDialog.open)phone?.back();else if (dialog) dialog.close(); else if(hudActions.classList.contains('menu-open'))setHudMenu(false);else toggleSeat(); },
+  phone: ()=>openPhone(),
   talk: () => { if (!modalOpen() && !convo) startConvo(); },
   map: () => { if (mapDialog.open) mapDialog.close(); else if (!modalOpen()) mapButton.click(); },
   menu: () => { if (!modalOpen()) hudMore.click(); },
   voice: active => social.pushToTalk?.(active),
 });
+function openPhone(app) {
+  if(!phone||liftControl?.busy())return;
+  if(phoneDialog.open){phoneDialog.close();return;}
+  if(modalOpen())return;
+  resetInputs();
+  setHudMenu(false);
+  phone.open(app);
+}
 window.addEventListener('keydown', event => {
   if (mapDialog.open && event.key.toLowerCase()==='m' && event.target.tagName!=='INPUT') {mapDialog.close();return;}
+  if(event.code==='KeyP'&&!event.repeat&&!event.altKey&&!event.metaKey&&!event.ctrlKey&&
+    !event.target.closest?.('input,textarea,select,[contenteditable]')){
+    if(phoneDialog.open||!modalOpen()){event.preventDefault();openPhone();}
+    return;
+  }
   if (!world || modalOpen() || !hudMenu.hidden || liftControl?.busy() || event.altKey || event.metaKey || event.ctrlKey) return;
   const key = event.key.toLowerCase();
   if(key==='m' && !event.repeat){event.preventDefault();if(!mapDialog.open)audio.cue('map');atlas?.open();return;}
@@ -1066,11 +1083,33 @@ async function run(profile, openVoice) {
   liftControl=createMallLift({visual:world.mallLift,player,dialog:liftDialog,resetInputs,onClose:resumeWalk,
     position(x,y,z){player.x=x;player.y=y;player.z=z;capsule.place(x,y,z);}});
   atlas=createAtlas({dialog:mapDialog,player,findRoute:world.findRoute,resetInputs,onClose:resumeWalk,liftControl});
+  const raisePhone=phoneInHand(scene);
+  const handsetCamera=new THREE.PerspectiveCamera(59,1,.15,camera.far);
+  const photoDirection=new THREE.Vector3();
+  function streetPhoto(){
+    handsetCamera.aspect=camera.aspect;
+    handsetCamera.position.set(player.x,player.y+1.61,player.z);
+    photoDirection.set(Math.sin(player.yaw),-Math.sin(player.pitch*.45),-Math.cos(player.yaw));
+    handsetCamera.lookAt(photoDirection.add(handsetCamera.position));
+    handsetCamera.updateProjectionMatrix();
+    const shot=document.createElement('canvas');
+    shot.width=Math.min(960,canvas.width);
+    shot.height=Math.max(1,Math.round(canvas.height*shot.width/canvas.width));
+    const avatar=world.player.group;
+    const visible=avatar.visible;
+    try{
+      avatar.visible=false;
+      renderer.render(scene,handsetCamera);
+      shot.getContext('2d').drawImage(canvas,0,0,shot.width,shot.height);
+    }finally{avatar.visible=visible;}
+    return shot.toDataURL('image/jpeg',.80);
+  }
   phone=createStreetPhone({dialog:phoneDialog,strip:document.querySelector('#ride-strip'),scene,player,
     send:message=>social.sendRide?.(message),
     routeTo:id=>atlas.routeTo('ride-'+id),
-    links:{Map:()=>mapButton.click(),Orders:()=>ordersButton.click(),
-      Friends:()=>{if(openVoicePanel())voiceDialog.querySelector('.voice-nearby')?.scrollIntoView({block:'nearest'});}},
+    handsetOptions:{quick:handsetQuick,clock:()=>localTime.textContent,currentRoom:()=>social.room?.(),
+      joinRoom:(code,done)=>social.joinRoom?social.joinRoom(code,done):done('Join the shared street first.'),
+      routeTo:id=>atlas.routeTo(id),openOrder:openOrders,shoot:streetPhoto},
     position(x,z,yaw,transition){
       if(transition==='board'){
         if(seated)standUp();
@@ -1087,10 +1126,9 @@ async function run(profile, openVoice) {
     }});
   const phoneButton=document.querySelector('#street-phone-button');
   phoneButton.disabled=false;
-  phoneButton.onclick=()=>{
-    if(liftControl.busy()||modalOpen())return;
-    resetInputs();setHudMenu(false);phone.open();
-  };
+  phoneButton.onclick=()=>openPhone();
+  handsetQuick.hidden=false;
+  handsetQuick.onclick=()=>openPhone(phone.shortcut());
   const minimap=createMinimap({button:document.querySelector('.minimap'),player,atlas,liftControl,walkObjective:gardenWalk.objective});
   // The shared-street client is large and not needed to walk, so it loads after the street is up.
   // The friends preview and `?online` use TradeCity's own room server (server/rooms.mjs).
@@ -1194,6 +1232,7 @@ async function run(profile, openVoice) {
       physics.step();
       const glance = angleDelta(player.facing,player.yaw) * (1-THREE.MathUtils.smoothstep(speed,.06,.76));
       world.player.animate(fixedStep,speed,glance,Number(player.pose === 1 || player.pose === 2),0,false,player.pose,player.jumpVelocity,player.windup);
+      raisePhone(fixedStep,world.player,phoneDialog.open&&!riding);
       accumulated -= fixedStep;
     }
     social.tick(dt,gaitSpeed);
@@ -1216,7 +1255,7 @@ async function run(profile, openVoice) {
     // Junction Road's recorded street talk loads once you're on or near it.
     if(!talkLoaded&&player.x<18&&player.z>-10&&player.z<34){talkLoaded=true;audio.preload('talk-');}
     audio.update(dt,{x:player.x,z:player.z,fx:listenDirection.x,fz:listenDirection.z,hour:gameHour,lift:liftPhase==='ride'||liftPhase==='call',...world.soundState(),
-    music:[...musicAround({x:player.x,z:player.z,y:player.y,kitchen:inRoom()},gameHour),...world.music()]});
+    music:phone.radioPlaying()?[]:[...musicAround({x:player.x,z:player.z,y:player.y,kitchen:inRoom()},gameHour),...world.music()]});
     drawBubbles(camera);
     renderer.render(scene, camera);
   });

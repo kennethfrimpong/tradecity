@@ -3,9 +3,11 @@
 Three cast auditions are ready for review. After approval, record the remaining lines in batches.
 The game uses subtitles and a soft murmur when a recorded line is unavailable.
 
-The original queue had 592 missing clip entries. With the interactive Accra dialogue added, that batch has
-833 spoken-line entries, 6 already recorded and 827 missing. With the current cast, the missing
-entries use 821 unique takes and an estimated 27,726 credits. Recasting can change that estimate.
+The current queue includes 1,043 unique cast takes still to record, at about 35,126 credits.
+Another 63 city-preview lines (5,177 characters) and 28 Sideband radio lines (3,829 characters)
+need casting. Budget roughly 44,132 credits for one v4 pass, or 55,000–62,000 credits with
+25–40% set aside for new takes. The tool counts spoken prompts and performance directions.
+Recasting the crowd or using voice-library multipliers can change the cost.
 
 The free dry run and CSV export give the current counts and the exact lines. The CSV includes the
 recording status, voice slot, clip ID, acting directions and subtitle for each line.
@@ -118,3 +120,12 @@ Export the current preview batch with `node tools/make-sounds.mjs --voice-list '
 Choose and audition each role, add its ElevenLabs voice ID to `src/voice-lines.js`, then record
 the batch through the existing sound tool. The preview uses the same clip IDs for captions
 and recordings so the lines stay matched after casting.
+
+## Sideband radio
+
+Six slots cover Adjoa and Fiifi on Kasa Rhythm, Kojo and Esi on Junction FM, and Naa and
+Kweku on Lantern Radio. They have 28 station IDs, music links, talk-show lines and
+fictional sports lines in `src/radio-programming.js`. Their roles are listed in
+`src/voice-lines.js`. Sideband uses on-device speech when recorded takes are unavailable.
+
+Export the radio script with `node tools/make-sounds.mjs --voice-list '--only=radio-*'`.

@@ -138,6 +138,8 @@
 .guide-drag::after { margin: -12px 0 0 35px; background: var(--tc-magenta); }
 .guide-bag { width: 26px; height: 25px; margin-top: 6px; border: 2px solid var(--tc-night); background: var(--tc-sun); }
 .guide-bag::before { content: ''; display: block; margin: -10px auto 0; width: 12px; height: 13px; border: 2px solid var(--tc-night); border-radius: 8px 8px 0 0; }
+.guide-phone { display:block;width:22px;height:34px;border:2px solid var(--tc-night);border-radius:6px;background:var(--tc-cyan); }
+.guide-phone::before { content:'';display:block;width:7px;height:2px;border-radius:2px;margin:4px auto;background:var(--tc-night); }
 .guide-friends::before, .guide-friends::after { content: ''; display: inline-block; margin: 0 2px; width: 17px; height: 23px; border: 2px solid var(--tc-night); border-radius: 9px 9px 4px 4px; background: var(--tc-magenta); }
 .guide-friends::after { background: var(--tc-cyan); transform: translateY(5px); }
 

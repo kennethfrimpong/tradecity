@@ -61,7 +61,7 @@ export function controllerPanel() {
     labels.replaceChildren(...[
       ['Left stick','Move'],['Right stick','Look'],[mapping.confirm,'Interact or jump'],[mapping.back,'Sit, stand, or back'],
       [mapping.talk,'Talk to a character'],[mapping.map,'Map'],[mapping.voice,'Hold to talk when voice is enabled'],
-      [mapping.sprint,'Jog'],[mapping.menu,'Menu'],['D-pad','Move between menu choices'],
+      [mapping.sprint,'Jog'],[mapping.menu,'Menu'],['D-pad ↑','Open phone'],['D-pad','Move between menu choices'],
     ].flatMap(([control, effect])=>[h('dt',control),h('dd',effect)]));
   }
   function checks() {

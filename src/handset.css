@@ -1,0 +1,218 @@
+#street-phone {
+  --handset-height:min(636px,calc((100vw - 22px) * 1.9042),calc(100dvh - 34px));
+  position:fixed;
+  inset:auto clamp(20px,4.3vw,78px) clamp(14px,4vh,46px) auto;
+  width:calc(var(--handset-height) * .52516);
+  height:var(--handset-height);
+  max-height:none;
+  margin:0;
+  padding:0;
+  border:0;
+  background:none;
+  color:#19201f;
+  overflow:visible;
+  font:580 13px/1.4 "Manrope Variable",system-ui,sans-serif;
+}
+#street-phone[open] { animation:handset-rise .24s cubic-bezier(.2,.78,.2,1) both; }
+#street-phone::backdrop { background:#07101421; }
+@keyframes handset-rise {
+  from { transform:translateY(56px) rotate(4deg);opacity:0; }
+  to { transform:translateY(0);opacity:1; }
+}
+.handset-display {
+  position:relative;
+  height:100%;
+  padding:7px;
+  border-radius:26px;
+  border:1px solid #797e83;
+  background:#26292d;
+  box-shadow:0 12px 34px #03040799,inset -1px -1px 0 1px #17191d;
+}
+.handset-display::before,.handset-display::after {
+  content:"";
+  position:absolute;
+  width:3px;
+  top:91px;
+  height:38px;
+  background:#51575e;
+  border-radius:1px;
+}
+.handset-display::before { left:-3px; }
+.handset-display::after { right:-3px;height:23px;top:119px; }
+.handset-screen {
+  position:relative;
+  height:100%;
+  box-sizing:border-box;
+  display:grid;
+  grid-template-rows:31px 46px minmax(0,1fr) 30px;
+  border-radius:19px;
+  overflow:hidden;
+  background:#f5f4ee;
+  border:1px solid #07090d;
+  --edge:#d8d9d2;
+  --ink:#18201e;
+  --secondary:#505d56;
+}
+.handset-screen:not([data-app]) { grid-template-rows:31px 0 minmax(0,1fr) 30px; }
+.handset-status {
+  position:relative;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:0 14px;
+  font-size:11px;
+  font-weight:820;
+  font-variant-numeric:tabular-nums;
+  color:#1e2321;
+}
+.handset-status::after {
+  content:"";
+  position:absolute;
+  width:7px;
+  height:7px;
+  top:11px;
+  left:50%;
+  transform:translateX(-50%);
+  background:#24262a;
+  border-radius:50%;
+  box-shadow:inset 2px 1px #3f4854;
+}
+.handset-signal { display:flex;align-items:flex-end;gap:2px;height:11px;color:#22563f; }
+.handset-signal[data-connected=false] { color:#8b938b; }
+.handset-signal i { width:2px;height:3px;background:currentColor; }
+.handset-signal i:nth-child(2) { height:5px; }
+.handset-signal i:nth-child(3) { height:8px; }
+.handset-signal i:nth-child(4) { height:11px; }
+.handset-appbar { display:grid;grid-template-columns:41px 1fr 41px;align-items:center;gap:7px;padding:0 8px;border-bottom:1px solid var(--edge); }
+.handset-appbar h1 { margin:0;text-align:center;font-size:15px;font-weight:820;letter-spacing:-.025em; }
+.handset-appbar .handset-action { padding:0;min-height:40px;border:0;background:none;font-size:23px; }
+.handset-screen:not([data-app]) .handset-appbar { position:absolute;z-index:2;top:36px;right:10px;display:block;padding:0;border:0; }
+.handset-screen:not([data-app]) .handset-appbar h1 { position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%); }
+.handset-screen:not([data-app]) .handset-appbar .handset-action { width:36px;min-height:36px;color:#fff;background:#182129c7;border-radius:8px; }
+.handset-content { min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#a6ada5 transparent;overscroll-behavior:contain; }
+.handset-screen:not([data-app]) .handset-content { grid-row:3; }
+.handset-screen [hidden] { display:none !important; }
+.handset-screen > button:last-child {
+  grid-row:4;align-self:center;justify-self:center;width:105px;min-height:28px;font-size:0;border:0;background:none;
+}
+.handset-screen > button:last-child::after { content:"";width:82px;height:4px;background:#393c3a;border-radius:4px; }
+.handset-launcher { display:flex;flex-direction:column;min-height:100%;box-sizing:border-box;padding:0 12px 10px; }
+.handset-intro {
+  position:relative;min-height:155px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:flex-end;
+  margin:0 -12px 12px;padding:16px 17px;color:white;
+  background:linear-gradient(to top,#101922d9,transparent 100%),var(--wallpaper) center 54% / cover;
+}
+.handset-intro strong { font:790 47px/.95 "Manrope Variable",system-ui,sans-serif;letter-spacing:-.085em;font-variant-numeric:tabular-nums; }
+.handset-intro p { margin:7px 0 0;font-size:12px;font-weight:760; }
+.handset-section-label { margin:9px 4px 6px;text-transform:uppercase;letter-spacing:.115em;font-size:10px;color:#505e55;font-weight:870; }
+.handset-grid { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 3px; }
+.handset-tile {
+  display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;padding:5px 2px;background:none;color:#252d29;
+  border:0;border-radius:5px;cursor:pointer;
+}
+.handset-tile:hover { background:#e7e9e3; }
+.handset-tile > span:last-child { font:820 10px/1.3 "Manrope Variable",sans-serif;white-space:nowrap; }
+.handset-icon { flex:none;display:grid;place-items:center;width:44px;height:44px;background:var(--app-color);border-radius:10px; }
+.handset-icon img { width:65%;height:65%;display:block; }
+.handset-dock { margin-top:auto;padding-top:10px; }
+.handset-dock:empty { display:none; }
+.handset-dock .handset-grid { padding:4px 3px;border-radius:9px;background:#e7e9e2; }
+.handset-banner {
+  display:flex;align-items:center;text-align:left;width:100%;gap:9px;padding:6px 8px;background:#e4e9e0;
+  border:1px solid #c7d1c4;border-radius:7px;color:inherit;cursor:pointer;
+}
+.handset-banner span:last-child { min-width:0; }
+.handset-banner .handset-icon { width:30px;height:30px;border-radius:6px; }
+.handset-banner strong,.handset-banner small { display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+.handset-banner small { color:#485e52;font-weight:850;font-size:9px;letter-spacing:.08em; }
+.handset-app { display:grid;gap:11px;padding:13px; }
+.handset-app h2,.handset-app p { margin:0; }
+.handset-app h2 { font-size:20px;line-height:1.18;letter-spacing:-.04em; }
+.handset-action {
+  display:inline-flex;align-items:center;justify-content:center;min-height:42px;text-align:center;padding:6px 12px;
+  background:#e4e7e0;border:1px solid #c8d0c5;border-radius:7px;color:#17251f;
+  font:790 12px/1.25 "Manrope Variable",sans-serif;cursor:pointer;
+}
+.handset-primary { background:#214f40;color:#fff;border-color:#214f40; }
+.handset-action:disabled { opacity:.53;cursor:default; }
+#street-phone :focus-visible,.handset-quick:focus-visible { outline:2px solid #235fa7;outline-offset:2px; }
+.handset-search,.handset-app select,.handset-room + form input {
+  box-sizing:border-box;color:var(--ink);background:#fff;border:1px solid #bbc5ba;width:100%;padding:8px;min-height:42px;border-radius:6px;font:inherit;
+}
+.handset-list { display:grid; }
+.handset-list-row {
+  display:flex;justify-content:space-between;align-items:center;gap:10px;border:0;border-bottom:1px solid var(--edge);
+  text-align:left;min-height:50px;padding:8px 5px;color:var(--ink);background:none;font:inherit;cursor:pointer;
+}
+.handset-list-row strong,.handset-list-row small,.handset-credit span { display:block; }
+.handset-list-row small,.handset-credit { color:var(--secondary); }
+.handset-list-row b { color:#214f40; }
+.handset-map { width:100%;aspect-ratio:1.32;display:block;border-radius:6px; }
+.handset-radio-art {
+  min-height:116px;position:relative;box-sizing:border-box;display:grid;gap:14px;
+  background:#262b34;border-radius:7px;padding:12px;color:var(--station,#f2b674);
+}
+.handset-radio-name { display:grid;gap:5px; }
+.handset-radio-art strong { font:840 36px/.95 "Manrope Variable",system-ui,sans-serif;letter-spacing:-.075em;font-variant-numeric:tabular-nums; }
+.handset-radio-art strong small { font-size:11px;letter-spacing:.02em;margin-left:6px; }
+.handset-radio-art h2 { color:#fff;font-size:13px;letter-spacing:0; }
+.handset-tuner { display:flex;justify-content:space-between;align-items:flex-end;height:10px; }
+.handset-tuner i { width:1px;height:4px;background:#8e939f; }
+.handset-tuner i:nth-child(3n + 1) { height:8px; }
+.handset-tuner i:nth-child(14) { width:2px;height:11px;background:currentColor; }
+.handset-on-air { display:none;position:absolute;top:12px;right:10px;color:#fff;font-size:9px;text-transform:uppercase;letter-spacing:.08em; }
+.handset-on-air::before { content:"";display:inline-block;width:5px;height:5px;border-radius:50%;margin-right:5px;background:#ff8276;vertical-align:1px; }
+.handset-radio-art[data-playing=true] .handset-on-air { display:block; }
+.handset-now { display:grid;gap:4px; }
+.handset-now > strong { font-size:17px;line-height:1.25;letter-spacing:-.035em; }
+.handset-now :is(a,span) { color:#43584c;display:inline;margin-right:7px; }
+.handset-radio-line { color:#3e4943;min-height:2.8em; }
+.handset-radio-line:empty { display:none; }
+.handset-now progress,.handset-volume input { width:100%;accent-color:#356f5a; }
+.handset-now .handset-action { margin-top:4px; }
+.handset-volume,.phone-field { display:grid;gap:3px;font-weight:740; }
+.handset-stations { display:grid;gap:4px; }
+.handset-station {
+  display:flex;align-items:center;gap:10px;text-align:left;min-height:45px;padding:6px 8px;border:1px solid var(--edge);
+  border-radius:6px;background:#fbfbf8;color:var(--ink);cursor:pointer;
+}
+.handset-station[aria-pressed=true] { border-color:#3b715d;background:#e2eae2; }
+.handset-station b { min-width:43px;color:#233f34;font:850 15px/1 "Manrope Variable",system-ui,sans-serif; }
+.handset-station span { display:grid; }
+.handset-station small,.handset-quiet-link { color:var(--secondary);font-size:11px; }
+.handset-radio-guide summary { cursor:pointer;padding:7px 1px;color:#37584b;font-weight:820; }
+.handset-radio-guide .handset-stations { margin-top:5px; }
+.handset-room,.phone-offer { display:grid;gap:5px;padding:11px;border:1px solid var(--edge);border-radius:6px;background:#e7ece4; }
+.handset-room b { font-size:21px;color:#253c32;letter-spacing:.1em; }
+.handset-app .room-code-form { display:grid;gap:8px; }
+.handset-app .room-code-form input { display:block;width:100%;margin-top:5px; }
+.handset-app .room-code-form button { min-height:42px;background:#214f40;color:#fff;border:0;border-radius:7px;font-weight:830; }
+.handset-camera { display:grid;align-items:end;min-height:154px;padding:12px;border-radius:6px;background:var(--camera-view,var(--wallpaper)) center/cover;position:relative; }
+.handset-viewfinder { position:absolute;inset:12px 14px 62px;border:1px solid #ffffffa8;pointer-events:none; }
+.handset-photos { display:grid;grid-template-columns:repeat(2,1fr);gap:6px; }
+.handset-photos img { width:100%;aspect-ratio:1.5;object-fit:cover;border-radius:4px; }
+.phone-form,.phone-buttons,.phone-screen,.phone-offer { display:grid;gap:10px; }
+.phone-screen h2,.phone-screen p,.phone-status { margin:0; }
+.phone-status:empty { display:none; }
+.handset-quick { position:relative;display:grid;place-items:center;padding:0;width:42px;height:42px;border:2px solid #181632;background:#fffcf8;box-shadow:3px 3px #181632;cursor:pointer; }
+.handset-outline { display:block;width:14px;height:23px;border:2px solid #221c36;border-radius:4px; }
+.handset-outline::after { content:"";display:block;width:5px;height:2px;background:#221c36;margin:2px auto; }
+.handset-quick .handset-icon { width:29px;height:29px;border-radius:6px; }
+.handset-quick[data-active=true]::after { content:"";position:absolute;right:1px;top:1px;background:#e8443a;border:1px solid white;width:6px;height:6px;border-radius:50%; }
+@media(max-width:640px) {
+  #street-phone { --handset-height:min(636px,calc((100vw - 16px) * 1.9042),calc(100dvh - 21px));inset:auto 8px max(8px,env(safe-area-inset-bottom)) auto; }
+  .handset-quick { width:40px;height:40px; }
+  .handset-search,.handset-app select,.handset-room + form input { font-size:16px; }
+}
+@media(max-height:620px) {
+  .handset-intro { min-height:109px; }
+  .handset-intro strong { font-size:37px; }
+}
+@media(max-height:470px) {
+  .handset-launcher .handset-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .handset-app { padding:8px; }
+  .handset-station { gap:6px; }
+  .handset-station b { min-width:34px;font-size:12px; }
+  .handset-photos { grid-template-columns:1fr; }
+}
+@media(prefers-reduced-motion:reduce) { #street-phone[open] { animation:none; } }

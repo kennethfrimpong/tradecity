@@ -4,6 +4,7 @@ import { exchangeShops } from './garden-layout.js';
 import { mallShops } from './mall-layout.js';
 import { previewVoiceLines } from './city-preview-dialogue.js';
 import { conversationTakes } from './npc-dialogue.js';
+import { radioVoiceLines } from './radio-programming.js';
 
 // Every spoken line in TradeCity, and who says it. The game shows `text` (the line without its
 // [directions]); tools/make-sounds.mjs speaks `say` with ElevenLabs v4 in the speaker's voice.
@@ -37,6 +38,12 @@ export const VOICES = {
   traderM: 'm2aLp3TuimlUi7bUPZ1Z', // Efe, using Dela for the first audition
   fiifi: 'rfBxmoWuHgAsuCL8TK4F',    // Fiifi, using Kwabena for the first audition
   // Cast these preview roles with city-specific performers in ElevenLabs before recording.
+  'radio-rhythm-0': '', // Adjoa
+  'radio-rhythm-1': '', // Fiifi
+  'radio-city-0': '', // Kojo
+  'radio-city-1': '', // Esi
+  'radio-night-0': '', // Naa
+  'radio-night-1': '', // Kweku
   'preview-lagos-buyer': '',
   'preview-lagos-seller': '',
   'preview-lagos-first': '',
@@ -103,6 +110,8 @@ for (const [cast, lines] of Object.entries(conversationTakes)) {
 }
 
 for(const [id,{speaker,say}] of Object.entries(previewVoiceLines()))SCRIPT[id]=[speaker,say];
+
+for(const [id,{speaker,say}] of radioVoiceLines())SCRIPT[id]=[speaker,say];
 
 export const LINES = Object.fromEntries(Object.entries(SCRIPT).map(([id, [speaker, say]]) =>
   [id, { speaker, voice: VOICES[speaker], say, text: say.replace(/\[[^\]]*\]\s*/g, '').trim() }]));

@@ -25,7 +25,7 @@ export function createVisitGamepad(actions) {
       Object.assign(state,{x:0,z:0,lookX:0,lookY:0,sprint:false});
       return;
     }
-    for (const [index, action] of [[0, actions.interact], [1, actions.back], [2, actions.talk], [3, actions.map], [9, actions.menu]]) {
+    for (const [index, action] of [[0, actions.interact], [1, actions.back], [2, actions.talk], [3, actions.map], [9, actions.menu], [12, actions.phone]]) {
       if (buttons[index] && !previous[index]) action();
     }
     if (Boolean(buttons[4]) !== Boolean(previous[4])) actions.voice(Boolean(buttons[4]));

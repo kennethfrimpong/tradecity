@@ -109,7 +109,7 @@ if (process.argv.includes('--voice-list')) {
   process.exit(0);
 }
 if (pendingCast.length) {
-  console.log(`${pendingCast.length} preview lines await ElevenLabs casting in src/voice-lines.js`);
+  console.log(`${pendingCast.length} lines await ElevenLabs casting in src/voice-lines.js (${pendingCast.reduce((total,line)=>total+line.say.length,0)} characters)`);
 }
 const credits = todo.reduce((n, x) => n + cost(x), 0);
 console.log(`${plan.length} clip entries, ${todo.length} unique takes to make (roughly ${Math.round(credits)} credits at most)`);

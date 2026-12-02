@@ -114,6 +114,7 @@ export function showPlayGuide(dialog, { online, start, back } = {}) {
     [touch ? gesture('guide-stick') : keys('W', 'A', 'S', 'D'), 'Move', touch ? 'Use the stick to move. Double-tap the street to jump. Tap Sit when a seat is nearby.' : 'Use WASD to move, Shift to jog, Space to jump and X to sit beside a free seat.'],
     [touch ? gesture('guide-drag') : keys('E', 'T'), 'Look and interact', touch ? 'Drag the street to look around. Tap an action when it appears.' : 'Drag to look around. Press E to act or T to talk.'],
     [touch ? gesture('guide-pin') : keys('M'), 'Find your way', 'Open the map, pick a stop and choose Guide me.'],
+    [touch ? gesture('guide-phone') : keys('P'), 'Phone', touch ? 'Tap the handset to open your apps.' : 'Press P to open the handset, or use D-pad Up on a controller.'],
     [gesture('guide-bag'), 'Shop and check orders', 'Browse at the counter. Track purchases under My orders.'],
   ];
   if (online) items.push([gesture('guide-friends'), 'Meet and talk', 'Invite a friend from People. Meet on the same street and open Voice to talk.']);
