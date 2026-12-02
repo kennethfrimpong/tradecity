@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mallLevels } from './mall-layout.js';
 import { nkutoHaven } from './accra-brand-catalog.js';
+import { catalogImage } from './accra-brand-media.js';
 import { createNkutoPackaging } from './nkuto-packaging.js';
 
 const flat = { shadow: false };
@@ -43,7 +44,7 @@ function textile(base, ink, trim, paletteIndex) {
   return material(0xffffff, { map });
 }
 
-export function makeMallInteriors(b, m, plaque) {
+export function makeMallInteriors(b, m, plaque, photo) {
   const ivory = material(0xe9dfcb), sand = material(0xcdbba7), walnut = material(0x78513e);
   const oak = material(0xad8054), slat = material(0x684b34), dark = material(0x263135), cream = material(0xf5e8ce);
   const steel = material(0xa3aeae, { roughness: .32, metalness: .36 });
@@ -122,10 +123,10 @@ export function makeMallInteriors(b, m, plaque) {
       box(u,h,v,width,.052,.018,steel);
       range(6,u-width*.40,width*.16).forEach(x=>box(x,h,v+side*.011,.115,.032,.004,cream));
     }
-    function lightTracks(finish = whiteLight) {
+    function lightTracks(finish = whiteLight, positions = [-2.4, -1.22, 0, 1.22, 2.4]) {
       for (const u of [8.05, 10.51]) {
         box(u, 3.18, 0, .09, .073, 5.98, dark);
-        for (const v of [-2.4, -1.22, 0, 1.22, 2.4]) {
+        for (const v of positions) {
           round(u, 3.106, v, .078, .085, .12, dark);
           round(u, 3.044, v, .066, .067, .009, finish);
         }
@@ -313,28 +314,74 @@ export function makeMallInteriors(b, m, plaque) {
       lightTracks(warmLight);
     } else if (display === 'beauty') {
       const packs=createNkutoPackaging(mesh);
+      const clay=material(0x996c4d);
+      const paper=material(0xe9d9bd);
       box(11.88,1.63,0,.085,3.25,7.10,cork);
       slatWall(11.80,-3.28,57,oak);
+      const wallDisplays=[
+        {side:-1, slug:'nkuto-glo-350g', title:'THE SHEA RANGE', line:'Whipped shea butter', finish:paper},
+        {side:1, slug:'nkuto-haven-box', title:'GIFT BOXES', line:'Shea, soap & lip care', finish:clay},
+      ];
+      for(const {side,slug,title,line:caption,finish} of wallDisplays){
+        const rotation=side<0?0:Math.PI;
+        const mount=side*3.525;
+        const front=offset=>mount-side*offset;
+        box(9.39,1.49,mount,4.79,2.94,.045,finish);
+        box(9.39,.36,front(.034),4.77,.68,.033,walnut);
+        for(const u of range(41,7.064,.116)){
+          box(u,.365,front(.057),.072,.67,.024,oak);
+        }
+        box(9.39,.716,front(.068),4.77,.045,.057,brass);
+        box(9.39,2.83,front(.036),4.77,.038,.079,walnut);
+        box(9.39,2.804,front(.066),4.17,.014,.019,warmLight);
+
+        const artU=side<0?8.75:9.84;
+        const textU=side<0?10.48:8.22;
+        const source=nkutoHaven.catalog.find(product=>product.id===slug);
+        box(artU,1.77,front(.064),1.45,1.55,.077,walnut);
+        box(artU,1.77,front(.106),1.32,1.41,.021,ivory);
+        photo(catalogImage(source.images[0]),wing*artU,y+1.77,z+front(.119),1.13,1.22,rotation);
+        plaque([title,caption],wing*textU,y+1.91,z+front(.044),1.54,.47,'#4b3021',rotation,'Fraunces,serif');
+        for(const h of [1.56,1.51])box(textU,h,front(.04),h>1.53?.63:.39,.011,.009,brass);
+      }
       const sheaRows=[1,2,3,4];
       for (const [section,v] of [-2.25,0,2.25].entries()) {
         box(11.71,1.49,v,.16,2.34,2.10,sand);
         let row=0;
         shelves(11.52,v,1.98,.43,[.62,1.14,1.66,2.18],oak,(h,center)=>{
           box(11.399,h-.049,center,.028,.018,1.91,warmLight);
+          const riserHeight=.057;
+          const riserWidth=.154;
+          const tray=(offset,length)=>{
+            box(11.534,h+riserHeight/2,center+offset,riserWidth,riserHeight,length,walnut);
+            box(11.455,h+.014,center+offset,.012,.013,length,brass);
+          };
           if(section===0) {
-            for (const [i,d] of [-.69,-.47,-.25,.12,.38,.64].entries()) {
-              packs.jar(11.49+(i%3)*.018,h,center+d,row===0&&i>=3?0:sheaRows[row],(i%3-1)*.11);
+            for (const [i,offset] of [-.45,.45].entries()) {
+              const variant=row===0&&i===1?0:sheaRows[row];
+              tray(offset,.66);
+              for(const d of [-.205,0,.205]){
+                packs.jar(11.55,h+riserHeight,center+offset+d,variant,d*.61);
+              }
+              packs.jar(11.37,h,center+offset,variant,i===0?.14:-.14);
             }
             const shelfNames=['BALANCE / 500 G JARS','GLO · COCONUT OIL','SWEET ALMOND','TEA TREE & HONEY'];
             sign(shelfNames[row],11.287,h-.031,center,1.30,.073,'#4b3021');
           } else if(section===1) {
-            for (const [i,d] of [-.65,-.47,-.29,.28,.46,.64].entries()) packs.dropper(11.49,h,center+d,Number(i>=3),(i%3-1)*.13);
+            for(const [variant,offset] of [-.46,.46].entries()){
+              tray(offset,.66);
+              for(const d of [-.21,-.07,.07,.21])packs.dropper(11.54,h+riserHeight,center+offset+d,variant,d*.55);
+              for(const d of [-.10,.10])packs.dropper(11.39,h,center+offset+d,variant,d*.85);
+            }
             sign('OIL BLENDS',11.288,h-.03,center-.46,.66,.072,'#4b3021');
             sign('LUXE SHIMMER',11.288,h-.03,center+.46,.66,.072,'#4b3021');
           } else if(row<2) {
             for(const d of [-.62,-.08,.49])packs.gift(11.51,h,center+d,row===0,false);
           } else {
-            for(const [i,d] of [-.62,-.42,-.22,.18,.38,.58].entries())packs.lip(11.45,h,center+d,i%2);
+            for(const [index,offset] of [-.43,.43].entries()){
+              tray(offset,.61);
+              for(const d of [-.20,-.10,0,.10,.20])packs.lip(11.52,h+riserHeight,center+offset+d,index);
+            }
             sign('LIP CARE',11.288,h-.03,center,.80,.072,'#4b3021');
           }
           row++;
@@ -367,7 +414,7 @@ export function makeMallInteriors(b, m, plaque) {
       packs.jar(10.16,.964,.69,4,-.11);
       sign('NKUTO HAVEN',9.76,.53,0,1.09,.22,'#71502e');
       box(9.752,.17,0,.027,.027,1.69,brass,flat);
-      lightTracks(warmLight);
+      lightTracks(warmLight,[-2.4,-1.25,1.25,2.4]);
     } else if (display === 'drinks') {
       const bottleColors=[material(0xb89967),material(0xf1bc42),material(0xca7b8c),material(0xeae0bb),material(0xb49a71)];
       const greenTile=material(0x376d58,{roughness:.38});

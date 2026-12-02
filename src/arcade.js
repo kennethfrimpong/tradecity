@@ -212,7 +212,7 @@ export function buildArcade(b,m,scene,paintedSign) {
   }
 
   const shopLight=new THREE.MeshStandardMaterial({color:0xffe8c3,emissive:0xe8b477,emissiveIntensity:.56});
-  const buildInterior=makeMallInteriors(b,m,plaque);
+  const buildInterior=makeMallInteriors(b,m,plaque,photo);
   for(const shop of arcadeShops){
     const {wing,z,color,name,category,level,display}=shop;
     const y=mallLevels[level].y, face=wing*6.88, sign=-wing*Math.PI/2, tint=finish(color);
