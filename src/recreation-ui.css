@@ -63,7 +63,8 @@
 button.ludo-token {pointer-events:auto;cursor:pointer;border:1px solid white;outline:2px solid #24271e;outline-offset:1px;touch-action:manipulation}
 .ludo-controls,.ludo-moves {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .ludo-die {display:grid;place-items:center;width:42px;height:42px;background:#fff9e9;border:1px solid #b8a687;border-radius:8px;font-size:1.15rem}
-.chess-board {display:grid;grid-template-columns:repeat(8,minmax(0,1fr));width:min(100%,440px);margin:auto;
+.chess-board {display:grid;grid-template-columns:repeat(8,minmax(0,1fr));
+  width:min(100%,440px,max(216px,calc(100dvh - 330px)));margin:auto;
   border:5px solid #38352f;border-radius:9px;overflow:hidden;box-shadow:0 3px 0 #201d18;}
 .chess-square {display:grid;place-items:center;position:relative;min-width:0;aspect-ratio:1;border:0;padding:0;
   border-radius:0;background:#e9d4a7;color:#27211c;touch-action:manipulation;}

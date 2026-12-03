@@ -137,7 +137,11 @@ export function buildParkGameTables(b,m,paintedSign) {
     {text:'GAMES TERRACE',y:55,size:99,family:'"Barlow Condensed"',weight:850,color:'#fcebd0'},
     {text:'CHESS  /  OWARE  /  LUDO  /  DAME  /  DOMINOES',y:124,size:31,family:'"Barlow Condensed"',weight:700,color:'#efc78c'},
   ],'#294635',850,170);
-  for(const offset of [-1.37,1.37]){box(62.65+offset,1.27,112.5,.11,2.54,.11,frame);block(62.65+offset,112.5,.13,.13,0,2.54);}
-  box(62.65,2.29,112.5,3.12,.56,.095,frame);
-  mesh(new THREE.PlaneGeometry(3.08,.51),sign,62.65,2.29,112.446,{rotation:[0,Math.PI,0],shadow:false});
+  const entranceX=59.25,entranceZ=112.5;
+  for(const offset of [-1.37,1.37]){
+    box(entranceX+offset,1.27,entranceZ,.11,2.54,.11,frame);
+    block(entranceX+offset,entranceZ,.13,.13,0,2.54);
+  }
+  box(entranceX,2.29,entranceZ,3.12,.56,.095,frame);
+  mesh(new THREE.PlaneGeometry(3.08,.51),sign,entranceX,2.29,entranceZ-.054,{rotation:[0,Math.PI,0],shadow:false});
 }
