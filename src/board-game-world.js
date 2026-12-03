@@ -97,7 +97,7 @@ export function createBoardGameWorld(scene, speech, player) {
         if(entry.line){
           if(entry.line.until>time && !speech.talking(person)){
             speech.say(person,entry.line.text,{cast:'table-'+voice});
-            caption={line:entry.line.text,name:entry.name,until:time+4.5};
+            caption={table:layout.tableId,line:entry.line.text,name:entry.name,until:time+4.5};
             entry.gesture = 1.3;
           }
           entry.line=null;
@@ -112,7 +112,7 @@ export function createBoardGameWorld(scene, speech, player) {
     },
     hasPractice:table=>practice?.table===table,
     active:table=>practice?.table===table||shared.some(game=>game.table===table),
-    caption:()=>caption?.until>time?caption:null,
+    caption:table=>caption?.table===table&&caption.until>time?caption:null,
     info:()=>({challenges, actors:[...performers.values()].map(({name,spot,person})=>({name,at:spot,visible:Boolean(person?.group.visible)}))}),
   };
 }

@@ -13,7 +13,10 @@ export function newGameStats(state) {
     if(!group)return 'Open table';
     return state.score[index]===7?'On the 8':`${groupName[group]} · ${state.score[index]}/7`;
   });
-  if(state.game==='mini-golf')return state.score.map((score,index)=>`${score+(state.done[index]?0:state.putts[index])} strokes`);
+  if(state.game==='mini-golf')return state.score.map((score,index)=>{
+    const strokes=score+(state.done[index]?0:state.putts[index]);
+    return strokes+(strokes===1?' stroke':' strokes');
+  });
   return state.score;
 }
 
@@ -158,7 +161,7 @@ export function ballPanel(state,seat,move,options,animate,locked) {
     if(current)aim.style.cssText=`${area(...current)};transform:rotate(${options.angle}deg);width:${12+options.power*.33}%`;
     degrees.textContent=options.angle+'°';
     force.textContent=options.power+'%';
-    target.textContent=locked?'Ball in motion':state.ballInHand&&!options.cue?'Ball in hand. Tap the cloth to place the cue ball.':
+    target.textContent=locked?'':state.ballInHand&&!options.cue?'Ball in hand. Tap the cloth to place the cue ball.':
       onEight&&options.pocket==null?'Call a pocket for the 8.':onEight?`Called ${pocketNames[options.pocket]} pocket`:'Tap the surface or use the aim control.';
   };
   inner.addEventListener('pointerup',event=>{

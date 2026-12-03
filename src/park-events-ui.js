@@ -387,6 +387,7 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
       else if(message.t==='park-board'){
         if(message.game===selected&&message.mode===mode)board=message;
         if(message.saved===false)notice='The ranking could not be saved.';
+        if(Date.now()<nextStroke)return;
       }else if(message.t==='park-state'){
         if(message.phase==='idle'){const wasTable=Boolean(active?.table);active=null;notice=message.reason??'';if(wasTable)stand();}
         else {

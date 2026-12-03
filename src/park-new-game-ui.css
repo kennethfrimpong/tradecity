@@ -75,3 +75,4 @@
   .dots-edge[data-edge="horizontal"]{height:21px}
   .dots-edge[data-edge="vertical"]{width:21px}
 }
+body:has(#park-event-dialog[open][data-table-view="true"]) .visit-actions{visibility:hidden}

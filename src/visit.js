@@ -797,8 +797,8 @@ function refreshBoardVoice() {
     }
     const caption=panel.querySelector('.rec-table-caption');
     const crowdLine=world?.parkAudienceCaption();
-    const currentTable=panel===watchDialog?tableWatch.table():seated?.spot.tableId;
-    const line=(panel===watchDialog?null:boardWorld?.caption())??(crowdLine?.table===currentTable?crowdLine:null);
+    const currentTable=panel===watchDialog?tableWatch.table():panel===parkEventDialog?parkEvents.info().active?.table??seated?.spot.tableId:seated?.spot.tableId;
+    const line=(panel===watchDialog?null:boardWorld?.caption(currentTable))??(crowdLine?.table===currentTable?crowdLine:null);
     if(caption){
       const words=line&&!sayLayer.hidden?line.name+' · '+line.line:'';
       if(caption.textContent!==words)caption.textContent=words;
