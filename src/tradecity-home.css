@@ -432,3 +432,6 @@ button[aria-pressed="true"] .home-switch::after { transform:translateX(12px);bac
   .home-live .home-slider-controls { gap:7px; }
   .home-live .home-slider-controls > div { flex:none; }
 }
+
+.home-voice-label, #home-player-dialog .home-voice-form footer button { display:inline-flex; align-items:center; gap:6px; }
+#home-player-dialog header button[data-icon=close] { min-width:44px; min-height:44px; display:grid; place-items:center; }

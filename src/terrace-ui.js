@@ -3,7 +3,7 @@ import { ludoPlacements } from './ad-board-layout.js';
 import { gameSponsor } from './game-advertising.js';
 import { diceFlick,diceToss } from './ludo-dice-physics.js';
 import { flickTray } from './ludo-dice-ui.js';
-import { gameLobby,matchPortrait,matchLineup, matchOutcome, resultPresenter } from './match-presentation.js';
+import { gameLobby,matchPortrait,matchLineup, matchOutcome, resultAction, resultPresenter } from './match-presentation.js';
 import { h } from './business/kit.js';
 import { roomCodeLink } from './room-code.js';
 import { nearestParkTable,parkTableArrivalId } from './accra-park-layout.js';
@@ -245,10 +245,10 @@ export function createTerraceUI({button, dialog, player, room, send, onOpen,onCl
         detail:round.result??outcome.detail,stats:players.map((label,index)=>[isChess&&round.clock?displayClock(round.clock.remaining[index]):values[index],name(index)]),
         ranked:!solo&&!online.practice,board,rank:solo||online?.practice?null:board?.placement,
         note:npcMatchNote(round,recommendation),
-        actions:[control(solo||online?.practice?'Play again':'Back to table',()=>{
+        actions:[resultAction(solo||online?.practice?'Play again':'Back to table',solo||online?.practice?'replay':'back',()=>{
           if(solo||online?.practice){startSolo();return;}
           stand?.();reset();draw();
-        },true),control('Rankings',()=>{ranking=true;if(connected)action('board',{game:selected});draw();})]});
+        },true),resultAction('Rankings','ranks',()=>{ranking=true;if(connected)action('board',{game:selected});draw();})]});
     }
     return h('div.rec-content.rec-match',
       matchLineup({players,looks:online?.looks,seat,round,values,animate,practice:!!solo||online?.practice}),

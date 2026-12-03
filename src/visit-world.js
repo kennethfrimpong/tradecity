@@ -739,7 +739,7 @@ export async function buildVisitWorld(scene, anisotropy) {
   buildMarketLane(builder,m,paintedSign);
   buildPalmCourt(builder,m,paintedSign);
   buildGardenDistrict(builder,m,paintedSign);
-  const parkLight=buildAccraPark(builder,m,scene,paintedSign);
+  const parkFeatures=buildAccraPark(builder,m,scene,paintedSign);
   buildStreetDirections(builder,paintedSign);
   const setEastNight = buildEastJunction(builder,m,paintedSign,scene);
   buildPavementTraders(builder, m);
@@ -901,7 +901,7 @@ export async function buildVisitWorld(scene, anisotropy) {
     nightStrength=1-light;
     for (const lamp of streetLamps) lamp.intensity=62*nightStrength;
     setEastNight(nightStrength);
-    parkLight(nightStrength);
+    parkFeatures.setLight(nightStrength);
     adverts.setNight(nightStrength);
   }
   const streetPositions=[...people.pedestrianPositions,...life.crossing.positions,...busker.positions];
@@ -919,7 +919,7 @@ export async function buildVisitWorld(scene, anisotropy) {
       ...crowd.talkers(), ...mallCast.talkers(), ...life.talkers(), ...busker.talkers(), ...park.talkers()],
     engage: id => owner(id)?.engage(id), release: id => owner(id)?.release(id), point: (id, x, z) => owner(id)?.point(id, x, z),
   };
-  return { ...collision, ...people, fan, findRoute, mallLift, setHour, speech, talkers, setQuality, trackLight, ambientCount:mallCast.ambientCount,
+  return { ...collision, ...people, fan, findRoute, fameWall:parkFeatures.fameWall, mallLift, setHour, speech, talkers, setQuality, trackLight, ambientCount:mallCast.ambientCount,
     soundState:life.sound, parkAudience:park.audience, parkAudienceSize:park.audienceSize, parkReaction:park.reaction, parkAudienceCaption:park.audienceCaption, busker, music:busker.music, parkSeatTaken:park.seatTaken,
     streetState:()=>({...life.state(),crowd:crowd.state(),companions:companions.state(),shoppers:shoppers.state(),mall:mallCast.state(),park:park.state()}),
     start(physics,player){vendors.start(physics);people.start(physics);life.start(physics);crowd.start(physics,findRoute);companions.start(physics);mallCast.start(physics,findRoute);shoppers.start(physics,findRoute,highStreet.isOpen);highStreet.start(physics);busker.start(physics);return park.start(physics,findRoute,player);},

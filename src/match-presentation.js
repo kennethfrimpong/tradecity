@@ -1,3 +1,4 @@
+import { uiIcon } from './ui-icons.js';
 import { gameSponsor } from './game-advertising.js';
 import { h } from './business/kit.js';
 import './match-presentation.css';
@@ -36,6 +37,10 @@ export function matchOutcome(winner,seat,players,complete=false){
     {tone:'loss',title:'Defeat',detail:`${players[winner]??'Your opponent'} won the match.`};
 }
 
+export function resultAction(label, icon, onclick, primary=false, disabled=false) {
+  return h(primary?'button.rec-primary':'button.rec-control',{type:'button',onclick,disabled},uiIcon(icon),label);
+}
+
 export function resultPresenter(playMusic) {
   let shown, hero;
   return (key,{tone,title,detail,stats=[],rank,ranked,board,rankLabel='Accra weekly rank',actions=[],note})=>{
@@ -53,7 +58,7 @@ export function resultPresenter(playMusic) {
       hero,
       h('div.match-result-body',
         h('dl.match-result-stats',[...stats,standing].map(([value,label])=>h('div',h('dt',label),h('dd',value)))),
-        note?h('p.match-result-note',h('strong',note.title),h('span',note.detail)):null,
+        note?h('aside.match-result-note',uiIcon('spark'),h('div',h('strong',note.title),h('span',note.detail))):null,
         h('div.match-result-actions',actions),gameSponsor('park-game-results')));
   };
 }

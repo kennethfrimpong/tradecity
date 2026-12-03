@@ -119,6 +119,14 @@ export const gamesPlace={
   id:'park-games',name:'Games Terrace',category:'Park recreation',location:'Accra Park',
   point:[62.7,113.2],look:[64.6,115.4],keywords:'chess oware ludo dominoes checkers board games table terrace courtyard recreation',
 };
+export const wallOfFamePlace={
+  id:'park-wall-of-fame',name:'Wall of Fame',category:'Park recreation',location:'Games Terrace',
+  point:[62.65,113.9],look:[62.65,112.4],activity:'Open weekly standings',keywords:'leaderboard rankings scores games winners',
+};
+export const wallOfFameArrival={
+  id:wallOfFamePlace.id,name:wallOfFamePlace.name,description:'Weekly game rankings',
+  x:wallOfFamePlace.point[0],z:wallOfFamePlace.point[1],yaw:0,pitch:.09,
+};
 export const parkGameSections=[
   {id:'chess',name:'Chess',z:115.4,color:'#415575',seats:2},
   {id:'oware',name:'Oware',z:120.3,color:'#79583c',seats:2},

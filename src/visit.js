@@ -1,3 +1,5 @@
+import { createFameWall } from './wall-of-fame-ui.js';
+import { iconButton, uiIcon } from './ui-icons.js';
 import { inParkCommons } from './park-commons.js';
 import { onParkWalk } from './park-link.js';
 import { createTableWatchUI } from './table-watch-ui.js';
@@ -28,7 +30,7 @@ import { createParkEventUI } from './park-events-ui.js';
 import { createTerraceUI } from './terrace-ui.js';
 import { createDispatchUI } from './dispatch-ui.js';
 import { createMazeUI } from './park-maze-ui.js';
-import { insidePark, parkGamePlace, parkGameTables, parkStepSurface } from './accra-park-layout.js';
+import { insidePark, parkGamePlace, parkGameTables, parkStepSurface, wallOfFamePlace } from './accra-park-layout.js';
 import { accraBrands } from './accra-brand-catalog.js';
 import { catalogImage } from './accra-brand-media.js';
 import { createGardenWalk } from './garden-walk.js';
@@ -108,7 +110,7 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
       <button type="button" class="visit-sound hud-more" aria-expanded="false" aria-controls="hud-menu" aria-label="Menu"><i aria-hidden="true"></i></button>
       </div>
       <div id="handset-shortcuts" class="handset-shortcuts" role="group" aria-label="Recent and suggested apps" hidden></div>
-      <button type="button" id="voice-speaker" class="hud-speaker" aria-haspopup="dialog" aria-controls="nearby-voice-dialog" hidden><i aria-hidden="true"></i><span></span><small>Speaking</small><b hidden></b></button>
+      <button type="button" id="voice-speaker" class="hud-speaker" aria-haspopup="dialog" aria-controls="nearby-voice-dialog" hidden><i aria-hidden="true"></i><span></span><b hidden></b></button>
       <nav class="hud-menu" id="hud-menu" aria-label="Street menu" hidden>
         <section class="hud-menu-group" aria-label="Explore">
           <h2>Explore</h2>
@@ -176,6 +178,7 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
   <div class="visit-move-tools" hidden><button id="visit-sit" type="button" class="visit-sound">Sit</button>
     </div>
   <button type="button" class="voice-talk-hold" id="voice-talk" aria-label="Hold to talk" aria-pressed="false" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 10.5v1a6.5 6.5 0 0 0 13 0v-1M12 18v3.5m-3 0h6"/></svg></button>
+  <dialog id="wall-fame-dialog" class="rec-dialog" data-board-game="fame" aria-labelledby="wall-fame-title"></dialog>
   <dialog id="nearby-voice-dialog" aria-label="Nearby voice"></dialog>
   <button type="button" id="shop-voice-prompt" class="voice-service-button voice-service-primary voice-service-hud" aria-haspopup="dialog" hidden></button>
   <dialog id="shop-voice-dialog" class="voice-service-dialog" aria-labelledby="shop-voice-title"></dialog>
@@ -236,6 +239,7 @@ const seekButton=document.querySelector('#visit-hide-seek');
 const seekDialog=document.querySelector('#seek-dialog');
 const parkEventButton = document.querySelector('#visit-park-event');
 const parkEventDialog = document.querySelector('#park-event-dialog');
+const fameDialog=document.querySelector('#wall-fame-dialog');
 const piloloStickButton = document.querySelector('#visit-pilolo-stick');
 const challengeButton = document.querySelector('#visit-challenge');
 const chairNotice = document.querySelector('#chair-notice');
@@ -278,7 +282,7 @@ const sitButton = document.querySelector('#visit-sit');
 const moveTools = document.querySelector('.visit-move-tools');
 let liftControl,phone,dispatch, riding=false, justExitedRide=false;
 let assistant;
-const openPanel = () => [dialog, mapDialog, shopDialog, ordersDialog, setupDialog, peopleDialog, roomInviteDialog, voiceDialog, shopVoiceDialog, phoneDialog, liftDialog, mazeDialog, terraceDialog, watchDialog, dispatchDialog, parkEventDialog, seekDialog].find(panel => panel.open);
+const openPanel = () => [dialog, mapDialog, shopDialog, ordersDialog, setupDialog, peopleDialog, roomInviteDialog, voiceDialog, shopVoiceDialog, phoneDialog, liftDialog, mazeDialog, terraceDialog, watchDialog, dispatchDialog, parkEventDialog, seekDialog, fameDialog].find(panel => panel.open);
 const modalOpen = () => Boolean(openPanel());
 peopleButton.onclick = () => {
   if(liftControl?.busy())return;
@@ -774,10 +778,13 @@ function tickSeat(dt) {
 }
 
 const boardPanel=()=>watchDialog.open||terraceDialog.open||(parkEventDialog.open&&(isParkTableEvent(parkEventDialog.dataset.boardGame)||parkEventDialog.dataset.boardGame==='mini-golf'));
-const boardControls=()=>h('div.rec-voice-tools',
-  h('button.rec-control.rec-board-voice',{type:'button',onclick:openVoicePanel},social.voice?.().listening?'Voice on':'Voice off'),
-  h('button.rec-control.rec-board-mic',{type:'button',hidden:true,'aria-label':'Talk at the table'}),
-  h('span.rec-watcher-count',{hidden:true}),h('span.rec-table-caption',{role:'status',hidden:true}));
+const boardControls=()=>{
+  const voice=h('button.rec-control.rec-board-voice',{type:'button',onclick:openVoicePanel,'aria-haspopup':'dialog','aria-controls':'nearby-voice-dialog'});
+  iconButton(voice,'waves','Nearby voice settings');
+  const mic=h('button.rec-control.rec-board-mic',{type:'button',hidden:true,'aria-label':'Talk at the table'},uiIcon('mic'));
+  return h('div.rec-voice-tools',voice,mic,
+    h('span.rec-watcher-count',{hidden:true}),h('span.rec-table-caption',{role:'status',hidden:true}));
+};
 function refreshBoardVoice() {
   for(const panel of [terraceDialog,parkEventDialog,watchDialog]){
     if(!panel.open)continue;
@@ -785,8 +792,12 @@ function refreshBoardVoice() {
     const mic=panel.querySelector('.rec-board-mic');
     const status=social.voice?.();
     const speakers=status?.talkerNames??[];
-    const voiceLabel=speakers.length?speakers[0]+' speaking':status?.listening?'Voice on':'Voice off';
-    if(option&&option.textContent!==voiceLabel)option.textContent=voiceLabel;
+    const voiceState=speakers.length?'speaking':status?.listening?'on':'off';
+    if(option){
+      option.dataset.voiceState=voiceState;
+      iconButton(option,'waves',speakers.length?speakers[0]+' speaking · Nearby voice settings':
+        'Nearby voice settings · '+(status?.listening?'On':'Off'));
+    }
     const count=panel.querySelector('.rec-watcher-count');
     const table=panel===watchDialog?tableWatch.table():seated?.spot.tableId;
     const viewers=liveTables.find(game=>game.table===table)?.viewers??0;
@@ -807,7 +818,7 @@ function refreshBoardVoice() {
     if(!mic)continue;
     mic.hidden=!status?.mic || !status.listening;
     const prompt=['tap','open'].includes(status?.mode)?(status.unmuted?'Mute mic':'Unmute mic'):'Hold to talk';
-    if(mic.textContent!==prompt)mic.textContent=prompt;
+    iconButton(mic,['tap','open'].includes(status?.mode)&&!status.unmuted?'muted':'mic',prompt);
     mic.setAttribute('aria-pressed',String(Boolean(status?.unmuted)));
     if(!mic.dataset.ready&&social.bindTalk){
       social.bindTalk(mic);
@@ -889,6 +900,10 @@ function updateChallenge() {
     table:spot.tableId,index:spot.index,from:here?.by,to:opposite?.id}):null;
 }
 function boardAction(){
+  if(fameWall.near()&&!seated)return {
+    point:{x:wallOfFamePlace.look[0],z:wallOfFamePlace.look[1]},y:1.44,label:'Wall of Fame',
+    run:fameWall.open,source:fameDialog,
+  };
   if(watchTarget&&!watchButton.hidden)return {
     point:watchTarget,y:1.40,label:'Watch '+watchTarget.name,run:()=>watchButton.click(),source:watchButton,
   };
@@ -957,6 +972,8 @@ const maze=createMazeUI({button:mazeButton,dialog:mazeDialog,strip:document.quer
   send:message=>social.sendMaze?.(message),room:()=>social.room?.(),
   onOpen:()=>{atlas?.manual();resetInputs();endConvo(true);},onClose:resumeWalk,canOpen:()=>!modalOpen(),resultMusic:audio.resultMusic});
 const openRecreation=()=>{atlas?.manual();resetInputs();endConvo(true);};
+const fameWall=createFameWall({dialog:fameDialog,player,send:message=>social.sendActivity?.(message),
+  canOpen:()=>!modalOpen(),onOpen:openRecreation,onClose:resumeWalk});
 const tableWatch=createTableWatchUI({dialog:watchDialog,controls:boardControls,onOpen:openRecreation,onClose:resumeWalk,
   send:message=>social.chairAction?.(message)});
 watchButton.onclick=()=>{if(watchTarget&&!modalOpen())tableWatch.open(watchTarget.tableId);};
@@ -1601,6 +1618,7 @@ async function run(profile, openVoice) {
 
   mountManagedAdBoards(scene);
   parkEvents.mount(scene,world.findRoute);
+  fameWall.mount(world.fameWall);
   boardWorld=createBoardGameWorld(scene,world.speech,player);
   const humanAudience=(x,z)=>social.info()?.others.filter(o=>{
     if(!o.at||Math.abs(o.at[1])>=1.4)return false;
@@ -1640,7 +1658,7 @@ async function run(profile, openVoice) {
   if(sharedStreet){
     peopleButton.hidden=true;
     import('./online-street.js').then(({setupOnlineStreet})=>{
-      social=setupOnlineStreet({scene,world,player,profile,boutique,rides:phone,maze,terrace,dispatch,parkEvents,hideSeek,chairMessage,onTheme:setRoomTheme,onInvitation:showRoomInvite,onPresence:showPresence,onRoomJoin(error){
+      social=setupOnlineStreet({scene,world,player,profile,boutique,rides:phone,maze,terrace,dispatch,parkEvents,hideSeek,fameWall,chairMessage,onTheme:setRoomTheme,onInvitation:showRoomInvite,onPresence:showPresence,onRoomJoin(error){
         if(!error)return;
         if(!modalOpen())roomInviteDialog.showModal();
         showRoomInvite({error});
@@ -1722,6 +1740,7 @@ async function run(profile, openVoice) {
     phone.render(dt,gameHour);
     dispatch.render(dt,gameHour);
     parkEvents.tick();
+    if(!hunting)fameWall.tick(Date.now());
     const wasRiding=riding;
     accumulated += dt;
     while (accumulated >= fixedStep) {

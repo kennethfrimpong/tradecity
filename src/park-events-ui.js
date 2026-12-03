@@ -3,7 +3,7 @@ import { calibrateNpcMatch, npcDifficultyPicker, npcMatchNote, npcMatchSettings 
 import { ballPanel, dotsPanel, kiteCalabashPanel, newGameStats } from './park-new-game-ui.js';
 import { golfHoles } from './park-golf-rules.js';
 import { nearestParkTable } from './accra-park-layout.js';
-import { gameLobby,matchLineup, matchOutcome, resultPresenter } from './match-presentation.js';
+import { gameLobby,matchLineup, matchOutcome, resultAction, resultPresenter } from './match-presentation.js';
 import * as THREE from 'three';
 import { h } from './business/kit.js';
 import { atEvent,eventCapacity,eventModes,eventScoreLabel,events,isParkTableEvent,modeLabel,onPuttingCourse,parkEventTable,shotPace,supportsSolo } from './recreation-layout.js';
@@ -205,9 +205,9 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
         ranked:!!active,board,
         rank:board?.mode===npcRankingMode(view.mode,view.difficulty)?board?.placement:null,
         note:npcMatchNote(view,recommendation),actions:[
-          action(view.mode==='multiplayer'?'Back to play':'Play again',()=>{
+          resultAction(view.mode==='multiplayer'?'Back to play':'Play again',view.mode==='multiplayer'?'back':'replay',()=>{
             if(view.mode==='multiplayer'||isHunt){fresh();stand();tab='play';draw();}else start(view.mode);
-          },'primary'),action('Rankings',()=>changeTab('board'))]});
+          },true),resultAction('Rankings','ranks',()=>changeTab('board'))]});
     }
     const title=inMotion?'Ball in motion':isHunt?'Find the marked sticks':view.turn===seat?'Your turn':opponent+' is playing';
     const surface=selected==='dame'?damePanel(view,seat,selectDame,move,(path,redraw=true)=>{selectDame=path;if(redraw)draw();},animate):

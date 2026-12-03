@@ -1,0 +1,27 @@
+import { hideGame, hideRoles } from './hide-seek-layout.js';
+import { npcLevels, npcRankingMode } from './npc-difficulty.js';
+import { eventIds, events, supportsSolo } from './recreation-layout.js';
+
+export const fameGames = [
+  {id:'chess',name:'Chess',modes:['multiplayer']},
+  {id:'oware',name:'Oware',modes:['multiplayer']},
+  {id:'ludo',name:'Ludo',modes:['multiplayer']},
+  ...eventIds.map(id=>({id,name:events[id].name,modes:[
+    'multiplayer',...npcLevels.map(level=>npcRankingMode('npc',level)),...(supportsSolo(id)?['solo']:[]),
+  ]})),
+  {id:'maze',name:'Hedge Maze',modes:['solo','team']},
+  {id:hideGame,name:'Hide & Seek',modes:hideRoles},
+  {id:'dispatch',name:'Trotro Dispatch',modes:['multiplayer']},
+];
+export const fameModes = {
+  multiplayer:'Multiplayer', solo:'Solo', team:'Team', seeker:'Seekers', hider:'Hiders',
+  npc:'NPC · Medium', 'npc-easy':'NPC · Easy', 'npc-advanced':'NPC · Advanced',
+};
+export function fameScore(id, row) {
+  if (id==='mini-golf') return (100-row.points)+' strokes';
+  if (id==='maze'||id==='pilolo') {
+    const seconds=Math.floor(row.ms/1000);
+    return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+'.'+Math.floor(row.ms%1000/100);
+  }
+  return row.points+' pts';
+}

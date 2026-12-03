@@ -1,4 +1,4 @@
-import { gameLobby,resultPresenter } from './match-presentation.js';
+import { gameLobby,resultAction, resultPresenter } from './match-presentation.js';
 import * as THREE from 'three';
 import { cedis, h } from './business/kit.js';
 import { atDispatch, dispatchLane, dispatchPavement, dispatchStops } from './dispatch-route.js';
@@ -27,7 +27,7 @@ export function createDispatchUI({button,dialog,hud,player,scene,physics,send,ro
     else if(result){
       content=present(result,{tone:'complete',title:'Route complete',ranked:true,board,rank:board?.placement,rankLabel:'Accra weekly crew rank',
         stats:[[result.boarded,'Passengers'],[cedis(result.fares),'Demo fares'],[result.hardBrakes,'Hard brakes']],
-        actions:[control('Back to the street',()=>{result=null;dialog.close();},true),control('Rankings',()=>{
+        actions:[resultAction('Back to the street','back',()=>{result=null;dialog.close();},true),resultAction('Rankings','ranks',()=>{
           ranking=true;if(connected)send({t:'dispatch-board'});draw();
         })]});
     } else if(active()) {

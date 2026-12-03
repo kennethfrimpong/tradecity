@@ -1,3 +1,4 @@
+import { buildFameWall } from './wall-of-fame-world.js';
 import { buildNewParkGames } from './park-new-game-world.js';
 import { terraceAdBoard, terraceBoard } from './ad-board-layout.js';
 import { buildTerraceShops } from './terrace-shop-world.js';
@@ -279,6 +280,7 @@ export function buildAccraPark(builder, m, scene, paintedSign) {
   }
   gate([51.7,114.7],'GREAT LAWN','GAMES & BOARDWALK',amber,Math.PI);
   buildParkGameTables(builder,m);
+  const fameWall=buildFameWall(builder);
   buildNewParkGames(builder,m,paintedSign);
   buildTerraceShops(builder,m,paintedSign);
   box(terraceBoard.x+.085,terraceBoard.y,terraceBoard.z,.16,1.42,3.04,dark);
@@ -299,5 +301,5 @@ export function buildAccraPark(builder, m, scene, paintedSign) {
     const light=new THREE.PointLight('#ffd39b',0,13,1.85);
     light.position.set(x,3.0,z);scene.add(light);return light;
   });
-  return strength=>{for(const light of lights)light.intensity=strength*31;};
+  return {fameWall,setLight(strength){for(const light of lights)light.intensity=strength*31;}};
 }

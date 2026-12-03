@@ -1,4 +1,4 @@
-import { gameLobby,resultPresenter } from './match-presentation.js';
+import { gameLobby,resultAction, resultPresenter } from './match-presentation.js';
 import { h } from './business/kit.js';
 import { roomCodeLink } from './room-code.js';
 import { atMazeFinish, atMazeStart, inMazeCourse, mazeCheckpointCount, mazeMarkerAt } from './accra-park-layout.js';
@@ -50,7 +50,7 @@ export function createMazeUI({button,dialog,strip,player,send,room,onOpen,onClos
     if(run.phase==='finished'){
       return result(run,{tone:'complete',title:'Maze complete',stats:[[format(run.ms),'Finish time'],[`${run.collected}/${mazeCheckpointCount}`,'Waymarks']],
         ranked:!practice,board:finishBoard,rank:finishBoard?.placement,
-        actions:[control('Another run',()=>{practice=null;state=ready;draw();},true),control('Leaderboard',()=>switchTab('board'))]});
+        actions:[resultAction('Another run','replay',()=>{practice=null;state=ready;draw();},true),resultAction('Leaderboard','ranks',()=>switchTab('board'))]});
     }
     if(run.phase==='running'){
       return h('div.maze-block',h('p',`${run.collected} of ${mazeCheckpointCount} waymarks found.`),

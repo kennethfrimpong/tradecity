@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { gameLobby,resultPresenter } from './match-presentation.js';
+import { gameLobby,resultAction, resultPresenter } from './match-presentation.js';
 import { h } from './business/kit.js';
 import { activityInvite,recreationHeader } from './terrace-ui.js';
 import { hideGate,hideRoles,hideTime,huntBounds,huntProps,nearHideGate,seekCapacity,seekTime } from './hide-seek-layout.js';
@@ -100,8 +100,8 @@ export function createHideSeekUI({button,dialog,hud,blind,player,send,room,onOpe
         title:state.result?.winner?(won?'Victory':'Defeat'):'Round ended',detail:copy,ranked:Boolean(state.result?.winner),
         stats:state.result?.winner?[[`${state.result.tagged}/${state.result.hunted}`,'Hiders tagged'],[label[state.role],'Your role']]:[],
         board:finish,rank:finish?.placement,actions:[
-          state.host?action('Next round',()=>request('start'),true,state.total<2):null,
-          action('Rankings',()=>{rankRole=state.role;selectTab('rank');}),action('Leave lobby',()=>request('leave'))]});
+          state.host?resultAction('Next round','replay',()=>request('start'),true,state.total<2):null,
+          resultAction('Rankings','ranks',()=>{rankRole=state.role;selectTab('rank');}),resultAction('Leave lobby','back',()=>request('leave'))]});
     }
     if(state?.phase==='lobby')return h('div.rec-content',
       h('div.rec-turn',h('strong','Players ready'),h('span',`${state.total}/${seekCapacity}`)),

@@ -157,3 +157,5 @@
   .guide-tile { min-height: 74px; grid-template-columns: 62px minmax(0, 1fr); padding: 7px; }
   .guide-visual { min-height: 55px; }
 }
+
+.arrival-voice-state { display:inline-flex; align-items:center; gap:.4rem; justify-self:start; }

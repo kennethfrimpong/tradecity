@@ -21,7 +21,7 @@ export function roomsUrl() {
   return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/rooms`;
 }
 
-export function setupOnlineStreet({ scene, world, player, profile, voiceControls, onInvitation, onRoomJoin, onPresence, onTheme, boutique, rides, maze, terrace, dispatch, parkEvents, hideSeek, chairMessage }) {
+export function setupOnlineStreet({ scene, world, player, profile, voiceControls, onInvitation, onRoomJoin, onPresence, onTheme, boutique, rides, maze, terrace, dispatch, parkEvents, hideSeek, fameWall, chairMessage }) {
   const asked = new URLSearchParams(location.search).get('online')?.trim();
   let name = profile?.name ?? (asked?.slice(0, 16) || localStorage.getItem('tradecity.name') || 'Visitor');
   const storedLook = Number(localStorage.getItem('tradecity.look'));
@@ -122,6 +122,7 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
     dispatch?.connection(false);
     parkEvents?.connection(false);
     hideSeek?.connection(false);
+    fameWall?.connection(false);
     chairsEnabled=false;
     chairMessage?.({t:'chair-world',games:[],challenges:[]},null);
     status = code === 4003 ? 'removed' : code === 4005 ? 'idle' : 'offline';
@@ -183,6 +184,7 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
         dispatch?.connection(message.dispatch===true);
         parkEvents?.connection(message.parkEvents===true);
         hideSeek?.connection(message.hideSeek===true);
+        fameWall?.connection(message.fame===true);
         if(joiningCode) (onResult ?? onRoomJoin)?.(null);
       }
       else if (candidate === socket && message.t?.startsWith('voice-')) voice.receive(message);
@@ -190,6 +192,7 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
       else if (candidate === socket && message.t?.startsWith('chair-')) chairMessage?.(message,me);
       else if (candidate === socket && message.t?.startsWith('table-')) terrace?.receive(message);
       else if (candidate === socket && message.t?.startsWith('seek-')) hideSeek?.receive(message);
+      else if (candidate === socket && message.t === 'fame-board') fameWall?.receive(message);
       else if (candidate === socket && message.t?.startsWith('park-')) parkEvents?.receive(message);
       else if (candidate === socket && message.t?.startsWith('dispatch-')) dispatch?.receive(message);
       else if (candidate === socket && message.t?.startsWith('maze-')) maze?.receive(message);
@@ -235,6 +238,7 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
     dispatch?.connection(false);
     parkEvents?.connection(false);
     hideSeek?.connection(false);
+    fameWall?.connection(false);
     chairsEnabled=false;
     chairMessage?.({t:'chair-world',games:[],challenges:[]},null);
     clearTimeout(reconnect);

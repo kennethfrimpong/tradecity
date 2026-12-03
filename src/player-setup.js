@@ -1,3 +1,4 @@
+import { uiIcon } from './ui-icons.js';
 import { readVoicePreferences } from './voice-preferences.js';
 import * as THREE from 'three';
 import marketScreenshot from './assets/cities/accra-market-welcome.webp';
@@ -73,10 +74,10 @@ export function showArrival(dialog, enter, { returning, signOut } = {}) {
     else explore();
   };
   dialog.addEventListener('cancel', cancel);
-  const seeVoice = () => show(dialog, 'account-panel', h('header.player-panel-header', title('Nearby voice'),
-    button('player-secondary', 'Back', arrival)),
-    h('p', 'Choose who can talk with you, set your microphone mode, then activate Nearby voice.'),
-    h('div.player-actions', button('district-primary', 'Enter and open voice', () => explore(true))));
+  const seesVoice=readVoicePreferences().enabled;
+  const voiceEntry=h('button.player-text.arrival-voice-state',{type:'button',onclick:()=>explore(true),
+    'aria-label':'Enter Accra and open nearby voice settings · '+(seesVoice?'On':'Off')},
+    uiIcon('waves'),seesVoice?'Voice on':'Voice off');
   const arrival = () => {
     const look = returning && playerLooks[returning.look];
     show(dialog, 'arrival-panel',
@@ -88,7 +89,7 @@ export function showArrival(dialog, enter, { returning, signOut } = {}) {
         h('div.player-actions', button('player-secondary', returning ? 'Change outfit' : 'Customize character', () => {
           showWardrobe(dialog, { profile: returning ?? { ...guest, name: requested }, finish, back: arrival, first: !returning });
         }), button('player-text', 'How to play', () => showPlayGuide(dialog, { online: true, start: explore, back: arrival }))),
-        h('button.player-text.arrival-voice-state', { type:'button', onclick:seeVoice }, readVoicePreferences().enabled ? 'Voice on' : 'Voice off'),
+        voiceEntry,
         h('details.arrival-options', h('summary', 'More options'),
           h('div.player-actions', button('player-text', 'Controller', () => showControllerSetup(dialog, { back: arrival, enter: explore })),
             h('a.player-text', { href: '?city=tradecity&boutique=1' }, 'Boutique'),
