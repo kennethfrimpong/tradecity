@@ -5,6 +5,7 @@ import { diceFlick,diceToss } from './ludo-dice-physics.js';
 import { flickTray } from './ludo-dice-ui.js';
 import { gameLobby,matchPortrait,matchLineup, matchOutcome, resultAction, resultPresenter } from './match-presentation.js';
 import { h } from './business/kit.js';
+import { uiIcon } from './ui-icons.js';
 import { roomCodeLink } from './room-code.js';
 import { nearestParkTable,parkTableArrivalId } from './accra-park-layout.js';
 import { gameNames, ludoCell, ludoColors, ludoHomes, ludoSafeCells, ludoTrack, newTableGame, npcTableMove, tableMove, tableSeats, tableSnapshot } from './terrace-rules.js';
@@ -60,9 +61,29 @@ export const displayClock=ms=>{
   return `${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`;
 };
 
-export function recreationHeader(dialog, place, title, id, extras) {
-  return h('header.rec-head',h('div',h('p',place),h('h1',{id,tabIndex:-1},title)),
-    h('div.rec-head-actions',extras,h('button.rec-close',{type:'button',onclick:()=>dialog.close(),'aria-label':'Close '+title},'×')));
+export function recreationHeader(dialog, place, title, id, extras, options=[]) {
+  const caption=extras?.querySelector?.('.rec-table-caption');
+  const menu=options.length?h('details.rec-game-menu'):null;
+  if(menu)menu.append(h('summary',{'aria-label':'Match options',title:'Match options'},uiIcon('more')),
+    h('div.rec-game-menu-actions',options.map(([label,icon,run])=>
+      h('button',{type:'button',onclick:()=>{menu.open=false;run();}},uiIcon(icon),label))));
+  return h('header.rec-head',h('div.rec-title',h('p',place),h('h1',{id,tabIndex:-1},title)),
+    h('div.rec-head-actions',extras,menu,
+      h('button.rec-close',{type:'button',onclick:()=>dialog.close(),'aria-label':'Close '+title,title:'Close'},uiIcon('close'))),
+    caption);
+}
+
+export function drawRecreation(dialog, place, title, id, extras, options, ...content) {
+  const layout=JSON.stringify([place,title,Boolean(extras),...options.map(([label])=>label)]);
+  const header=dialog.firstElementChild;
+  if(header?.dataset?.layout!==layout){
+    const next=recreationHeader(dialog,place,title,id,extras,options);
+    next.dataset.layout=layout;
+    dialog.replaceChildren(next,...content);
+    return;
+  }
+  while(header.nextSibling)header.nextSibling.remove();
+  dialog.append(...content);
 }
 
 export function weeklyScoreRows(board,empty='No completed matches this week.'){
@@ -251,24 +272,33 @@ export function createTerraceUI({button, dialog, player, room, send, onOpen,onCl
         },true),resultAction('Rankings','ranks',()=>{ranking=true;if(connected)action('board',{game:selected});draw();})]});
     }
     return h('div.rec-content.rec-match',
-      matchLineup({players,looks:online?.looks,seat,round,values,animate,practice:!!solo||online?.practice}),
-      h('div.rec-turn',{role:'status'},h('strong',status),hint?h('span',hint):null),
-      isChess?chessBoard(round,seat,chessFrom,square=>selectChessSquare(round,square),animate):
-        isOware?owareBoard(round,seat,playing,turn,animate):ludoBoard(round,seat,playing,turn,animate),
+      h('div.rec-match-lead',matchLineup({players,looks:online?.looks,seat,round,values,animate,practice:!!solo||online?.practice}),
+        h('div.rec-turn',{role:'status'},h('strong',status),hint?h('span',hint):null)),
+      h('div.rec-play-area',isChess?chessBoard(round,seat,chessFrom,square=>selectChessSquare(round,square),animate):
+        isOware?owareBoard(round,seat,playing,turn,animate):ludoBoard(round,seat,playing,turn,animate)),
       isChess&&promotions.length?h('div.chess-promotion',h('strong','Promote to'),
         promotions.map(move=>control(pieceName[move.promotion],()=>playChessMove(move)))):null,
       selected==='ludo'&&playing?h('div.ludo-controls',
         ludoDie(round.die??last?.roll,animate&&last?.index===undefined),
         flickTray({request:flick=>submit({kind:'roll',flick}),enabled:round.turn===seat&&round.die===null,last,animate}),
         round.turn===seat&&round.die!==null?h('div.ludo-moves',round.legal.map(index=>control('Piece '+(index+1),()=>turn('token',index)))):null):null,
-      control(solo||online?.practice?'End practice':'Leave match',()=>{if(solo){reset();draw();}else action('leave');}));
+      resultAction(solo||online?.practice?'End practice':'Leave match','exit',()=>{if(solo){reset();draw();}else action('leave');}));
   }
   function draw(){
     if(!dialog.open)return;
     dialog.dataset.boardGame=selected;
     dialog.dataset.tableView=String(!rules&&!ranking&&(solo?solo.round.winner===null:online?.phase==='playing'));
-    const focus=document.activeElement?.dataset.move;
-    dialog.replaceChildren(recreationHeader(dialog,`Games Terrace · Table ${tableId?.split('-').at(-1).toUpperCase()??'A'}`,gameNames[selected],'terrace-title',controls?.()),
+    const focused=document.activeElement;
+    const focus=focused?.dataset.move;
+    const live=dialog.dataset.tableView==='true';
+    const leave=()=>{if(solo){reset();draw();}else action('leave');};
+    const rulesPage=()=>{rules=true;draw();};
+    const rankPage=()=>{ranking=true;if(connected)action('board',{game:selected});draw();};
+    const matchOptions=live?[
+      ['How to play','book',rulesPage],['Rankings','ranks',rankPage],
+      [solo||online?.practice?'End practice':'Leave match','exit',leave],
+    ]:[];
+    drawRecreation(dialog,`Games Terrace · Table ${tableId?.split('-').at(-1).toUpperCase()??'A'}`,gameNames[selected],'terrace-title',controls?.(),matchOptions,
       ranking?(connected?weeklyScoreRows(board):h('div.rec-content',h('p','Connect to see the weekly standings.'))):
       rules?h('div.rec-content',h('p',rulesCopy[selected]),
         control('Back to game',()=>{rules=false;draw();},true)):
@@ -277,7 +307,7 @@ export function createTerraceUI({button, dialog, player, room, send, onOpen,onCl
         control('How to play',()=>{rules=true;draw();}),
         (solo||online)?control('Rankings',()=>{ranking=true;if(connected)action('board',{game:selected});draw();}):null]:null,
         h('span',{role:'status'},notice)));
-    if(focus) Array.from(dialog.querySelectorAll('[data-move]')).find(n=>n.dataset.move===focus&&!n.disabled)?.focus();
+    if(focus) Array.from(dialog.querySelectorAll('[data-move]')).find(n=>n.dataset.move===focus&&!n.disabled)?.focus({preventScroll:true});
   }
   function open(){
     const table=nearby();

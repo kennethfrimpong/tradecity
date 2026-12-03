@@ -11,7 +11,7 @@ import { parkTableArrivalId } from './accra-park-layout.js';
 import { eventSnapshot,finishHunt,modernEventGames,npcAction,parkOpponent,piloloPace,playEvent,rivalSticks,startEvent,takeStick } from './park-event-rules.js';
 import { dots } from './park-table-rules.js';
 import { actor } from './visit-people.js';
-import { activityInvite,recreationHeader } from './terrace-ui.js';
+import { activityInvite,drawRecreation } from './terrace-ui.js';
 import './park-events-ui.css';
 
 const action=(text,onclick,style='',disabled=false,key)=>h('button',{className:style==='primary'?'rec-primary':'rec-control',
@@ -218,10 +218,10 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
     const scores=!isHunt?matchLineup({players:names(),looks:active?.looks,seat,round:view,values:stats,animate,
       practice:view.mode!=='multiplayer'}):null;
     return h('div.rec-content.rec-match',
-      scores,h('div.rec-turn',{role:'status'},h('strong',title),view.last?.points&&selected==='dame'?h('span',view.last.points+' captures'):
+      h('div.rec-match-lead',scores,h('div.rec-turn',{role:'status'},h('strong',title),view.last?.points&&selected==='dame'?h('span',view.last.points+' captures'):
         !inMotion&&view.last?.foul?h('span','Foul · ball in hand'):
         view.last?.effect?h('span',view.last.effect):
-        view.last?.capped?h('span','Seven-putt limit reached'):null),surface,
+        view.last?.capped?h('span','Seven-putt limit reached'):null)),h('div.rec-play-area',surface),
       playing&&isHunt?action('Back to the park',()=>dialog.close(),'primary'):null,
       action(offline?'End practice':'Leave game',()=>{if(offline){fresh();stand();draw();}else request('leave');}));
   }
@@ -229,15 +229,24 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
     if(!dialog.open)return;
     dialog.dataset.boardGame=selected;
     dialog.dataset.tableView=String(tab==='play'&&(Boolean(tableId)||selected==='mini-golf')&&(playState()?.winner===null||Date.now()<nextStroke));
-    const focus=document.activeElement?.dataset.eventKey;
+    const focused=document.activeElement;
+    const focus=focused?.dataset.eventKey;
+    const hand=dialog.querySelector('.market-hand .market-cards,.domino-hand');
+    const handScroll=hand?.scrollLeft??0;
+    const matchOptions=dialog.dataset.tableView==='true'?[
+      ['Rules','book',()=>changeTab('rules')],['Rankings','ranks',()=>changeTab('board')],
+      [offline?'End practice':'Leave game','exit',()=>{if(offline){fresh();stand();draw();}else request('leave');}],
+    ]:[];
     const venue=tableId?`${events[selected].venue} · Table ${tableId.at(-1).toUpperCase()}`:events[selected].venue;
-    dialog.replaceChildren(recreationHeader(dialog,venue,events[selected].name,'park-event-title',(tableId||selected==='mini-golf')&&controls?.()),
+    drawRecreation(dialog,venue,events[selected].name,'park-event-title',(tableId||selected==='mini-golf')&&controls?.(),matchOptions,
       h('nav.park-filter.park-event-tabs', [['play','Play'],['board','Rankings'],['rules','Rules']].map(([id,label])=>
         h('button',{type:'button','aria-pressed':tab===id,onclick:()=>changeTab(id)},label))),
       tab==='board'?leaderboard():tab==='rules'?h('div.rec-content',h('p',instructions[selected])):
         active?.phase==='lobby'?lobby():playState()?match():menu(),
       h('footer.rec-footer',h('span',{role:'status'},notice)));
-    if(focus)Array.from(dialog.querySelectorAll('[data-event-key]')).find(el=>el.dataset.eventKey===focus&&!el.disabled)?.focus();
+    if(focus)Array.from(dialog.querySelectorAll('[data-event-key]')).find(el=>el.dataset.eventKey===focus&&!el.disabled)?.focus({preventScroll:true});
+    const nextHand=dialog.querySelector('.market-hand .market-cards,.domino-hand');
+    if(nextHand&&handScroll)nextHand.scrollLeft=handScroll;
   }
   function nearby(){
     const {x,z,y}=player;

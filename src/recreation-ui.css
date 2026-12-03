@@ -17,7 +17,7 @@
   font:inherit; border-radius:8px;padding:9px 13px;min-height:42px;cursor:pointer;
   color:#233329;border:1px solid #817653;background:#fff6e0;
 }
-.rec-close {font-size:1.45rem;line-height:1;padding:5px 12px}
+.rec-close {display:inline-grid;place-items:center;width:44px;min-width:44px;min-height:44px;padding:0;line-height:1}
 .rec-primary {background:#283c30;color:#fff0c9;border-color:#283c30}
 .rec-control:disabled,.rec-primary:disabled {opacity:.5;cursor:default}
 .rec-dialog button:focus-visible,.dispatch-hud button:focus-visible {outline:3px solid #00846c;outline-offset:3px}
@@ -181,6 +181,10 @@ button.ludo-token {pointer-events:auto;cursor:pointer;outline:2px solid #49331c;
 .chair-notice{max-width:240px;padding:8px 12px;border-radius:7px;background:#20382c;color:#fff2d4;font-weight:650}
 @media(max-width:520px){.rec-head-actions,.rec-voice-tools{gap:4px}.rec-voice-tools{flex-direction:column}.rec-voice-tools .rec-control{min-height:34px}}
 .rec-head{position:relative}
+.rec-title{min-width:0}
+.rec-game-menu{display:none}
+.rec-match-lead{display:grid;gap:8px;min-width:0}
+.rec-play-area{min-width:0}
 .rec-voice-tools :is(.rec-board-voice,.rec-board-mic) {
   position:relative;display:inline-grid;place-items:center;width:44px;min-width:44px;min-height:44px;padding:0;font-size:16px;
 }

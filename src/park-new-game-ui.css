@@ -48,6 +48,7 @@
 .ball-pocket,.game-ball,.ball-aim,.putt-tee,.putt-slope,.putt-barrier{position:absolute}
 .ball-pocket,.game-ball,.putt-tee{transform:translate(-50%,-50%);aspect-ratio:1;border-radius:50%}
 .ball-pocket{z-index:5;min-width:16px;border:1px solid #727767;box-shadow:0 2px 3px #111d16 inset;background:#162821;padding:0}
+.ball-surface[data-game=mini-golf] .ball-pocket{pointer-events:none}
 .ball-pocket[data-selected="true"]{outline:2px solid #ffe9a5;outline-offset:2px}
 .game-ball{display:grid;place-items:center;min-width:8px;z-index:4;pointer-events:none;background:radial-gradient(circle at 28% 24%,#fff9dba0,transparent 44%),var(--ball-color);
   color:#31281b;box-shadow:0 1px 3px #0c160db4;font-size:clamp(.31rem,1vw,.55rem)}

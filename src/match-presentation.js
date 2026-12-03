@@ -23,7 +23,7 @@ export function matchLineup({players,looks=[],seat,round,values,animate,practice
       const look=looks[index]??(index===seat?playerLook():(practice||looks.length>0&&index>=looks.length)?castLooks[name]:undefined);
       const photo=characterPortrait(look);
       const initials=name.trim().split(/\s+/).slice(0,2).map(word=>[...word][0]).join('').toUpperCase();
-      return h('article.match-player',{dataset:{current,reaction:Boolean(animate&&(reaction||missed)),side:index}},
+      return h('article.match-player',{dataset:{current,reaction:Boolean(animate&&(reaction||missed)),mood:Boolean(reaction||missed),side:index}},
         h('div.match-face',photo?h('img',{src:photo,alt:'',draggable:false}):h('span',{'aria-hidden':'true'},initials)),
         h('div.match-player-info',h('strong',index===seat?'You':name),h('small',mood)),
         h('span.match-player-value',values[index]));
@@ -75,5 +75,5 @@ export function gameLobby({game,detail,primary,secondary=[],invite,board,ranking
         !connected?'Connect to see standings.':!board?'Loading standings…':rows?.length?'Accra':'No ranked finishes yet.'),
       rows?.length?h('ol',rows.slice(0,3).map((row,index)=>h('li',{value:row.rank??index+1},
         h('span',row.names.join(' + ')),row.points!=null?h('b',scoreLabel(row.points)):null))):null,
-      rankings));
+      h('div.game-lobby-rank-action',rankings)));
 }
