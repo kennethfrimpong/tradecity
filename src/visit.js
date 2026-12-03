@@ -901,7 +901,7 @@ function updateChallenge() {
 }
 function boardAction(){
   if(fameWall.near()&&!seated)return {
-    point:{x:wallOfFamePlace.look[0],z:wallOfFamePlace.look[1]},y:1.44,label:'Wall of Fame',
+    point:{x:wallOfFamePlace.look[0],z:wallOfFamePlace.look[1]+.31},y:.56,label:'Wall of Fame',
     run:fameWall.open,source:fameDialog,
   };
   if(watchTarget&&!watchButton.hidden)return {

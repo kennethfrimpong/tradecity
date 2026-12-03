@@ -327,7 +327,9 @@ async function worker() {
     process.send({t:'recreation-board',game,mode,keys,recipients:recipients([player])});
   }
   function rankResults(players,game,mode,entries,keys=activeKeys(players[0].room)){
-    process.send({t:'recreation-board',game,mode,entries,keys,recipients:recipients(players)});
+    const looks=new Map(players.map(player=>[rankingKey(player),player.look]));
+    const results=entries.map(entry=>({...entry,looks:entry.members.map(member=>looks.get(member))}));
+    process.send({t:'recreation-board',game,mode,entries:results,keys,recipients:recipients(players)});
   }
   const row=(players,points,ms)=>({members:players.map(rankingKey),names:players.map(p=>p.name),points,ms});
   function boardAudio(room,table,game,state) {
@@ -363,7 +365,7 @@ async function worker() {
   const chairs=createTableChairs(send,terrace,recreation,Date.now,audience);
   const maze=createParkMaze({send,
     requestBoard(player){process.send({t:'maze-board-read',recipients:recipients([player])});},
-    record(score, players){process.send({t:'maze-board-write',score,recipients:recipients(players)});},
+    record(score, players){process.send({t:'maze-board-write',score:{...score,looks:players.map(p=>p.look)},recipients:recipients(players)});},
   });
   let nextPlayer = 1, nextRoom = 1, access = defaultAccess;
   const canUseVoice = () => voiceEnabled && access.nearbyVoice.enabled;

@@ -1,10 +1,10 @@
+import { characterPortrait } from './character-portraits.js';
 import { uiIcon } from './ui-icons.js';
 import { gameSponsor } from './game-advertising.js';
 import { h } from './business/kit.js';
 import './match-presentation.css';
 
-const assets=import.meta.glob('./assets/cities/home/portraits/*.webp',{eager:true,query:'?url',import:'default'});
-export const matchPortrait=look=>assets[`./assets/cities/home/portraits/${look}.webp`];
+export { characterPortrait as matchPortrait } from './character-portraits.js';
 const playerLook=()=>{
   try {return JSON.parse(localStorage.getItem('tradecity.profile')??'null')?.look;}catch{return null;}
 };
@@ -21,7 +21,7 @@ export function matchLineup({players,looks=[],seat,round,values,animate,practice
       const missed=last?.capturedSeats?.includes(index);
       const mood=reaction|| (missed?'Back to start':current?'Thinking':'Watching');
       const look=looks[index]??(index===seat?playerLook():(practice||looks.length>0&&index>=looks.length)?castLooks[name]:undefined);
-      const photo=matchPortrait(look);
+      const photo=characterPortrait(look);
       const initials=name.trim().split(/\s+/).slice(0,2).map(word=>[...word][0]).join('').toUpperCase();
       return h('article.match-player',{dataset:{current,reaction:Boolean(animate&&(reaction||missed)),side:index}},
         h('div.match-face',photo?h('img',{src:photo,alt:'',draggable:false}):h('span',{'aria-hidden':'true'},initials)),

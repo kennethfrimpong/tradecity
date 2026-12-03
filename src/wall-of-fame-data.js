@@ -25,3 +25,5 @@ export function fameScore(id, row) {
   }
   return row.points+' pts';
 }
+
+export const playerInitials=name=>name.trim().split(/\s+/).slice(0,2).map(part=>[...part][0]??'').join('').toUpperCase();

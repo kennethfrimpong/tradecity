@@ -1,3 +1,4 @@
+import { rankLooks } from './recreation-board.mjs';
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { mazeCourse } from '../src/accra-park-layout.js';
 
@@ -29,8 +30,10 @@ export function createMazeBoard(path) {
     if(score.course!==prior.course||!['solo','team'].includes(score.mode))return false;
     const list=prior[score.mode];
     const old=list.find(entry=>key(entry)===key(score));
-    if(old&&old.ms<=score.ms)return true;
-    const next=[...list.filter(entry=>entry!==old),{names:score.names,ms:score.ms}]
+    const looks=rankLooks(score.names,score.looks);
+    const ms=Math.min(old?.ms??Infinity,score.ms);
+    if(old&&old.ms===ms&&!looks)return true;
+    const next=[...list.filter(entry=>entry!==old),{names:score.names,...(looks?{looks}:{}),ms}]
       .sort((a,b)=>a.ms-b.ms).slice(0,LIMIT);
     const update={...prior,[score.mode]:next};
     if(path){

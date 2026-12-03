@@ -1,3 +1,4 @@
+import { characterPortrait } from './character-portraits.js';
 import { iconButton, uiIcon } from './ui-icons.js';
 import { setSoundLevel } from './sound-levels.js';
 import { api, h } from './business/kit.js';
@@ -5,9 +6,6 @@ import { clearPlayerProfile, playerOutfit, savedPlayerProfile, showWardrobe } fr
 import { readVoicePreferences, saveVoicePreferences } from './voice-preferences.js';
 
 const button = (label, onclick, attributes = {}) => h('button', { type: 'button', onclick, ...attributes }, label);
-const portraits = import.meta.glob('./assets/cities/home/portraits/*.webp',{eager:true,query:'?url',import:'default'});
-const portraitUrl = index => portraits[`./assets/cities/home/portraits/${index}.webp`] ?? portraits['./assets/cities/home/portraits/0.webp'];
-
 function playerIcon(symbol) {
   const paths={
     wardrobe:'m8 4 4 2 4-2 5 4-3 4-2-1v9H8v-9l-2 1-3-4 5-4Z',
@@ -24,7 +22,7 @@ function playerIcon(symbol) {
 
 export function mountHomePlayer(dock, dialog, enterWithVoice) {
   const profile = savedPlayerProfile();
-  const image = portraitUrl(profile?.look ?? 0);
+  const image = characterPortrait(profile?.look) ?? characterPortrait(0);
   const wardrobe = () => showWardrobe(dialog, {
     profile: profile ?? { name: '', look: 0 },
     finish: refresh, back: () => dialog.close(),

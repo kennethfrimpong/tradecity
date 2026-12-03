@@ -10,6 +10,9 @@ export function weekStart(time) {
   return new Date((day-(day+3)%7)*DAY).toISOString().slice(0,10);
 }
 const validScores=(game,mode)=>game===hideGame?hideRoles.includes(mode):games.has(game)&&(eventModes.includes(mode)||eventIds.includes(game)&&['npc-easy','npc-advanced'].includes(mode));
+export const rankLooks=(names,looks)=>Array.isArray(looks)
+  ? names.map((_,index)=>Number.isInteger(looks[index])&&looks[index]>=0&&looks[index]<12?looks[index]:null)
+  : undefined;
 const order=(a,b)=>b.points-a.points||a.ms-b.ms||a.at-b.at;
 export function createRecreationBoard(path) {
   let data={};
@@ -18,7 +21,7 @@ export function createRecreationBoard(path) {
   function board(time,game,mode,keys,personalKeys=[]){
     const week=weekStart(time);
     const list=validScores(game,mode)&&data.week===week?data.rows?.[game]?.[mode]??[]:[];
-    const publicRows=list.map(({names,points,ms,attempts},i)=>({names,points,ms,attempts,rank:i+1}));
+    const publicRows=list.map(({names,looks,points,ms,attempts},i)=>({names,looks,points,ms,attempts,rank:i+1}));
     return {game,mode,week,city:publicRows.slice(0,10),room:publicRows.filter((_,i)=>list[i].members.every(key=>keys.includes(key))).slice(0,10),
       placements:personalKeys.map(key=>publicRows[list.findIndex(row=>row.members.includes(key))]??null)};
   }
@@ -32,11 +35,15 @@ export function createRecreationBoard(path) {
       if(!members?.length||members.length>4||members.length!==names?.length||
         !Number.isInteger(points)||points<0||points>1500||!Number.isInteger(ms)||ms<0||ms>2_700_000) return false;
       const key=[...members].sort().join('|');
-      const current={key,members,names,points,ms,at:time,attempts:1};
+      const looks=rankLooks(names,entry.looks);
+      const current={key,members,names,looks,points,ms,at:time,attempts:1};
       const old=next.find(row=>row.key===key);
       if(old){
         next=next.filter(row=>row!==old);
-        if(game==='pilolo'||game==='mini-golf'||mode==='solo')next.push(order(current,old)<0?current:old);
+        if(game==='pilolo'||game==='mini-golf'||mode==='solo'){
+          const best=order(current,old)<0?current:old;
+          next.push(looks?{...best,members,names,looks}:best);
+        }
         else next.push({...current,points:Math.min(1500,old.points+points),ms:Math.min(old.ms,ms),attempts:old.attempts+1});
       } else next.push(current);
     }

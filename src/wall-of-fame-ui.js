@@ -1,9 +1,24 @@
+import { characterPortrait } from './character-portraits.js';
 import { h } from './business/kit.js';
 import { wallOfFamePlace } from './accra-park-layout.js';
-import { fameGames, fameModes, fameScore } from './wall-of-fame-data.js';
+import { fameGames, fameModes, fameScore, playerInitials } from './wall-of-fame-data.js';
 import { recreationHeader } from './terrace-ui.js';
 import { uiIcon } from './ui-icons.js';
 import './wall-of-fame.css';
+
+function faceGroup(row) {
+  return h('div.fame-portraits',{dataset:{members:row.names.length}},row.names.map((name,i)=>{
+    const portrait=characterPortrait(row.looks?.[i]);
+    return portrait?h('img',{src:portrait,alt:'',decoding:'async'}):
+      h('span.fame-initials',{'aria-hidden':'true'},playerInitials(name));
+  }));
+}
+
+function plaque(row,game,label,onOpen) {
+  const contents=[faceGroup(row),h('span.fame-rank-mark',' #'+row.rank),
+    h('div.fame-nameplate',h('strong',row.names.join(' + ')),h('span',label),h('small',fameScore(game,row)))];
+  return onOpen?h('button.fame-plaque',{type:'button',onclick:onOpen},contents):h('li.fame-plaque',contents);
+}
 
 export function createFameWall({dialog,player,send,canOpen,onOpen,onClose}) {
   let connected=false, board=null, game=null, mode=null, nextRead=0, wall;
@@ -34,8 +49,10 @@ export function createFameWall({dialog,player,send,canOpen,onOpen,onClose}) {
         definition().modes.map(id=>option(id,fameModes[id])));
       modeSelect.value=mode;
     }
-    if(!preserveFilters)controls.replaceChildren(h('label',h('span',{id:'wall-fame-game-label'},'Game'),gameSelect),
-      modeSelect?h('label',h('span',{id:'wall-fame-mode-label'},'Mode'),modeSelect):null);
+    if(!preserveFilters){
+      controls.replaceChildren(h('label',h('span',{id:'wall-fame-game-label'},'Game'),gameSelect));
+      if(modeSelect)controls.append(h('label',h('span',{id:'wall-fame-mode-label'},'Mode'),modeSelect));
+    }
     if(!board){
       content.replaceChildren(h('p.fame-empty',{role:'status'},connected?'Loading this week’s rankings…':'Connect to the shared street to see rankings.'));
       return;
@@ -44,20 +61,24 @@ export function createFameWall({dialog,player,send,canOpen,onOpen,onClose}) {
     const caption=h('p.fame-week',uiIcon('ranks'),h('span','Accra · Week of '+week),
       !connected?h('span.fame-stale','Offline'):null);
     if(!game){
-      const tiles=fameGames.map(({id,name,modes})=>{
+      const tiles=fameGames.flatMap(({id,name,modes})=>{
         const group=modes.find(key=>groups(id)?.[key]?.length);
-        const leader=group&&groups(id)[group][0];
-        return h('button.fame-tile',{type:'button',onclick:()=>choose(id)},
-          h('strong',name), leader?h('span',leader.names.join(' + ')):null,
-          leader?h('small',fameModes[group]+' · '+fameScore(id,leader)):null);
+        if(!group)return [];
+        return [plaque(groups(id)[group][0],id,name+' · '+fameModes[group],()=>choose(id))];
       });
-      content.replaceChildren(caption,h('div.fame-grid',tiles));
+      content.replaceChildren(caption,tiles.length?h('div.fame-grid',tiles):h('p.fame-empty','No ranked finishes this week.'));
       return;
     }
     const rows=groups(game)?.[mode]??[];
-    content.replaceChildren(caption,rows.length?h('ol.fame-rows',rows.map(row=>
-      h('li',h('span.fame-position',{title:'Rank '+row.rank},'#'+row.rank),h('strong',row.names.join(' + ')),
-        h('span',fameScore(game,row))))):h('p.fame-empty','No ranked finishes in this group yet.'));
+    if(!rows.length){
+      content.replaceChildren(caption,h('p.fame-empty','No ranked finishes in this group yet.'));
+      return;
+    }
+    const plaques=h('ol.fame-grid.fame-podium',rows.slice(0,3).map(row=>plaque(row,game,definition().name)));
+    const remaining=rows.length>3?h('ol.fame-rows',{start:4},rows.slice(3).map(row=>
+      h('li',h('span.fame-position','#'+row.rank),faceGroup(row),h('strong',row.names.join(' + ')),
+        h('span',fameScore(game,row))))):undefined;
+    content.replaceChildren(caption,plaques,...(remaining?[remaining]:[]));
   }
   function open(){
     if(dialog.open||!nearest()||!canOpen())return;

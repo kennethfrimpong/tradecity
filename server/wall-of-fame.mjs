@@ -10,7 +10,7 @@ export function createFameBoard(recreation, maze) {
     const mazeRows=maze.board(time);
     const games=fameGames.map(({id,modes})=>({id, groups:Object.fromEntries(modes.map(mode=>{
       const rows=id==='maze'
-        ? mazeRows[mode].map(({ms,names},index)=>({ms,names,rank:index+1}))
+        ? mazeRows[mode].map(({ms,names,looks},index)=>({ms,names,...(looks?{looks}:{}),rank:index+1}))
         : recreation.board(time,id,mode,[]).city;
       return [mode,rows];
     }))}));
