@@ -1,9 +1,10 @@
 import { golfHoles } from './park-golf-rules.js';
-import { parkPavilionGames, nearestParkTable } from './accra-park-layout.js';
+import { parkPavilionGames, nearestParkTable, parkGamePlace } from './accra-park-layout.js';
 
 const pavilionPlaces=Object.fromEntries(parkPavilionGames.map(({id,name,spots})=>{
   const [[x,z]]=spots;
-  return [id,{name,venue:id==='eight-ball'?'Parkside Billiards':'Promenade Tables',point:[x,z+1.95],look:[x,z]}];
+  const [point]=parkGamePlace(id+'-a',0).approaches;
+  return [id,{name,venue:id==='eight-ball'?'Parkside Billiards':'Promenade Tables',point,look:[x,z]}];
 }));
 export const events = {
   'kite-calabash':{...pavilionPlaces['kite-calabash'],summary:'Match suits or numbers, shop the open market, and empty your hand first.',

@@ -163,6 +163,11 @@
   #park-maze-dialog .maze-head h1 { font-size:1.65rem; }
 }
 
+@media (max-width:360px) {
+  .match-lineup[data-count="4"] .match-face { grid-row:1;height:22px; }
+  .match-lineup[data-count="4"] .match-player-value { grid-column:1/-1;text-align:center; }
+}
+
 @media (orientation:landscape) and (max-height:540px) {
   .rec-dialog[data-table-view=true] { width:min(710px,calc(100% - 16px)); }
   .rec-dialog[data-table-view=true] .rec-match:has(:is(.dame-grid,.chess-board,.ludo-board,.oware-board)) {

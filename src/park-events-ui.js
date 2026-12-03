@@ -387,10 +387,12 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
   }
   return {
     mount,tick,
-    leaveTable(){
-      if(!tableId)return;
+    leaveTable(reason=''){
+      if(!tableId||(!offline&&!active))return;
       if(active&&active.phase!=='finished')request('leave');
       fresh();
+      notice=reason;
+      draw();
     },
     update(){
       const close=(selected==='mini-golf'&&(active||offline)&&onPuttingCourse(player.x,player.z,player.y))?'mini-golf':nearby();

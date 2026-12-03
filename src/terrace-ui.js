@@ -326,9 +326,12 @@ export function createTerraceUI({button, dialog, player, room, send, onOpen,onCl
   button.onclick=open;
   dialog.addEventListener('close',()=>{clearTimeout(timer);onClose();});
   return {
-    leave(){
+    leave(reason=''){
+      if(!canResume())return;
       if(solo)reset();
       else if(myTable()){if(online.phase!=='finished')action('leave');online=null;}
+      notice=reason;
+      draw();
     },
     update(){
       const table=nearby();

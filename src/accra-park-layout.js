@@ -178,11 +178,13 @@ export function nearParkTable(id,x,z,y,radius=2.12){
 export const terraceArrival = { id:'games-terrace', name:'Games Terrace', description:'Chess, Oware, Ludo, Dame and Dominoes',
   x:62.9,z:120.3,yaw:Math.PI/2,pitch:.15 };
 export const parkTableArrivalId=tableId=>'terrace-'+tableId;
-export const parkTableArrivals=parkGameTables.map(table=>({
-  id:parkTableArrivalId(table.tableId),name:`${table.name} · Table ${table.station}`,
-  description:table.annex?'Accra Park':'Games Terrace',x:table.annex?table.x:table.x+({A:-1.6,B:1.6,C:0,D:0}[table.station]),z:table.z+(table.annex?2.02:'CD'.includes(table.station)?-1.62:0),
-  yaw:table.annex?0:{A:Math.PI/2,B:-Math.PI/2,C:Math.PI,D:Math.PI}[table.station],pitch:.15,
-}));
+export const parkTableArrivals=parkGameTables.map(table=>{
+  const [x,z]=table.annex?parkGamePlace(table.tableId,0).approaches[0]:[
+    table.x+{A:-1.6,B:1.6,C:0,D:0}[table.station],table.z+('CD'.includes(table.station)?-1.62:0),
+  ];
+  return {id:parkTableArrivalId(table.tableId),name:`${table.name} · Table ${table.station}`,
+    description:table.annex?'Accra Park':'Games Terrace',x,z,yaw:Math.atan2(table.x-x,z-table.z),pitch:.15};
+});
 
 export const parkAccess = {
   approach:[69.24,87.5,73.70,96.46],

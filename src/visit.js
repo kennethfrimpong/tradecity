@@ -710,13 +710,13 @@ function toggleSeat() {
     social.chairAction({t:'chair-sit',table:seat.tableId,index:seat.index});
   } else startSeating(seat,'casual');
 }
-function standUp(release=true) {
+function standUp(release=true,reason='') {
   const current = seated ?? transitionSeat;
   if(!current || current.phase==='stand')return;
   if(release && current.spot.tableId){
     social.chairAction?.({t:'chair-leave'});
-    terrace.leave();
-    parkEvents.leaveTable();
+    terrace.leave(reason);
+    parkEvents.leaveTable(reason);
     boardWorld?.practice(null,false);
   }
   if(!seated){transitionSeat=null;player.pose=0;return;}
@@ -748,8 +748,9 @@ function tickSeat(dt) {
     Object.assign(player,{x:motion.x,y:motion.y,z:motion.z});
     if(step.elapsed>6.5 || moved<.002 && step.elapsed>1){
       if(Math.hypot(player.x-spot.x,player.z-spot.z)>.88){
-        standUp();
-        showChairNotice('The chair is blocked. Try from the other side.');
+        const reason='The chair is blocked. Try from the other side.';
+        standUp(true,reason);
+        showChairNotice(reason);
       }else {step.phase='turn';step.elapsed=0;step.exit=[player.x,player.y,player.z];}
     }
     return moved;
