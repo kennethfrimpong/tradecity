@@ -25,7 +25,7 @@ export function flickTray({request,enabled,last,animate}) {
   button.onpointerup=event=>{
     if(!start)return;
     const [x,y,at]=start;start=null;
-    const dx=event.clientX-x,dy=event.clientY-y,gain=1.3*Math.min(1.2,210/Math.max(130,performance.now()-at));
+    const dx=event.clientX-x,dy=event.clientY-y,gain=.65+Math.min(.9,210/Math.max(130,performance.now()-at));
     request(Math.hypot(dx,dy)<9?[45,-17]:diceFlick([dx*gain,dy*gain]));
   };
   button.onpointercancel=()=>{start=null;};

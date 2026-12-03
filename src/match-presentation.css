@@ -75,3 +75,5 @@
 .game-lobby[data-game="dominoes"] .game-lobby-decoration{width:48px;right:12px;background:radial-gradient(circle,#e7d5ad 16%,transparent 18%) 0 0/17px 19px,#172d27}
 .game-lobby[data-game="maze"] .game-lobby-decoration,.game-lobby[data-game="pilolo"] .game-lobby-decoration{background:repeating-linear-gradient(90deg,#bdb48150 0 3px,transparent 3px 12px),repeating-linear-gradient(#315944 0 9px,#658164 9px 14px)}
 .game-lobby[data-game="dispatch"] .game-lobby-decoration,.game-lobby[data-game="seek"] .game-lobby-decoration{background:repeating-linear-gradient(135deg,#e4bd793e 0 5px,transparent 5px 20px),#365748}
+
+.ludo-controls:has(.ludo-flight) .ludo-die{visibility:hidden}

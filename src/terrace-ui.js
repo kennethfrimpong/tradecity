@@ -269,7 +269,7 @@ export function createTerraceUI({button, dialog, player, room, send, onOpen,onCl
         solo||online?.round?play():online?.phase==='lobby'?lobby():home(),
       h('footer.rec-footer',ranking?control('Back to game',()=>{ranking=false;draw();}):!rules?[
         control('How to play',()=>{rules=true;draw();}),
-        control('Rankings',()=>{ranking=true;board=null;if(connected)action('board',{game:selected});draw();})]:null,
+        (solo||online)?control('Rankings',()=>{ranking=true;if(connected)action('board',{game:selected});draw();}):null]:null,
         h('span',{role:'status'},notice)));
     if(focus) Array.from(dialog.querySelectorAll('[data-move]')).find(n=>n.dataset.move===focus&&!n.disabled)?.focus();
   }
@@ -326,7 +326,7 @@ export function createTerraceUI({button, dialog, player, room, send, onOpen,onCl
           if(message.time!==undefined)clockOffset=message.time-Date.now();
           const before=online;
           if(message.phase==='playing'&&online?.phase!=='playing')board=null;
-        online=message;selected=message.game;tableId=message.table??tableId;notice='';
+          online=message;selected=message.game;tableId=message.table??tableId;notice='';
           if(message.practice){
             if(message.phase==='finished')say(tableId,'finish',1);
             else if(!before?.round)say(tableId,'start',1);

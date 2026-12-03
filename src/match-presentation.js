@@ -7,7 +7,7 @@ export const matchPortrait=look=>assets[`./assets/cities/home/portraits/${look}.
 const playerLook=()=>{
   try {return JSON.parse(localStorage.getItem('tradecity.profile')??'null')?.look;}catch{return null;}
 };
-const castLooks={'Nana Kofi':5,'Auntie Esi':3,Kojo:0,Abena:2,Kofi:5,Akua:7};
+const castLooks={'Nana Kofi':2,'Auntie Esi':1,Kojo:0,Abena:4,Kofi:6,Akua:8};
 
 export function matchLineup({players,looks=[],seat,round,values,animate,practice=false}) {
   const last=round.last;
@@ -19,7 +19,7 @@ export function matchLineup({players,looks=[],seat,round,values,animate,practice
         last.promotes||last.promotion?'Promoted':last.roll?'Rolled '+last.roll:last.tile?'Tile placed':null);
       const missed=last?.capturedSeats?.includes(index);
       const mood=reaction|| (missed?'Back to start':current?'Thinking':'Watching');
-      const look=looks[index]??(index===seat?playerLook():practice?castLooks[name]:undefined);
+      const look=looks[index]??(index===seat?playerLook():(practice||looks.length>0&&index>=looks.length)?castLooks[name]:undefined);
       const photo=matchPortrait(look);
       const initials=name.trim().split(/\s+/).slice(0,2).map(word=>[...word][0]).join('').toUpperCase();
       return h('article.match-player',{dataset:{current,reaction:Boolean(animate&&(reaction||missed)),side:index}},
