@@ -106,6 +106,7 @@ function startStudio() {
     sceneView();
   }
   function setMode(next) {
+    if(mode==='drive'&&next!=='drive')models[selected].group.position.set(0,0,0);
     mode=next;keys.clear();
     window.speechSynthesis?.cancel();
     if(next==='talk'){
