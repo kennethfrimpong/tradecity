@@ -10,9 +10,9 @@ function paintedBoard(type) {
   sheet.width=sheet.height=256;
   const ctx=sheet.getContext('2d');
   ctx.fillStyle='#d3b47d';ctx.fillRect(0,0,256,256);
-  const cell=type==='ludo'?16:30, gutter=type==='ludo'?8:8, count=type==='ludo'?15:8;
+  const cell=type==='ludo'?16:24, gutter=8, count=type==='ludo'?15:10;
   for(let z=0;z<count;z++)for(let x=0;x<count;x++) {
-    if(type==='checkers')ctx.fillStyle=(x+z)%2?'#40352e':'#dbb581';
+    if(type==='dame')ctx.fillStyle=(x+z)%2?'#40352e':'#dbb581';
     else {
       const quadrant=x<6&&z<6?0:x>8&&z<6?1:x>8&&z>8?2:x<6&&z>8?3:-1;
       ctx.fillStyle=palette[quadrant]??'#f3dfb2';
@@ -68,6 +68,15 @@ export function buildParkGameTables(b,m,paintedSign) {
           ellipsoid(u+Math.cos(theta)*.031,.867+(n%2)*.004,v+Math.sin(theta)*.029,.014,.010,.017,seeds[(i+n)%3],flat);
         }
       }
+    }else if(id==='dominoes'){
+      const ivory=finish('#eadaa9');
+      for(let i=0;i<7;i++){
+        const dx=(i-3)*.103,dz=(i%3-1)*.075;
+        box(x+dx,.827,z+dz,.086,.026,.041,ivory,flat);
+        for(const side of [-1,1])for(let pip=0;pip<1+(i+side+1)%3;pip++){
+          cylinder(x+dx+side*.021,.843,z+dz+(pip-1)*.009,.003,.003,.002,pit,flat,8);
+        }
+      }
     }else{
       const board=paintedBoard(id);
       mesh(new THREE.PlaneGeometry(.69,.69),board,x,.821,z,{rotation:[-Math.PI/2,0,0],shadow:false});
@@ -93,7 +102,7 @@ export function buildParkGameTables(b,m,paintedSign) {
 
   const sign=paintedSign([
     {text:'GAMES TERRACE',y:55,size:99,family:'"Barlow Condensed"',weight:850,color:'#fcebd0'},
-    {text:'OWARE  /  LUDO  /  CHECKERS',y:124,size:42,family:'"Barlow Condensed"',weight:700,color:'#efc78c'},
+    {text:'OWARE  /  LUDO  /  DAME  /  DOMINOES',y:124,size:34,family:'"Barlow Condensed"',weight:700,color:'#efc78c'},
   ],'#294635',850,170);
   for(const offset of [-1.03,1.03]){box(64.6+offset,1.27,117.7,.11,2.54,.11,frame);block(64.6+offset,117.7,.13,.13,0,2.54);}
   box(64.6,2.29,117.7,2.52,.51,.095,frame);

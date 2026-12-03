@@ -21,7 +21,7 @@ export function roomsUrl() {
   return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/rooms`;
 }
 
-export function setupOnlineStreet({ scene, world, player, profile, voiceControls, onInvitation, onRoomJoin, onPresence, onTheme, boutique, rides, maze, terrace, dispatch }) {
+export function setupOnlineStreet({ scene, world, player, profile, voiceControls, onInvitation, onRoomJoin, onPresence, onTheme, boutique, rides, maze, terrace, dispatch, parkEvents }) {
   const asked = new URLSearchParams(location.search).get('online')?.trim();
   let name = profile?.name ?? (asked?.slice(0, 16) || localStorage.getItem('tradecity.name') || 'Visitor');
   const storedLook = Number(localStorage.getItem('tradecity.look'));
@@ -43,6 +43,11 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
   if (!profile && look !== 0) wear(look);
 
   const wardrobeToken = boutique?.roomToken;
+  let recreationId;
+  try {
+    recreationId=localStorage.getItem('tradecity.recreation-id')??crypto.randomUUID();
+    localStorage.setItem('tradecity.recreation-id',recreationId);
+  } catch {}
   const others = new Map();   // id → { name, look, avatar, tag, frames: [[time, x, y, z, yaw, speed, jump]], yaw }
   let socket, incoming, reconnect, resumeTicket, presenceState='active', lastActivity=0, me = null, room = null, roomName = '', code = '', capacity = 0, autoCapacity = 0, status = 'connecting', retry = 1000, sendIn = 0, lastSent = '';
 
@@ -109,6 +114,7 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
     maze?.connection(false);
     terrace?.connection(false);
     dispatch?.connection(false);
+    parkEvents?.connection(false);
     status = code === 4003 ? 'removed' : code === 4005 ? 'idle' : 'offline';
     me = room = null;
     for (const id of [...others.keys()]) forget(id);
@@ -138,7 +144,7 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
     else { status = 'connecting'; socket = candidate; }
     candidate.onopen = () => {
       retry = 1000;
-      if (!ticket) candidate.send(JSON.stringify({ t: 'hi', name, look, wardrobe: wardrobeToken, zone: Intl.DateTimeFormat().resolvedOptions().timeZone }));
+      if (!ticket) candidate.send(JSON.stringify({ t: 'hi', name, look, wardrobe: wardrobeToken, recreationId, zone: Intl.DateTimeFormat().resolvedOptions().timeZone }));
       lastSent = '';
     };
     candidate.onmessage = ({ data }) => {
@@ -162,11 +168,13 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
         maze?.connection(message.maze===true);
         terrace?.connection(message.terrace===true);
         dispatch?.connection(message.dispatch===true);
+        parkEvents?.connection(message.parkEvents===true);
         if(joiningCode) (onResult ?? onRoomJoin)?.(null);
       }
       else if (candidate === socket && message.t?.startsWith('voice-')) voice.receive(message);
       else if (candidate === socket && message.t?.startsWith('ride-')) rides?.receive(message);
       else if (candidate === socket && message.t?.startsWith('table-')) terrace?.receive(message);
+      else if (candidate === socket && message.t?.startsWith('park-')) parkEvents?.receive(message);
       else if (candidate === socket && message.t?.startsWith('dispatch-')) dispatch?.receive(message);
       else if (candidate === socket && message.t?.startsWith('maze-')) maze?.receive(message);
       else if (candidate === socket && message.t === 'room-invite-ready') onInvitation?.({ ...message, roomName: message.roomName ?? roomName });
@@ -209,6 +217,7 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
     maze?.connection(false);
     terrace?.connection(false);
     dispatch?.connection(false);
+    parkEvents?.connection(false);
     clearTimeout(reconnect);
     closeSocket(incoming); incoming = null;
     closeSocket(socket);

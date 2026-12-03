@@ -15,6 +15,7 @@ import { createAtlas } from './atlas.js';
 import { createMinimap } from './minimap.js';
 import { createQuality, qualityModes } from './quality.js';
 import { exchange, garden, inExchange, inGarden, inGardenDistrict } from './garden-layout.js';
+import { createParkEventUI } from './park-events-ui.js';
 import { createTerraceUI } from './terrace-ui.js';
 import { createDispatchUI } from './dispatch-ui.js';
 import { createMazeUI } from './park-maze-ui.js';
@@ -145,6 +146,8 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
       <span id="real-shop-indicator" class="merchant-mark" hidden>Real shop</span>
       <button type="button" id="visit-maze" class="visit-order" hidden><kbd>E</kbd>${icon('leaf')}<span>Hedge maze</span></button>
       <button type="button" id="visit-terrace" class="visit-order" hidden><kbd>E</kbd><span>Play board game</span></button>
+      <button type="button" id="visit-park-event" class="visit-order" hidden><kbd>E</kbd><span>Play park game</span></button>
+      <button type="button" id="visit-pilolo-stick" class="visit-order" hidden><kbd>E</kbd><span>Pick up stick</span></button>
       <button type="button" id="visit-dispatch" class="visit-order" hidden><kbd>E</kbd><span>Trotro Dispatch</span></button>
       <button type="button" id="visit-garden" class="visit-order" hidden><kbd>E</kbd>${icon('leaf')}<span>Start garden loop</span></button>
       <button type="button" id="visit-lift" class="visit-order" hidden><kbd>E</kbd>${icon('lift')}<span>Use the lift</span></button>
@@ -165,6 +168,8 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
   <div id="ride-strip" hidden></div>
   <button type="button" class="maze-strip" id="maze-strip" aria-label="Maze progress" hidden><time></time><span></span></button>
   <aside id="dispatch-hud" class="dispatch-hud" aria-label="Trotro crew controls" hidden></aside>
+  <button class="park-event-strip" type="button" id="park-event-strip" hidden></button>
+  <dialog id="park-event-dialog" class="rec-dialog" aria-labelledby="park-event-title"></dialog>
   <dialog id="terrace-dialog" class="rec-dialog" aria-labelledby="terrace-title"></dialog>
   <dialog id="dispatch-dialog" class="rec-dialog" aria-labelledby="dispatch-title"></dialog>
   <dialog id="park-maze-dialog" aria-labelledby="maze-title"></dialog>
@@ -209,6 +214,9 @@ const profileButton = document.querySelector('#player-profile-button');
 const shopButton = document.querySelector('#visit-shop');
 const shopAssistanceIndicator = document.querySelector('#shop-assistance-indicator');
 const gardenButton = document.querySelector('#visit-garden');
+const parkEventButton = document.querySelector('#visit-park-event');
+const parkEventDialog = document.querySelector('#park-event-dialog');
+const piloloStickButton = document.querySelector('#visit-pilolo-stick');
 const terraceButton = document.querySelector('#visit-terrace');
 const terraceDialog = document.querySelector('#terrace-dialog');
 const dispatchButton = document.querySelector('#visit-dispatch');
@@ -245,7 +253,7 @@ const sitButton = document.querySelector('#visit-sit');
 const moveTools = document.querySelector('.visit-move-tools');
 let liftControl,phone,dispatch, riding=false, justExitedRide=false;
 let assistant;
-const openPanel = () => [dialog, mapDialog, shopDialog, ordersDialog, setupDialog, peopleDialog, roomInviteDialog, voiceDialog, shopVoiceDialog, phoneDialog, liftDialog, mazeDialog, terraceDialog, dispatchDialog].find(panel => panel.open);
+const openPanel = () => [dialog, mapDialog, shopDialog, ordersDialog, setupDialog, peopleDialog, roomInviteDialog, voiceDialog, shopVoiceDialog, phoneDialog, liftDialog, mazeDialog, terraceDialog, dispatchDialog, parkEventDialog].find(panel => panel.open);
 const modalOpen = () => Boolean(openPanel());
 peopleButton.onclick = () => {
   if(liftControl?.busy())return;
@@ -656,6 +664,10 @@ const maze=createMazeUI({button:mazeButton,dialog:mazeDialog,strip:document.quer
 const openRecreation=()=>{atlas?.manual();resetInputs();endConvo(true);};
 const terrace=createTerraceUI({button:terraceButton,dialog:terraceDialog,player,send:message=>social.sendActivity?.(message),
   room:()=>social.room?.(),onOpen:openRecreation,onClose:resumeWalk});
+const parkEvents=createParkEventUI({
+  button:parkEventButton,dialog:parkEventDialog,strip:document.querySelector('#park-event-strip'),collect:piloloStickButton,
+  player,send:message=>social.sendActivity?.(message),room:()=>social.room?.(),onOpen:openRecreation,onClose:resumeWalk,canOpen:()=>!modalOpen(),
+});
 let world;
 let playing = false;
 let nightAmount = 0;
@@ -742,6 +754,7 @@ function updateHint() {
   const activity=gardenWalk.update(time);
   maze.update(time);
   terrace.update();
+  parkEvents.update();
   dispatch?.update();
   const next = seated ? '' : inLift ? liftControl.status() : activity ? activity : (inside || businessAt(player.x,player.z)) && !(shop || atCounter || talk || chatting || !document.querySelector('#nav-guide').hidden) ? (businessAt(player.x,player.z)?.food || inside ? 'Walk up to the counter to order' : 'Walk up to the counter') : '';
   if (lastHint !== next) {
@@ -920,6 +933,8 @@ function interact(jumpIfIdle = false) {
   if (seated) standUp();
   else if (!liftButton.hidden) liftButton.click();
   else if (!shopButton.hidden) browse();
+  else if (!piloloStickButton.hidden) piloloStickButton.click();
+  else if (!parkEventButton.hidden) parkEventButton.click();
   else if (!mazeButton.hidden) mazeButton.click();
   else if (!terraceButton.hidden) terraceButton.click();
   else if (!dispatchButton.hidden) dispatchButton.click();
@@ -1215,6 +1230,7 @@ async function run(profile, openVoice) {
       if(transition!=='aboard')capsule.place(x,0,z);
   }
 
+  parkEvents.mount(scene,world.findRoute);
   dispatch=createDispatchUI({button:dispatchButton,dialog:dispatchDialog,hud:document.querySelector('#dispatch-hud'),player,scene,physics,
     send:message=>social.sendActivity?.(message),room:()=>social.room?.(),onOpen:openRecreation,onClose:resumeWalk,position:vehiclePosition});
   phone=createStreetPhone({dialog:phoneDialog,strip:document.querySelector('#ride-strip'),scene,player,
@@ -1232,7 +1248,7 @@ async function run(profile, openVoice) {
   if(sharedStreet){
     peopleButton.hidden=true;
     import('./online-street.js').then(({setupOnlineStreet})=>{
-      social=setupOnlineStreet({scene,world,player,profile,boutique,rides:phone,maze,terrace,dispatch,onTheme:setRoomTheme,onInvitation:showRoomInvite,onPresence:showPresence,onRoomJoin(error){
+      social=setupOnlineStreet({scene,world,player,profile,boutique,rides:phone,maze,terrace,dispatch,parkEvents,onTheme:setRoomTheme,onInvitation:showRoomInvite,onPresence:showPresence,onRoomJoin(error){
         if(!error)return;
         if(!modalOpen())roomInviteDialog.showModal();
         showRoomInvite({error});
@@ -1310,6 +1326,7 @@ async function run(profile, openVoice) {
     if(!modalOpen())atlas.update();
     phone.render(dt,gameHour);
     dispatch.render(dt,gameHour);
+    parkEvents.tick();
     const wasRiding=riding;
     accumulated += dt;
     while (accumulated >= fixedStep) {
@@ -1377,7 +1394,7 @@ async function run(profile, openVoice) {
         area: currentShop(player.x,player.z,player.y)?.id ?? (insideMall(player.x,player.z)?'mall':inRoom()?'restaurant':inExchange(player.x,player.z)?exchange.id:insidePark(player.x,player.z)?'accra-park':inGarden(player.x,player.z)?garden.id:inGardenDistrict(player.x,player.z)?'garden district':inCourtyard(player.x,player.z)?'palm court':eastLocation(player.x,player.z)?.toLowerCase()??(player.x>17&&player.z>20?'market lane':'street')), navigation:atlas.info(), atCounter: counterRange(),
         mallLevel:insideMall(player.x,player.z)?floorNumber(player.y):null,lift:liftControl.info(),
         shared:social.info(), theme:roomTheme, audio:audio.info(), ambientShoppers:world.ambientCount(), ticket: dialog.open, pedestrians:world.positions(), pedestrianGaits:world.pedestrianGaits(), floorHeight:Number(player.y.toFixed(3)),
-        gardenWalk:gardenWalk.info(),maze:maze.info(),terrace:terrace.info(),dispatch:dispatch.info(),minimap:minimap.info(), viewYaw:player.yaw, facing:player.facing, streetLife:world.streetState(),
+        gardenWalk:gardenWalk.info(),maze:maze.info(),terrace:terrace.info(),parkEvents:parkEvents.info(),dispatch:dispatch.info(),minimap:minimap.info(), viewYaw:player.yaw, facing:player.facing, streetLife:world.streetState(),
         avatarPose: {
           speed: +gaitSpeed.toFixed(3),
           joints: Object.fromEntries(['Hips','LeftFoot','RightFoot','Head'].map(name => {

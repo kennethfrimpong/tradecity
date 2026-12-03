@@ -114,7 +114,7 @@ export const parkBackdropTrees=Array.from({length:23},(_,i)=>{
 });
 
 // The terrace is beside the lawn pavilion, outside the main walking lanes.
-export const gamesTerrace={left:61.8,right:67.4,front:118.1,back:130.9};
+export const gamesTerrace={left:61.8,right:67.4,front:118.1,back:134.65};
 export const gamesPlace={
   id:'park-games',name:'Games Terrace',category:'Park recreation',location:'Accra Park',
   point:[61.9,123.1],look:[64.7,124.6],keywords:'oware ludo checkers board games table terrace courtyard recreation',
@@ -122,7 +122,8 @@ export const gamesPlace={
 export const parkGameTables=[
   {id:'oware',x:64.6,z:120.3},
   {id:'ludo',x:64.6,z:124.5},
-  {id:'checkers',x:64.6,z:128.7},
+  {id:'dame',x:64.6,z:128.7},
+  {id:'dominoes',x:64.6,z:132.7},
 ];
 export function parkGameSeat(table,side) {
   return {x:table.x,y:.04,z:table.z+side*.74,facing:side<0?Math.PI:0,label:'games seat'};

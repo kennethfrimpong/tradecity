@@ -1,3 +1,4 @@
+import { eventPlaces } from './recreation-layout.js';
 import { inBounds, mallForecourt } from './mall-wing-layout.js';
 import { courtyard, courtyardName, inCourtyard, places, stalls } from './district.js';
 import { dispatchPlace } from './dispatch-route.js';
@@ -71,7 +72,7 @@ const contains=(list,word)=>list.some(term=>term===word || (word.length>=3 && te
 
 const describe = place=>{
   const area=areaInfo[place.id], own=ownDetails[place.id];
-  const kind=[garden.id,parkPlace.id,gamesPlace.id,'mall-garden','mall-stage'].includes(place.id)?'activities':area?'area':
+  const kind=(place.id.startsWith('park-')&&place.category==='Park recreation')||[garden.id,parkPlace.id,gamesPlace.id,'mall-garden','mall-stage'].includes(place.id)?'activities':area?'area':
     place.mall && !place.products?'stairs':place.food || place.id==='ama' || place.id==='fanmilk'?'food':
     place.category==='Transport'?'transit':place.side && !place.mall || place.id==='momo' || place.kind==='bank' || place.kind==='salon'?'services':'shops';
   const location=place.mall?mallName+' · '+mallLevels[place.level].name:place.location??
@@ -91,7 +92,7 @@ const describe = place=>{
     searchExtra:tokens([place.keywords,own?.extra,location,kind].filter(Boolean).join(' ')),
   };
 };
-const allPlaces = () => [...places,marketLane,palmCourt,parkPlace,gamesPlace,parkParkingPlace,dispatchPlace,...eastPlaces];
+const allPlaces = () => [...places,marketLane,palmCourt,parkPlace,gamesPlace,parkParkingPlace,dispatchPlace,...eastPlaces,...eventPlaces];
 export const destinations = allPlaces().map(describe);
 export const landmarkPlaces = destinations.filter(place=>place.area);
 // Real stores (src/stores.js) rename shops after this module loads; the lists are rebuilt in place.

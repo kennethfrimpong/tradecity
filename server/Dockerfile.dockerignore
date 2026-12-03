@@ -29,3 +29,8 @@
 !server/trotro-dispatch.mjs
 !src/terrace-rules.js
 !src/dispatch-route.js
+!server/park-events.mjs
+!server/recreation-board.mjs
+!src/recreation-layout.js
+!src/park-table-rules.js
+!src/park-event-rules.js

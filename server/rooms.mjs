@@ -26,6 +26,8 @@ import { decodePosition, encodeSnapshot } from './protocol.mjs';
 import { resourceSampler, startRoomOperations } from './room-ops.mjs';
 import { voiceEnabled, voiceOperator, voiceWorker } from './voice-pilot.mjs';
 import { createStreetRides } from './street-rides.mjs';
+import { createParkEvents } from './park-events.mjs';
+import { createRecreationBoard } from './recreation-board.mjs';
 import { createTerraceGames } from './terrace-games.mjs';
 import { createTrotroDispatch } from './trotro-dispatch.mjs';
 import { createParkMaze } from './park-maze.mjs';
@@ -78,6 +80,7 @@ function primary() {
   const roomCodes = new Map();
   const hostClaims = new Map(), hostedRooms = new Map();
   const mazeBoard=createMazeBoard(process.env.MAZE_SCORES_PATH);
+  const recreation=createRecreationBoard(process.env.RECREATION_SCORES_PATH);
   const sampleResources = resourceSampler();
   let health, resources;
   let stopping = false, access = defaultAccess, accountRestrictions = [];
@@ -125,6 +128,11 @@ function primary() {
       if (w && message?.t === 'load') { w.players = message.players; w.seats = message.seats; w.stats = message.stats; w.rooms = message.rooms ?? w.rooms; }
       if (message?.t === 'moderated' && pending.get(message.request)?.worker === proc.id) pending.get(message.request).done(message.result);
       if (message?.t === 'voice-report') void saveVoiceReport(proc,message);
+      if(message?.t==='recreation-board'){
+        const time=Date.now(), {game,mode,entries,keys,recipients}=message;
+        const saved=entries?recreation.save(time,game,mode,entries):undefined;
+        if(proc.isConnected())proc.send({t:'recreation-result',recipients,board:recreation.board(time,game,mode,keys),saved});
+      }
       if (message?.t === 'maze-board-read' || message?.t === 'maze-board-write') {
         const time=Date.now();
         const saved=message.score ? mazeBoard.save(time,message.score) : undefined;
@@ -301,6 +309,10 @@ function worker() {
   const terrace = createTerraceGames(send);
   const dispatch = createTrotroDispatch(send, markActive);
   const recipients=players=>players.map(p=>[p.room.id,p.id]);
+  const recreation=createParkEvents({send,
+    requestBoard(player,game,mode,keys){process.send({t:'recreation-board',game,mode,keys,recipients:recipients([player])});},
+    record(players,game,mode,entries,keys){process.send({t:'recreation-board',game,mode,entries,keys,recipients:recipients(players)});},
+  });
   const maze=createParkMaze({send,
     requestBoard(player){process.send({t:'maze-board-read',recipients:recipients([player])});},
     record(score, players){process.send({t:'maze-board-write',score,recipients:recipients(players)});},
@@ -358,7 +370,7 @@ function worker() {
     if (moved) Object.assign(player, moved);
     room.players.set(player.id, player);
     stats.joined++;
-    send(socket, { t: 'welcome', id: player.id, room: room.id, roomName: roomName(room.id), code: room.code, resume: player.resume, cap: CAPACITY, autoCap: AUTO_CAPACITY, theme: room.host?.theme, voice: canUseVoice(), maze:true, terrace:true, dispatch:true, voiceAccount: Boolean(boutiqueKey && FEATURES_URL) });
+    send(socket, { t: 'welcome', id: player.id, room: room.id, roomName: roomName(room.id), code: room.code, resume: player.resume, cap: CAPACITY, autoCap: AUTO_CAPACITY, theme: room.host?.theme, voice: canUseVoice(), maze:true, terrace:true, parkEvents:true, dispatch:true, voiceAccount: Boolean(boutiqueKey && FEATURES_URL) });
     if (player.name) roster(room);
     load();
     return player;
@@ -402,7 +414,7 @@ function worker() {
     activity(player, Date.now());
     player.room = next;
     next.players.set(player.id, player);
-    send(player.socket, { t: 'welcome', id: player.id, room: next.id, roomName: roomName(next.id), code: next.code, resume: player.resume, cap: CAPACITY, autoCap: AUTO_CAPACITY, theme: next.host?.theme, voice: canUseVoice(), maze:true, terrace:true, dispatch:true, voiceAccount: Boolean(boutiqueKey && FEATURES_URL) });
+    send(player.socket, { t: 'welcome', id: player.id, room: next.id, roomName: roomName(next.id), code: next.code, resume: player.resume, cap: CAPACITY, autoCap: AUTO_CAPACITY, theme: next.host?.theme, voice: canUseVoice(), maze:true, terrace:true, parkEvents:true, dispatch:true, voiceAccount: Boolean(boutiqueKey && FEATURES_URL) });
     roster(next);
     load(true);
     return { ok: true, room: next.id };
@@ -419,6 +431,7 @@ function worker() {
     if (!room.players.has(player.id)) return;
     dispatch.leave(player);
     terrace.leave(player);
+    recreation.leave(player);
     rides.leave(player);
     maze.leave(player);
     if (!room.players.delete(player.id)) return;
@@ -493,6 +506,7 @@ function worker() {
       const jump = was && Math.hypot(x - was[0], z - was[2]) > MAX_STEP ? 1 : 0;
       player.at = [x, y, z, yaw, speed, jump | (pose << 1)];
       maze.track(player,position);
+      recreation.track(player,position);
       player.room.dirty = true;
       return;
     }
@@ -500,6 +514,8 @@ function worker() {
     try { message = JSON.parse(data); } catch { return; }
     if (message?.t === 'hi' && !player.name) {
       player.name = clean(message.name);
+      if(typeof message.recreationId==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(message.recreationId))
+        player.recreationId=message.recreationId;
       player.look = Number.isInteger(message.look) ? Math.abs(message.look) % LOOKS : 0;
       player.outfit = wardrobe(message.wardrobe);
       const zone = message.zone;
@@ -510,10 +526,11 @@ function worker() {
       if (player.outfit !== outfit) { player.outfit = outfit; roster(player.room); }
     } else if (message?.t === 'room-invite' && player.name) { markActive(player); shareRoom(player); }
     else if (message?.t === 'room-activity' && player.name) markActive(player);
-    else if (typeof message?.t === 'string' && message.t.startsWith('ride-') && player.name && !player.dispatchCrew) rides.receive(player, message);
-    else if (typeof message?.t === 'string' && message.t.startsWith('table-') && player.name) { markActive(player); terrace.receive(player,message); }
-    else if (typeof message?.t === 'string' && message.t.startsWith('dispatch-') && player.name) dispatch.receive(player,message);
-    else if (typeof message?.t === 'string' && message.t.startsWith('maze-') && player.name && !player.dispatchCrew) {markActive(player);maze.receive(player,message);}
+    else if (typeof message?.t === 'string' && message.t.startsWith('ride-') && player.name && !player.dispatchCrew && !player.parkEvent) rides.receive(player, message);
+    else if (typeof message?.t === 'string' && message.t.startsWith('table-') && player.name && !player.parkEvent) { markActive(player); terrace.receive(player,message); }
+    else if (typeof message?.t === 'string' && message.t.startsWith('park-') && player.name) {markActive(player);recreation.receive(player,message);}
+    else if (typeof message?.t === 'string' && message.t.startsWith('dispatch-') && player.name && !player.parkEvent) dispatch.receive(player,message);
+    else if (typeof message?.t === 'string' && message.t.startsWith('maze-') && player.name && !player.dispatchCrew && !player.parkEvent) {markActive(player);maze.receive(player,message);}
     else if (typeof message?.t === 'string' && message.t.startsWith('voice-') && canUseVoice()){
       if(message.t==='voice-talk' && message.active===true && player.voice)markActive(player);
       voice.receive(player, message);
@@ -529,6 +546,7 @@ function worker() {
       const time=Date.now();
       rides.tick(room, time, TICK / 1000);
       terrace.tick(room,time);
+      recreation.tick(room,time);
       dispatch.tick(room,time,TICK / 1000);
       if (!room.dirty) continue;
       room.dirty = false;
@@ -582,6 +600,11 @@ function worker() {
         if (message.ticket) process.send({ t: 'arrived', ticket: message.ticket });
         socket.resume();
       });
+    } else if (message?.t === 'recreation-result') {
+      for(const [room,id] of message.recipients){
+        const player=rooms.get(room)?.players.get(id);
+        if(player)send(player.socket,{t:'park-board',...message.board,saved:message.saved});
+      }
     } else if (message?.t === 'maze-board-result') {
       for (const [room,id] of message.recipients) {
         const player=rooms.get(room)?.players.get(id);
