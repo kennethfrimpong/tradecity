@@ -1,3 +1,4 @@
+import { npcLevel } from '../src/npc-difficulty.js';
 import { randomInt } from 'node:crypto';
 import { nearestParkTable } from '../src/accra-park-layout.js';
 import { expireChessClock, gameNames, newTableGame, npcTableMove, tableMove, tableSeats, tableSnapshot } from '../src/terrace-rules.js';
@@ -11,6 +12,7 @@ const matchLimit = 45 * 60_000;
 export function createTerraceGames(send, { now = Date.now, roll = () => randomInt(1, 7), record, requestBoard, boardAudio, audience, physicalDice } = {}) {
   const push = (player, message) => send(player.socket, message);
   const note = (player, reason) => push(player, { t: 'table-note', reason });
+  let nextAdvancedChessMove=-Infinity;
   const tables = room => room.terraceTables ??= new Map();
   const list = room => [...tables(room).values()].map(table =>
     ({ game: table.game, table:table.id, occupied: table.people.length, playing: Boolean(table.round), practice:Boolean(table.practice) }));
@@ -79,11 +81,10 @@ export function createTerraceGames(send, { now = Date.now, roll = () => randomIn
         player.chair?.table!==id || !player.chair.practice)return note(player,'This practice table is unavailable.');
       const started=now();
       const table={id,game,room,practice:true,people:[player],names:[player.name,...npcNames[game]],
-        started,expires:started+matchLimit,round:newTableGame(game,tableSeats(game))};
+        started,expires:started+matchLimit,round:newTableGame(game,tableSeats(game),undefined,npcLevel(message.difficulty))};
       player.terraceTable=table;
       player.chair=null;
       tables(room).set(id,table);
-      boardAudio?.(room,id,game);
       broadcast(table);
       availability(room);
       return;
@@ -138,8 +139,13 @@ export function createTerraceGames(send, { now = Date.now, roll = () => randomIn
       const round = table.round;
       if(round&&expireChessClock(round,time)){boardAudio?.(room,table.id,table.game,round);broadcast(table);finish(table);continue;}
       if (!round || time < table.nextMove || round.winner !== null || round.turn < table.people.length) continue;
-      tableMove(round, round.turn, npcTableMove(round), toss());
+      if (round.game==='chess' && round.difficulty==='advanced') {
+        // Stagger lookahead across rooms sharing this worker.
+        if (time<nextAdvancedChessMove)continue;
+        nextAdvancedChessMove=time+40;
+      }
       table.nextMove = time + 650;
+      if(!tableMove(round, round.turn, npcTableMove(round), toss()))continue;
       boardAudio?.(room,table.id,table.game,round);
       broadcast(table);
       if (round.winner !== null) finish(table);

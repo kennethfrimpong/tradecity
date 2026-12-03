@@ -4,6 +4,7 @@ import { boardReaction, boardSound, commentatorLines, gameEffects } from './recr
 export function createParkGameAudio(audio, listener, spectators, rivals, localComment) {
   const lastReaction = new Map();
   const timers = new Set();
+  const commentTimes = new Map();
   let lastComment = -Infinity, warmed = false, nextMurmur = 0;
   let tracked = new Map();
 
@@ -21,7 +22,7 @@ export function createParkGameAudio(audio, listener, spectators, rivals, localCo
     timers.add(id);
   }
   function reaction(key,x,z,kind,comment) {
-    if(!closeTo(x,z,16))return;
+    if(!audio.enabled||!closeTo(x,z,16))return;
     const now=performance.now();
     const nearby=spectators(x,z);
     const real=rivals(x,z);
@@ -31,9 +32,11 @@ export function createParkGameAudio(audio, listener, spectators, rivals, localCo
       lastReaction.set(key,now);
       cue('game-crowd-'+kind,x,z, Math.min(.85,.18+total*.085), 13);
     }
-    const spokenByCrowd=comment&&localComment?.(key,comment);
-    if(!spokenByCrowd&&comment&&commentatorLines['game-commentator-'+comment]&&now-lastComment>(final?3500:10000)){
-      lastComment=now;
+    if(!comment||now-lastComment<(final?3500:12000)||
+      now-(commentTimes.get(comment)??-Infinity)<(comment==='check'?45000:18000))return;
+    lastComment=now;
+    commentTimes.set(comment,now);
+    if(!localComment?.(key,comment)&&commentatorLines['game-commentator-'+comment]){
       later(total?670:180,()=>cue('game-commentator-'+comment,x,z, .79, 15));
     }
   }

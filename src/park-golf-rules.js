@@ -46,12 +46,13 @@ export function moveGolf(state,seat,move){
   return true;
 }
 
-export function golfBot(state,seat,random){
+export function golfBot(state,seat,random,level){
   const hole=golfHoles[state.hole],pos=state.positions[seat];
   const target=hole.guide.find(([x])=>x>=pos[0]+.49)??[hole.holes[0].x,hole.holes[0].y];
   const dx=target[0]-pos[0],dy=target[1]-pos[1];
   const distance=Math.hypot(dx,dy);
-  const angle=Math.atan2(dy,dx)*180/Math.PI+(random()-.5)*3.2;
+  const spread=level==='easy'?16:level==='advanced'?.9:4.2;
+  const angle=Math.atan2(dy,dx)*180/Math.PI+(random()-.5)*spread;
   const power=Math.max(5,Math.min(100,Math.round((Math.sqrt(distance*2.3)+distance*.43-.21)/.067)));
   return {kind:'putt',angle,power};
 }

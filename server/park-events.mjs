@@ -1,3 +1,4 @@
+import { npcRankingMode } from '../src/npc-difficulty.js';
 import { randomInt } from 'node:crypto';
 import { atEvent, eventCapacity, eventIds, isParkTableEvent, onPuttingCourse, parkEventTable, shotPace, supportsSolo } from '../src/recreation-layout.js';
 import { insidePark, mazeWalls, pondBands } from '../src/accra-park-layout.js';
@@ -62,11 +63,11 @@ export function createParkEvents({send,record,requestBoard,boardAudio,audience,n
   }
   function begin(session,time){
     const seats=session.mode==='npc'?2:session.mode==='solo'&&session.game!=='mini-golf'?2:session.people.length;
-    session.state=startEvent(session.game,session.mode,time,random,seats);
+    session.state=startEvent(session.game,session.mode,time,random,seats,session.difficulty);
     session.shotAt=time;
     session.expires=time+(session.game==='pilolo'?huntLife:roundLife);
     session.botAt=time+680;
-    if(session.table)boardAudio?.(session.room,session.table,session.game);
+    if(session.table&&session.mode!=='npc')boardAudio?.(session.room,session.table,session.game);
     if(session.game==='pilolo')session.progress=new Map(session.people.map(p=>[p,{position:p.at,time,credit:1.4}]));
     publish(session,time);
   }
@@ -79,7 +80,7 @@ export function createParkEvents({send,record,requestBoard,boardAudio,audience,n
     else if(game==='pilolo')results=[entry(people,state.winner===0?4:3)];
     else if(mode==='solo')results=[entry(people,state.score[0])];
     else results=people.map((p,i)=>entry([p],state.winner===i?3:state.winner===-1?1:0));
-    record(people,game,mode,results,rankKeys(session.room));
+    record(people,game,npcRankingMode(mode,state.difficulty),results,rankKeys(session.room));
   }
   function change(session,time){
     if(session.table)boardAudio?.(session.room,session.table,session.game,session.state);
@@ -94,7 +95,7 @@ export function createParkEvents({send,record,requestBoard,boardAudio,audience,n
     if(t==='park-sync')return sync(player);
     if(t==='park-board'){
       if(eventIds.includes(game)&&boardModes.includes(mode)&&time-(player.parkBoardAsked??-Infinity)>=120){
-        player.parkBoardAsked=time;sendBoard(player,game,mode);
+        player.parkBoardAsked=time;sendBoard(player,game,npcRankingMode(mode,message.difficulty));
       }
       return;
     }
@@ -119,7 +120,7 @@ export function createParkEvents({send,record,requestBoard,boardAudio,audience,n
         session.people.push(player);player.parkEvent=session;sessions(room).add(session);
         publish(session,time);announce(room);
       } else {
-        const session={room,game,table,mode,people:[player]};
+        const session={room,game,table,mode,people:[player],difficulty:message.difficulty};
         player.parkEvent=session;sessions(room).add(session);begin(session,time);
       }
       return;

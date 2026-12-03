@@ -32,11 +32,17 @@ export function moveDots(state,seat,move){
   return true;
 }
 
-export function dotsBot(state,random){
+export function dotsBot(state,random,level){
   const candidates=state.edges.flatMap((owner,edge)=>{
     if(owner!==-1)return [];
     const open=boxesByEdge[edge].map(index=>dotBoxes[index].filter(line=>state.edges[line]===-1).length);
-    return [{edge,rank:open.filter(count=>count===1).length*8-open.filter(count=>count===2).length*3+random()}];
+    const takes=open.filter(count=>count===1).length;
+    const offers=open.filter(count=>count===2).length;
+    if(level==='easy')return [{edge,rank:takes*.35+random()}];
+    const other=level==='advanced'&&offers
+      ? dotBoxes.filter(box=>!box.includes(edge)&&box.filter(line=>state.edges[line]===-1).length===1).length
+      : 0;
+    return [{edge,rank:takes*8-offers*(level==='advanced'?4:3)-(takes?0:other*.8)+random()}];
   });
   candidates.sort((a,b)=>b.rank-a.rank);
   return {kind:'edge',edge:candidates[0].edge};

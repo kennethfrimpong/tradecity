@@ -88,13 +88,16 @@ export function moveMarket(state,seat,move,random) {
   return true;
 }
 
-export function marketBot(state,seat) {
+export function marketBot(state,seat,level) {
   const hand=state.hands[seat];
   const suits=marketSuits.map((_,suit)=>hand.filter(id=>marketCard(id).suit===suit).length);
   const legal=legalMarketCards(state,seat).sort((a,b)=>{
     const merit=id=>{
       const card=marketCard(id);
-      return (card.number===3?16:card.number===8?12:card.suit===null?-6:0)+(suits[card.suit]??0);
+      const blocks=card.number===3||card.number===8;
+      const close=state.hands.some((other,index)=>index!==seat&&other.length<=2);
+      const urgency=level==='advanced'&&close?(blocks?9:card.suit===null?6:0):0;
+      return (card.number===3?16:card.number===8?12:card.suit===null?-6:0)+(suits[card.suit]??0)+urgency;
     };
     return merit(b)-merit(a);
   });

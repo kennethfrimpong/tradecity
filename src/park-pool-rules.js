@@ -88,7 +88,7 @@ export function movePool(state,seat,move) {
 const aimAt=(from,to)=>Math.atan2(to[1]-from[1],to[0]-from[0])*180/Math.PI;
 const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 
-export function poolBot(state,seat,random){
+export function poolBot(state,seat,random,level){
   const cue=state.balls[0];
   if(state.breaking)return {kind:'shot',angle:aimAt(cue,state.balls.find((ball,id)=>id&&ball)),power:88};
   const group=state.groups[seat], onEight=finishGroup(state,seat);
@@ -103,6 +103,7 @@ export function poolBot(state,seat,random){
       power:Math.min(83,35+Math.round((distance(from,ghost)+length)*18))};
   })).sort((a,b)=>b.rank-a.rank);
   const best=candidates[0];
-  return best?{kind:'shot',angle:best.angle+(random()-.5)*1.15,power:best.power,pocket:best.pocket,cue:best.from}:
+  const spread=level==='easy'?12:level==='advanced'?.45:3.1;
+  return best?{kind:'shot',angle:best.angle+(random()-.5)*spread,power:best.power,pocket:best.pocket,cue:best.from}:
     {kind:'shot',angle:0,power:55,pocket:0,cue};
 }

@@ -36,9 +36,13 @@ export function boardSound(game,state){
 }
 
 export function boardReaction(game,state){
-  if(state?.winner!==null&&state?.winner!==undefined)return state.winner===-1?['laugh','draw']:['cheer','finish'];
-  if(state?.check)return ['cheer','check'];
-  if(game==='ludo'&&state.last?.captured)return ['boo','setback'];
-  if(state?.last?.captures||state?.last?.taken?.length>1)return ['cheer','capture'];
+  if(Number.isInteger(state?.winner)){
+    const won=state.winner!==-1;
+    const reaction=won?'cheer':'laugh';
+    return state.difficulty?[reaction]:[reaction,won?'finish':'draw'];
+  }
+  if(game==='chess'&&state?.last?.san?.endsWith('+'))return ['cheer','check'];
+  if(game==='ludo'&&state?.last?.captured)return ['boo'];
+  if((game==='dame'&&state?.last?.promotes)||(game==='oware'&&state?.last?.taken?.length>1))return ['cheer'];
   return null;
 }

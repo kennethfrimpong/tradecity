@@ -1,4 +1,5 @@
 import { Chess } from 'chess.js';
+import { npcLevel, rankBotMoves } from './npc-difficulty.js';
 
 export const gameNames = { chess: 'Chess', oware: 'Oware', ludo: 'Ludo' };
 export const ludoColors = ['Red', 'Gold', 'Green', 'Blue'];
@@ -173,8 +174,9 @@ function moveLudo(state, move, roll) {
   return true;
 }
 
-export function newTableGame(game, seats, startTime) {
+export function newTableGame(game, seats, startTime, difficulty) {
   const round = { game, turn: 0, winner: null, last: null, revision: 0 };
+  if (difficulty !== undefined) round.difficulty = npcLevel(difficulty);
   if(game==='chess')return {...round,chess:new Chess(),clock:startTime===undefined?null:{since:startTime,remaining:[chessClockMs,chessClockMs]}};
   if (game === 'oware') {
     const pits = Array(12).fill(4);
@@ -197,27 +199,100 @@ export function tableSnapshot(state) {
     state.game === 'oware' ? owareMoves(state) : ludoMoves(state).map(choice => choice.index) };
 }
 
+const chessValue = {p:1,n:3.2,b:3.3,r:5,q:9,k:0};
+
+function chessBot(board, level, random) {
+  const legal = board.moves({verbose:true});
+  if (!legal.length) return null;
+  const merit = move => {
+    const center = 'cdef'.includes(move.to[0]) && '3456'.includes(move.to[1]);
+    const develops = ['n','b'].includes(move.piece) && '18'.includes(move.from[1]);
+    return (move.san.endsWith('#') ? 100 : 0) + (chessValue[move.captured] ?? 0) +
+      (chessValue[move.promotion] ?? 0) * .9 + (center ? .24 : 0) + (develops ? .27 : 0) +
+      (move.san.startsWith('O-O') ? .65 : 0);
+  };
+  const ranked = rankBotMoves(legal, merit, random);
+  let move = ranked[0];
+  if (level === 'easy' && !move.san.endsWith('#')) {
+    const shortlist = ranked.slice(0, Math.min(legal.length, 9));
+    move = shortlist[Math.floor(random()*shortlist.length)];
+  }
+  if (level !== 'easy' && !move.san.endsWith('#')) {
+    // Search a bounded shortlist to keep a busy room worker responsive.
+    const candidates = ranked.slice(0, level === 'advanced' ? 9 : 4);
+    const evaluated = rankBotMoves(candidates, candidate => {
+      board.move(candidate);
+      try {
+        const enemy = board.turn();
+        const defended = board.attackers(candidate.to, candidate.color).length;
+        const hanging = board.attackers(candidate.to, enemy).length && !defended
+          ? chessValue[candidate.promotion ?? candidate.piece] : 0;
+        if (level === 'medium') return merit(candidate) - hanging * .82;
+        const threat = board.moves({verbose:true}).reduce((worst, reply) => {
+          if (reply.san.endsWith('#')) return 100;
+          if (!reply.captured) return worst;
+          const defenders = board.attackers(reply.to, candidate.color).length;
+          const target = chessValue[reply.captured];
+          return Math.max(worst, defenders ? target - chessValue[reply.piece] : target);
+        }, 0);
+        return merit(candidate) - threat - hanging * .15;
+      } finally { board.undo(); }
+    },random);
+    move = evaluated[0];
+  }
+  const {from,to,promotion} = move;
+  return {kind:'chess',from,to,promotion};
+}
+
+function owareBot(state, level, random) {
+  const choices = owareMoves(state);
+  const pick = moves => moves[Math.floor(random()*moves.length)];
+  if (level === 'easy') return {kind:'pit',index:pick(choices)};
+  const after = (round,index) => {
+    const next = {...round,score:[...round.score],positions:new Map(round.positions)};
+    moveOware(next,{kind:'pit',index});
+    return next;
+  };
+  const ranked = rankBotMoves(choices, index => {
+    const played = after(state,index);
+    if (played.winner === state.turn) return 30;
+    if (played.winner === 1 - state.turn) return -30;
+    const reward = played.last.captured;
+    if (level === 'medium' || played.winner !== null) return reward;
+    const worst = Math.max(0,...owareMoves(played).map(reply => {
+      const response = after(played,reply);
+      return response.winner === played.turn ? 25 : response.last.captured;
+    }));
+    return reward - worst;
+  },random);
+  return {kind:'pit',index:ranked[0]};
+}
+
 export function npcTableMove(state, random = Math.random) {
-  const pick = choices => choices[Math.floor(random() * choices.length)];
-  if(state.chess){
-    const value={p:1,n:3,b:3,r:5,q:9,k:0};
-    const options=state.chess.moves({verbose:true}).map(move=>({move,score:
-      (move.san.endsWith('#')?100:0)+(value[move.captured]??0)*3+(value[move.promotion]??0)*2+
-      ('cdef'.includes(move.to[0])&&'3456'.includes(move.to[1])?.75:0)+random()}));
-    options.sort((a,b)=>b.score-a.score);
-    const {from,to,promotion}=options[0].move;
-    return {kind:'chess',from,to,promotion};
-  }
-  if (state.game === 'oware') {
-    const choices = owareMoves(state);
-    const preference = index => {
-      const { after, last } = sow(state.pits, index);
-      return Math.floor(last / 6) !== state.turn && [2, 3].includes(after[last]);
-    };
-    return { kind: 'pit', index: pick(choices.filter(preference).length ? choices.filter(preference) : choices) };
-  }
-  if (state.die === null) return { kind: 'roll' };
+  const level = npcLevel(state.difficulty);
+  if (state.chess) return chessBot(state.chess,level,random);
+  if (state.game === 'oware') return owareBot(state,level,random);
+  if (state.die === null) return {kind:'roll'};
   const choices = ludoMoves(state);
-  const preferred = choices.filter(move => move.destination === goal || move.destination === 0);
-  return { kind: 'token', index: pick(preferred.length ? preferred : choices)?.index };
+  if (level === 'easy') return {kind:'token',index:choices[Math.floor(random()*choices.length)]?.index};
+  const ranked = rankBotMoves(choices, ({destination}) => {
+    if (destination === goal) return 10;
+    if (destination === 0) return 5;
+    if (level === 'medium') return 0;
+    if (destination >= homeAt) return 4;
+    const cell = (destination + state.turn * 13) % 52;
+    if (safe.has(cell)) return 3 + destination / 52;
+    let rank = destination / 52;
+    state.tokens.forEach((pieces,seat) => {
+      if (seat === state.turn) return;
+      for (const progress of pieces) {
+        if (progress < 0 || progress >= homeAt) continue;
+        const gap = (cell - (progress + seat * 13) % 52 + 52) % 52;
+        if (gap === 0) rank += 6;
+        else if (gap <= 6) rank -= 1;
+      }
+    });
+    return rank;
+  },random);
+  return {kind:'token',index:ranked[0]?.index};
 }

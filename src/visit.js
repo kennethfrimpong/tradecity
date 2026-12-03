@@ -852,9 +852,9 @@ function chairMessage(message, me) {
   }
 }
 const practice={
-  online(table,game){
+  online(table,game,difficulty){
     if(!social.chairs?.())return false;
-    pendingPractice={table,start:()=>social.sendActivity?.({t:'table-practice',table,game})};
+    pendingPractice={table,start:()=>social.sendActivity?.({t:'table-practice',table,game,difficulty})};
     social.chairAction({t:'chair-practice',table,index:0});
     return true;
   },

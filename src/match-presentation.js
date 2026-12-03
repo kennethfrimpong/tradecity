@@ -38,7 +38,7 @@ export function matchOutcome(winner,seat,players,complete=false){
 
 export function resultPresenter(playMusic) {
   let shown, hero;
-  return (key,{tone,title,detail,stats=[],rank,ranked,board,rankLabel='Accra weekly rank',actions=[]})=>{
+  return (key,{tone,title,detail,stats=[],rank,ranked,board,rankLabel='Accra weekly rank',actions=[],note})=>{
     const reveal=shown!==key;
     if(reveal){shown=key;playMusic?.(tone);}
     const celebrate=reveal&&(tone==='win'||tone==='complete');
@@ -53,6 +53,7 @@ export function resultPresenter(playMusic) {
       hero,
       h('div.match-result-body',
         h('dl.match-result-stats',[...stats,standing].map(([value,label])=>h('div',h('dt',label),h('dd',value)))),
+        note?h('p.match-result-note',h('strong',note.title),h('span',note.detail)):null,
         h('div.match-result-actions',actions),gameSponsor('park-game-results')));
   };
 }

@@ -9,6 +9,7 @@ export function createBoardGameWorld(scene, speech, player) {
   let shared = [], practice = null, challenges = [];
   const performers = new Map(), flags = new Map(), cues = new Map();
   const reach = new Vector3();
+  const lastLine=new Map();
   let time = 0, caption;
   function update() {
     const wanted = new Map();
@@ -40,7 +41,11 @@ export function createBoardGameWorld(scene, speech, player) {
     }
   }
   function say(table, cue, index) {
-    cues.set(table,{cue,index,until:time+5});
+    const layout=parkGameTables.find(item=>item.tableId===table);
+    const line=layout&&boardLines[layout.id]?.[cue];
+    if(!line||time-(lastLine.get(line)??-Infinity)<60)return;
+    lastLine.set(line,time);
+    cues.set(table,{cue,index,line,until:time+5});
   }
   return {
     practice(table, enabled){
@@ -81,7 +86,7 @@ export function createBoardGameWorld(scene, speech, player) {
         if(cue.until<=time){cues.delete(table);continue;}
         const options=[...performers.values()].filter(entry=>entry.person&&entry.layout.tableId===table);
         const entry=options.find(option=>option.index===cue.index)??options[0];
-        if(entry){entry.line = {text:boardLines[entry.layout.id][cue.cue], until:cue.until}; cues.delete(table);}
+        if(entry){entry.line = {text:cue.line, until:cue.until}; cues.delete(table);}
       }
       for(const entry of performers.values()){
         const {person,layout,spot,voice}=entry;
@@ -112,7 +117,7 @@ export function createBoardGameWorld(scene, speech, player) {
     },
     hasPractice:table=>practice?.table===table,
     active:table=>practice?.table===table||shared.some(game=>game.table===table),
-    caption:table=>caption?.table===table&&caption.until>time?caption:null,
+    caption:table=>caption&&caption.table===table&&caption.until>time?caption:null,
     info:()=>({challenges, actors:[...performers.values()].map(({name,spot,person})=>({name,at:spot,visible:Boolean(person?.group.visible)}))}),
   };
 }

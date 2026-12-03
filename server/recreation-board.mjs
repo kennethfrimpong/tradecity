@@ -9,7 +9,7 @@ export function weekStart(time) {
   const day=Math.floor(time/DAY);
   return new Date((day-(day+3)%7)*DAY).toISOString().slice(0,10);
 }
-const validScores=(game,mode)=>game===hideGame?hideRoles.includes(mode):games.has(game)&&eventModes.includes(mode);
+const validScores=(game,mode)=>game===hideGame?hideRoles.includes(mode):games.has(game)&&(eventModes.includes(mode)||eventIds.includes(game)&&['npc-easy','npc-advanced'].includes(mode));
 const order=(a,b)=>b.points-a.points||a.ms-b.ms||a.at-b.at;
 export function createRecreationBoard(path) {
   let data={};

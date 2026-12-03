@@ -84,3 +84,8 @@
   .rec-dialog[data-board-game="ludo"][data-table-view="true"] .ludo-tray{min-height:47px}
   .rec-dialog[data-board-game="ludo"][data-table-view="true"] .rec-match > .rec-control{min-height:36px;padding-block:5px}
 }
+
+.npc-difficulty{display:grid;gap:4px;color:inherit;font-size:.76rem;font-weight:700;min-width:0}
+.npc-difficulty select{width:100%;min-height:40px;padding:5px 8px;background:#fff7e6;border:1px solid #9d8d70;border-radius:7px;color:#24362b;font:inherit;font-size:1rem}
+.npc-difficulty .rec-muted{margin:0;line-height:1.35;font-weight:500}
+.match-result-note{display:grid;gap:3px;padding:9px 11px;margin:10px 0;border-left:3px solid #bf9857;font-size:.83rem}
