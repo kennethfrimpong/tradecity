@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#171e19">
+    <title>Street Characters · TradeCity</title>
+    <script type="module" src="/src/city-pet-preview.js"></script>
+  </head>
+  <body>
+    <header class="site-bar">
+      <a href="./" class="wordmark">TradeCity<span> / Accra</span></a>
+      <span>Character studio</span>
+    </header>
+    <main>
+      <section class="stage" aria-labelledby="page-title">
+        <h1 id="page-title">Street characters</h1>
+        <div class="stage-bar">
+          <div role="group" aria-label="Camera view">
+            <button type="button" id="portrait" aria-pressed="true">Character</button>
+            <button type="button" id="lineup" aria-pressed="false">Compare all</button>
+          </div>
+          <button type="button" id="reset">Reset angle</button>
+        </div>
+        <div id="pet-stage">
+          <canvas id="pet-model" aria-label="Interactive 3D character viewer"></canvas>
+          <div id="pet-line" role="status" hidden></div>
+          <div id="pet-fallback" role="status" hidden>3D playback needs WebGL.</div>
+        </div>
+        <div class="stage-floor">
+          <p id="selected-pet" aria-live="polite"></p>
+          <div class="motion" role="group" aria-label="Character animations">
+            <button type="button" id="idle" aria-pressed="true">Idle</button>
+            <button type="button" id="walk" aria-pressed="false">Walk</button>
+            <button type="button" id="talk" aria-pressed="false">Talk</button>
+            <button type="button" id="drive" aria-pressed="false">Take control</button>
+          </div>
+          <p id="movement-hint" hidden>Move with WASD, arrow keys, or the on-screen arrows.</p>
+          <div id="movement" role="group" aria-label="Walk controls" hidden>
+            <button type="button" data-key="arrowleft" aria-label="Walk left">←</button>
+            <button type="button" data-key="arrowup" aria-label="Walk forward">↑</button>
+            <button type="button" data-key="arrowdown" aria-label="Walk backward">↓</button>
+            <button type="button" data-key="arrowright" aria-label="Walk right">→</button>
+          </div>
+        </div>
+      </section>
+      <div class="roster" id="roster" role="group" aria-label="Choose a character"></div>
+    </main>
+  </body>
+</html>
