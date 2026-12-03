@@ -57,6 +57,7 @@
   }
   .rec-dialog[data-table-view=true] .rec-head { padding-block:5px; }
   .rec-dialog[data-table-view=true] > .park-event-tabs,
+  .rec-dialog:has(.match-result) > .park-event-tabs,
   .rec-dialog[data-table-view=true] > .rec-footer:not(:has(> span:not(:empty))),
   .rec-dialog[data-table-view=true] .rec-match > .rec-control { display:none; }
   .rec-dialog[data-table-view=true] .rec-content { gap:7px;padding:7px 9px 11px; }
@@ -156,6 +157,7 @@
   .stroke-inputs > button { grid-column:1/-1; }
   .ball-pocket:not(:disabled)::after { content:'';position:absolute;inset:-12px;border-radius:50%; }
   .park-event-strip { position:fixed;top:calc(env(safe-area-inset-top) + 5.25rem);bottom:auto; }
+  body:has(.dispatch-hud:not([hidden])) .minimap { visibility:hidden; }
   .dispatch-hud .dispatch-end { min-width:44px;min-height:44px; }
   .dispatch-hud .dispatch-controls > :is(.rec-control,.rec-primary) { flex:1;min-height:44px; }
   #park-maze-dialog { box-sizing:border-box;max-height:calc(100dvh - 14px);padding:10px 11px; }
