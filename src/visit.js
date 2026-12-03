@@ -138,10 +138,10 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
   </header>
   <button type="button" class="minimap" aria-label="Open neighborhood map" title="Open neighborhood map" hidden><canvas aria-hidden="true"></canvas></button>
   <aside id="nav-guide" hidden><b class="nav-arrow">↑</b><div><strong></strong><small></small></div><button data-cancel aria-label="Cancel route">×</button><button data-follow>Follow route</button></aside>
+  <button id="nearby-action" type="button" class="nearby-action" hidden><kbd></kbd><span></span></button>
   <div class="visit-stage-note" aria-live="polite">
     <section id="visit-convo" class="visit-convo" hidden aria-label="Conversation"><header><strong></strong><button type="button" class="convo-close" aria-label="End conversation">×</button></header><div class="convo-copy" aria-live="polite"><div class="convo-product" hidden></div><p></p></div><div class="convo-replies"></div></section>
     <div id="visit-hint" class="visit-hint">Loading the street…</div>
-    <button id="nearby-action" type="button" class="nearby-action" hidden><kbd></kbd><span></span></button>
     <div id="visit-speech" class="visit-speech" hidden></div>
     <div class="visit-actions">
       <button type="button" id="visit-chat" class="visit-order" hidden><kbd>T</kbd>${icon('talk')}<span></span></button>
@@ -904,7 +904,7 @@ function positionAction(){
   nearbyAction.style.left=((actionPoint.x+1)*50)+'%';
   const cap=mobile()?66:71;
   nearbyAction.style.top=Math.min(cap,screenY)+'%';
-  nearbyAction.style.setProperty('--action-stem',Math.max(0,screenY-cap)*.48+'vh');
+  nearbyAction.style.setProperty('--action-stem',Math.min(44,Math.max(0,screenY-cap)*window.innerHeight/100)+'px');
   nearbyAction.onclick=action.run;
 }
 function requestJump() {
