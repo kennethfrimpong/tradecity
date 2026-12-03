@@ -12,6 +12,7 @@
     "node": ">=22"
   },
   "dependencies": {
+    "@dimforge/rapier3d-compat": "0.21.0",
     "chess.js": "1.4.0",
     "ws": "^8.18.0"
   }

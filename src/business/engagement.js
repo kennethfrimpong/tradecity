@@ -1,4 +1,4 @@
-import { measuredBoards } from '../ad-board-layout.js';
+import { analyticsPlacements } from '../ad-board-layout.js';
 import { api, clear, h } from './kit.js';
 import { section, table } from './operations.js';
 
@@ -12,7 +12,7 @@ export async function engagement(target, days) {
   const realNames = new Map(vendors.map(vendor => [vendor.slot_id, vendor.display_name]));
   const stores = new Map(places.filter(place => place.products?.length).map(shop =>
     [shop.id, { label: realNames.get(shop.id) ?? shop.name, visits: 0, counters: 0 }]));
-  const ads = new Map(measuredBoards.map(board => [board.id, { label: board.name, creative: board.creative, impressions: 0 }]));
+  const ads = new Map(analyticsPlacements.map(board => [board.id, { label: board.name, creative: board.creative??'—', impressions: 0 }]));
   for (const { entity, kind, count } of entities) {
     if (kind === 'ad_impression') {
       const board = ads.get(entity);

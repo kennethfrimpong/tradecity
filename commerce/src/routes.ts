@@ -1,6 +1,7 @@
 // Every group of API routes, in one list so the server and the tests wire up the same app.
 // Order matters: authRoutes loads the session for everything after it.
 import type { Route } from './app.ts';
+import { adPlacementRoutes } from './ad-placements.ts';
 import { adminRoutes } from './admin.ts';
 import { authRoutes } from './auth.ts';
 import { boutiqueRoutes } from './boutique.ts';
@@ -14,4 +15,4 @@ import { webhookRoutes } from './webhooks.ts';
 import { vendorVoiceRoutes } from './vendor-voice.ts';
 import { voiceModerationRoutes } from './voice-moderation.ts';
 
-export const routes: Route[] = [authRoutes, voiceModerationRoutes, vendorVoiceRoutes, boutiqueRoutes, featureRoutes, storeRoutes, adminRoutes, orderRoutes, operationsRoutes, engagementRoutes, webhookRoutes];
+export const routes: Route[] = [authRoutes, voiceModerationRoutes, vendorVoiceRoutes, boutiqueRoutes, featureRoutes, adPlacementRoutes, storeRoutes, adminRoutes, orderRoutes, operationsRoutes, engagementRoutes, webhookRoutes];

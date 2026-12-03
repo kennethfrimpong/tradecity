@@ -1,3 +1,4 @@
+import { adPlacements } from './ad-placements.js';
 import { engagement } from './engagement.js';
 // TradeCity admin: onboarding vendors by hand into shops in the street, how each gets paid,
 // every order, money owed both ways, and the (closed) vendor applications.
@@ -20,6 +21,7 @@ const pages = {
   features: ['Features', '◇', 'Set feature availability and messages shown to players.'],
   rooms: ['Rooms', '▧', 'Inspect live rosters, moderate connections and plan room capacity.'],
   voice: ['Voice safety', '◉', 'Review voice reports and appeals, and manage the vendor voice pilot.'],
+  ads: ['Ads', '▱', 'Manage game sponsorships and street ad boards.'],
   analytics: ['Analytics', '▥', 'See store visits, counter activity and ad-board impressions.'],
   stores: ['Stores', '▦', 'Vendor onboarding, shop assignments and storefront status.'],
   orders: ['Orders', '□', 'Track fulfilment, payment and refund status across stores.'],
@@ -52,7 +54,7 @@ async function start() {
       } }, 'Sections')),
   h('nav.ops-nav', { id: 'ops-navigation', 'aria-label': 'Studio navigation' }, nav('overview'),
     h('div.ops-nav-group', h('span', 'Platform'), nav('people'), nav('rooms'), nav('voice'), nav('features'), nav('system')),
-    h('div.ops-nav-group', h('span', 'Commerce'), nav('stores'), nav('analytics'), nav('orders'), nav('money'), nav('applications'))),
+    h('div.ops-nav-group', h('span', 'Commerce'), nav('stores'), nav('analytics'), nav('ads'), nav('orders'), nav('money'), nav('applications'))),
   h('footer.ops-account', h('span.ops-avatar', { 'aria-hidden': 'true' }, (me.user.name ?? signedIn).slice(0, 2).toUpperCase()),
     h('div', h('strong', 'Administrator'), h('small', { title: signedIn }, signedIn))));
   const topbar = h('header.ops-topbar',
@@ -99,6 +101,7 @@ function show(next, moveFocus = false) {
     features: () => platformFeatures(target),
     stores: () => vendorsTab(target),
     analytics: () => engagement(target, days),
+    ads: () => adPlacements(target),
     orders: () => ordersTab(target),
     money: () => moneyTab(target),
     applications: () => applicationsTab(target),

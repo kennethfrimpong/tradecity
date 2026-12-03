@@ -48,3 +48,13 @@ const pavementFaces = junctionLightboxes.flatMap(({ x, z, designs }, index) => d
 }));
 
 export const measuredBoards = [...adBoards, ...junctionFaces, ...marketFaces, ...pavementFaces];
+
+export const ludoPlacements = ['red','yellow','green','blue'].map(color=>({
+  id:'ludo-yard-'+color,name:'Ludo · '+color+' corner'
+}));
+export const resultPlacement = {id:'park-game-results',name:'Games · Results sponsor strip'};
+export const terraceBoard = {id:'terrace-board',name:'Games Terrace · Pavilion board',x:67.35,y:2.2,z:121.09,angle:-Math.PI/2,width:2.85,height:1.25};
+export const studioAdPlacements = [...measuredBoards,terraceBoard,...ludoPlacements,resultPlacement];
+
+export const terraceAdBoard={id:'terrace-scoreboard',name:'Games Terrace · promenade board',x:68.1,y:2.35,z:113.2,width:3.25,height:1.625,face:-1};
+export const analyticsPlacements=[...studioAdPlacements,terraceAdBoard];

@@ -80,11 +80,11 @@ export function buildParkGameTables(b,m) {
   const chessMan=chessManModels();
   for(const section of parkGameSections){
     const accent=finish(section.color);
-    for(const x of [60.65,64.6]){
+    for(const {x} of parkGameTables.filter(table=>table.id===section.id)){
       box(x,.034,section.z,2.72,.011,2.52,base,flat);
       for(const edge of [-1,1])box(x+edge*1.33,.044,section.z,.036,.011,2.52,accent,flat);
     }
-    const sign = wayfinding(section.name, 'TABLES A & B', section.color);
+    const sign = wayfinding(section.name, 'TABLES A–D', section.color);
     box(66.66,.57,section.z,.13,1.14,.13,frame);
     box(66.66,1.35,section.z,.10,.46,1.41,wood);
     for(const side of [-1,1]){

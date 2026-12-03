@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { gameLobby,resultPresenter } from './match-presentation.js';
 import { h } from './business/kit.js';
 import { activityInvite,recreationHeader } from './terrace-ui.js';
 import { hideGate,hideRoles,hideTime,huntBounds,huntProps,nearHideGate,seekCapacity,seekTime } from './hide-seek-layout.js';
@@ -54,7 +55,9 @@ function marketProps(scene,world,physics){
   };
 }
 
-export function createHideSeekUI({button,dialog,hud,blind,player,send,room,onOpen,onClose,canOpen,place,transition,noise,crouch}){
+export function createHideSeekUI({button,dialog,hud,blind,player,send,room,onOpen,onClose,canOpen,place,transition,noise,crouch,resultMusic}){
+  const result=resultPresenter(resultMusic);
+  const placements=new Map();
   let state=null,lobby=null,connected=false,tagReady=false,offset=0,message='',tab='play',rankRole='seeker',board=null,boardTimer;
   let applyMarket;
   const countdown=h('time'),roleLabel=h('span.seek-role'), remaining=h('span.seek-count');
@@ -91,11 +94,14 @@ export function createHideSeekUI({button,dialog,hud,blind,player,send,room,onOpe
     if(state?.phase==='finished'){
       const copy=state.result?.winner==='seeker'?'The seeker found everyone.':state.result?.winner==='hiders'?
         'The hiders held out.':state.result?.reason||'Round ended.';
-      return h('div.rec-content',h('p.rec-lede',copy),
-        state.result?.winner?h('p',`${state.result.tagged} of ${state.result.hunted} hiders tagged.`):null,
-        state.host?action('Next round',()=>request('start'),true,state.total<2):
-          h('p.rec-muted','The host can start the next round. The seeker role rotates.'),
-        action('Leave lobby',()=>request('leave')));
+      const won=state.result?.winner===(state.role==='seeker'?'seeker':'hiders');
+      const finish=placements.get(state.role);
+      return result(state,{tone:state.result?.winner?(won?'win':'loss'):'draw',
+        title:state.result?.winner?(won?'Victory':'Defeat'):'Round ended',detail:copy,ranked:Boolean(state.result?.winner),
+        stats:state.result?.winner?[[`${state.result.tagged}/${state.result.hunted}`,'Hiders tagged'],[label[state.role],'Your role']]:[],
+        board:finish,rank:finish?.placement,actions:[
+          state.host?action('Next round',()=>request('start'),true,state.total<2):null,
+          action('Rankings',()=>{rankRole=state.role;selectTab('rank');}),action('Leave lobby',()=>request('leave'))]});
     }
     if(state?.phase==='lobby')return h('div.rec-content',
       h('div.rec-turn',h('strong','Players ready'),h('span',`${state.total}/${seekCapacity}`)),
@@ -104,10 +110,11 @@ export function createHideSeekUI({button,dialog,hud,blind,player,send,room,onOpe
       state.host?action('Start round',()=>request('start'),true,state.total<2):h('p.rec-muted','Wait for the host to start.'),
       action('Leave lobby',()=>request('leave')));
     const running=lobby?.phase==='hiding'||lobby?.phase==='seeking';
-    return h('div.rec-content',h('p.rec-lede','Find a hiding spot before the market goes quiet. The seeker has three minutes to find everyone.'),
-      action(lobby&&!running?'Join lobby':'Gather players',()=>request('join'),true,!connected||!near()||running),
-      running?h('p.rec-muted','A round is already underway in this room.'):null,
-      !connected?h('p.rec-muted','Connect to the shared street to play with friends.'):null);
+    return gameLobby({game:'seek',detail:running?'A round is in progress.':'Find cover in Market Lane. The seeker has three minutes.',
+      connected,board,mode:`${label[rankRole]} standings`,
+      primary:action(lobby&&!running?'Join lobby':'Gather players',()=>request('join'),true,!connected||!near()||running),
+      invite:connected?activityInvite(room(),hideGate.id,'Hide & Seek invite link'):null,
+      rankings:action('Full standings',()=>selectTab('rank'))});
   }
   function draw(){
     if(!dialog.open)return;
@@ -123,7 +130,7 @@ export function createHideSeekUI({button,dialog,hud,blind,player,send,room,onOpe
   function open(){
     if(dialog.open||!canOpen())return;
     tab='play';onOpen();dialog.showModal();draw();dialog.querySelector('h1')?.focus();
-    if(connected)request('sync');
+    if(connected){request('sync');if(!board)request('board',{role:rankRole});}
   }
   function setLive(previous){
     if(active()!==previous){
@@ -168,11 +175,13 @@ export function createHideSeekUI({button,dialog,hud,blind,player,send,room,onOpe
       if(event.t==='seek-note')message=event.reason;
       if(event.t==='seek-board'){
         if(event.mode===rankRole)board=event;
+        if(event.saved!==undefined)placements.set(event.mode,event);
         if(event.saved===false)message='The ranking could not be saved.';
       }
       if(event.t==='seek-state'){
         const previous=active();
         if(event.phase!=='seeking')tagReady=false;
+        if(event.phase==='hiding'&&!previous)placements.clear();
         state=event.phase==='idle'?null:event;
         if(event.time!==undefined)offset=event.time-Date.now();
         message=event.reason??'';

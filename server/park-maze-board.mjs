@@ -7,6 +7,8 @@ function monday(now) {
   return new Date((day-(day+3)%7)*DAY).toISOString().slice(0,10);
 }
 
+const key=entry=>JSON.stringify(entry.names.map(name=>name.toLowerCase()).sort());
+
 export function createMazeBoard(path) {
   let data=null;
   if(path){
@@ -26,7 +28,6 @@ export function createMazeBoard(path) {
     const prior=week(now);
     if(score.course!==prior.course||!['solo','team'].includes(score.mode))return false;
     const list=prior[score.mode];
-    const key=entry=>JSON.stringify(entry.names.map(name=>name.toLowerCase()).sort());
     const old=list.find(entry=>key(entry)===key(score));
     if(old&&old.ms<=score.ms)return true;
     const next=[...list.filter(entry=>entry!==old),{names:score.names,ms:score.ms}]
@@ -41,5 +42,9 @@ export function createMazeBoard(path) {
     data=update;
     return true;
   }
-  return {board,save};
+  function placement(now,score){
+    const index=week(now)[score.mode]?.findIndex(entry=>key(entry)===key(score));
+    return index>=0?{rank:index+1}:null;
+  }
+  return {board,save,placement};
 }

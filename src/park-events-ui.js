@@ -1,3 +1,4 @@
+import { gameLobby,matchLineup, matchOutcome, resultPresenter } from './match-presentation.js';
 import * as THREE from 'three';
 import { h } from './business/kit.js';
 import { atEvent,eventIds,eventModes,events,isParkTableEvent,modeLabel,parkEventTable } from './recreation-layout.js';
@@ -74,9 +75,10 @@ export function dominoPanel(view,seat,move,selected,choose,animate){
     canMove&&!view.legal.length&&view.mode!=='solo'?action(view.bag?'Draw one':'Pass turn',()=>move({kind:view.bag?'draw':'pass'}),'primary'):null,
     canMove&&view.mode==='solo'?action('Next layout',()=>move({kind:'next'})):null);
 }
-export function createParkEventUI({button,dialog,strip,collect,player,send,room,onOpen,onClose,canOpen,controls,localSeat,say,stand,localAudio}){
+export function createParkEventUI({button,dialog,strip,collect,player,send,room,onOpen,onClose,canOpen,controls,localSeat,say,stand,localAudio,resultMusic}){
   let connected=false,selected='dame',active=null,offline=null,board=null,mode='solo',tab='play',scope='city',notice='',lobbies=[];
   let tableId;
+  const result=resultPresenter(resultMusic);
   let selectDame=[],selectDomino=null,offset=0,botAt=0,sticks=[],offlineView,drawnRevision=0;
   let worldScene,findRoute,rivalActor,rivalLoading=false,rivalRoute=null,rivalStarted=null;
   const target=new THREE.Vector3();
@@ -91,7 +93,7 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
   const eventNow=()=>Date.now()+offset;
   const request=(t,fields={})=>send({t:'park-'+t,...fields});
   const tableAt=id=>parkEventTable(id,player.x,player.z,player.y)?.tableId;
-  const fresh=()=>{active=null;offline=null;offlineView=null;notice='';selectDame=[];selectDomino=null;drawnRevision=0;};
+  const fresh=()=>{board=null;active=null;offline=null;offlineView=null;notice='';selectDame=[];selectDomino=null;drawnRevision=0;};
   const missed=()=>{notice='The round is waiting for a room connection.';draw();};
   const names=()=>active?.names??(offline?.mode==='npc'?['You',selected==='dame'?'Nana Kofi':selected==='dominoes'?'Auntie Esi':'Akua']:['You']);
   const start=next=>{
@@ -139,11 +141,11 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
   const formatTime=ms=>`${Math.floor(ms/60000)}:${String(Math.floor(ms/1000)%60).padStart(2,'0')}`;
   function menu(){
     const lobby=lobbies.find(l=>l.game===selected&&l.table===tableId);
-    return h('div.rec-content',h('p.rec-lede',events[selected].summary),
-      action(soloNames[selected],()=>start('solo'),'primary'),
-      action('Play against an NPC',()=>start('npc')),
-      action(lobby&&!lobby.playing?`Join a match · ${lobby.count}/2`:'Play with someone nearby',()=>start('multiplayer'),'',!connected||Boolean(lobby?.playing)),
-      !connected?h('p.rec-muted','Practice is available offline. Connect for ranked results and friends.'):null);
+    return gameLobby({game:selected,detail:events[selected].summary,connected,board,
+      primary:action(lobby&&!lobby.playing?`Join table · ${lobby.count} waiting`:'Play with someone nearby',()=>start('multiplayer'),'primary',!connected||Boolean(lobby?.playing)),
+      secondary:[action('Play against an NPC',()=>start('npc')),action(soloNames[selected],()=>start('solo'))],
+      invite:connected?activityInvite(room(),tableId?parkTableArrivalId(tableId):'park-'+selected,'Game invite link'):null,
+      rankings:action('Full standings',()=>changeTab('board'))});
   }
   function lobby(){
     return h('div.rec-content',h('p',active.host?'Share the invite and meet here.':'Waiting for the host to start.'),
@@ -159,23 +161,31 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
     const isHunt=selected==='pilolo';
     const solo=view.mode==='solo';
     const opponent=names()[1];
-    const title=playing?isHunt?'Find the marked sticks':
-      view.turn===seat?'Your turn':opponent+' is playing':
-      view.winner===-1?'Draw':solo||isHunt&&view.winner===0?'Challenge complete':view.winner===seat?'You win':(opponent??'The rival')+' wins';
+    if(!playing){
+      const outcome=matchOutcome(view.winner,seat,names(),solo||isHunt&&view.winner===0);
+      return result(active?.roundKey??offline??`${selected}:${view.started}`,{...outcome,
+        stats:isHunt?[[`${view.score[0]}/4`,'Sticks found'],[formatTime(Math.max(0,(view.ended??view.time)-view.started)),'Time']]:
+          names().map((name,index)=>[view.score[index],index===seat?'You':name]),
+        ranked:!!active,board,rank:board?.placement,actions:[
+          action(view.mode==='multiplayer'?'Back to play':'Play again',()=>{
+            if(view.mode==='multiplayer'||isHunt){fresh();stand();tab='play';draw();}else start(view.mode);
+          },'primary'),action('Rankings',()=>changeTab('board'))]});
+    }
+    const title=isHunt?'Find the marked sticks':view.turn===seat?'Your turn':opponent+' is playing';
     const board=selected==='dame'?damePanel(view,seat,selectDame,move,(path,redraw=true)=>{selectDame=path;if(redraw)draw();},animate):
       selected==='dominoes'?dominoPanel(view,seat,move,selectDomino,(tile,redraw=true)=>{selectDomino=tile;if(redraw)draw();},animate):
       h('p',`${view.score[0]} of 4 found${playing?' · Return to the Great Lawn sign once all four are collected.':''}`);
-    const scores=!isHunt?h('div.rec-score',names().map((name,i)=>h('div',{dataset:{turn:playing&&view.turn===i}},
-      h('small',i===seat?'You':name),h('strong',view.score[i])))):null;
+    const scores=!isHunt?matchLineup({players:names(),looks:active?.looks,seat,round:view,values:view.score,animate,
+      practice:view.mode!=='multiplayer'}):null;
     return h('div.rec-content.rec-match',
       scores,h('div.rec-turn',{role:'status'},h('strong',title),view.last?.points&&!isHunt&&selected==='dame'?h('span',view.last.points+' captures'):null),board,
       playing&&isHunt?action('Back to the park',()=>dialog.close(),'primary'):null,
-      playing?action(offline?'End practice':'Leave game',()=>{if(offline){fresh();stand();draw();}else request('leave');}):
-        action('Play again',()=>{fresh();stand();tab='play';draw();},'primary'));
+      action(offline?'End practice':'Leave game',()=>{if(offline){fresh();stand();draw();}else request('leave');}));
   }
   function draw(){
     if(!dialog.open)return;
     dialog.dataset.boardGame=selected;
+    dialog.dataset.tableView=String(tab==='play'&&Boolean(tableId)&&playState()?.winner===null);
     const focus=document.activeElement?.dataset.eventKey;
     const venue=tableId?`${events[selected].venue} · Table ${tableId.at(-1).toUpperCase()}`:events[selected].venue;
     dialog.replaceChildren(recreationHeader(dialog,venue,events[selected].name,'park-event-title',tableId&&controls?.()),
@@ -198,7 +208,7 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
     if(!offline&&!active){selected=closeGame??selected;tableId=nextTable;}
     tab='play';onOpen();dialog.showModal();draw();
     dialog.querySelector('h1')?.focus();
-    if(connected)request('sync');
+    if(connected){request('sync');if(!active&&!offline){mode='multiplayer';boardRequest();}}
   }
   function collectOrFinish(){
     const state=playState();
@@ -332,6 +342,7 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
         if(message.phase==='idle'){const wasTable=Boolean(active?.table);active=null;notice=message.reason??'';if(wasTable)stand();}
         else {
           const previous=active?.phase;
+          if(message.phase==='playing'&&previous!=='playing')board=null;
           active=message;selected=message.game;mode=message.mode;tableId=message.table;
           if(message.state)offset=message.state.time-Date.now();
           selectDame=[];selectDomino=null;

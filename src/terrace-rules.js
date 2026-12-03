@@ -136,11 +136,13 @@ function nextLudo(state) {
 
 function moveLudo(state, move, roll) {
   if (move.kind === 'roll' && state.die === null) {
-    state.die = roll();
+    const toss=roll();
+    state.die=typeof toss==='number'?toss:toss.face;
     const six = state.die === 6;
     if (six) state.sixes++;
     else state.sixes = 0;
     state.last = { seat: state.turn, roll: state.die };
+    if(typeof toss==='object')state.last.launch=toss.launch;
     if (state.sixes === 3 || !ludoMoves(state).length) {
       state.last.skipped = true;
       nextLudo(state);

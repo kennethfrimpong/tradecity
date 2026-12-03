@@ -1,3 +1,4 @@
+import { diceFlick,diceToss,warmLudoDice } from '../src/ludo-dice-physics.js';
 import { boardReaction, boardSound } from '../src/recreation-sound.js';
 // TradeCity rooms: a small WebSocket relay for players walking the same copy of Mango Junction.
 //
@@ -135,12 +136,12 @@ function primary() {
       if(message?.t==='recreation-board'){
         const time=Date.now(), {game,mode,entries,keys,recipients}=message;
         const saved=entries?recreation.save(time,game,mode,entries):undefined;
-        if(proc.isConnected())proc.send({t:'recreation-result',recipients,board:recreation.board(time,game,mode,keys),saved});
+        if(proc.isConnected())proc.send({t:'recreation-result',recipients,board:recreation.board(time,game,mode,keys,recipients.map(([, ,key])=>key)),saved});
       }
       if (message?.t === 'maze-board-read' || message?.t === 'maze-board-write') {
         const time=Date.now();
         const saved=message.score ? mazeBoard.save(time,message.score) : undefined;
-        if(proc.isConnected())proc.send({t:'maze-board-result',recipients:message.recipients,board:mazeBoard.board(time),saved});
+        if(proc.isConnected())proc.send({t:'maze-board-result',recipients:message.recipients,board:mazeBoard.board(time),placement:saved?mazeBoard.placement(time,message.score):null,saved});
       }
       if (message?.t === 'hosted-room-closed' && hostedRooms.get(message.key) === proc.id) hostedRooms.delete(message.key);
       if (message?.t === 'room-code-open') roomCodes.set(message.code, { worker: proc.id, room: message.room });
@@ -307,10 +308,11 @@ function primary() {
 }
 
 // ── A worker: its own rooms and players. ──────────────────────────────────────────────────────
-function worker() {
+async function worker() {
+  await warmLudoDice();
   const rooms = new Map();        // room id → { id, players: Map<id, player>, dirty }
   const rides = createStreetRides(send, markActive);
-  const recipients=players=>players.map(p=>[p.room.id,p.id]);
+  const recipients=players=>players.map(p=>[p.room.id,p.id,rankingKey(p)]);
   const activeKeys=room=>[...room.players.values()].filter(p=>p.name).map(rankingKey);
   function readRank(player,game,mode,keys=activeKeys(player.room)){
     process.send({t:'recreation-board',game,mode,keys,recipients:recipients([player])});
@@ -329,6 +331,10 @@ function worker() {
   }
   const audience=createTableAudience(send,{isolated:huntActive});
   const terrace=createTerraceGames(send,{boardAudio,audience,
+    physicalDice(input){
+      const seed=randomBytes(4).readUInt32LE(),flick=diceFlick(input??[55,-25]);
+      return {face:diceToss(seed,flick).face,launch:{seed,flick}};
+    },
     requestBoard(player,game){readRank(player,game,'multiplayer');},
     record(players,game,winner,ms){
       rankResults(players,game,'multiplayer',players.map((player,index)=>row([player],winner===index?3:winner===-1?1:0,ms)));
@@ -657,14 +663,15 @@ function worker() {
     } else if (message?.t === 'recreation-result') {
       const game=message.board.game;
       const type=game==='hide-seek'?'seek-board':game==='dispatch'?'dispatch-board':['chess','oware','ludo'].includes(game)?'table-board':'park-board';
-      for(const [room,id] of message.recipients){
+      const {placements,...board}=message.board;
+      for(const [index,[room,id]] of message.recipients.entries()){
         const player=rooms.get(room)?.players.get(id);
-        if(player)send(player.socket,{t:type,...message.board,saved:message.saved});
+        if(player)send(player.socket,{t:type,...board,placement:placements[index],saved:message.saved});
       }
     } else if (message?.t === 'maze-board-result') {
       for (const [room,id] of message.recipients) {
         const player=rooms.get(room)?.players.get(id);
-        if(player)send(player.socket,{t:'maze-board',...message.board,saved:message.saved});
+        if(player)send(player.socket,{t:'maze-board',...message.board,placement:message.placement,saved:message.saved});
       }
     } else if (message?.t === 'feature-policy') {
       const oldVoice = canUseVoice();

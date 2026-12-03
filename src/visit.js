@@ -7,6 +7,7 @@ import { formatRoomCode } from '../server/room-names.mjs';
 import { roomCodeForm, roomCodeLink } from './room-code.js';
 import { connectSoundSliders, soundSliders } from './sound-levels.js';
 import { readVoicePreferences } from './voice-preferences.js';
+import { mountManagedAdBoards } from './managed-ad-boards.js';
 import { createEngagement } from './engagement.js';
 import * as THREE from 'three';
 import { homeUrl,selectedCity,arrival as spawn } from './cities.js';
@@ -434,7 +435,9 @@ function browse(productId) {
   if(shop && !modalOpen()) { resetInputs(); atlas.manual(); if(shop.mall||shop.centre)audio.cue('shop-door'); retail.open(shop,{add,productId}); if(shop.real)shopHelp.visit(shop.real); engagement.openCounter(shop.id); greetShopper(shop); }
 }
 shopButton.onclick=()=>browse();
-mapButton.onclick=()=>{if(!liftControl?.busy()){setHudMenu(false);audio.cue('map');atlas?.open();}};
+mapButton.title='Map and place search';
+mapButton.setAttribute('aria-label','Map and place search');
+mapButton.onclick=()=>{if(!liftControl?.busy()){setHudMenu(false);audio.cue('map');atlas?.open(true);}};
 liftButton.onclick=()=>{atlas?.manual();liftControl?.open();};
 const orderButton = document.querySelector('#visit-order');
 const hint = document.querySelector('#visit-hint');
@@ -951,22 +954,22 @@ const gardenWalk=createGardenWalk(gardenButton,player,()=>{
 });
 const maze=createMazeUI({button:mazeButton,dialog:mazeDialog,strip:document.querySelector('#maze-strip'),player,
   send:message=>social.sendMaze?.(message),room:()=>social.room?.(),
-  onOpen:()=>{atlas?.manual();resetInputs();endConvo(true);},onClose:resumeWalk,canOpen:()=>!modalOpen()});
+  onOpen:()=>{atlas?.manual();resetInputs();endConvo(true);},onClose:resumeWalk,canOpen:()=>!modalOpen(),resultMusic:audio.resultMusic});
 const openRecreation=()=>{atlas?.manual();resetInputs();endConvo(true);};
 const tableWatch=createTableWatchUI({dialog:watchDialog,controls:boardControls,onOpen:openRecreation,onClose:resumeWalk,
   send:message=>social.chairAction?.(message)});
 watchButton.onclick=()=>{if(watchTarget&&!modalOpen())tableWatch.open(watchTarget.tableId);};
 const terrace=createTerraceUI({button:terraceButton,dialog:terraceDialog,player,send:message=>social.sendActivity?.(message),
-  room:()=>social.room?.(),onOpen:openRecreation,onClose:resumeWalk,controls:boardControls,practice,stand:()=>standUp(false),say:tableCue,localAudio:(...args)=>gamesAudio?.local(...args)});
+  room:()=>social.room?.(),onOpen:openRecreation,onClose:resumeWalk,controls:boardControls,practice,resultMusic:audio.resultMusic,stand:()=>standUp(false),say:tableCue,localAudio:(...args)=>gamesAudio?.local(...args)});
 const parkEvents=createParkEventUI({
   button:parkEventButton,dialog:parkEventDialog,strip:document.querySelector('#park-event-strip'),collect:piloloStickButton,
-  player,send:message=>social.sendActivity?.(message),room:()=>social.room?.(),onOpen:openRecreation,onClose:resumeWalk,canOpen:()=>!modalOpen(),controls:boardControls,say:tableCue,localAudio:(...args)=>gamesAudio?.local(...args),stand:()=>standUp(false),
+  player,send:message=>social.sendActivity?.(message),room:()=>social.room?.(),onOpen:openRecreation,onClose:resumeWalk,canOpen:()=>!modalOpen(),controls:boardControls,resultMusic:audio.resultMusic,say:tableCue,localAudio:(...args)=>gamesAudio?.local(...args),stand:()=>standUp(false),
   localSeat(table,npc){if(startSeating(parkGamePlace(table,0),'offline'))boardWorld?.practice(table,npc);},
 });
 const hideSeek=createHideSeekUI({
   button:seekButton,dialog:seekDialog,hud:document.querySelector('#seek-hud'),blind:document.querySelector('#seek-blind'),
   player,send:message=>social.sendActivity?.(message),room:()=>social.room?.(),onOpen:openRecreation,onClose:resumeWalk,canOpen:()=>!modalOpen(),
-  noise:event=>audio.huntNoise(event),crouch:toggleCrouch,
+  noise:event=>audio.huntNoise(event),crouch:toggleCrouch,resultMusic:audio.resultMusic,
   place(x,z,spawn){
     if(spawn){
       resetInputs();player.crouched=false;player.pose=0;groundCrouch(false,true);
@@ -1242,21 +1245,32 @@ function speechBlocked(ear, speaker) {
 }
 let cameraDistance = 3.9;
 let cameraElevation = 0;
+let cameraLayout;
 
 function updateCamera(dt, first = false) {
   const view=(hideSeek.watching()&&social.huntView?.(hideSeek.seeker()))||player;
-  const sin = Math.sin(view.yaw);
-  const cos = Math.cos(view.yaw);
+  const playingTable=[terraceDialog,parkEventDialog].some(dialog=>dialog.open&&dialog.dataset.tableView==='true');
+  const compact=window.matchMedia('(max-width: 720px)').matches;
+  const width=window.innerWidth,height=window.innerHeight;
+  const layout=playingTable?`${width}:${height}:${compact}`:'walk';
+  if(layout!==cameraLayout){
+    cameraLayout=layout;
+    if(playingTable)camera.setViewOffset(width,height,compact?0:Math.min(width-320,Math.min(560,width*.48))*.48,compact?height*.25:0,width,height);
+    else camera.clearViewOffset();
+  }
+  const seatedYaw=playingTable&&seated?.spot.tableId&&view===player?seated.spot.facing:view.yaw;
+  const sin = Math.sin(seatedYaw);
+  const cos = Math.cos(seatedYaw);
   const pitchSin = Math.sin(view.pitch);
   const pitchCos = Math.cos(view.pitch);
   const indoors = inRoom() || insideMall(view.x,view.z) || Boolean(businessAt(view.x,view.z));
   const restDistance = riding ? 5.6 : seated?.spot.tableId ? 2.2 : seated ? 1.34 : indoors ? (mobile() ? 2.6 : 2.82) : (mobile() ? 4.05 : 4.25);
-  const side = indoors ? .21 : .42;
+  const side = playingTable?.74:indoors?.21:.42;
   const seatLower = view===player&&player.crouched?.49:player.pose === 2 ? .58 : player.pose === 1 ? .28 : 0;
   cameraElevation = THREE.MathUtils.damp(cameraElevation,view.y - seatLower,10,dt);
 
   anchor.set(view.x + cos * side, 1.47 + cameraElevation, view.z + sin * side);
-  focusPoint.set(view.x + sin * 1.77 + cos * side, 1.51 + cameraElevation, view.z - cos * 1.77 + sin * side);
+  focusPoint.set(view.x + sin * 1.77 + cos * side, (playingTable?1.79:1.51) + cameraElevation, view.z - cos * 1.77 + sin * side);
   camDirection.set(-sin * pitchCos, pitchSin, cos * pitchCos);
   ray.set(anchor, camDirection);
   let distance = restDistance;
@@ -1324,6 +1338,7 @@ window.addEventListener('keydown', event => {
   const key = event.key.toLowerCase();
   if(hideSeek.active() && (key==='m'||key==='t'||key==='x'||key===' '))return;
   if(key==='c'&&!event.repeat&&hideSeek.active()){event.preventDefault();toggleCrouch();return;}
+  if(key==='/'&&!event.repeat&&!event.target.closest?.('input,textarea,select,[contenteditable]')){event.preventDefault();audio.cue('map');atlas?.open(true);return;}
   if(key==='m' && !event.repeat){event.preventDefault();if(!mapDialog.open)audio.cue('map');atlas?.open();return;}
   if (event.code === 'Space' && riding && !event.target.closest?.('button,input,select,textarea')) { event.preventDefault(); return; }
   if (event.code === 'Space' && !event.repeat && !event.target.closest?.('input,button,select,textarea')) { event.preventDefault(); requestJump(); return; }
@@ -1583,6 +1598,7 @@ async function run(profile, openVoice) {
       if(transition!=='aboard')capsule.place(x,0,z);
   }
 
+  mountManagedAdBoards(scene);
   parkEvents.mount(scene,world.findRoute);
   boardWorld=createBoardGameWorld(scene,world.speech,player);
   const humanAudience=(x,z)=>social.info()?.others.filter(o=>{
@@ -1607,7 +1623,7 @@ async function run(profile, openVoice) {
   window.addEventListener('pagehide',()=>gamesAudio.cancel(),{once:true});
   hideSeek.mount(scene,world,physics);
   dispatch=createDispatchUI({button:dispatchButton,dialog:dispatchDialog,hud:document.querySelector('#dispatch-hud'),player,scene,physics,
-    send:message=>social.sendActivity?.(message),room:()=>social.room?.(),onOpen:openRecreation,onClose:resumeWalk,position:vehiclePosition});
+    send:message=>social.sendActivity?.(message),room:()=>social.room?.(),onOpen:openRecreation,onClose:resumeWalk,position:vehiclePosition,resultMusic:audio.resultMusic});
   phone=createStreetPhone({dialog:phoneDialog,strip:document.querySelector('#ride-strip'),scene,player,
     send:message=>social.sendRide?.(message),
     routeTo:id=>atlas.routeTo('ride-'+id),

@@ -39,7 +39,7 @@ export function createParkEvents({send,record,requestBoard,boardAudio,audience,n
   function publish(session,time=now()){
     for(const [seat,p] of session.people.entries())push(p,{t:'park-state',game:session.game,table:session.table,mode:session.mode,
       phase:!session.state?'lobby':session.state.winner===null?'playing':'finished',
-      seat,challenge:Boolean(session.physicalSeats),names:names(session),host:seat===0,state:session.state&&eventSnapshot(session.state,seat,time)});
+      seat,roundKey:session.state?.started,looks:session.people.map(p=>p.look),challenge:Boolean(session.physicalSeats),names:names(session),host:seat===0,state:session.state&&eventSnapshot(session.state,seat,time)});
     if(session.table&&session.state)audience?.changed(session);
   }
   function remove(session,reason){

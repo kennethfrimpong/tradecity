@@ -1,5 +1,6 @@
 import { Ray, Vector3 } from 'three';
-import { measuredBoards } from './ad-board-layout.js';
+import { creativeFor } from './game-advertising.js';
+import { measuredBoards, terraceAdBoard, terraceBoard } from './ad-board-layout.js';
 import { businessAt, currentShop } from './district.js';
 import { floorNumber, insideMall, mallStoreAt } from './mall-layout.js';
 
@@ -65,17 +66,33 @@ export function createEngagement() {
     return count >= 3 && maxX - minX > .055 && maxY - minY > .045;
   }
 
+  function onScreen(entity){
+    const node=[...document.querySelectorAll('[data-placement]')].find(item=>item.dataset.placement===entity);
+    if(!node)return false;
+    const shell=node.closest('dialog');
+    if(shell&&!shell.open)return false;
+    const bounds=node.getBoundingClientRect(), panel=shell?.getBoundingClientRect();
+    const clipped=Math.min(bounds.bottom,innerHeight,panel?.bottom??innerHeight)-Math.max(bounds.top,0,panel?.top??0);
+    return bounds.width>12&&bounds.height>0&&clipped>=bounds.height*.75&&bounds.left>=0&&bounds.right<=innerWidth;
+  }
+
   function tick(now, player, camera, walls, active) {
     if (!session || now - sampleAt < 260) return;
-    if (!active || document.hidden || now - sampleAt > 2500) dwell.clear();
+    if (document.hidden || now - sampleAt > 2500) dwell.clear();
     sampleAt = now;
-    if (active && !document.hidden) {
+    if (!document.hidden) {
       const { x, y, z } = player;
-      const shop = insideMall(x,z) ? mallStoreAt(x,z,floorNumber(y)) : businessAt(x,z) ?? currentShop(x,z,y);
+      const shop = active?(insideMall(x,z)?mallStoreAt(x,z,floorNumber(y)):businessAt(x,z)??currentShop(x,z,y)):null;
       const observed = shop ? [['store_visit', shop.id]] : [];
       camera.updateMatrixWorld();
-      for (const board of measuredBoards) {
+      const worldBoards=[...measuredBoards,...[terraceAdBoard,terraceBoard].filter(board=>creativeFor(board.id)?.headline)];
+      if(active)for (const board of worldBoards) {
+        if (creativeFor(board.id)?.enabled===false)continue;
         if (!seen.has('ad_impression:' + board.id) && visible(board, camera, walls)) observed.push(['ad_impression', board.id]);
+      }
+      if(!active)for(const item of document.querySelectorAll('[data-placement]')){
+        const id=item.dataset.placement;
+        if(!seen.has('ad_impression:'+id)&&onScreen(id))observed.push(['ad_impression',id]);
       }
       const present = new Set();
       for (const [kind, entity] of observed) {

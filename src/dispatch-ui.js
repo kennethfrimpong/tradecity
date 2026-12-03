@@ -1,3 +1,4 @@
+import { gameLobby,resultPresenter } from './match-presentation.js';
 import * as THREE from 'three';
 import { cedis, h } from './business/kit.js';
 import { atDispatch, dispatchLane, dispatchPavement, dispatchStops } from './dispatch-route.js';
@@ -10,38 +11,39 @@ const control = (label,onclick,primary=false,disabled=false) =>
 const roles=['driver','mate'];
 const controlName={driver:'Driver',mate:'Mate'};
 
-export function createDispatchUI({button,dialog,hud,player,scene,physics,send,room,onOpen,onClose,position}) {
+export function createDispatchUI({button,dialog,hud,player,scene,physics,send,room,onOpen,onClose,position,resultMusic}) {
   let state=null, role=null, bus=null, connected=false, model, collider, lastInput=0, lastSend=0, held=0;
   let notice='', result=null, ranking=false, board=null, old, latest, applied=false, cast=[], castLoading=false, lastPose=null;
+  const present=resultPresenter(resultMusic);
   const active=()=>Boolean(role&&state&&state.phase!=='lobby');
   const sendAction=action=>send({t:'dispatch-action',action});
   const routeLine=(stop=-1)=>h('ol.dispatch-stops',{'aria-label':'Route 01 stops'},dispatchStops.map(({name},index)=>
     h('li',{dataset:{visited:index<stop},'aria-current':index===stop?'step':undefined},h('i',{'aria-hidden':'true'}),h('span',name))));
   function draw(){
     if(!dialog.open)return;
-    const heading=recreationHeader(dialog,'Route 01 · Junction Road',result?'Shift complete':'Trotro Dispatch','dispatch-title');
+    const heading=recreationHeader(dialog,'Route 01 · Junction Road','Trotro Dispatch','dispatch-title');
     let content;
     if(ranking)content=connected?weeklyScoreRows(board,'No crews have completed a ranked shift this week.'):h('div.rec-content',h('p','Connect to see the weekly standings.'));
     else if(result){
-      content=h('div.rec-content',h('p',dispatchStops.map(stop=>stop.name).join(' → ')),
-        h('div.rec-score',[[result.boarded,'Passengers'],[cedis(result.fares),'Demo fares'],[result.hardBrakes,'Hard brakes']].map(([value,label])=>
-          h('div',h('small',label),h('strong',value)))),control('Back to the street',()=>{result=null;dialog.close();},true));
+      content=present(result,{tone:'complete',title:'Route complete',ranked:true,board,rank:board?.placement,rankLabel:'Accra weekly crew rank',
+        stats:[[result.boarded,'Passengers'],[cedis(result.fares),'Demo fares'],[result.hardBrakes,'Hard brakes']],
+        actions:[control('Back to the street',()=>{result=null;dialog.close();},true),control('Rankings',()=>{
+          ranking=true;if(connected)send({t:'dispatch-board'});draw();
+        })]});
     } else if(active()) {
       content=h('div.rec-content',h('p','End the shift for both crew members?'),
         control('Keep going',()=>dialog.close(),true),control('End shift',()=>{send({t:'dispatch-leave'});dialog.close();}));
     } else {
       const openShift=!state||state.phase==='lobby';
-      content=h('div.rec-content',
-        routeLine(),
-        h('div.dispatch-roles',roles.map((key,i)=>h('section',
+      const crew=h('div.dispatch-roles',roles.map((key,i)=>h('section',
           h('h2',controlName[key]),h('p',key==='driver'?'Move the bus and brake at each stop.':'Call the route, board passengers, collect fares and signal the driver.'),
           state?.names[i]?h('b',state.names[i]+(role===key?' (you)':'')):
-            control('Choose '+controlName[key],()=>send({t:'dispatch-claim',role:key}),false,!connected||!openShift)))),
-        role==='driver'?control('Start shift',()=>send({t:'dispatch-start'}),true,!state?.names.every(Boolean)):null,
-        role==='mate'?h('p.rec-muted','The driver starts when both players are here.'):null,
-        role?control('Leave crew',()=>send({t:'dispatch-leave'})):null,
-        connected&&openShift?activityInvite(room(),'trotro-dispatch','Trotro Dispatch invite link'):null,
-        !connected?h('p.rec-muted','Connect to the shared street to play a shift.'):null);
+            control('Choose '+controlName[key],()=>send({t:'dispatch-claim',role:key}),false,!connected||!openShift))));
+      content=gameLobby({game:'dispatch',detail:'Run Junction Road as driver and mate.',connected,board,mode:'Weekly crew standings',
+        primary:crew,secondary:[routeLine(),role==='driver'?control('Start shift',()=>send({t:'dispatch-start'}),true,!state?.names.every(Boolean)):null,
+          role==='mate'?h('p.rec-muted','The driver starts when both players are here.'):null,role?control('Leave crew',()=>send({t:'dispatch-leave'})):null],
+        invite:connected&&openShift?activityInvite(room(),'trotro-dispatch','Trotro Dispatch invite link'):null,
+        rankings:control('Full standings',()=>{ranking=true;if(connected)send({t:'dispatch-board'});draw();})});
     }
     dialog.replaceChildren(heading,content,h('footer.rec-footer',
       ranking?control('Back to dispatch',()=>{ranking=false;draw();}):!active()?control('Rankings',()=>{
@@ -50,7 +52,7 @@ export function createDispatchUI({button,dialog,hud,player,scene,physics,send,ro
   }
   function open(){
     if(dialog.open)return;
-    ranking=false;onOpen();dialog.showModal();draw();
+    ranking=false;onOpen();dialog.showModal();if(connected&&!board)send({t:'dispatch-board'});draw();
     dialog.querySelector('h1')?.focus();
   }
   function press(label,input){

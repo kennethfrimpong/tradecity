@@ -24,9 +24,11 @@ const meetingSpots={
   lawnSouth:{point:[55.3,120.1],look:[63,125],pause:0},
   terraceEntry:{point:[62.3,111.3],look:[64.6,115.4],pause:4},
   terraceEast:{point:[68.2,115.4],look:[64.6,115.4],pause:5},
-  terraceSouth:{point:[57.1,121.8],look:[60.65,120.3],pause:5,shelter:true},
-  terraceNorth:{point:[57.3,129.0],look:[60.65,128.7],pause:6,shelter:true},
+  terraceSouth:{point:[52.0,121.9],look:[60.65,120.3],pause:5,shelter:true},
+  terraceNorth:{point:[51.95,128.85],look:[60.65,128.7],pause:6,shelter:true},
   lawnWest:{point:[51.7,130.9],look:[65,128],pause:0},
+  refreshmentApproach:{point:[69.9,117.5],look:[73.35,117.5],pause:5},
+  tokensApproach:{point:[70.6,129.25],look:[73.8,129.25],pause:6},
   lawnEast:{point:[74.4,131.8],look:[63,124],pause:0},
   fountainWest:{point:[57.8,136.8],look:[61.2,138.75],pause:8},
   fountainEast:{point:[65.5,137.7],look:[61.2,138.75],pause:8},
@@ -45,9 +47,9 @@ const walking=[
   ['Kwadwo','visitor','long','#7b8a73','#37495a','crop','exchange','gate',['gate','mazeLeft','walk','lawnEntry','gate','exchange']],
   ['Abrafi','reader','stroll','#7f465a','#51557a','puff','mazeRight','mazeRight',['mazeRight','terraceNorth','fountainWest','lawnWest','walk']],
   ['Nartey','neighbor','measured','#9c745c','#454447','cap','walk','gate',['gate','exchange','walk','lawnEntry','mazeRight']],
-  ['Araba','customer','quick','#6d687f','#51413a','wrap','terraceEast','terraceEast',['terraceEast','terraceSouth','fountainEast','lawnEast','lawnEntry','walk']],
+  ['Araba','customer','quick','#6d687f','#51413a','wrap','terraceEast','terraceEast',['terraceEast','refreshmentApproach','terraceSouth','fountainEast','lawnEast','lawnEntry','walk']],
   ['Korkoi','reader','stroll','#b48c56','#4b5251','braids','fountainWest','fountainWest',['fountainWest','lakeView','lakeWest','trees','lawnWest']],
-  ['Kobby','browser','long','#658071','#5c4839','cap','terraceEntry','terraceEntry',['terraceEntry','lawnEntry','terraceSouth','terraceNorth','fountainEast','lawnEast']],
+  ['Kobby','browser','long','#658071','#5c4839','cap','terraceEntry','terraceEntry',['terraceEntry','lawnEntry','terraceSouth','terraceNorth','tokensApproach','fountainEast','lawnEast']],
   ['Dede','customer','measured','#807288','#3d5552','braids','lakeView','lakeView',['lakeView','lakeWest','bridgeWest','bridgeEast','lakeEast']],
   ['Kojo','visitor','quick','#895947','#494047','crop','bridgeWest','bridgeEast',['bridgeEast','lakeBack','trees','lakeWest','bridgeWest']],
   ['Akua','reader','stroll','#4f797a','#50495b','wrap','lakeEast','lakeEast',['lakeEast','bridgeEast','bridgeWest','lakeBack','lawnEast']],
@@ -245,9 +247,11 @@ export function parkPeople(scene,speech){
       nextRemark=clock+1;
     }
     if(!table||audienceMembers.length>=3||!people.length)return;
-    const [x,z]=[table.x,table.z],side=table.station==='A'?1:-1;
+    const [x,z]=[table.x,table.z];
+    const side=table.station==='A'||table.station==='C'?1:-1;
+    const across=lastPlayer?.z>z?-1:1;
     // Keep the chair approach clear and give the onlookers a shallow arc around the table.
-    const targets=[[x+side*1.90,z+1.42],[x+side*2.08,z-1.42],[x+side*3.03,z]];
+    const targets=[[x+side*1.56,z+across*1.43],[x-side*1.54,z+across*1.53],[x+side*1.91,z+across*2.55]];
     const current=audienceMembers.map(npc=>npc.audience.point);
     const empty=targets.filter(point=>!current.some(other=>distance({x:point[0],z:point[1]},other)<.1));
     const nearby=people.filter(npc=>!npc.audience&&npc.person.group.visible&&!npc.talk.state.engaged&&distance(npc.person.group.position,[x,z])<15)

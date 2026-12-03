@@ -15,11 +15,12 @@ export function createRecreationBoard(path) {
   let data={};
   if(path)try {data=JSON.parse(readFileSync(path,'utf8'))??{};}
   catch(error){if(error.code!=='ENOENT')console.warn('Recreation rankings read failed:',error.code??error.name);}
-  function board(time,game,mode,keys){
+  function board(time,game,mode,keys,personalKeys=[]){
     const week=weekStart(time);
     const list=validScores(game,mode)&&data.week===week?data.rows?.[game]?.[mode]??[]:[];
     const publicRows=list.map(({names,points,ms,attempts},i)=>({names,points,ms,attempts,rank:i+1}));
-    return {game,mode,week,city:publicRows.slice(0,10),room:publicRows.filter((_,i)=>list[i].members.every(key=>keys.includes(key))).slice(0,10)};
+    return {game,mode,week,city:publicRows.slice(0,10),room:publicRows.filter((_,i)=>list[i].members.every(key=>keys.includes(key))).slice(0,10),
+      placements:personalKeys.map(key=>publicRows[list.findIndex(row=>row.members.includes(key))]??null)};
   }
   function save(time,game,mode,entries){
     if(!validScores(game,mode)||!Array.isArray(entries)||!entries.length)return false;

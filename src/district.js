@@ -1,3 +1,4 @@
+import { terraceShopAt, terraceShops } from './terrace-shops.js';
 import { courtyard, inCourtyard } from './palm-court-layout.js';
 export { courtyard,courtyardBounds,courtyardName,inCourtyard } from './palm-court-layout.js';
 import { rideStops } from '../server/ride-stops.mjs';
@@ -22,6 +23,7 @@ export const waakyeShop = {id:'ama',name:waakyeWura.name,category:waakyeWura.cat
 export const places = [
   waakyeShop,
   ...mallEntrances,
+  ...terraceShops,
   ...mallShops.map(shop=>({...shop,keywords:shop.products.flat().join(' ')+' mall floor level '+shop.level})),
   {id:'momo',name:"Abena's Cash Point",category:'Street services',point:[-7.4,5.5],keywords:'agent mobile money cash'},
   {id:'fanmilk',name:'Frozy ice-cream cart',category:'Ice cream cart',point:[7.75,6.65],keywords:'ice cream cold snacks vendor'},
@@ -38,6 +40,8 @@ export const places = [
   ...courtyard.map(store=>({...store,look:[store.x+store.side*2.2,store.z],keywords:'Palm Court '+store.tagline+' '+store.products.flat().join(' ')})),
 ];
 export function currentShop(x,z,height=0) {
+  const terrace=terraceShopAt(x,z,height);
+  if(terrace)return terrace;
   if(insideMall(x,z))return floorShop(x,z,height);
   if(inExchange(x,z))return exchangeShop(x,z)??null;
   if(inCourtyard(x,z))return courtyard.find(store=>Math.hypot(store.point[0]-x,store.point[1]-z)<1.55);

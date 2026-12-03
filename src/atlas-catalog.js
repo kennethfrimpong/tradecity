@@ -92,7 +92,7 @@ const describe = place=>{
     kind==='food'?'Use the order prompt at the counter.':kind==='services'?'Open the service menu at the counter.':'Use the browse prompt to see what’s for sale.':purpose);
   const activity=own?.activity??area?.activity??place.activity??(parkGameSections.some(game=>place.id==='park-'+game.id)?'Play '+place.name:undefined);
   return {
-    ...place, kind, location, purpose, arrival, activity, boardGame:parkGameSections.some(game=>place.id==='park-'+game.id), featured:Boolean(accraBrands[place.id]), area:Boolean(area)||place.id===parkCommons.id, labelLeft:area?.labelLeft??own?.labelLeft, mapPoint:area?.mapPoint??own?.mapPoint??place.point,
+    ...place, kind, location, purpose, arrival, activity, boardGame:parkGameSections.some(game=>place.id==='park-'+game.id), featured:Boolean(accraBrands[place.id]), area:Boolean(area)||place.id===parkCommons.id, labelLeft:area?.labelLeft??own?.labelLeft, mapPoint:area?.mapPoint??own?.mapPoint??place.mapPoint??place.point,
     searchName:tokens(place.name),
     searchAction:tokens([place.category,activity,...products].filter(Boolean).join(' ')),
     searchExtra:tokens([place.keywords,own?.extra,location,kind].filter(Boolean).join(' ')),

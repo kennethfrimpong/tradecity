@@ -1,3 +1,4 @@
+import { gameLobby,resultPresenter } from './match-presentation.js';
 import { h } from './business/kit.js';
 import { roomCodeLink } from './room-code.js';
 import { atMazeFinish, atMazeStart, inMazeCourse, mazeCheckpointCount, mazeMarkerAt } from './accra-park-layout.js';
@@ -10,8 +11,9 @@ const format=ms=>{
   return `${Math.floor(centiseconds/6000)}:${String(Math.floor(centiseconds/100)%60).padStart(2,'0')}.${String(centiseconds%100).padStart(2,'0')}`;
 };
 
-export function createMazeUI({button,dialog,strip,player,send,room,onOpen,onClose,canOpen}) {
-  let state=ready, board=null, connected=false, selected='solo', tab='play', notice='', practice=null, saved=null;
+export function createMazeUI({button,dialog,strip,player,send,room,onOpen,onClose,canOpen,resultMusic}) {
+  let state=ready, board=null, connected=false, selected='solo', tab='play', notice='', practice=null, finishBoard=null;
+  const result=resultPresenter(resultMusic);
   const close=()=>dialog.close();
   const elapsed=()=>state.ms+(state.phase==='running'?performance.now()-state.at:0);
   const control=(label,action,primary=false,disabled=false)=>h('button',{type:'button',className:primary?'maze-primary':'maze-secondary',onclick:action,disabled},label);
@@ -46,8 +48,9 @@ export function createMazeUI({button,dialog,strip,player,send,room,onOpen,onClos
   function playView() {
     const run=currentState();
     if(run.phase==='finished'){
-      return h('div.maze-result',h('strong',format(run.ms)),h('p',practice?'Practice complete.':saved===false?'Finished. Your time could not be saved.':saved===true?'Your time is recorded.':'Run complete.'),
-        control('Weekly leaderboard',()=>switchTab('board'),true), control('Another run',()=>{practice=null;state=ready;draw();}));
+      return result(run,{tone:'complete',title:'Maze complete',stats:[[format(run.ms),'Finish time'],[`${run.collected}/${mazeCheckpointCount}`,'Waymarks']],
+        ranked:!practice,board:finishBoard,rank:finishBoard?.placement,
+        actions:[control('Another run',()=>{practice=null;state=ready;draw();},true),control('Leaderboard',()=>switchTab('board'))]});
     }
     if(run.phase==='running'){
       return h('div.maze-block',h('p',`${run.collected} of ${mazeCheckpointCount} waymarks found.`),
@@ -60,17 +63,13 @@ export function createMazeUI({button,dialog,strip,player,send,room,onOpen,onClos
         control('Leave team',()=>action('leave')), inviteControls());
     }
     const near=atMazeStart(player.x,player.z);
-    return h('div.maze-block',
-      h('p','Find all three brass waymarks, then walk through the finish gate. Teams share waymarks and finish together.'),
-      near?h('div.maze-options',
-        control(connected?'Start solo':'Start solo practice',()=>{
-          if(connected)action('solo');
-          else {practice={start:performance.now(),mask:0,state:{phase:'running',mode:'solo',collected:0}};close();}
-        },true),
-        control('Play with friends',()=>action('team'),false,!connected)):
-        h('p.maze-detail','Return to the maze entrance for another run. Follow the path back to the park gate.'),
-      connected&&near?inviteControls():null,
-      !connected&&near?h('p.maze-detail','Ranked runs and teams are available on the shared street.'):null);
+    return gameLobby({game:'maze',detail:near?'Find all three brass waymarks, then reach the finish gate.':'Return to the maze entrance for another run.',
+      connected,board,mode:'Weekly solo times',
+      primary:control(connected?'Start solo':'Start solo practice',()=>{
+        if(connected)action('solo');
+        else {practice={start:performance.now(),mask:0,state:{phase:'running',mode:'solo',collected:0}};close();}
+      },true,!near),secondary:[control('Play with friends',()=>action('team'),false,!near||!connected)],
+      invite:connected&&near?inviteControls():null,rankings:control('Full standings',()=>switchTab('board'))});
   }
   function inviteControls(){
     if(!room()?.code)return null;
@@ -97,6 +96,7 @@ export function createMazeUI({button,dialog,strip,player,send,room,onOpen,onClos
   function show(next='play'){
     tab=next;
     if(!dialog.open){onOpen();dialog.showModal();}
+    if(next==='play'&&connected&&!board)send({t:'maze-board'});
     draw();
     dialog.querySelector('h1').focus();
   }
@@ -106,15 +106,15 @@ export function createMazeUI({button,dialog,strip,player,send,room,onOpen,onClos
   function receive(message){
     if(message.t==='maze-board'){
       board=message;
-      if(message.saved!==undefined)saved=message.saved;
-      if(tab==='board'||state.phase==='finished')draw();
+      if(message.saved!==undefined)finishBoard=message;
+      draw();
     }else if(message.t==='maze-note'){
       notice=message.reason;draw();
     }else if(message.t==='maze-state'){
       const previous=state.phase;
       state={...message,at:performance.now()};
       notice='';
-      if(state.phase==='running'&&previous!=='running'){saved=null;if(dialog.open)close();}
+      if(state.phase==='running'&&previous!=='running'){finishBoard=null;if(dialog.open)close();}
       else if(state.phase==='finished'&&canOpen())show();
       else draw();
     }

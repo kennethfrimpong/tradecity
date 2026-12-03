@@ -1,0 +1,46 @@
+create table ad_placements (
+  id text primary key,
+  enabled boolean not null default true,
+  headline text not null default '',
+  byline text not null default '',
+  palette text not null default 'forest' check (palette in ('forest','indigo','clay')),
+  revision integer not null default 0,
+  updated_at timestamptz,
+  updated_by integer references users(id) on delete set null
+);
+
+insert into ad_placements (id) values
+  ('east-junction-roof'),
+  ('junction-road-east-roof'),
+  ('mall-north-facade'),
+  ('mall-garden-gallery'),
+  ('west-roof-akwaaba'),
+  ('west-roof-akwaaba-rear'),
+  ('west-roof-kasa'),
+  ('west-roof-kasa-rear'),
+  ('west-roof-bank'),
+  ('west-roof-bank-rear'),
+  ('west-roof-chale'),
+  ('west-roof-chale-rear'),
+  ('market-lane-approach'),
+  ('market-lane-approach-rear'),
+  ('junction-lightbox-1-east'),
+  ('junction-lightbox-1-west'),
+  ('junction-lightbox-2-east'),
+  ('junction-lightbox-2-west'),
+  ('junction-lightbox-3-east'),
+  ('junction-lightbox-3-west'),
+  ('junction-lightbox-4-east'),
+  ('junction-lightbox-4-west'),
+  ('junction-lightbox-5-east'),
+  ('junction-lightbox-5-west'),
+  ('junction-lightbox-6-east'),
+  ('junction-lightbox-6-west'),
+  ('terrace-board'),
+  ('ludo-yard-red'),
+  ('ludo-yard-yellow'),
+  ('ludo-yard-green'),
+  ('ludo-yard-blue'),
+  ('park-game-results');
+
+insert into ad_placements (id) values ('terrace-scoreboard');

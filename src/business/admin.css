@@ -275,3 +275,6 @@
 @media (max-width: 540px) {
   .ops-panel-head:has(.ops-engagement-tabs) { align-items: flex-start; flex-wrap: wrap; }
 }
+.ad-placement-form{display:grid;gap:12px;max-width:560px;margin-top:14px}
+.ad-placement-form > button{justify-self:start}
+.ad-placement-form > label:not(.field){display:flex;align-items:center;gap:8px}

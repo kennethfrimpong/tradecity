@@ -1,3 +1,4 @@
+import { terraceShops } from './terrace-shops.js';
 import { commonsBounds, commonsGate } from './park-commons.js';
 import { parkWalkBounds, parkWalkTurn } from './park-link.js';
 import { mallForecourt, mallGarden, mallMapCenter, mallWing } from './mall-wing-layout.js';
@@ -142,6 +143,7 @@ export function drawDistrictMap(canvas, size, camera) {
   ctx.closePath();ctx.fillStyle='#42798B';ctx.fill();
   for(const path of parkPaths)stroke(path,'#A69C83',Math.max(1,scale*1.50));
   rect(gamesTerrace.left,gamesTerrace.front,gamesTerrace.right-gamesTerrace.left,gamesTerrace.back-gamesTerrace.front,'#A68161');
+  for(const shop of terraceShops)rect(shop.x-2,shop.z-1.88,4,3.76,shop.color);
   rect(8,116,36,40,'#827A67');
   for(const {x,z,w,d} of mazeWalls)rect(x-w/2,z-d/2,w,d,'#243F33');
   if (size) return { ctx, X, Z, scale };

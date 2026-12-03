@@ -87,7 +87,7 @@ export const parkTrees = [
   [47.2,139,7],[47.5,147,6.5],[45.8,151.5,6],[42,160,6.8],[45.6,164,7],[51,168.9,8],[57,172.6,7],
   [65,173.3,8.7],[70,171.8,7.6],[77.3,170.4,8.2],[78.6,159.5,6.2],[78,152.7,7.4],[79,144,8.4],[77.8,135.8,7.1],
   [78.7,128.1,7.8],[71.5,111,6.8],[67.1,109.2,6.4],[61.6,106.6,7.2],[56.4,107.5,6.7,1],[52.3,107.1,5.6,1],
-  [57.8,118.8,7.2],[69.2,119,6.8],[54.8,134.8,6.8],[72.9,131.5,6.9],[63.6,144,7.5],[71.5,144,6.8],
+  [48.75,120.2,7.2],[69.2,119,6.8],[54.8,134.8,6.8],[72.9,131.5,6.9],[63.6,144,7.5],[71.5,144,6.8],
   [57.8,145,6.4],[52.8,151,6.4],[50.6,160.9,7.2],[66.6,168.6,7],[75.4,161.1,6.4],
   [6.3,119,6.1],[6.4,130,5.8],[6.3,138.7,7.3],[6.3,148.8,7.4],[7.1,157.5,7.2],[12.4,163.8,7.8],
   [19,161.4,6.8],[26,166.2,7.7],[34.5,162,7.3],[10.1,171,7.8],[23.7,172.6,8.0],[35.8,172.7,8.0],
@@ -114,7 +114,7 @@ export const parkBackdropTrees=Array.from({length:23},(_,i)=>{
 });
 
 // The terrace is beside the lawn pavilion, outside the main walking lanes.
-export const gamesTerrace={left:58.6,right:67.26,front:112.4,back:134.65};
+export const gamesTerrace={left:52.37,right:67.26,front:112.4,back:134.65};
 export const gamesPlace={
   id:'park-games',name:'Games Terrace',category:'Park recreation',location:'Accra Park',
   point:[62.7,113.2],look:[64.6,115.4],keywords:'chess oware ludo dominoes checkers board games table terrace courtyard recreation',
@@ -126,8 +126,8 @@ export const parkGameSections=[
   {id:'dame',name:'Dame',z:128.7,color:'#675468',seats:2},
   {id:'dominoes',name:'Dominoes',z:132.7,color:'#76534c',seats:4},
 ];
-export const parkGameTables=parkGameSections.flatMap(section=>[64.6,60.65].map((x,index)=>({
-  ...section,x,station:index===0?'A':'B',tableId:`${section.id}-${index===0?'a':'b'}`,
+export const parkGameTables=parkGameSections.flatMap(section=>[64.6,60.65,56.7,53.75].map((x,index)=>({
+  ...section,x,station:'ABCD'[index],tableId:`${section.id}-${'abcd'[index]}`,
 })));
 
 export function parkGameSeat(table,side) {
@@ -165,8 +165,8 @@ export const terraceArrival = { id:'games-terrace', name:'Games Terrace', descri
 export const parkTableArrivalId=tableId=>'terrace-'+tableId;
 export const parkTableArrivals=parkGameTables.map(table=>({
   id:parkTableArrivalId(table.tableId),name:`${table.name} · Table ${table.station}`,
-  description:'Games Terrace',x:table.x+(table.station==='A'?-1.65:1.65),z:table.z,
-  yaw:table.station==='A'?Math.PI/2:-Math.PI/2,pitch:.15,
+  description:'Games Terrace',x:table.x+({A:-1.6,B:1.6,C:0,D:0}[table.station]),z:table.z+('CD'.includes(table.station)?-1.62:0),
+  yaw:{A:Math.PI/2,B:-Math.PI/2,C:Math.PI,D:Math.PI}[table.station],pitch:.15,
 }));
 
 export const parkAccess = {
@@ -179,7 +179,7 @@ export const parkParkingPlace = {id:'park-parking',name:'Accra Park parking',cat
   point:[62.1,109.6],look:[66.7,104.3],keywords:'car park parking park road lot drop off lantern row access'};
 
 export const parkBenches = [
-  [33.3,108.8,0],[41,108.8,0],[54.9,117.2,Math.PI/2],[72.9,125.1,Math.PI/2],
+  [33.3,108.8,0],[41,108.8,0],[49.4,119.3,0],[72.9,125.1,Math.PI/2],
   [57.2,141.3,0],[65.8,141.3,0],[49.1,153.8,Math.PI/2],[49.6,165.4,0],
   [76.6,157.5,Math.PI/2],[36,159.8,Math.PI],[68.2,123.2,Math.PI],[71.1,123.2,Math.PI],
 ];

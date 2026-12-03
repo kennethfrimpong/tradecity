@@ -433,6 +433,24 @@ export function createVisitSound() {
       eventMusic = null; player.retired = true; retire(player);
     }, 6500);
   }
+  function resultMusic(tone) {
+    if (!musicOn || !enabled || context?.state !== 'running') return;
+    const notes = tone==='win'||tone==='complete' ? [60,64,67,72,76,79,76,72] :
+      tone==='draw' ? [57,60,64,69] : [64,60,57,60];
+    const start=context.currentTime+.04;
+    for(const [index,note] of notes.entries()){
+      const beat=start+index*.18, oscillator=context.createOscillator(), gain=context.createGain();
+      oscillator.type='sine';oscillator.frequency.value=440*2**((note-69)/12);
+      gain.gain.setValueAtTime(.001,beat);
+      gain.gain.exponentialRampToValueAtTime(.58,beat+.045);
+      gain.gain.exponentialRampToValueAtTime(.001,beat+(index===notes.length-1?1.35:.52));
+      oscillator.connect(gain).connect(musicBus);
+      oscillator.start(beat);oscillator.stop(beat+1.4);
+      oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};
+    }
+    recent.push('result-'+tone);
+    if(recent.length>12)recent.shift();
+  }
   // Made songs are kept for a while; the ones nobody has played for longest go first.
   function tidy() {
     if (tunes.size <= 14) return;
@@ -594,6 +612,7 @@ export function createVisitSound() {
     toggle: () => setEnabled(!enabled),
     get enabled() { return enabled; },
     interruptSpeech,
+    resultMusic,
     get music() { return musicOn; },
     setMusic(on) {
       musicOn = on;

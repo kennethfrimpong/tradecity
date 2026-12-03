@@ -203,8 +203,8 @@ export function createAtlas({dialog,player,findRoute,resetInputs,onClose,liftCon
     if(fromMarker)footer.querySelector('[data-route]').focus({preventScroll:true});
   }
 
-  function open(){
-    if(dialog.open)return;
+  function open(focusSearch=false){
+    if(dialog.open){if(focusSearch)search.focus();return;}
     lookPoint=null;
     resetInputs();
     filter='nearby';
@@ -214,7 +214,7 @@ export function createAtlas({dialog,player,findRoute,resetInputs,onClose,liftCon
     dialog.showModal();
     map.setLayer(currentLayer());
     renderList();
-    dialog.querySelector('[data-close]').focus();
+    (focusSearch?search:dialog.querySelector('[data-close]')).focus();
   }
 
   function stop(){

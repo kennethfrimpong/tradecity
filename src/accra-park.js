@@ -1,3 +1,5 @@
+import { terraceAdBoard, terraceBoard } from './ad-board-layout.js';
+import { buildTerraceShops } from './terrace-shop-world.js';
 import { buildParkLink } from './park-link-world.js';
 import { parkWalkBounds } from './park-link.js';
 import { parkBenchSeat, parkBenches } from './accra-park-layout.js';
@@ -276,9 +278,21 @@ export function buildAccraPark(builder, m, scene, paintedSign) {
   }
   gate([51.7,114.7],'GREAT LAWN','GAMES & BOARDWALK',amber,Math.PI);
   buildParkGameTables(builder,m);
+  buildTerraceShops(builder,m,paintedSign);
+  box(terraceBoard.x+.085,terraceBoard.y,terraceBoard.z,.16,1.42,3.04,dark);
+  box(terraceBoard.x+.19,1.12,terraceBoard.z,.17,2.24,.17,castIron);
+  block(terraceBoard.x+.19,terraceBoard.z,.19,.19,0,2.25);
+  box(terraceAdBoard.x,terraceAdBoard.y,terraceAdBoard.z+.065,3.44,1.78,.16,dark);
+  for(const support of [-1.24,1.24]){
+    box(terraceBoard.x+.085,terraceBoard.y,terraceBoard.z,.16,1.42,3.04,dark);
+  box(terraceBoard.x+.19,1.12,terraceBoard.z,.17,2.24,.17,castIron);
+  block(terraceBoard.x+.19,terraceBoard.z,.19,.19,0,2.25);
+  box(terraceAdBoard.x+support,.88,terraceAdBoard.z+.16,.13,1.76,.16,castIron);
+    block(terraceAdBoard.x+support,terraceAdBoard.z+.16,.16,.19,0,1.77);
+  }
   buildParkEventSites(builder,m,paintedSign);
 
-  const litPoints=[[-11.65,80],[-2,75.6],...parkLamps.filter((_,index)=>index%2===0),[26,115.4],[38,156.1],[63.2,124.8],...mazeCheckpoints];
+  const litPoints=[[-11.65,80],[-2,75.6],...parkLamps.filter((_,index)=>index%2===0),[26,115.4],[38,156.1],[63.2,124.8],[55.15,123],[71.1,117.5],[71.5,129.25],...mazeCheckpoints];
   const lights=litPoints.map(([x,z])=>{
     const light=new THREE.PointLight('#ffd39b',0,13,1.85);
     light.position.set(x,3.0,z);scene.add(light);return light;
