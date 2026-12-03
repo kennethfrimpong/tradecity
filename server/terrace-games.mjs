@@ -3,17 +3,17 @@ import { nearestParkTable } from '../src/accra-park-layout.js';
 import { expireChessClock, gameNames, newTableGame, npcTableMove, tableMove, tableSeats, tableSnapshot } from '../src/terrace-rules.js';
 import { rankingKey } from './park-events.mjs';
 
-const npcNames = ['Auntie Esi', 'Kojo', 'Abena', 'Kofi'];
+const npcNames = {chess:['Nana Kofi'],oware:['Auntie Esi'],ludo:['Kojo','Abena','Kofi']};
 const gameIds = Object.keys(gameNames);
 const waitingFor = 10 * 60_000;
 const matchLimit = 45 * 60_000;
 
-export function createTerraceGames(send, { now = Date.now, roll = () => randomInt(1, 7), record, requestBoard, boardAudio } = {}) {
+export function createTerraceGames(send, { now = Date.now, roll = () => randomInt(1, 7), record, requestBoard, boardAudio, audience } = {}) {
   const push = (player, message) => send(player.socket, message);
   const note = (player, reason) => push(player, { t: 'table-note', reason });
   const tables = room => room.terraceTables ??= new Map();
   const list = room => [...tables(room).values()].map(table =>
-    ({ game: table.game, table:table.id, occupied: table.people.length, playing: Boolean(table.round) }));
+    ({ game: table.game, table:table.id, occupied: table.people.length, playing: Boolean(table.round), practice:Boolean(table.practice) }));
   const availability = room => {
     const message = { t: 'table-tables', tables: list(room) };
     for (const player of room.players.values()) push(player, message);
@@ -22,13 +22,15 @@ export function createTerraceGames(send, { now = Date.now, roll = () => randomIn
     const round = table.round && tableSnapshot(table.round);
     for (const [seat, player] of table.people.entries()) push(player, {
       t: 'table-state', game: table.game, table:table.id, time:now(), phase: !round ? 'lobby' : round.winner === null ? 'playing' : 'finished',
-      seat, challenge:Boolean(table.physicalSeats), host: seat === 0, players: table.names ?? table.people.map(p => p.name), round, time:now(),
+      seat, practice:Boolean(table.practice), challenge:Boolean(table.physicalSeats), host: seat === 0, players: table.names ?? table.people.map(p => p.name), round,
     });
+    if(round)audience?.changed(table);
   };
   const nearby = (player, game) => !player.inTaxi && !player.dispatchCrew && !player.mazeRun && !player.mazeLobby && player.at &&
     nearestParkTable(player.at[0],player.at[2],player.at[1],3.2,table=>table.id===game);
   const available = (player, table) => nearby(player,table.game)?.tableId===table.id;
   function release(table, reason) {
+    audience?.end(table,reason);
     tables(table.room).delete(table.id);
     for (const player of table.people) {
       player.terraceTable = null;
@@ -54,7 +56,7 @@ export function createTerraceGames(send, { now = Date.now, roll = () => randomIn
     availability(table.room);
   }
   function finish(table){
-    record?.(table.people,table.game,table.round.winner,now()-table.started);
+    if(!table.practice)record?.(table.people,table.game,table.round.winner,now()-table.started);
     release(table);
   }
   function receive(player, message) {
@@ -69,6 +71,21 @@ export function createTerraceGames(send, { now = Date.now, roll = () => randomIn
     if (t === 'table-leave') {
       leave(player);
       return push(player, { t: 'table-state', phase: 'idle', game: current?.game });
+    }
+    if (t === 'table-practice' && gameIds.includes(game)) {
+      const id=message.table, spot=nearby(player,game);
+      if(current || !spot || spot.tableId!==id || tables(room).has(id) ||
+        player.chair?.table!==id || !player.chair.practice)return note(player,'This practice table is unavailable.');
+      const started=now();
+      const table={id,game,room,practice:true,people:[player],names:[player.name,...npcNames[game]],
+        started,expires:started+matchLimit,round:newTableGame(game,tableSeats(game))};
+      player.terraceTable=table;
+      player.chair=null;
+      tables(room).set(id,table);
+      boardAudio?.(room,id,game);
+      broadcast(table);
+      availability(room);
+      return;
     }
     if (t === 'table-join' && gameIds.includes(game)) {
       if (current) return note(player, 'Leave your current table first.');
@@ -91,7 +108,7 @@ export function createTerraceGames(send, { now = Date.now, roll = () => randomIn
     if (t === 'table-start' && current.people[0] === player && !current.round) {
       if (current.people.length < 2) return note(player, 'Wait for at least one friend to join.');
       if (current.people.some(p => !available(p,current))) return note(player, 'Everyone needs to be by the same table.');
-      current.names = [...current.people.map(p => p.name), ...npcNames]
+      current.names = [...current.people.map(p => p.name), ...npcNames[current.game]]
         .slice(0, message.fill === true ? tableSeats(current.game) : current.people.length);
       current.started=now();
       current.round = newTableGame(current.game,current.names.length,current.started);

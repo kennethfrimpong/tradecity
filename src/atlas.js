@@ -1,3 +1,4 @@
+import { onParkWalk } from './park-link.js';
 import { insidePark, parkAccess } from './accra-park-layout.js';
 import { destinations, filters, findDestinations, landmarkPlaces, mapLayer, playerArea, symbols } from './atlas-catalog.js';
 import { createNeighborhoodMap } from './neighborhood-map.js';
@@ -82,7 +83,7 @@ export function createAtlas({dialog,player,findRoute,resetInputs,onClose,liftCon
     const current=currentLayer();
     const showCurrent=layer===current || layer==='street'&&current==='0';
     const showDestination=selected && (mapLayer(selected)===layer || layer==='street'&&selected.level===0);
-    const pool=layer==='street'?[...landmarkPlaces,...destinations.filter(place=>(place.featured && (place.level??0)===0) || place.location==='Games Terrace')]:destinations.filter(place=>mapLayer(place)===layer);
+    const pool=layer==='street'?[...landmarkPlaces,...destinations.filter(place=>(place.featured && (place.level??0)===0) || place.location==='Games Terrace' || place.id.endsWith('-link'))]:destinations.filter(place=>mapLayer(place)===layer);
     const filtered=results.filter(place=>mapLayer(place)===layer);
     const candidates=[...new Set([
       ...(showDestination?[selected]:[]),
@@ -229,6 +230,7 @@ export function createAtlas({dialog,player,findRoute,resetInputs,onClose,liftCon
   }
 
   function nextInstruction(stage) {
+    if(stage.level===0&&stage.path.some(([x,z])=>z>49&&z<100&&onParkWalk(x,z)))return 'Follow Park Walk between the mall and park';
     if(stage.ride&&!insideMall(player.x,player.z))return 'Enter the mall, then take the lift';
     if(stage.ride)return waitingAtLift?`Take the lift to Level ${mallLevels[stage.target].mark}`:`Head to the lift for Level ${mallLevels[stage.target].mark}`;
     if(insideMall(player.x,player.z))return active.mall?mallLevels[stage.level].name:'Head to the mall exit';

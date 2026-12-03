@@ -1,3 +1,4 @@
+import { parkWalkBounds } from './park-link.js';
 import * as THREE from 'three';
 import { displayPhoto } from './district.js';
 import { arcadeShops, atrium, bridge, lift, mall, mallLevels, mallName, stairs } from './mall-layout.js';
@@ -160,7 +161,11 @@ export function buildArcade(b,m,scene,paintedSign) {
     wayfinding('←  GARDEN COURT',mall.left+.19,y+3.69,45.78,4.68,.43,Math.PI/2);
   }
   buildMallWing(b,m,plaque);
-  wall(0,6.23,mall.back,24.26,12.46,.24,m.chalk);
+  for(const [lo,hi] of [[mall.left-.13,parkWalkBounds.left],[parkWalkBounds.right,mall.right+.13]]) {
+    wall((lo+hi)/2,6.23,mall.back,hi-lo,12.46,.24,m.chalk);
+  }
+  const passageWidth=parkWalkBounds.right-parkWalkBounds.left;
+  wall((parkWalkBounds.left+parkWalkBounds.right)/2,7.83,mall.back,passageWidth,9.26,.24,m.chalk);
   for(const level of mallLevels){
     const y=level.y;
     box(0,y+.14,22,24.26,.34,.31,strips[level.number],flat);

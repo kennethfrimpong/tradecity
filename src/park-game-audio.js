@@ -1,7 +1,7 @@
 import { parkGameTables } from './accra-park-layout.js';
 import { boardReaction, boardSound, commentatorLines, gameEffects } from './recreation-sound.js';
 
-export function createParkGameAudio(audio, listener, spectators, rivals) {
+export function createParkGameAudio(audio, listener, spectators, rivals, localComment) {
   const lastReaction = new Map();
   const timers = new Set();
   let lastComment = -Infinity, warmed = false, nextMurmur = 0;
@@ -31,7 +31,8 @@ export function createParkGameAudio(audio, listener, spectators, rivals) {
       lastReaction.set(key,now);
       cue('game-crowd-'+kind,x,z, Math.min(.85,.18+total*.085), 13);
     }
-    if(comment&&commentatorLines['game-commentator-'+comment]&&now-lastComment>(final?3500:10000)){
+    const spokenByCrowd=comment&&localComment?.(key,comment);
+    if(!spokenByCrowd&&comment&&commentatorLines['game-commentator-'+comment]&&now-lastComment>(final?3500:10000)){
       lastComment=now;
       later(total?670:180,()=>cue('game-commentator-'+comment,x,z, .79, 15));
     }

@@ -28,6 +28,7 @@
 !src/accra-brand-catalog.js
 !server/terrace-games.mjs
 !server/table-chairs.mjs
+!server/table-audience.mjs
 !server/trotro-dispatch.mjs
 !src/terrace-rules.js
 !src/dispatch-route.js

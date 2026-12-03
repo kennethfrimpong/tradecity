@@ -32,6 +32,7 @@ import { createParkEvents, rankingKey } from './park-events.mjs';
 import { createRecreationBoard } from './recreation-board.mjs';
 import { createTerraceGames } from './terrace-games.mjs';
 import { createTrotroDispatch } from './trotro-dispatch.mjs';
+import { createTableAudience } from './table-audience.mjs';
 import { createTableChairs } from './table-chairs.mjs';
 import { createParkMaze } from './park-maze.mjs';
 import { createMazeBoard } from './park-maze-board.mjs';
@@ -326,7 +327,8 @@ function worker() {
       if(p.name&&!huntActive(p))send(p.socket,{t:'chair-audio',table,effect,reaction});
     }
   }
-  const terrace=createTerraceGames(send,{boardAudio,
+  const audience=createTableAudience(send,{isolated:huntActive});
+  const terrace=createTerraceGames(send,{boardAudio,audience,
     requestBoard(player,game){readRank(player,game,'multiplayer');},
     record(players,game,winner,ms){
       rankResults(players,game,'multiplayer',players.map((player,index)=>row([player],winner===index?3:winner===-1?1:0,ms)));
@@ -342,8 +344,8 @@ function worker() {
   const hunt=createHideSeek({send,requestBoard:readRank,record:rankResults,
     onIsolation(room){if(canUseVoice())voice.refresh(room);},
   });
-  const recreation=createParkEvents({send,boardAudio,requestBoard:readRank,record:rankResults});
-  const chairs=createTableChairs(send,terrace,recreation);
+  const recreation=createParkEvents({send,boardAudio,audience,requestBoard:readRank,record:rankResults});
+  const chairs=createTableChairs(send,terrace,recreation,Date.now,audience);
   const maze=createParkMaze({send,
     requestBoard(player){process.send({t:'maze-board-read',recipients:recipients([player])});},
     record(score, players){process.send({t:'maze-board-write',score,recipients:recipients(players)});},
@@ -461,6 +463,7 @@ function worker() {
     const { room } = player;
     if (!room.players.has(player.id)) return;
     dispatch.leave(player);
+    audience.stop(player);
     chairs.leave(player);
     player.chairSnapshot=null;
     terrace.leave(player);
@@ -567,6 +570,7 @@ function worker() {
     else if (message?.t === 'room-activity' && player.name) markActive(player);
     else if(typeof message?.t==='string'&&message.t.startsWith('seek-')&&player.name){markActive(player);hunt.receive(player,message);}
     else if (typeof message?.t === 'string' && message.t.startsWith('ride-') && player.name && !huntActive(player) && !player.dispatchCrew && !player.parkEvent) rides.receive(player, message);
+    else if ((message?.t==='chair-watch'||message?.t==='chair-unwatch')&&player.name){markActive(player);audience.receive(player,message);}
     else if (typeof message?.t === 'string' && message.t.startsWith('chair-') && player.name && !huntActive(player)) { markActive(player); chairs.receive(player,message); }
     else if (typeof message?.t === 'string' && message.t.startsWith('table-') && player.name && !huntActive(player) && !player.parkEvent) { markActive(player); terrace.receive(player,message); }
     else if (typeof message?.t === 'string' && message.t.startsWith('park-') && player.name && !huntActive(player)) {markActive(player);recreation.receive(player,message);}
@@ -588,6 +592,7 @@ function worker() {
       rides.tick(room, time, TICK / 1000);
       terrace.tick(room,time);
       recreation.tick(room,time);
+      audience.tick(room);
       chairs.tick(room);
       hunt.tick(room,time);
       dispatch.tick(room,time,TICK / 1000);

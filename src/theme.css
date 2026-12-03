@@ -191,6 +191,9 @@ kbd {
   .visit-order span small { display: block; margin-top: 3px; font: 800 11px/1.15 var(--tc-body); text-transform: none; color: var(--tc-sun); }
 }
 .visit-order kbd {
+  box-sizing:border-box;
+  padding:0;
+  width:34px;
   min-width: 34px;
   height: 34px;
   font-size: 15px;
@@ -1121,6 +1124,9 @@ li.is-now .errand-check { background: var(--tc-sun); }
   font:750 14px/1.15 var(--tc-body);white-space:nowrap;box-shadow:0 3px 13px #0006;touch-action:manipulation;cursor:pointer}
 .nearby-action::after{content:"";position:absolute;left:50%;bottom:calc(-6px - var(--action-stem,0px));width:1px;height:calc(6px + var(--action-stem,0px));
   background:#cbb489;transform:translateX(-50%);pointer-events:none}
-.nearby-action kbd{background:#f5dfaf;color:#20332a;min-width:24px;padding:4px;text-align:center;border-radius:4px;font:inherit}
+.nearby-action kbd{
+  display:inline-grid;place-items:center;flex:0 0 26px;width:26px;height:26px;padding:0;border:0;border-radius:5px;
+  background:#f5dfaf;color:#20332a;box-shadow:none;font:800 13px/1 system-ui,sans-serif;text-align:center
+}
 #visit-challenge[data-controller]:not([data-controller=""])::before{content:attr(data-controller);margin-inline-end:.35em}
 [data-anchored=true]{visibility:hidden}

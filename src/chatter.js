@@ -179,11 +179,11 @@ export function createSpeech() {
   }
   // voice: 'f' or 'm'; cast: which recorded voice ('crowd1', 'crowd2' or 'staff'); rate: the
   // speaker's own pitch. The listener may lengthen the line to fit its recording.
-  function say(person, text, { voice = 'f', cast = 'crowd1', rate = 1 } = {}) {
+  function say(person, text, { voice = 'f', cast = 'crowd1', rate = 1, recording } = {}) {
     const seconds = Math.min(5.5, Math.max(2.1, 1.1 + text.length * .055));
     for (let i = active.length - 1; i >= 0; i--) if (active[i].person === person) active.splice(i, 1);
     const head = person.body.getObjectByName('Head');
-    const line = { person, head, text, voice, cast, rate, start: clock, until: clock + seconds, seconds, id: clock + ':' + text };
+    const line = { person, head, text, voice, cast, rate, recording, start: clock, until: clock + seconds, seconds, id: clock + ':' + text };
     active.push(line);
     listener?.(line);
     line.until = line.start + line.seconds;

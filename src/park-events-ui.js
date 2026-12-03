@@ -17,7 +17,7 @@ const instructions={
 };
 const soloNames={dame:'Capture puzzles',dominoes:'Tile puzzles',pilolo:'Solo hunt'};
 
-function damePanel(view,seat,selected,move,choose,animate){
+export function damePanel(view,seat,selected,move,choose,animate){
   const board=view.board, legal=view.legal, path=selected;
   const available=new Set(path.length?
     legal.filter(m=>m.from===path[0]&&path.slice(1).every((value,i)=>m.path[i]===value)).map(m=>m.path[path.length-1]):
@@ -53,7 +53,7 @@ function pips(value){
   return h('span.domino-half',{'aria-hidden':'true'},indexes.map(i=>h('i',{style:`grid-column:${pipPositions[i][0]+1};grid-row:${pipPositions[i][1]+1}`})));
 }
 const domino=(tile,fresh=false)=>h('span.domino-tile',{'aria-label':tile.join(' and '),dataset:{fresh}},tile.map(pips));
-function dominoPanel(view,seat,move,selected,choose,animate){
+export function dominoPanel(view,seat,move,selected,choose,animate){
   const canMove=view.winner===null&&view.turn===seat;
   const ends=view.ends;
   const options=view.legal.filter(m=>m.index===selected);
@@ -64,13 +64,13 @@ function dominoPanel(view,seat,move,selected,choose,animate){
     h('div.domino-layout',
       h('div.domino-ends',h('span',ends?['Left ',h('b',ends[0])]:h('b','Open table')),ends?h('span','Right ',h('b',ends[1])):null),
       chain),
-    h('div.domino-hand',{'aria-label':'Your tiles'},view.hand.map(index=>h('button.domino-choice',{type:'button',disabled:!canMove||!view.legal.some(m=>m.index===index),
+    seat===null?null:h('div.domino-hand',{'aria-label':'Your tiles'},view.hand.map(index=>h('button.domino-choice',{type:'button',disabled:!canMove||!view.legal.some(m=>m.index===index),
       'aria-label':dots[index].join(' and '),dataset:{eventKey:'domino-'+index,selected:index===selected},onclick:()=>{
         const moves=view.legal.filter(m=>m.index===index);
         if(moves.length===1){choose(null,false);move(moves[0]);}else choose(index);
       }},domino(dots[index])))),
     options.length>1?h('div.park-event-actions',options.map(option=>action(option.end?'Place right':'Place left',()=>{choose(null,false);move(option);},'primary'))):null,
-    view.mode!=='solo'?h('small',`Opponent has ${view.counts[1-seat]} tiles · Draw pile ${view.bag}`):null,
+    seat===null?h('small','Draw pile '+view.bag):view.mode!=='solo'?h('small',`Opponent has ${view.counts[1-seat]} tiles · Draw pile ${view.bag}`):null,
     canMove&&!view.legal.length&&view.mode!=='solo'?action(view.bag?'Draw one':'Pass turn',()=>move({kind:view.bag?'draw':'pass'}),'primary'):null,
     canMove&&view.mode==='solo'?action('Next layout',()=>move({kind:'next'})):null);
 }

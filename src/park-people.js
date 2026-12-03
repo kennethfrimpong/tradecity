@@ -1,3 +1,4 @@
+import { commentatorLines } from './recreation-sound.js';
 import { MathUtils, Vector3 } from 'three';
 import { accraPark, parkBenchSeat, parkBenches } from './accra-park-layout.js';
 import { arm } from './character-poses.js';
@@ -17,6 +18,8 @@ const meetingSpots={
   mazeRight:{point:[30.55,112.9],look:[26,115.7],pause:8},
   lawnEntry:{point:[51.3,116.8],look:[61,124],pause:2},
   lawnSouth:{point:[55.3,120.1],look:[63,125],pause:0},
+  terraceEntry:{point:[62.3,111.3],look:[64.6,115.4],pause:4},
+  terraceEast:{point:[68.2,115.4],look:[64.6,115.4],pause:5},
   terraceSouth:{point:[61.1,119.9],look:[64.6,120.3],pause:9},
   terraceNorth:{point:[61.1,127.2],look:[64.6,124.5],pause:9},
   lawnWest:{point:[51.7,130.9],look:[65,128],pause:0},
@@ -38,14 +41,14 @@ const walking=[
   ['Kwadwo','visitor','long','#7b8a73','#37495a','crop','exchange','gate',['gate','mazeLeft','walk','lawnEntry','gate','exchange']],
   ['Abrafi','reader','stroll','#7f465a','#51557a','puff','mazeRight','mazeRight',['mazeRight','terraceNorth','fountainWest','lawnWest','walk']],
   ['Nartey','neighbor','measured','#9c745c','#454447','cap','walk','gate',['gate','exchange','walk','lawnEntry','mazeRight']],
-  ['Araba','customer','quick','#6d687f','#51413a','wrap','lawnSouth','terraceSouth',['terraceSouth','fountainEast','lawnEast','lawnEntry','walk']],
+  ['Araba','customer','quick','#6d687f','#51413a','wrap','terraceEast','terraceEast',['terraceEast','terraceSouth','fountainEast','lawnEast','lawnEntry','walk']],
   ['Korkoi','reader','stroll','#b48c56','#4b5251','braids','fountainWest','fountainWest',['fountainWest','lakeView','lakeWest','trees','lawnWest']],
-  ['Kobby','browser','long','#658071','#5c4839','cap','lawnWest','lawnEntry',['lawnEntry','terraceSouth','terraceNorth','fountainEast','lawnEast']],
+  ['Kobby','browser','long','#658071','#5c4839','cap','terraceEntry','terraceEntry',['terraceEntry','lawnEntry','terraceSouth','terraceNorth','fountainEast','lawnEast']],
   ['Dede','customer','measured','#807288','#3d5552','braids','lakeView','lakeView',['lakeView','lakeWest','bridgeWest','bridgeEast','lakeEast']],
   ['Kojo','visitor','quick','#895947','#494047','crop','bridgeWest','bridgeEast',['bridgeEast','lakeBack','trees','lakeWest','bridgeWest']],
   ['Akua','reader','stroll','#4f797a','#50495b','wrap','lakeEast','lakeEast',['lakeEast','bridgeEast','bridgeWest','lakeBack','lawnEast']],
   ['Atta','neighbor','long','#a08b63','#394544','crop','mazeLeft','mazeLeft',['mazeLeft','gate','walk','mazeRight','walk']],
-  ['Afriyie','reader','stroll','#935641','#4b5259','puff','terraceNorth','terraceNorth',['terraceNorth','lakeView','fountainEast','lawnSouth','terraceSouth']],
+  ['Afriyie','reader','stroll','#935641','#4b5259','puff','terraceNorth','terraceNorth',['terraceNorth','lakeView','fountainEast','lawnSouth','terraceSouth','terraceEntry']],
   ['Ato','browser','quick','#4c6078','#565144','cap','trees','mazeExit',['mazeExit','lakeWest','fountainWest','lawnEntry','lawnWest']],
   ['Selorm','customer','measured','#58714c','#655344','wrap','fountainEast','fountainEast',['fountainEast','lakeEast','bridgeEast','lakeBack','lawnEast']],
 ];
@@ -66,7 +69,8 @@ const distance=(p,[x,z])=>Math.hypot(x-p.x,z-p.z);
 export function parkPeople(scene,speech){
   let physics,findRoute,preparing,people=[],resting=[],positions=[];
   let renderDistance=48,shadowDistance=22,clock=0,nextChat=3.5,nextPath=0;
-  let lastPlayer=null;
+  let lastPlayer=null, audienceTable, audienceCaption=null, remark=null, nextRemark=0;
+  let audienceMembers=[];
   const visible=(npc,player)=>{
     const point=npc.person.group.position;
     const range=Math.hypot(point.x-player.x,point.z-player.z);
@@ -93,7 +97,7 @@ export function parkPeople(scene,speech){
         person.group.visible=false;
         const body=physics.character(x,z,.024,.20,true);
         return {person,body,visits,name,voice:voiceOf(outfit),pitch:PITCHES[i%PITCHES.length],id:'park-'+i,
-          pace:[1.13,1.37,.94,1.20,1.23,1.04,1.31][i%7],strideOffset:i*2.22,talk:talker(person,arm(person,'Right')),
+          gesture:arm(person,'Right'),pace:[1.13,1.37,.94,1.20,1.23,1.04,1.31][i%7],strideOffset:i*2.22,talk:talker(person,arm(person,'Right')),
           daytimeOnly:i===4||i===12||i===13,step:0,path:[],index:1,wait:0,activity:'walking',stall:0,retry:0};
       })),
       Promise.all(seated.map(async (spec,i)=>{
@@ -134,7 +138,18 @@ export function parkPeople(scene,speech){
   function walk(npc,visitor,neighbors,dt,canRoute){
     const {person}=npc,p=person.group.position;
     if(npc.talk.hold(dt,visitor)){npc.body.move(0,0);return 0;}
-    const goal=meetingSpots[npc.visits[npc.step]];
+    const goal=npc.audience??meetingSpots[npc.visits[npc.step]];
+    if(npc.audience&&npc.activity==='watching'){
+      turnToward(person,goal.look[0]-p.x,goal.look[1]-p.z,dt,3);
+      person.animate(dt,0,Math.sin(clock*.76+npc.strideOffset)*.11,0,.14);
+      if(npc.reactionAt>clock){
+        const phase=(npc.reactionAt-clock)/1.1;
+        gesturePoint.set(p.x+(goal.look[0]-p.x)*.19,p.y+1.29,p.z+(goal.look[1]-p.z)*.19);
+        npc.gesture(gesturePoint,Math.sin(Math.PI*Math.min(1,phase))*.55);
+      }
+      npc.body.move(0,0);
+      return 0;
+    }
     if(npc.activity==='resting'){
       npc.wait-=dt;
       const [x,z]=goal.look;
@@ -146,18 +161,22 @@ export function parkPeople(scene,speech){
       }
       return 0;
     }
-    if(distance(p,goal.point)<.25){stop(npc,goal);return 0;}
+    if(distance(p,goal.point)<(npc.audience?.51:.32)){
+      stop(npc,goal);
+      if(npc.audience)npc.activity='watching';
+      return 0;
+    }
     let used=0;
     if(!npc.path.length){
       if(npc.retry>0){npc.retry-=dt;person.animate(dt,0);return used;}
       if(!canRoute){person.animate(dt,0);return used;}
       createPath(npc,goal);used=1;
-      if(!npc.path.length){npc.step=(npc.step+1)%npc.visits.length;return used;}
+      if(!npc.path.length){if(!npc.audience)npc.step=(npc.step+1)%npc.visits.length;return used;}
     }
     let last=npc.index>=npc.path.length-1;
     if(!last&&distance(p,npc.path[npc.index])<.32){npc.index++;last=npc.index>=npc.path.length-1;}
     const aim=npc.path[npc.index]??goal.point;
-    const pace=walkVelocity(npc,p,...aim,npc.pace,dt,neighbors,last,{person,next:npc.path[npc.index+1],freedom:last?.12:.52});
+    const pace=walkVelocity(npc,p,...aim,npc.pace,dt,neighbors,last,{person,next:npc.path[npc.index+1],freedom:last?.12:.52,precision:Boolean(npc.audience&&last)});
     const step=npc.body.move(npc.vx,npc.vz);
     const moved=Math.hypot(p.x-step.x,p.z-step.z);
     p.set(step.x,step.y,step.z);
@@ -189,6 +208,69 @@ export function parkPeople(scene,speech){
       say(0);break;
     }
   }
+  const gesturePoint=new Vector3();
+  function releaseAudience() {
+    for(const npc of audienceMembers){
+      npc.audience=null;
+      npc.commentaryTable=null;
+      npc.activity='walking';
+      npc.path=[];
+      npc.retry=0;
+    }
+    audienceMembers=[];
+  }
+  function audience(table) {
+    if(!table&&remark&&['finish','draw'].includes(remark.cue)&&clock<remark.expires)return;
+    if(table?.tableId!==audienceTable?.tableId){
+      releaseAudience();
+      remark=null;
+      audienceCaption=null;
+      audienceTable=table;
+      nextRemark=clock+1;
+    }
+    if(!table||audienceMembers.length>=3||!people.length)return;
+    const [x,z]=[table.x,table.z],side=table.station==='A'?1:-1;
+    const targets=[[x+side*1.83,z+.83],[x+side*1.95,z-.88],[x+side*2.51,z+.18]];
+    const nearby=people.filter(npc=>!npc.audience&&npc.person.group.visible&&!npc.talk.state.engaged&&distance(npc.person.group.position,[x,z])<15)
+      .sort((a,b)=>distance(a.person.group.position,[x,z])-distance(b.person.group.position,[x,z]));
+    for(const npc of nearby.slice(0,3-audienceMembers.length)){
+      npc.audience={point:targets[audienceMembers.length],look:[x,z],pause:0};
+      npc.activity='walking';
+      npc.path=[];
+      npc.retry=0;
+      audienceMembers.push(npc);
+    }
+  }
+  function reaction(table,cue) {
+    if(table!==audienceTable?.tableId)return false;
+    const watcher=audienceMembers.find(npc=>npc.activity==='watching'&&!npc.talk.state.engaged);
+    if(!watcher)return false;
+    if(cue==='start'&&!remark)return true;
+    if(cue==='finish'||cue==='draw')nextRemark=Math.min(nextRemark,clock+.5);
+    remark={cue,expires:clock+6};
+    return true;
+  }
+  function audienceTalk(){
+    if(clock<nextRemark||!audienceTable)return;
+    const watchers=audienceMembers.filter(npc=>npc.activity==='watching'&&npc.person.group.visible&&!npc.talk.state.engaged&&!speech.talking(npc.person));
+    if(!watchers.length)return;
+    const cue=remark?.expires>clock?remark.cue:audienceCaption?.table===audienceTable.tableId?null:'start';
+    remark=null;
+    if(!cue)return;
+    const recording='game-commentator-'+cue;
+    const script=commentatorLines[recording];
+    if(!script)return;
+    // The commentator voice stays with the first onlooker who speaks at this table.
+    const current=audienceMembers.find(npc=>npc.commentaryTable===audienceTable.tableId);
+    const npc=current?watchers.find(candidate=>candidate===current):watchers[0];
+    if(!npc)return;
+    const text=script.replace(/^\[[^\]]+\] /,'');
+    npc.commentaryTable=audienceTable.tableId;
+    npc.reactionAt=clock+1.1;
+    speech.say(npc.person,text,{voice:npc.voice,rate:npc.pitch,recording});
+    audienceCaption={table:audienceTable.tableId,name:npc.name,line:text,until:clock+4.6};
+    nextRemark=clock+10;
+  }
   const visitorPosition=new Vector3();
   function tick(dt,visitor,companions){
     clock+=dt;lastPlayer=visitor;
@@ -205,10 +287,13 @@ export function parkPeople(scene,speech){
       if(walk(npc,visitor,close,dt,canRoute)){canRoute=false;nextPath=clock+.10;}
     }
     for(const npc of resting){visible(npc,visitor);sit(npc,visitor,dt);}
+    audienceTalk();
     chatter(visitor);
   }
   const find=id=>people.find(npc=>npc.id===id)?.talk;
-  return {start,tick,
+  return {start,tick,audience,reaction,
+    audienceSize:()=>audienceMembers.filter(npc=>npc.activity==='watching'&&npc.person.group.visible).length,
+    audienceCaption:()=>audienceCaption?.until>clock?audienceCaption:null,
     quality({crowd,reach,shadows}){renderDistance=Math.min(48,crowd);shadowDistance=shadows?reach:0;},
     seatTaken:seat=>Boolean(lastPlayer&&nearPark(lastPlayer)&&resting.some(npc=>
       Math.abs(npc.seat.x-seat.x)<.10&&Math.abs(npc.seat.z-seat.z)<.10)),
@@ -216,7 +301,7 @@ export function parkPeople(scene,speech){
       id:npc.id,name:npc.name,voice:npc.voice,pitch:npc.pitch,person:npc.person,p:npc.person.group.position,who:'park',
     })),
     engage:id=>find(id)?.engage(),release:id=>find(id)?.release(),point:(id,x,z)=>find(id)?.point(x,z),
-    state:()=>[...people,...resting].map(npc=>({name:npc.name,activity:npc.activity??(npc.table?'playing':'sitting'),
+    state:()=>[...people,...resting].map(npc=>({name:npc.name,activity:npc.activity??'sitting',watchPoint:npc.audience?.point,
       visible:npc.person.group.visible,position:npc.person.group.position.toArray().map(v=>+v.toFixed(2))})),
   };
 }

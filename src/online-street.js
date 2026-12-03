@@ -163,7 +163,10 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
         welcomed = true;
         clearTimeout(codeTimeout);
         if (candidate === incoming) { closeSocket(socket); incoming = null; socket = candidate; }
-        if (room && room !== message.room) for (const id of [...others.keys()]) forget(id);
+        if (room && room !== message.room){
+          for (const id of [...others.keys()]) forget(id);
+          chairMessage?.({t:'chair-world',games:[],challenges:[]},null);
+        }
         invitation = host = null;
         initialCode = '';
         resumeTicket = message.resume;
@@ -264,9 +267,10 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
     voice: voice.info,
     chairs: () => chairsEnabled,
     chairAction(message){
-      if(!chairsEnabled||socket?.readyState!==WebSocket.OPEN)return;
+      if(!chairsEnabled||socket?.readyState!==WebSocket.OPEN)return false;
       publishPosition(0);
       socket.send(JSON.stringify(message));
+      return true;
     },
 
     focusSpeaker: voice.focusSpeaker,

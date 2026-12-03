@@ -59,7 +59,8 @@ export function eventSnapshot(state,seat,time){
   const view={...rest,time};
   if(state.game==='dame')view.legal=state.turn===seat&&state.winner===null?dameLegal(state.board,seat,state.mode==='solo'):[];
   if(state.game==='dominoes'){
-    view.hand=[...hands[seat]];view.counts=hands.map(hand=>hand.length);
+    if(seat!==null)view.hand=[...hands[seat]];
+    view.counts=hands.map(hand=>hand.length);
     view.bag=bag?.length??0;
     view.legal=state.turn===seat&&state.winner===null?dominoMoves(state,seat):[];
   }

@@ -5,7 +5,7 @@ const offerLife = 120_000;
 const rankedIds = new Set(['chess', 'oware', 'ludo']);
 const tableById = new Map(parkGameTables.map(table => [table.tableId, table]));
 
-export function createTableChairs(send, terrace, recreation, now = Date.now) {
+export function createTableChairs(send, terrace, recreation, now = Date.now, audience) {
   const push = (p, message) => send(p.socket, message);
   const note = (p, reason) => push(p, {t:'chair-note', reason});
   const sitters = (room, table) => [...room.players.values()].filter(p => p.chair?.table === table);
@@ -102,7 +102,7 @@ export function createTableChairs(send, terrace, recreation, now = Date.now) {
         const used = new Set(positions.map(([, index]) => index));
         const bots = Array.from({length:tableById.get(tableId).seats}, (_, i) => i)
           .filter(i=>!used.has(i)).slice(0,total-positions.length);
-        games.push({table:tableId, positions, bots});
+        games.push({table:tableId,positions,bots,...(match?audience?.describe(room,match):{})});
       }
       for (const p of sitting) {
         if(!seated(p,p.chair)||p.chair.practice)continue;

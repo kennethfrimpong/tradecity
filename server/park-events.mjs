@@ -19,7 +19,7 @@ function clearSegment(a,b){
 }
 export const rankingKey=player=>player.recreationId??'guest:'+player.name?.toLowerCase();
 
-export function createParkEvents({send,record,requestBoard,boardAudio,now=Date.now,random=()=>randomInt(0,1000000)/1000000}){
+export function createParkEvents({send,record,requestBoard,boardAudio,audience,now=Date.now,random=()=>randomInt(0,1000000)/1000000}){
   const push=(player,message)=>send(player.socket,message);
   const note=(player,reason)=>push(player,{t:'park-note',reason});
   const sessions=room=>room.parkEvents??=new Set();
@@ -40,8 +40,10 @@ export function createParkEvents({send,record,requestBoard,boardAudio,now=Date.n
     for(const [seat,p] of session.people.entries())push(p,{t:'park-state',game:session.game,table:session.table,mode:session.mode,
       phase:!session.state?'lobby':session.state.winner===null?'playing':'finished',
       seat,challenge:Boolean(session.physicalSeats),names:names(session),host:seat===0,state:session.state&&eventSnapshot(session.state,seat,time)});
+    if(session.table&&session.state)audience?.changed(session);
   }
   function remove(session,reason){
+    if(session.table)audience?.end(session,reason);
     sessions(session.room).delete(session);
     for(const p of session.people){
       if(p.parkEvent===session)p.parkEvent=null;

@@ -110,6 +110,7 @@ export function createBoardGameWorld(scene, speech, player) {
         }
       }
     },
+    hasPractice:table=>practice?.table===table,
     active:table=>practice?.table===table||shared.some(game=>game.table===table),
     caption:()=>caption?.until>time?caption:null,
     info:()=>({challenges, actors:[...performers.values()].map(({name,spot,person})=>({name,at:spot,visible:Boolean(person?.group.visible)}))}),

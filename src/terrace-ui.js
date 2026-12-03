@@ -24,7 +24,7 @@ const squareMove=(from,to,seat)=>{
   return [(files.indexOf(from[0])-files.indexOf(to[0]))*sign,(Number(to[1])-Number(from[1]))*sign];
 };
 
-function chessBoard(round,seat,origin,choose,animate){
+export function chessBoard(round,seat,origin,choose,animate){
   const squares=round.board.map((piece,index)=>{
     const x=index%8,y=Math.floor(index/8);
     return {piece,x,y,square:letter(x)+(8-y)};
@@ -49,7 +49,7 @@ function chessBoard(round,seat,origin,choose,animate){
   }));
 }
 
-const displayClock=ms=>{
+export const displayClock=ms=>{
   const seconds=Math.ceil(Math.max(0,ms)/1000);
   return `${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`;
 };
@@ -79,7 +79,7 @@ export function activityInvite(room, arrival, label) {
   }),status,field);
 }
 
-function owareBoard(round, seat, playing, move, animate) {
+export function owareBoard(round, seat, playing, move, animate) {
   const upper=seat===0?1:0;
   function row(owner, reverse) {
     const ids=Array.from({length:6},(_,i)=>owner*6+(reverse?5-i:i));
@@ -100,7 +100,7 @@ function owareBoard(round, seat, playing, move, animate) {
     h('div.oware-store',{'aria-label':`You banked ${round.score[seat]} seeds`},round.score[seat]));
 }
 
-function ludoBoard(round, seat, playing, move, animate) {
+export function ludoBoard(round, seat, playing, move, animate) {
   const cell = (cls,[x,y],props={},...children) => h(cls,{style:`--x:${x};--y:${y}`,...props},children);
   const yards=[[0,0],[9,0],[9,9],[0,9]];
   const yardNames = h('div.ludo-yards',{'aria-hidden':'true'},yards.map((point,i)=>cell('i.ludo-yard.'+cellClass(i),point)));
@@ -135,12 +135,12 @@ function ludoBoard(round, seat, playing, move, animate) {
 }
 
 const diceFaces=[[],[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]];
-function ludoDie(value,animate){
+export function ludoDie(value,animate){
   return h('div.ludo-die',{'aria-label':value?`Dice ${value}`:'Dice ready',dataset:{rolled:animate}},
     value?diceFaces[value].map(pip=>h('i',{style:`grid-area:${Math.floor(pip/3)+1}/${pip%3+1}`})):h('span','–'));
 }
 
-export function createTerraceUI({button, dialog, player, room, send, onOpen,onClose, controls, practice, say, localAudio}) {
+export function createTerraceUI({button, dialog, player, room, send, onOpen,onClose, controls, practice, stand, say, localAudio}) {
   let connected=false, tables=[], selected='oware', online=null, solo=null, timer, notice='', rules=false, ranking=false, board=null;
   let tableId=null,chessFrom=null,promotions=[],clockOffset=0,drawnRevision=0;
   const myTable=()=>online?.phase&&online.phase!=='idle';
@@ -163,6 +163,7 @@ export function createTerraceUI({button, dialog, player, room, send, onOpen,onCl
   }
   function startSolo(){
     reset();
+    if(practice.online?.(tableId,selected))return;
     practice.start(tableId,()=>{
       solo={round:newTableGame(selected,tableSeats(selected)),players:selected==='ludo'?['You','Kojo','Abena','Kofi']:['You',selected==='chess'?'Nana Kofi':'Auntie Esi']};
       say(tableId,'start',1);
@@ -191,7 +192,7 @@ export function createTerraceUI({button, dialog, player, room, send, onOpen,onCl
     const lobby=tables.find(table=>table.table===tableId);
     return h('div.rec-content',
       h('p.rec-lede',summaries[selected]),
-      control('Play against NPCs',startSolo,true),
+      control('Play against NPCs',startSolo,true,Boolean(lobby?.playing)),
       control(lobby&&!lobby.playing?`Join friends · ${lobby.occupied} at the table`:'Play with people in this room',()=>action('join',{game:selected,table:tableId}),false,
         !connected||Boolean(lobby?.playing)),
       !connected?h('p.rec-muted','You can play NPCs while offline.'):null,
@@ -235,8 +236,8 @@ export function createTerraceUI({button, dialog, player, room, send, onOpen,onCl
         ludoDie(round.die??last?.roll,animate&&last?.index===undefined),
         control('Roll dice',()=>turn('roll'),true,round.turn!==seat||round.die!==null),
         round.turn===seat&&round.die!==null?h('div.ludo-moves',round.legal.map(index=>control('Piece '+(index+1),()=>turn('token',index)))):null):null,
-      !playing?control('Back to tables',()=>{reset();draw();},true):
-        control(solo?'End practice':'Leave match',()=>{if(solo){reset();draw();}else action('leave');}));
+      !playing?control('Back to tables',()=>{if(online)stand?.();reset();draw();},true):
+        control(solo||online?.practice?'End practice':'Leave match',()=>{if(solo){reset();draw();}else action('leave');}));
   }
   function draw(){
     if(!dialog.open)return;
@@ -300,11 +301,17 @@ export function createTerraceUI({button, dialog, player, room, send, onOpen,onCl
       if(message.t==='table-note')notice=message.reason;
       if(message.t==='table-board'&&message.game===selected)board=message;
       if(message.t==='table-state'){
-        if(message.phase==='idle'){online=null;notice=message.reason??'';}
+        if(message.phase==='idle'){const sitting=Boolean(online);online=null;notice=message.reason??'';if(sitting)stand?.();}
         else {
           if(message.round?.revision!==online?.round?.revision){chessFrom=null;promotions=[];}
           if(message.time!==undefined)clockOffset=message.time-Date.now();
+          const before=online;
           online=message;selected=message.game;tableId=message.table??tableId;notice='';
+          if(message.practice){
+            if(message.phase==='finished')say(tableId,'finish',1);
+            else if(!before?.round)say(tableId,'start',1);
+            else if(message.round?.last?.seat>0 && (message.round?.check||message.round?.last?.captured))say(tableId,'move',message.round.last.seat);
+          }
           if(message.challenge&&message.phase==='playing'&&!dialog.open&&canResume())open();
         }
       }

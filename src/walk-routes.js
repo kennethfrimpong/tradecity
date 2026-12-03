@@ -1,3 +1,4 @@
+import { onParkWalk } from './park-link.js';
 import { inBounds, mallForecourt } from './mall-wing-layout.js';
 // Sample the collision layout once. Each destination then has a shortest-path
 // field, so an off-route player gets new directions from their current cell.
@@ -57,7 +58,7 @@ export function createRoutes(obstacles,level=0) {
     const parkRoad=parkRoads.some(([west,north,east,south])=>
       x>west+.35&&x<east-.35&&z>=north-.35&&z<=south+.35);
     const allowed=level||mallGround?mallWalkSurface(x,z,level):
-      insidePark(x,z)||parkLink||parkRoad||inBounds(x,z,mallForecourt)||inEastJunction(x,z,.35)||approach||gardenLink||!outside&&!(x>16&&z<19)&&!(z>33.8&&x<14.5);
+      onParkWalk(x,z,.30)||insidePark(x,z)||parkLink||parkRoad||inBounds(x,z,mallForecourt)||inEastJunction(x,z,.35)||approach||gardenLink||!outside&&!(x>16&&z<19)&&!(z>33.8&&x<14.5);
     walkable[i]=allowed;
   }
   for(const {min,max} of solid){

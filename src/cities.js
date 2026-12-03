@@ -1,3 +1,4 @@
+import { parkLinkStops } from './park-link.js';
 import { hideGate } from './hide-seek-layout.js';
 import { eventArrivals } from './recreation-layout.js';
 import { dispatchArrival } from './dispatch-route.js';
@@ -45,7 +46,8 @@ export const futureCities = [
 const query=new URLSearchParams(location.search);
 export const findCity=id=>cities.find(city=>city.id===id||city.aliases?.includes(id));
 export const selectedCity=findCity(query.get('city'))??cities[0];
-const directArrivals=selectedCity.id==='tradecity'?parkTableArrivals:[];
+const parkLinkArrivals=parkLinkStops.map(({id,name,point:[x,z],yaw})=>({id,name,x,z,yaw,pitch:.13}));
+const directArrivals=selectedCity.id==='tradecity'?[...parkTableArrivals,...parkLinkArrivals]:[];
 const arrivalId=query.get('arrival');
 export const arrival=selectedCity.arrivals.find(a=>a.id===arrivalId)??directArrivals.find(a=>a.id===arrivalId)??selectedCity.arrivals[1]??selectedCity.arrivals[0];
 export function homeUrl(){

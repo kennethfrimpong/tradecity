@@ -1,3 +1,5 @@
+import { buildParkLink } from './park-link-world.js';
+import { parkWalkBounds } from './park-link.js';
 import { parkBenchSeat, parkBenches } from './accra-park-layout.js';
 import * as THREE from 'three';
 import { buildParkEventSites } from './park-event-sites.js';
@@ -43,6 +45,7 @@ export function buildAccraPark(builder, m, scene, paintedSign) {
   foliageMap.colorSpace=THREE.SRGBColorSpace;
   foliageMap.anisotropy=4;
   for(const green of greens){green.map=foliageMap;green.userData.uvScale=.88;}
+  buildParkLink(builder,m,paintedSign,greens);
   const sign=(title,subtitle,x,y,z,w,yaw=Math.PI)=>{
     const mat=paintedSign([
       {text:title,y:58,size:91,family:'"Barlow Condensed"',weight:850,color:'#fdedd1'},
@@ -81,7 +84,7 @@ export function buildAccraPark(builder, m, scene, paintedSign) {
   floor((left+right)/2,(front+back)/2,right-left,back-front,0,soil);
   box(63.1,.009,126.2,23.2,.015,27,lawn,flat);
   for(const z of [front+.35,back-.35]){
-    const segments=z<front+1?[[left,parkGate.x-parkGate.width/2],[parkGate.x+parkGate.width/2,parkAccess.lot[0]],[parkAccess.lot[2],right]]:[[left,right]];
+    const segments=z<front+1?[[left,parkWalkBounds.left],[parkWalkBounds.right,parkGate.x-parkGate.width/2],[parkGate.x+parkGate.width/2,parkAccess.lot[0]],[parkAccess.lot[2],right]]:[[left,right]];
     for(const [a,b] of segments) {
       box((a+b)/2,.35,z,b-a,.7,.28,stone);
       box((a+b)/2,.72,z,b-a,.12,.48,plinth);

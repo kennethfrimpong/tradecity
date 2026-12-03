@@ -1,0 +1,90 @@
+import { h } from './business/kit.js';
+import { parkGameTables } from './accra-park-layout.js';
+import { chessBoard, ludoBoard, ludoDie, owareBoard, displayClock, recreationHeader } from './terrace-ui.js';
+import { damePanel, dominoPanel } from './park-events-ui.js';
+
+export function createTableWatchUI({dialog,send,controls,onOpen,onClose}) {
+  let table, view, clockOffset=0;
+  function draw() {
+    const state=view?.state;
+    const animate=state?.revision!==Number(dialog.dataset.revision) && Boolean(dialog.querySelector('.rec-watch-board'));
+    dialog.dataset.revision=state?.revision??'';
+    const names=view?.names??[];
+    const game=table.id;
+    const stop=h('button.rec-control',{type:'button',onclick:()=>dialog.close()},'Back to terrace');
+    let content, status='Joining live match…';
+    if(state){
+      status=view.phase==='finished'?(state.winner===-1?'Draw':names[state.winner]+' wins'):
+        names[state.turn]+(game==='chess'&&state.check?' is in check':' to play');
+      const noop=()=>{};
+      const board=game==='chess'?chessBoard(state,0,null,noop,animate):
+        game==='oware'?owareBoard(state,0,false,noop,animate):
+        game==='ludo'?ludoBoard(state,0,false,noop,animate):
+        game==='dame'?damePanel(state,0,[],noop,noop,animate):
+        dominoPanel(state,null,noop,null,noop,animate);
+      const score=index=>game==='oware'?state.score[index]+' banked':
+        game==='ludo'?state.tokens[index].filter(value=>value===56).length+'/4 home':
+        game==='dominoes'?state.counts[index]+' tiles':
+        game==='chess'?(index===0?'White':'Black'):index===0?'Ivory':'Green';
+      content=h('div.rec-watch-board.rec-match',
+        h('div.rec-score',names.map((name,index)=>h('div',{dataset:{turn:view.phase==='playing'&&index===state.turn}},
+          h('small',name),h('strong',score(index)),state.clock?h('time.chess-clock',{dataset:{watchClock:index}}):null))),
+        h('div.rec-turn',{'aria-live':'polite'},h('strong',status),state.last?.san&&h('span',state.last.san)),
+        board,game==='ludo'&&h('div.ludo-controls',ludoDie(state.die??state.last?.roll,animate&&state.last?.index===undefined)));
+    }else content=h('p',{role:'status'},view?.reason??status);
+    dialog.dataset.boardGame=game;
+    const section=h('div.rec-content',content);
+    const previous=dialog.querySelector('.rec-content');
+    if(previous)previous.replaceWith(section);
+    else dialog.replaceChildren(
+      recreationHeader(dialog,'Watching · Table '+table.station,table.name,'watch-title',controls?.()),
+      section,h('footer.rec-footer',stop));
+    tick();
+  }
+  function tick(){
+    const state=view?.state;
+    if(!dialog.open||!state?.clock)return;
+    const time=Date.now()+clockOffset;
+    for(const clock of dialog.querySelectorAll('[data-watch-clock]')){
+      const index=Number(clock.dataset.watchClock);
+      const value=displayClock(state.clock.remaining[index]-(state.winner===null&&state.turn===index?time-state.clock.since:0));
+      if(clock.textContent!==value)clock.textContent=value;
+    }
+  }
+  dialog.addEventListener('close',()=>{
+    send({t:'chair-unwatch'});
+    table=null;
+    view=null;
+    delete dialog.dataset.revision;
+    onClose();
+  });
+  return {
+    open(id){
+      const target=parkGameTables.find(layout=>layout.tableId===id);
+      if(!target||dialog.open)return;
+      table=target;
+      view=null;
+      dialog.replaceChildren();
+      onOpen();
+      dialog.showModal();
+      draw();
+      dialog.querySelector('h1').focus();
+      if(!send({t:'chair-watch',table:id})){
+        view={reason:'Room connection lost.'};
+        draw();
+      }
+    },
+    receive(message){
+      if(!dialog.open||message.table!==table?.tableId)return;
+      view=message;
+      if(message.time)clockOffset=message.time-Date.now();
+      draw();
+    },
+    disconnect(){
+      if(dialog.open){view={reason:'Room connection lost.'};draw();}
+    },
+    tick,
+    table:()=>table?.tableId,
+    info:()=>view,
+  };
+}
