@@ -1,282 +1,172 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import tabby from './assets/pets/tabby.glb?url';
+import chihuahua from './assets/pets/chihuahua.glb?url';
 
-export const cityPets = [
-  { id:'kofi',name:'Kofi',breed:'Ginger tabby',style:'Market apron',color:'#b85c35',fur:0xbf682f,light:0xfae0b6,mark:0x813a25,iris:0x9c9d51,
-    cloth:0x578366,seam:0xd1bc82,trouser:0x302c35,shoe:0x3d241b,body:1,head:1,cat:true,
-    lines:['Fresh mangoes just came in. Want me to save you one?','Two for you, and one for the walk home.'] },
-  { id:'esi',name:'Esi',breed:'Tuxedo cat',style:'Racing jacket',color:'#798fbb',fur:0x242b39,light:0xf3e6d9,mark:0x342e45,iris:0xddad43,
-    cloth:0x435682,seam:0xdb8b57,trouser:0x352f41,shoe:0x443748,body:.89,head:.96,cat:true,
-    lines:['I saved us a table under the lights. Chess or Oware?','Give me one minute. I want to see how this round ends.'] },
-  { id:'sena',name:'Sena',breed:'West African village dog',style:'Workwear jacket',color:'#b7864e',fur:0xb48653,light:0xf0d2a3,mark:0x624735,iris:0x9a6e40,
-    cloth:0x356d7a,seam:0xd8b373,trouser:0x403a33,shoe:0x332621,body:1.03,head:.94,
-    lines:['Park entrance? Take the next left. I’m going that way too.','Market Lane is quicker on foot when the bus queue gets long.'] },
-  { id:'biscuit',name:'Biscuit',breed:'Floppy-eared spaniel mix',style:'Coffeehouse vest',color:'#ab7768',fur:0xe0bc8a,light:0xfff1d6,mark:0x693e2d,iris:0x9f693b,
-    cloth:0x7d4843,seam:0xe7b67b,trouser:0x33453e,shoe:0x422d28,body:1.19,head:1.06,floppy:true,
-    lines:['I can make that iced. Have you tried it with a little ginger?','I’ll bring it over when it’s ready. Go claim a seat in the shade.'] },
+export const cityPets=[
+  { name:'Kofi',breed:'Brown mackerel tabby',color:'#a28668',asset:tabby,scale:2.15,yaw:.66,centerX:.038,lookYaw:-.59,floor:.008,
+    hips:[0,.237,-.142],neck:[-.010,.269,.125],head:[-.007,.328,.168],
+    fore:[[.058,.211,.119],[.058,.115,.112],[.057,.020,.124]],
+    hind:[[.063,.215,-.132],[.064,.090,-.122],[.059,.019,-.159]],
+    tail:[.003,.265,-.168],jaw:[-.007,.303,.194],ear:[.038,.373,.173],
+    lines:['Is that mango for me? I’ve been waiting by the stall.','Meet me by the park gate. I know a shortcut.'] },
+  { name:'Sena',breed:'Cream Chihuahua',color:'#b2a08b',asset:chihuahua,scale:.49,yaw:0,floor:-.907,
+    hips:[0,-.142,-.552],neck:[0,.015,.369],head:[0,.305,.595],
+    fore:[[.214,-.224,.225],[.219,-.552,.252],[.204,-.837,.282]],
+    hind:[[.216,-.198,-.568],[.219,-.590,-.748],[.190,-.843,-.724]],
+    tail:[.002,.046,-.723],jaw:[0,.244,.773],ear:[.206,.542,.555],
+    lines:['Wait for me. My legs are shorter than yours.','I’ll race you to that bench. Ready?'] },
 ];
 
-const m = (color, roughness=.81) => new THREE.MeshStandardMaterial({color,roughness});
-const sphere = new THREE.SphereGeometry(1,32,20);
-const box = new THREE.BoxGeometry(1,1,1);
-const v = (x,y,z) => new THREE.Vector3(x,y,z);
+const {clamp,lerp,smoothstep}=THREE.MathUtils;
+const TAU=2*Math.PI;
+const loader=new GLTFLoader();
+const vector=coordinates=>new THREE.Vector3(...coordinates);
+const angle=(a,b)=>Math.atan2(a.z-b.z,a.y-b.y);
+const arc=(n)=>Math.acos(clamp(n,-1,1));
 
-function mesh(parent, geometry, material, x,y,z) {
-  const node=new THREE.Mesh(geometry,material);
-  node.position.set(x,y,z); node.castShadow=true;
-  parent.add(node);
-  return node;
-}
-function oval(parent,material,x,y,z,a,b,c) {
-  const node=mesh(parent,sphere,material,x,y,z);
-  node.scale.set(a,b,c);
-  return node;
-}
-function block(parent,material,x,y,z,a,b,c) {
-  const node=mesh(parent,box,material,x,y,z);
-  node.scale.set(a,b,c);
-  return node;
-}
-function curve(parent,material,points,radius) {
-  const path=new THREE.CatmullRomCurve3(points.map(point=>v(...point)));
-  return mesh(parent,new THREE.TubeGeometry(path,18,radius,6,false),material,0,0,0);
-}
-function earShape() {
-  const outline=new THREE.Shape();
-  outline.moveTo(-.12,-.04);
-  outline.bezierCurveTo(-.14,.04,-.075,.23,-.045,.27);
-  outline.bezierCurveTo(-.023,.296,.022,.28,.053,.22);
-  outline.quadraticCurveTo(.125,.09,.125,-.045);
-  outline.quadraticCurveTo(0,-.093,-.12,-.04);
-  return new THREE.ExtrudeGeometry(outline,{depth:.025,bevelThickness:.029,bevelSize:.023,bevelSegments:4,curveSegments:10});
-}
-const ear = earShape();
-const shoelaces = m(0xd7c6a0);
-const dark = m(0x251e23,.57);
-const eyeWhite = m(0xf8e7c5,.48);
-const catchlight = new THREE.MeshBasicMaterial({color:0xfff6e9});
-const bronze = new THREE.MeshStandardMaterial({color:0xc99d53,roughness:.43,metalness:.42});
-
-function seamPanel(parent,materials,x,y,z,width,height) {
-  const panel=block(parent,materials.cloth,x,y,z,width,height,.024);
-  block(parent,materials.seam,x,y+height*.44,z+.014,width*.93,.009,.005);
-  for(let i=0;i<5;i++) block(parent,materials.thread,x+width*(i-2)*.16,y-height*.43,z+.014,.014,.005,.005);
-  return panel;
-}
-function textile(base) {
-  const canvas=document.createElement('canvas');
-  canvas.width=canvas.height=128;
-  const ctx=canvas.getContext('2d');
-  ctx.fillStyle='#fff'; ctx.fillRect(0,0,128,128);
-  for(let i=0;i<128;i+=4){
-    ctx.fillStyle=i%12?'#d4d4d4':'#aaaaaa';ctx.fillRect(i,0,1,128);
-    ctx.fillStyle='#eeeeee';ctx.fillRect(0,i+2,128,1);
-  }
-  const map=new THREE.CanvasTexture(canvas);
-  map.colorSpace=THREE.SRGBColorSpace;
-  map.wrapS=map.wrapT=THREE.RepeatWrapping;
-  map.repeat.set(3,2);
-  return new THREE.MeshStandardMaterial({color:base,map,bumpMap:map,bumpScale:.012,roughness:.93});
+async function petMesh(pet) {
+  const {scene}=await loader.loadAsync(pet.asset);
+  scene.updateMatrixWorld(true);
+  let source;
+  scene.traverse(object=>{if(object.isMesh)source=object;});
+  if(!source)throw new Error('The pet mesh is missing.');
+  const geometry=source.geometry.clone();
+  geometry.applyMatrix4(source.matrixWorld).rotateY(pet.yaw)
+    .translate(pet.centerX??0,0,0).scale(pet.scale,pet.scale,pet.scale);
+  return {geometry,material:source.material};
 }
 
-export function createCityPet(pet) {
-  const group=new THREE.Group(), hips=new THREE.Group(), head=new THREE.Group();
-  const body=pet.body, headSize=pet.head;
-  const fur=m(pet.fur), light=m(pet.light), mark=m(pet.mark), iris=m(pet.iris,.35);
-  const cloth=textile(pet.cloth), seam=m(pet.seam), thread=m(pet.seam), trouser=m(pet.trouser), shoe=m(pet.shoe);
-  const sleeve=pet.floppy?textile(0xb9a17e):cloth;
-  thread.color.multiplyScalar(.67);
-  const trim={cloth,seam,thread};
-  const skin=m(pet.cat?0x9f6465:0x906157);
-  const broad=pet.floppy?.31:.265;
-  group.add(hips);
-  const torso=mesh(hips,new THREE.LatheGeometry([
-    [.12,-.3],[.208,-.276],[.242,-.215],[.241,-.044],[.259,.14],[.251,.235],[.205,.292],[.11,.321],[0,.324],
-  ].map(([x,y])=>new THREE.Vector2(x,y)),32),cloth,0,1.084,0);
-  torso.scale.set(body,1,.72);
-  oval(hips,trouser,0,.825,0,.216*body,.13,.154);
-  oval(hips,fur,0,1.389,0,.128,.16,.123);
-  oval(hips,seam,0,1.371,.005,.147,.039,.127);
-  const zip=curve(hips,thread,[[0,.825,.167],[0,1.017,.183],[0,1.22,.192],[0,1.326,.153]],.008);
-  oval(hips,bronze,0,1.226,.197,.012,.022,.008);
-  for(const sign of [-1,1]) {
-    const chest=seamPanel(hips,trim,sign*.12*body,1.19,.158,.105,.08);
-    chest.rotation.y=sign*.39;
-    const hip=seamPanel(hips,trim,sign*.144*body,.965,.143,.11,.093);
-    hip.rotation.y=sign*.44;
+function rigPetModel(pet,geometry,material) {
+  const hips=vector(pet.hips).multiplyScalar(pet.scale);
+  const bones=[],points=[];
+  const model=new THREE.Group();
+  const root=new THREE.Bone();
+  bones.push(root);points.push(hips);
+  function joint(parent,point) {
+    const bone=new THREE.Bone(),center=point.clone();
+    bone.position.copy(center).sub(points[parent]);
+    bones[parent].add(bone);points.push(center);bones.push(bone);
+    return bones.length-1;
   }
-  if(pet.id==='kofi'){
-    zip.visible=false;
-    const apron=textile(0xb18953);
-    const bib=oval(hips,apron,0,1.096,.181,.176,.28,.031);
-    bib.rotation.x=-.065;
-    for(const sign of [-1,1])curve(hips,seam,[[sign*.128,1.014,.203],[sign*.108,1.249,.209],[sign*.082,1.381,.106]],.013);
-    seamPanel(hips,{...trim,cloth:apron},0,1.035,.208,.235,.13);
-    curve(hips,seam,[[-.233,.896,.052],[-.133,.895,.168],[0,.899,.194],[.133,.895,.168],[.233,.896,.052]],.012);
-  }
-  if(pet.id==='esi'){
-    for(const sign of [-1,1]){
-      curve(hips,seam,[[sign*.1,1.285,.16],[sign*.17,1.255,.17],[sign*.24,1.217,.105]],.016);
-      curve(hips,seam,[[sign*.025,.845,.172],[sign*.102,.853,.174],[sign*.217,.865,.084]],.015);
-    }
-  }
-  if(pet.floppy){
-    for(const y of [.945,1.042,1.142,1.235]){
-      curve(hips,thread,[[-.267,y,.083],[-.153,y+.022,.157],[0,y+.026,.192],[.153,y+.022,.157],[.267,y,.083]],.005);
-    }
-  }
-
-  head.position.set(0,1.538,.018);
-  head.scale.setScalar(headSize);hips.add(head);
-  oval(head,fur,0,.129,-.015,broad,.274,.233);
-  oval(head,pet.id==='esi'?light:fur,0,.008,.074,broad*.79,.174,.188);
-  const ears=[];
-  for(const sign of [-1,1]){
-    const join=new THREE.Group();
-    join.position.set(sign*(pet.floppy?.213:.181),pet.floppy?.236:.297,-.042);
-    head.add(join); ears.push(join);
-    if(pet.floppy){
-      const outside=oval(join,mark,sign*.078,-.141,.025,.092,.211,.074);
-      outside.rotation.z=sign*.23;
-      oval(join,fur,sign*.097,-.163,.074,.059,.14,.036).rotation.z=sign*.26;
-    }else{
-      const outer=mesh(join,ear,fur,0,0,0);
-      const inside=mesh(join,ear,skin,0,.017,.037);
-      inside.scale.set(.63,.66,.45);
-      if(!pet.cat){
-        outer.scale.set(1,.82,.92);
-        inside.scale.multiply(new THREE.Vector3(1,.82,.92));
-      }
-    }
-  }
-  const eyes=[];
-  for(const sign of [-1,1]){
-    const eye=new THREE.Group();
-    eye.position.set(sign*.112,.175,.191);
-    eye.rotation.y=sign*.26;head.add(eye);eyes.push(eye);
-    oval(eye,mark,0,0,.001,.083,.059,.029);
-    oval(eye,eyeWhite,0,.001,.013,.068,.047,.026);
-    oval(eye,iris,sign*.007,0,.034,.036,.042,.011);
-    oval(eye,dark,sign*.006,0,.044,pet.cat?.012:.023,.029,.006);
-    oval(eye,catchlight,-.006,.015,.051,.008,.008,.003);
-    curve(head,mark,[[sign*.056,.245,.198],[sign*.113,.261,.184],[sign*.168,.246,.16]],.014);
-  }
-
-  const muzzleDepth=pet.cat?.277:pet.floppy?.312:.409;
-  const jaw=new THREE.Group();
-  jaw.position.set(0,-.005,.16);head.add(jaw);
-  oval(head,dark,0,.011,muzzleDepth-.018,.094,.041,.044);
-  oval(jaw,light,0,-.007,muzzleDepth-.171,.093,.037,.064);
-  if(!pet.cat)oval(head,fur,0,.069,.223,.121,.108,muzzleDepth-.19);
-  oval(head,light,0,.056,muzzleDepth-.055,.135,.086,pet.cat?.095:.128);
-  for(const sign of [-1,1]){
-    oval(head,light,sign*.06,.049,muzzleDepth-.002,.076,.061,.067);
-    for(let i=0;i<3;i++)oval(head,mark,sign*(.077+i*.015),.058+(i%2)*.016,muzzleDepth+.057-i*.005,.006,.006,.003);
-    if(pet.cat){
-      for(let i=0;i<3;i++)curve(head,light,[
-        [sign*.107,.056,muzzleDepth+.043],[sign*.225,.064-i*.013,muzzleDepth+.017],[sign*(.353-i*.019),.088-i*.048,muzzleDepth-.046],
-      ],.003);
-      if(pet.id==='kofi')for(let i=0;i<3;i++)curve(head,mark,[
-        [sign*(.243-i*.02),.194+i*.011,.079],[sign*(.235-i*.019),.171+i*.01,.114],[sign*(.213-i*.014),.156+i*.006,.134],
-      ],.008);
-    }
-  }
-  if(pet.id==='kofi'){
-    for(const sign of [-1,1])curve(head,mark,[[sign*.085,.342,.081],[sign*.049,.324,.142],[sign*.03,.28,.167]],.012);
-    curve(head,mark,[[0,.377,.048],[0,.337,.139],[0,.302,.172]],.008);
-  }
-  if(!pet.cat){
-    oval(head,pet.floppy?mark:light,0,.136,.207,.036,.124,.023);
-    if(pet.floppy)oval(head,mark,-.18,.084,.161,.067,.098,.05);
-  }
-  oval(head,pet.cat?skin:dark,0,.091,muzzleDepth+.036,.058,pet.cat?.024:.034,.037);
-  oval(head,m(pet.cat?0xd29a91:0x625052,.48),-.013,.103,muzzleDepth+.066,.021,.006,.006);
-
-  const arms=[],legs=[];
-  for(const sign of [-1,1]){
-    const arm=new THREE.Group();arm.position.set(sign*.247*body,1.29,-.008);hips.add(arm);
-    const elbow=new THREE.Group();elbow.position.y=-.232;arm.add(elbow);
-    oval(arm,sleeve,sign*.014,-.101,0,.078,.163,.085);
-    oval(elbow,sleeve,0,-.062,.011,.069,.144,.074);
-    oval(elbow,seam,0,-.171,.015,.069,.027,.072);
-    oval(elbow,fur,0,-.206,.023,.071,.093,.071);
-    for(let i=0;i<3;i++)oval(elbow,light,(i-1)*.031,-.253,.064,.022,.029,.022);
-    arms.push({arm,elbow,sign});
-    const trousers=sweptLeg(group,trouser,body);
-    const foot=new THREE.Group();group.add(foot);
-    oval(foot,shoe,0,.081,.078,.107,.079,.188);
-    oval(foot,thread,0,.038,.083,.112,.036,.194);
-    oval(foot,shoe,0,.123,.019,.076,.068,.105);
-    for(let i=0;i<3;i++)curve(foot,shoelaces,[[-.044,.131,.091+i*.023],[0,.149,.091+i*.023],[.044,.131,.091+i*.023]],.004);
-    legs.push({trousers,foot,sign});
-  }
-  const tail=new THREE.Group();
-  tail.position.set(0,.856,-.143);hips.add(tail);
-  const tailLength=pet.cat?.78:pet.floppy?.37:.59;
-  const tailPath=[[0,0,0],[0,.10,-.32],[.031,tailLength*.61,-.47],[.099,tailLength*.87,-.418],[.157,tailLength,-.359]];
-  curve(tail,fur,tailPath,.054);
-  oval(tail,pet.cat&&pet.id==='kofi'?mark:fur,...tailPath.at(-1),.053,.056,.051);
-  for(const point of pet.id==='kofi'?tailPath.slice(2,4):[]){
-    oval(tail,mark,...point,.059,.029,.057).rotation.x=.19;
-  }
-
-  function pose({time=0,stride=0,gait=0,talk=0,gesture=0}={}) {
-    const height=Math.sin(stride*2)*gait*.024;
-    hips.position.y=height+Math.sin(time*2.1)*.008;
-    hips.rotation.z=Math.sin(stride)*gait*.035;
-    torso.rotation.y=Math.cos(stride)*gait*.045;
-    head.rotation.set(-.015+Math.sin(time*2.6)*.024+talk*.04,Math.sin(time*1.3)*.065+gesture*.18,Math.sin(time*1.63)*.024);
-    tail.rotation.y=Math.sin(time*(pet.cat?2.2:4.4)+.6)*(.23+gait*.21+gesture*.13);
-    ears.forEach((item,i)=>{
-      item.rotation.z=(i?1:-1)*(-.27+Math.sin(time*2.75+i*2)*(.045+gait*.055));
-      item.rotation.x=Math.sin(time*2.2+i*3)*.052+talk*.11;
+  const spine=joint(0,hips);
+  const neck=joint(spine,vector(pet.neck).multiplyScalar(pet.scale));
+  const head=joint(neck,vector(pet.head).multiplyScalar(pet.scale));
+  const jaw=joint(head,vector(pet.jaw).multiplyScalar(pet.scale));
+  const ears=[-1,1].map(side=>joint(head,vector(pet.ear).multiplyScalar(pet.scale).multiply(new THREE.Vector3(side,1,1))));
+  const tail=joint(0,vector(pet.tail).multiplyScalar(pet.scale));
+  function makeLeg(kind,side) {
+    const fore=kind==='fore',chain=pet[kind].map(coordinates=>{
+      const p=vector(coordinates).multiplyScalar(pet.scale);p.x*=side;
+      return p;
     });
-    const blink=1-.94*Math.max(0,1-Math.abs((time%4.5)-3.2)*13);
-    for(const eye of eyes)eye.scale.y=blink;
-    jaw.rotation.x=talk*.42;
-    jaw.position.y=-.005-talk*.024;
-    for(const {arm,elbow,sign} of arms){
-      const swing=Math.sin(stride)*gait*sign;
-      arm.rotation.set(swing*.51-(sign>0?gesture*.76:0),0,sign*(.141+gesture*.10));
-      elbow.rotation.x=-.18-Math.max(0,-swing)*.35-gesture*.31;
+    const upper=joint(fore?spine:0,chain[0]),lower=joint(upper,chain[1]),paw=joint(lower,chain[2]);
+    const [a,b,c]=chain;
+    return {side,upper,lower,paw,chain,upperLength:a.distanceTo(b),lowerLength:b.distanceTo(c),upperAngle:angle(a,b),lowerAngle:angle(b,c)};
+  }
+  const fore=[-1,1].map(side=>makeLeg('fore',side)),hind=[-1,1].map(side=>makeLeg('hind',side));
+
+  const vertices=geometry.getAttribute('position'),joints=[],weights=[];
+  const cat=pet.hips[1]>0;
+  const schema=cat?{
+    bodyLow:.097,bodyHigh:.187,legSplit:-.012,legRadiusX:.039,legRadiusZ:.062,tailStart:-.159,tailHeight:.253,
+    faceStart:.126,faceFront:.207,faceLow:.257,faceHigh:.326,jawLow:.280,jawHigh:.307,earLow:.363,earHigh:.410,
+  }:{
+    bodyLow:-.490,bodyHigh:-.303,legSplit:-.214,legRadiusX:.137,legRadiusZ:.190,tailStart:-.724,tailHeight:.041,
+    faceStart:.446,faceFront:.763,faceLow:.078,faceHigh:.326,jawLow:.188,jawHigh:.278,earLow:.524,earHigh:.777,
+  };
+  for(let i=0;i<vertices.count;i++){
+    const x=vertices.getX(i)/pet.scale,y=vertices.getY(i)/pet.scale,z=vertices.getZ(i)/pet.scale;
+    const side=x<0?0:1,leg=z>schema.legSplit?fore[side]:hind[side];
+    const [upper,knee,paw]=leg.chain;
+    const high=y>=knee.y/pet.scale;
+    const a=high?upper:knee,b=high?knee:paw;
+    const along=clamp((y*pet.scale-a.y)/(b.y-a.y),0,1);
+    const axisX=lerp(a.x,b.x,along)/pet.scale,axisZ=lerp(a.z,b.z,along)/pet.scale;
+    const distance=Math.hypot((x-axisX)/schema.legRadiusX,(z-axisZ)/schema.legRadiusZ);
+    const boundary=smoothstep(y,schema.bodyLow,schema.bodyHigh);
+    const limb=(1-boundary)*(1-smoothstep(distance,1.02,1.61))*smoothstep(Math.abs(x),cat?.006:.016,cat?.024:.07);
+    const kneeY=knee.y/pet.scale,upperY=upper.y/pet.scale,pawY=paw.y/pet.scale;
+    const bend=1-smoothstep(y,kneeY-(upperY-kneeY)*.42,kneeY+(upperY-kneeY)*.41);
+    const toe=1-smoothstep(y,pawY-(kneeY-pawY)*.17,pawY+(kneeY-pawY)*.22);
+    const neckShare=smoothstep(z,schema.faceStart-(schema.faceFront-schema.faceStart)*.49,schema.faceFront);
+    const crown=cat?smoothstep(y,.274,.328)*smoothstep(z,.066,.122):0;
+    const face=Math.max(crown,smoothstep(y,schema.faceLow,schema.faceHigh)*neckShare,smoothstep(z,schema.faceStart,schema.faceFront));
+    const wag=(1-smoothstep(z,schema.tailStart-.022/pet.scale,schema.tailStart+.03/pet.scale))
+      *smoothstep(y,schema.tailHeight-.025/pet.scale,schema.tailHeight+.09/pet.scale);
+    const bite=smoothstep(z,pet.jaw[2]-.040/pet.scale,pet.jaw[2]+.011/pet.scale)
+      *(1-smoothstep(y,schema.jawLow,schema.jawHigh))*smoothstep(y,schema.jawLow-.062/pet.scale,schema.jawLow);
+    const earShare=smoothstep(y,schema.earLow,schema.earHigh)*smoothstep(Math.abs(x),pet.ear[0]*.55,pet.ear[0]*1.34);
+    const trunk=(1-wag)*(1-limb);
+    const spineShare=smoothstep(z,pet.hips[2]-.026/pet.scale,pet.fore[0][2]-.018/pet.scale);
+    const blend=[
+      [leg.upper,limb*(1-bend)],[leg.lower,limb*bend*(1-toe)],[leg.paw,limb*toe],
+      [0,trunk*(1-face)*(1-spineShare)],[spine,trunk*(1-face)*spineShare*(1-neckShare*.77)],
+      [neck,trunk*(1-face)*spineShare*neckShare*.77],[tail,wag*(1-limb)],
+      [head,trunk*face*(1-bite)*(1-earShare)],[jaw,trunk*face*bite],[ears[side],trunk*face*(1-bite)*earShare],
+    ];
+    blend.sort((a,b)=>b[1]-a[1]);
+    const weight=blend[0][1]+blend[1][1]+blend[2][1]+blend[3][1]||1;
+    for(let j=0;j<4;j++){joints.push(blend[j][0]);weights.push(blend[j][1]/weight);}
+    vertices.setXYZ(i,vertices.getX(i)-hips.x,vertices.getY(i)-hips.y,vertices.getZ(i)-hips.z);
+  }
+  geometry.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(joints,4));
+  geometry.setAttribute('skinWeight',new THREE.Float32BufferAttribute(weights,4));
+  geometry.computeBoundingSphere();
+  const skin=new THREE.SkinnedMesh(geometry,material);
+  skin.castShadow=true;skin.receiveShadow=true;skin.frustumCulled=false;
+  skin.add(root);
+  skin.bind(new THREE.Skeleton(bones));
+  model.add(skin);
+  const height=hips.y-pet.floor*pet.scale;
+  const foreReach=fore[0].upperLength+fore[0].lowerLength;
+  function pose({time=0,stride=0,gait=0,talk=0,gesture=0,wave=0}={}){
+    const rock=Math.sin(stride)*gait;
+    const stand=-1.40+gait*.074+Math.sin(time*1.82)*.016;
+    const hipTurn=rock*.066;
+    const sway=rock*.022+gesture*.017;
+    root.position.set(sway,height-gait*.016*(1+Math.cos(stride*2))*.5-.011,0);
+    root.rotation.y=hipTurn;
+    bones[spine].rotation.set(stand,-hipTurn*.55,-rock*.037+gesture*.026);
+    bones[neck].rotation.set(-stand*.47,-hipTurn*.3,0);
+    bones[head].rotation.set(-stand*.53+Math.sin(time*2.1)*.035+talk*.049,
+      (pet.lookYaw??0)+Math.sin(time*.94)*.062+gesture*.19,Math.sin(time*1.32)*.022);
+    bones[jaw].rotation.x=talk*.068;
+    bones[tail].rotation.set(pet.floor>-.1?-.91:.065,Math.sin(time*2.35)*(gait*.35+.20),rock*.13);
+    ears.forEach((i,j)=>bones[i].rotation.set(talk*.11+Math.sin(time*2.75+j*2.7)*.032,Math.sin(time*2.12+j*3.0)*.065,0));
+    for(const item of fore){
+      const {upper,lower,paw,side,upperAngle,lowerAngle}=item;
+      const hand=side>0?gesture:gesture*.22;
+      const aim=-.15+side*rock*.49-hand*1.07;
+      bones[upper].position.x=(points[upper].x-hips.x)+side*.012;
+      bones[upper].rotation.set(aim-stand-upperAngle,side*hand*.27,side*(.15+hand*.27+wave*.19));
+      const elbow=-.14-Math.max(0,-side*rock)*.24-hand*.76;
+      bones[lower].rotation.x=elbow+upperAngle-lowerAngle;
+      bones[paw].rotation.x=-.12-hand*.24;
     }
-    for(const {trousers,foot,sign} of legs){
-      const phase=stride+(sign>0?Math.PI:0), x=sign*.126*body;
-      const lift=Math.max(0,Math.cos(phase))*.115*gait, advance=Math.sin(phase)*.255*gait;
-      const hip=v(x,.837+hips.position.y,0), knee=v(x*1.025,.467+lift*.38,advance*.46+.084);
-      const ankle=v(x,.139+lift,advance);
-      trousers(hip,knee,ankle);
-      foot.position.set(x,lift,advance); foot.rotation.x=lift*2.5;
+    for(const item of hind){
+      const {upper,lower,paw,side,chain,upperLength,lowerLength,upperAngle,lowerAngle}=item;
+      const cycle=((stride/TAU+(side>0?.5:0))%1+1)%1,stance=.58;
+      const swing=(cycle-stance)/(1-stance),reach=foreReach*.46*gait;
+      const strideZ=cycle<stance?lerp(reach/2,-reach/2,cycle/stance):lerp(-reach/2,reach/2,smoothstep(swing,0,1));
+      const lift=cycle<stance?0:Math.sin(Math.PI*swing)*reach*.52;
+      const y=chain[2].y-pet.floor*pet.scale+lift-root.position.y-bones[upper].position.y;
+      const z=.028+strideZ, distance=Math.min(upperLength+lowerLength-.002,Math.hypot(y,z));
+      const bend=Math.PI-arc((upperLength**2+lowerLength**2-distance**2)/(2*upperLength*lowerLength));
+      const tilt=Math.atan2(-z,-y)-arc((upperLength**2+distance**2-lowerLength**2)/(2*upperLength*distance));
+      bones[upper].rotation.set(tilt-upperAngle,-hipTurn,side*.085);
+      bones[lower].rotation.x=bend+upperAngle-lowerAngle;
+      bones[paw].rotation.x=lowerAngle-tilt-bend;
+      bones[paw].rotation.y=side*.12;
     }
   }
   pose();
-  return {group,pose};
+  model.updateMatrixWorld(true);
+  const face=bones[head].getWorldPosition(new THREE.Vector3());
+  return {group:model,pose,headHeight:face.y,headDepth:face.z+.082,walkSpeed:foreReach*.46*1.31/.58};
 }
 
-function sweptLeg(parent,material,body) {
-  const bands=11,sides=18;
-  const positions=new THREE.Float32BufferAttribute(new Float32Array((bands+1)*(sides+1)*3),3);
-  const geometry=new THREE.BufferGeometry();
-  const triangles=[];
-  for(let band=0;band<bands;band++)for(let side=0;side<sides;side++){
-    const a=band*(sides+1)+side,b=a+sides+1;
-    triangles.push(a,a+1,b,b,a+1,b+1);
-  }
-  geometry.setAttribute('position',positions);geometry.setIndex(triangles);
-  mesh(parent,geometry,material,0,0,0).frustumCulled=false;
-  const segment=new THREE.CatmullRomCurve3([v(0,0,0),v(0,0,0),v(0,0,0)],false,'catmullrom');
-  const pivot=v(0,0,0), normal=v(0,0,0);
-  return (hip,knee,ankle)=>{
-    segment.points[0].copy(hip).y+=.055;
-    segment.points[1].copy(knee);
-    segment.points[2].copy(ankle).y-=.009;
-    for(let band=0;band<=bands;band++){
-      const t=band/bands,w=.109-t*.033;
-      segment.getPoint(t,pivot);segment.getTangent(t,normal);
-      for(let side=0;side<=sides;side++){
-        const angle=side/sides*Math.PI*2,z=Math.sin(angle)*w;
-        positions.setXYZ(band*(sides+1)+side,pivot.x+Math.cos(angle)*w*body,pivot.y+normal.z*z,pivot.z-normal.y*z);
-      }
-    }
-    positions.needsUpdate=true;geometry.computeVertexNormals();
-  };
+export async function createCityPet(pet) {
+  const {geometry,material}=await petMesh(pet);
+  return rigPetModel(pet,geometry,material);
 }

@@ -18,6 +18,7 @@
         <div class="stage-bar">
           <div role="group" aria-label="Camera view">
             <button type="button" id="portrait" aria-pressed="true">Character</button>
+            <button type="button" id="detail" aria-pressed="false">Close-up</button>
             <button type="button" id="lineup" aria-pressed="false">Compare all</button>
           </div>
           <button type="button" id="reset">Reset angle</button>
@@ -33,6 +34,7 @@
             <button type="button" id="idle" aria-pressed="true">Idle</button>
             <button type="button" id="walk" aria-pressed="false">Walk</button>
             <button type="button" id="talk" aria-pressed="false">Talk</button>
+            <button type="button" id="wave" aria-pressed="false">Wave</button>
             <button type="button" id="drive" aria-pressed="false">Take control</button>
           </div>
           <p id="movement-hint" hidden>Move with WASD, arrow keys, or the on-screen arrows.</p>
@@ -45,6 +47,10 @@
         </div>
       </section>
       <div class="roster" id="roster" role="group" aria-label="Choose a character"></div>
+      <details class="model-credits">
+        <summary>Model credits</summary>
+        <p>Base meshes by <a href="https://grab3d.com/models/animals/cat/">Grab3D</a> and <a href="https://mint.gg/free-3d-models/chihuahua-dog">Mint</a> under CC0. Upright rigs and animations by TradeCity.</p>
+      </details>
     </main>
   </body>
 </html>

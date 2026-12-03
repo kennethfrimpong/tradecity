@@ -37,7 +37,7 @@ button:disabled { cursor:default;opacity:.44;background:transparent; }
 #pet-stage {
   grid-column:1/-1;position:relative;isolation:isolate;overflow:hidden;
   height:clamp(310px,49vh,540px);border:1px solid #596052;
-  background:radial-gradient(ellipse at 57% 24%,#6a6454,#414a3c 77%);
+  background:#8b8175;
 }
 #pet-model { display:block;width:100%;height:100%;touch-action:none;cursor:grab; }
 #pet-model:active { cursor:grabbing; }
@@ -50,12 +50,13 @@ button:disabled { cursor:default;opacity:.44;background:transparent; }
   grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;
   gap:4px 10px;align-items:center;padding:8px 0;
 }
+.stage-bar > div button { white-space:nowrap; }
 #selected-pet { margin:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;color:#c5c7b6;font-size:.78rem; }
 #selected-pet strong { font-size:1.12rem;color:#f7ead0; }
 #movement-hint { margin:0;color:#c5c7b6;grid-column:1/-1;font-size:.76rem; }
 #movement { grid-column:1/-1;display:flex;gap:5px; }
 #movement button { border-color:var(--line);font-size:1.08rem;min-width:44px;touch-action:none; }
-.roster { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:11px 0 0; }
+.roster { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:11px 0 0; }
 .roster button {
   display:grid;grid-template-columns:minmax(0,68px) minmax(0,1fr);align-items:center;text-align:left;
   min-height:66px;padding:0 8px 0 0;overflow:hidden;gap:9px;border-color:var(--line);
@@ -66,6 +67,9 @@ button:disabled { cursor:default;opacity:.44;background:transparent; }
 .roster strong,.roster small { display:block; }
 .roster strong { font-size:.93rem; }
 .roster small { margin-top:3px;font-size:.69rem;color:#c6c7b7; }
+.model-credits { color:#b8b9a6;font-size:.73rem;margin-top:13px; }
+.model-credits summary { cursor:pointer;width:max-content; }
+.model-credits a { color:#f4ce8e; }
 @media(max-width:740px) {
   .stage { grid-template-columns:1fr; }
   .stage-bar { justify-content:space-between; }
@@ -73,13 +77,14 @@ button:disabled { cursor:default;opacity:.44;background:transparent; }
   h1 { margin-bottom:7px; }
   .stage-bar { margin-bottom:6px; }
   #pet-stage { height:clamp(246px,41dvh,430px); }
-  .roster { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .roster button { grid-template-columns:54px minmax(0,1fr);min-height:53px; }
   .roster img { height:55px; }
 }
 @media(max-width:480px) {
   .stage-floor { grid-template-columns:1fr;gap:3px;padding-block:6px; }
-  .motion { display:grid;grid-template-columns:repeat(3,minmax(0,.71fr)) minmax(0,1.1fr); }
+  .stage-bar { gap:4px; }
+  .stage-bar button { padding-inline:7px;font-size:.71rem; }
+  .motion { display:grid;grid-template-columns:repeat(4,minmax(0,.62fr)) minmax(0,1.2fr); }
   .motion button { padding:4px; }
   #movement { justify-content:center; }
   #movement-hint { text-align:center; }

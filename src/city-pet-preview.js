@@ -6,7 +6,7 @@ import './city-pet-preview.css';
 
 const byId = id => document.getElementById(id);
 const stage=byId('pet-stage'), canvas=byId('pet-model'), line=byId('pet-line');
-const modeButtons=['idle','walk','talk','drive'].map(byId);
+const modeButtons=['idle','walk','talk','wave','drive'].map(byId);
 const direction=byId('movement'), hint=byId('movement-hint');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 let renderer;
@@ -14,39 +14,45 @@ try {
   renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
 } catch {
   byId('pet-fallback').hidden=false;
-  for(const button of [...modeButtons,byId('lineup'),byId('portrait'),byId('reset')])button.disabled=true;
+  for(const button of [...modeButtons,byId('lineup'),byId('detail'),byId('portrait'),byId('reset')])button.disabled=true;
 }
-if(renderer)startStudio();
+if(renderer)startStudio().catch(error=>{
+  console.error(error);
+  byId('pet-fallback').textContent='The character models could not load. Refresh to try again.';
+  byId('pet-fallback').hidden=false;
+});
 
-function startStudio() {
+async function startStudio() {
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=THREE.PCFShadowMap;
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure=1.38;
+  renderer.toneMappingExposure=1.08;
   const scene=new THREE.Scene();
   const camera=new THREE.OrthographicCamera(-2,2,1.5,-1.5,.1,40);
-  const look=new THREE.Vector3(0,1.07,0);
-  const ground=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:0x67725f,roughness:1}));
+  const look=new THREE.Vector3(0,.68,0);
+  const ground=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:0x8e8272,roughness:.88}));
   ground.rotation.x=-Math.PI/2; ground.position.y=-.01;ground.receiveShadow=true;scene.add(ground);
-  const grid=new THREE.GridHelper(100,100,0x8e957c,0x828c78);
-  grid.material.transparent=true;grid.material.opacity=.31;grid.position.y=-.001;scene.add(grid);
-  scene.add(new THREE.HemisphereLight(0xf5ebd9,0x484840,2.15));
-  const key=new THREE.DirectionalLight(0xffdbc0,2.75);
-  key.position.set(3.5,6,4);key.castShadow=true;
-  Object.assign(key.shadow.camera,{left:-5,right:5,top:5,bottom:-5,near:.1,far:18});
-  key.shadow.mapSize.set(1024,1024);key.shadow.normalBias=.025;scene.add(key);
-  const rim=new THREE.DirectionalLight(0xb2d6cb,1.65);
-  rim.position.set(-4,3,-4);scene.add(rim);
-  const fill=new THREE.DirectionalLight(0xd2deff,.72);
-  fill.position.set(-3,2,3);scene.add(fill);
-  const models=cityPets.map(createCityPet);
+  scene.add(new THREE.HemisphereLight(0xfff8ee,0x86786b,1.65));
+  const key=new THREE.DirectionalLight(0xfbead4,2.8);
+  key.position.set(-3.2,4.4,4.6);key.castShadow=true;
+  Object.assign(key.shadow.camera,{left:-4,right:4,top:3,bottom:-3,near:.1,far:14});
+  key.shadow.mapSize.set(1024,1024);key.shadow.normalBias=.003;key.shadow.radius=3;scene.add(key);
+  const rim=new THREE.DirectionalLight(0xffe6c9,1.8);
+  rim.position.set(4,3,-4);scene.add(rim);
+  const fill=new THREE.DirectionalLight(0xe4e9ff,.65);
+  fill.position.set(3,1.5,3);scene.add(fill);
+  const status=byId('pet-fallback');
+  status.textContent='Loading the characters…';
+  status.hidden=false;
+  const models=await Promise.all(cityPets.map(createCityPet));
+  status.hidden=true;
   const cartesian=new THREE.Vector3(), keys=new Set();
   const walkKeys={w:[0,-1],a:[-1,0],s:[0,1],d:[1,0],arrowup:[0,-1],arrowleft:[-1,0],arrowdown:[0,1],arrowright:[1,0]};
   const locomotion=new THREE.Vector2();
   const clock=new THREE.Clock();
-  let selected=0, comparison=false, mode='idle', yaw=.18, pitch=.14, drag=null, elapsed=0, stride=0, gait=0;
-  let talkStart=-20, nextLine=0;
+  let selected=0, comparison=false, closeUp=false, mode='idle', yaw=.18, pitch=.17, drag=null, elapsed=0, stride=0, gait=0;
+  let talkStart=-20, waveStart=-20, nextLine=0, walkPhase=0;
   const actors=byId('roster');
   const choices=cityPets.map((pet,index)=>{
     const actor=document.createElement('button');
@@ -61,8 +67,9 @@ function startStudio() {
     return actor;
   });
   function portrait(index) {
-    const frame=new THREE.OrthographicCamera(-.43,.43,.43,-.43,.1,30);
-    frame.position.set(.9,2.1,5);frame.lookAt(0,1.71,0);
+    const frame=new THREE.OrthographicCamera(-.25,.25,.25,-.25,.1,30);
+    const y=models[index].headHeight+.042;
+    frame.position.set(.62,y+.25,5);frame.lookAt(0,y,models[index].headDepth);
     renderer.setSize(128,128,false);scene.background=new THREE.Color(cityPets[index].color);
     scene.add(models[index].group);renderer.render(scene,frame);
     const url=canvas.toDataURL('image/webp',.83);
@@ -70,7 +77,8 @@ function startStudio() {
     return url;
   }
   function setButtons() {
-    byId('portrait').setAttribute('aria-pressed',String(!comparison));
+    byId('portrait').setAttribute('aria-pressed',String(!comparison&&!closeUp));
+    byId('detail').setAttribute('aria-pressed',String(closeUp));
     byId('lineup').setAttribute('aria-pressed',String(comparison));
     modeButtons.forEach(button=>{
       button.disabled=comparison;
@@ -82,31 +90,32 @@ function startStudio() {
     models.forEach(({group},index)=>{
       if(comparison||index===selected)scene.add(group);
       else scene.remove(group);
-      group.position.set(comparison?(index-1.5)*.94:0,0,0);
-      group.rotation.y=comparison?(1.5-index)*.09:0;
+      const center=(models.length-1)/2;
+      group.position.set(comparison?(index-center)*.81:0,0,0);
+      group.rotation.y=comparison?(center-index)*.24:0;
     });
     setButtons();
     resize();
   }
   function select(index) {
-    selected=index;comparison=false;mode='idle';yaw=.18;pitch=.14;nextLine=0;line.hidden=true;
+    selected=index;comparison=false;closeUp=false;mode='idle';yaw=.18;pitch=.17;nextLine=0;line.hidden=true;
     window.speechSynthesis?.cancel();
     gait=0;locomotion.set(0,0);keys.clear();
     const name=document.createElement('strong');
     name.textContent=cityPets[index].name;
-    byId('selected-pet').replaceChildren(name,cityPets[index].breed+' · '+cityPets[index].style);
+    byId('selected-pet').replaceChildren(name,cityPets[index].breed);
     choices.forEach((choice,i)=>choice.setAttribute('aria-pressed',String(i===index)));
     sceneView();
   }
   function compare() {
-    comparison=true;mode='idle';yaw=.09;pitch=.14;line.hidden=true;keys.clear();
+    comparison=true;closeUp=false;mode='idle';yaw=.04;pitch=.145;line.hidden=true;keys.clear();
     window.speechSynthesis?.cancel();
-    byId('selected-pet').textContent='Four street characters';
+    byId('selected-pet').textContent='Tabby and Chihuahua';
     choices.forEach(choice=>choice.setAttribute('aria-pressed','false'));
     sceneView();
   }
   function setMode(next) {
-    if(mode==='drive'&&next!=='drive')models[selected].group.position.set(0,0,0);
+    if((mode==='drive'||mode==='walk')&&next!==mode)models[selected].group.position.set(0,0,0);
     mode=next;keys.clear();
     window.speechSynthesis?.cancel();
     if(next==='talk'){
@@ -120,7 +129,10 @@ function startStudio() {
         window.speechSynthesis.speak(speech);
       }
     }else line.hidden=true;
-    if(next==='drive') { yaw=0;pitch=.22; }
+    if(next==='wave')waveStart=elapsed;
+    if(next==='walk')walkPhase=0;
+    if(next==='drive'||next==='walk'||next==='wave')closeUp=false;
+    if(next==='drive') { yaw=0;pitch=.24; }
     if(next==='idle')models[selected].group.rotation.y=0;
     setButtons();resize();
   }
@@ -129,13 +141,20 @@ function startStudio() {
     if(!width||!height)return;
     renderer.setSize(Math.round(width),Math.round(height),false);
     const aspect=width/height;
-    const vertical=Math.max(mode==='drive'?4.15:2.5,(comparison?4.15:mode==='drive'?3.6:1.8)/aspect);
+    const moving=mode==='walk'||mode==='drive';
+    const vertical=Math.max(comparison?1.61:moving?1.86:closeUp?.67:1.63,
+      (comparison?1.92:moving?2.25:closeUp?.52:.93)/aspect);
     Object.assign(camera,{left:-vertical*aspect/2,right:vertical*aspect/2,top:vertical/2,bottom:-vertical/2});
     camera.updateProjectionMatrix();
   }
   byId('portrait').onclick=()=>select(selected);
+  byId('detail').onclick=()=>{
+    if(comparison)select(selected);
+    if(mode==='drive'||mode==='walk')setMode('idle');
+    closeUp=true;yaw=.10;pitch=.05;setButtons();resize();
+  };
   byId('lineup').onclick=compare;
-  byId('reset').onclick=()=>{yaw=comparison?.09:mode==='drive'?0:.18;pitch=mode==='drive'?.22:.14;};
+  byId('reset').onclick=()=>{yaw=comparison?.04:mode==='drive'?0:.18;pitch=mode==='drive'?.24:closeUp?.05:.17;};
   for(const button of modeButtons)button.onclick=()=>setMode(button.id);
   canvas.addEventListener('pointerdown',event=>{
     canvas.setPointerCapture(event.pointerId);drag={id:event.pointerId,x:event.clientX,y:event.clientY};
@@ -168,8 +187,13 @@ function startStudio() {
   select(0);
   renderer.setAnimationLoop(()=>{
     const dt=Math.min(clock.getDelta(),.05);elapsed+=dt;
-    const character=models[selected].group;
+    const model=models[selected],character=model.group;
     let throttle=mode==='walk'?1:0;
+    if(mode==='walk'){
+      walkPhase+=dt*model.walkSpeed/.65;
+      character.position.set(Math.sin(walkPhase)*.65,0,(Math.cos(walkPhase)-1)*.46+.30);
+      character.rotation.y=Math.atan2(Math.cos(walkPhase)*.65,-Math.sin(walkPhase)*.46);
+    }
     if(mode==='drive'){
       locomotion.set(0,0);
       for(const key of keys){
@@ -179,23 +203,31 @@ function startStudio() {
       if(locomotion.lengthSq()){
         const {x,y}=locomotion.normalize();
         throttle=1;
-        character.position.x=THREE.MathUtils.clamp(character.position.x+x*dt*1.68,-1.55,1.55);
-        character.position.z=THREE.MathUtils.clamp(character.position.z+y*dt*1.68,-1.15,.95);
+        const speed=model.walkSpeed;
+        character.position.x=THREE.MathUtils.clamp(character.position.x+x*dt*speed,-.95,.95);
+        character.position.z=THREE.MathUtils.clamp(character.position.z+y*dt*speed,-.82,.71);
         const target=Math.atan2(x,y), turn=target-character.rotation.y;
         character.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,dt*12);
       }
     }
     gait=THREE.MathUtils.damp(gait,throttle,12,dt);
-    stride+=dt*7.8*gait;
+    stride+=dt*8.25*gait;
     const talking=mode==='talk'&&elapsed-talkStart<4.8;
     if(!talking)line.hidden=true;
-    const lips=talking?Math.max(0,Math.sin((elapsed-talkStart)*25))*(.65+.35*Math.sin(elapsed*9)):0;
+    const phrase=elapsed-talkStart;
+    const lips=talking?Math.max(0,Math.sin(phrase*19)+.27*Math.sin(phrase*31))*(.54+.25*Math.sin(phrase*6.7)):0;
+    const waving=mode==='wave'&&elapsed-waveStart<3.1;
+    const wave=elapsed-waveStart;
     models.forEach((model,index)=>{
       if(!comparison&&index!==selected)return;
-      model.pose({ time:reduced.matches&&!gait&&!talking?0:elapsed+index*.8,stride,gait:index===selected?gait:0,
-        talk:index===selected?lips:0,gesture:index===selected&&talking?Math.max(0,Math.sin((elapsed-talkStart)*1.25))*.57:0 });
+      const gesture=index!==selected?0:waving?Math.min(1,wave*3,(3.1-wave)*3)*.81:
+        talking?Math.max(0,Math.sin(phrase*1.6))*.39:0;
+      model.pose({time:reduced.matches&&!gait&&!talking&&!waving?0:elapsed+index*.8,stride,gait:index===selected?gait:0,
+        talk:index===selected?lips:0,gesture,wave:waving?Math.sin(wave*8.1)*gesture:0});
     });
-    look.set(mode==='drive'?character.position.x*.35:0,mode==='drive'?.88:1.04,0);
+    const moving=mode==='walk'||mode==='drive';
+    look.set(moving?character.position.x*.28:0,comparison?.66:closeUp?model.headHeight+.035:moving?.68:model.headHeight*.62,
+      closeUp?model.headDepth:.07);
     cartesian.set(Math.sin(yaw)*8.5,Math.sin(pitch)*8.5,Math.cos(yaw)*8.5);
     camera.position.copy(look).add(cartesian);camera.lookAt(look);renderer.render(scene,camera);
   });
