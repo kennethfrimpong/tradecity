@@ -635,7 +635,7 @@ const player = { x: spawn.x, z: spawn.z, yaw: spawn.yaw, pitch: spawn.pitch, fac
 let physics;
 let capsule, seated, transitionSeat, jumpRequested = false;
 let boardWorld, gamesAudio, chairOffers = [], chairSitters = [], localId, pendingPractice, chairTimer;
-const placements=parkGameTables.flatMap(table=>Array.from({length:table.seats},(_,index)=>({...parkGamePlace(table.tableId,index),index})));
+const placements=parkGameTables.flatMap(table=>Array.from({length:table.seats},(_,index)=>parkGamePlace(table.tableId,index)));
 function showChairNotice(text) {
   chairNotice.textContent=text;
   chairNotice.hidden=false;

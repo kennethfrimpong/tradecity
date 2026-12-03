@@ -91,3 +91,9 @@ test('a direct invite stays addressed to the opposite seated player',()=>{
   const match=messages.filter(m=>m.socket===guest.id&&m.t==='chair-world').at(-1).games[0];
   assert.deepEqual(match.bots,[2,3]);
 });
+
+test('the chair reconstructed after a server acknowledgement retains its seat index',()=>{
+  const position=parkGamePlace('chess-a',1);
+  assert.equal(position.tableId,'chess-a');
+  assert.equal(position.index,1);
+});

@@ -142,7 +142,7 @@ export function parkGamePlace(tableId, index) {
   if (!table || !side || index >= table.seats) return null;
   const spot = parkGameSeat(table, side);
   const dx = Math.sin(spot.facing), dz = -Math.cos(spot.facing);
-  return { ...spot, tableId, approaches: [-1, 1].map(sign =>
+  return { ...spot, tableId, index, approaches: [-1, 1].map(sign =>
     [spot.x - dx * .24 + dz * .59 * sign, spot.z - dz * .24 - dx * .59 * sign]) };
 }
 
