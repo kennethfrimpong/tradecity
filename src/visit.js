@@ -878,7 +878,7 @@ const actionPoint=new THREE.Vector3(), actionRay=new THREE.Ray(), actionHit=new 
 let anchoredAction, activeAction;
 function positionAction(){
   const action=modalOpen()||riding||transitionSeat||hideSeek.active()||!hudMenu.hidden?null:activeAction;
-  let visible=false;
+  let visible=false, screenY=0;
   if(action){
     actionPoint.set(action.point.x,(action.point.y??0)+action.y,action.point.z);
     actionRay.origin.copy(camera.position);
@@ -886,7 +886,8 @@ function positionAction(){
     const distance=actionPoint.distanceTo(camera.position);
     const blocked=world.walls.some(box=>actionRay.intersectBox(box,actionHit)&&actionHit.distanceTo(camera.position)<distance-.28);
     actionPoint.project(camera);
-    visible=!blocked && actionPoint.z<1 && Math.abs(actionPoint.x)<.77 && actionPoint.y>-.40 && actionPoint.y<.66;
+    visible=!blocked && actionPoint.z<1 && Math.abs(actionPoint.x)<.77 && Math.abs(actionPoint.y)<.84;
+    screenY=(1-actionPoint.y)*50;
   }
   if(anchoredAction!== (visible?action.source:null)){
     if(anchoredAction)delete anchoredAction.dataset.anchored;
@@ -901,7 +902,9 @@ function positionAction(){
   if(key.textContent!==glyph)key.textContent=glyph;
   if(text.textContent!==action.label)text.textContent=action.label;
   nearbyAction.style.left=((actionPoint.x+1)*50)+'%';
-  nearbyAction.style.top=((1-actionPoint.y)*50)+'%';
+  const cap=mobile()?66:71;
+  nearbyAction.style.top=Math.min(cap,screenY)+'%';
+  nearbyAction.style.setProperty('--action-stem',Math.max(0,screenY-cap)*.48+'vh');
   nearbyAction.onclick=action.run;
 }
 function requestJump() {
@@ -1050,6 +1053,8 @@ function updateHint() {
   hideSeek.update();
   dispatch?.update();
   activeAction=boardAction();
+  const secondary=activeAction?.source===sitButton||activeAction?.source===challengeButton;
+  for(const boardButton of [terraceButton,parkEventButton])boardButton.firstElementChild.hidden=secondary;
   const next = seated ? '' : inLift ? liftControl.status() : activity ? activity : (inside || businessAt(player.x,player.z)) && !(shop || atCounter || talk || chatting || !document.querySelector('#nav-guide').hidden) ? (businessAt(player.x,player.z)?.food || inside ? 'Walk up to the counter to order' : 'Walk up to the counter') : '';
   if (lastHint !== next) {
     hint.textContent = next;
