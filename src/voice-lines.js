@@ -1,3 +1,5 @@
+import { commentatorLines } from './recreation-sound.js';
+import { boardCast, boardLines } from './board-game-cast.js';
 import { DELIVERY, talkScript } from './chatter.js';
 import { businesses } from './high-street.js';
 import { exchangeShops } from './garden-layout.js';
@@ -117,6 +119,14 @@ for (const [cast, lines] of Object.entries(nkutoVoiceTakes)) {
 for(const [id,{speaker,say}] of Object.entries(previewVoiceLines()))SCRIPT[id]=[speaker,say];
 
 for(const [id,{speaker,say}] of radioVoiceLines())SCRIPT[id]=[speaker,say];
+
+for(const [game,lines] of Object.entries(boardLines)){
+  for(const [, , speaker] of boardCast[game]){
+    for(const text of Object.values(lines))SCRIPT['talk-'+speaker+'-'+hash(text)] = [speaker,'[conversational] '+text];
+  }
+}
+
+for(const [id,say] of Object.entries(commentatorLines))SCRIPT[id]=['fiifi',say];
 
 export const LINES = Object.fromEntries(Object.entries(SCRIPT).map(([id, [speaker, say]]) =>
   [id, { speaker, voice: VOICES[speaker], say, text: say.replace(/\[[^\]]*\]\s*/g, '').trim() }]));

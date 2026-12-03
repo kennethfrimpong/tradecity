@@ -1,5 +1,5 @@
 import { MathUtils, Vector3 } from 'three';
-import { accraPark, parkGameSeat, parkGameTables } from './accra-park-layout.js';
+import { accraPark, parkBenchSeat, parkBenches } from './accra-park-layout.js';
 import { arm } from './character-poses.js';
 import { CHATS } from './chatter.js';
 import { PITCHES, talker, voiceOf } from './district-talk.js';
@@ -51,13 +51,13 @@ const walking=[
 ];
 
 const seated=[
-  {name:'Nana Kofi',model:'neighbor',top:'#c39954',bottom:'#49504f',hair:'crop',seat:{x:54.9,y:.04,z:116.73,facing:Math.PI/2}},
-  {name:'Uncle Nii',model:'visitor',top:'#6c677d',bottom:'#4c433a',hair:'cap',seat:{x:72.92,y:.04,z:125.56,facing:Math.PI/2}},
-  {name:'Adoma',model:'reader',top:'#925e55',bottom:'#394c62',hair:'wrap',seat:{x:68.65,y:.04,z:123.18,facing:Math.PI}},
-  {name:'Afi',model:'customer',top:'#5c816c',bottom:'#66483b',hair:'braids',seat:{x:71.55,y:.04,z:123.18,facing:Math.PI}},
-  {name:'Afia',model:'reader',top:'#897546',bottom:'#50526b',hair:'puff',seat:{x:40.55,y:.04,z:108.8,facing:Math.PI}},
-  {name:'Mawuli',model:'neighbor',top:'#5b767e',bottom:'#57463e',hair:'crop',seat:{x:56.75,y:.04,z:141.3,facing:Math.PI}},
-  {name:'Akweley',model:'customer',top:'#9a586d',bottom:'#54564e',hair:'wrap',seat:{x:49.15,y:.04,z:165.4,facing:Math.PI}},
+  {name:'Nana Kofi',model:'neighbor',top:'#c39954',bottom:'#49504f',hair:'crop',seat:parkBenchSeat(parkBenches[2],1)},
+  {name:'Uncle Nii',model:'visitor',top:'#6c677d',bottom:'#4c433a',hair:'cap',seat:parkBenchSeat(parkBenches[3],-1)},
+  {name:'Adoma',model:'reader',top:'#925e55',bottom:'#394c62',hair:'wrap',seat:parkBenchSeat(parkBenches[10],-1)},
+  {name:'Afi',model:'customer',top:'#5c816c',bottom:'#66483b',hair:'braids',seat:parkBenchSeat(parkBenches[11],-1)},
+  {name:'Afia',model:'reader',top:'#897546',bottom:'#50526b',hair:'puff',seat:parkBenchSeat(parkBenches[1],-1)},
+  {name:'Mawuli',model:'neighbor',top:'#5b767e',bottom:'#57463e',hair:'crop',seat:parkBenchSeat(parkBenches[4],-1)},
+  {name:'Akweley',model:'customer',top:'#9a586d',bottom:'#54564e',hair:'wrap',seat:parkBenchSeat(parkBenches[7],-1)},
 ];
 const parkChats=CHATS.filter(lines=>['Chale, how far?','Ei! Long time!','Did you watch the match yesterday?','Are you coming for the wedding on Saturday?'].includes(lines[0]));
 const nearPark=({x,z})=>z>accraPark.front-19&&z<accraPark.back+7&&x>accraPark.left-4&&x<accraPark.right+6;
@@ -99,12 +99,11 @@ export function parkPeople(scene,speech){
       Promise.all(seated.map(async (spec,i)=>{
         const person=await actor(scene,spec.model,'Idle',{rides:true,relaxedStanding:true});
         dressStreetPerson(person,{...spec,print:i===2?1:undefined});
-        const table=parkGameTables[spec.table];
-        const seat=spec.seat??parkGameSeat(table,spec.side);
+        const {seat}=spec;
         person.group.position.set(seat.x,seat.y,seat.z);
         person.group.rotation.y=-seat.facing;
         person.group.visible=false;
-        return {person,table,seat,side:spec.side,name:spec.name,voice:voiceOf(spec),pitch:PITCHES[i],hand:arm(person,'Right')};
+        return {person,seat,name:spec.name,voice:voiceOf(spec),pitch:PITCHES[i]};
       })),
     ]).then(([walkers,sitters])=>{
       people=walkers;resting=sitters;
@@ -167,19 +166,9 @@ export function parkPeople(scene,speech){
     if(npc.stall>1.2){npc.path=[];npc.stall=0;npc.retry=.28;}
     return used;
   }
-  const reach=new Vector3();
   function sit(npc,visitor,dt){
-    const {person,table,side}=npc;
-    if(!person.group.visible)return;
-    if(table){
-      const phase=(clock+(npc.seat.z%1)*4+(side>0?2.6:0))%7.4;
-      const hand= MathUtils.smoothstep(phase,.20,1.17)*(1-MathUtils.smoothstep(phase,1.5,2.48));
-      person.animate(dt,0,Math.sin(clock*.43)*.12,1,.30);
-      if(hand>.01){
-        reach.set(table.x+(side>0?-.12:.16)+Math.sin(phase*1.63)*.045,.87,table.z+side*.17);
-        npc.hand(reach,hand*.80);
-      }
-    }else person.animate(dt,0,gazeAt(person,visitor)*.62,1,.05);
+    const {person}=npc;
+    if(person.group.visible)person.animate(dt,0,gazeAt(person,visitor)*.62,1,.05,false,1);
   }
   function chatter(visitor){
     if(clock<nextChat)return;

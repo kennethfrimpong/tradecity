@@ -623,6 +623,14 @@ export function createVisitSound() {
       if(!playAt(name,x,z,{reach,gain:quiet?.26:.9,take:type==='shutter'?undefined:Math.floor(Math.random()*6)}))
         playAt('step-pavement',x,z,{reach,gain:quiet?.19:.68});
     },
+    preload(names) { if(enabled)for(const name of names)if(clip(name))void load(name); },
+    cueAt(name,x,z,options){
+      if(!enabled||context?.state!=='running'||!clip(name))return;
+      const then=context.currentTime;
+      void load(name).then(()=>{
+        if(context.currentTime-then<1.3)playAt(name,x,z,options);
+      });
+    },
     cue(name, options) { if (name === 'errand') stinger(); return play(name, options); },
     // A line of dialogue (src/voice-lines.js), close by and centred.
     say: name => play(name, { solo: true }),

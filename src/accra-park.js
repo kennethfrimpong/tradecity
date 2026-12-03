@@ -1,3 +1,4 @@
+import { parkBenchSeat, parkBenches } from './accra-park-layout.js';
 import * as THREE from 'three';
 import { buildParkEventSites } from './park-event-sites.js';
 import { buildParkGameTables } from './park-game-tables.js';
@@ -71,8 +72,9 @@ export function buildAccraPark(builder, m, scene, paintedSign) {
     }
     const turn=Math.abs(Math.sin(yaw))>.7;
     block(x,z,turn?.48:1.86,turn?1.86:.48,0,.82);
-    for(const a of [-.45,.45]){
-      const [px,pz]=point(a,0);seat(px,.04,pz,Math.PI-yaw,'park bench');
+    for(const side of [-1,1]){
+      const spot=parkBenchSeat([x,z,yaw],side);
+      seat(spot.x,spot.y,spot.z,spot.facing,'park bench');
     }
   }
   box(43,-.24,154,132,.18,143,soil,flat);
@@ -259,8 +261,7 @@ export function buildAccraPark(builder, m, scene, paintedSign) {
     for(let x=54.4;x<74;x+=1.56)box(x,.38,z,.058,.55,.058,castIron);
     block(64,z,19.6,.07,.10,.72,true);
   }
-  for(const [x,z,a] of [[33.3,108.8,0],[41,108.8,0],[54.9,117.2,Math.PI/2],[72.9,125.1,Math.PI/2],
-    [57.2,141.3,0],[65.8,141.3,0],[49.1,153.8,Math.PI/2],[49.6,165.4,0],[76.6,157.5,Math.PI/2],[36,159.8,Math.PI]])bench(x,z,a);
+  for(const spec of parkBenches)bench(...spec);
   // The lawn pavilion doubles as a shaded meeting point and leaves the lawn open.
   floor(69.7,123.9,6.2,4.9,.12,stone,.18);
   for(const dx of [-2.75,2.75])for(const dz of [-2,2]){
@@ -270,9 +271,8 @@ export function buildAccraPark(builder, m, scene, paintedSign) {
   for(const edge of [-1,1]){
     box(69.7,3.28,123.9+edge*1.32,6.22,.11,2.70,red,{rotation:[edge*.24,0,0]});
   }
-  bench(68.2,123.2,Math.PI);bench(71.1,123.2,Math.PI);
   gate([51.7,114.7],'GREAT LAWN','GAMES & BOARDWALK',amber,Math.PI);
-  buildParkGameTables(builder,m,paintedSign);
+  buildParkGameTables(builder,m);
   buildParkEventSites(builder,m,paintedSign);
 
   const litPoints=[...parkLamps.filter((_,index)=>index%2===0),[26,115.4],[38,156.1],[63.2,124.8],...mazeCheckpoints];

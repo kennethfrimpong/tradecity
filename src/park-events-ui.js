@@ -74,7 +74,7 @@ function dominoPanel(view,seat,move,selected,choose,animate){
     canMove&&!view.legal.length&&view.mode!=='solo'?action(view.bag?'Draw one':'Pass turn',()=>move({kind:view.bag?'draw':'pass'}),'primary'):null,
     canMove&&view.mode==='solo'?action('Next layout',()=>move({kind:'next'})):null);
 }
-export function createParkEventUI({button,dialog,strip,collect,player,send,room,onOpen,onClose,canOpen}){
+export function createParkEventUI({button,dialog,strip,collect,player,send,room,onOpen,onClose,canOpen,controls,localSeat,say,stand,localAudio}){
   let connected=false,selected='dame',active=null,offline=null,board=null,mode='solo',tab='play',scope='city',notice='',lobbies=[];
   let tableId;
   let selectDame=[],selectDomino=null,offset=0,botAt=0,sticks=[],offlineView,drawnRevision=0;
@@ -93,7 +93,7 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
   const tableAt=id=>parkEventTable(id,player.x,player.z,player.y)?.tableId;
   const fresh=()=>{active=null;offline=null;offlineView=null;notice='';selectDame=[];selectDomino=null;drawnRevision=0;};
   const missed=()=>{notice='The round is waiting for a room connection.';draw();};
-  const names=()=>active?.names??(offline?.mode==='npc'?['You','Park opponent']:['You']);
+  const names=()=>active?.names??(offline?.mode==='npc'?['You',selected==='dame'?'Nana Kofi':selected==='dominoes'?'Auntie Esi':'Akua']:['You']);
   const start=next=>{
     fresh();mode=next;
     if(connected){if(!request('play',{game:selected,table:tableId,mode:next}))missed();return;}
@@ -101,6 +101,7 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
     offline=startEvent(selected,next,Date.now());
     botAt=Date.now()+530;
     if(selected==='pilolo')dialog.close();
+    else { localSeat(tableId, next==='npc'); if(next==='npc')say(tableId,'start',1); }
     draw();
   };
   let boardTimer;
@@ -119,6 +120,7 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
     if(offline){
       if(playEvent(offline,0,fields)){
         botAt=Date.now()+530;
+        if(tableId)localAudio?.(tableId,selected,playState());
         draw();
       }
     }else if(!request('move',{...fields,revision:view.revision}))missed();
@@ -140,7 +142,7 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
     return h('div.rec-content',h('p.rec-lede',events[selected].summary),
       action(soloNames[selected],()=>start('solo'),'primary'),
       action('Play against an NPC',()=>start('npc')),
-      action(lobby&&!lobby.playing?`Join friend · ${lobby.count}/2`:'Play with a friend',()=>start('multiplayer'),'',!connected||Boolean(lobby?.playing)),
+      action(lobby&&!lobby.playing?`Join a match · ${lobby.count}/2`:'Play with someone nearby',()=>start('multiplayer'),'',!connected||Boolean(lobby?.playing)),
       !connected?h('p.rec-muted','Practice is available offline. Connect for ranked results and friends.'):null);
   }
   function lobby(){
@@ -168,15 +170,15 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
     return h('div.rec-content.rec-match',
       scores,h('div.rec-turn',{role:'status'},h('strong',title),view.last?.points&&!isHunt&&selected==='dame'?h('span',view.last.points+' captures'):null),board,
       playing&&isHunt?action('Back to the park',()=>dialog.close(),'primary'):null,
-      playing?action(offline?'End practice':'Leave game',()=>{if(offline){fresh();draw();}else request('leave');}):
-        action('Play again',()=>{fresh();tab='play';draw();},'primary'));
+      playing?action(offline?'End practice':'Leave game',()=>{if(offline){fresh();stand();draw();}else request('leave');}):
+        action('Play again',()=>{fresh();stand();tab='play';draw();},'primary'));
   }
   function draw(){
     if(!dialog.open)return;
     dialog.dataset.boardGame=selected;
     const focus=document.activeElement?.dataset.eventKey;
     const venue=tableId?`${events[selected].venue} · Table ${tableId.at(-1).toUpperCase()}`:events[selected].venue;
-    dialog.replaceChildren(recreationHeader(dialog,venue,events[selected].name,'park-event-title'),
+    dialog.replaceChildren(recreationHeader(dialog,venue,events[selected].name,'park-event-title',tableId&&controls?.()),
       h('nav.park-filter.park-event-tabs', [['play','Play'],['board','Rankings'],['rules','Rules']].map(([id,label])=>
         h('button',{type:'button','aria-pressed':tab===id,onclick:()=>changeTab(id)},label))),
       tab==='board'?leaderboard():tab==='rules'?h('div.rec-content',h('p',instructions[selected])):
@@ -273,7 +275,13 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
     if(offline&&offline.winner===null){
       if(offline.mode==='npc'&&time>=botAt){
         const command=npcAction(offline);
-        if(command&&playEvent(offline,1,command)){botAt=time+620;draw();}
+        if(command&&playEvent(offline,1,command)){
+          botAt=time+620;
+          if(tableId)localAudio?.(tableId,selected,playState());
+          if(tableId&&offline.winner!==null)say(tableId,'finish',1);
+          else if(tableId&&(offline.last?.captures||offline.last?.tile))say(tableId,'move',1);
+          draw();
+        }
       }
     }
     const view=playState(), hunt=view?.game==='pilolo'&&view.winner===null;
@@ -298,6 +306,11 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
   }
   return {
     mount,tick,
+    leaveTable(){
+      if(!tableId)return;
+      if(active&&active.phase!=='finished')request('leave');
+      fresh();
+    },
     update(){
       const close=nearby();
       button.hidden=!close;
@@ -316,12 +329,18 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
         if(message.game===selected&&message.mode===mode)board=message;
         if(message.saved===false)notice='The ranking could not be saved.';
       }else if(message.t==='park-state'){
-        if(message.phase==='idle'){active=null;notice=message.reason??'';}
+        if(message.phase==='idle'){const wasTable=Boolean(active?.table);active=null;notice=message.reason??'';if(wasTable)stand();}
         else {
           const previous=active?.phase;
           active=message;selected=message.game;mode=message.mode;tableId=message.table;
           if(message.state)offset=message.state.time-Date.now();
           selectDame=[];selectDomino=null;
+          if(message.table && message.mode==='npc' && message.phase==='playing'){
+            if(previous!=='playing')say(message.table,'start',1);
+            else if(message.state?.last?.seat===1&&(message.state.last.captures||message.state.last.tile))say(message.table,'move',1);
+          }
+          if(message.table && message.mode==='npc' && message.phase==='finished')say(message.table,'finish',1);
+          if(message.challenge&&message.phase==='playing'&&!dialog.open&&canOpen())open();
           if(message.game==='pilolo'&&message.phase==='playing'&&previous!=='playing'&&dialog.open)dialog.close();
           if(message.phase==='finished'&&!dialog.open&&canOpen())open();
         }

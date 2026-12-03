@@ -8,7 +8,7 @@ const gameIds = Object.keys(gameNames);
 const waitingFor = 10 * 60_000;
 const matchLimit = 45 * 60_000;
 
-export function createTerraceGames(send, { now = Date.now, roll = () => randomInt(1, 7), record, requestBoard } = {}) {
+export function createTerraceGames(send, { now = Date.now, roll = () => randomInt(1, 7), record, requestBoard, boardAudio } = {}) {
   const push = (player, message) => send(player.socket, message);
   const note = (player, reason) => push(player, { t: 'table-note', reason });
   const tables = room => room.terraceTables ??= new Map();
@@ -22,7 +22,7 @@ export function createTerraceGames(send, { now = Date.now, roll = () => randomIn
     const round = table.round && tableSnapshot(table.round);
     for (const [seat, player] of table.people.entries()) push(player, {
       t: 'table-state', game: table.game, table:table.id, time:now(), phase: !round ? 'lobby' : round.winner === null ? 'playing' : 'finished',
-      seat, host: seat === 0, players: table.names ?? table.people.map(p => p.name), round, time:now(),
+      seat, challenge:Boolean(table.physicalSeats), host: seat === 0, players: table.names ?? table.people.map(p => p.name), round, time:now(),
     });
   };
   const nearby = (player, game) => !player.inTaxi && !player.dispatchCrew && !player.mazeRun && !player.mazeLobby && player.at &&
@@ -75,6 +75,8 @@ export function createTerraceGames(send, { now = Date.now, roll = () => randomIn
       const spot=nearby(player,game);
       if(!spot||message.table&&message.table!==spot.tableId)return note(player,'Walk up to the table to join.');
       const id=spot.tableId;
+      if([...room.players.values()].some(p=>p.chair?.table===id && (p!==player || p.chair.practice)))return note(player,'This table is in use.');
+      player.chair=null;
       const table = tables(room).get(id) ?? { id,game,room,people:[],expires:now()+waitingFor };
       if (table.round || table.people.length >= tableSeats(game)) return note(player, 'This table is in use.');
       if(table.people.some(other=>rankingKey(other)===rankingKey(player)))return note(player,'Use a separate player profile for each seat.');
@@ -93,6 +95,7 @@ export function createTerraceGames(send, { now = Date.now, roll = () => randomIn
         .slice(0, message.fill === true ? tableSeats(current.game) : current.people.length);
       current.started=now();
       current.round = newTableGame(current.game,current.names.length,current.started);
+      boardAudio?.(room,current.id,current.game);
       current.expires = now() + matchLimit;
       broadcast(current);
       availability(room);
@@ -100,9 +103,10 @@ export function createTerraceGames(send, { now = Date.now, roll = () => randomIn
     }
     if (t !== 'table-move' || !current.round || message.revision !== current.round.revision) return;
     if (!available(player,current)) return note(player, 'Return to your table to take your turn.');
-    if(expireChessClock(current.round,now())){broadcast(current);finish(current);return;}
+    if(expireChessClock(current.round,now())){boardAudio?.(room,current.id,current.game,current.round);broadcast(current);finish(current);return;}
     if (tableMove(current.round,current.people.indexOf(player),message,roll,now())) {
       current.nextMove = now() + 650;
+      boardAudio?.(room,current.id,current.game,current.round);
       broadcast(current);
       if (current.round.winner !== null) finish(current);
     }
@@ -114,10 +118,11 @@ export function createTerraceGames(send, { now = Date.now, roll = () => randomIn
         continue;
       }
       const round = table.round;
-      if(round&&expireChessClock(round,time)){broadcast(table);finish(table);continue;}
+      if(round&&expireChessClock(round,time)){boardAudio?.(room,table.id,table.game,round);broadcast(table);finish(table);continue;}
       if (!round || time < table.nextMove || round.winner !== null || round.turn < table.people.length) continue;
       tableMove(round, round.turn, npcTableMove(round), roll);
       table.nextMove = time + 650;
+      boardAudio?.(room,table.id,table.game,round);
       broadcast(table);
       if (round.winner !== null) finish(table);
     }

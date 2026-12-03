@@ -7,6 +7,7 @@ export const talkHash = text => {
 export const talkCast = {
   crowd1: ['crowdF1', 'crowdM1'], crowd2: ['crowdF2', 'crowdM2'], staff: ['staffF', 'staffM'],
   traderF: ['traderF', 'traderF'], traderM: ['traderM', 'traderM'], fiifi: ['fiifi', 'fiifi'],
+  ...Object.fromEntries(['kofi','akosua','yaw','abena'].map(voice=>['table-'+voice,[voice,voice]])),
   nkuto: ['nkuto', 'nkuto'], nkutoShopper: ['nkutoShopperF', 'nkutoShopperM'],
 };
 

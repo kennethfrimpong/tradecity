@@ -134,12 +134,15 @@ export async function actor(scene, id, idle = 'Idle', { rides = false, relaxedSt
       if(o.userData.modestLayers)o.material.dispose();
     });
   }
-  let crouchBlend=0;
+  let crouchBlend=0, sitBlend=0;
   return {model:id,group,body,contact,dispose,turn,
     alignPreview(){ phase=0; clock=0; stance.time=0; },
     gaitState: walkingStyle ? () => ({ style:gait, metres:+walkingStyle.distance.toFixed(2), phase:+phase.toFixed(3), speed:+pace.toFixed(2), hold:+hold.toFixed(2),
       facing:+group.rotation.y.toFixed(3),turnSteps:pivot.count() }) : undefined,
     animate(dt,speed=0,attention=0,seatWeight=0,pitch=0,carrying=false,pose=0,verticalSpeed,windup=0){
+    sitBlend = THREE.MathUtils.damp(sitBlend, seatWeight, seatWeight ? 7 : 10, dt);
+    seatWeight = sitBlend < .008 ? 0 : sitBlend > .992 ? 1 : sitBlend;
+    const seatingLean = pose!==2 ? Math.sin(seatWeight*Math.PI)**2*.24 : 0;
     const previous=pace;
     let footstep=null;
     pace=THREE.MathUtils.damp(pace,speed,13,dt);
@@ -180,7 +183,7 @@ export async function actor(scene, id, idle = 'Idle', { rides = false, relaxedSt
     const ahead=turn?.present?THREE.MathUtils.clamp(turn.look*.74,-.63,.63):0;
     gaze=THREE.MathUtils.damp(gaze,THREE.MathUtils.clamp(attention+ahead,-.72,.72)+rest*.095*Math.sin(clock*.62),ahead?9:4,dt);
     lookDown=THREE.MathUtils.damp(lookDown,pitch,5,dt);
-    if(spine){spine.rotation.x+=lean+.012*Math.sin(clock*1.54);spine.rotation.z+=bank+rest*.022*Math.sin(clock*.71);spine.rotation.y+=gaze*.24;}
+    if(spine){spine.rotation.x+=lean+seatingLean+.012*Math.sin(clock*1.54);spine.rotation.z+=bank+rest*.022*Math.sin(clock*.71);spine.rotation.y+=gaze*.24;}
     if(head){head.rotation.y+=gaze*.76;head.rotation.x+=lookDown+rest*.027*Math.sin(clock*.94);}
     if(walkingStyle){
       hold=THREE.MathUtils.damp(hold,carrying ? moving : 0,9,dt);

@@ -18,6 +18,10 @@ export function activePad() {
 const deviceKey = pad => pad.id + '/' + pad.index;
 const isDualSense=pad=>Boolean(pad && /dualsense|054c.*(?:0ce6|0df2)|wireless controller.*0ce6/i.test(pad.id));
 
+export function controllerGlyph(action, pad) {
+  return variants[isDualSense(pad)?'dualsense':'standard'][action];
+}
+
 export function controllerPanel() {
   let kind=isDualSense(activePad())?'dualsense':'standard';
   if (!activePad()) kind='dualsense';

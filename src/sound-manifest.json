@@ -7270,6 +7270,277 @@
       "files": [
         "28cf76f7b3ee.mp3"
       ]
+    },
+    "talk-kofi-vyx2od": {
+      "loop": false,
+      "files": [
+        "3cab044b75f0.mp3"
+      ]
+    },
+    "talk-kofi-1vbk5m8": {
+      "loop": false,
+      "files": [
+        "6cf6ae8147d9.mp3"
+      ]
+    },
+    "talk-kofi-13ah3mf": {
+      "loop": false,
+      "files": [
+        "98f2c4474ac1.mp3"
+      ]
+    },
+    "talk-akosua-w94i0u": {
+      "loop": false,
+      "files": [
+        "e875ed2defe9.mp3"
+      ]
+    },
+    "talk-akosua-xnj72r": {
+      "loop": false,
+      "files": [
+        "c77e90b6a8b4.mp3"
+      ]
+    },
+    "talk-akosua-1uzfibt": {
+      "loop": false,
+      "files": [
+        "cf8514e6c53c.mp3"
+      ]
+    },
+    "talk-yaw-1ptgjqe": {
+      "loop": false,
+      "files": [
+        "44cff0df86d3.mp3"
+      ]
+    },
+    "talk-yaw-anw2w5": {
+      "loop": false,
+      "files": [
+        "14528a2cd8c8.mp3"
+      ]
+    },
+    "talk-yaw-1qf61zj": {
+      "loop": false,
+      "files": [
+        "7c38668975a1.mp3"
+      ]
+    },
+    "talk-abena-1ptgjqe": {
+      "loop": false,
+      "files": [
+        "a0e520deefb0.mp3"
+      ]
+    },
+    "talk-abena-anw2w5": {
+      "loop": false,
+      "files": [
+        "da67d9f7a869.mp3"
+      ]
+    },
+    "talk-abena-1qf61zj": {
+      "loop": false,
+      "files": [
+        "77a3bf0c0a7d.mp3"
+      ]
+    },
+    "talk-kofi-1ptgjqe": {
+      "loop": false,
+      "files": [
+        "3d0090c91dbf.mp3"
+      ]
+    },
+    "talk-kofi-anw2w5": {
+      "loop": false,
+      "files": [
+        "fe61a5215bf6.mp3"
+      ]
+    },
+    "talk-kofi-1qf61zj": {
+      "loop": false,
+      "files": [
+        "15ef3e3e3c44.mp3"
+      ]
+    },
+    "talk-kofi-1e0o1hn": {
+      "loop": false,
+      "files": [
+        "c63c218dd7ec.mp3"
+      ]
+    },
+    "talk-kofi-1ldppmf": {
+      "loop": false,
+      "files": [
+        "1881ab413747.mp3"
+      ]
+    },
+    "talk-kofi-1hp3ye0": {
+      "loop": false,
+      "files": [
+        "27128498360a.mp3"
+      ]
+    },
+    "talk-akosua-davrj0": {
+      "loop": false,
+      "files": [
+        "0a005b255603.mp3"
+      ]
+    },
+    "talk-akosua-1w3dog3": {
+      "loop": false,
+      "files": [
+        "a6d7c45079f2.mp3"
+      ]
+    },
+    "talk-akosua-5mmnfz": {
+      "loop": false,
+      "files": [
+        "46ab91645157.mp3"
+      ]
+    },
+    "game-chess-piece": {
+      "loop": false,
+      "files": [
+        "08dfb3db06d8.mp3",
+        "23088daf6433.mp3",
+        "b625b7c3e060.mp3"
+      ]
+    },
+    "game-oware-seeds": {
+      "loop": false,
+      "files": [
+        "b5b1f5604658.mp3",
+        "b3e2f64a12f3.mp3",
+        "c2f98885cc14.mp3"
+      ]
+    },
+    "game-ludo-dice": {
+      "loop": false,
+      "files": [
+        "09700c16f257.mp3",
+        "9dddd22f532a.mp3"
+      ]
+    },
+    "game-ludo-token": {
+      "loop": false,
+      "files": [
+        "ff7bb1daa3ea.mp3",
+        "7c49fdff4f31.mp3"
+      ]
+    },
+    "game-dame-piece": {
+      "loop": false,
+      "files": [
+        "232ef570e1f3.mp3",
+        "7e1332d73149.mp3"
+      ]
+    },
+    "game-domino-tile": {
+      "loop": false,
+      "files": [
+        "51dcd751c985.mp3",
+        "ae629fac37a5.mp3"
+      ]
+    },
+    "game-crowd-watch": {
+      "loop": false,
+      "files": [
+        "c65e234f5603.mp3",
+        "575f59800dd5.mp3"
+      ]
+    },
+    "game-crowd-cheer": {
+      "loop": false,
+      "files": [
+        "de4c24fc70a3.mp3",
+        "59ad3715b0f1.mp3"
+      ]
+    },
+    "game-crowd-laugh": {
+      "loop": false,
+      "files": [
+        "91cff8b30afc.mp3",
+        "8fceac62938b.mp3"
+      ]
+    },
+    "game-crowd-boo": {
+      "loop": false,
+      "files": [
+        "be46b53eaaa5.mp3",
+        "3fbe0c59d6f4.mp3"
+      ]
+    },
+    "game-activity-start": {
+      "loop": false,
+      "files": [
+        "ae04faf79a71.mp3"
+      ]
+    },
+    "game-activity-found": {
+      "loop": false,
+      "files": [
+        "a57b2e26157f.mp3",
+        "421d3ca77fdd.mp3"
+      ]
+    },
+    "game-commentator-start": {
+      "loop": false,
+      "files": [
+        "9486ae82f41f.mp3"
+      ]
+    },
+    "game-commentator-finish": {
+      "loop": false,
+      "files": [
+        "a5868e1fa73a.mp3"
+      ]
+    },
+    "game-commentator-draw": {
+      "loop": false,
+      "files": [
+        "5bf0024aa51a.mp3"
+      ]
+    },
+    "game-commentator-check": {
+      "loop": false,
+      "files": [
+        "6fd3ed1a599d.mp3"
+      ]
+    },
+    "game-commentator-capture": {
+      "loop": false,
+      "files": [
+        "2965e319ae12.mp3"
+      ]
+    },
+    "game-commentator-setback": {
+      "loop": false,
+      "files": [
+        "36b2a578d732.mp3"
+      ]
+    },
+    "game-commentator-maze": {
+      "loop": false,
+      "files": [
+        "6b588afbbb8f.mp3"
+      ]
+    },
+    "game-commentator-pilolo": {
+      "loop": false,
+      "files": [
+        "82fdaafd781a.mp3"
+      ]
+    },
+    "game-commentator-seek": {
+      "loop": false,
+      "files": [
+        "df1f25296ea0.mp3"
+      ]
+    },
+    "game-commentator-dispatch": {
+      "loop": false,
+      "files": [
+        "34d34ec6504c.mp3"
+      ]
     }
   }
 }

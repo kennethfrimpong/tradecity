@@ -1,3 +1,5 @@
+import { createParkGameAudio } from './park-game-audio.js';
+import { createBoardGameWorld } from './board-game-world.js';
 import { formatRoomCode } from '../server/room-names.mjs';
 import { roomCodeForm, roomCodeLink } from './room-code.js';
 import { connectSoundSliders, soundSliders } from './sound-levels.js';
@@ -21,7 +23,7 @@ import { createParkEventUI } from './park-events-ui.js';
 import { createTerraceUI } from './terrace-ui.js';
 import { createDispatchUI } from './dispatch-ui.js';
 import { createMazeUI } from './park-maze-ui.js';
-import { insidePark, parkStepSurface } from './accra-park-layout.js';
+import { insidePark, parkGamePlace, parkGameTables, parkStepSurface } from './accra-park-layout.js';
 import { accraBrands } from './accra-brand-catalog.js';
 import { catalogImage } from './accra-brand-media.js';
 import { createGardenWalk } from './garden-walk.js';
@@ -139,6 +141,7 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
   <div class="visit-stage-note" aria-live="polite">
     <section id="visit-convo" class="visit-convo" hidden aria-label="Conversation"><header><strong></strong><button type="button" class="convo-close" aria-label="End conversation">×</button></header><div class="convo-copy" aria-live="polite"><div class="convo-product" hidden></div><p></p></div><div class="convo-replies"></div></section>
     <div id="visit-hint" class="visit-hint">Loading the street…</div>
+    <button id="nearby-action" type="button" class="nearby-action" hidden><kbd></kbd><span></span></button>
     <div id="visit-speech" class="visit-speech" hidden></div>
     <div class="visit-actions">
       <button type="button" id="visit-chat" class="visit-order" hidden><kbd>T</kbd>${icon('talk')}<span></span></button>
@@ -147,6 +150,8 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
       <span id="shop-assistance-indicator" class="shop-assistance-indicator" hidden>Voice assistance available</span>
       <span id="real-shop-indicator" class="merchant-mark" hidden>Real shop</span>
       <button type="button" id="visit-maze" class="visit-order" hidden><kbd>E</kbd>${icon('leaf')}<span>Hedge maze</span></button>
+      <span id="chair-notice" class="chair-notice" role="status" hidden></span>
+      <button type="button" id="visit-challenge" class="visit-order" hidden></button>
       <button type="button" id="visit-terrace" class="visit-order" hidden><kbd>E</kbd><span>Play board game</span></button>
       <button type="button" id="visit-hide-seek" class="visit-order" hidden><kbd>E</kbd><span>Hide &amp; Seek</span></button>
       <button type="button" id="visit-park-event" class="visit-order" hidden><kbd>E</kbd><span>Play park game</span></button>
@@ -225,6 +230,9 @@ const seekDialog=document.querySelector('#seek-dialog');
 const parkEventButton = document.querySelector('#visit-park-event');
 const parkEventDialog = document.querySelector('#park-event-dialog');
 const piloloStickButton = document.querySelector('#visit-pilolo-stick');
+const challengeButton = document.querySelector('#visit-challenge');
+const chairNotice = document.querySelector('#chair-notice');
+const nearbyAction=document.querySelector('#nearby-action');
 const terraceButton = document.querySelector('#visit-terrace');
 const terraceDialog = document.querySelector('#terrace-dialog');
 const dispatchButton = document.querySelector('#visit-dispatch');
@@ -333,10 +341,11 @@ roomInviteButton.onclick = () => {
 roomButton.onclick = roomInviteButton.onclick;
 voiceDialog.addEventListener('close', resumeWalk);
 function openVoicePanel() {
-  if (modalOpen() || liftControl?.busy()) return;
+  if (voiceDialog.open || (modalOpen() && !boardPanel()) || liftControl?.busy()) return;
   setHudMenu(false);
   atlas?.manual();
   resetInputs();
+  social.pushToTalk?.(false);
   voiceDialog.showModal();
   return true;
 }
@@ -345,7 +354,7 @@ voiceSpeaker.onclick = () => {
   if (openVoicePanel() && voiceSpeaker.dataset.player !== 'self') social.focusSpeaker?.(Number(voiceSpeaker.dataset.player));
 };
 let atlas;
-function resumeWalk() { resetInputs(); if (!modalOpen()) canvas.focus({preventScroll:true}); }
+function resumeWalk() { social.pushToTalk?.(false); resetInputs(); if (!modalOpen()) canvas.focus({preventScroll:true}); }
 const exitButton = document.querySelector('#visit-exit');
 exitButton.onclick = () => {
   const destination = new URL(homeUrl());
@@ -624,33 +633,276 @@ const moveKeys = new Set(['w', 's', 'a', 'd', 'arrowup', 'arrowdown', 'arrowleft
 const stick = { x: 0, y: 0, id: null, sprint: false };
 const player = { x: spawn.x, z: spawn.z, yaw: spawn.yaw, pitch: spawn.pitch, facing: spawn.yaw, vx: 0, vz: 0 };
 let physics;
-let capsule, seated, jumpRequested = false;
+let capsule, seated, transitionSeat, jumpRequested = false;
+let boardWorld, gamesAudio, chairOffers = [], chairSitters = [], localId, pendingPractice, chairTimer;
+const placements=parkGameTables.flatMap(table=>Array.from({length:table.seats},(_,index)=>({...parkGamePlace(table.tableId,index),index})));
+function showChairNotice(text) {
+  chairNotice.textContent=text;
+  chairNotice.hidden=false;
+  clearTimeout(chairTimer);
+  chairTimer=setTimeout(()=>{chairNotice.hidden=true;},3600);
+}
 function nearbySeat() {
   let nearest, distance = .92;
   for (const seat of world?.seats ?? []) {
     const reach = Math.hypot(player.x - seat.x, player.z - seat.z);
-    if (reach < distance && Math.abs(player.y - seat.y) < .2 && !social.seatTaken?.(seat) && !world.parkSeatTaken(seat)) { nearest = seat; distance = reach; }
+    if (reach < distance && Math.abs(player.y - seat.y) < .2 && !social.seatTaken?.(seat) && !world.parkSeatTaken(seat)) {
+      const placement=placements.find(spot=>Math.hypot(spot.x-seat.x,spot.z-seat.z)<.02);
+      if(placement?.index>1)continue;
+      nearest=placement??seat;
+      distance=reach;
+    }
   }
   return nearest;
 }
+function startSeating(spot, kind) {
+  if(!capsule || !spot || liftControl?.busy() || riding || hideSeek.active())return false;
+  const current = transitionSeat?.spot ?? seated?.spot;
+  if(current && transitionSeat?.phase!=='stand' && Math.hypot(current.x-spot.x,current.z-spot.z)<.02){
+    if(seated)seated.kind=kind;
+    if(transitionSeat)transitionSeat.kind=kind;
+    return true;
+  }
+  if(seated){
+    const exit=seated.exit;
+    Object.assign(player,{x:exit[0],y:exit[1],z:exit[2],pose:0});
+    capsule.place(...exit);
+    seated=null;
+  }
+  atlas?.cancel();
+  resetInputs();
+  player.crouched=false;
+  groundCrouch(false,true);
+  player.vx=player.vz=0;
+  jumpRequested=false;
+  player.windup=0;
+  const from = [player.x,player.z];
+  const length=path=>path.slice(1).reduce((sum,p,i)=>sum+Math.hypot(p[0]-path[i][0],p[1]-path[i][1]),0);
+  const paths=spot.approaches?.map(point=>world.findRoute(from,{point},true)).filter(path=>path.length>1);
+  const path=paths?.sort((a,b)=>length(a)-length(b))[0]?.slice(1)??[];
+  transitionSeat={spot,kind,path,elapsed:0,phase:path.length?'walk':'turn',exit:[player.x,player.y,player.z]};
+  return true;
+}
 function toggleSeat() {
-  if (!world || modalOpen() || liftControl?.busy()) return;
+  if (!world || modalOpen() || liftControl?.busy() || transitionSeat) return;
   if (seated) { standUp(); return; }
   if (!player.grounded || Math.hypot(player.vx, player.vz) > .5) return;
   const seat = nearbySeat();
   if (!seat) return;
-  atlas.manual();
-  seated = { x: player.x, y: player.y, z: player.z };
-  player.pose = 1;
-  Object.assign(player, { x: seat.x, y: seat.y, z: seat.z, facing: seat.facing });
-  player.yaw = seat.facing;
-  player.vx = player.vz = 0;
+  if(seat.tableId && social.chairs?.()){
+    social.chairAction({t:'chair-sit',table:seat.tableId,index:seat.index});
+  } else startSeating(seat,'casual');
 }
-function standUp() {
-  Object.assign(player, seated);
-  capsule.place(player.x, player.y, player.z);
-  seated = null;
-  player.pose = 0;
+function standUp(release=true) {
+  const current = seated ?? transitionSeat;
+  if(!current || current.phase==='stand')return;
+  if(release && current.spot.tableId){
+    social.chairAction?.({t:'chair-leave'});
+    terrace.leave();
+    parkEvents.leaveTable();
+    boardWorld?.practice(null,false);
+  }
+  if(!seated){transitionSeat=null;player.pose=0;return;}
+  seated=null;
+  transitionSeat={...current,phase:'stand',elapsed:0,origin:[player.x,player.y,player.z]};
+  player.pose=0;
+}
+function tickSeat(dt) {
+  const step=transitionSeat;
+  const {spot}=step;
+  step.elapsed+=dt;
+  if(step.phase==='walk'){
+    const [tx,tz]=step.path[0];
+    const dx=tx-player.x,dz=tz-player.z,remaining=Math.hypot(dx,dz);
+    if(remaining<.11){
+      step.path.shift();
+      if(!step.path.length){
+        step.phase='turn';step.elapsed=0;
+        step.exit=[player.x,player.y,player.z];
+      }
+      return 0;
+    }
+    const heading=Math.atan2(dx,-dz);
+    player.facing+=clamp(angleDelta(heading,player.facing),-7*dt,7*dt);
+    player.yaw+=angleDelta(heading,player.yaw)*Math.min(1,dt*4);
+    const speed=Math.min(1.5,remaining/dt);
+    const motion = capsule.move(speed*dx/remaining,speed*dz/remaining);
+    const moved = Math.hypot(player.x-motion.x,player.z-motion.z);
+    Object.assign(player,{x:motion.x,y:motion.y,z:motion.z});
+    if(step.elapsed>6.5 || moved<.002 && step.elapsed>1){
+      if(Math.hypot(player.x-spot.x,player.z-spot.z)>.88){
+        standUp();
+        showChairNotice('The chair is blocked. Try from the other side.');
+      }else {step.phase='turn';step.elapsed=0;step.exit=[player.x,player.y,player.z];}
+    }
+    return moved;
+  }
+  if(step.phase==='turn'){
+    player.facing+=clamp(angleDelta(spot.facing,player.facing),-8*dt,8*dt);
+    player.yaw+=angleDelta(spot.facing,player.yaw)*Math.min(1,dt*7);
+    if(Math.abs(angleDelta(spot.facing,player.facing))<.055){
+      player.facing=spot.facing;
+      step.phase='sit';step.elapsed=0;step.origin=[player.x,player.y,player.z];
+      player.pose=1;
+    }
+    return 0;
+  }
+  if(step.phase==='sit')player.yaw+=angleDelta(spot.facing,player.yaw)*Math.min(1,dt*7);
+  const standing=step.phase==='stand', t=Math.min(1,step.elapsed/(standing?.45:.49));
+  const blend=t*t*(3-2*t);
+  const target=standing?step.exit:[spot.x,spot.y,spot.z];
+  player.x=lerp(step.origin[0],target[0],blend);
+  player.y=lerp(step.origin[1],target[1],blend);
+  player.z=lerp(step.origin[2],target[2],blend);
+  if(t===1){
+    seated=standing?null:{spot,kind:step.kind,exit:step.exit};
+    if(standing)capsule.place(...target);
+    transitionSeat=null;
+  }
+  return 0;
+}
+
+const boardPanel=()=>terraceDialog.open||(parkEventDialog.open&&['dame','dominoes'].includes(parkEventDialog.dataset.boardGame));
+const boardControls=()=>h('div.rec-voice-tools',
+  h('button.rec-control.rec-board-voice',{type:'button',onclick:openVoicePanel},social.voice?.().listening?'Voice on':'Voice off'),
+  h('button.rec-control.rec-board-mic',{type:'button',hidden:true,'aria-label':'Talk at the table'}),
+  h('span.rec-table-caption',{role:'status',hidden:true}));
+function refreshBoardVoice() {
+  for(const panel of [terraceDialog,parkEventDialog]){
+    if(!panel.open)continue;
+    const option=panel.querySelector('.rec-board-voice');
+    const mic=panel.querySelector('.rec-board-mic');
+    const status=social.voice?.();
+    const speakers=status?.talkerNames??[];
+    const voiceLabel=speakers.length?speakers[0]+' speaking':status?.listening?'Voice on':'Voice off';
+    if(option&&option.textContent!==voiceLabel)option.textContent=voiceLabel;
+    const caption=panel.querySelector('.rec-table-caption'), line=boardWorld?.caption();
+    if(caption){
+      const words=line&&!sayLayer.hidden?line.name+' · '+line.line:'';
+      if(caption.textContent!==words)caption.textContent=words;
+      caption.hidden=!words;
+    }
+    if(!mic)continue;
+    mic.hidden=!status?.mic || !status.listening;
+    const prompt=status?.mode==='tap'?(status.speaking?'Mute mic':'Talk'):'Hold to talk';
+    if(mic.textContent!==prompt)mic.textContent=prompt;
+    mic.setAttribute('aria-pressed',String(Boolean(status?.speaking)));
+    if(!mic.dataset.ready&&social.bindTalk){
+      social.bindTalk(mic);
+      mic.dataset.ready='true';
+    }
+  }
+}
+function chairMessage(message, me) {
+  localId=me;
+  if(message.t==='chair-audio'){gamesAudio?.board(message.table,message.effect,message.reaction);return;}
+  if(message.t==='chair-note'){
+    pendingPractice=null;
+    showChairNotice(message.reason);
+    const panel=openPanel();
+    if(panel?.matches('.rec-dialog')){
+      const status=panel.querySelector('.rec-footer [role="status"]');
+      if(status)status.textContent=message.reason;
+    }
+  }else if(message.t==='chair-seated'){
+    const {table,index,practice}=message;
+    if(practice && pendingPractice?.table!==table){social.chairAction?.({t:'chair-leave'});return;}
+    if(!startSeating(parkGamePlace(table,index),practice?'practice':'casual')){
+      social.chairAction?.({t:'chair-leave'});
+      pendingPractice=null;
+      return;
+    }
+    if(practice){const pending=pendingPractice;pendingPractice=null;pending.start();}
+  }else if(message.t==='chair-world'){
+    chairOffers=message.challenges.filter(offer=>offer.to===undefined||offer.to===me||offer.by===me);
+    chairSitters=message.seats??[];
+    boardWorld?.sync(message.games,chairOffers,me);
+    for(const game of message.games){
+      const position=game.positions.find(([id])=>id===me);
+      if(position && seated?.kind!=='practice' && transitionSeat?.kind!=='practice'){
+        startSeating(parkGamePlace(game.table,position[1]),'match');
+        break;
+      }
+    }
+  }
+}
+const practice={
+  start(table,start){
+    if(social.chairs?.()){
+      pendingPractice={table,start};
+      social.chairAction({t:'chair-practice',table,index:0});
+    }else if(startSeating(parkGamePlace(table,0),'offline')){
+      boardWorld?.practice(table,true);
+      start();
+    }
+  },
+  end(){
+    pendingPractice=null;
+    social.chairAction?.({t:'chair-leave'});
+    boardWorld?.practice(null,false);
+    standUp(false);
+  },
+};
+function tableCue(table,cue,seat) { boardWorld?.say(table,cue,seat); }
+function updateChallenge() {
+  const spot=seated?.spot;
+  const near=chairOffers.find(offer=>offer.table===spot?.tableId&&offer.by!==localId)??chairOffers.find(offer=>placements.some(p=>p.tableId===offer.table&&Math.hypot(p.x-player.x,p.z-player.z)<2.1));
+  const here=near?.table===spot?.tableId?near:null;
+  const own=here?.by===localId;
+  const enabled=Boolean(social.chairs?.() && seated?.kind==='casual' && spot?.tableId);
+  challengeButton.hidden=!enabled&&!near;
+  challengeButton.disabled=!enabled;
+  const opposite=chairSitters.find(other=>other.table===spot?.tableId&&other.id!==localId);
+  const label=enabled?(own?'Cancel challenge':here?'Play '+here.name:opposite?'Challenge '+opposite.name:'Find an opponent'):near?'Sit to play '+near.name:'';
+  if(challengeButton.textContent!==label)challengeButton.textContent=label;
+  challengeButton.dataset.controller=gamepad.glyph('talk')??'';
+  challengeButton.onclick=enabled?()=>social.chairAction({t:own?'chair-cancel':here?'chair-accept':'chair-offer',
+    table:spot.tableId,index:spot.index,from:here?.by,to:opposite?.id}):null;
+}
+function boardAction(){
+  const close=nearbySeat();
+  if(!seated && close && player.grounded)return {point:close,y:.84,label:'Sit',run:toggleSeat,source:sitButton};
+  const seat=seated?.spot;
+  if(seat?.tableId && !challengeButton.hidden && !challengeButton.disabled){
+    const table=parkGameTables.find(table=>table.tableId===seat.tableId);
+    return {point:table,y:1.45,label:challengeButton.textContent,run:()=>challengeButton.click(),source:challengeButton};
+  }
+  const choice=!terraceButton.hidden?terraceButton:!parkEventButton.hidden?parkEventButton:null;
+  if(!choice || choice===parkEventButton && !['Play Dame','Play Dominoes','Resume Dame','Resume Dominoes'].includes(choice.lastElementChild.textContent))return null;
+  const table=parkGameTables.filter(table=>!seat?.tableId || table.tableId===seat.tableId)
+    .sort((a,b)=>Math.hypot(a.x-player.x,a.z-player.z)-Math.hypot(b.x-player.x,b.z-player.z))[0];
+  if(table)return {point:table,y:1.18,label:choice.lastElementChild.textContent,run:()=>choice.click(),source:choice};
+  return null;
+}
+const actionPoint=new THREE.Vector3(), actionRay=new THREE.Ray(), actionHit=new THREE.Vector3();
+let anchoredAction, activeAction;
+function positionAction(){
+  const action=modalOpen()||riding||transitionSeat||hideSeek.active()||!hudMenu.hidden?null:activeAction;
+  let visible=false;
+  if(action){
+    actionPoint.set(action.point.x,(action.point.y??0)+action.y,action.point.z);
+    actionRay.origin.copy(camera.position);
+    actionRay.direction.copy(actionPoint).sub(camera.position).normalize();
+    const distance=actionPoint.distanceTo(camera.position);
+    const blocked=world.walls.some(box=>actionRay.intersectBox(box,actionHit)&&actionHit.distanceTo(camera.position)<distance-.28);
+    actionPoint.project(camera);
+    visible=!blocked && actionPoint.z<1 && Math.abs(actionPoint.x)<.77 && actionPoint.y>-.40 && actionPoint.y<.66;
+  }
+  if(anchoredAction!== (visible?action.source:null)){
+    if(anchoredAction)delete anchoredAction.dataset.anchored;
+    anchoredAction=visible?action.source:null;
+    if(anchoredAction)anchoredAction.dataset.anchored='true';
+  }
+  nearbyAction.hidden=!visible;
+  if(!visible)return;
+  const glyph=gamepad.glyph('confirm') ?? (mobile()?'':'E');
+  const key=nearbyAction.firstElementChild, text=nearbyAction.lastElementChild;
+  key.hidden=!glyph;
+  if(key.textContent!==glyph)key.textContent=glyph;
+  if(text.textContent!==action.label)text.textContent=action.label;
+  nearbyAction.style.left=((actionPoint.x+1)*50)+'%';
+  nearbyAction.style.top=((1-actionPoint.y)*50)+'%';
+  nearbyAction.onclick=action.run;
 }
 function requestJump() {
   if (!world || modalOpen() || liftControl?.busy()) return;
@@ -671,10 +923,11 @@ const maze=createMazeUI({button:mazeButton,dialog:mazeDialog,strip:document.quer
   onOpen:()=>{atlas?.manual();resetInputs();endConvo(true);},onClose:resumeWalk,canOpen:()=>!modalOpen()});
 const openRecreation=()=>{atlas?.manual();resetInputs();endConvo(true);};
 const terrace=createTerraceUI({button:terraceButton,dialog:terraceDialog,player,send:message=>social.sendActivity?.(message),
-  room:()=>social.room?.(),onOpen:openRecreation,onClose:resumeWalk});
+  room:()=>social.room?.(),onOpen:openRecreation,onClose:resumeWalk,controls:boardControls,practice,say:tableCue,localAudio:(...args)=>gamesAudio?.local(...args)});
 const parkEvents=createParkEventUI({
   button:parkEventButton,dialog:parkEventDialog,strip:document.querySelector('#park-event-strip'),collect:piloloStickButton,
-  player,send:message=>social.sendActivity?.(message),room:()=>social.room?.(),onOpen:openRecreation,onClose:resumeWalk,canOpen:()=>!modalOpen(),
+  player,send:message=>social.sendActivity?.(message),room:()=>social.room?.(),onOpen:openRecreation,onClose:resumeWalk,canOpen:()=>!modalOpen(),controls:boardControls,say:tableCue,localAudio:(...args)=>gamesAudio?.local(...args),stand:()=>standUp(false),
+  localSeat(table,npc){if(startSeating(parkGamePlace(table,0),'offline'))boardWorld?.practice(table,npc);},
 });
 const hideSeek=createHideSeekUI({
   button:seekButton,dialog:seekDialog,hud:document.querySelector('#seek-hud'),blind:document.querySelector('#seek-blind'),
@@ -762,7 +1015,8 @@ let social={tick(){},info(){return null;}};
 function updateHint() {
   const inside = inRoom();
   const atCounter = counterRange();
-  const seat = !seated && nearbySeat();
+  const seat = !seated && !transitionSeat && nearbySeat();
+  updateChallenge();
   sitButton.hidden = !seated && !(seat && player.grounded);
   const sitLabel = seated ? 'Stand' : seat ? `Sit on ${seat.label}` : 'Sit';
   if (sitButton.textContent !== sitLabel) sitButton.textContent = sitLabel;
@@ -795,6 +1049,7 @@ function updateHint() {
   parkEvents.update();
   hideSeek.update();
   dispatch?.update();
+  activeAction=boardAction();
   const next = seated ? '' : inLift ? liftControl.status() : activity ? activity : (inside || businessAt(player.x,player.z)) && !(shop || atCounter || talk || chatting || !document.querySelector('#nav-guide').hidden) ? (businessAt(player.x,player.z)?.food || inside ? 'Walk up to the counter to order' : 'Walk up to the counter') : '';
   if (lastHint !== next) {
     hint.textContent = next;
@@ -837,6 +1092,7 @@ const angleDelta = (to, from) => Math.atan2(Math.sin(to-from), Math.cos(to-from)
 
 function move(dt) {
   if(liftControl?.busy())return liftControl.tick(dt);
+  if(transitionSeat)return tickSeat(dt);
   const pad = gamepad.state;
   const vertical = Number(keys.has('w') || keys.has('arrowup')) - Number(keys.has('s') || keys.has('arrowdown')) - stick.y - pad.z;
   const isPaused=modalOpen()||!hudMenu.hidden;
@@ -858,6 +1114,7 @@ function move(dt) {
   if (seated) {
     if (!hasInput && !atlas?.target()) return 0;
     standUp();
+    return 0;
   }
   if(hideSeek.active())jumpRequested=false;
   if (jumpRequested) {
@@ -947,7 +1204,7 @@ function updateCamera(dt, first = false) {
   const pitchSin = Math.sin(view.pitch);
   const pitchCos = Math.cos(view.pitch);
   const indoors = inRoom() || insideMall(view.x,view.z) || Boolean(businessAt(view.x,view.z));
-  const restDistance = riding ? 5.6 : seated ? 1.24 : indoors ? (mobile() ? 2.6 : 2.82) : (mobile() ? 4.05 : 4.25);
+  const restDistance = riding ? 5.6 : seated?.spot.tableId ? 2.2 : seated ? 1.34 : indoors ? (mobile() ? 2.6 : 2.82) : (mobile() ? 4.05 : 4.25);
   const side = indoors ? .21 : .42;
   const seatLower = view===player&&player.crouched?.49:player.pose === 2 ? .58 : player.pose === 1 ? .28 : 0;
   cameraElevation = THREE.MathUtils.damp(cameraElevation,view.y - seatLower,10,dt);
@@ -970,8 +1227,10 @@ function updateCamera(dt, first = false) {
 }
 
 function interact(jumpIfIdle = false) {
-  if (modalOpen() || riding) return;
+  if (modalOpen() || riding || transitionSeat) return;
   if(hideSeek.active()){hideSeek.tag();return;}
+  const action=boardAction();
+  if(action){action.run();return;}
   if(seated&&!terraceButton.hidden)terraceButton.click();
   else if(seated&&!parkEventButton.hidden)parkEventButton.click();
   else if (seated) standUp();
@@ -994,10 +1253,11 @@ const gamepad = createVisitGamepad({
   interact: () => interact(true),
   back: () => { const dialog = openPanel(); if(phoneDialog.open)phone?.back();else if (dialog) dialog.close(); else if(hudActions.classList.contains('menu-open'))setHudMenu(false);else if(hideSeek.active())toggleCrouch();else toggleSeat(); },
   phone: ()=>openPhone(),
-  talk: () => { if (!modalOpen() && !convo&&!hideSeek.active()) startConvo(); },
+  talk: () => { if(!challengeButton.hidden&&!challengeButton.disabled)challengeButton.click();else if (!modalOpen() && !convo&&!hideSeek.active()) startConvo(); },
   map: () => { if(hideSeek.active())return; if (mapDialog.open) mapDialog.close(); else if (!modalOpen()) mapButton.click(); },
   menu: () => { if (!modalOpen()&&!hideSeek.active()) hudMore.click(); },
   voice: active => social.pushToTalk?.(active),
+  tableVoice:()=>boardPanel()&&!voiceDialog.open,
 });
 function openPhone(app) {
   if(!phone||liftControl?.busy()||hideSeek.active())return;
@@ -1033,7 +1293,7 @@ window.addEventListener('keydown', event => {
   } else if (key === 'escape' && convo) {
     endConvo(true);
   } else if (key === 't' && !event.repeat && !convo) {
-    startConvo();
+    if(!challengeButton.hidden&&!challengeButton.disabled)challengeButton.click();else startConvo();
   } else if (key === 'e' && !event.repeat) {
     interact();
   }
@@ -1278,6 +1538,16 @@ async function run(profile, openVoice) {
   }
 
   parkEvents.mount(scene,world.findRoute);
+  boardWorld=createBoardGameWorld(scene,world.speech,player);
+  gamesAudio=createParkGameAudio(audio,player,
+    (x,z)=>world.talkers.people().filter(t=>t.id.startsWith('park-')&&Math.hypot(t.p.x-x,t.p.z-z)<9).length,
+    (x,z)=>social.info()?.others.filter(o=>{if(!o.at||Math.abs(o.at[1])>=1.4)return false;const distance=Math.hypot(o.at[0]-x,o.at[2]-z);return distance>1.28&&distance<10;}).length??0);
+  setInterval(()=>{
+    if(document.hidden||hideSeek.watching())return;
+    gamesAudio.tick(boardWorld.active);
+    gamesAudio.activities({maze:maze.info(),pilolo:parkEvents.info(),seek:hideSeek.info(),dispatch:dispatch.info()});
+  },480);
+  window.addEventListener('pagehide',()=>gamesAudio.cancel(),{once:true});
   hideSeek.mount(scene,world,physics);
   dispatch=createDispatchUI({button:dispatchButton,dialog:dispatchDialog,hud:document.querySelector('#dispatch-hud'),player,scene,physics,
     send:message=>social.sendActivity?.(message),room:()=>social.room?.(),onOpen:openRecreation,onClose:resumeWalk,position:vehiclePosition});
@@ -1296,7 +1566,7 @@ async function run(profile, openVoice) {
   if(sharedStreet){
     peopleButton.hidden=true;
     import('./online-street.js').then(({setupOnlineStreet})=>{
-      social=setupOnlineStreet({scene,world,player,profile,boutique,rides:phone,maze,terrace,dispatch,parkEvents,hideSeek,onTheme:setRoomTheme,onInvitation:showRoomInvite,onPresence:showPresence,onRoomJoin(error){
+      social=setupOnlineStreet({scene,world,player,profile,boutique,rides:phone,maze,terrace,dispatch,parkEvents,hideSeek,chairMessage,onTheme:setRoomTheme,onInvitation:showRoomInvite,onPresence:showPresence,onRoomJoin(error){
         if(!error)return;
         if(!modalOpen())roomInviteDialog.showModal();
         showRoomInvite({error});
@@ -1307,7 +1577,7 @@ async function run(profile, openVoice) {
           launchVoice.dataset.voiceState=state;
           launchVoice.textContent=state==='on'?'Voice on':state==='starting'?'Voice on · connecting':'Voice off';
         },
-        canTalk: () => !hideSeek.blocksVoice() && !modalOpen() && hudMenu.hidden && !document.documentElement.hasAttribute('data-vendor-call') && !liftControl?.busy(),
+        canTalk: () => !hideSeek.blocksVoice() && (!modalOpen() || boardPanel() && !voiceDialog.open) && hudMenu.hidden && !document.documentElement.hasAttribute('data-vendor-call') && !liftControl?.busy(),
       }});
       profileButton.hidden = false;
       roomInviteButton.hidden = false;
@@ -1408,7 +1678,10 @@ async function run(profile, openVoice) {
     if(!modalOpen()){
       if(!hunting){updateHint();updateTalkers();minimap.update(timestamp);}
     }
+    positionAction();
     terrace.tick();
+    boardWorld.tick(dt);
+    refreshBoardVoice();
     world.trackLight(player.x,player.z,player.y);
     engagement.tick(timestamp, player, camera, world.walls, !modalOpen() && hudMenu.hidden);
     // Lift: a chime and the doors whenever the car opens at a floor.
@@ -1425,7 +1698,7 @@ async function run(profile, openVoice) {
   });
 
   if (import.meta.env.DEV) globalThis.__TC_DEBUG__ = { renderer, scene, camera, player, audio, physics, world,
-    get social() { return social.info(); }, get party() { return party; },
+    get seat() { return transitionSeat; }, get social() { return social.info(); }, get party() { return party; },
     teleport(x, z, y = 0) { player.x = x; player.y = y; player.z = z; capsule.place(x, y, z); },
     // Walks with a held key for `seconds` of game time, independent of the frame rate; returns the path.
     walk(seconds, key = 'w') {
@@ -1444,7 +1717,7 @@ async function run(profile, openVoice) {
         area: currentShop(player.x,player.z,player.y)?.id ?? (insideMall(player.x,player.z)?'mall':inRoom()?'restaurant':inExchange(player.x,player.z)?exchange.id:insidePark(player.x,player.z)?'accra-park':inGarden(player.x,player.z)?garden.id:inGardenDistrict(player.x,player.z)?'garden district':inCourtyard(player.x,player.z)?'palm court':eastLocation(player.x,player.z)?.toLowerCase()??(player.x>17&&player.z>20?'market lane':'street')), navigation:atlas.info(), atCounter: counterRange(),
         mallLevel:insideMall(player.x,player.z)?floorNumber(player.y):null,lift:liftControl.info(),
         shared:social.info(), theme:roomTheme, audio:audio.info(), ambientShoppers:world.ambientCount(), ticket: dialog.open, pedestrians:world.positions(), pedestrianGaits:world.pedestrianGaits(), floorHeight:Number(player.y.toFixed(3)),
-        gardenWalk:gardenWalk.info(),maze:maze.info(),terrace:terrace.info(),parkEvents:parkEvents.info(),hideSeek:hideSeek.info(),dispatch:dispatch.info(),minimap:minimap.info(), viewYaw:player.yaw, facing:player.facing, streetLife:world.streetState(),
+        gardenWalk:gardenWalk.info(),maze:maze.info(),terrace:terrace.info(),boardWorld:boardWorld.info(),chair:seated?.spot,parkEvents:parkEvents.info(),hideSeek:hideSeek.info(),dispatch:dispatch.info(),minimap:minimap.info(), viewYaw:player.yaw, facing:player.facing, streetLife:world.streetState(),
         avatarPose: {
           speed: +gaitSpeed.toFixed(3),
           joints: Object.fromEntries(['Hips','LeftFoot','RightFoot','Head'].map(name => {

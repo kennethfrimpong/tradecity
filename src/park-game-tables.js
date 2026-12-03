@@ -42,7 +42,33 @@ function paintedBoard(type) {
   return new THREE.MeshStandardMaterial({map,roughness:.76});
 }
 
-export function buildParkGameTables(b,m,paintedSign) {
+function wayfinding(title, subtitle, accent, width = 768, height = 246) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#192d27';
+  ctx.fillRect(0, 0, width, height);
+  ctx.fillStyle = accent;
+  ctx.fillRect(0, 0, width, 14);
+  ctx.strokeStyle = '#a78b5c';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(15, 17, width - 30, height - 32);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#fff3d9';
+  ctx.font = 'bold ' + Math.round(height * .40) + 'px Georgia, serif';
+  ctx.fillText(title, width / 2, height * .42, width - 70);
+  ctx.fillStyle = '#efce94';
+  ctx.font = 'bold ' + Math.round(height * .15) + 'px Arial, sans-serif';
+  ctx.fillText(subtitle, width / 2, height * .77, width - 70);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  return new THREE.MeshStandardMaterial({map, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: .34, roughness: .9});
+}
+
+export function buildParkGameTables(b,m) {
   const {box,cylinder,ellipsoid,mesh,block,seat}=b;
   const wood=finish('#795338'), trim=finish('#b58456'), frame=finish('#33483e',.48), pit=finish('#463127');
   const stone=finish('#a8a193'), seeds=['#cfad67','#84623a','#a1834b'].map(color=>finish(color));
@@ -58,10 +84,12 @@ export function buildParkGameTables(b,m,paintedSign) {
       box(x,.034,section.z,2.72,.011,2.52,base,flat);
       for(const edge of [-1,1])box(x+edge*1.33,.044,section.z,.036,.011,2.52,accent,flat);
     }
-    const sign=paintedSign([{text:section.name.toUpperCase(),y:62,size:72,family:'"Barlow Condensed"',weight:800,color:'#f7ead3'}],section.color,480,126);
-    box(66.66,.62,section.z,.081,1.22,.081,frame);
-    box(66.66,1.15,section.z,.055,.30,.97,frame);
-    mesh(new THREE.PlaneGeometry(.91,.24),sign,66.625,1.15,section.z,{rotation:[0,-Math.PI/2,0],shadow:false});
+    const sign = wayfinding(section.name, 'TABLES A & B', section.color);
+    box(66.66,.57,section.z,.13,1.14,.13,frame);
+    box(66.66,1.35,section.z,.10,.46,1.41,wood);
+    for(const side of [-1,1]){
+      mesh(new THREE.PlaneGeometry(1.38,.44),sign,66.66+side*.052,1.35,section.z,{rotation:[0,side*Math.PI/2,0],shadow:false});
+    }
     block(66.66,section.z,.11,.11,0,1.25);
   }
 
@@ -120,8 +148,10 @@ export function buildParkGameTables(b,m,paintedSign) {
         }
       }
     }
-    const marker=paintedSign([{text:station,y:83,size:118,family:'"Barlow Condensed"',weight:820,color:'#faebcd'}],table.color,160,160);
-    mesh(new THREE.PlaneGeometry(.19,.19),marker,x+.51,.821,z+.245,{rotation:[-Math.PI/2,0,0],shadow:false});
+    const marker = wayfinding(table.name, 'TABLE ' + station, table.color);
+    for(const side of [-1,1]){
+      mesh(new THREE.PlaneGeometry(.51,.163),marker,x+side*.713,.715,z,{rotation:[0,side*Math.PI/2,0],shadow:false});
+    }
     for(const side of seats===4?[-1,1,-2,2]:[-1,1]){
       const spot=parkGameSeat(table,side), across=Math.abs(side)===2;
       const sx=spot.x,sz=spot.z;
@@ -139,15 +169,14 @@ export function buildParkGameTables(b,m,paintedSign) {
     }
   }
 
-  const sign=paintedSign([
-    {text:'GAMES TERRACE',y:55,size:99,family:'"Barlow Condensed"',weight:850,color:'#fcebd0'},
-    {text:'CHESS  /  OWARE  /  LUDO  /  DAME  /  DOMINOES',y:124,size:31,family:'"Barlow Condensed"',weight:700,color:'#efc78c'},
-  ],'#294635',850,170);
+  const sign = wayfinding('Games Terrace', 'CHESS  /  OWARE  /  LUDO  /  DAME  /  DOMINOES', '#ba905a', 1230, 242);
   const entranceX=59.25,entranceZ=112.5;
   for(const offset of [-1.37,1.37]){
     box(entranceX+offset,1.27,entranceZ,.11,2.54,.11,frame);
     block(entranceX+offset,entranceZ,.13,.13,0,2.54);
   }
   box(entranceX,2.29,entranceZ,3.12,.56,.095,frame);
-  mesh(new THREE.PlaneGeometry(3.08,.51),sign,entranceX,2.29,entranceZ-.054,{rotation:[0,Math.PI,0],shadow:false});
+  for(const side of [-1,1]){
+    mesh(new THREE.PlaneGeometry(3.08,.54),sign,entranceX,2.29,entranceZ+side*.051,{rotation:[0,side<0?Math.PI:0,0],shadow:false});
+  }
 }

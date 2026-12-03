@@ -82,7 +82,7 @@ export function createAtlas({dialog,player,findRoute,resetInputs,onClose,liftCon
     const current=currentLayer();
     const showCurrent=layer===current || layer==='street'&&current==='0';
     const showDestination=selected && (mapLayer(selected)===layer || layer==='street'&&selected.level===0);
-    const pool=layer==='street'?[...landmarkPlaces,...destinations.filter(place=>place.featured && (place.level??0)===0)]:destinations.filter(place=>mapLayer(place)===layer);
+    const pool=layer==='street'?[...landmarkPlaces,...destinations.filter(place=>(place.featured && (place.level??0)===0) || place.location==='Games Terrace')]:destinations.filter(place=>mapLayer(place)===layer);
     const filtered=results.filter(place=>mapLayer(place)===layer);
     const candidates=[...new Set([
       ...(showDestination?[selected]:[]),

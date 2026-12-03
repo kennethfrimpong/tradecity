@@ -1,3 +1,4 @@
+import { boardReaction, boardSound } from '../src/recreation-sound.js';
 // TradeCity rooms: a small WebSocket relay for players walking the same copy of Mango Junction.
 //
 // The server knows nothing about the game beyond where people are. Each player sends where they
@@ -31,6 +32,7 @@ import { createParkEvents, rankingKey } from './park-events.mjs';
 import { createRecreationBoard } from './recreation-board.mjs';
 import { createTerraceGames } from './terrace-games.mjs';
 import { createTrotroDispatch } from './trotro-dispatch.mjs';
+import { createTableChairs } from './table-chairs.mjs';
 import { createParkMaze } from './park-maze.mjs';
 import { createMazeBoard } from './park-maze-board.mjs';
 
@@ -316,7 +318,15 @@ function worker() {
     process.send({t:'recreation-board',game,mode,entries,keys,recipients:recipients(players)});
   }
   const row=(players,points,ms)=>({members:players.map(rankingKey),names:players.map(p=>p.name),points,ms});
-  const terrace=createTerraceGames(send,{
+  function boardAudio(room,table,game,state) {
+    const effect=state?boardSound(game,state):null;
+    const reaction=state?boardReaction(game,state):'start';
+    if(!effect&&!reaction)return;
+    for(const p of room.players.values()){
+      if(p.name&&!huntActive(p))send(p.socket,{t:'chair-audio',table,effect,reaction});
+    }
+  }
+  const terrace=createTerraceGames(send,{boardAudio,
     requestBoard(player,game){readRank(player,game,'multiplayer');},
     record(players,game,winner,ms){
       rankResults(players,game,'multiplayer',players.map((player,index)=>row([player],winner===index?3:winner===-1?1:0,ms)));
@@ -332,7 +342,8 @@ function worker() {
   const hunt=createHideSeek({send,requestBoard:readRank,record:rankResults,
     onIsolation(room){if(canUseVoice())voice.refresh(room);},
   });
-  const recreation=createParkEvents({send,requestBoard:readRank,record:rankResults});
+  const recreation=createParkEvents({send,boardAudio,requestBoard:readRank,record:rankResults});
+  const chairs=createTableChairs(send,terrace,recreation);
   const maze=createParkMaze({send,
     requestBoard(player){process.send({t:'maze-board-read',recipients:recipients([player])});},
     record(score, players){process.send({t:'maze-board-write',score,recipients:recipients(players)});},
@@ -390,7 +401,7 @@ function worker() {
     if (moved) Object.assign(player, moved);
     room.players.set(player.id, player);
     stats.joined++;
-    send(socket, { t: 'welcome', id: player.id, room: room.id, roomName: roomName(room.id), code: room.code, resume: player.resume, cap: CAPACITY, autoCap: AUTO_CAPACITY, theme: room.host?.theme, voice: canUseVoice(), maze:true, terrace:true, parkEvents:true, hideSeek:true, dispatch:true, voiceAccount: Boolean(boutiqueKey && FEATURES_URL) });
+    send(socket, { t: 'welcome', id: player.id, room: room.id, roomName: roomName(room.id), code: room.code, resume: player.resume, cap: CAPACITY, autoCap: AUTO_CAPACITY, theme: room.host?.theme, voice: canUseVoice(), maze:true, terrace:true, chairs:true, parkEvents:true, hideSeek:true, dispatch:true, voiceAccount: Boolean(boutiqueKey && FEATURES_URL) });
     if (player.name) roster(room);
     load();
     return player;
@@ -434,7 +445,7 @@ function worker() {
     activity(player, Date.now());
     player.room = next;
     next.players.set(player.id, player);
-    send(player.socket, { t: 'welcome', id: player.id, room: next.id, roomName: roomName(next.id), code: next.code, resume: player.resume, cap: CAPACITY, autoCap: AUTO_CAPACITY, theme: next.host?.theme, voice: canUseVoice(), maze:true, terrace:true, parkEvents:true, hideSeek:true, dispatch:true, voiceAccount: Boolean(boutiqueKey && FEATURES_URL) });
+    send(player.socket, { t: 'welcome', id: player.id, room: next.id, roomName: roomName(next.id), code: next.code, resume: player.resume, cap: CAPACITY, autoCap: AUTO_CAPACITY, theme: next.host?.theme, voice: canUseVoice(), maze:true, terrace:true, chairs:true, parkEvents:true, hideSeek:true, dispatch:true, voiceAccount: Boolean(boutiqueKey && FEATURES_URL) });
     roster(next);
     load(true);
     return { ok: true, room: next.id };
@@ -450,6 +461,8 @@ function worker() {
     const { room } = player;
     if (!room.players.has(player.id)) return;
     dispatch.leave(player);
+    chairs.leave(player);
+    player.chairSnapshot=null;
     terrace.leave(player);
     recreation.leave(player);
     hunt.leave(player);
@@ -554,6 +567,7 @@ function worker() {
     else if (message?.t === 'room-activity' && player.name) markActive(player);
     else if(typeof message?.t==='string'&&message.t.startsWith('seek-')&&player.name){markActive(player);hunt.receive(player,message);}
     else if (typeof message?.t === 'string' && message.t.startsWith('ride-') && player.name && !huntActive(player) && !player.dispatchCrew && !player.parkEvent) rides.receive(player, message);
+    else if (typeof message?.t === 'string' && message.t.startsWith('chair-') && player.name && !huntActive(player)) { markActive(player); chairs.receive(player,message); }
     else if (typeof message?.t === 'string' && message.t.startsWith('table-') && player.name && !huntActive(player) && !player.parkEvent) { markActive(player); terrace.receive(player,message); }
     else if (typeof message?.t === 'string' && message.t.startsWith('park-') && player.name && !huntActive(player)) {markActive(player);recreation.receive(player,message);}
     else if (typeof message?.t === 'string' && message.t.startsWith('dispatch-') && player.name && !huntActive(player) && !player.parkEvent) dispatch.receive(player,message);
@@ -574,6 +588,7 @@ function worker() {
       rides.tick(room, time, TICK / 1000);
       terrace.tick(room,time);
       recreation.tick(room,time);
+      chairs.tick(room);
       hunt.tick(room,time);
       dispatch.tick(room,time,TICK / 1000);
       if (!room.dirty) continue;

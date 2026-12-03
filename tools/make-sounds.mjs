@@ -12,6 +12,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync, unlink
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { gameEffects } from '../src/recreation-sound.js';
 import { LINES } from '../src/voice-lines.js';
 
 const root = new URL('../', import.meta.url);
@@ -35,6 +36,7 @@ const NO_MUSIC = ' No music, no speech in a recognisable language.';
 // name: [prompt, seconds, { loop, variants, influence }]
 // Ambience beds loop seamlessly and crossfade by area; one-shots play on game events.
 const SOUNDS = {
+  ...gameEffects,
   // Ambience beds
   'amb-street-day': ['Busy daytime street in a West African town: steady traffic and minibus engines idling, occasional distant car horns, people chatting as they pass, footsteps on dusty pavement, a hawker calling far away.' + NO_MUSIC, 22, { loop: true }],
   'amb-street-night': ['Warm tropical town street at night: crickets and frogs, a car passing slowly in the distance, faint chatter and pots from a roadside kitchen, a dog barking far away.' + NO_MUSIC, 22, { loop: true }],

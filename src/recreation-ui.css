@@ -173,3 +173,15 @@ button.ludo-token {pointer-events:auto;cursor:pointer;outline:2px solid #49331c;
 .rec-dialog[data-board-game="dominoes"]{--game-banner:#223c34}
 .rec-dialog[data-board-game="pilolo"]{--game-banner:#294434}
 @media(prefers-reduced-motion:reduce){.chess-man,.oware-drop,.ludo-die{animation:none!important}}
+
+.rec-head-actions,.rec-voice-tools{display:flex;align-items:center;gap:7px;flex-shrink:0}
+.rec-voice-tools .rec-control{padding:5px 9px;background:#fff6e0;color:#243327;line-height:1.15;font-size:.8rem}
+.rec-board-mic{touch-action:none;user-select:none}
+.rec-voice-tools .rec-board-mic[aria-pressed=true]{background:#a9e1ba}
+.chair-notice{max-width:240px;padding:8px 12px;border-radius:7px;background:#20382c;color:#fff2d4;font-weight:650}
+@media(max-width:520px){.rec-head-actions,.rec-voice-tools{gap:4px}.rec-voice-tools{flex-direction:column}.rec-voice-tools .rec-control{min-height:34px}}
+.rec-head{position:relative}
+.rec-board-voice{max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rec-table-caption{position:fixed;z-index:2;bottom:max(10px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+  width:max-content;max-width:min(540px,calc(100vw - 24px));padding:8px 12px;border-radius:6px;background:#17271f;color:#fff3d9;
+  font:650 13px/1.35 var(--tc-body);text-align:center;pointer-events:none}

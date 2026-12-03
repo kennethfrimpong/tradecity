@@ -60,7 +60,7 @@ export function createNeighborhoodMap({root,player,getLayer,onPick,onLayerChange
       const label=document.createElement('span');
       label.textContent=place.name;
       label.setAttribute('aria-hidden','true');
-      label.hidden=!(place.area || place.featured || place===target);
+      label.hidden=!(place.area || place.featured || place.boardGame || place===target);
       pin.append(mark,label);
       pin.onclick=()=>onPick(place);
       return {place,pin,label};
@@ -131,7 +131,7 @@ export function createNeighborhoodMap({root,player,getLayer,onPick,onLayerChange
       pin.style.setProperty('--pin-x',xx+'px');
       pin.style.setProperty('--pin-y',yy+'px');
 
-      if(place.area || place.featured || place===target){
+      if(place.area || place.featured || place.boardGame || place===target){
         label.hidden=false;
         const width=label.offsetWidth;
         const rightX=xx+14,leftX=xx-14-width;

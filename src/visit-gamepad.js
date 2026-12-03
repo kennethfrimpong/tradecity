@@ -1,4 +1,4 @@
-import { activePad, controllerMenuInput } from './controller-setup.js';
+import { activePad, controllerGlyph, controllerMenuInput } from './controller-setup.js';
 const deadZone = .17;
 const axis = value => Math.abs(value ?? 0) <= deadZone ? 0 : Math.sign(value) * (Math.abs(value) - deadZone) / (1 - deadZone);
 
@@ -20,7 +20,8 @@ export function createVisitGamepad(actions) {
     const panel = actions.panel?.();
     if (panel) {
       controllerMenuInput(panel,buttons,previous,actions.back);
-      actions.voice(false);
+      if(actions.tableVoice?.())actions.voice(Boolean(buttons[4]));
+      else actions.voice(false);
       previous=buttons;
       Object.assign(state,{x:0,z:0,lookX:0,lookY:0,sprint:false});
       return;
@@ -38,5 +39,5 @@ export function createVisitGamepad(actions) {
       motor.playEffect('dual-rumble', { duration: 55, strongMagnitude: .12, weakMagnitude: .23 }).catch(() => {});
     }
   }
-  return { state, tick, bump };
+  return { state, tick, bump, glyph:action=>active?controllerGlyph(action,active):null };
 }

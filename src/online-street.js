@@ -21,7 +21,7 @@ export function roomsUrl() {
   return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/rooms`;
 }
 
-export function setupOnlineStreet({ scene, world, player, profile, voiceControls, onInvitation, onRoomJoin, onPresence, onTheme, boutique, rides, maze, terrace, dispatch, parkEvents, hideSeek }) {
+export function setupOnlineStreet({ scene, world, player, profile, voiceControls, onInvitation, onRoomJoin, onPresence, onTheme, boutique, rides, maze, terrace, dispatch, parkEvents, hideSeek, chairMessage }) {
   const asked = new URLSearchParams(location.search).get('online')?.trim();
   let name = profile?.name ?? (asked?.slice(0, 16) || localStorage.getItem('tradecity.name') || 'Visitor');
   const storedLook = Number(localStorage.getItem('tradecity.look'));
@@ -49,6 +49,7 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
     localStorage.setItem('tradecity.recreation-id',recreationId);
   } catch {}
   const others = new Map();   // id → { name, look, avatar, tag, frames: [[time, x, y, z, yaw, speed, jump]], yaw }
+  let chairsEnabled=false;
   let socket, incoming, reconnect, resumeTicket, presenceState='active', lastActivity=0, me = null, room = null, roomName = '', code = '', capacity = 0, autoCapacity = 0, status = 'connecting', retry = 1000, sendIn = 0, lastSent = '';
 
   const voice = setupProximityVoice({ ...voiceControls, player, send: message => {
@@ -121,6 +122,8 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
     dispatch?.connection(false);
     parkEvents?.connection(false);
     hideSeek?.connection(false);
+    chairsEnabled=false;
+    chairMessage?.({t:'chair-world',games:[],challenges:[]},null);
     status = code === 4003 ? 'removed' : code === 4005 ? 'idle' : 'offline';
     me = room = null;
     for (const id of [...others.keys()]) forget(id);
@@ -165,6 +168,7 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
         initialCode = '';
         resumeTicket = message.resume;
         onTheme?.(message.theme);
+        chairsEnabled=message.chairs===true;
         me = message.id; room = message.room; roomName = message.roomName ?? friendlyRoomName(room);
         code = message.code ?? ''; capacity = message.cap; autoCapacity = message.autoCap ?? capacity; status = 'connected'; lastSent = '';
         setPresence('active');
@@ -180,6 +184,7 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
       }
       else if (candidate === socket && message.t?.startsWith('voice-')) voice.receive(message);
       else if (candidate === socket && message.t?.startsWith('ride-')) rides?.receive(message);
+      else if (candidate === socket && message.t?.startsWith('chair-')) chairMessage?.(message,me);
       else if (candidate === socket && message.t?.startsWith('table-')) terrace?.receive(message);
       else if (candidate === socket && message.t?.startsWith('seek-')) hideSeek?.receive(message);
       else if (candidate === socket && message.t?.startsWith('park-')) parkEvents?.receive(message);
@@ -227,6 +232,8 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
     dispatch?.connection(false);
     parkEvents?.connection(false);
     hideSeek?.connection(false);
+    chairsEnabled=false;
+    chairMessage?.({t:'chair-world',games:[],challenges:[]},null);
     clearTimeout(reconnect);
     closeSocket(incoming); incoming = null;
     closeSocket(socket);
@@ -253,6 +260,15 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
     joinPublic() { disconnect(); initialCode=''; resumeTicket=null; connect(); },
     markActive: () => noteActivity(true),
     pushToTalk: voice.talk,
+    bindTalk: voice.bindTalk,
+    voice: voice.info,
+    chairs: () => chairsEnabled,
+    chairAction(message){
+      if(!chairsEnabled||socket?.readyState!==WebSocket.OPEN)return;
+      publishPosition(0);
+      socket.send(JSON.stringify(message));
+    },
+
     focusSpeaker: voice.focusSpeaker,
     seatTaken: seat => [...others.values()].some(other => {
       const frame = other.frames.at(-1);
@@ -295,6 +311,7 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
         const pose = b[6] >> 1;
         avatar.animate(dt, gait, 0, Number(pose === 1 || pose === 2), 0, false, pose);
         const talking = voice.isSpeaking(id);
+        other.tag.position.y=pose===1||pose===2?1.53:2.05;
         other.tag.userData.state(talking?'speaking':other.away?'away':'active');
         const near = !hideSeek?.active() && (talking || Math.hypot(x - player.x, z - player.z, y - (player.y ?? 0)) < TAG_NEAR);
         other.tag.material.opacity += ((near ? 1 : 0) - other.tag.material.opacity) * Math.min(1, dt * 6);

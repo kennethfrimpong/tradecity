@@ -136,6 +136,16 @@ export function parkGameSeat(table,side) {
     facing:across?-Math.sign(side)*Math.PI/2:side<0?Math.PI:0,label:table.name+' seat'};
 }
 
+export function parkGamePlace(tableId, index) {
+  const table = parkGameTables.find(table => table.tableId === tableId);
+  const side = [-1, 1, -2, 2][index];
+  if (!table || !side || index >= table.seats) return null;
+  const spot = parkGameSeat(table, side);
+  const dx = Math.sin(spot.facing), dz = -Math.cos(spot.facing);
+  return { ...spot, tableId, approaches: [-1, 1].map(sign =>
+    [spot.x - dx * .24 + dz * .59 * sign, spot.z - dz * .24 - dx * .59 * sign]) };
+}
+
 export function nearestParkTable(x,z,y,radius=2.12,match=()=>true){
   if(Math.abs(y)>=.65)return null;
   let closest=null;
@@ -167,3 +177,12 @@ export const parkAccess = {
 };
 export const parkParkingPlace = {id:'park-parking',name:'Accra Park parking',category:'Transport',location:'Lantern Row',
   point:[62.1,109.6],look:[66.7,104.3],keywords:'car park parking park road lot drop off lantern row access'};
+
+export const parkBenches = [
+  [33.3,108.8,0],[41,108.8,0],[54.9,117.2,Math.PI/2],[72.9,125.1,Math.PI/2],
+  [57.2,141.3,0],[65.8,141.3,0],[49.1,153.8,Math.PI/2],[49.6,165.4,0],
+  [76.6,157.5,Math.PI/2],[36,159.8,Math.PI],[68.2,123.2,Math.PI],[71.1,123.2,Math.PI],
+];
+export function parkBenchSeat([x,z,rotation], side) {
+  return {x:x+side*.45*Math.cos(rotation),z:z-side*.45*Math.sin(rotation),y:.04,facing:Math.PI-rotation};
+}

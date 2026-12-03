@@ -19,7 +19,7 @@ function clearSegment(a,b){
 }
 export const rankingKey=player=>player.recreationId??'guest:'+player.name?.toLowerCase();
 
-export function createParkEvents({send,record,requestBoard,now=Date.now,random=()=>randomInt(0,1000000)/1000000}){
+export function createParkEvents({send,record,requestBoard,boardAudio,now=Date.now,random=()=>randomInt(0,1000000)/1000000}){
   const push=(player,message)=>send(player.socket,message);
   const note=(player,reason)=>push(player,{t:'park-note',reason});
   const sessions=room=>room.parkEvents??=new Set();
@@ -39,7 +39,7 @@ export function createParkEvents({send,record,requestBoard,now=Date.now,random=(
   function publish(session,time=now()){
     for(const [seat,p] of session.people.entries())push(p,{t:'park-state',game:session.game,table:session.table,mode:session.mode,
       phase:!session.state?'lobby':session.state.winner===null?'playing':'finished',
-      seat,names:names(session),host:seat===0,state:session.state&&eventSnapshot(session.state,seat,time)});
+      seat,challenge:Boolean(session.physicalSeats),names:names(session),host:seat===0,state:session.state&&eventSnapshot(session.state,seat,time)});
   }
   function remove(session,reason){
     sessions(session.room).delete(session);
@@ -63,6 +63,7 @@ export function createParkEvents({send,record,requestBoard,now=Date.now,random=(
     session.state=startEvent(session.game,session.mode,time,random);
     session.expires=time+(session.game==='pilolo'?huntLife:roundLife);
     session.botAt=time+680;
+    if(session.table)boardAudio?.(session.room,session.table,session.game);
     if(session.game==='pilolo')session.progress=new Map(session.people.map(p=>[p,{position:p.at,time,credit:1.4}]));
     publish(session,time);
   }
@@ -77,6 +78,7 @@ export function createParkEvents({send,record,requestBoard,now=Date.now,random=(
     record(people,game,mode,results,rankKeys(session.room));
   }
   function change(session,time){
+    if(session.table)boardAudio?.(session.room,session.table,session.game,session.state);
     publish(session,time);
     if(session.state.winner!==null){
       recordFinish(session,time);
@@ -101,6 +103,9 @@ export function createParkEvents({send,record,requestBoard,now=Date.now,random=(
       if(!boardModes.includes(mode))return;
       const table=tableAt(player,game);
       if((message.table&&message.table!==table)||!nearby(player,game,table))return note(player,'Walk up to the activity marker first.');
+      if(table&&([...room.players.values()].some(p=>p!==player&&p.chair?.table===table)||
+        [...sessions(room)].some(s=>s.table===table&&(s.mode!=='multiplayer'||mode!=='multiplayer'))))return note(player,'This table is in use.');
+      if(table)player.chair=null;
       if(mode==='multiplayer'){
         const open=[...sessions(room)].find(session=>session.game===game&&session.table===table&&session.mode===mode);
         if(open?.people.length>=2||open?.state)return note(player,table?'This table is in use.':'A match is already running in this room.');

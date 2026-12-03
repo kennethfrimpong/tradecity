@@ -33,7 +33,7 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
   let speaking=false, wanted=preferences.enabled, joinTimer, nearby=[];
   let restoreMic=wanted, restoreNotice=wanted, welcomeRevision=0, lastMeter=0;
   let audibleTalkers = new Set();
-  let heldPointer, openedFromActivation=false, speakerKey='';
+  let openedFromActivation=false, speakerKey='';
   let accountRequired=false, identity, checkingAccount=false, signInBlock;
   let note = '', reportTarget;
 
@@ -543,28 +543,32 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
     talk(true);
   });
   window.addEventListener('keyup', event => { if (event.code === 'KeyV') talk(false); });
-  talkButton.addEventListener('contextmenu',event=>event.preventDefault());
-  talkButton.addEventListener('pointerdown',event=>{
-    if(mode!=='hold'||event.button!==0||heldPointer!==undefined)return;
-    event.preventDefault();
-    heldPointer=event.pointerId;
-    talkButton.setPointerCapture(event.pointerId);
-    unlockAudio();
-    talk(true);
-  });
-  for(const type of ['pointerup','pointercancel','lostpointercapture'])talkButton.addEventListener(type,event=>{
-    if(event.pointerId===heldPointer){heldPointer=undefined;talk(false);}
-  });
-  talkButton.addEventListener('click',()=>{
-    if(mode==='tap'){unlockAudio();talk(!speaking);}
-  });
-  talkButton.addEventListener('keydown',event=>{
-    if(mode==='hold'&&['Space','Enter'].includes(event.code)){event.preventDefault();unlockAudio();talk(true);}
-  });
-  talkButton.addEventListener('keyup',event=>{
-    if(mode==='hold'&&['Space','Enter'].includes(event.code))talk(false);
-  });
-  talkButton.addEventListener('blur',()=>talk(false));
+  function bindTalk(control){
+    let heldPointer;
+    control.addEventListener('contextmenu',event=>event.preventDefault());
+    control.addEventListener('pointerdown',event=>{
+      if(mode!=='hold'||event.button!==0||heldPointer!==undefined)return;
+      event.preventDefault();
+      heldPointer=event.pointerId;
+      control.setPointerCapture(event.pointerId);
+      unlockAudio();
+      talk(true);
+    });
+    for(const type of ['pointerup','pointercancel','lostpointercapture'])control.addEventListener(type,event=>{
+      if(event.pointerId===heldPointer){heldPointer=undefined;talk(false);}
+    });
+    control.addEventListener('click',()=>{
+      if(mode==='tap'){unlockAudio();talk(!speaking);}
+    });
+    control.addEventListener('keydown',event=>{
+      if(mode==='hold'&&['Space','Enter'].includes(event.code)){event.preventDefault();unlockAudio();talk(true);}
+    });
+    control.addEventListener('keyup',event=>{
+      if(mode==='hold'&&['Space','Enter'].includes(event.code))talk(false);
+    });
+    control.addEventListener('blur',()=>talk(false));
+  }
+  bindTalk(talkButton);
   window.addEventListener('blur',()=>talk(false));
   window.addEventListener('pagehide',()=>reset());
   document.addEventListener('visibilitychange',()=>{
@@ -579,6 +583,7 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
   render();
   return {
     talk,
+    bindTalk,
     welcome(message) {
       reset(!wanted || !message.voice);
       capable=Boolean(message.voice && window.RTCPeerConnection && AudioOutput);
@@ -671,6 +676,6 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
       }
       showSpeakers(talkers.sort((a,b)=>a.distance-b.distance || a.id-b.id));
     },
-    info: () => ({ listening: Boolean(ice), speaking, volume, talkers: [...audibleTalkers], peers: [...peers.values()].map(p => p.pc.connectionState) }),
+    info: () => ({ listening: Boolean(ice), mic:Boolean(mic), mode, speaking, volume, talkers: [...audibleTalkers], talkerNames:nearby.filter(row=>audibleTalkers.has(row[0])).map(row=>row[1]), peers: [...peers.values()].map(p => p.pc.connectionState) }),
   };
 }
