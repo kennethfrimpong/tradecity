@@ -77,3 +77,10 @@
 .game-lobby[data-game="dispatch"] .game-lobby-decoration,.game-lobby[data-game="seek"] .game-lobby-decoration{background:repeating-linear-gradient(135deg,#e4bd793e 0 5px,transparent 5px 20px),#365748}
 
 .ludo-controls:has(.ludo-flight) .ludo-die{visibility:hidden}
+
+@media(max-width:720px){
+  .rec-dialog[data-board-game="ludo"][data-table-view="true"]{max-height:72dvh}
+  .rec-dialog[data-board-game="ludo"][data-table-view="true"] .ludo-board{width:min(100%,32dvh)}
+  .rec-dialog[data-board-game="ludo"][data-table-view="true"] .ludo-tray{min-height:47px}
+  .rec-dialog[data-board-game="ludo"][data-table-view="true"] .rec-match > .rec-control{min-height:36px;padding-block:5px}
+}
