@@ -1,14 +1,21 @@
 .seek-hud {position:fixed;z-index:15;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);display:grid;gap:10px;pointer-events:none;color:#fff2cd;font:700 .88rem/1.2 system-ui}
-.seek-status {display:flex;align-items:center;justify-content:center;gap:9px;white-space:nowrap;background:#23332af2;border:1px solid #dabd7d;border-radius:9px;padding:7px 10px}
+.seek-status {position:relative;display:flex;align-items:center;justify-content:center;gap:9px;white-space:nowrap;background:#1f2c28f5;border:1px solid #b99962;border-radius:8px;padding:7px 10px 10px;overflow:hidden}
+.seek-time-track{position:absolute;inset:auto 0 0;height:3px;background:#fff0c324}
+.seek-time-track i{display:block;width:100%;height:100%;background:#e5b96c;transform:scaleX(var(--seek-time,1));transform-origin:left}
+.seek-hud[data-phase="seeking"] .seek-time-track i{background:#b6c598}
 .seek-role {color:#f5cf80}
 .seek-status time {font-variant-numeric:tabular-nums;font-size:1.08rem}
 .seek-options,.seek-controls button {pointer-events:auto;color:#fff0c9;background:#24372e;border:1px solid #ae9058;border-radius:8px;min-height:42px;padding:6px 12px;font:inherit}
 .seek-options {min-height:31px;padding:4px 9px}
 .seek-controls {display:flex;gap:7px;justify-content:center}
 .seek-controls .seek-tag {background:#e2b568;color:#29251a}
-.seek-blind {position:fixed;inset:0;z-index:14;display:grid;place-content:center;text-align:center;gap:6px;background:#131d17;color:#ffebbd;pointer-events:none}
-.seek-blind strong {font:bold clamp(1.5rem,6vw,2.2rem)/1 Georgia,serif}
-.seek-blind span {font:600 .95rem system-ui}
+.seek-blind{position:fixed;inset:0;z-index:14;display:grid;place-content:center;text-align:center;padding:20px;
+  background:radial-gradient(ellipse at 48% 46%,#59674db3,transparent 63%),repeating-linear-gradient(0deg,#091510 0 2px,#24362a 3px 25px,#314634 26px 28px);
+  color:#ffebbd;pointer-events:none}
+.seek-blind>div{display:grid;gap:8px;justify-items:center;background:#1d2d26f5;box-shadow:0 14px 55px #0a1510c2;border:1px solid #a88a62;border-radius:4px;padding:25px clamp(18px,7vw,64px)}
+.seek-blind small{font:750 .72rem Manrope,system-ui;letter-spacing:.13em;text-transform:uppercase;color:#e9c486}
+.seek-blind strong{font:650 clamp(1.6rem,6vw,2.8rem)/1.1 "Fraunces Variable",Georgia,serif}
+.seek-blind span{font:600 .85rem system-ui}
 [data-hide-seek] .minimap,[data-hide-seek] .visit-hud,[data-hide-seek] #nav-guide,
 [data-hide-seek] .visit-move-tools,[data-hide-seek] .visit-stage-note,[data-hide-seek] #say-layer,
 [data-hide-seek] #shop-voice-prompt,[data-hide-seek] #ride-strip {display:none}

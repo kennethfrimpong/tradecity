@@ -171,7 +171,7 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
   <div id="ride-strip" hidden></div>
   <button type="button" class="maze-strip" id="maze-strip" aria-label="Maze progress" hidden><time></time><span></span></button>
   <aside id="dispatch-hud" class="dispatch-hud" aria-label="Trotro crew controls" hidden></aside>
-  <div id="seek-blind" class="seek-blind" hidden><strong>Players are hiding</strong><span>You’ll see the market when the timer ends.</span></div>
+  <div id="seek-blind" class="seek-blind" hidden><div><small>Market Lane</small><strong>Wait for the shutters</strong><span>The market opens to the seeker when the timer ends.</span></div></div>
   <aside id="seek-hud" class="seek-hud" aria-label="Hide &amp; Seek round" hidden></aside>
   <dialog id="seek-dialog" class="rec-dialog" aria-labelledby="seek-title"></dialog>
   <button class="park-event-strip" type="button" id="park-event-strip" hidden></button>

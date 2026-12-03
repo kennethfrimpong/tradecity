@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { gamesTerrace,parkGameSeat,parkGameSections,parkGameTables } from './accra-park-layout.js';
+import { chessManModels } from './chess-men.js';
+import { ludoHomes,ludoSafeCells,ludoTrack,ludoYards } from './terrace-rules.js';
 
 const flat={shadow:false};
 const finish=(color,roughness=.88)=>new THREE.MeshStandardMaterial({color,roughness});
@@ -12,22 +14,20 @@ function paintedBoard(type) {
   ctx.fillStyle='#d3b47d';ctx.fillRect(0,0,256,256);
   const count=type==='ludo'?15:type==='chess'?8:10;
   const gutter=8,cell=240/count;
-  for(let z=0;z<count;z++)for(let x=0;x<count;x++) {
-    if(type!=='ludo')ctx.fillStyle=(x+z)%2?'#40352e':'#dbb581';
-    else {
-      const quadrant=x<6&&z<6?0:x>8&&z<6?1:x>8&&z>8?2:x<6&&z>8?3:-1;
-      ctx.fillStyle=palette[quadrant]??'#f3dfb2';
-    }
-    ctx.fillRect(gutter+x*cell,gutter+z*cell,cell-.7,cell-.7);
-  }
+  const paint=(x,z,w,d,color)=>{
+    ctx.fillStyle=color;ctx.fillRect(gutter+x*cell,gutter+z*cell,w*cell-.65,d*cell-.65);
+  };
   if(type==='ludo'){
-    const homes=[[1,1],[10,1],[10,10],[1,10]];
-    for(const [i,[x,z]] of homes.entries()){
-      ctx.fillStyle='#f0d5a9';ctx.fillRect(gutter+x*cell,gutter+z*cell,4*cell,4*cell);
-      ctx.fillStyle=palette[i];
-      for(const dx of [1,3])for(const dz of [1,3]){
-        ctx.beginPath();ctx.arc(gutter+(x+dx)*cell,gutter+(z+dz)*cell,5,0,Math.PI*2);ctx.fill();
+    for(const [i,[x,z]] of [[0,0],[9,0],[9,9],[0,9]].entries()){
+      paint(x,z,6,6,palette[i]);paint(x+.6,z+.6,4.8,4.8,'#e8d1a8');
+      for(const [u,v] of ludoYards[i]){
+        ctx.fillStyle=palette[i];ctx.beginPath();ctx.arc(gutter+(u+.5)*cell,gutter+(v+.5)*cell,6,0,Math.PI*2);ctx.fill();
       }
+    }
+    for(const [x,z] of ludoTrack)paint(x,z,1,1,'#f5ead2');
+    for(const [i,lane] of ludoHomes.entries())for(const [x,z] of lane)paint(x,z,1,1,palette[i]);
+    for(const [x,z] of ludoSafeCells){
+      ctx.fillStyle='#594a3c';ctx.beginPath();ctx.arc(gutter+(x+.5)*cell,gutter+(z+.5)*cell,3,0,Math.PI*2);ctx.fill();
     }
     for(let i=0;i<4;i++){
       const sides=[[-1,-1,1,-1,0,0],[1,-1,1,1,0,0],[1,1,-1,1,0,0],[-1,1,-1,-1,0,0]][i];
@@ -35,7 +35,7 @@ function paintedBoard(type) {
       ctx.moveTo(128+sides[0]*24,128+sides[1]*24);ctx.lineTo(128+sides[2]*24,128+sides[3]*24);
       ctx.lineTo(128,128);ctx.fill();
     }
-  }
+  }else for(let z=0;z<count;z++)for(let x=0;x<count;x++)paint(x,z,1,1,(x+z)%2?'#563c32':'#e4c593');
   const map=new THREE.CanvasTexture(sheet);
   map.colorSpace=THREE.SRGBColorSpace;
   map.anisotropy=4;
@@ -51,6 +51,7 @@ export function buildParkGameTables(b,m,paintedSign) {
   const base=m.paver[1].clone();base.color.set('#cabda1');
   box((left+right)/2,.016,(front+back)/2,right-left,.025,back-front,base,flat);
   const boards=Object.fromEntries(['chess','ludo','dame'].map(game=>[game,paintedBoard(game)]));
+  const chessMan=chessManModels();
   for(const section of parkGameSections){
     const accent=finish(section.color);
     for(const x of [60.65,64.6]){
@@ -68,6 +69,10 @@ export function buildParkGameTables(b,m,paintedSign) {
     const {id,x,z,station,seats}=table;
     box(x,.73,z,1.42,.14,.92,wood);
     box(x,.807,z,1.39,.02,.89,trim,flat);
+    for(const side of [-1,1]){
+      box(x,.802,z+side*.404,1.22,.027,.016,wood,flat);
+      box(x+side*.638,.802,z,.014,.027,.78,wood,flat);
+    }
     for(const dx of [-.53,.53]){
       box(x+dx,.34,z,.075,.68,.55,frame);
       box(x+dx,.055,z,.26,.10,.66,frame);
@@ -94,21 +99,22 @@ export function buildParkGameTables(b,m,paintedSign) {
       }
     }else if(id==='chess'){
       mesh(new THREE.PlaneGeometry(.69,.69),boards[id],x,.821,z,{rotation:[-Math.PI/2,0,0],shadow:false});
-      const heights=[.066,.086,.105,.132,.142,.105,.086,.066];
+      const rank=['r','n','b','q','k','b','n','r'];
       for(const side of [-1,1])for(let file=0;file<8;file++){
         const material=side===1?stone:frame, px=x+(file-3.5)*.0807;
-        const height=heights[file];
-        cylinder(px,.82+height/2,z+side*.283,.009,.024,height,material,flat,8);
-        ellipsoid(px,.823+height,z+side*.283,.014,.014,.014,material,flat);
-        cylinder(px,.847,z+side*.202,.012,.017,.052,material,flat,8);
+        const type=rank[side===1?file:7-file],turn=side===1?0:Math.PI;
+        chessMan(b,type,material,px,.822,z+side*.283,turn);
+        chessMan(b,'p',material,px,.822,z+side*.202,turn);
       }
     }else{
       mesh(new THREE.PlaneGeometry(.69,.69),boards[id],x,.821,z,{rotation:[-Math.PI/2,0,0],shadow:false});
       for(let i=0;i<(id==='ludo'?4:2);i++){
         const dx=i%2?.157:-.157,dz=i<2?-.155:.155;
-        for(let n=0;n<3;n++){
+        for(let n=0;n<4;n++){
           const material=id==='ludo'?counters[i]:i?trim:frame;
-          const pieceX=x+dx+(n-1)*.048,pieceZ=z+dz+Math.sin(n)*.045;
+          const yard=ludoYards[i]?.[n];
+          const pieceX=id==='ludo'?x+(yard[0]-7)*.043:x+dx+(n-1)*.048;
+          const pieceZ=id==='ludo'?z+(yard[1]-7)*.043:z+dz+Math.sin(n)*.045;
           cylinder(pieceX,.835,pieceZ,.022,.025,.029,material,flat,8);
           if(id==='ludo')ellipsoid(pieceX,.859,pieceZ,.011,.022,.011,material,flat);
         }

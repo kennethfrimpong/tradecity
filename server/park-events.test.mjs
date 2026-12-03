@@ -7,7 +7,7 @@ import { createParkEvents } from './park-events.mjs';
 import { createRecreationBoard } from './recreation-board.mjs';
 import { dailyHides, eventIds, eventModes, events } from '../src/recreation-layout.js';
 import { dameLegal, dominoMoves } from '../src/park-table-rules.js';
-import { beatOffsets, eventSnapshot, npcAction, playEvent, startEvent, targetZone } from '../src/park-event-rules.js';
+import { eventSnapshot, npcAction, playEvent, startEvent } from '../src/park-event-rules.js';
 
 const epoch=Date.UTC(2026,11,2,12);
 const random=()=>.2;
@@ -45,7 +45,7 @@ test('Dominoes keeps opponents’ tiles and the draw pile private and plays comp
     assert.equal(before.hands,undefined);
     assert.equal(before.bag,14);
     for(let turn=0;turn<95&&state.winner===null;turn++){
-      const move=state.turn===1?npcAction(state,turn,random):
+      const move=state.turn===1?npcAction(state,random):
         dominoMoves(state,0)[0]??{kind:state.bag.length?'draw':'pass'};
       assert.ok(playEvent(state,state.turn,move,turn));
     }
@@ -54,51 +54,6 @@ test('Dominoes keeps opponents’ tiles and the draw pile private and plays comp
   const puzzle=startEvent('dominoes','solo',0,random);
   for(let i=0;i<50&&puzzle.winner===null;i++)assert.ok(playEvent(puzzle,0,dominoMoves(puzzle,0)[0]??{kind:'next'},i));
   assert.equal(puzzle.round,5);
-});
-
-test('Ampe keeps both choices hidden, alternates matching, and scores a solo beat only once',()=>{
-  const state=startEvent('ampe','multiplayer',0);
-  for(let round=0;round<8;round++){
-    assert.ok(playEvent(state,0,{kind:'foot',index:0},round));
-    assert.equal(eventSnapshot(state,1,round).choices,undefined);
-    assert.equal(playEvent(state,0,{kind:'foot',index:1},round),false);
-    assert.ok(playEvent(state,1,{kind:'foot',index:0},round));
-  }
-  assert.equal(state.winner,-1);
-  assert.deepEqual(state.score,[4,4]);
-  const solo=startEvent('ampe','solo',100);
-  assert.equal(playEvent(solo,0,{kind:'beat'},100),false);
-  for(const offset of beatOffsets){
-    assert.ok(playEvent(solo,0,{kind:'beat'},solo.downbeat+offset));
-    assert.equal(playEvent(solo,0,{kind:'beat'},solo.downbeat+offset),false);
-  }
-  assert.equal(solo.score[0],1200);
-});
-
-test('Chaskele scores timed swings, and a shootout switches shooter and keeper every kick',()=>{
-  const swing=startEvent('chaskele','npc',0);
-  assert.equal(playEvent(swing,1,{kind:'swing',index:1},2000),false);
-  for(let i=0;i<10;i++){
-    const seat=swing.turn,time=swing.window+875;
-    assert.ok(playEvent(swing,seat,{kind:'swing',index:swing.targets[0]},time,random));
-  }
-  assert.deepEqual(swing.throws,[5,5]);
-  assert.deepEqual(swing.score,[500,500]);
-  const shots=startEvent('penalties','multiplayer',0);
-  for(let kick=0;kick<10;kick++){
-    const shooter=shots.turn;
-    assert.ok(playEvent(shots,1-shooter,{kind:'goal-zone',index:0},kick));
-    assert.equal(eventSnapshot(shots,shooter,kick).choices,undefined);
-    assert.ok(playEvent(shots,shooter,{kind:'goal-zone',index:shooter===0?1:0},kick));
-  }
-  assert.deepEqual(shots.score,[5,0]);
-  assert.equal(shots.winner,0);
-  const solo=startEvent('penalties','solo',0);
-  for(let i=0;i<5;i++){
-    const time=solo.window+800;
-    assert.ok(playEvent(solo,0,{kind:'goal-zone',index:targetZone(time,solo.window)},time));
-  }
-  assert.equal(solo.score[0],5);
 });
 
 function roomFixture(){
@@ -168,7 +123,7 @@ test('Pilolo rejects out-of-range pickup and teleports and shares the daily cour
   assert.equal(last(b,'park-state').state.day,hunt.day);
 });
 
-test('All six activities support the three modes and reject activity requests far from their venues',()=>{
+test('The retained park activities support the three modes and reject activity requests far from their venues',()=>{
   for(const game of eventIds)for(const mode of eventModes){
     const {a,b,events:activity}=roomFixture();
     a.at=[0,0,0];activity.receive(a,{t:'park-play',game,mode});
@@ -181,6 +136,19 @@ test('All six activities support the three modes and reject activity requests fa
       assert.equal(last(b,'park-state').phase,'playing');
     }
     assert.equal(last(a,'park-state').state.game,game);
+  }
+});
+
+test('retired park games cannot start a round or receive new standings',()=>{
+  const {a,events:activity}=roomFixture();
+  a.at=[57.5,0,127.8];
+  const board=createRecreationBoard();
+  for(const game of ['ampe','chaskele','penalties']){
+    assert.equal(eventIds.includes(game),false);
+    activity.receive(a,{t:'park-play',game,mode:'solo'});
+    assert.equal(last(a,'park-note').reason,'This park game is unavailable.');
+    assert.equal(last(a,'park-state'),undefined);
+    assert.equal(board.save(epoch,game,'solo',[{members:['ama'],names:['Ama'],points:10,ms:2000}]),false);
   }
 });
 

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { h } from './business/kit.js';
 import { activityInvite,recreationHeader } from './terrace-ui.js';
-import { hideGate,hideRoles,huntBounds,huntProps,nearHideGate,seekCapacity } from './hide-seek-layout.js';
+import { hideGate,hideRoles,hideTime,huntBounds,huntProps,nearHideGate,seekCapacity,seekTime } from './hide-seek-layout.js';
 import './hide-seek-ui.css';
 
 const action=(text,onclick,primary=false,disabled=false)=>h('button',{type:'button',className:primary?'rec-primary':'rec-control',onclick,disabled},text);
@@ -58,11 +58,12 @@ export function createHideSeekUI({button,dialog,hud,blind,player,send,room,onOpe
   let state=null,lobby=null,connected=false,tagReady=false,offset=0,message='',tab='play',rankRole='seeker',board=null,boardTimer;
   let applyMarket;
   const countdown=h('time'),roleLabel=h('span.seek-role'), remaining=h('span.seek-count');
+  const timeline=h('div.seek-time-track',{'aria-hidden':'true'},h('i'));
   const tagButton=h('button.seek-tag',{type:'button',onclick:tag},'Tag');
   const crouchButton=h('button.seek-crouch',{type:'button',onclick:()=>crouch()},'Crouch');
   const options=h('button.seek-options',{type:'button',onclick:open,'aria-label':'Hide & Seek options'},'⋯');
   crouchButton.setAttribute('aria-pressed','false');
-  hud.append(h('div.seek-status',roleLabel,countdown,remaining,options),h('div.seek-controls',crouchButton,tagButton));
+  hud.append(h('div.seek-status',roleLabel,countdown,remaining,options,timeline),h('div.seek-controls',crouchButton,tagButton));
   const request=(event,fields={})=>send({t:'seek-'+event,...fields});
   const active=()=>state?.phase==='hiding'||state?.phase==='seeking';
   const watching=()=>active()&&state.role==='watching';
@@ -131,6 +132,7 @@ export function createHideSeekUI({button,dialog,hud,blind,player,send,room,onOpe
       transition(active());
     }
     hud.hidden=!active();
+    if(state)hud.dataset.phase=state.phase;
     blind.hidden=!(state?.phase==='hiding'&&state.role==='seeker');
     if(state)roleLabel.textContent=label[state.role];
     tagButton.hidden=!(active()&&state.role==='seeker'&&tagReady);
@@ -146,10 +148,15 @@ export function createHideSeekUI({button,dialog,hud,blind,player,send,room,onOpe
     update(){
       button.hidden=active()||!near();
       if(!active())return;
-      const seconds=Math.max(0,Math.ceil((state.until-(Date.now()+offset))/1000));
+      const left=state.until-(Date.now()+offset);
+      const seconds=Math.max(0,Math.ceil(left/1000));
       const time=`${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`;
       if(countdown.textContent!==time)countdown.textContent=time;
-      remaining.textContent=(state.phase==='hiding'?'Hide now':state.remaining+` hider${state.remaining===1?'':'s'} left`);
+      const progress=Math.min(1,Math.max(0,left/(state.phase==='hiding'?hideTime:seekTime))).toFixed(3);
+      if(timeline.style.getPropertyValue('--seek-time')!==progress)timeline.style.setProperty('--seek-time',progress);
+      const cue=state.phase==='hiding'?(state.role==='hider'?'Find cover':'Wait here'):
+        state.remaining+` hider${state.remaining===1?'':'s'} left`;
+      if(remaining.textContent!==cue)remaining.textContent=cue;
       const pressed=crouchButton.getAttribute('aria-pressed')==='true',low=Boolean(player.crouched);
       if(pressed!==low){crouchButton.setAttribute('aria-pressed',low?'true':'false');crouchButton.textContent=low?'Stand':'Crouch';}
     },

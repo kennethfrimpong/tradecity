@@ -87,7 +87,7 @@ export function moveDame(state,seat,move){
   const promotes=piece===1&&to<10||piece===-1&&to>=90;
   state.board[to]=promotes?piece*2:piece;
   state.score[seat]+=chosen.taken.length;
-  state.last={seat,from:chosen.from,to,captures:chosen.taken.length,promotes};
+  state.last={seat,from:chosen.from,to,path:chosen.path,taken:chosen.taken,captures:chosen.taken.length,promotes};
   state.turn=1-seat;
   if(!dameLegal(state.board,state.turn).length)state.winner=seat;
   else {
@@ -111,7 +111,7 @@ const dominoPuzzles=[
 ];
 function dominoPuzzle(state){
   const {ends,hand}=dominoPuzzles[state.round];
-  state.ends=[...ends];state.hands=[hand.map(([a,b])=>tileId(a,b))];state.chain=[];
+  state.ends=[...ends];state.hands=[hand.map(([a,b])=>tileId(a,b))];state.chain=[[...ends]];
 }
 export function initDominoes(mode,random){
   const state={mode,turn:0,score:[0,0],round:0,winner:null,last:null,passes:0,ends:null,chain:[]};
@@ -145,7 +145,7 @@ export function moveDomino(state,seat,move) {
     if(move.end)state.chain.push(placed);else state.chain.unshift(placed);
     state.hands[seat]=state.hands[seat].filter(id=>id!==move.index);
     state.passes=0;
-    state.last={seat,tile:placed};
+    state.last={seat,tile:placed,end:move.end};
     if(state.mode==='solo'){
       state.score[0]++;
       if(!dominoMoves(state,0).length)return nextPuzzle(state);

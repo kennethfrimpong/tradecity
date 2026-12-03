@@ -17,6 +17,9 @@ export function createMazeUI({button,dialog,strip,player,send,room,onOpen,onClos
   const control=(label,action,primary=false,disabled=false)=>h('button',{type:'button',className:primary?'maze-primary':'maze-secondary',onclick:action,disabled},label);
   const action=(type)=>{notice='';if(!send({t:'maze-'+type})){notice='Connecting to the shared street.';draw();}};
   const currentState=()=>practice?.state ?? state;
+  const waymarks=Array.from({length:mazeCheckpointCount},()=>h('i'));
+  strip.classList.add('run-progress');
+  strip.append(h('span.waymark-count',{'aria-hidden':'true'},waymarks));
 
   function boardView(){
     const section=h('section.maze-board',{ 'aria-label':'Weekly leaderboard'},
@@ -142,6 +145,7 @@ export function createMazeUI({button,dialog,strip,player,send,room,onOpen,onClos
       const [display,status]=strip.children;
       if(display.textContent!==time)display.textContent=time;
       if(status.textContent!==copy)status.textContent=copy;
+      waymarks.forEach((mark,index)=>{mark.dataset.found=String(index<run.collected);});
     }
   }
   return {receive,update,connection(active){

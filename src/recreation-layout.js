@@ -7,12 +7,6 @@ export const events = {
     summary:'Match pips, read the open ends, and empty your hand.'},
   pilolo:{name:'Pilolo',venue:'Great Lawn',point:[51.6,118.8],look:[58,123],
     summary:'Find four hidden sticks around Accra Park and return to the start.'},
-  ampe:{name:'Ampe',venue:'Great Lawn',point:[57.5,127.8],look:[59.8,128],
-    summary:'Clap on the beat or read your opponent’s footwork.'},
-  chaskele:{name:'Chaskele',venue:'Park Courts',point:[53.1,143.4],look:[55,148],
-    summary:'Time the swing and send the ball through a target lane.'},
-  penalties:{name:'Penalty Shootout',venue:'Park Courts',point:[73.8,141.5],look:[75.3,146],
-    summary:'Pick a corner, take the kick, or read the shot as keeper.'},
 };
 export const eventIds=Object.keys(events);
 export const eventModes=['solo','npc','multiplayer'];

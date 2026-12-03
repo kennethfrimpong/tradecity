@@ -48,4 +48,9 @@
 }
 .maze-strip time { margin-right:.58rem; font-variant-numeric:tabular-nums;color:#ffe5a5; }
 .maze-strip[hidden] { display:none; }
+.maze-strip.run-progress {display:flex;align-items:center;gap:9px;padding:8px 11px;background:#1a3129f2;border-color:#be9b61}
+.maze-strip.run-progress time {margin:0;padding-right:8px;border-right:1px solid #ae905666;font-weight:830}
+.waymark-count {display:flex;gap:4px;padding-inline:3px}
+.waymark-count i {width:7px;height:7px;border:1px solid #dbb980;border-radius:1px;transform:rotate(45deg)}
+.waymark-count [data-found="true"] {background:#f1c57b;box-shadow:0 0 5px #edaf6275}
 @media(max-width:560px){.maze-strip{top:calc(env(safe-area-inset-top) + 5.25rem);}}

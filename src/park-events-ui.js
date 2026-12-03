@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { h } from './business/kit.js';
 import { atEvent,eventIds,eventModes,events,isParkTableEvent,modeLabel,parkEventTable } from './recreation-layout.js';
 import { parkTableArrivalId } from './accra-park-layout.js';
-import { beatOffsets,chaskeleZones,eventSnapshot,expireTimedRound,finishHunt,meterPhase,npcAction,penaltyZones,playEvent,startEvent,takeStick,targetZone } from './park-event-rules.js';
+import { eventSnapshot,finishHunt,npcAction,playEvent,startEvent,takeStick } from './park-event-rules.js';
 import { dots } from './park-table-rules.js';
 import { actor } from './visit-people.js';
 import { activityInvite,recreationHeader } from './terrace-ui.js';
@@ -14,13 +14,10 @@ const instructions={
   dame:'Move diagonally. Captures are compulsory in a match. Find the longest capture chain. Men can capture backwards, and kings travel along diagonals.',
   dominoes:'Play a tile on either open end with matching pips. If neither end matches, draw until a tile fits or the pile is empty. Empty your hand first.',
   pilolo:'Find the four sticks on the park paths, then return to this sign. In a team, both players contribute to the same hunt.',
-  ampe:'In a duel, one player tries to match feet and the other tries to differ. Both choose before the feet are revealed. Rotate roles after every round. In solo, clap as each beat lands.',
-  chaskele:'Pick the marked lane as the swing passes through the centre of the meter. The closest swings score most. Each player gets five swings.',
-  penalties:'The shooter picks a zone while the keeper chooses where to dive. Both choices stay hidden until the kick. Swap roles after every kick. In solo, shoot at the moving target.',
 };
-const soloNames={dame:'Capture puzzles',dominoes:'Tile puzzles',pilolo:'Solo hunt',ampe:'Rhythm practice',chaskele:'Solo target round',penalties:'Moving target practice'};
+const soloNames={dame:'Capture puzzles',dominoes:'Tile puzzles',pilolo:'Solo hunt'};
 
-function damePanel(view,seat,selected,move,choose){
+function damePanel(view,seat,selected,move,choose,animate){
   const board=view.board, legal=view.legal, path=selected;
   const available=new Set(path.length?
     legal.filter(m=>m.from===path[0]&&path.slice(1).every((value,i)=>m.path[i]===value)).map(m=>m.path[path.length-1]):
@@ -29,10 +26,17 @@ function damePanel(view,seat,selected,move,choose){
   return h('section.dame-grid',{'aria-label':'Dame board'},order.map(index=>{
     const row=Math.floor(index/10), dark=(row+index%10)%2, piece=board[index];
     const enabled=available.has(index)||path[0]===index;
-    const token=piece?h('span.dame-piece',{dataset:{side:piece>0?'light':'dark'}},Math.abs(piece)===2?'♛':''):null;
+    const token=piece?h('span.dame-piece',{dataset:{side:piece>0?'light':'dark',king:Math.abs(piece)===2}},h('i',{'aria-hidden':'true'})):null;
+    if(token&&animate&&view.last?.to===index&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      const sign=seat===0?1:-1;
+      const path=[view.last.from,...(view.last.path??[index])];
+      token.animate(path.map(at=>({transform:`translate(${((at%10)-(index%10))*125*sign}%,${(Math.floor(at/10)-row)*125*sign}%)`})),
+        {duration:Math.min(460,170+path.length*90),easing:'ease-out'});
+    }
     const title=`${String.fromCharCode(65+index%10)}${10-row}`+(piece?(piece>0?', Ivory':', Green')+(Math.abs(piece)===2?' king':' piece'):'');
     if(!dark)return h('span.dame-square',{'aria-hidden':'true'});
-    return h('button.dame-square',{type:'button',disabled:!enabled,'aria-label':title,dataset:{eventKey:'dame-'+index,selected:path.includes(index)},
+    return h('button.dame-square',{type:'button',disabled:!enabled,'aria-label':title,dataset:{eventKey:'dame-'+index,selected:path.includes(index),
+      target:path.length>0&&available.has(index),last:index===view.last?.from||index===view.last?.to,capture:view.last?.taken?.includes(index)??false},
       onclick:()=>{
         if(path[0]===index)return choose([]);
         if(!path.length)return choose([index]);
@@ -48,14 +52,18 @@ function pips(value){
   const indexes=value===1?[6]:value===2?[0,1]:value===3?[0,1,6]:value===4?[0,1,2,3]:value===5?[0,1,2,3,6]:value===6?[0,1,2,3,4,5]:[];
   return h('span.domino-half',{'aria-hidden':'true'},indexes.map(i=>h('i',{style:`grid-column:${pipPositions[i][0]+1};grid-row:${pipPositions[i][1]+1}`})));
 }
-const domino=(tile)=>h('span.domino-tile',{'aria-label':tile.join(' and ')},tile.map(pips));
-function dominoPanel(view,seat,move,selected,choose){
+const domino=(tile,fresh=false)=>h('span.domino-tile',{'aria-label':tile.join(' and '),dataset:{fresh}},tile.map(pips));
+function dominoPanel(view,seat,move,selected,choose,animate){
   const canMove=view.winner===null&&view.turn===seat;
   const ends=view.ends;
   const options=view.legal.filter(m=>m.index===selected);
+  const recent=view.last?.tile&&(view.last.end===0?0:view.chain.length-1);
+  const chain=view.chain.length?h('div.domino-chain',{'aria-label':'Tile chain',tabIndex:0},view.chain.map((tile,index)=>domino(tile,animate&&index===recent))):null;
+  if(chain)requestAnimationFrame(()=>{if(chain.isConnected&&recent!==0)chain.scrollLeft=chain.scrollWidth;});
   return h('div.park-dominoes',
-    h('div.domino-ends',h('span',ends?'Left end '+ends[0]:'Open table'),h('span',ends?'Right end '+ends[1]:'')),
-    view.chain.length?h('div.domino-chain',{'aria-label':'Latest tiles in the chain'},view.chain.slice(-12).map(domino)):null,
+    h('div.domino-layout',
+      h('div.domino-ends',h('span',ends?['Left ',h('b',ends[0])]:h('b','Open table')),ends?h('span','Right ',h('b',ends[1])):null),
+      chain),
     h('div.domino-hand',{'aria-label':'Your tiles'},view.hand.map(index=>h('button.domino-choice',{type:'button',disabled:!canMove||!view.legal.some(m=>m.index===index),
       'aria-label':dots[index].join(' and '),dataset:{eventKey:'domino-'+index,selected:index===selected},onclick:()=>{
         const moves=view.legal.filter(m=>m.index===index);
@@ -66,44 +74,14 @@ function dominoPanel(view,seat,move,selected,choose){
     canMove&&!view.legal.length&&view.mode!=='solo'?action(view.bag?'Draw one':'Pass turn',()=>move({kind:view.bag?'draw':'pass'}),'primary'):null,
     canMove&&view.mode==='solo'?action('Next layout',()=>move({kind:'next'})):null);
 }
-const courtControls=(zones,move,disabled=false)=>h('div.park-event-actions.zone-controls',zones.map((label,index)=>
-  action(label,()=>move(index),'primary',disabled,'zone-'+index)));
-
-function fieldPanel(view,seat,move){
-  const live=view.winner===null;
-  if(view.game==='ampe'){
-    if(view.mode==='solo')return h('div.ampe-stage',
-      h('div.ampe-beat',{'aria-hidden':'true'},h('i'),h('span.ampe-pulse')),
-      h('output.beat-count',{role:'status'},view.last?.points===100?'On beat':view.last?.points?'Close':'Get ready'),
-      action('Clap',()=>move({kind:'beat'}),'primary',!live,'clap'));
-    return h('div.ampe-stage',
-      h('div.ampe-feet',h('div',{dataset:{foot:view.last?.feet[0]??''}},h('i'),h('i')),h('div',{dataset:{foot:view.last?.feet[1]??''}},h('i'),h('i'))),
-      h('p',view.locked?.[seat]?'Your foot is set. Waiting for the other player.':
-        (seat===view.count%2?'Match their foot.':'Choose a different foot.')+` Round ${Math.min(8,view.count+1)} of 8.`),
-      courtControls(['Left foot','Right foot'],index=>move({kind:'foot',index}),!live||view.locked?.[seat]));
-  }
-  if(view.game==='chaskele')return h('div.chaskele-stage',
-    h('div.chaskele-meter',{'aria-label':'Swing timing'},h('i'),h('b')),
-    h('p',view.last?`${view.last.points} points · ${view.last.accuracy}% timing`:'Swing when the marker is in the centre.'),
-    h('div.chaskele-targets',chaskeleZones.map((zone,index)=>h('button',{type:'button',disabled:!live||view.turn!==seat,
-      dataset:{target:view.targets[0]===index, eventKey:'zone-'+index, hit:view.last?.target===index&&view.last?.position===index&&view.last.points>0},
-      onclick:()=>move({kind:'swing',index})},h('i',{'aria-hidden':'true'}),h('small',zone)))));
-  const keeper=view.mode!=='solo'&&view.turn!==seat;
-  return h('div.penalty-stage',
-    h('div.penalty-goal',{'aria-label':keeper?'Goalkeeper zones':'Shooting zones'},penaltyZones.map((zone,index)=>h('button.penalty-zone',{
-      type:'button','aria-label':zone,dataset:{zone:index,eventKey:'shot-'+index,last:view.last?.shot===index?view.last.goal?'goal':'saved':''},
-      disabled:!live||view.locked?.[seat],onclick:()=>move({kind:'goal-zone',index})},h('span',zone))),
-      view.last?h('i.penalty-ball',{'aria-hidden':'true',style:`--kick-x:${view.last.shot%3};--kick-y:${Math.floor(view.last.shot/3)}`}):null),
-    h('p',view.locked?.[seat]?'Choice set. Waiting for the other player.':keeper?'Choose where to dive.':view.mode==='solo'?'Shoot at the highlighted corner.':'Choose where to shoot.'),
-    view.last?h('span.penalty-result',view.last.goal?'Goal!':view.mode==='solo'?'Missed target':'Saved!'):null);
-}
-
 export function createParkEventUI({button,dialog,strip,collect,player,send,room,onOpen,onClose,canOpen}){
   let connected=false,selected='dame',active=null,offline=null,board=null,mode='solo',tab='play',scope='city',notice='',lobbies=[];
   let tableId;
-  let selectDame=[],selectDomino=null,offset=0,botAt=0,sticks=[],offlineView;
+  let selectDame=[],selectDomino=null,offset=0,botAt=0,sticks=[],offlineView,drawnRevision=0;
   let worldScene,findRoute,rivalActor,rivalLoading=false,rivalRoute=null,rivalStarted=null;
   const target=new THREE.Vector3();
+  const huntClock=h('time'),huntStatus=h('span'),huntMarks=Array.from({length:4},()=>h('i'));
+  strip.replaceChildren(huntClock,huntStatus,h('span.pilolo-marks',{'aria-hidden':'true'},huntMarks));
   let rivalTime=0;
   const playState=()=>{
     if(!offline)return active?.state;
@@ -113,8 +91,7 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
   const eventNow=()=>Date.now()+offset;
   const request=(t,fields={})=>send({t:'park-'+t,...fields});
   const tableAt=id=>parkEventTable(id,player.x,player.z,player.y)?.tableId;
-  const stateMode=()=>offline?.mode??active?.mode;
-  const fresh=()=>{active=null;offline=null;offlineView=null;notice='';selectDame=[];selectDomino=null;};
+  const fresh=()=>{active=null;offline=null;offlineView=null;notice='';selectDame=[];selectDomino=null;drawnRevision=0;};
   const missed=()=>{notice='The round is waiting for a room connection.';draw();};
   const names=()=>active?.names??(offline?.mode==='npc'?['You','Park opponent']:['You']);
   const start=next=>{
@@ -140,11 +117,11 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
     const view=playState();
     if(!view)return;
     if(offline){
-      if(playEvent(offline,0,fields,Date.now())){
+      if(playEvent(offline,0,fields)){
         botAt=Date.now()+530;
         draw();
       }
-    }else if(!request('move',{...fields,revision:view.revision,exchange:view.count??view.shots?.reduce((a,b)=>a+b,0)}))missed();
+    }else if(!request('move',{...fields,revision:view.revision}))missed();
   }
   function leaderboard(){
     const controls=h('div.park-filter',eventModes.map(id=>h('button',{type:'button','aria-pressed':id===mode,
@@ -175,16 +152,17 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
   }
   function match(){
     const view=playState(), seat=active?.seat??0, playing=view.winner===null;
+    const animate=drawnRevision!==view.revision;
+    drawnRevision=view.revision;
     const isHunt=selected==='pilolo';
     const solo=view.mode==='solo';
     const opponent=names()[1];
     const title=playing?isHunt?'Find the marked sticks':
-      selected==='ampe'||selected==='penalties'?'Round in play':view.turn===seat?'Your turn':opponent+' is playing':
+      view.turn===seat?'Your turn':opponent+' is playing':
       view.winner===-1?'Draw':solo||isHunt&&view.winner===0?'Challenge complete':view.winner===seat?'You win':(opponent??'The rival')+' wins';
-    const board=selected==='dame'?damePanel(view,seat,selectDame,move,(path,redraw=true)=>{selectDame=path;if(redraw)draw();}):
-      selected==='dominoes'?dominoPanel(view,seat,move,selectDomino,(tile,redraw=true)=>{selectDomino=tile;if(redraw)draw();}):
-      isHunt?h('p',`${view.score[0]} of 4 found${playing?' · Return to the Great Lawn sign once all four are collected.':''}`):
-      fieldPanel(view,seat,move);
+    const board=selected==='dame'?damePanel(view,seat,selectDame,move,(path,redraw=true)=>{selectDame=path;if(redraw)draw();},animate):
+      selected==='dominoes'?dominoPanel(view,seat,move,selectDomino,(tile,redraw=true)=>{selectDomino=tile;if(redraw)draw();},animate):
+      h('p',`${view.score[0]} of 4 found${playing?' · Return to the Great Lawn sign once all four are collected.':''}`);
     const scores=!isHunt?h('div.rec-score',names().map((name,i)=>h('div',{dataset:{turn:playing&&view.turn===i}},
       h('small',i===seat?'You':name),h('strong',view.score[i])))):null;
     return h('div.rec-content.rec-match',
@@ -195,6 +173,7 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
   }
   function draw(){
     if(!dialog.open)return;
+    dialog.dataset.boardGame=selected;
     const focus=document.activeElement?.dataset.eventKey;
     const venue=tableId?`${events[selected].venue} · Table ${tableId.at(-1).toUpperCase()}`:events[selected].venue;
     dialog.replaceChildren(recreationHeader(dialog,venue,events[selected].name,'park-event-title'),
@@ -236,11 +215,20 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
   dialog.addEventListener('close',onClose);
   function mount(place,route){
     worldScene=place;findRoute=route;
-    const shaft=new THREE.CylinderGeometry(.037,.05,.62,8),ribbon=new THREE.CylinderGeometry(.051,.051,.11,8);
-    const wood=new THREE.MeshStandardMaterial({color:'#b47d43'}),gold=new THREE.MeshStandardMaterial({color:'#f4b94a',emissive:'#a26417',emissiveIntensity:.43});
-    sticks=Array.from({length:4},()=>{
-      const group=new THREE.Group(), pole=new THREE.Mesh(shaft,wood),tip=new THREE.Mesh(ribbon,gold);
-      pole.position.y=.32;tip.position.y=.55;group.add(pole,tip);group.visible=false;place.add(group);return group;
+    const shaft=new THREE.CylinderGeometry(.024,.035,.48,9);
+    const band=new THREE.CylinderGeometry(.032,.032,.04,9);
+    const wood=new THREE.MeshStandardMaterial({color:'#b28755',roughness:.7});
+    const cloth=new THREE.MeshStandardMaterial({color:'#eeb661',roughness:.84});
+    const darkThread=new THREE.MeshStandardMaterial({color:'#5b382c',roughness:.94});
+    sticks=Array.from({length:4},(_,index)=>{
+      const group=new THREE.Group(), handle=new THREE.Group(), pole=new THREE.Mesh(shaft,wood);
+      pole.position.y=.24;handle.add(pole);
+      for(let i=0;i<3;i++){
+        const wrap=new THREE.Mesh(band,i===1?darkThread:cloth);
+        wrap.position.y=.352+i*.038;handle.add(wrap);
+      }
+      handle.position.y=.035;handle.rotation.set(.25,0,1.17);group.rotation.y=index*2.02;
+      group.add(handle);group.visible=false;place.add(group);return group;
     });
   }
   function animateRival(view,time){
@@ -283,10 +271,9 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
   function tick(){
     const time=offline?Date.now():eventNow();
     if(offline&&offline.winner===null){
-      if(expireTimedRound(offline,time))draw();
-      else if(offline.mode==='npc'&&time>=botAt){
-        const command=npcAction(offline,time);
-        if(command&&playEvent(offline,1,command,time)){botAt=time+620;draw();}
+      if(offline.mode==='npc'&&time>=botAt){
+        const command=npcAction(offline);
+        if(command&&playEvent(offline,1,command)){botAt=time+620;draw();}
       }
     }
     const view=playState(), hunt=view?.game==='pilolo'&&view.winner===null;
@@ -299,21 +286,14 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
     collect.hidden=!hunt||!(stickNear(view)>=0||view.found===15&&atEvent('pilolo',player.x,player.z,player.y));
     if(hunt){
       const count=view.score[0],rival=view.mode==='npc'?Math.min(4,Math.floor((time-view.started)/18000)):null;
-      const label=count===4?'Return to the Great Lawn sign':`Pilolo · ${count}/4 · ${formatTime(Math.max(0,time-view.started))}${rival===null?'':' · Rival '+rival+'/4'}`;
-      if(strip.textContent!==label)strip.textContent=label;
+      const label=count===4?'Return to the Pilolo sign':`Pilolo${rival===null?'':' · Rival '+rival+'/4'}`;
+      const clock=formatTime(Math.max(0,time-view.started));
+      if(huntStatus.textContent!==label)huntStatus.textContent=label;
+      if(huntClock.textContent!==clock)huntClock.textContent=clock;
+      huntMarks.forEach((mark,index)=>{mark.dataset.found=String(index<count);});
+      const accessible=`${label} · ${count} of 4 sticks`;
+      if(strip.getAttribute('aria-label')!==accessible)strip.setAttribute('aria-label',accessible);
       collect.lastElementChild.textContent=count===4?'Finish hunt':'Pick up stick';
-    }
-    if(!dialog.open||!view||tab!=='play')return;
-    const meter=dialog.querySelector('.chaskele-meter b');
-    if(meter)meter.style.left=100*meterPhase(time,view.window)+'%';
-    if(view.game==='ampe'&&view.mode==='solo'){
-      const cue=dialog.querySelector('.ampe-beat');
-      const nearest=Math.min(...beatOffsets.map(beat=>Math.abs(time-view.downbeat-beat)));
-      if(cue)cue.style.setProperty('--beat',Math.max(0,1-nearest/420));
-    }
-    if(view.game==='penalties'&&view.mode==='solo'){
-      const target=targetZone(time,view.window);
-      for(const zone of dialog.querySelectorAll('.penalty-zone'))zone.dataset.target=Number(zone.dataset.zone)===target;
     }
   }
   return {

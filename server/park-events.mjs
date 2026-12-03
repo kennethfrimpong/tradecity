@@ -1,14 +1,13 @@
 import { randomInt } from 'node:crypto';
 import { atEvent, eventIds, isParkTableEvent, parkEventTable } from '../src/recreation-layout.js';
 import { insidePark, mazeWalls, pondBands } from '../src/accra-park-layout.js';
-import { expireTimedRound, eventSnapshot, finishHunt, npcAction, playEvent, startEvent, takeStick } from '../src/park-event-rules.js';
+import { eventSnapshot, finishHunt, npcAction, playEvent, startEvent, takeStick } from '../src/park-event-rules.js';
 
 const lobbyLife=5*60_000, roundLife=35*60_000, huntLife=5*60_000;
-const portable=new Set(['ampe','penalties']);
 const huntObstacles=[...mazeWalls,...pondBands.map(band=>({...band,w:Math.max(0,band.w-.8),d:band.d+.04}))
   .filter(band=>Math.abs(band.z-163.4)>1.16)];
 const boardModes=['solo','npc','multiplayer'];
-const npcNames={dame:'Nana Kofi',dominoes:'Auntie Esi',ampe:'Adoma',chaskele:'Kwame',penalties:'Kojo',pilolo:'Akua'};
+const npcNames={dame:'Nana Kofi',dominoes:'Auntie Esi',pilolo:'Akua'};
 
 function clearSegment(a,b){
   const distance=Math.hypot(b[0]-a[0],b[2]-a[2]),steps=Math.ceil(distance/.35);
@@ -98,7 +97,8 @@ export function createParkEvents({send,record,requestBoard,now=Date.now,random=(
     }
     if(t==='park-play'){
       if(current)return note(player,'Leave your current game first.');
-      if(!eventIds.includes(game)||!boardModes.includes(mode))return;
+      if(!eventIds.includes(game))return note(player,'This park game is unavailable.');
+      if(!boardModes.includes(mode))return;
       const table=tableAt(player,game);
       if((message.table&&message.table!==table)||!nearby(player,game,table))return note(player,'Walk up to the activity marker first.');
       if(mode==='multiplayer'){
@@ -132,11 +132,9 @@ export function createParkEvents({send,record,requestBoard,now=Date.now,random=(
       return;
     }
     if(t!=='park-move'||!nearby(player,current.game,current.table))return;
-    const simultaneous=portable.has(current.game)&&current.mode!=='solo';
-    const exchange=current.game==='ampe'?state.count:state.shots?.reduce((sum,n)=>sum+n,0);
-    if(simultaneous?message.exchange!==exchange:message.revision!==state.revision)return;
+    if(message.revision!==state.revision)return;
     const seat=current.people.indexOf(player);
-    if(playEvent(state,seat,message,time,random)){
+    if(playEvent(state,seat,message)){
       current.botAt=time+530;
       change(current,time);
     }
@@ -158,10 +156,9 @@ export function createParkEvents({send,record,requestBoard,now=Date.now,random=(
       if(time>=session.expires){remove(session,'This game timed out. Start a new round when you’re ready.');continue;}
       const {state}=session;
       if(!state)continue;
-      if(expireTimedRound(state,time)){change(session,time);continue;}
       if(session.mode!=='npc'||time<session.botAt)continue;
-      const move=npcAction(state,time,random);
-      if(move&&playEvent(state,1,move,time,random)){
+      const move=npcAction(state,random);
+      if(move&&playEvent(state,1,move)){
         session.botAt=time+620;change(session,time);
       }
     }

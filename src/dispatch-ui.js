@@ -15,6 +15,8 @@ export function createDispatchUI({button,dialog,hud,player,scene,physics,send,ro
   let notice='', result=null, ranking=false, board=null, old, latest, applied=false, cast=[], castLoading=false, lastPose=null;
   const active=()=>Boolean(role&&state&&state.phase!=='lobby');
   const sendAction=action=>send({t:'dispatch-action',action});
+  const routeLine=(stop=-1)=>h('ol.dispatch-stops',{'aria-label':'Route 01 stops'},dispatchStops.map(({name},index)=>
+    h('li',{dataset:{visited:index<stop},'aria-current':index===stop?'step':undefined},h('i',{'aria-hidden':'true'}),h('span',name))));
   function draw(){
     if(!dialog.open)return;
     const heading=recreationHeader(dialog,'Route 01 · Junction Road',result?'Shift complete':'Trotro Dispatch','dispatch-title');
@@ -30,7 +32,7 @@ export function createDispatchUI({button,dialog,hud,player,scene,physics,send,ro
     } else {
       const openShift=!state||state.phase==='lobby';
       content=h('div.rec-content',
-        h('ol.dispatch-stops',dispatchStops.map(stop=>h('li',stop.name))),
+        routeLine(),
         h('div.dispatch-roles',roles.map((key,i)=>h('section',
           h('h2',controlName[key]),h('p',key==='driver'?'Move the bus and brake at each stop.':'Call the route, board passengers, collect fares and signal the driver.'),
           state?.names[i]?h('b',state.names[i]+(role===key?' (you)':'')):
@@ -66,16 +68,18 @@ export function createDispatchUI({button,dialog,hud,player,scene,physics,send,ro
   const crewLabel=h('small'),destination=h('strong'),drivingDetail=h('span'),telemetry=h('output');
   const passengers=h('span.dispatch-count');
   const controls=h('div.dispatch-controls');
+  const route=h('div.dispatch-current-route');
   const banner=h('div.dispatch-banner',h('div',crewLabel,destination),telemetry,
     h('button.dispatch-end',{type:'button','aria-label':'Shift options',onclick:open},'⋯'));
   const detail=h('p.dispatch-detail',drivingDetail,' ',passengers);
   function drawHud(){
     hud.hidden=!active();
     if(!active()){hud.replaceChildren();held=0;return;}
-    if(!banner.isConnected)hud.replaceChildren(banner,detail,controls);
+    if(!banner.isConnected)hud.replaceChildren(banner,route,detail,controls);
     const {phase,stop,open:door,waiting,calls,off,unpaid,ready,served,signal,signalled,count}=state;
     crewLabel.textContent=controlName[role]+' · Route 01';
     destination.textContent=(phase==='driving'?'Next · ':'')+dispatchStops[stop].name;
+    if(route.dataset.stop!==String(stop)){route.dataset.stop=String(stop);route.replaceChildren(routeLine(stop));}
     drivingDetail.textContent=phase==='driving'?signal||'':'At the stop';
     passengers.textContent=count+' onboard'+(role==='mate'?' · '+cedis(state.fares)+' demo fares':'');
     const action=(label,type,disabled=false)=>control(label,()=>sendAction(type),true,disabled);

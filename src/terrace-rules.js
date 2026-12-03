@@ -39,15 +39,17 @@ function moveChess(state,move,time){
 
 function sow(pits, from) {
   const after = [...pits];
+  const trail = [];
   let seeds = after[from], last = from;
   after[from] = 0;
   while (seeds > 0) {
     last = (last + 1) % 12;
     if (last === from) continue;
     after[last]++;
+    trail.push(last);
     seeds--;
   }
-  return { after, last };
+  return { after, last, trail };
 }
 
 export function owareMoves(state) {
@@ -66,7 +68,7 @@ function finishOware(state) {
 
 function moveOware(state, move) {
   if (move.kind !== 'pit' || !owareMoves(state).includes(move.index)) return false;
-  const { after, last } = sow(state.pits, move.index);
+  const { after, last, trail } = sow(state.pits, move.index);
   const owner = state.turn;
   const opponent = 1 - owner;
   const capture = [];
@@ -79,7 +81,7 @@ function moveOware(state, move) {
   const awarded = captured < remaining ? captured : 0;
   if (awarded) for (const index of capture) after[index] = 0;
   state.pits = after;
-  state.last = { seat: owner, index: move.index, captured: awarded };
+  state.last = { seat: owner, index: move.index, captured: awarded, trail, taken: awarded ? capture : [] };
   state.score[owner] += awarded;
   state.turn = opponent;
   if (state.score[owner] >= 25) state.winner = owner;
@@ -149,6 +151,7 @@ function moveLudo(state, move, roll) {
   if (!choice) return false;
   const { index, destination } = choice;
   const owner = state.turn;
+  const from = state.tokens[owner][index];
   const cell = destination < homeAt ? (destination + owner * 13) % 52 : -1;
   let captured = 0;
   if (cell >= 0 && !safe.has(cell)) state.tokens.forEach((pieces, seat) => {
@@ -160,7 +163,7 @@ function moveLudo(state, move, roll) {
     });
   });
   state.tokens[owner][index] = destination;
-  state.last = { seat: owner, index, captured, home: destination === goal };
+  state.last = { seat: owner, index, from, to: destination, roll: state.die, captured, home: destination === goal };
   if (state.tokens[owner].every(progress => progress === goal)) {
     state.die = null;
     state.winner = owner;

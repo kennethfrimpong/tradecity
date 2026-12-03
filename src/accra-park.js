@@ -155,13 +155,21 @@ export function buildAccraPark(builder, m, scene, paintedSign) {
     sign(title,subtitle,x,2.58,z+Math.cos(yaw)*.076,2.4,yaw);
   };
   gate([26,115.7],'HEDGE MAZE','FIND THREE WAYMARKS',amber,Math.PI);
-  gate([38,156.21],'FINISH','WALK TO THE TERRACE',blue,Math.PI);
+  gate([38,156.21],'FINISH','THREE WAYMARKS TO COMPLETE',blue,Math.PI);
   for(const [i,[x,z]] of mazeCheckpoints.entries()){
     cylinder(x,.071,z,.66,.68,.11,plinth,flat);
-    cylinder(x,.36,z,.17,.30,.54,stone,flat);
-    box(x,.83,z,.42,.42,.13,bronze,{rotation:[0,i*Math.PI/3,Math.PI/4]});
-    const halo=new THREE.TorusGeometry(.41,.034,5,20);
-    mesh(halo,i===1?blue:amber,x,.85,z,{rotation:[0,i*Math.PI/3,0],shadow:false});
+    cylinder(x,.39,z,.19,.30,.56,stone,flat,12);
+    cylinder(x,.68,z,.245,.245,.055,bronze,flat,12);
+    box(x,.93,z,.355,.445,.355,bronze);
+    const plate=paintedSign([
+      {text:String(i+1),y:55,size:124,color:'#f6deb2',family:'"Barlow Condensed"',weight:800},
+    ],'#3d561f',180,180);
+    const plaque=new THREE.PlaneGeometry(.29,.325);
+    for(let side=0;side<4;side++){
+      const heading=side*Math.PI/2;
+      mesh(plaque.clone(),plate,x+Math.sin(heading)*.181,.934,z+Math.cos(heading)*.181,{rotation:[0,heading,0],shadow:false});
+    }
+    cylinder(x,1.185,z,.108,.225,.095,i===1?blue:amber,flat,12);
   }
 
   for(const [i,[x,z]] of parkLamps.entries()){
