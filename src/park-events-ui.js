@@ -210,7 +210,7 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
           },'primary'),action('Rankings',()=>changeTab('board'))]});
     }
     const title=inMotion?'Ball in motion':isHunt?'Find the marked sticks':view.turn===seat?'Your turn':opponent+' is playing';
-    const board=selected==='dame'?damePanel(view,seat,selectDame,move,(path,redraw=true)=>{selectDame=path;if(redraw)draw();},animate):
+    const surface=selected==='dame'?damePanel(view,seat,selectDame,move,(path,redraw=true)=>{selectDame=path;if(redraw)draw();},animate):
       selected==='dominoes'?dominoPanel(view,seat,move,selectDomino,(tile,redraw=true)=>{selectDomino=tile;if(redraw)draw();},animate):
       selected==='kite-calabash'?kiteCalabashPanel(view,seat,move):selected==='dots'?dotsPanel(view,seat,move):
       shotPace(selected)?ballPanel(view,seat,move,aim,animate,inMotion):
@@ -221,7 +221,7 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
       scores,h('div.rec-turn',{role:'status'},h('strong',title),view.last?.points&&selected==='dame'?h('span',view.last.points+' captures'):
         !inMotion&&view.last?.foul?h('span','Foul · ball in hand'):
         view.last?.effect?h('span',view.last.effect):
-        view.last?.capped?h('span','Seven-putt limit reached'):null),board,
+        view.last?.capped?h('span','Seven-putt limit reached'):null),surface,
       playing&&isHunt?action('Back to the park',()=>dialog.close(),'primary'):null,
       action(offline?'End practice':'Leave game',()=>{if(offline){fresh();stand();draw();}else request('leave');}));
   }
