@@ -63,10 +63,10 @@
 button.ludo-token {pointer-events:auto;cursor:pointer;border:1px solid white;outline:2px solid #24271e;outline-offset:1px;touch-action:manipulation}
 .ludo-controls,.ludo-moves {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .ludo-die {display:grid;place-items:center;width:42px;height:42px;background:#fff9e9;border:1px solid #b8a687;border-radius:8px;font-size:1.15rem}
-.chess-board {display:grid;grid-template-columns:repeat(8,minmax(0,1fr));
-  width:min(100%,440px,max(216px,calc(100dvh - 330px)));margin:auto;
+.chess-board {display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));
+  width:min(100%,440px,max(216px,calc(100dvh - 330px)));aspect-ratio:1;container-type:inline-size;margin:auto;
   border:5px solid #38352f;border-radius:9px;overflow:hidden;box-shadow:0 3px 0 #201d18;}
-.chess-square {display:grid;place-items:center;position:relative;min-width:0;aspect-ratio:1;border:0;padding:0;
+.chess-square {display:grid;place-items:center;position:relative;min-width:0;min-height:0;border:0;padding:0;
   border-radius:0;background:#e9d4a7;color:#27211c;touch-action:manipulation;}
 .chess-square[data-dark="true"] {background:#87968a;color:#142e23;}
 .chess-square[data-last="true"] {box-shadow:inset 0 0 0 3px #705d38;}
@@ -75,7 +75,7 @@ button.ludo-token {pointer-events:auto;cursor:pointer;border:1px solid white;out
 .chess-square[data-target="true"][data-piece]:not([data-piece=""])::after {width:70%;background:transparent;}
 .chess-square:not(:disabled) {cursor:pointer;}
 .chess-square:focus-visible {outline-offset:-4px;z-index:1;}
-.chess-piece {font:clamp(1.4rem,7vw,2.55rem)/1 Georgia,serif;color:#242823;pointer-events:none;}
+.chess-piece {font:clamp(1rem,9.5cqi,2.55rem)/1 Georgia,serif;color:#242823;pointer-events:none;}
 .chess-square[data-piece="w"] .chess-piece {color:#fff6df;text-shadow:0 1px 1px #262e25,1px 0 #262e25,-1px 0 #262e25,0 -1px #262e25;}
 .chess-file,.chess-rank {position:absolute;font:650 .59rem/1 system-ui;pointer-events:none;}
 .chess-file {right:3px;bottom:2px;}.chess-rank {left:3px;top:3px;}
