@@ -524,16 +524,17 @@ export function createVisitSound() {
     Object.assign(ear, { x: s.x, y: s.y ?? 0, z: s.z, fx: s.fx / facing, fz: s.fz / facing });
     for (const voice of speech) mixSpeech(voice, context.currentTime);
 
+    const streetLevel = s.hunting ? .34 : 1;
     for (const t of s.traffic ?? []) {
       const where = placement(t.x, t.z, 38), effort = Math.min(1, t.speed / (t.pace || 4.5));
-      steer('vehicle' + t.id, t.trotro ? 'trotro-engine' : 'car-engine', where.gain * (.32 + .68 * effort),
+      steer('vehicle' + t.id, t.trotro ? 'trotro-engine' : 'car-engine', where.gain * streetLevel * (.32 + .68 * effort),
         { pan: where.pan, rate: .8 + .32 * effort });
       const v = vehicles.get(t.id) ?? { held: 0, honked: 0, door: 0 };
       vehicles.set(t.id, v);
       // Stood in front of a car for a moment: the driver toots, then waits a while before tooting again.
       v.held = t.blocked && t.speed < .6 ? v.held + dt : 0;
       v.honked = Math.max(0, v.honked - dt);
-      if (v.held > 1.1 && !v.honked) { playAt('car-horn', t.x, t.z, { reach: 50 }); v.honked = spread(6, 10); }
+      if (!s.hunting && v.held > 1.1 && !v.honked) { playAt('car-horn', t.x, t.z, { reach: 50 }); v.honked = spread(6, 10); }
       // The trotro's sliding door rolls open and shut; a taxi door thunks closed.
       if (t.trotro && (t.door > .06 && v.door <= .06 || t.door < .94 && v.door >= .94)) playAt('van-door', t.x, t.z, { reach: 26 });
       if (!t.trotro && t.door < .12 && v.door >= .12) playAt('car-door', t.x, t.z, { reach: 22 });
@@ -552,11 +553,11 @@ export function createVisitSound() {
       every('hawker', dt, 12, 26, () => playAt(pick('hawker-call-1', 'hawker-call-2'), HAWKER[0], HAWKER[1], { reach: 26 }));
     }
     // The trotro's mate calls the route while the door is open at the stop.
-    for (const t of s.traffic ?? []) if (t.trotro && t.door > .5)
+    for (const t of s.traffic ?? []) if (!s.hunting && t.trotro && t.door > .5)
       every('mate', dt, 3.5, 7, () => playAt(pick('mate-call-1', 'mate-call-2'), t.x, t.z, { reach: 32 }));
 
     // The rest of town, out of sight: far horns and motorbikes by day, dogs at night, roosters at dawn.
-    const town = TOWN[zone] ?? 1, far = name => play(name, { gain: town, pan: spread(-.8, .8), bus: world, rate: spread(.95, 1.05) });
+    const town = (TOWN[zone] ?? 1) * streetLevel, far = name => play(name, { gain: town, pan: spread(-.8, .8), bus: world, rate: spread(.95, 1.05) });
     if (night < .7) {
       every('far-horn', dt, 5 / town, 13 / town, () => far('far-horn'));
       every('far-moto', dt, 14 / town, 32 / town, () => far('far-moto'));
@@ -570,7 +571,7 @@ export function createVisitSound() {
       key: 'radio' + t.id, x: t.x, z: t.z, tone: 'radio', reach: t.trotro ? 24 : 18, level: t.trotro ? .5 : .4,
       style: t.trotro ? 'highlife' : 'afrobeats', variant: t.id % 3,
     }));
-    music([...(s.music ?? []), ...radios]);
+    music(s.hunting ? [] : [...(s.music ?? []), ...radios]);
     recordedBed();
   }
 
@@ -606,15 +607,21 @@ export function createVisitSound() {
       if (zone === nextZone && night === n) return;
       zone = nextZone; night = n; mix();
     },
-    step({foot,running,surface=indoor?'tile':'stone'}) {
+    step({foot,running,quiet=false,surface=indoor?'tile':'stone'}) {
       const name='footstep-'+surface;
       const side=foot==='left' ? 0 : 3, key=name+side;
       const previous=recentFootstep.get(key);
       let take=side+Math.floor(Math.random()*(previous===undefined?3:2));
       if(previous!==undefined&&take>=previous)take++;
       recentFootstep.set(key,take);
-      const options={take,pan:foot==='left'?-.095:.095,gain:running?spread(.96,1.13):spread(.65,.84),rate:running?spread(.91,1.0):spread(.96,1.05)};
+      const options={take,pan:foot==='left'?-.095:.095,gain:quiet?.33:running?spread(.96,1.13):spread(.65,.84),rate:running?spread(.91,1.0):spread(.96,1.05)};
       if(!play(name,options)&&!play(indoor?'step-tile':'step-pavement',{gain:.72,rate:options.rate}))synthStep();
+    },
+    huntNoise({type,x,z,quiet}) {
+      const reach=type==='shutter'?16:type==='run'?13:8;
+      const name=type==='shutter'?'van-door':'footstep-stone';
+      if(!playAt(name,x,z,{reach,gain:quiet?.26:.9,take:type==='shutter'?undefined:Math.floor(Math.random()*6)}))
+        playAt('step-pavement',x,z,{reach,gain:quiet?.19:.68});
     },
     cue(name, options) { if (name === 'errand') stinger(); return play(name, options); },
     // A line of dialogue (src/voice-lines.js), close by and centred.

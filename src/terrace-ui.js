@@ -14,6 +14,13 @@ export function recreationHeader(dialog, place, title, id) {
     h('button.rec-close',{type:'button',onclick:()=>dialog.close(),'aria-label':'Close '+title},'×'));
 }
 
+export function weeklyScoreRows(board,empty='No completed matches this week.'){
+  if(!board)return h('p.rec-muted','Loading standings…');
+  return h('div.rec-content',h('p.rec-muted','Accra · Week of '+board.week),
+    board.city.length?h('ol.park-rank-list',board.city.map(row=>
+      h('li',h('span','#'+row.rank+' '+row.names.join(' + ')),h('b',row.points+' pts')))):h('p',empty));
+}
+
 export function activityInvite(room, arrival, label) {
   if(!room?.code)return h('p.rec-muted','Share the street invite from Room options.');
   const url=new URL(location.origin+location.pathname);
@@ -68,7 +75,7 @@ function ludoBoard(round, seat, playing, move) {
 }
 
 export function createTerraceUI({button, dialog, player, room, send, onOpen,onClose}) {
-  let connected=false, tables=[], selected='oware', online=null, solo=null, timer, notice='', rules=false;
+  let connected=false, tables=[], selected='oware', online=null, solo=null, timer, notice='', rules=false, ranking=false, board=null;
   const myTable=()=>online?.phase&&online.phase!=='idle';
   const near=game=>nearParkTable(game,player.x,player.z,player.y);
   const action=(type,fields={})=>{if(!send({t:'table-'+type,...fields})){notice='Connect to the shared street to play with friends.';draw();}};
@@ -140,12 +147,16 @@ export function createTerraceUI({button, dialog, player, room, send, onOpen,onCl
     if(!dialog.open)return;
     const focus=document.activeElement?.dataset.move;
     dialog.replaceChildren(recreationHeader(dialog,'Games Terrace',gameNames[selected],'terrace-title'),
+      ranking?(connected?weeklyScoreRows(board):h('div.rec-content',h('p','Connect to see the weekly standings.'))):
       rules?h('div.rec-content',h('p',selected==='oware'
         ?'Pick a pit in your row. Sow one seed per pit. If the final seed leaves two or three in an opposing pit, capture those seeds and adjacent qualifying pits behind it. Feed an empty opposing row when you can. A capture that empties the opponent’s row is skipped. Win with 25 seeds.'
         :'Roll a six to leave the yard and roll again on a six. Three sixes in a row end the turn. Land on an opponent to send their piece back, except on starred squares. Reach home with an exact roll. This table uses classic forward captures.'),
         control('Back to game',()=>{rules=false;draw();},true)):
         solo||online?.round?play():online?.phase==='lobby'?lobby():home(),
-      h('footer.rec-footer',!rules?control('How to play',()=>{rules=true;draw();}):null,h('span',{role:'status'},notice)));
+      h('footer.rec-footer',ranking?control('Back to game',()=>{ranking=false;draw();}):!rules?[
+        control('How to play',()=>{rules=true;draw();}),
+        control('Rankings',()=>{ranking=true;board=null;if(connected)action('board',{game:selected});draw();})]:null,
+        h('span',{role:'status'},notice)));
     if(focus) Array.from(dialog.querySelectorAll('[data-move]')).find(n=>n.dataset.move===focus&&!n.disabled)?.focus();
   }
   function open(){
@@ -154,7 +165,7 @@ export function createTerraceUI({button, dialog, player, room, send, onOpen,onCl
       if(!game)return;
       selected=game;reset();
     }
-    rules=false;
+    rules=false;ranking=false;
     onOpen();
     dialog.showModal();
     draw();
@@ -181,6 +192,7 @@ export function createTerraceUI({button, dialog, player, room, send, onOpen,onCl
     receive(message){
       if(message.t==='table-tables')tables=message.tables;
       if(message.t==='table-note')notice=message.reason;
+      if(message.t==='table-board'&&message.game===selected)board=message;
       if(message.t==='table-state'){
         if(message.phase==='idle'){online=null;notice=message.reason??'';}
         else {online=message;selected=message.game;notice='';}

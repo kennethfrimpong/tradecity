@@ -26,7 +26,8 @@ import { decodePosition, encodeSnapshot } from './protocol.mjs';
 import { resourceSampler, startRoomOperations } from './room-ops.mjs';
 import { voiceEnabled, voiceOperator, voiceWorker } from './voice-pilot.mjs';
 import { createStreetRides } from './street-rides.mjs';
-import { createParkEvents } from './park-events.mjs';
+import { createHideSeek, huntActive, huntCanSend } from './hide-seek.mjs';
+import { createParkEvents, rankingKey } from './park-events.mjs';
 import { createRecreationBoard } from './recreation-board.mjs';
 import { createTerraceGames } from './terrace-games.mjs';
 import { createTrotroDispatch } from './trotro-dispatch.mjs';
@@ -306,13 +307,32 @@ function primary() {
 function worker() {
   const rooms = new Map();        // room id → { id, players: Map<id, player>, dirty }
   const rides = createStreetRides(send, markActive);
-  const terrace = createTerraceGames(send);
-  const dispatch = createTrotroDispatch(send, markActive);
   const recipients=players=>players.map(p=>[p.room.id,p.id]);
-  const recreation=createParkEvents({send,
-    requestBoard(player,game,mode,keys){process.send({t:'recreation-board',game,mode,keys,recipients:recipients([player])});},
-    record(players,game,mode,entries,keys){process.send({t:'recreation-board',game,mode,entries,keys,recipients:recipients(players)});},
+  const activeKeys=room=>[...room.players.values()].filter(p=>p.name).map(rankingKey);
+  function readRank(player,game,mode,keys=activeKeys(player.room)){
+    process.send({t:'recreation-board',game,mode,keys,recipients:recipients([player])});
+  }
+  function rankResults(players,game,mode,entries,keys=activeKeys(players[0].room)){
+    process.send({t:'recreation-board',game,mode,entries,keys,recipients:recipients(players)});
+  }
+  const row=(players,points,ms)=>({members:players.map(rankingKey),names:players.map(p=>p.name),points,ms});
+  const terrace=createTerraceGames(send,{
+    requestBoard(player,game){readRank(player,game,'multiplayer');},
+    record(players,game,winner,ms){
+      rankResults(players,game,'multiplayer',players.map((player,index)=>row([player],winner===index?3:winner===-1?1:0,ms)));
+    },
   });
+  const dispatch=createTrotroDispatch(send,markActive,{
+    requestBoard(player){readRank(player,'dispatch','multiplayer');},
+    record(players,summary){
+      const points=Math.max(0,summary.boarded*100-summary.hardBrakes*20);
+      rankResults(players,'dispatch','multiplayer',[row(players,points,summary.elapsed*1000)]);
+    },
+  });
+  const hunt=createHideSeek({send,requestBoard:readRank,record:rankResults,
+    onIsolation(room){if(canUseVoice())voice.refresh(room);},
+  });
+  const recreation=createParkEvents({send,requestBoard:readRank,record:rankResults});
   const maze=createParkMaze({send,
     requestBoard(player){process.send({t:'maze-board-read',recipients:recipients([player])});},
     record(score, players){process.send({t:'maze-board-write',score,recipients:recipients(players)});},
@@ -370,7 +390,7 @@ function worker() {
     if (moved) Object.assign(player, moved);
     room.players.set(player.id, player);
     stats.joined++;
-    send(socket, { t: 'welcome', id: player.id, room: room.id, roomName: roomName(room.id), code: room.code, resume: player.resume, cap: CAPACITY, autoCap: AUTO_CAPACITY, theme: room.host?.theme, voice: canUseVoice(), maze:true, terrace:true, parkEvents:true, dispatch:true, voiceAccount: Boolean(boutiqueKey && FEATURES_URL) });
+    send(socket, { t: 'welcome', id: player.id, room: room.id, roomName: roomName(room.id), code: room.code, resume: player.resume, cap: CAPACITY, autoCap: AUTO_CAPACITY, theme: room.host?.theme, voice: canUseVoice(), maze:true, terrace:true, parkEvents:true, hideSeek:true, dispatch:true, voiceAccount: Boolean(boutiqueKey && FEATURES_URL) });
     if (player.name) roster(room);
     load();
     return player;
@@ -414,7 +434,7 @@ function worker() {
     activity(player, Date.now());
     player.room = next;
     next.players.set(player.id, player);
-    send(player.socket, { t: 'welcome', id: player.id, room: next.id, roomName: roomName(next.id), code: next.code, resume: player.resume, cap: CAPACITY, autoCap: AUTO_CAPACITY, theme: next.host?.theme, voice: canUseVoice(), maze:true, terrace:true, parkEvents:true, dispatch:true, voiceAccount: Boolean(boutiqueKey && FEATURES_URL) });
+    send(player.socket, { t: 'welcome', id: player.id, room: next.id, roomName: roomName(next.id), code: next.code, resume: player.resume, cap: CAPACITY, autoCap: AUTO_CAPACITY, theme: next.host?.theme, voice: canUseVoice(), maze:true, terrace:true, parkEvents:true, hideSeek:true, dispatch:true, voiceAccount: Boolean(boutiqueKey && FEATURES_URL) });
     roster(next);
     load(true);
     return { ok: true, room: next.id };
@@ -432,6 +452,7 @@ function worker() {
     dispatch.leave(player);
     terrace.leave(player);
     recreation.leave(player);
+    hunt.leave(player);
     rides.leave(player);
     maze.leave(player);
     if (!room.players.delete(player.id)) return;
@@ -500,6 +521,11 @@ function worker() {
         player.activityPose=position;
         markActive(player);
       }
+      if(huntActive(player)){
+        const accepted=hunt.position(player,position,Date.now());
+        if(accepted){player.at=accepted;player.room.dirty=true;}
+        return;
+      }
       const [x, y, z, yaw, speed, pose = 0] = position, was = player.at;
       // A jump bigger than a step is allowed (lifts and the map move you), but it isn't blended:
       // the game shows them at the new spot, so nobody is seen sliding through walls.
@@ -526,11 +552,12 @@ function worker() {
       if (player.outfit !== outfit) { player.outfit = outfit; roster(player.room); }
     } else if (message?.t === 'room-invite' && player.name) { markActive(player); shareRoom(player); }
     else if (message?.t === 'room-activity' && player.name) markActive(player);
-    else if (typeof message?.t === 'string' && message.t.startsWith('ride-') && player.name && !player.dispatchCrew && !player.parkEvent) rides.receive(player, message);
-    else if (typeof message?.t === 'string' && message.t.startsWith('table-') && player.name && !player.parkEvent) { markActive(player); terrace.receive(player,message); }
-    else if (typeof message?.t === 'string' && message.t.startsWith('park-') && player.name) {markActive(player);recreation.receive(player,message);}
-    else if (typeof message?.t === 'string' && message.t.startsWith('dispatch-') && player.name && !player.parkEvent) dispatch.receive(player,message);
-    else if (typeof message?.t === 'string' && message.t.startsWith('maze-') && player.name && !player.dispatchCrew && !player.parkEvent) {markActive(player);maze.receive(player,message);}
+    else if(typeof message?.t==='string'&&message.t.startsWith('seek-')&&player.name){markActive(player);hunt.receive(player,message);}
+    else if (typeof message?.t === 'string' && message.t.startsWith('ride-') && player.name && !huntActive(player) && !player.dispatchCrew && !player.parkEvent) rides.receive(player, message);
+    else if (typeof message?.t === 'string' && message.t.startsWith('table-') && player.name && !huntActive(player) && !player.parkEvent) { markActive(player); terrace.receive(player,message); }
+    else if (typeof message?.t === 'string' && message.t.startsWith('park-') && player.name && !huntActive(player)) {markActive(player);recreation.receive(player,message);}
+    else if (typeof message?.t === 'string' && message.t.startsWith('dispatch-') && player.name && !huntActive(player) && !player.parkEvent) dispatch.receive(player,message);
+    else if (typeof message?.t === 'string' && message.t.startsWith('maze-') && player.name && !huntActive(player) && !player.dispatchCrew && !player.parkEvent) {markActive(player);maze.receive(player,message);}
     else if (typeof message?.t === 'string' && message.t.startsWith('voice-') && canUseVoice()){
       if(message.t==='voice-talk' && message.active===true && player.voice)markActive(player);
       voice.receive(player, message);
@@ -547,13 +574,20 @@ function worker() {
       rides.tick(room, time, TICK / 1000);
       terrace.tick(room,time);
       recreation.tick(room,time);
+      hunt.tick(room,time);
       dispatch.tick(room,time,TICK / 1000);
       if (!room.dirty) continue;
       room.dirty = false;
-      const list = [];
-      for (const player of room.players.values()) if (player.at) list.push([player.id, ...player.at]);
-      const snapshot = encodeSnapshot(list);
-      for (const player of room.players.values()) send(player.socket, snapshot);
+      const placed=[...room.players.values()].filter(player=>player.at);
+      if(placed.some(huntActive)){
+        for(const viewer of room.players.values()){
+          const list=placed.filter(other=>huntCanSend(viewer,other)).map(player=>[player.id,...player.at]);
+          send(viewer.socket,encodeSnapshot(list));
+        }
+      } else {
+        const snapshot=encodeSnapshot(placed.map(player=>[player.id,...player.at]));
+        for(const player of room.players.values())send(player.socket,snapshot);
+      }
     }
     stats.tickMs = performance.now() - begun;
   }, TICK);
@@ -601,9 +635,11 @@ function worker() {
         socket.resume();
       });
     } else if (message?.t === 'recreation-result') {
+      const game=message.board.game;
+      const type=game==='hide-seek'?'seek-board':game==='dispatch'?'dispatch-board':['oware','ludo'].includes(game)?'table-board':'park-board';
       for(const [room,id] of message.recipients){
         const player=rooms.get(room)?.players.get(id);
-        if(player)send(player.socket,{t:'park-board',...message.board,saved:message.saved});
+        if(player)send(player.socket,{t:type,...message.board,saved:message.saved});
       }
     } else if (message?.t === 'maze-board-result') {
       for (const [room,id] of message.recipients) {

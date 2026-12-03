@@ -1,3 +1,4 @@
+import { huntVoicePair } from './hide-seek.mjs';
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { businessAt } from '../src/high-street.js';
@@ -39,7 +40,7 @@ export function voiceWorker(send, report, accountFor) {
   const knows=(list,voice)=>list.has(voice.id) || (voice.legacyId && list.has(voice.legacyId));
   const blocked=(id,legacyId)=>Math.max(restricted.get(id)??0,restricted.get(legacyId)??0)>Date.now();
   const eligible=p=>p.voice?.expires>Date.now() && !blocked(p.voice.id,p.voice.legacyId) && !restrictedAccount(p.voice.account);
-  const inReach = (a, b) => a && b && a !== b && eligible(a) && eligible(b) && a.voice.id !== b.voice.id &&
+  const inReach = (a, b) => a && b && a !== b && eligible(a) && eligible(b) && a.voice.id !== b.voice.id && huntVoicePair(a,b) &&
     a.at && b.at && Math.abs(a.at[1] - b.at[1]) < 1.6 && Math.hypot(a.at[0] - b.at[0], a.at[2] - b.at[2]) < 16 &&
     area(a.at) === area(b.at) && !knows(a.voice.blocks,b.voice) && !knows(b.voice.blocks,a.voice);
   const friends = (a,b) => knows(a.voice.contacts,b.voice) && knows(b.voice.contacts,a.voice);

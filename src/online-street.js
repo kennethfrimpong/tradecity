@@ -21,7 +21,7 @@ export function roomsUrl() {
   return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/rooms`;
 }
 
-export function setupOnlineStreet({ scene, world, player, profile, voiceControls, onInvitation, onRoomJoin, onPresence, onTheme, boutique, rides, maze, terrace, dispatch, parkEvents }) {
+export function setupOnlineStreet({ scene, world, player, profile, voiceControls, onInvitation, onRoomJoin, onPresence, onTheme, boutique, rides, maze, terrace, dispatch, parkEvents, hideSeek }) {
   const asked = new URLSearchParams(location.search).get('online')?.trim();
   let name = profile?.name ?? (asked?.slice(0, 16) || localStorage.getItem('tradecity.name') || 'Visitor');
   const storedLook = Number(localStorage.getItem('tradecity.look'));
@@ -88,6 +88,11 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
     }
   }
   function snapshot(list) {
+    const visible=new Set(list.map(([id])=>id));
+    for(const [id,person] of others)if(!visible.has(id)){
+      person.frames.length=0;
+      if(person.avatar)person.avatar.group.visible=false;
+    }
     const now = performance.now();
     for (const [id, x, y, z, yaw, speed, jump] of list) {
       const other = others.get(id); if (!other) continue;
@@ -115,6 +120,7 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
     terrace?.connection(false);
     dispatch?.connection(false);
     parkEvents?.connection(false);
+    hideSeek?.connection(false);
     status = code === 4003 ? 'removed' : code === 4005 ? 'idle' : 'offline';
     me = room = null;
     for (const id of [...others.keys()]) forget(id);
@@ -169,11 +175,13 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
         terrace?.connection(message.terrace===true);
         dispatch?.connection(message.dispatch===true);
         parkEvents?.connection(message.parkEvents===true);
+        hideSeek?.connection(message.hideSeek===true);
         if(joiningCode) (onResult ?? onRoomJoin)?.(null);
       }
       else if (candidate === socket && message.t?.startsWith('voice-')) voice.receive(message);
       else if (candidate === socket && message.t?.startsWith('ride-')) rides?.receive(message);
       else if (candidate === socket && message.t?.startsWith('table-')) terrace?.receive(message);
+      else if (candidate === socket && message.t?.startsWith('seek-')) hideSeek?.receive(message);
       else if (candidate === socket && message.t?.startsWith('park-')) parkEvents?.receive(message);
       else if (candidate === socket && message.t?.startsWith('dispatch-')) dispatch?.receive(message);
       else if (candidate === socket && message.t?.startsWith('maze-')) maze?.receive(message);
@@ -218,6 +226,7 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
     terrace?.connection(false);
     dispatch?.connection(false);
     parkEvents?.connection(false);
+    hideSeek?.connection(false);
     clearTimeout(reconnect);
     closeSocket(incoming); incoming = null;
     closeSocket(socket);
@@ -261,6 +270,7 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
       connect();
     },
     tick(dt, speed) {
+      if(hideSeek?.blocksVoice())voice.talk(false);
       voice.tick();
       if (status === 'connected' && (sendIn -= dt) <= 0) {
         sendIn = SEND_EVERY;
@@ -286,12 +296,16 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
         avatar.animate(dt, gait, 0, Number(pose === 1 || pose === 2), 0, false, pose);
         const talking = voice.isSpeaking(id);
         other.tag.userData.state(talking?'speaking':other.away?'away':'active');
-        const near = talking || Math.hypot(x - player.x, z - player.z, y - (player.y ?? 0)) < TAG_NEAR;
+        const near = !hideSeek?.active() && (talking || Math.hypot(x - player.x, z - player.z, y - (player.y ?? 0)) < TAG_NEAR);
         other.tag.material.opacity += ((near ? 1 : 0) - other.tag.material.opacity) * Math.min(1, dt * 6);
-        other.tag.visible = other.tag.material.opacity > .01;
+        other.tag.visible = !hideSeek?.active() && other.tag.material.opacity > .01;
       }
     },
     caption: () => status === 'removed' ? 'Disconnected by a moderator' : '',
+    huntView(id){
+      const other=others.get(id),at=other?.avatar?.group.position;
+      return at&&other.avatar.group.visible?{x:at.x,y:at.y,z:at.z,yaw:-other.yaw,pitch:.16}:null;
+    },
     sendActivity(message) {
       if(status!=='connected' || socket?.readyState!==WebSocket.OPEN)return false;
       socket.send(JSON.stringify(message));return true;

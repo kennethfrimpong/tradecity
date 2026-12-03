@@ -15,6 +15,8 @@ import { createAtlas } from './atlas.js';
 import { createMinimap } from './minimap.js';
 import { createQuality, qualityModes } from './quality.js';
 import { exchange, garden, inExchange, inGarden, inGardenDistrict } from './garden-layout.js';
+import { createHideSeekUI } from './hide-seek-ui.js';
+import { crouchHeight,crouchPose } from './hide-seek-layout.js';
 import { createParkEventUI } from './park-events-ui.js';
 import { createTerraceUI } from './terrace-ui.js';
 import { createDispatchUI } from './dispatch-ui.js';
@@ -146,6 +148,7 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
       <span id="real-shop-indicator" class="merchant-mark" hidden>Real shop</span>
       <button type="button" id="visit-maze" class="visit-order" hidden><kbd>E</kbd>${icon('leaf')}<span>Hedge maze</span></button>
       <button type="button" id="visit-terrace" class="visit-order" hidden><kbd>E</kbd><span>Play board game</span></button>
+      <button type="button" id="visit-hide-seek" class="visit-order" hidden><kbd>E</kbd><span>Hide &amp; Seek</span></button>
       <button type="button" id="visit-park-event" class="visit-order" hidden><kbd>E</kbd><span>Play park game</span></button>
       <button type="button" id="visit-pilolo-stick" class="visit-order" hidden><kbd>E</kbd><span>Pick up stick</span></button>
       <button type="button" id="visit-dispatch" class="visit-order" hidden><kbd>E</kbd><span>Trotro Dispatch</span></button>
@@ -168,6 +171,9 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
   <div id="ride-strip" hidden></div>
   <button type="button" class="maze-strip" id="maze-strip" aria-label="Maze progress" hidden><time></time><span></span></button>
   <aside id="dispatch-hud" class="dispatch-hud" aria-label="Trotro crew controls" hidden></aside>
+  <div id="seek-blind" class="seek-blind" hidden><strong>Players are hiding</strong><span>You’ll see the market when the timer ends.</span></div>
+  <aside id="seek-hud" class="seek-hud" aria-label="Hide &amp; Seek round" hidden></aside>
+  <dialog id="seek-dialog" class="rec-dialog" aria-labelledby="seek-title"></dialog>
   <button class="park-event-strip" type="button" id="park-event-strip" hidden></button>
   <dialog id="park-event-dialog" class="rec-dialog" aria-labelledby="park-event-title"></dialog>
   <dialog id="terrace-dialog" class="rec-dialog" aria-labelledby="terrace-title"></dialog>
@@ -214,6 +220,8 @@ const profileButton = document.querySelector('#player-profile-button');
 const shopButton = document.querySelector('#visit-shop');
 const shopAssistanceIndicator = document.querySelector('#shop-assistance-indicator');
 const gardenButton = document.querySelector('#visit-garden');
+const seekButton=document.querySelector('#visit-hide-seek');
+const seekDialog=document.querySelector('#seek-dialog');
 const parkEventButton = document.querySelector('#visit-park-event');
 const parkEventDialog = document.querySelector('#park-event-dialog');
 const piloloStickButton = document.querySelector('#visit-pilolo-stick');
@@ -253,7 +261,7 @@ const sitButton = document.querySelector('#visit-sit');
 const moveTools = document.querySelector('.visit-move-tools');
 let liftControl,phone,dispatch, riding=false, justExitedRide=false;
 let assistant;
-const openPanel = () => [dialog, mapDialog, shopDialog, ordersDialog, setupDialog, peopleDialog, roomInviteDialog, voiceDialog, shopVoiceDialog, phoneDialog, liftDialog, mazeDialog, terraceDialog, dispatchDialog, parkEventDialog].find(panel => panel.open);
+const openPanel = () => [dialog, mapDialog, shopDialog, ordersDialog, setupDialog, peopleDialog, roomInviteDialog, voiceDialog, shopVoiceDialog, phoneDialog, liftDialog, mazeDialog, terraceDialog, dispatchDialog, parkEventDialog, seekDialog].find(panel => panel.open);
 const modalOpen = () => Boolean(openPanel());
 peopleButton.onclick = () => {
   if(liftControl?.busy())return;
@@ -668,6 +676,36 @@ const parkEvents=createParkEventUI({
   button:parkEventButton,dialog:parkEventDialog,strip:document.querySelector('#park-event-strip'),collect:piloloStickButton,
   player,send:message=>social.sendActivity?.(message),room:()=>social.room?.(),onOpen:openRecreation,onClose:resumeWalk,canOpen:()=>!modalOpen(),
 });
+const hideSeek=createHideSeekUI({
+  button:seekButton,dialog:seekDialog,hud:document.querySelector('#seek-hud'),blind:document.querySelector('#seek-blind'),
+  player,send:message=>social.sendActivity?.(message),room:()=>social.room?.(),onOpen:openRecreation,onClose:resumeWalk,canOpen:()=>!modalOpen(),
+  noise:event=>audio.huntNoise(event),crouch:toggleCrouch,
+  place(x,z,spawn){
+    if(spawn){
+      resetInputs();player.crouched=false;player.pose=0;groundCrouch(false,true);
+      player.vx=player.vz=0;jumpRequested=false;seated=null;player.windup=0;
+    }
+    Object.assign(player,{x,y:0,z});capsule?.place(x,0,z);
+  },
+  transition(active){
+    if(active){
+      atlas?.cancel();resetInputs();setHudMenu(false);social.pushToTalk?.(false);
+      if(seated)standUp();
+      for(let panel=openPanel();panel;panel=openPanel())panel.close();
+      audio.interruptSpeech();
+    } else {
+      groundCrouch(false,true);
+      resetInputs();
+    }
+  },
+});
+function groundCrouch(next,force=false){
+  if(!capsule?.resize(next?crouchHeight:1.68,force))return false;
+  player.crouched=next;player.pose=next?crouchPose:0;return true;
+}
+function toggleCrouch(){
+  if(hideSeek.active()&&!hideSeek.locked()&&!modalOpen()&&player.grounded)groundCrouch(!player.crouched);
+}
 let world;
 let playing = false;
 let nightAmount = 0;
@@ -755,6 +793,7 @@ function updateHint() {
   maze.update(time);
   terrace.update();
   parkEvents.update();
+  hideSeek.update();
   dispatch?.update();
   const next = seated ? '' : inLift ? liftControl.status() : activity ? activity : (inside || businessAt(player.x,player.z)) && !(shop || atCounter || talk || chatting || !document.querySelector('#nav-guide').hidden) ? (businessAt(player.x,player.z)?.food || inside ? 'Walk up to the counter to order' : 'Walk up to the counter') : '';
   if (lastHint !== next) {
@@ -808,7 +847,7 @@ function move(dt) {
     player.pitch=clamp(player.pitch-pad.lookY*dt*.9,-.22,.78);
   }
   if(riding)return 0;
-  if (modalOpen()) return 0;
+  if (modalOpen()||hideSeek.locked()) return 0;
   const horizontal = Number(keys.has('d')) - Number(keys.has('a')) + stick.x + pad.x;
   const turn = Number(keys.has('arrowright')) - Number(keys.has('arrowleft')) + pad.lookX;
   player.yaw += turn * dt * 1.55;
@@ -820,6 +859,7 @@ function move(dt) {
     if (!hasInput && !atlas?.target()) return 0;
     standUp();
   }
+  if(hideSeek.active())jumpRequested=false;
   if (jumpRequested) {
     if (player.grounded && !player.windup) player.windup = .105;
     jumpRequested = false;
@@ -862,7 +902,7 @@ function move(dt) {
     player.yaw+=angleDelta(toward,player.yaw)*(1-Math.exp(-dt*4));
     player.facing+=angleDelta(toward,player.facing)*(1-Math.exp(-dt*5));
   }
-  const speed = (keys.has('shift') || stick.sprint || pad.sprint ? sprintSpeed : walkSpeed)*pivotScale;
+  const speed = (player.crouched?1.48:keys.has('shift') || stick.sprint || pad.sprint ? sprintSpeed : walkSpeed)*pivotScale;
   const ease = 1 - Math.exp(-dt * (player.grounded === false ? 1.45 : desiredMovement.lengthSq() ? 7 : 10));
   player.vx = lerp(player.vx, desiredMovement.x * speed, ease);
   player.vz = lerp(player.vz, desiredMovement.y * speed, ease);
@@ -876,7 +916,7 @@ function move(dt) {
   if (motion.grounded && player.pose === 3) gamepad.bump();
   player.jumpVelocity = motion.verticalSpeed;
   player.grounded = motion.grounded;
-  player.pose = motion.grounded ? 0 : 3;
+  player.pose = player.crouched ? crouchPose : motion.grounded ? 0 : 3;
   const distance = Math.hypot(player.x - oldX, player.z - oldZ);
   return distance;
 }
@@ -901,18 +941,19 @@ let cameraDistance = 3.9;
 let cameraElevation = 0;
 
 function updateCamera(dt, first = false) {
-  const sin = Math.sin(player.yaw);
-  const cos = Math.cos(player.yaw);
-  const pitchSin = Math.sin(player.pitch);
-  const pitchCos = Math.cos(player.pitch);
-  const indoors = inRoom() || insideMall(player.x,player.z) || Boolean(businessAt(player.x,player.z));
+  const view=(hideSeek.watching()&&social.huntView?.(hideSeek.seeker()))||player;
+  const sin = Math.sin(view.yaw);
+  const cos = Math.cos(view.yaw);
+  const pitchSin = Math.sin(view.pitch);
+  const pitchCos = Math.cos(view.pitch);
+  const indoors = inRoom() || insideMall(view.x,view.z) || Boolean(businessAt(view.x,view.z));
   const restDistance = riding ? 5.6 : seated ? 1.24 : indoors ? (mobile() ? 2.6 : 2.82) : (mobile() ? 4.05 : 4.25);
   const side = indoors ? .21 : .42;
-  const seatLower = player.pose === 2 ? .58 : player.pose === 1 ? .28 : 0;
-  cameraElevation = THREE.MathUtils.damp(cameraElevation,player.y - seatLower,10,dt);
+  const seatLower = view===player&&player.crouched?.49:player.pose === 2 ? .58 : player.pose === 1 ? .28 : 0;
+  cameraElevation = THREE.MathUtils.damp(cameraElevation,view.y - seatLower,10,dt);
 
-  anchor.set(player.x + cos * side, 1.47 + cameraElevation, player.z + sin * side);
-  focusPoint.set(player.x + sin * 1.77 + cos * side, 1.51 + cameraElevation, player.z - cos * 1.77 + sin * side);
+  anchor.set(view.x + cos * side, 1.47 + cameraElevation, view.z + sin * side);
+  focusPoint.set(view.x + sin * 1.77 + cos * side, 1.51 + cameraElevation, view.z - cos * 1.77 + sin * side);
   camDirection.set(-sin * pitchCos, pitchSin, cos * pitchCos);
   ray.set(anchor, camDirection);
   let distance = restDistance;
@@ -930,9 +971,11 @@ function updateCamera(dt, first = false) {
 
 function interact(jumpIfIdle = false) {
   if (modalOpen() || riding) return;
+  if(hideSeek.active()){hideSeek.tag();return;}
   if (seated) standUp();
   else if (!liftButton.hidden) liftButton.click();
   else if (!shopButton.hidden) browse();
+  else if (!seekButton.hidden) seekButton.click();
   else if (!piloloStickButton.hidden) piloloStickButton.click();
   else if (!parkEventButton.hidden) parkEventButton.click();
   else if (!mazeButton.hidden) mazeButton.click();
@@ -947,15 +990,15 @@ function interact(jumpIfIdle = false) {
 const gamepad = createVisitGamepad({
   panel: () => openPanel() ?? (hudActions.classList.contains('menu-open') ? hudActions.querySelector('.hud-menu') : null),
   interact: () => interact(true),
-  back: () => { const dialog = openPanel(); if(phoneDialog.open)phone?.back();else if (dialog) dialog.close(); else if(hudActions.classList.contains('menu-open'))setHudMenu(false);else toggleSeat(); },
+  back: () => { const dialog = openPanel(); if(phoneDialog.open)phone?.back();else if (dialog) dialog.close(); else if(hudActions.classList.contains('menu-open'))setHudMenu(false);else if(hideSeek.active())toggleCrouch();else toggleSeat(); },
   phone: ()=>openPhone(),
-  talk: () => { if (!modalOpen() && !convo) startConvo(); },
-  map: () => { if (mapDialog.open) mapDialog.close(); else if (!modalOpen()) mapButton.click(); },
-  menu: () => { if (!modalOpen()) hudMore.click(); },
+  talk: () => { if (!modalOpen() && !convo&&!hideSeek.active()) startConvo(); },
+  map: () => { if(hideSeek.active())return; if (mapDialog.open) mapDialog.close(); else if (!modalOpen()) mapButton.click(); },
+  menu: () => { if (!modalOpen()&&!hideSeek.active()) hudMore.click(); },
   voice: active => social.pushToTalk?.(active),
 });
 function openPhone(app) {
-  if(!phone||liftControl?.busy())return;
+  if(!phone||liftControl?.busy()||hideSeek.active())return;
   if(phoneDialog.open){phoneDialog.close();return;}
   if(modalOpen())return;
   resetInputs();
@@ -971,6 +1014,8 @@ window.addEventListener('keydown', event => {
   }
   if (!world || modalOpen() || !hudMenu.hidden || liftControl?.busy() || event.altKey || event.metaKey || event.ctrlKey) return;
   const key = event.key.toLowerCase();
+  if(hideSeek.active() && (key==='m'||key==='t'||key==='x'||key===' '))return;
+  if(key==='c'&&!event.repeat&&hideSeek.active()){event.preventDefault();toggleCrouch();return;}
   if(key==='m' && !event.repeat){event.preventDefault();if(!mapDialog.open)audio.cue('map');atlas?.open();return;}
   if (event.code === 'Space' && riding && !event.target.closest?.('button,input,select,textarea')) { event.preventDefault(); return; }
   if (event.code === 'Space' && !event.repeat && !event.target.closest?.('input,button,select,textarea')) { event.preventDefault(); requestJump(); return; }
@@ -1144,7 +1189,7 @@ async function run(profile, openVoice) {
   await world.start(physics,player);
   physics.step();
   let party, pavilion, roomTheme;
-  let lastMinute=-1;
+  let lastMinute=-1,wasHunt=false;
   if (boutique?.equipped?.pet || boutique?.equipped?.escort) {
     import('./boutique-party.js').then(async ({ createBoutiqueParty })=>{
       party=createBoutiqueParty(scene,physics,player,world.findRoute);
@@ -1231,6 +1276,7 @@ async function run(profile, openVoice) {
   }
 
   parkEvents.mount(scene,world.findRoute);
+  hideSeek.mount(scene,world,physics);
   dispatch=createDispatchUI({button:dispatchButton,dialog:dispatchDialog,hud:document.querySelector('#dispatch-hud'),player,scene,physics,
     send:message=>social.sendActivity?.(message),room:()=>social.room?.(),onOpen:openRecreation,onClose:resumeWalk,position:vehiclePosition});
   phone=createStreetPhone({dialog:phoneDialog,strip:document.querySelector('#ride-strip'),scene,player,
@@ -1248,7 +1294,7 @@ async function run(profile, openVoice) {
   if(sharedStreet){
     peopleButton.hidden=true;
     import('./online-street.js').then(({setupOnlineStreet})=>{
-      social=setupOnlineStreet({scene,world,player,profile,boutique,rides:phone,maze,terrace,dispatch,parkEvents,onTheme:setRoomTheme,onInvitation:showRoomInvite,onPresence:showPresence,onRoomJoin(error){
+      social=setupOnlineStreet({scene,world,player,profile,boutique,rides:phone,maze,terrace,dispatch,parkEvents,hideSeek,onTheme:setRoomTheme,onInvitation:showRoomInvite,onPresence:showPresence,onRoomJoin(error){
         if(!error)return;
         if(!modalOpen())roomInviteDialog.showModal();
         showRoomInvite({error});
@@ -1259,7 +1305,7 @@ async function run(profile, openVoice) {
           launchVoice.dataset.voiceState=state;
           launchVoice.textContent=state==='on'?'Voice on':state==='starting'?'Voice on · connecting':'Voice off';
         },
-        canTalk: () => !modalOpen() && hudMenu.hidden && !document.documentElement.hasAttribute('data-vendor-call') && !liftControl?.busy(),
+        canTalk: () => !hideSeek.blocksVoice() && !modalOpen() && hudMenu.hidden && !document.documentElement.hasAttribute('data-vendor-call') && !liftControl?.busy(),
       }});
       profileButton.hidden = false;
       roomInviteButton.hidden = false;
@@ -1311,19 +1357,22 @@ async function run(profile, openVoice) {
     quality.sample(timestamp,dt);
     gamepad.tick();
     const minute=Math.floor(Date.now()/60000);
-    if(minute!==lastMinute){
+    const hunting=hideSeek.active();
+    if(minute!==lastMinute||wasHunt!==hunting){
+      wasHunt=hunting;
       // ?hour=7.5 pins the in-game clock, handy for checking light at any time of day.
       const pinned=new URLSearchParams(location.search).get('hour');
       const value=pinned!==null&&!isNaN(+pinned)?`${String(Math.floor(+pinned)%24).padStart(2,'0')}:${String(Math.round((+pinned%1)*60)).padStart(2,'0')}`:clock.format(new Date());
       localTime.textContent = value;
       const [hr,min]=value.split(':').map(Number);
-      const hour=roomTheme==='palm-after-dark'?19.8:hr+min/60;
+      const hour=hunting?20.27:roomTheme==='palm-after-dark'?19.8:hr+min/60;
       world.setHour(hour);
       gameHour=hour;
       nightAmount=hour>=19.5||hour<5.5?1:hour>=18.5?hour-18.5:hour<6.5?6.5-hour:0;
       lastMinute=minute;
     }
-    if(!modalOpen())atlas.update();
+    if(!modalOpen()&&!hunting)atlas.update();
+    if(hunting)hideSeek.update();
     phone.render(dt,gameHour);
     dispatch.render(dt,gameHour);
     parkEvents.tick();
@@ -1335,15 +1384,15 @@ async function run(profile, openVoice) {
       gaitSpeed = speed;
       world.player.group.position.set(player.x,player.y,player.z);
       world.player.group.rotation.y = -player.facing;
-      party?.tick(fixedStep);
-      world.tick(fixedStep,player,[],party?.leaders(),dispatch?.obstacle());
+      if(!hunting)party?.tick(fixedStep);
+      world.tick(fixedStep,player,[],hunting?[]:party?.leaders(),dispatch?.obstacle());
       assistant.tick(fixedStep);
       physics.step();
       const glance = angleDelta(player.facing,player.yaw) * (1-THREE.MathUtils.smoothstep(speed,.06,.76));
       if(!riding){
         const foot=world.player.animate(fixedStep,speed,glance,Number(player.pose === 1 || player.pose === 2),0,false,player.pose,player.jumpVelocity,player.windup);
         if(foot&&player.grounded)audio.step({
-          foot,running:speed>3.55,surface:insidePark(player.x,player.z)?parkStepSurface(player.x,player.z):undefined,
+          foot,running:speed>3.55,quiet:player.crouched,surface:insidePark(player.x,player.z)?parkStepSurface(player.x,player.z):undefined,
         });
         raisePhone(fixedStep,world.player,phoneDialog.open);
       }
@@ -1351,13 +1400,11 @@ async function run(profile, openVoice) {
     }
     social.tick(dt,gaitSpeed);
     if(riding!==wasRiding)quality.setRide(riding);
-    world.player.group.visible=!riding;
+    world.player.group.visible=!riding&&!hideSeek.watching();
     world.fan.rotation.y += dt * 9;
     updateCamera(dt);
     if(!modalOpen()){
-      updateHint();
-      updateTalkers();
-      minimap.update(timestamp);
+      if(!hunting){updateHint();updateTalkers();minimap.update(timestamp);}
     }
     world.trackLight(player.x,player.z,player.y);
     engagement.tick(timestamp, player, camera, world.walls, !modalOpen() && hudMenu.hidden);
@@ -1368,8 +1415,8 @@ async function run(profile, openVoice) {
     camera.getWorldDirection(listenDirection);
     const streetSound=world.soundState(), dispatchSound=dispatch.sound();
     if(dispatchSound)streetSound.traffic.push(dispatchSound);
-    audio.update(dt,{x:player.x,y:player.y,z:player.z,fx:listenDirection.x,fz:listenDirection.z,hour:gameHour,lift:liftPhase==='ride'||liftPhase==='call',...streetSound,
-    music:phone.radioPlaying()?[]:[...musicAround({x:player.x,z:player.z,y:player.y,kitchen:inRoom()},gameHour),...world.music()]});
+    audio.update(dt,{x:player.x,y:player.y,z:player.z,fx:listenDirection.x,fz:listenDirection.z,hour:hunting?20.45:gameHour,lift:liftPhase==='ride'||liftPhase==='call',...streetSound,hunting,
+    music:hunting||phone.radioPlaying()?[]:[...musicAround({x:player.x,z:player.z,y:player.y,kitchen:inRoom()},gameHour),...world.music()]});
     if(!sayLayer.hidden)drawBubbles(camera);
     renderer.render(scene, camera);
   });
@@ -1394,7 +1441,7 @@ async function run(profile, openVoice) {
         area: currentShop(player.x,player.z,player.y)?.id ?? (insideMall(player.x,player.z)?'mall':inRoom()?'restaurant':inExchange(player.x,player.z)?exchange.id:insidePark(player.x,player.z)?'accra-park':inGarden(player.x,player.z)?garden.id:inGardenDistrict(player.x,player.z)?'garden district':inCourtyard(player.x,player.z)?'palm court':eastLocation(player.x,player.z)?.toLowerCase()??(player.x>17&&player.z>20?'market lane':'street')), navigation:atlas.info(), atCounter: counterRange(),
         mallLevel:insideMall(player.x,player.z)?floorNumber(player.y):null,lift:liftControl.info(),
         shared:social.info(), theme:roomTheme, audio:audio.info(), ambientShoppers:world.ambientCount(), ticket: dialog.open, pedestrians:world.positions(), pedestrianGaits:world.pedestrianGaits(), floorHeight:Number(player.y.toFixed(3)),
-        gardenWalk:gardenWalk.info(),maze:maze.info(),terrace:terrace.info(),parkEvents:parkEvents.info(),dispatch:dispatch.info(),minimap:minimap.info(), viewYaw:player.yaw, facing:player.facing, streetLife:world.streetState(),
+        gardenWalk:gardenWalk.info(),maze:maze.info(),terrace:terrace.info(),parkEvents:parkEvents.info(),hideSeek:hideSeek.info(),dispatch:dispatch.info(),minimap:minimap.info(), viewYaw:player.yaw, facing:player.facing, streetLife:world.streetState(),
         avatarPose: {
           speed: +gaitSpeed.toFixed(3),
           joints: Object.fromEntries(['Hips','LeftFoot','RightFoot','Head'].map(name => {

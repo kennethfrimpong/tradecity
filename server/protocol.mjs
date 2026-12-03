@@ -7,7 +7,7 @@
 //                                         u8 1 · [u32 id · i16 x · i16 y · i16 z · i16 yaw · u8 speed · u8 flags]…
 //
 // x, y, z in centimetres, yaw in 1/10000 radian, speed in 1/50 m/s; little-endian throughout.
-// flags bit 0: teleport without interpolation. Bits 1–2: standing, chair, floor seat or airborne.
+// flags bit 0: teleport without interpolation. Bits 1–3: standing, chair, floor seat, airborne or crouched.
 export const SNAPSHOT = 1, POSITION = 2, ENTRY = 14;
 // Generous bounds around the walkable district; also keeps every value inside an int16.
 export const BOUNDS = { x: [-75, 85], y: [-2, 30], z: [-65, 180] };
@@ -26,7 +26,7 @@ export function encodePosition(x, y, z, yaw, speed, pose = 0) {
   out.setInt16(5, Math.round(clamp(z, BOUNDS.z) * CM), true);
   out.setInt16(7, Math.round(wrap(yaw) * ANGLE), true);
   out.setUint8(9, Math.round(clamp(speed, [0, MAX_GAIT_SPEED]) * SPEED));
-  if (pose) out.setUint8(10, pose & 3);
+  if (pose) out.setUint8(10, pose & 7);
   return out.buffer;
 }
 // Returns [x, y, z, yaw, speed], already inside the bounds, or null if it isn't a position.
@@ -36,7 +36,7 @@ export function decodePosition(bytes) {
   return [
     clamp(v.getInt16(1, true) / CM, BOUNDS.x), clamp(v.getInt16(3, true) / CM, BOUNDS.y), clamp(v.getInt16(5, true) / CM, BOUNDS.z),
     wrap(v.getInt16(7, true) / ANGLE), clamp(v.getUint8(9) / SPEED, [0, MAX_GAIT_SPEED]),
-    ...(v.byteLength === 11 ? [v.getUint8(10) & 3] : []),
+    ...(v.byteLength === 11 ? [v.getUint8(10) & 7] : []),
   ];
 }
 
@@ -52,7 +52,7 @@ export function encodeSnapshot(players) {
     out.setInt16(o + 8, Math.round(z * CM), true);
     out.setInt16(o + 10, Math.round(yaw * ANGLE), true);
     out.setUint8(o + 12, Math.round(speed * SPEED));
-    out.setUint8(o + 13, flags & 7);
+    out.setUint8(o + 13, flags & 15);
     o += ENTRY;
   }
   return out.buffer;
@@ -63,7 +63,7 @@ export function decodeSnapshot(bytes) {
   const players = [];
   for (let o = 1; o < v.byteLength; o += ENTRY) players.push([
     v.getUint32(o, true), v.getInt16(o + 4, true) / CM, v.getInt16(o + 6, true) / CM, v.getInt16(o + 8, true) / CM,
-    v.getInt16(o + 10, true) / ANGLE, v.getUint8(o + 12) / SPEED, v.getUint8(o + 13) & 7,
+    v.getInt16(o + 10, true) / ANGLE, v.getUint8(o + 12) / SPEED, v.getUint8(o + 13) & 15,
   ]);
   return players;
 }

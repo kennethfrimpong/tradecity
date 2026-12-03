@@ -69,6 +69,11 @@ export function buildMarketLane(b,m,sign){
   }
   b.line([28.65,2.62,40.1],[32.42,2.62,40.1],.036,m.oak);
 
+  label('HIDE & SEEK',25.75,1.96,33.37,1.31,.39,'#294337');
+  label('MEET HERE',25.75,1.59,33.37,1.12,.27,'#63452f');
+  b.box(25.75,.99,33.43,.08,1.98,.08,m.iron);
+  b.block(25.75,33.43,.12,.12,0,2);
+
   // The frontage is also used for work and stock, with the aisle kept clear.
   b.box(22.35,.52,39.88,2.24,.085,.63,m.oak);
   b.block(22.35,39.88,2.24,.63,0,.75);

@@ -134,6 +134,7 @@ export async function actor(scene, id, idle = 'Idle', { rides = false, relaxedSt
       if(o.userData.modestLayers)o.material.dispose();
     });
   }
+  let crouchBlend=0;
   return {model:id,group,body,contact,dispose,turn,
     alignPreview(){ phase=0; clock=0; stance.time=0; },
     gaitState: walkingStyle ? () => ({ style:gait, metres:+walkingStyle.distance.toFixed(2), phase:+phase.toFixed(3), speed:+pace.toFixed(2), hold:+hold.toFixed(2),
@@ -191,7 +192,15 @@ export async function actor(scene, id, idle = 'Idle', { rides = false, relaxedSt
       turn.facedLastStep=turn.present;
       turn.present=false;
     }
-    if (pose === 2) {
+    crouchBlend=THREE.MathUtils.damp(crouchBlend,pose===4?1:0,13,dt);
+    if(crouchBlend>.02){
+      hips.position.y-=.48*crouchBlend;
+      if(spine)spine.rotation.x+=.30*crouchBlend;
+      for(const [i,solve] of feetOnGround.entries()){
+        const sway=Math.sin((phase+(i?0:.5))*2*Math.PI)*Math.min(.19,pace*.12);
+        solve(group.localToWorld(footPoint.set(i?.164:-.164,.065+.03*Math.max(0,sway),.06+sway)),crouchBlend);
+      }
+    } else if (pose === 2) {
       hips.position.y -= .37;
       for (let index = 0; index < feetOnGround.length; index++) feetOnGround[index](group.localToWorld(footPoint.set(index ? .18 : -.18, .065, -.35)));
     } else if (!seatWeight && (jumpBlend>.01 || landing || windup)) {

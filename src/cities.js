@@ -1,3 +1,4 @@
+import { hideGate } from './hide-seek-layout.js';
 import { eventArrivals } from './recreation-layout.js';
 import { dispatchArrival } from './dispatch-route.js';
 import { parkArrival, terraceArrival } from './accra-park-layout.js';
@@ -14,7 +15,7 @@ export const cities=[{
     {id:'arcade',name:'Mall crossing',description:'Shops & street services',x:.22,z:19.47,yaw:.02,pitch:.17},
     {id:'palm-court',name:'Palm Court',description:'Food counters, barber & repairs',x:25.8,z:53.6,yaw:.06,pitch:.17},
     {id:'garden',name:'Garden Exchange',description:'Covered shopping centre & park',x:28.42,z:80.05,yaw:Math.PI/2,pitch:.14},
-    parkArrival, terraceArrival, dispatchArrival, ...eventArrivals,
+    parkArrival, terraceArrival, dispatchArrival, hideGate, ...eventArrivals,
     {id:'east-junction',name:'East Junction',description:'Junction Road, Agoo Lane and the square',x:50.4,z:20.65,yaw:Math.PI/2,pitch:.13},
     {id:'mall-garden',name:'Mall Garden Court',description:'Garden seating, stage and upper galleries',x:-37.2,z:46.03,yaw:Math.PI,pitch:-.12},
     {id:'lantern-row',name:'Lantern Row',description:'Evening shops and the walk to Palm Gardens',x:72.85,z:78.9,yaw:Math.PI,pitch:.13},

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { cedis, h } from './business/kit.js';
 import { atDispatch, dispatchLane, dispatchPavement, dispatchStops } from './dispatch-route.js';
-import { activityInvite, recreationHeader } from './terrace-ui.js';
+import { activityInvite, recreationHeader, weeklyScoreRows } from './terrace-ui.js';
 import { trotro } from './street-minibus.js';
 import { actor } from './visit-people.js';
 
@@ -12,14 +12,15 @@ const controlName={driver:'Driver',mate:'Mate'};
 
 export function createDispatchUI({button,dialog,hud,player,scene,physics,send,room,onOpen,onClose,position}) {
   let state=null, role=null, bus=null, connected=false, model, collider, lastInput=0, lastSend=0, held=0;
-  let notice='', result=null, old, latest, applied=false, cast=[], castLoading=false, lastPose=null;
+  let notice='', result=null, ranking=false, board=null, old, latest, applied=false, cast=[], castLoading=false, lastPose=null;
   const active=()=>Boolean(role&&state&&state.phase!=='lobby');
   const sendAction=action=>send({t:'dispatch-action',action});
   function draw(){
     if(!dialog.open)return;
     const heading=recreationHeader(dialog,'Route 01 · Junction Road',result?'Shift complete':'Trotro Dispatch','dispatch-title');
     let content;
-    if(result){
+    if(ranking)content=connected?weeklyScoreRows(board,'No crews have completed a ranked shift this week.'):h('div.rec-content',h('p','Connect to see the weekly standings.'));
+    else if(result){
       content=h('div.rec-content',h('p',dispatchStops.map(stop=>stop.name).join(' → ')),
         h('div.rec-score',[[result.boarded,'Passengers'],[cedis(result.fares),'Demo fares'],[result.hardBrakes,'Hard brakes']].map(([value,label])=>
           h('div',h('small',label),h('strong',value)))),control('Back to the street',()=>{result=null;dialog.close();},true));
@@ -40,11 +41,14 @@ export function createDispatchUI({button,dialog,hud,player,scene,physics,send,ro
         connected&&openShift?activityInvite(room(),'trotro-dispatch','Trotro Dispatch invite link'):null,
         !connected?h('p.rec-muted','Connect to the shared street to play a shift.'):null);
     }
-    dialog.replaceChildren(heading,content,h('footer.rec-footer',h('span',{role:'status'},notice)));
+    dialog.replaceChildren(heading,content,h('footer.rec-footer',
+      ranking?control('Back to dispatch',()=>{ranking=false;draw();}):!active()?control('Rankings',()=>{
+        ranking=true;board=null;if(connected)send({t:'dispatch-board'});draw();
+      }):null,h('span',{role:'status'},notice)));
   }
   function open(){
     if(dialog.open)return;
-    onOpen();dialog.showModal();draw();
+    ranking=false;onOpen();dialog.showModal();draw();
     dialog.querySelector('h1')?.focus();
   }
   function press(label,input){
@@ -200,7 +204,8 @@ export function createDispatchUI({button,dialog,hud,player,scene,physics,send,ro
         state=message.state;role=message.role;
         if(!aboard&&active()&&dialog.open)dialog.close();
         draw();drawHud();updateHudTelemetry();
-      } else if(message.t==='dispatch-bus')vehicle(message.bus);
+      } else if(message.t==='dispatch-board'){board=message;draw();}
+      else if(message.t==='dispatch-bus')vehicle(message.bus);
       else if(message.t==='dispatch-note'){notice=message.reason;draw();}
       else if(message.t==='dispatch-exit'){
         if(applied||bus)position(message.x,message.z,Math.PI/2,'exit');

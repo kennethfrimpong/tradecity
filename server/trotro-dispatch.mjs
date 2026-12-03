@@ -7,7 +7,7 @@ const waitingFor = 5 * 60_000;
 const shiftLimit = 8 * 60_000;
 const round = value => Math.round(value * 100) / 100;
 
-export function createTrotroDispatch(send, markActive, { now = Date.now } = {}) {
+export function createTrotroDispatch(send, markActive, { now = Date.now, record, requestBoard } = {}) {
   const push = (player, message) => send(player.socket,message);
   const note = (player, reason) => push(player,{t:'dispatch-note',reason});
   const atStation = p => p?.at && !p.inTaxi && !p.terraceTable && !p.mazeRun && atDispatch(p.at[0],p.at[2],p.at[1]);
@@ -39,6 +39,7 @@ export function createTrotroDispatch(send, markActive, { now = Date.now } = {}) 
     const shift=room.dispatch;
     if (!shift) return;
     const active=shift.phase!=='lobby';
+    if(complete)record?.(crew(shift),snapshot(shift));
     room.dispatch=null;
     for (const [index,player] of crew(shift).entries()) {
       player.dispatchCrew=false;
@@ -102,6 +103,7 @@ export function createTrotroDispatch(send, markActive, { now = Date.now } = {}) 
   }
   function receive(player,message) {
     const room=player.room, shift=room.dispatch, role=message.role;
+    if(message.t==='dispatch-board')return requestBoard?.(player);
     if(message.t==='dispatch-sync') {announce(room,player);return;}
     if(message.t==='dispatch-leave') {leave(player);return;}
     if(message.t==='dispatch-claim' && roles.includes(role)){

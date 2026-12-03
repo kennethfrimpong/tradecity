@@ -69,7 +69,7 @@ export async function createVisitPhysics(obstacles,slabs=[],slopes=[]) {
   }
 
   function character(x, z, y = .035, radius = .25, pedestrian = false, { height = 1.68, follower = false } = {}) {
-    const center = Math.max(radius, height / 2);
+    let center = Math.max(radius, height / 2);
     // Pedestrians respect the visitor's capsule. They avoid one another in
     // steering and cannot push a stationary visitor away from a counter.
     const membership=follower?8:pedestrian?4:2;
@@ -86,6 +86,18 @@ export async function createVisitPhysics(obstacles,slabs=[],slopes=[]) {
 
     return {
       dispose() { world.removeCharacterController(controller); world.removeRigidBody(body); },
+      resize(height,force=false){
+        const nextCenter=Math.max(radius,height/2);
+        if(nextCenter===center)return true;
+        const at=body.translation(),position={x:at.x,y:at.y+nextCenter-center,z:at.z};
+        if(!force&&nextCenter>center&&world.intersectionWithShape({...position,y:position.y+.035},upright,
+          new RAPIER.Capsule(nextCenter-radius,radius),staticOnly))return false;
+        center=nextCenter;
+        shape.setHalfHeight(center-radius);
+        body.setTranslation(position,true);
+        body.setNextKinematicTranslation(position);
+        return true;
+      },
       place(x,y,z){
         const next={x,y:y+center+.017,z};
         body.setTranslation(next,true);
@@ -162,5 +174,13 @@ export async function createVisitPhysics(obstacles,slabs=[],slopes=[]) {
   // Dev check: the boxes (centre and half size) of every collider containing a point.
   const collidersAt = (x, y, z) => { const hits = []; world.intersectionsWithPoint({ x, y, z }, c => {
     const t = c.translation(), h = c.halfExtents?.(); hits.push({ at: [t.x, t.y, t.z].map(v => +v.toFixed(2)), half: h && [h.x, h.y, h.z].map(v => +v.toFixed(2)) }); return true; }); return hits; };
-  return { character, clearFollowerPath, followerSpawn, movingObstacle, collidersAt, step: () => world.step() };
+  function switchableObstacles(layout){
+    const colliders=layout.map(([x,z,w,d,y,top])=>{
+      const collider=world.createCollider(RAPIER.ColliderDesc.cuboid(w/2,(top-y)/2,d/2).setTranslation(x,(y+top)/2,z));
+      collider.setEnabled(false);
+      return collider;
+    });
+    return enabled=>{for(const collider of colliders)collider.setEnabled(enabled);};
+  }
+  return { character, switchableObstacles, clearFollowerPath, followerSpawn, movingObstacle, collidersAt, step: () => world.step() };
 }

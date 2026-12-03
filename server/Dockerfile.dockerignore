@@ -34,3 +34,6 @@
 !src/recreation-layout.js
 !src/park-table-rules.js
 !src/park-event-rules.js
+!server/hide-seek.mjs
+!src/hide-seek-layout.js
+!src/palm-court-layout.js

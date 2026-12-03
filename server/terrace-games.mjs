@@ -8,7 +8,7 @@ const gameIds = Object.keys(gameNames);
 const waitingFor = 10 * 60_000;
 const matchLimit = 45 * 60_000;
 
-export function createTerraceGames(send, { now = Date.now, roll = () => randomInt(1, 7) } = {}) {
+export function createTerraceGames(send, { now = Date.now, roll = () => randomInt(1, 7), record, requestBoard } = {}) {
   const push = (player, message) => send(player.socket, message);
   const note = (player, reason) => push(player, { t: 'table-note', reason });
   const tables = room => room.terraceTables ??= new Map();
@@ -52,10 +52,15 @@ export function createTerraceGames(send, { now = Date.now, roll = () => randomIn
     else tables(table.room).delete(table.game);
     availability(table.room);
   }
+  function finish(table){
+    record?.(table.people,table.game,table.round.winner,now()-table.started);
+    release(table);
+  }
   function receive(player, message) {
     const { t, game } = message;
     const room = player.room;
     const current = player.terraceTable;
+    if (t === 'table-board' && gameIds.includes(game)) return requestBoard?.(player,game);
     if (t === 'table-sync') return push(player, { t: 'table-tables', tables: list(room) });
     if (t === 'table-leave') {
       leave(player);
@@ -79,6 +84,7 @@ export function createTerraceGames(send, { now = Date.now, roll = () => randomIn
       if (current.people.some(p => !available(p, current.game))) return note(player, 'Everyone needs to be by the table.');
       current.names = [...current.people.map(p => p.name), ...npcNames]
         .slice(0, message.fill === true ? seatLimit(current.game) : current.people.length);
+      current.started=now();
       current.round = newTableGame(current.game, current.names.length);
       current.expires = now() + matchLimit;
       broadcast(current);
@@ -90,7 +96,7 @@ export function createTerraceGames(send, { now = Date.now, roll = () => randomIn
     if (tableMove(current.round, current.people.indexOf(player), message, roll)) {
       current.nextMove = now() + 650;
       broadcast(current);
-      if (current.round.winner !== null) release(current);
+      if (current.round.winner !== null) finish(current);
     }
   }
   function tick(room, time) {
@@ -104,7 +110,7 @@ export function createTerraceGames(send, { now = Date.now, roll = () => randomIn
       tableMove(round, round.turn, npcTableMove(round), roll);
       table.nextMove = time + 650;
       broadcast(table);
-      if (round.winner !== null) release(table);
+      if (round.winner !== null) finish(table);
     }
   }
   return { receive, tick, leave };
