@@ -31,7 +31,7 @@ export function buildTerraceShops({box,block,floor,cylinder,mesh},m,paintedSign)
       {text:shop.subtitle,y:134,size:38,family:'"Barlow Condensed"',weight:750,color:shop.trim},
     ],shop.color,1050,170);
     sign.emissive.set('#f5e4c3');sign.emissiveIntensity=.24;
-    mesh(new THREE.PlaneGeometry(3.72,.62),sign,x-2.266,2.72,z,{rotation:[0,-Math.PI/2,0],shadow:false});
+    mesh(new THREE.PlaneGeometry(3.72,.62),sign,x-2.34,2.80,z,{rotation:[0,-Math.PI/2,0],shadow:false});
     wall(.88,.22,.61,2.78,.90,wood);
     box(x+.88,.93,z+.22,.73,.08,2.90,trim);
     box(x+.84,.52,z+.22,.04,.32,2.48,siding);
