@@ -1,12 +1,12 @@
 import { parkGameTables } from '../src/accra-park-layout.js';
-import { eventSnapshot } from '../src/park-event-rules.js';
+import { eventSnapshot, parkOpponent } from '../src/park-event-rules.js';
 import { tableSnapshot } from '../src/terrace-rules.js';
 
 const layouts=new Map(parkGameTables.map(table=>[table.tableId,table]));
 const gameState=match=>match?.round??match?.state;
 const matchId=match=>match.id??match.table;
 const labels=match=>match.names??[...match.people.map(p=>p.name),
-  ...(match.mode==='npc'?[match.game==='dame'?'Nana Kofi':'Auntie Esi']:[])];
+  ...(match.mode==='npc'?[parkOpponent[match.game]]:[])];
 const near=(p,table,radius)=>p.at&&Math.abs(p.at[1])<.65&&Math.hypot(p.at[0]-table.x,p.at[2]-table.z)<=radius;
 const busy=p=>p.terraceTable||p.parkEvent||p.dispatchCrew||p.inTaxi||p.mazeRun||p.mazeLobby||p.chair;
 

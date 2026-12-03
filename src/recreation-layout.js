@@ -1,6 +1,19 @@
-import { nearestParkTable } from './accra-park-layout.js';
+import { golfHoles } from './park-golf-rules.js';
+import { parkPavilionGames, nearestParkTable } from './accra-park-layout.js';
 
+const pavilionPlaces=Object.fromEntries(parkPavilionGames.map(({id,name,spots})=>{
+  const [[x,z]]=spots;
+  return [id,{name,venue:id==='eight-ball'?'Parkside Billiards':'Promenade Tables',point:[x,z+1.95],look:[x,z]}];
+}));
 export const events = {
+  'kite-calabash':{...pavilionPlaces['kite-calabash'],summary:'Match suits or numbers, shop the open market, and empty your hand first.',
+    maxPlayers:4,solo:false,keywords:'cards card game deck shedding'},
+  dots:{...pavilionPlaces.dots,summary:'Draw a line and claim the most boxes. Closing a box earns another turn.',
+    solo:false,keywords:'dots and boxes pencil grid lines'},
+  'eight-ball':{...pavilionPlaces['eight-ball'],summary:'Play solids or stripes, clear your group and call a pocket for the 8.',
+    keywords:'pool billiards cue snooker 8-ball eight ball'},
+  'mini-golf':{name:'Mini Golf',venue:'Lakeside Putting Garden',point:[13.5,160.15],look:[14,162.9],
+    summary:'Take on three holes with bank shots, a gate and a sloped green.',keywords:'mini golf minigolf putt putting course'},
   dame:{name:'Dame',venue:'Games Terrace',point:[62.95,128.7],look:[64.6,128.7],
     summary:'Plan a capture, challenge an NPC, or sit across from a friend.'},
   dominoes:{name:'Dominoes',venue:'Games Terrace',point:[62.95,132.7],look:[64.6,132.7],
@@ -11,7 +24,13 @@ export const events = {
 export const eventIds=Object.keys(events);
 export const eventModes=['solo','npc','multiplayer'];
 export const modeLabel={solo:'Solo',npc:'vs NPC',multiplayer:'Multiplayer'};
-export const isParkTableEvent=id=>id==='dame'||id==='dominoes';
+export const isParkTableEvent=id=>id==='dame'||id==='dominoes'||Object.hasOwn(pavilionPlaces,id);
+export const eventCapacity=game=>events[game]?.maxPlayers??2;
+export const supportsSolo=game=>events[game]?.solo!==false;
+export const shotPace=game=>game==='eight-ball'||game==='mini-golf'?1620:0;
+export const eventScoreLabel=(game,points)=>game==='mini-golf'?`${100-points} strokes`:`${points} pts`;
+export const onPuttingCourse=(x,z,y)=>Math.abs(y)<.65&&golfHoles.some(({world:[left,top],width,height})=>
+  x>=left-.65&&x<=left+width+.65&&z>=top-.7&&z<=top+height+1.25);
 export const parkEventTable=(id,x,z,y,radius=2.4)=>isParkTableEvent(id)?nearestParkTable(x,z,y,radius,table=>table.id===id):null;
 
 export function atEvent(id,x,z,y,radius=2.4){
@@ -21,10 +40,10 @@ export function atEvent(id,x,z,y,radius=2.4){
 }
 
 export const eventPlaces=eventIds.map(id=>({id:'park-'+id,category:'Park recreation',location:events[id].venue,
-  keywords:'games ranked leaderboard park '+events[id].name.toLowerCase(),...events[id]}));
+  ...events[id],activity:'Play '+events[id].name,keywords:'games ranked leaderboard park '+events[id].name.toLowerCase()+' '+(events[id].keywords??'')}));
 export const eventArrivals=eventIds.map(id=>{
   const event=events[id];
-  return {id:'park-'+id,name:event.name,description:event.summary,x:event.point[0],z:event.point[1],yaw:Math.PI/2,pitch:.15};
+  return {id:'park-'+id,name:event.name,description:event.summary,x:event.point[0],z:event.point[1],yaw:id==='mini-golf'?Math.PI/2:pavilionPlaces[id]?0:Math.PI/2,pitch:.15};
 });
 
 // Hide the sticks on maintained paths and plazas, away from hedges and water.

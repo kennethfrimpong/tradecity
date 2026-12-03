@@ -125,6 +125,7 @@ test('Pilolo rejects out-of-range pickup and teleports and shares the daily cour
 
 test('The retained park activities support the three modes and reject activity requests far from their venues',()=>{
   for(const game of eventIds)for(const mode of eventModes){
+    if(mode==='solo'&&events[game].solo===false)continue;
     const {a,b,events:activity}=roomFixture();
     a.at=[0,0,0];activity.receive(a,{t:'park-play',game,mode});
     assert.equal(last(a,'park-note').reason,'Walk up to the activity marker first.');

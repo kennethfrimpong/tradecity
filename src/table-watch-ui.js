@@ -1,3 +1,4 @@
+import { ballPanel, dotsPanel, kiteCalabashPanel, newGameStats } from './park-new-game-ui.js';
 import { h } from './business/kit.js';
 import { parkGameTables } from './accra-park-layout.js';
 import { chessBoard, ludoBoard, ludoDie, owareBoard, displayClock, recreationHeader } from './terrace-ui.js';
@@ -21,11 +22,13 @@ export function createTableWatchUI({dialog,send,controls,onOpen,onClose}) {
         game==='oware'?owareBoard(state,0,false,noop,animate):
         game==='ludo'?ludoBoard(state,0,false,noop,animate):
         game==='dame'?damePanel(state,0,[],noop,noop,animate):
-        dominoPanel(state,null,noop,null,noop,animate);
+        game==='dominoes'?dominoPanel(state,null,noop,null,noop,animate):
+        game==='kite-calabash'?kiteCalabashPanel(state,null,noop):game==='dots'?dotsPanel(state,null,noop):
+        ballPanel(state,null,noop,{angle:0,power:50},animate,false);
       const score=index=>game==='oware'?state.score[index]+' banked':
         game==='ludo'?state.tokens[index].filter(value=>value===56).length+'/4 home':
         game==='dominoes'?state.counts[index]+' tiles':
-        game==='chess'?(index===0?'White':'Black'):index===0?'Ivory':'Green';
+        game==='chess'?(index===0?'White':'Black'):game==='dame'?(index===0?'Ivory':'Green'):newGameStats(state)[index];
       content=h('div.rec-watch-board.rec-match',
         h('div.rec-score',names.map((name,index)=>h('div',{dataset:{turn:view.phase==='playing'&&index===state.turn}},
           h('small',name),h('strong',score(index)),state.clock?h('time.chess-clock',{dataset:{watchClock:index}}):null))),

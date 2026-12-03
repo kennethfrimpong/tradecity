@@ -1,9 +1,12 @@
+import { ballPanel, dotsPanel, kiteCalabashPanel, newGameStats } from './park-new-game-ui.js';
+import { golfHoles } from './park-golf-rules.js';
+import { nearestParkTable } from './accra-park-layout.js';
 import { gameLobby,matchLineup, matchOutcome, resultPresenter } from './match-presentation.js';
 import * as THREE from 'three';
 import { h } from './business/kit.js';
-import { atEvent,eventIds,eventModes,events,isParkTableEvent,modeLabel,parkEventTable } from './recreation-layout.js';
+import { atEvent,eventCapacity,eventModes,eventScoreLabel,events,isParkTableEvent,modeLabel,onPuttingCourse,parkEventTable,shotPace,supportsSolo } from './recreation-layout.js';
 import { parkTableArrivalId } from './accra-park-layout.js';
-import { eventSnapshot,finishHunt,npcAction,playEvent,startEvent,takeStick } from './park-event-rules.js';
+import { eventSnapshot,finishHunt,modernEventGames,npcAction,parkOpponent,playEvent,startEvent,takeStick } from './park-event-rules.js';
 import { dots } from './park-table-rules.js';
 import { actor } from './visit-people.js';
 import { activityInvite,recreationHeader } from './terrace-ui.js';
@@ -12,11 +15,15 @@ import './park-events-ui.css';
 const action=(text,onclick,style='',disabled=false,key)=>h('button',{className:style==='primary'?'rec-primary':'rec-control',
   type:'button',onclick,disabled,dataset:key?{eventKey:key}:undefined},text);
 const instructions={
+  'kite-calabash':'Match the active suit or the number on top. On your turn you may draw one card from the deck or the open market and pass. Play a 3 for another turn, a 6 to reverse, or an 8 to add a card to the next hand. Market Day lets you choose the suit. Empty your hand first.',
+  dots:'Draw one line between two dots. If you close a box, it counts for you and you draw again. The most boxes wins.',
+  'eight-ball':'Tap the cloth or use the aim slider, set power, then shoot. On an open table the first legal pot after the break assigns solids or stripes. Hit your group first. A foul gives the next player ball in hand. Clear your group, then call and sink the 8. An early 8 or a wrong-pocket 8 loses.',
+  'mini-golf':'Aim and putt across three greens. Bank off the rails and go around barriers. The shaded ridge slopes toward the lower rail. Each hole is capped at seven putts. Fewest strokes wins.',
   dame:'Move diagonally. Captures are compulsory in a match. Find the longest capture chain. Men can capture backwards, and kings travel along diagonals.',
   dominoes:'Play a tile on either open end with matching pips. If neither end matches, draw until a tile fits or the pile is empty. Empty your hand first.',
   pilolo:'Find the four sticks on the park paths, then return to this sign. In a team, both players contribute to the same hunt.',
 };
-const soloNames={dame:'Capture puzzles',dominoes:'Tile puzzles',pilolo:'Solo hunt'};
+const soloNames={'eight-ball':'Practice a rack','mini-golf':'Play solo',dame:'Capture puzzles',dominoes:'Tile puzzles',pilolo:'Solo hunt'};
 
 export function damePanel(view,seat,selected,move,choose,animate){
   const board=view.board, legal=view.legal, path=selected;
@@ -75,9 +82,11 @@ export function dominoPanel(view,seat,move,selected,choose,animate){
     canMove&&!view.legal.length&&view.mode!=='solo'?action(view.bag?'Draw one':'Pass turn',()=>move({kind:view.bag?'draw':'pass'}),'primary'):null,
     canMove&&view.mode==='solo'?action('Next layout',()=>move({kind:'next'})):null);
 }
-export function createParkEventUI({button,dialog,strip,collect,player,send,room,onOpen,onClose,canOpen,controls,localSeat,say,stand,localAudio,resultMusic}){
+export function createParkEventUI({button,dialog,strip,collect,player,send,room,onOpen,onClose,canOpen,controls,localSeat,say,stand,localAudio,resultMusic,gameCue}){
   let connected=false,selected='dame',active=null,offline=null,board=null,mode='solo',tab='play',scope='city',notice='',lobbies=[];
-  let tableId;
+  let tableId, golfBalls=[], cueRevision=0;
+  let strokeRevision=0,nextStroke=0,strokeTimer;
+  const aim={angle:0,power:56,pocket:null,cue:null};
   const result=resultPresenter(resultMusic);
   let selectDame=[],selectDomino=null,offset=0,botAt=0,sticks=[],offlineView,drawnRevision=0;
   let worldScene,findRoute,rivalActor,rivalLoading=false,rivalRoute=null,rivalStarted=null;
@@ -93,9 +102,11 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
   const eventNow=()=>Date.now()+offset;
   const request=(t,fields={})=>send({t:'park-'+t,...fields});
   const tableAt=id=>parkEventTable(id,player.x,player.z,player.y)?.tableId;
-  const fresh=()=>{board=null;active=null;offline=null;offlineView=null;notice='';selectDame=[];selectDomino=null;drawnRevision=0;};
+  const fresh=()=>{
+    clearTimeout(strokeTimer);strokeRevision=nextStroke=cueRevision=0;
+    Object.assign(aim,{angle:0,power:selected==='mini-golf'?73:selected==='eight-ball'?88:56,pocket:null,cue:null});board=null;active=null;offline=null;offlineView=null;notice='';selectDame=[];selectDomino=null;drawnRevision=0;};
   const missed=()=>{notice='The round is waiting for a room connection.';draw();};
-  const names=()=>active?.names??(offline?.mode==='npc'?['You',selected==='dame'?'Nana Kofi':selected==='dominoes'?'Auntie Esi':'Akua']:['You']);
+  const names=()=>active?.names??(offline?.mode==='npc'?['You',parkOpponent[selected]]:['You']);
   const start=next=>{
     fresh();mode=next;
     if(connected){if(!request('play',{game:selected,table:tableId,mode:next}))missed();return;}
@@ -103,7 +114,7 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
     offline=startEvent(selected,next,Date.now());
     botAt=Date.now()+530;
     if(selected==='pilolo')dialog.close();
-    else { localSeat(tableId, next==='npc'); if(next==='npc')say(tableId,'start',1); }
+    else if(tableId){ localSeat(tableId, next==='npc'); if(next==='npc')say(tableId,'start',1); }
     draw();
   };
   let boardTimer;
@@ -118,17 +129,17 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
   }
   function move(fields){
     const view=playState();
-    if(!view)return;
+    if(!view||Date.now()<nextStroke)return;
     if(offline){
       if(playEvent(offline,0,fields)){
-        botAt=Date.now()+530;
+        botAt=Date.now()+Math.max(530,shotPace(selected));
         if(tableId)localAudio?.(tableId,selected,playState());
         draw();
       }
     }else if(!request('move',{...fields,revision:view.revision}))missed();
   }
   function leaderboard(){
-    const controls=h('div.park-filter',eventModes.map(id=>h('button',{type:'button','aria-pressed':id===mode,
+    const controls=h('div.park-filter',eventModes.filter(id=>id!=='solo'||supportsSolo(selected)).map(id=>h('button',{type:'button','aria-pressed':id===mode,
       onclick:()=>{mode=id;boardRequest();draw();}},modeLabel[id])));
     const scopeButtons=h('div.park-filter', [['city','Accra'],['room','This room']].map(([id,label])=>
       h('button',{type:'button','aria-pressed':id===scope,onclick:()=>{scope=id;draw();}},label)));
@@ -136,20 +147,21 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
     return h('div.rec-content',controls,scopeButtons,
       h('p.rec-muted',!connected?'Connect to the shared street for weekly rankings.':board?'Week of '+board.week:'Loading standings…'),
       rows?.length?h('ol.park-rank-list',rows.map(r=>h('li',h('span',`#${r.rank} ${r.names.join(' + ')}`),
-        h('b',selected==='pilolo'?formatTime(r.ms):r.points+' pts')))):board?h('p','No results in this group yet.'):null);
+        h('b',selected==='pilolo'?formatTime(r.ms):eventScoreLabel(selected,r.points))))):board?h('p','No results in this group yet.'):null);
   }
   const formatTime=ms=>`${Math.floor(ms/60000)}:${String(Math.floor(ms/1000)%60).padStart(2,'0')}`;
   function menu(){
     const lobby=lobbies.find(l=>l.game===selected&&l.table===tableId);
     return gameLobby({game:selected,detail:events[selected].summary,connected,board,
       primary:action(lobby&&!lobby.playing?`Join table · ${lobby.count} waiting`:'Play with someone nearby',()=>start('multiplayer'),'primary',!connected||Boolean(lobby?.playing)),
-      secondary:[action('Play against an NPC',()=>start('npc')),action(soloNames[selected],()=>start('solo'))],
+      secondary:[action('Play against an NPC',()=>start('npc')),supportsSolo(selected)?action(soloNames[selected],()=>start('solo')):null],
       invite:connected?activityInvite(room(),tableId?parkTableArrivalId(tableId):'park-'+selected,'Game invite link'):null,
-      rankings:action('Full standings',()=>changeTab('board'))});
+      scoreLabel:points=>eventScoreLabel(selected,points),rankings:action('Full standings',()=>changeTab('board'))});
   }
   function lobby(){
     return h('div.rec-content',h('p',active.host?'Share the invite and meet here.':'Waiting for the host to start.'),
       h('ol.rec-players',active.names.map(name=>h('li',name))),
+      h('p.rec-muted',`${active.names.length}/${eventCapacity(selected)} players`),
       activityInvite(room(),tableId?parkTableArrivalId(tableId):'park-'+selected,'Park game room invite'),
       active.host?action('Start match',()=>request('start'),'primary',active.names.length<2):null,
       action('Leave lobby',()=>request('leave')));
@@ -157,38 +169,57 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
   function match(){
     const view=playState(), seat=active?.seat??0, playing=view.winner===null;
     const animate=drawnRevision!==view.revision;
+    if(modernEventGames.includes(selected)&&view.last&&view.revision!==cueRevision){
+      cueRevision=view.revision;
+      gameCue?.(selected,view.last);
+    }
+    if(shotPace(selected)&&view.last?.start&&view.revision!==strokeRevision){
+      strokeRevision=view.revision;
+      nextStroke=Date.now()+shotPace(selected);
+      aim.cue=null;aim.pocket=null;
+      clearTimeout(strokeTimer);strokeTimer=setTimeout(draw,shotPace(selected));
+    }
+    const inMotion=Date.now()<nextStroke;
     drawnRevision=view.revision;
     const isHunt=selected==='pilolo';
     const solo=view.mode==='solo';
-    const opponent=names()[1];
-    if(!playing){
-      const outcome=matchOutcome(view.winner,seat,names(),solo||isHunt&&view.winner===0);
-      return result(active?.roundKey??offline??`${selected}:${view.started}`,{...outcome,
+    const opponent=names()[view.turn];
+    const stats=modernEventGames.includes(selected)?newGameStats(view):view.score;
+    if(!playing&&!inMotion){
+      const outcome=matchOutcome(view.winner,seat,names(),view.winner===0&&(solo||isHunt));
+      const detail=selected==='eight-ball'&&view.mode==='solo'&&view.winner===1?
+        'The rack ended when the 8 dropped early, on a foul or in an uncalled pocket.':outcome.detail;
+      return result(active?.roundKey??offline??`${selected}:${view.started}`,{...outcome,detail,
         stats:isHunt?[[`${view.score[0]}/4`,'Sticks found'],[formatTime(Math.max(0,(view.ended??view.time)-view.started)),'Time']]:
-          names().map((name,index)=>[view.score[index],index===seat?'You':name]),
+          names().map((name,index)=>[stats[index],index===seat?'You':name]),
         ranked:!!active,board,rank:board?.placement,actions:[
           action(view.mode==='multiplayer'?'Back to play':'Play again',()=>{
             if(view.mode==='multiplayer'||isHunt){fresh();stand();tab='play';draw();}else start(view.mode);
           },'primary'),action('Rankings',()=>changeTab('board'))]});
     }
-    const title=isHunt?'Find the marked sticks':view.turn===seat?'Your turn':opponent+' is playing';
+    const title=inMotion?'Ball in motion':isHunt?'Find the marked sticks':view.turn===seat?'Your turn':opponent+' is playing';
     const board=selected==='dame'?damePanel(view,seat,selectDame,move,(path,redraw=true)=>{selectDame=path;if(redraw)draw();},animate):
       selected==='dominoes'?dominoPanel(view,seat,move,selectDomino,(tile,redraw=true)=>{selectDomino=tile;if(redraw)draw();},animate):
+      selected==='kite-calabash'?kiteCalabashPanel(view,seat,move):selected==='dots'?dotsPanel(view,seat,move):
+      shotPace(selected)?ballPanel(view,seat,move,aim,animate,inMotion):
       h('p',`${view.score[0]} of 4 found${playing?' · Return to the Great Lawn sign once all four are collected.':''}`);
-    const scores=!isHunt?matchLineup({players:names(),looks:active?.looks,seat,round:view,values:view.score,animate,
+    const scores=!isHunt?matchLineup({players:names(),looks:active?.looks,seat,round:view,values:stats,animate,
       practice:view.mode!=='multiplayer'}):null;
     return h('div.rec-content.rec-match',
-      scores,h('div.rec-turn',{role:'status'},h('strong',title),view.last?.points&&!isHunt&&selected==='dame'?h('span',view.last.points+' captures'):null),board,
+      scores,h('div.rec-turn',{role:'status'},h('strong',title),view.last?.points&&selected==='dame'?h('span',view.last.points+' captures'):
+        !inMotion&&view.last?.foul?h('span','Foul · ball in hand'):
+        view.last?.effect?h('span',view.last.effect):
+        view.last?.capped?h('span','Seven-putt limit reached'):null),board,
       playing&&isHunt?action('Back to the park',()=>dialog.close(),'primary'):null,
       action(offline?'End practice':'Leave game',()=>{if(offline){fresh();stand();draw();}else request('leave');}));
   }
   function draw(){
     if(!dialog.open)return;
     dialog.dataset.boardGame=selected;
-    dialog.dataset.tableView=String(tab==='play'&&Boolean(tableId)&&playState()?.winner===null);
+    dialog.dataset.tableView=String(tab==='play'&&(Boolean(tableId)||selected==='mini-golf')&&(playState()?.winner===null||Date.now()<nextStroke));
     const focus=document.activeElement?.dataset.eventKey;
     const venue=tableId?`${events[selected].venue} · Table ${tableId.at(-1).toUpperCase()}`:events[selected].venue;
-    dialog.replaceChildren(recreationHeader(dialog,venue,events[selected].name,'park-event-title',tableId&&controls?.()),
+    dialog.replaceChildren(recreationHeader(dialog,venue,events[selected].name,'park-event-title',(tableId||selected==='mini-golf')&&controls?.()),
       h('nav.park-filter.park-event-tabs', [['play','Play'],['board','Rankings'],['rules','Rules']].map(([id,label])=>
         h('button',{type:'button','aria-pressed':tab===id,onclick:()=>changeTab(id)},label))),
       tab==='board'?leaderboard():tab==='rules'?h('div.rec-content',h('p',instructions[selected])):
@@ -197,7 +228,9 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
     if(focus)Array.from(dialog.querySelectorAll('[data-event-key]')).find(el=>el.dataset.eventKey===focus&&!el.disabled)?.focus();
   }
   function nearby(){
-    return eventIds.find(id=>isParkTableEvent(id)?tableAt(id):atEvent(id,player.x,player.z,player.y));
+    const {x,z,y}=player;
+    return nearestParkTable(x,z,y,2.4,table=>isParkTableEvent(table.id))?.id??
+      ['mini-golf','pilolo'].find(id=>atEvent(id,x,z,y));
   }
   function open(){
     if(dialog.open||!canOpen())return;
@@ -227,6 +260,11 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
   dialog.addEventListener('close',onClose);
   function mount(place,route){
     worldScene=place;findRoute=route;
+    const ball=new THREE.SphereGeometry(.092,16,10);
+    golfBalls=['#fff2ca','#edb069'].map(color=>{
+      const mesh=new THREE.Mesh(ball,new THREE.MeshStandardMaterial({color,roughness:.36}));
+      mesh.visible=false;place.add(mesh);return mesh;
+    });
     const shaft=new THREE.CylinderGeometry(.024,.035,.48,9);
     const band=new THREE.CylinderGeometry(.032,.032,.04,9);
     const wood=new THREE.MeshStandardMaterial({color:'#b28755',roughness:.7});
@@ -286,7 +324,7 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
       if(offline.mode==='npc'&&time>=botAt){
         const command=npcAction(offline);
         if(command&&playEvent(offline,1,command)){
-          botAt=time+620;
+          botAt=time+Math.max(620,shotPace(selected));
           if(tableId)localAudio?.(tableId,selected,playState());
           if(tableId&&offline.winner!==null)say(tableId,'finish',1);
           else if(tableId&&(offline.last?.captures||offline.last?.tile))say(tableId,'move',1);
@@ -296,6 +334,14 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
     }
     const view=playState(), hunt=view?.game==='pilolo'&&view.winner===null;
     animateRival(view,time);
+    for(const [index,ball] of golfBalls.entries()){
+      const coordinate=view?.game==='mini-golf'&&view.winner===null?view.positions[index]:null;
+      ball.visible=Boolean(coordinate);
+      if(coordinate){
+        const [x,z]=golfHoles[view.hole].world;
+        ball.position.set(x+coordinate[0],.15,z+coordinate[1]);
+      }
+    }
     if(sticks.length)for(const [i,node] of sticks.entries()){
       node.visible=Boolean(hunt&&!(view.found&(1<<i)));
       if(node.visible){const [x,z]=view.sticks[i];node.position.set(x,0,z);}
@@ -322,7 +368,7 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
       fresh();
     },
     update(){
-      const close=nearby();
+      const close=(selected==='mini-golf'&&(active||offline)&&onPuttingCourse(player.x,player.z,player.y))?'mini-golf':nearby();
       button.hidden=!close;
       if(close)button.lastElementChild.textContent=(active?.phase==='playing'||offline&&offline.winner===null)?'Resume '+events[selected].name:'Play '+events[close].name;
     },
@@ -333,7 +379,10 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
       draw();
     },
     receive(message){
-      if(message.t==='park-lobbies')lobbies=message.games;
+      if(message.t==='park-lobbies'){
+        lobbies=message.games;
+        if(playState())return;
+      }
       else if(message.t==='park-note')notice=message.reason;
       else if(message.t==='park-board'){
         if(message.game===selected&&message.mode===mode)board=message;

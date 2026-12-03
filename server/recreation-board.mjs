@@ -36,7 +36,7 @@ export function createRecreationBoard(path) {
       const old=next.find(row=>row.key===key);
       if(old){
         next=next.filter(row=>row!==old);
-        if(game==='pilolo'||mode==='solo')next.push(order(current,old)<0?current:old);
+        if(game==='pilolo'||game==='mini-golf'||mode==='solo')next.push(order(current,old)<0?current:old);
         else next.push({...current,points:Math.min(1500,old.points+points),ms:Math.min(old.ms,ms),attempts:old.attempts+1});
       } else next.push(current);
     }

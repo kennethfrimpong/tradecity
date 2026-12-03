@@ -1,4 +1,7 @@
 export const boardCast = {
+  'kite-calabash':[['Auntie Esi','customer','akosua']],
+  dots:[['Nana Kofi','neighbor','kofi']],
+  'eight-ball':[['Nana Kofi','neighbor','kofi']],
   chess: [['Nana Kofi', 'neighbor', 'kofi']],
   oware: [['Auntie Esi', 'customer', 'akosua']],
   ludo: [['Kojo', 'visitor', 'yaw'], ['Abena', 'ama', 'abena'], ['Kofi', 'neighbor', 'kofi']],
@@ -7,6 +10,9 @@ export const boardCast = {
 };
 
 export const boardLines = {
+  'kite-calabash': {start:'Let’s see what turns up in the market.',move:'That changes the suit.',finish:'Good game. I’ll shuffle for the next one.'},
+  dots:{start:'Pick a line. Leave me a little room to work.',move:'That one closes a box.',finish:'Good game. That last corner decided it.'},
+  'eight-ball':{start:'The table’s yours. Break when you’re ready.',move:'Watch the angle off that cushion.',finish:'Good rack. Shall we set them up again?' },
   chess: {
     start: 'White goes first. Take your time. I’ll be watching the centre.',
     move: 'Check. See if your king has somewhere safe to go.',

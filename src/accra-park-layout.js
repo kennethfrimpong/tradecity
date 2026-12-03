@@ -126,13 +126,20 @@ export const parkGameSections=[
   {id:'dame',name:'Dame',z:128.7,color:'#675468',seats:2},
   {id:'dominoes',name:'Dominoes',z:132.7,color:'#76534c',seats:4},
 ];
-export const parkGameTables=parkGameSections.flatMap(section=>[64.6,60.65,56.7,53.75].map((x,index)=>({
+export const parkPavilionGames=[
+  {id:'kite-calabash',name:'Kite & Calabash',color:'#9e7239',seats:4,spots:[[31.95,104.7],[37.25,105.10]]},
+  {id:'dots',name:'Dots and Boxes',color:'#625c83',seats:2,spots:[[41.55,107.5],[46.1,107.5]]},
+  {id:'eight-ball',name:'8-Ball',color:'#4c7a6a',seats:2,spots:[[8.4,104.9],[14.65,104.9]]},
+];
+export const parkGameTables=[...parkGameSections.flatMap(section=>[64.6,60.65,56.7,53.75].map((x,index)=>({
   ...section,x,station:'ABCD'[index],tableId:`${section.id}-${'abcd'[index]}`,
-})));
+}))), ...parkPavilionGames.flatMap(({spots,...game})=>spots.map(([x,z],index)=>({
+  ...game,x,z,station:'AB'[index],tableId:`${game.id}-${'ab'[index]}`,annex:true,
+})))];
 
 export function parkGameSeat(table,side) {
   const across=Math.abs(side)===2;
-  return {x:table.x+(across?Math.sign(side)*1.02:0),y:.04,z:table.z+(across?0:side*.77),
+  return {x:table.x+(across?Math.sign(side)*1.02:0),y:.04,z:table.z+(across?0:side*(table.id==='eight-ball'?1.4:.77)),
     facing:across?-Math.sign(side)*Math.PI/2:side<0?Math.PI:0,label:table.name+' seat'};
 }
 
@@ -165,8 +172,8 @@ export const terraceArrival = { id:'games-terrace', name:'Games Terrace', descri
 export const parkTableArrivalId=tableId=>'terrace-'+tableId;
 export const parkTableArrivals=parkGameTables.map(table=>({
   id:parkTableArrivalId(table.tableId),name:`${table.name} · Table ${table.station}`,
-  description:'Games Terrace',x:table.x+({A:-1.6,B:1.6,C:0,D:0}[table.station]),z:table.z+('CD'.includes(table.station)?-1.62:0),
-  yaw:{A:Math.PI/2,B:-Math.PI/2,C:Math.PI,D:Math.PI}[table.station],pitch:.15,
+  description:table.annex?'Accra Park':'Games Terrace',x:table.annex?table.x:table.x+({A:-1.6,B:1.6,C:0,D:0}[table.station]),z:table.z+(table.annex?2.02:'CD'.includes(table.station)?-1.62:0),
+  yaw:table.annex?0:{A:Math.PI/2,B:-Math.PI/2,C:Math.PI,D:Math.PI}[table.station],pitch:.15,
 }));
 
 export const parkAccess = {

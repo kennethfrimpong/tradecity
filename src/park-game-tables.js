@@ -93,7 +93,7 @@ export function buildParkGameTables(b,m) {
     block(66.66,section.z,.11,.11,0,1.25);
   }
 
-  for(const table of parkGameTables){
+  for(const table of parkGameTables.filter(table=>!table.annex)){
     const {id,x,z,station,seats}=table;
     box(x,.73,z,1.42,.14,.92,wood);
     box(x,.807,z,1.39,.02,.89,trim,flat);

@@ -64,7 +64,7 @@ export function controllerPanel() {
     directions.replaceChildren(...steps.map(([label,text])=>h('li',h('strong',label),h('span',text))));
     labels.replaceChildren(...[
       ['Left stick','Move'],['Right stick','Look'],[mapping.confirm,'Interact or jump'],[mapping.back,'Sit, stand, or back'],
-      [mapping.talk,'Talk to a character'],[mapping.map,'Map'],[mapping.voice,'Hold to talk when voice is enabled'],
+      [mapping.talk,'Talk to a character'],[mapping.map,'Map'],[mapping.voice,'Hold to talk, or tap to mute in Open mic'],
       [mapping.sprint,'Jog'],[mapping.menu,'Menu'],['D-pad ↑','Open phone'],['D-pad','Move between menu choices'],
     ].flatMap(([control, effect])=>[h('dt',control),h('dd',effect)]));
   }
@@ -123,6 +123,14 @@ export function controllerMenuInput(panel, buttons, previous, back) {
   const controls=[...panel.querySelectorAll('button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), summary')]
     .filter(control=>control.getClientRects().length);
   const focused=controls.indexOf(document.activeElement);
+  const range=controls[focused];
+  const left=buttons[14]&&!previous[14],right=buttons[15]&&!previous[15];
+  if(range?.matches('input[type="range"][data-pad-step]')&&(left||right)){
+    const delta=Number(range.dataset.padStep)*(right?1:-1);
+    range.value=String(Math.max(Number(range.min),Math.min(Number(range.max),Number(range.value)+delta)));
+    range.dispatchEvent(new Event('input',{bubbles:true}));
+    return;
+  }
   const next=buttons[12]&&!previous[12]||buttons[14]&&!previous[14] ? -1 :
     buttons[13]&&!previous[13]||buttons[15]&&!previous[15] ? 1 : 0;
   if(next&&controls.length){

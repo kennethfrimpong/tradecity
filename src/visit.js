@@ -23,6 +23,7 @@ import { createQuality, qualityModes } from './quality.js';
 import { exchange, garden, inExchange, inGarden, inGardenDistrict } from './garden-layout.js';
 import { createHideSeekUI } from './hide-seek-ui.js';
 import { crouchHeight,crouchPose } from './hide-seek-layout.js';
+import { events as parkGameEvents,isParkTableEvent } from './recreation-layout.js';
 import { createParkEventUI } from './park-events-ui.js';
 import { createTerraceUI } from './terrace-ui.js';
 import { createDispatchUI } from './dispatch-ui.js';
@@ -772,7 +773,7 @@ function tickSeat(dt) {
   return 0;
 }
 
-const boardPanel=()=>watchDialog.open||terraceDialog.open||(parkEventDialog.open&&['dame','dominoes'].includes(parkEventDialog.dataset.boardGame));
+const boardPanel=()=>watchDialog.open||terraceDialog.open||(parkEventDialog.open&&(isParkTableEvent(parkEventDialog.dataset.boardGame)||parkEventDialog.dataset.boardGame==='mini-golf'));
 const boardControls=()=>h('div.rec-voice-tools',
   h('button.rec-control.rec-board-voice',{type:'button',onclick:openVoicePanel},social.voice?.().listening?'Voice on':'Voice off'),
   h('button.rec-control.rec-board-mic',{type:'button',hidden:true,'aria-label':'Talk at the table'}),
@@ -805,9 +806,9 @@ function refreshBoardVoice() {
     }
     if(!mic)continue;
     mic.hidden=!status?.mic || !status.listening;
-    const prompt=status?.mode==='tap'?(status.speaking?'Mute mic':'Talk'):'Hold to talk';
+    const prompt=['tap','open'].includes(status?.mode)?(status.unmuted?'Mute mic':'Unmute mic'):'Hold to talk';
     if(mic.textContent!==prompt)mic.textContent=prompt;
-    mic.setAttribute('aria-pressed',String(Boolean(status?.speaking)));
+    mic.setAttribute('aria-pressed',String(Boolean(status?.unmuted)));
     if(!mic.dataset.ready&&social.bindTalk){
       social.bindTalk(mic);
       mic.dataset.ready='true';
@@ -899,7 +900,7 @@ function boardAction(){
     return {point:table,y:1.45,label:challengeButton.textContent,run:()=>challengeButton.click(),source:challengeButton};
   }
   const choice=!terraceButton.hidden?terraceButton:!parkEventButton.hidden?parkEventButton:null;
-  if(!choice || choice===parkEventButton && !['Play Dame','Play Dominoes','Resume Dame','Resume Dominoes'].includes(choice.lastElementChild.textContent))return null;
+  if(!choice || choice===parkEventButton && !Object.entries(parkGameEvents).some(([id,event])=>isParkTableEvent(id)&&choice.lastElementChild.textContent.endsWith(event.name)))return null;
   const table=parkGameTables.filter(table=>!seat?.tableId || table.tableId===seat.tableId)
     .sort((a,b)=>Math.hypot(a.x-player.x,a.z-player.z)-Math.hypot(b.x-player.x,b.z-player.z))[0];
   if(table)return {point:table,y:1.18,label:choice.lastElementChild.textContent,run:()=>choice.click(),source:choice};
@@ -963,7 +964,7 @@ const terrace=createTerraceUI({button:terraceButton,dialog:terraceDialog,player,
   room:()=>social.room?.(),onOpen:openRecreation,onClose:resumeWalk,controls:boardControls,practice,resultMusic:audio.resultMusic,stand:()=>standUp(false),say:tableCue,localAudio:(...args)=>gamesAudio?.local(...args)});
 const parkEvents=createParkEventUI({
   button:parkEventButton,dialog:parkEventDialog,strip:document.querySelector('#park-event-strip'),collect:piloloStickButton,
-  player,send:message=>social.sendActivity?.(message),room:()=>social.room?.(),onOpen:openRecreation,onClose:resumeWalk,canOpen:()=>!modalOpen(),controls:boardControls,resultMusic:audio.resultMusic,say:tableCue,localAudio:(...args)=>gamesAudio?.local(...args),stand:()=>standUp(false),
+  player,send:message=>social.sendActivity?.(message),room:()=>social.room?.(),onOpen:openRecreation,onClose:resumeWalk,canOpen:()=>!modalOpen(),controls:boardControls,resultMusic:audio.resultMusic,gameCue:audio.gameCue,say:tableCue,localAudio:(...args)=>gamesAudio?.local(...args),stand:()=>standUp(false),
   localSeat(table,npc){if(startSeating(parkGamePlace(table,0),'offline'))boardWorld?.practice(table,npc);},
 });
 const hideSeek=createHideSeekUI({
@@ -979,7 +980,7 @@ const hideSeek=createHideSeekUI({
   },
   transition(active){
     if(active){
-      atlas?.cancel();resetInputs();setHudMenu(false);social.pushToTalk?.(false);
+      atlas?.cancel();resetInputs();setHudMenu(false);social.muteMic?.();
       if(seated)standUp();
       for(let panel=openPanel();panel;panel=openPanel())panel.close();
       audio.interruptSpeech();
@@ -1316,7 +1317,7 @@ const gamepad = createVisitGamepad({
   talk: () => { if(!challengeButton.hidden&&!challengeButton.disabled)challengeButton.click();else if (!modalOpen() && !convo&&!hideSeek.active()) startConvo(); },
   map: () => { if(hideSeek.active())return; if (mapDialog.open) mapDialog.close(); else if (!modalOpen()) mapButton.click(); },
   menu: () => { if (!modalOpen()&&!hideSeek.active()) hudMore.click(); },
-  voice: active => social.pushToTalk?.(active),
+  voice: active => social.gamepadMic?.(active),
   tableVoice:()=>boardPanel()&&!voiceDialog.open,
 });
 function openPhone(app) {

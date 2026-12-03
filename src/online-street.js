@@ -263,6 +263,8 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
     joinPublic() { disconnect(); initialCode=''; resumeTicket=null; connect(); },
     markActive: () => noteActivity(true),
     pushToTalk: voice.talk,
+    muteMic: voice.mute,
+    gamepadMic: voice.gamepadMic,
     bindTalk: voice.bindTalk,
     voice: voice.info,
     chairs: () => chairsEnabled,

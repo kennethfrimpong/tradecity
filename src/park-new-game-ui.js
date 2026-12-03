@@ -1,0 +1,189 @@
+import { h } from './business/kit.js';
+import { marketCard,marketSuits } from './kite-calabash-rules.js';
+import { dotsEdges,dotsSize } from './dots-rules.js';
+import { poolSurface,poolSpeed,ballGroup,groupName,cuePlace } from './park-pool-rules.js';
+import { golfHoles,golfSpeed,maxPutts } from './park-golf-rules.js';
+import { simulateBalls } from './park-ball-physics.js';
+import './park-new-game-ui.css';
+
+const button=(label,action,disabled=false)=>h('button.rec-control',{type:'button',onclick:action,disabled},label);
+export function newGameStats(state) {
+  if(state.game==='kite-calabash')return state.counts.map(count=>count+(count===1?' card':' cards'));
+  if(state.game==='eight-ball')return state.groups.map((group,index)=>{
+    if(!group)return 'Open table';
+    return state.score[index]===7?'On the 8':`${groupName[group]} · ${state.score[index]}/7`;
+  });
+  if(state.game==='mini-golf')return state.score.map((score,index)=>`${score+(state.done[index]?0:state.putts[index])} strokes`);
+  return state.score;
+}
+
+function cardFace(id) {
+  const {suit,number,effect}=marketCard(id);
+  const group=marketSuits[suit];
+  return h('span.market-card-face',{dataset:{suit:group?.color??'wild'}},
+    h('small',number??'✦'),h('b',{'aria-hidden':'true'},group?.mark??'✺'),
+    h('span',group?.name??'Market day'),effect&&group?h('i',effect):null);
+}
+
+export function kiteCalabashPanel(state,seat,move){
+  const active=seat===state.turn&&state.winner===null;
+  const field=h('div.market-suit-choices',{hidden:true,role:'group','aria-label':'Choose the next suit'});
+  const note=h('span',{role:'status'});
+  const later=card=>{
+    field.hidden=false;
+    field.replaceChildren(h('strong','Choose a suit'),marketSuits.map(({name,mark,color})=>
+      h('button.rec-control',{type:'button',dataset:{suit:color},onclick:()=>move({kind:'card',card,suit:marketSuits.findIndex(suit=>suit.name===name)})},mark+' '+name)));
+    field.querySelector('button')?.focus();
+  };
+  const suit=marketSuits[state.suit];
+  return h('section.kite-calabash',{ariaLabel:'Kite & Calabash cards'},
+    h('div.market-row',
+      h('div.market-pile',h('h3','Play on'),cardFace(state.top),
+        h('span.market-current',{dataset:{suit:suit.color}},suit.mark+' '+suit.name)),
+      h('div.market-exchange',h('h3','Open market'),h('div.market-cards',state.market.map((id,slot)=>
+        id==null?h('span.market-empty',{'aria-hidden':'true'}):
+          h('button.market-card',{type:'button',disabled:!active,onclick:()=>{note.textContent='';move({kind:'market-draw',slot});},
+            'aria-label':'Take '+(marketCard(id).effect??marketSuits[marketCard(id).suit].name+' '+marketCard(id).number)+' from the market'},cardFace(id)))),
+        seat!==null?button(state.canDraw?(state.market.every(id=>id==null)?'Draw or pass':'Draw from deck'):'Deck empty',()=>move({kind:'market-draw',slot:-1}),!active||!state.canDraw):null)),
+    seat!==null?h('div.market-hand',h('h3','Your hand'),h('div.market-cards',state.hand.map(card=>
+      h('button.market-card',{type:'button',dataset:{eventKey:'market-'+card},disabled:!active||!state.legal.includes(card),
+        onclick:()=>marketCard(card).suit===null?later(card):move({kind:'card',card})},cardFace(card))))):null,
+    field,note);
+}
+
+export function dotsPanel(state,seat,move){
+  const {columns,rows}=dotsSize;
+  const grid=h('div.dots-board',{'aria-label':'Dots and Boxes board'});
+  const position=(x,y)=>`left:${(x+.28)/(columns+.56)*100}%;top:${(y+.28)/(rows+.56)*100}%`;
+  for(const [index,owner] of state.owners.entries()){
+    if(owner===-1)continue;
+    grid.append(h('span.dots-box',{style:position(index%columns+.5,Math.floor(index/columns)+.5),
+      dataset:{owner},'aria-label':`Box ${index+1} claimed by player ${owner+1}`},owner===0?'◆':'●'));
+  }
+  for(const [index,edge] of dotsEdges.entries()){
+    const owner=state.edges[index];
+    const line=h('button.dots-edge',{type:'button',style:position(edge.x+(edge.horizontal?.5:0),edge.y+(edge.horizontal?0:.5)),
+      dataset:{owner,last:state.last?.edge===index,edge:edge.horizontal?'horizontal':'vertical',eventKey:'edge-'+index},
+      disabled:seat!==state.turn||owner!==-1||state.winner!==null,
+      'aria-label':`${edge.horizontal?'Horizontal':'Vertical'} line at row ${edge.y+1}, column ${edge.x+1}`,
+      onclick:()=>move({kind:'edge',edge:index})});
+    grid.append(line);
+  }
+  for(let y=0;y<=rows;y++)for(let x=0;x<=columns;x++){
+    grid.append(h('span.dots-pin',{style:position(x,y),'aria-hidden':'true'}));
+  }
+  return grid;
+}
+
+const palette=['#fbf4da','#e6ae39','#415ca7','#b94a3c','#83609e','#d47831','#326c4d','#854956','#252b28'];
+const pocketNames=['northwest','north middle','northeast','southwest','south middle','southeast'];
+
+export function ballPanel(state,seat,move,options,animate,locked) {
+  const golf=state.game==='mini-golf';
+  const replay=animate&&state.last?.start&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const hole=golf?golfHoles[replay?state.last.hole:state.hole]:null;
+  const surface=hole??poolSurface;
+  const {width,height,radius}=surface;
+  const shotActive=seat===state.turn&&!locked&&state.winner===null;
+  const displaySeat=seat??state.turn;
+  const picked=state.ballInHand&&options.cue;
+  const origin=golf?state.positions[displaySeat]:picked||state.balls[0];
+  const controls=h('div.stroke-controls');
+  const field=h('div.ball-surface',{dataset:{game:state.game},style:`--surface-ratio:${width}/${height}`,
+    'aria-label':golf?hole.name+' putting green':'8-ball table'});
+  const inner=h('div.ball-field');
+  field.append(inner);
+  const area=(x,y)=>`left:${x/width*100}%;top:${y/height*100}%`;
+  const ballStyle=(x,y)=>`${area(x,y)};width:${radius*2/width*100}%;aspect-ratio:1`;
+  for(const [index,hole] of surface.holes.entries()){
+    inner.append(h('button.ball-pocket',{type:'button',disabled:golf||!shotActive,tabIndex:golf?-1:0,
+      style:`${area(hole.x,hole.y)};width:${(golf?.26:.123)/width*100}%`,
+      'aria-label':golf?'Cup':`Call ${pocketNames[index]} pocket`,dataset:{selected:options.pocket===index},
+      onclick:()=>{options.pocket=index;for(const [i,pocket] of inner.querySelectorAll('.ball-pocket').entries())pocket.dataset.selected=String(i===index);sync();}}));
+  }
+  if(golf){
+    if(hole.slope){const {x,y,w,h:depth}=hole.slope;inner.append(h('span.putt-slope',{style:`${area(x,y)};width:${w/width*100}%;height:${depth/height*100}%`,
+      title:'Slopes toward the lower rail'}));}
+    for(const wall of hole.barriers)inner.append(h('span.putt-barrier',{style:`${area(wall.x,wall.y)};width:${wall.w/width*100}%;height:${wall.h/height*100}%`}));
+    inner.append(h('span.putt-tee',{style:area(...hole.tee),'aria-hidden':'true'}));
+  }else{
+    inner.append(h('span.pool-baulk',{'aria-hidden':'true'}),h('span.pool-spot',{'aria-hidden':'true'}));
+  }
+  const aim=h('span.ball-aim',{'aria-hidden':'true'});
+  inner.append(aim);
+  const balls=golf?state.positions:state.balls;
+  const last=state.last;
+  const frames=replay?simulateBalls({surface,balls:golf?[last.start]:last.start,
+    angle:last.angle,speed:golf?golfSpeed(last.power):poolSpeed(last.power),record:true}).frames:null;
+  function ball(index,point){
+    const tint=golf?(index===displaySeat?'#fff6dc':'#e9b576'):palette[index===0?0:index===8?8:((index-1)%8)+1];
+    const style=ballStyle(...point)+`;--ball-color:${tint}`;
+    return h('span.game-ball',{style,dataset:{stripe:!golf&&index>8,cue:!golf&&index===0,ghost:golf&&index!==displaySeat},
+      title:golf?index===displaySeat?'Your ball':'Other player’s ball':index===0?'Cue ball':`Ball ${index}`},
+      !golf&&index>0?h('b',index):null);
+  }
+  const nodes=balls.map((point,index)=>{
+    const moving=frames&&(!golf||last.seat===index);
+    const start=moving?frames[0][golf?0:index]:index===0&&picked?picked:point;
+    if(!start)return null;
+    const node=ball(index,start);
+    if(moving){
+      let previous=start;
+      const keyframes=frames.map(frame=>{
+        const at=frame[golf?0:index];
+        if(at)previous=at;
+        return {left:`${previous[0]/width*100}%`,top:`${previous[1]/height*100}%`,
+          opacity:at?1:0,transform:at?'translate(-50%,-50%)':'translate(-50%,-50%) scale(.25)'};
+      });
+      node.animate(keyframes,{duration:1400,fill:'forwards'});
+    }
+    return node;
+  });
+  inner.append(...nodes.filter(Boolean));
+  const target=h('span.stroke-hint',{role:'status'});
+  const angle=h('input',{type:'range',min:-180,max:180,step:1,dataset:{padStep:3},value:options.angle,disabled:!shotActive,
+    oninput:()=>{options.angle=Number(angle.value);sync();}});
+  const power=h('input',{type:'range',min:golf?1:5,max:100,dataset:{padStep:4},value:options.power,disabled:!shotActive,
+    oninput:()=>{options.power=Number(power.value);sync();}});
+  const degrees=h('small'),force=h('small');
+  const onEight=!golf&&!state.breaking&&(state.groups[seat]?state.score[seat]===7:
+    !balls.some((point,index)=>point&&ballGroup(index)===1)||!balls.some((point,index)=>point&&ballGroup(index)===2));
+  const hit=h('button.rec-primary',{type:'button',onclick:()=>{
+    move({kind:golf?'putt':'shot',angle:options.angle,power:options.power,pocket:options.pocket,cue:options.cue});
+  }},golf?'Putt':state.breaking?'Break':'Shoot');
+  let current=origin;
+  const sync=()=>{
+    hit.disabled=!shotActive||!current||onEight&&options.pocket==null||state.ballInHand&&!options.cue;
+    aim.hidden=!shotActive||!current;
+    if(current)aim.style.cssText=`${area(...current)};transform:rotate(${options.angle}deg);width:${12+options.power*.33}%`;
+    degrees.textContent=options.angle+'°';
+    force.textContent=options.power+'%';
+    target.textContent=locked?'Ball in motion':state.ballInHand&&!options.cue?'Ball in hand. Tap the cloth to place the cue ball.':
+      onEight&&options.pocket==null?'Call a pocket for the 8.':onEight?`Called ${pocketNames[options.pocket]} pocket`:'Tap the surface or use the aim control.';
+  };
+  inner.addEventListener('pointerup',event=>{
+    if(!shotActive||event.target.closest('.ball-pocket'))return;
+    const rect=inner.getBoundingClientRect();
+    const x=(event.clientX-rect.left)/rect.width*width,y=(event.clientY-rect.top)/rect.height*height;
+    if(state.ballInHand&&!options.cue){
+      const placed=cuePlace(balls,x,y);
+      if(!placed){target.textContent='Choose a clear spot away from the pockets.';return;}
+      current=options.cue=placed;
+      nodes[0]?.setAttribute('style',ballStyle(x,y)+';--ball-color:#fbf4da');
+    }else if(current){
+      options.angle=Math.round(Math.atan2(y-current[1],x-current[0])*180/Math.PI);
+      angle.value=options.angle;
+    }
+    sync();
+  });
+  if(seat!==null)controls.append(
+    h('div.stroke-status',target,state.ballInHand?button('Reposition cue ball',()=>{options.cue=null;current=balls[0];sync();},!shotActive):null),
+    h('div.stroke-inputs',h('label',h('span','Aim',degrees),angle),
+      h('label',h('span','Power',force),power),hit));
+  sync();
+  return h('section.ball-game',
+    golf?h('div.course-strip',h('strong',`Hole ${(replay?last.hole:state.hole)+1}/${golfHoles.length} · ${hole.name}`),
+      h('span',seat!==null?`${state.putts[seat]}/${maxPutts} putts`:null)):null,
+    field,controls,
+    golf&&state.cards.some(card=>card.length)?h('div.course-card',state.cards.map((card,index)=>h('span',`${index===seat?'You':'Player '+(index+1)} · ${card.join(' / ')||'—'}`))):null);
+}

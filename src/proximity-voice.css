@@ -92,3 +92,4 @@ fieldset.voice-field { margin:0; padding:0; border:0; min-width:0; }
 .voice-safety-entry { padding:.6rem 0; border-bottom:1px solid var(--voice-border); }
 .voice-safety-entry p { margin:.5rem 0; }
 .voice-safety-entry textarea, .voice-row textarea { width:100%; padding:.5rem; font:inherit; border:1px solid var(--voice-border); border-radius:6px; }
+.voice-field:has(input[name="microphone"]) .voice-options{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr));}

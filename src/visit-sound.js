@@ -433,6 +433,27 @@ export function createVisitSound() {
       eventMusic = null; player.retired = true; retire(player);
     }, 6500);
   }
+  const gameTimbres={
+    'kite-calabash':[2920,.084,.19],dots:[1850,.095,.12],
+    'eight-ball':[1840,.055,.28],'mini-golf':[1280,.058,.22],
+  };
+  function gameCue(game,last) {
+    if (!noise || !enabled || context?.state !== 'running') return;
+    const [frequency,decay,level]=gameTimbres[game];
+    const impact=(delay,frequency,decay,level)=>{
+      const start=context.currentTime+delay;
+      const source=context.createBufferSource(), filter=context.createBiquadFilter(), gain=context.createGain();
+      source.buffer=noise;filter.type='bandpass';filter.frequency.value=frequency;filter.Q.value=1.1;
+      gain.gain.setValueAtTime(level,start);gain.gain.exponentialRampToValueAtTime(.001,start+decay);
+      source.connect(filter).connect(gain).connect(sfx);
+      source.start(start,Math.random()*2,decay+.01);
+      source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect();};
+    };
+    impact(0,frequency,decay,level);
+    if(game==='eight-ball'&&last.first>0)impact(last.break ? .18 : .25,frequency*1.28,.068,level*.75);
+    if(game==='mini-golf'&&last.holed)impact(.83,frequency*.50,.14,level*.58);
+  }
+
   function resultMusic(tone) {
     if (!musicOn || !enabled || context?.state !== 'running') return;
     const notes = tone==='win'||tone==='complete' ? [60,64,67,72,76,79,76,72] :
@@ -613,6 +634,7 @@ export function createVisitSound() {
     get enabled() { return enabled; },
     interruptSpeech,
     resultMusic,
+    gameCue,
     get music() { return musicOn; },
     setMusic(on) {
       musicOn = on;

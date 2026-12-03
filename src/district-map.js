@@ -1,8 +1,9 @@
+import { golfHoles } from './park-golf-rules.js';
 import { terraceShops } from './terrace-shops.js';
 import { commonsBounds, commonsGate } from './park-commons.js';
 import { parkWalkBounds, parkWalkTurn } from './park-link.js';
 import { mallForecourt, mallGarden, mallMapCenter, mallWing } from './mall-wing-layout.js';
-import { accraPark, gamesTerrace, mazeWalls, parkAccess, parkPaths, pondOutline } from './accra-park-layout.js';
+import { accraPark, gamesTerrace, parkGameTables, mazeWalls, parkAccess, parkPaths, pondOutline } from './accra-park-layout.js';
 import { exchange, exchangeBounds, exchangeShops, garden, gardenBounds, gardenDistrict, gardenGate, gardenWalk, grove } from './garden-layout.js';
 import { courtyard, courtyardBounds, courtyardName, districtRoad, shops, stalls } from './district.js';
 import { atrium, bridge, lift, mall, mallLevels, mallName, mallShops, stairs } from './mall-layout.js';
@@ -144,6 +145,9 @@ export function drawDistrictMap(canvas, size, camera) {
   for(const path of parkPaths)stroke(path,'#A69C83',Math.max(1,scale*1.50));
   rect(gamesTerrace.left,gamesTerrace.front,gamesTerrace.right-gamesTerrace.left,gamesTerrace.back-gamesTerrace.front,'#A68161');
   for(const shop of terraceShops)rect(shop.x-2,shop.z-1.88,4,3.76,shop.color);
+  rect(5.57,101.8,11.9,6.35,'#615944');
+  for(const table of parkGameTables.filter(table=>table.annex))rect(table.x-.92,table.z-.60,1.84,1.2,table.color);
+  for(const hole of golfHoles)rect(...hole.world,hole.width,hole.height,'#629469');
   rect(8,116,36,40,'#827A67');
   for(const {x,z,w,d} of mazeWalls)rect(x-w/2,z-d/2,w,d,'#243F33');
   if (size) return { ctx, X, Z, scale };

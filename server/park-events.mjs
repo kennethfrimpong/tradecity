@@ -1,13 +1,12 @@
 import { randomInt } from 'node:crypto';
-import { atEvent, eventIds, isParkTableEvent, parkEventTable } from '../src/recreation-layout.js';
+import { atEvent, eventCapacity, eventIds, isParkTableEvent, onPuttingCourse, parkEventTable, shotPace, supportsSolo } from '../src/recreation-layout.js';
 import { insidePark, mazeWalls, pondBands } from '../src/accra-park-layout.js';
-import { eventSnapshot, finishHunt, npcAction, playEvent, startEvent, takeStick } from '../src/park-event-rules.js';
+import { eventSnapshot, finishHunt, npcAction, parkOpponent, playEvent, startEvent, takeStick } from '../src/park-event-rules.js';
 
 const lobbyLife=5*60_000, roundLife=35*60_000, huntLife=5*60_000;
 const huntObstacles=[...mazeWalls,...pondBands.map(band=>({...band,w:Math.max(0,band.w-.8),d:band.d+.04}))
   .filter(band=>Math.abs(band.z-163.4)>1.16)];
 const boardModes=['solo','npc','multiplayer'];
-const npcNames={dame:'Nana Kofi',dominoes:'Auntie Esi',pilolo:'Akua'};
 
 function clearSegment(a,b){
   const distance=Math.hypot(b[0]-a[0],b[2]-a[2]),steps=Math.ceil(distance/.35);
@@ -26,7 +25,7 @@ export function createParkEvents({send,record,requestBoard,boardAudio,audience,n
   const busy=p=>p.inTaxi||p.dispatchCrew||p.terraceTable||p.mazeRun||p.mazeLobby;
   const tableAt=(p,game)=>p.at&&parkEventTable(game,p.at[0],p.at[2],p.at[1],3.2)?.tableId;
   const nearby=(p,game,table)=>p.at&&!busy(p)&&(isParkTableEvent(game)?tableAt(p,game)===table&&Boolean(table):atEvent(game,p.at[0],p.at[2],p.at[1],3.5));
-  const names=session=>[...session.people.map(p=>p.name),...(session.mode==='npc'?[npcNames[session.game]]:[])];
+  const names=session=>[...session.people.map(p=>p.name),...(session.mode==='npc'?[parkOpponent[session.game]]:[])];
   const rankKeys=room=>[...room.players.values()].filter(p=>p.name).map(rankingKey);
   function sendBoard(p,game,mode){
     requestBoard(p,game,mode,rankKeys(p.room));
@@ -62,7 +61,9 @@ export function createParkEvents({send,record,requestBoard,boardAudio,audience,n
     }
   }
   function begin(session,time){
-    session.state=startEvent(session.game,session.mode,time,random);
+    const seats=session.mode==='npc'?2:session.mode==='solo'&&session.game!=='mini-golf'?2:session.people.length;
+    session.state=startEvent(session.game,session.mode,time,random,seats);
+    session.shotAt=time;
     session.expires=time+(session.game==='pilolo'?huntLife:roundLife);
     session.botAt=time+680;
     if(session.table)boardAudio?.(session.room,session.table,session.game);
@@ -74,7 +75,8 @@ export function createParkEvents({send,record,requestBoard,boardAudio,audience,n
     const ms=Math.max(0,time-state.started);
     const entry=(members,points)=>({members:members.map(rankingKey),names:members.map(p=>p.name),points,ms});
     let results;
-    if(game==='pilolo')results=[entry(people,state.winner===0?4:3)];
+    if(game==='mini-golf')results=people.map((p,i)=>entry([p],100-state.score[i]));
+    else if(game==='pilolo')results=[entry(people,state.winner===0?4:3)];
     else if(mode==='solo')results=[entry(people,state.score[0])];
     else results=people.map((p,i)=>entry([p],state.winner===i?3:state.winner===-1?1:0));
     record(people,game,mode,results,rankKeys(session.room));
@@ -103,6 +105,7 @@ export function createParkEvents({send,record,requestBoard,boardAudio,audience,n
       if(current)return note(player,'Leave your current game first.');
       if(!eventIds.includes(game))return note(player,'This park game is unavailable.');
       if(!boardModes.includes(mode))return;
+      if(mode==='solo'&&!supportsSolo(game))return note(player,'Choose an NPC or play with people nearby.');
       const table=tableAt(player,game);
       if((message.table&&message.table!==table)||!nearby(player,game,table))return note(player,'Walk up to the activity marker first.');
       if(table&&([...room.players.values()].some(p=>p!==player&&p.chair?.table===table)||
@@ -110,7 +113,7 @@ export function createParkEvents({send,record,requestBoard,boardAudio,audience,n
       if(table)player.chair=null;
       if(mode==='multiplayer'){
         const open=[...sessions(room)].find(session=>session.game===game&&session.table===table&&session.mode===mode);
-        if(open?.people.length>=2||open?.state)return note(player,table?'This table is in use.':'A match is already running in this room.');
+        if(open?.people.length>=eventCapacity(game)||open?.state)return note(player,table?'This table is in use.':'A match is already running in this room.');
         if(open?.people.some(p=>rankingKey(p)===rankingKey(player)))return note(player,'Use a separate player profile to join this match.');
         const session=open??{room,game,table,mode,people:[],expires:time+lobbyLife,state:null};
         session.people.push(player);player.parkEvent=session;sessions(room).add(session);
@@ -123,7 +126,7 @@ export function createParkEvents({send,record,requestBoard,boardAudio,audience,n
     }
     if(!current)return;
     if(t==='park-start'&&!current.state&&current.people[0]===player){
-      if(current.people.length!==2)return note(player,'Wait for your friend to join.');
+      if(current.people.length<2)return note(player,'Wait for your friend to join.');
       if(current.people.some(p=>!nearby(p,current.game,current.table)))return note(player,'Meet by the activity marker before starting.');
       begin(current,time);announce(room);return;
     }
@@ -138,11 +141,13 @@ export function createParkEvents({send,record,requestBoard,boardAudio,audience,n
       }
       return;
     }
-    if(t!=='park-move'||!nearby(player,current.game,current.table))return;
-    if(message.revision!==state.revision)return;
+    const onCourse=current.game==='mini-golf'&&player.at&&onPuttingCourse(player.at[0],player.at[2],player.at[1]);
+    if(t!=='park-move'||!nearby(player,current.game,current.table)&&!onCourse)return;
+    if(message.revision!==state.revision||time<current.shotAt)return;
     const seat=current.people.indexOf(player);
-    if(playEvent(state,seat,message)){
-      current.botAt=time+530;
+    if(playEvent(state,seat,message,random)){
+      current.shotAt=time+shotPace(current.game);
+      current.botAt=time+Math.max(530,shotPace(current.game));
       change(current,time);
     }
   }
@@ -165,8 +170,9 @@ export function createParkEvents({send,record,requestBoard,boardAudio,audience,n
       if(!state)continue;
       if(session.mode!=='npc'||time<session.botAt)continue;
       const move=npcAction(state,random);
-      if(move&&playEvent(state,1,move)){
-        session.botAt=time+620;change(session,time);
+      if(move&&playEvent(state,1,move,random)){
+        session.shotAt=time+shotPace(session.game);
+        session.botAt=time+Math.max(620,shotPace(session.game));change(session,time);
       }
     }
   }

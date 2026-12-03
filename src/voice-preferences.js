@@ -11,7 +11,7 @@ export function readVoicePreferences() {
   return {
     enabled: Boolean(enabled),
     audience: ['friends', 'invite'].includes(audience) ? 'friends' : 'all',
-    mode: ['off', 'hold', 'tap'].includes(mode) ? mode : 'hold',
+    mode: ['off', 'hold', 'tap', 'open'].includes(mode) ? mode : 'hold',
     volume: Number.isFinite(volume) ? Math.max(0, Math.min(100, volume)) : 85,
   };
 }
