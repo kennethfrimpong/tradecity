@@ -55,7 +55,7 @@ const last=(p,t)=>p.socket.findLast(m=>m.t===t);
 
 test('shared Ludo fills slots with NPCs and accepts only the current revised move', () => {
   let time=0;
-  const {x,z}=parkGameTables[1];
+  const {x,z}=parkGameTables.find(table=>table.tableId==='ludo-a');
   const {room,players:[a,b],send}=fixture([[x,0,z],[x+1,0,z]]);
   const games=createTerraceGames(send,{now:()=>time,roll:()=>6});
   for(const p of [a,b])games.receive(p,{t:'table-join',game:'ludo'});
@@ -73,6 +73,37 @@ test('shared Ludo fills slots with NPCs and accepts only the current revised mov
   games.tick(room,time);
   games.leave(b);
   assert.equal(last(a,'table-state').phase,'idle');
+});
+
+test('two Chess tables in one room start independent clocks and rank a checkmate', () => {
+  let time=100;
+  const [west,east]=parkGameTables.filter(table=>table.id==='chess');
+  const at=table=>[table.x,0,table.z];
+  const {room,players:[a,b,c,d],send}=fixture([at(west),at(west),at(east),at(east)]);
+  const results=[];
+  const games=createTerraceGames(send,{now:()=>time,record:(players,game,winner)=>results.push({players,game,winner})});
+  games.receive(a,{t:'table-join',game:'chess',table:east.tableId});
+  assert.equal(a.terraceTable,undefined);
+  for(const [players,table] of [[[a,b],west],[[c,d],east]]){
+    for(const p of players)games.receive(p,{t:'table-join',game:'chess',table:table.tableId});
+    games.receive(players[0],{t:'table-start'});
+  }
+  const move=(p,from,to,revision)=>games.receive(p,{t:'table-move',kind:'chess',from,to,revision});
+  move(a,'e2','e5',0);
+  assert.equal(last(a,'table-state').round.revision,0);
+  time+=1_000;
+  move(a,'f2','f3',0);
+  assert.equal(last(a,'table-state').round.clock.remaining[0],604_000);
+  move(b,'e7','e5',1);
+  move(a,'g2','g4',2);
+  move(b,'d8','h4',3);
+  assert.equal(last(a,'table-state').round.result,'Checkmate');
+  assert.equal(last(a,'table-state').round.winner,1);
+  assert.deepEqual(results[0],{players:[a,b],game:'chess',winner:1});
+  assert.equal(last(c,'table-state').round.revision,0);
+  time+=600_000;games.tick(room,time);
+  assert.equal(last(c,'table-state').round.result,'Time expired');
+  assert.equal(last(d,'table-state').round.winner,1);
 });
 
 test('driver and mate complete three stops and collect each fare once', () => {

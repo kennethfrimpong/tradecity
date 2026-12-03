@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { h } from './business/kit.js';
-import { atEvent,eventIds,eventModes,events,modeLabel } from './recreation-layout.js';
+import { atEvent,eventIds,eventModes,events,isParkTableEvent,modeLabel,parkEventTable } from './recreation-layout.js';
+import { parkTableArrivalId } from './accra-park-layout.js';
 import { beatOffsets,chaskeleZones,eventSnapshot,expireTimedRound,finishHunt,meterPhase,npcAction,penaltyZones,playEvent,startEvent,takeStick,targetZone } from './park-event-rules.js';
 import { dots } from './park-table-rules.js';
 import { actor } from './visit-people.js';
@@ -99,6 +100,7 @@ function fieldPanel(view,seat,move){
 
 export function createParkEventUI({button,dialog,strip,collect,player,send,room,onOpen,onClose,canOpen}){
   let connected=false,selected='dame',active=null,offline=null,board=null,mode='solo',tab='play',scope='city',notice='',lobbies=[];
+  let tableId;
   let selectDame=[],selectDomino=null,offset=0,botAt=0,sticks=[],offlineView;
   let worldScene,findRoute,rivalActor,rivalLoading=false,rivalRoute=null,rivalStarted=null;
   const target=new THREE.Vector3();
@@ -110,13 +112,14 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
   };
   const eventNow=()=>Date.now()+offset;
   const request=(t,fields={})=>send({t:'park-'+t,...fields});
+  const tableAt=id=>parkEventTable(id,player.x,player.z,player.y)?.tableId;
   const stateMode=()=>offline?.mode??active?.mode;
   const fresh=()=>{active=null;offline=null;offlineView=null;notice='';selectDame=[];selectDomino=null;};
   const missed=()=>{notice='The round is waiting for a room connection.';draw();};
   const names=()=>active?.names??(offline?.mode==='npc'?['You','Park opponent']:['You']);
   const start=next=>{
     fresh();mode=next;
-    if(connected){if(!request('play',{game:selected,mode:next}))missed();return;}
+    if(connected){if(!request('play',{game:selected,table:tableId,mode:next}))missed();return;}
     if(next==='multiplayer')return;
     offline=startEvent(selected,next,Date.now());
     botAt=Date.now()+530;
@@ -156,7 +159,7 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
   }
   const formatTime=ms=>`${Math.floor(ms/60000)}:${String(Math.floor(ms/1000)%60).padStart(2,'0')}`;
   function menu(){
-    const lobby=lobbies.find(l=>l.game===selected);
+    const lobby=lobbies.find(l=>l.game===selected&&l.table===tableId);
     return h('div.rec-content',h('p.rec-lede',events[selected].summary),
       action(soloNames[selected],()=>start('solo'),'primary'),
       action('Play against an NPC',()=>start('npc')),
@@ -166,7 +169,7 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
   function lobby(){
     return h('div.rec-content',h('p',active.host?'Share the invite and meet here.':'Waiting for the host to start.'),
       h('ol.rec-players',active.names.map(name=>h('li',name))),
-      activityInvite(room(),'park-'+selected,'Park game room invite'),
+      activityInvite(room(),tableId?parkTableArrivalId(tableId):'park-'+selected,'Park game room invite'),
       active.host?action('Start match',()=>request('start'),'primary',active.names.length<2):null,
       action('Leave lobby',()=>request('leave')));
   }
@@ -193,7 +196,8 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
   function draw(){
     if(!dialog.open)return;
     const focus=document.activeElement?.dataset.eventKey;
-    dialog.replaceChildren(recreationHeader(dialog,events[selected].venue,events[selected].name,'park-event-title'),
+    const venue=tableId?`${events[selected].venue} · Table ${tableId.at(-1).toUpperCase()}`:events[selected].venue;
+    dialog.replaceChildren(recreationHeader(dialog,venue,events[selected].name,'park-event-title'),
       h('nav.park-filter.park-event-tabs', [['play','Play'],['board','Rankings'],['rules','Rules']].map(([id,label])=>
         h('button',{type:'button','aria-pressed':tab===id,onclick:()=>changeTab(id)},label))),
       tab==='board'?leaderboard():tab==='rules'?h('div.rec-content',h('p',instructions[selected])):
@@ -202,14 +206,15 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
     if(focus)Array.from(dialog.querySelectorAll('[data-event-key]')).find(el=>el.dataset.eventKey===focus&&!el.disabled)?.focus();
   }
   function nearby(){
-    return eventIds.find(id=>atEvent(id,player.x,player.z,player.y));
+    return eventIds.find(id=>isParkTableEvent(id)?tableAt(id):atEvent(id,player.x,player.z,player.y));
   }
   function open(){
     if(dialog.open||!canOpen())return;
     const closeGame=nearby();
     if(!closeGame&&!offline&&!active)return;
-    if(closeGame&&closeGame!==selected&&(active?.phase==='finished'||offline?.winner!=null))fresh();
-    if(!offline&&!active)selected=closeGame??selected;
+    const nextTable=tableAt(closeGame);
+    if(closeGame&&(closeGame!==selected||nextTable!==tableId)&&(active?.phase==='finished'||offline?.winner!=null))fresh();
+    if(!offline&&!active){selected=closeGame??selected;tableId=nextTable;}
     tab='play';onOpen();dialog.showModal();draw();
     dialog.querySelector('h1')?.focus();
     if(connected)request('sync');
@@ -334,7 +339,7 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
         if(message.phase==='idle'){active=null;notice=message.reason??'';}
         else {
           const previous=active?.phase;
-          active=message;selected=message.game;mode=message.mode;
+          active=message;selected=message.game;mode=message.mode;tableId=message.table;
           if(message.state)offset=message.state.time-Date.now();
           selectDame=[];selectDomino=null;
           if(message.game==='pilolo'&&message.phase==='playing'&&previous!=='playing'&&dialog.open)dialog.close();

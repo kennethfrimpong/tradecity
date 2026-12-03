@@ -1,5 +1,41 @@
-export const gameNames = { oware: 'Oware', ludo: 'Ludo' };
+import { Chess } from 'chess.js';
+
+export const gameNames = { chess: 'Chess', oware: 'Oware', ludo: 'Ludo' };
 export const ludoColors = ['Red', 'Gold', 'Green', 'Blue'];
+export const tableSeats = game => game === 'ludo' ? 4 : 2;
+const chessClockMs = 600_000;
+const chessIncrementMs = 5_000;
+
+const chessMoves = board => board.moves({verbose:true}).map(({from,to,promotion})=>({kind:'chess',from,to,promotion}));
+
+export function expireChessClock(state,time){
+  if(state.game!=='chess'||state.winner!==null||!state.clock||time-state.clock.since<state.clock.remaining[state.turn])return false;
+  state.clock.remaining[state.turn]=0;
+  const opponent=state.turn===0?'b':'w';
+  const canMate=state.chess.board().flat().some(piece=>piece?.color===opponent&&piece.type!=='k');
+  state.winner=canMate?1-state.turn:-1;
+  state.result='Time expired';state.revision++;
+  return true;
+}
+
+function moveChess(state,move,time){
+  if(move.kind!=='chess'||typeof move.from!=='string'||typeof move.to!=='string'||
+    !/^[a-h][1-8]$/.test(move.from)||!/^[a-h][1-8]$/.test(move.to)||
+    move.promotion!==undefined&&!['q','r','b','n'].includes(move.promotion))return false;
+  let played;
+  try {played=state.chess.move({from:move.from,to:move.to,promotion:move.promotion});}
+  catch {return false;}
+  const {from,to,san,captured}=played;
+  state.last={seat:state.turn,from,to,san,captured};
+  if(state.clock){
+    state.clock.remaining[state.turn]+=chessIncrementMs-Math.max(0,time-state.clock.since);
+    state.clock.since=time;
+  }
+  state.turn=1-state.turn;
+  if(state.chess.isCheckmate()){state.winner=1-state.turn;state.result='Checkmate';}
+  else if(state.chess.isDraw()){state.winner=-1;state.result=state.chess.isStalemate()?'Stalemate':'Drawn position';}
+  return true;
+}
 
 function sow(pits, from) {
   const after = [...pits];
@@ -132,8 +168,9 @@ function moveLudo(state, move, roll) {
   return true;
 }
 
-export function newTableGame(game, seats) {
+export function newTableGame(game, seats, startTime) {
   const round = { game, turn: 0, winner: null, last: null, revision: 0 };
+  if(game==='chess')return {...round,chess:new Chess(),clock:startTime===undefined?null:{since:startTime,remaining:[chessClockMs,chessClockMs]}};
   if (game === 'oware') {
     const pits = Array(12).fill(4);
     return { ...round, pits, score: [0, 0], positions: new Map([[[0, ...pits].join(','), 1]]) };
@@ -141,21 +178,31 @@ export function newTableGame(game, seats) {
   return { ...round, tokens: Array.from({ length: seats }, () => Array(4).fill(-1)), die: null, sixes: 0 };
 }
 
-export function tableMove(state, seat, move, roll) {
+export function tableMove(state, seat, move, roll, time=Date.now()) {
   if (state.winner !== null || seat !== state.turn) return false;
-  const moved = state.game === 'oware' ? moveOware(state, move) : moveLudo(state, move, roll);
+  const moved = state.game === 'chess' ? moveChess(state,move,time) : state.game === 'oware' ? moveOware(state, move) : moveLudo(state, move, roll);
   if (moved) state.revision++;
   return moved;
 }
 
 export function tableSnapshot(state) {
-  const { positions, ...visible } = state;
+  const { positions,chess, ...visible } = state;
+  if(chess)return {...visible,board:chess.board().flat(),check:chess.inCheck(),legal:state.winner===null?chessMoves(chess):[]};
   return { ...visible, legal: state.winner !== null ? [] :
     state.game === 'oware' ? owareMoves(state) : ludoMoves(state).map(choice => choice.index) };
 }
 
 export function npcTableMove(state, random = Math.random) {
   const pick = choices => choices[Math.floor(random() * choices.length)];
+  if(state.chess){
+    const value={p:1,n:3,b:3,r:5,q:9,k:0};
+    const options=state.chess.moves({verbose:true}).map(move=>({move,score:
+      (move.san.endsWith('#')?100:0)+(value[move.captured]??0)*3+(value[move.promotion]??0)*2+
+      ('cdef'.includes(move.to[0])&&'3456'.includes(move.to[1])?.75:0)+random()}));
+    options.sort((a,b)=>b.score-a.score);
+    const {from,to,promotion}=options[0].move;
+    return {kind:'chess',from,to,promotion};
+  }
   if (state.game === 'oware') {
     const choices = owareMoves(state);
     const preference = index => {

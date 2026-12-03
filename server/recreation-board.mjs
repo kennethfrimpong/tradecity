@@ -2,7 +2,7 @@ import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { hideGame,hideRoles } from '../src/hide-seek-layout.js';
 import { eventIds, eventModes } from '../src/recreation-layout.js';
 
-const games=new Set([...eventIds,'oware','ludo','dispatch']);
+const games=new Set([...eventIds,'chess','oware','ludo','dispatch']);
 const DAY=86_400_000;
 const limit=80;
 export function weekStart(time) {

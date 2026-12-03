@@ -1,4 +1,5 @@
 import { h } from './business/kit.js';
+import { roomCodeLink } from './room-code.js';
 import { atMazeFinish, atMazeStart, inMazeCourse, mazeCheckpointCount, mazeMarkerAt } from './accra-park-layout.js';
 import './park-maze-ui.css';
 
@@ -32,12 +33,12 @@ export function createMazeUI({button,dialog,strip,player,send,room,onOpen,onClos
   function copyInvite(){
     const code=room()?.code;
     if(!code)return;
-    const url=new URL(location.href);
-    url.search='';url.hash='';
-    for(const [key,value] of Object.entries({city:'tradecity',arrival:'accra-park',enter:'1',room:code}))url.searchParams.set(key,value);
+    const url=new URL(location.pathname,location.origin);
+    for(const [key,value] of Object.entries({city:'tradecity',arrival:'accra-park',enter:'1'}))url.searchParams.set(key,value);
+    const link=roomCodeLink(url,code);
     const field=dialog.querySelector('input');
-    if(field){field.value=url.href;field.hidden=false;field.focus();field.select();}
-    navigator.clipboard?.writeText(url.href).then(()=>{const message=dialog.querySelector('.maze-notice');if(message)message.textContent='Invite link copied.';}).catch(()=>{});
+    if(field){field.value=link;field.hidden=false;field.focus();field.select();}
+    navigator.clipboard?.writeText(link).then(()=>{const message=dialog.querySelector('.maze-notice');if(message)message.textContent='Invite link copied.';}).catch(()=>{});
   }
   function playView() {
     const run=currentState();

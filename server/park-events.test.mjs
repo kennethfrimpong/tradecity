@@ -110,6 +110,23 @@ function roomFixture(){
     record:(...args)=>records.push(args),requestBoard(){},now:()=>time,random});
   return {a,b,room,records,events,advance:ms=>time+=ms};
 }
+
+test('the two Dame tables in one room have independent lobbies',()=>{
+  const {room,a,b,events:activity}=roomFixture();
+  const west=[64.6,0,128.7],east=[60.65,0,128.7];
+  const c={...a,name:'Kofi',recreationId:'kofi',id:3,socket:[],at:west};
+  const d={...b,name:'Akua',recreationId:'akua',id:4,socket:[],at:east};
+  room.players.set(c.id,c);room.players.set(d.id,d);
+  a.at=west;b.at=east;
+  for(const player of [a,b,c,d])activity.receive(player,{t:'park-play',game:'dame',mode:'multiplayer'});
+  activity.receive(a,{t:'park-start'});
+  activity.receive(b,{t:'park-start'});
+  assert.equal(last(a,'park-state').phase,'playing');
+  assert.equal(last(d,'park-state').phase,'playing');
+  assert.notEqual(a.parkEvent,b.parkEvent);
+  assert.deepEqual(last(a,'park-state').names,[a.name,c.name]);
+  assert.deepEqual(last(d,'park-state').names,[b.name,d.name]);
+});
 const last=(p,t)=>p.socket.findLast(message=>message.t===t);
 
 test('Pilolo rejects out-of-range pickup and teleports and shares the daily course with the team',()=>{

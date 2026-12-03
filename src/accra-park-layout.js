@@ -114,28 +114,50 @@ export const parkBackdropTrees=Array.from({length:23},(_,i)=>{
 });
 
 // The terrace is beside the lawn pavilion, outside the main walking lanes.
-export const gamesTerrace={left:61.8,right:67.4,front:118.1,back:134.65};
+export const gamesTerrace={left:58.6,right:67.26,front:112.4,back:134.65};
 export const gamesPlace={
   id:'park-games',name:'Games Terrace',category:'Park recreation',location:'Accra Park',
-  point:[61.9,123.1],look:[64.7,124.6],keywords:'oware ludo checkers board games table terrace courtyard recreation',
+  point:[62.7,113.2],look:[64.6,115.4],keywords:'chess oware ludo dominoes checkers board games table terrace courtyard recreation',
 };
-export const parkGameTables=[
-  {id:'oware',x:64.6,z:120.3},
-  {id:'ludo',x:64.6,z:124.5},
-  {id:'dame',x:64.6,z:128.7},
-  {id:'dominoes',x:64.6,z:132.7},
+export const parkGameSections=[
+  {id:'chess',name:'Chess',z:115.4,color:'#415575',seats:2},
+  {id:'oware',name:'Oware',z:120.3,color:'#79583c',seats:2},
+  {id:'ludo',name:'Ludo',z:124.5,color:'#436b60',seats:4},
+  {id:'dame',name:'Dame',z:128.7,color:'#675468',seats:2},
+  {id:'dominoes',name:'Dominoes',z:132.7,color:'#76534c',seats:4},
 ];
+export const parkGameTables=parkGameSections.flatMap(section=>[64.6,60.65].map((x,index)=>({
+  ...section,x,station:index===0?'A':'B',tableId:`${section.id}-${index===0?'a':'b'}`,
+})));
+
 export function parkGameSeat(table,side) {
-  return {x:table.x,y:.04,z:table.z+side*.74,facing:side<0?Math.PI:0,label:'games seat'};
+  const across=Math.abs(side)===2;
+  return {x:table.x+(across?Math.sign(side)*1.02:0),y:.04,z:table.z+(across?0:side*.77),
+    facing:across?-Math.sign(side)*Math.PI/2:side<0?Math.PI:0,label:table.name+' seat'};
 }
 
-export function nearParkTable(id, x, z, y, radius = 2.12) {
-  const table = parkGameTables.find(table => table.id === id);
-  return Boolean(table && Math.abs(y) < .65 && Math.hypot(x-table.x,z-table.z) < radius);
+export function nearestParkTable(x,z,y,radius=2.12,match=()=>true){
+  if(Math.abs(y)>=.65)return null;
+  let closest=null;
+  for(const table of parkGameTables){
+    if(!match(table))continue;
+    const distance=Math.hypot(x-table.x,z-table.z);
+    if(distance<radius){radius=distance;closest=table;}
+  }
+  return closest;
 }
 
-export const terraceArrival = { id:'games-terrace', name:'Games Terrace', description:'Oware, Ludo and park seating',
+export function nearParkTable(id,x,z,y,radius=2.12){
+  return Boolean(nearestParkTable(x,z,y,radius,table=>table.id===id||table.tableId===id));
+}
+export const terraceArrival = { id:'games-terrace', name:'Games Terrace', description:'Chess, Oware, Ludo, Dame and Dominoes',
   x:62.9,z:120.3,yaw:Math.PI/2,pitch:.15 };
+export const parkTableArrivalId=tableId=>'terrace-'+tableId;
+export const parkTableArrivals=parkGameTables.map(table=>({
+  id:parkTableArrivalId(table.tableId),name:`${table.name} · Table ${table.station}`,
+  description:'Games Terrace',x:table.x+(table.station==='A'?-1.65:1.65),z:table.z,
+  yaw:table.station==='A'?Math.PI/2:-Math.PI/2,pitch:.15,
+}));
 
 export const parkAccess = {
   approach:[69.24,87.5,73.70,96.46],

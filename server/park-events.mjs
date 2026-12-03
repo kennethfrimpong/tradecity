@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import { atEvent, eventIds } from '../src/recreation-layout.js';
+import { atEvent, eventIds, isParkTableEvent, parkEventTable } from '../src/recreation-layout.js';
 import { insidePark, mazeWalls, pondBands } from '../src/accra-park-layout.js';
 import { expireTimedRound, eventSnapshot, finishHunt, npcAction, playEvent, startEvent, takeStick } from '../src/park-event-rules.js';
 
@@ -25,7 +25,8 @@ export function createParkEvents({send,record,requestBoard,now=Date.now,random=(
   const note=(player,reason)=>push(player,{t:'park-note',reason});
   const sessions=room=>room.parkEvents??=new Set();
   const busy=p=>p.inTaxi||p.dispatchCrew||p.terraceTable||p.mazeRun||p.mazeLobby;
-  const nearby=(p,game)=>p.at&&!busy(p)&&atEvent(game,p.at[0],p.at[2],p.at[1],3.5);
+  const tableAt=(p,game)=>p.at&&parkEventTable(game,p.at[0],p.at[2],p.at[1],3.2)?.tableId;
+  const nearby=(p,game,table)=>p.at&&!busy(p)&&(isParkTableEvent(game)?tableAt(p,game)===table&&Boolean(table):atEvent(game,p.at[0],p.at[2],p.at[1],3.5));
   const names=session=>[...session.people.map(p=>p.name),...(session.mode==='npc'?[npcNames[session.game]]:[])];
   const rankKeys=room=>[...room.players.values()].filter(p=>p.name).map(rankingKey);
   function sendBoard(p,game,mode){
@@ -33,11 +34,11 @@ export function createParkEvents({send,record,requestBoard,now=Date.now,random=(
   }
   function sync(p){
     push(p,{t:'park-lobbies',games:[...sessions(p.room)].filter(session=>session.mode==='multiplayer')
-      .map(session=>({game:session.game,count:session.people.length,playing:Boolean(session.state)}))});
+      .map(session=>({game:session.game,table:session.table,count:session.people.length,playing:Boolean(session.state)}))});
   }
   function announce(room){for(const p of room.players.values())sync(p);}
   function publish(session,time=now()){
-    for(const [seat,p] of session.people.entries())push(p,{t:'park-state',game:session.game,mode:session.mode,
+    for(const [seat,p] of session.people.entries())push(p,{t:'park-state',game:session.game,table:session.table,mode:session.mode,
       phase:!session.state?'lobby':session.state.winner===null?'playing':'finished',
       seat,names:names(session),host:seat===0,state:session.state&&eventSnapshot(session.state,seat,time)});
   }
@@ -98,16 +99,17 @@ export function createParkEvents({send,record,requestBoard,now=Date.now,random=(
     if(t==='park-play'){
       if(current)return note(player,'Leave your current game first.');
       if(!eventIds.includes(game)||!boardModes.includes(mode))return;
-      if(!nearby(player,game))return note(player,'Walk up to the activity marker first.');
+      const table=tableAt(player,game);
+      if((message.table&&message.table!==table)||!nearby(player,game,table))return note(player,'Walk up to the activity marker first.');
       if(mode==='multiplayer'){
-        const open=[...sessions(room)].find(session=>session.game===game&&session.mode===mode);
-        if(open?.people.length>=2||open?.state)return note(player,'A match is already running in this room.');
+        const open=[...sessions(room)].find(session=>session.game===game&&session.table===table&&session.mode===mode);
+        if(open?.people.length>=2||open?.state)return note(player,table?'This table is in use.':'A match is already running in this room.');
         if(open?.people.some(p=>rankingKey(p)===rankingKey(player)))return note(player,'Use a separate player profile to join this match.');
-        const session=open??{room,game,mode,people:[],expires:time+lobbyLife,state:null};
+        const session=open??{room,game,table,mode,people:[],expires:time+lobbyLife,state:null};
         session.people.push(player);player.parkEvent=session;sessions(room).add(session);
         publish(session,time);announce(room);
       } else {
-        const session={room,game,mode,people:[player]};
+        const session={room,game,table,mode,people:[player]};
         player.parkEvent=session;sessions(room).add(session);begin(session,time);
       }
       return;
@@ -115,7 +117,7 @@ export function createParkEvents({send,record,requestBoard,now=Date.now,random=(
     if(!current)return;
     if(t==='park-start'&&!current.state&&current.people[0]===player){
       if(current.people.length!==2)return note(player,'Wait for your friend to join.');
-      if(current.people.some(p=>!nearby(p,current.game)))return note(player,'Meet by the activity marker before starting.');
+      if(current.people.some(p=>!nearby(p,current.game,current.table)))return note(player,'Meet by the activity marker before starting.');
       begin(current,time);announce(room);return;
     }
     const state=current.state;
@@ -129,7 +131,7 @@ export function createParkEvents({send,record,requestBoard,now=Date.now,random=(
       }
       return;
     }
-    if(t!=='park-move'||!nearby(player,current.game))return;
+    if(t!=='park-move'||!nearby(player,current.game,current.table))return;
     const simultaneous=portable.has(current.game)&&current.mode!=='solo';
     const exchange=current.game==='ampe'?state.count:state.shots?.reduce((sum,n)=>sum+n,0);
     if(simultaneous?message.exchange!==exchange:message.revision!==state.revision)return;

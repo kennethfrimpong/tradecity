@@ -1,3 +1,5 @@
+import { nearestParkTable } from './accra-park-layout.js';
+
 export const events = {
   dame:{name:'Dame',venue:'Games Terrace',point:[62.95,128.7],look:[64.6,128.7],
     summary:'Plan a capture, challenge an NPC, or sit across from a friend.'},
@@ -15,8 +17,11 @@ export const events = {
 export const eventIds=Object.keys(events);
 export const eventModes=['solo','npc','multiplayer'];
 export const modeLabel={solo:'Solo',npc:'vs NPC',multiplayer:'Multiplayer'};
+export const isParkTableEvent=id=>id==='dame'||id==='dominoes';
+export const parkEventTable=(id,x,z,y,radius=2.4)=>isParkTableEvent(id)?nearestParkTable(x,z,y,radius,table=>table.id===id):null;
 
 export function atEvent(id,x,z,y,radius=2.4){
+  if(isParkTableEvent(id))return Boolean(parkEventTable(id,x,z,y,radius));
   const point=Object.hasOwn(events,id)?events[id].point:null;
   return Boolean(point && Math.abs(y)<.65 && Math.hypot(x-point[0],z-point[1])<=radius);
 }

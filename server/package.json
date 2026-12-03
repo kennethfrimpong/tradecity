@@ -4,7 +4,15 @@
   "private": true,
   "type": "module",
   "description": "WebSocket room server for TradeCity's shared street",
-  "scripts": { "start": "node rooms.mjs", "load": "node loadtest.mjs" },
-  "engines": { "node": ">=22" },
-  "dependencies": { "ws": "^8.18.0" }
+  "scripts": {
+    "start": "node rooms.mjs",
+    "load": "node loadtest.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "chess.js": "1.4.0",
+    "ws": "^8.18.0"
+  }
 }

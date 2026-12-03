@@ -636,7 +636,7 @@ function worker() {
       });
     } else if (message?.t === 'recreation-result') {
       const game=message.board.game;
-      const type=game==='hide-seek'?'seek-board':game==='dispatch'?'dispatch-board':['oware','ludo'].includes(game)?'table-board':'park-board';
+      const type=game==='hide-seek'?'seek-board':game==='dispatch'?'dispatch-board':['chess','oware','ludo'].includes(game)?'table-board':'park-board';
       for(const [room,id] of message.recipients){
         const player=rooms.get(room)?.players.get(id);
         if(player)send(player.socket,{t:type,...message.board,saved:message.saved});

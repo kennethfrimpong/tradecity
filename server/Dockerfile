@@ -8,7 +8,7 @@ COPY server/park-maze.mjs server/park-maze-board.mjs server/terrace-games.mjs se
 COPY src/accra-brand-catalog.js src/east-business-catalog.js src/east-junction-layout.js src/high-street.js src/mall-layout.js src/mall-wing-layout.js src/garden-layout.js /src/
 COPY src/accra-park-layout.js src/terrace-rules.js src/dispatch-route.js src/recreation-layout.js src/park-table-rules.js src/park-event-rules.js src/hide-seek-layout.js src/palm-court-layout.js /src/
 COPY server/ride-stops.mjs /server/
-RUN printf '{"type":"module"}\n' > /src/package.json
+RUN printf '{"type":"module"}\n' > /src/package.json && ln -s /app/node_modules /src/node_modules
 RUN mkdir /ops && chown node:node /ops
 USER node
 ENV NODE_ENV=production PORT=2567

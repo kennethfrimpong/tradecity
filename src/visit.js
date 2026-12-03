@@ -972,7 +972,9 @@ function updateCamera(dt, first = false) {
 function interact(jumpIfIdle = false) {
   if (modalOpen() || riding) return;
   if(hideSeek.active()){hideSeek.tag();return;}
-  if (seated) standUp();
+  if(seated&&!terraceButton.hidden)terraceButton.click();
+  else if(seated&&!parkEventButton.hidden)parkEventButton.click();
+  else if (seated) standUp();
   else if (!liftButton.hidden) liftButton.click();
   else if (!shopButton.hidden) browse();
   else if (!seekButton.hidden) seekButton.click();
@@ -1406,6 +1408,7 @@ async function run(profile, openVoice) {
     if(!modalOpen()){
       if(!hunting){updateHint();updateTalkers();minimap.update(timestamp);}
     }
+    terrace.tick();
     world.trackLight(player.x,player.z,player.y);
     engagement.tick(timestamp, player, camera, world.walls, !modalOpen() && hudMenu.hidden);
     // Lift: a chime and the doors whenever the car opens at a floor.

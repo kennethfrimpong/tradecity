@@ -1,13 +1,47 @@
 import { h } from './business/kit.js';
 import { roomCodeLink } from './room-code.js';
-import { nearParkTable } from './accra-park-layout.js';
-import { gameNames, ludoCell, ludoColors, ludoHomes, ludoSafeCells, ludoTrack, newTableGame, npcTableMove, tableMove, tableSnapshot } from './terrace-rules.js';
+import { nearestParkTable,parkTableArrivalId } from './accra-park-layout.js';
+import { gameNames, ludoCell, ludoColors, ludoHomes, ludoSafeCells, ludoTrack, newTableGame, npcTableMove, tableMove, tableSeats, tableSnapshot } from './terrace-rules.js';
 import './recreation-ui.css';
 
 const gameIds = Object.keys(gameNames);
 const control = (text, onclick, primary = false, disabled = false) =>
   h('button',{type:'button', className:primary?'rec-primary':'rec-control',onclick,disabled},text);
 const cellClass = index => 'rec-color-'+index;
+const summaries={chess:'Play a 10-minute game with a five-second increment, or practice with a park regular.',
+  oware:'Sow seeds across the board and capture them in pairs or threes.',ludo:'Bring your four pieces around the board and into home.'};
+const rulesCopy={
+  chess:'Choose a piece to see its legal moves. Checkmate wins. The board handles special moves, promotion and drawn positions. Each player has 10 minutes, with 5 seconds added after each move in a shared match.',
+  oware:'Pick a pit in your row. Sow one seed per pit. If the final seed leaves two or three in an opposing pit, capture those seeds and adjacent qualifying pits behind it. Feed an empty opposing row when you can. A capture that empties the opponent’s row is skipped. Win with 25 seeds.',
+  ludo:'Roll a six to leave the yard and roll again on a six. Three sixes in a row end the turn. Land on an opponent to send their piece back, except on starred squares. Reach home with an exact roll. This table uses classic forward captures.',
+};
+const pieceGlyph={k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
+const pieceName={k:'king',q:'queen',r:'rook',b:'bishop',n:'knight',p:'pawn'};
+const letter=index=>'abcdefgh'[index];
+
+function chessBoard(round,seat,origin,choose){
+  const squares=round.board.map((piece,index)=>{
+    const x=index%8,y=Math.floor(index/8);
+    return {piece,x,y,square:letter(x)+(8-y)};
+  });
+  if(seat===1)squares.reverse();
+  const destinations=new Set(round.legal.filter(move=>move.from===origin).map(move=>move.to));
+  const sources=new Set(round.legal.map(move=>move.from));
+  const playing=round.turn===seat&&round.winner===null;
+  return h('div.chess-board',{'aria-label':'Chess board'},squares.map(({piece,x,y,square})=>h('button.chess-square',{
+    type:'button',disabled:!playing||(!destinations.has(square)&&!sources.has(square)),
+    dataset:{dark:Boolean((x+y)%2),piece:piece?.color??'',move:square,target:destinations.has(square),last:[round.last?.from,round.last?.to].includes(square)},
+    'aria-label':piece?`${square} ${piece.color==='w'?'white':'black'} ${pieceName[piece.type]}`:square,
+    'aria-pressed':origin===square,onclick:()=>choose(square),
+  },piece?h('span.chess-piece',pieceGlyph[piece.type]):null,
+    (seat===0?x===0:x===7)?h('span.chess-rank',String(8-y)):null,
+    (seat===0?y===7:y===0)?h('span.chess-file',letter(x)):null)));
+}
+
+const displayClock=ms=>{
+  const seconds=Math.ceil(Math.max(0,ms)/1000);
+  return `${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`;
+};
 
 export function recreationHeader(dialog, place, title, id) {
   return h('header.rec-head',h('div',h('p',place),h('h1',{id,tabIndex:-1},title)),
@@ -76,10 +110,11 @@ function ludoBoard(round, seat, playing, move) {
 
 export function createTerraceUI({button, dialog, player, room, send, onOpen,onClose}) {
   let connected=false, tables=[], selected='oware', online=null, solo=null, timer, notice='', rules=false, ranking=false, board=null;
+  let tableId=null,chessFrom=null,promotions=[],clockOffset=0;
   const myTable=()=>online?.phase&&online.phase!=='idle';
-  const near=game=>nearParkTable(game,player.x,player.z,player.y);
+  const nearby=()=>nearestParkTable(player.x,player.z,player.y,2.12,table=>gameIds.includes(table.id));
   const action=(type,fields={})=>{if(!send({t:'table-'+type,...fields})){notice='Connect to the shared street to play with friends.';draw();}};
-  function reset() { clearTimeout(timer);solo=null;online=null;notice=''; }
+  function reset() { clearTimeout(timer);solo=null;online=null;notice='';chessFrom=null;promotions=[]; }
   function soloTurn() {
     if(!solo || solo.round.winner!==null || solo.round.turn===0 || !dialog.open)return;
     timer=setTimeout(()=>{
@@ -91,20 +126,29 @@ export function createTerraceUI({button, dialog, player, room, send, onOpen,onCl
   }
   function startSolo(){
     reset();
-    solo={round:newTableGame(selected,selected==='oware'?2:4),players:selected==='oware'?['You','Auntie Esi']:['You','Kojo','Abena','Kofi']};
+    solo={round:newTableGame(selected,tableSeats(selected)),players:selected==='ludo'?['You','Kojo','Abena','Kofi']:['You',selected==='chess'?'Nana Kofi':'Auntie Esi']};
     draw();
   }
-  function turn(kind,index){
+  function submit(move){
     if(solo){
-      if(tableMove(solo.round,0,{kind,index},()=>1+Math.floor(Math.random()*6))){draw();soloTurn();}
-    } else action('move',{kind,index,revision:online?.round?.revision});
+      if(tableMove(solo.round,0,move,()=>1+Math.floor(Math.random()*6))){draw();soloTurn();}
+    } else action('move',{...move,revision:online?.round?.revision});
+  }
+  const turn=(kind,index)=>submit({kind,index});
+  function playChessMove(move){chessFrom=null;promotions=[];submit(move);}
+  function selectChessSquare(round,square){
+    const moves=round.legal.filter(move=>move.from===chessFrom&&move.to===square);
+    if(moves.length===1){playChessMove(moves[0]);return;}
+    if(moves.length>1)promotions=moves;
+    else {chessFrom=chessFrom===square?null:square;promotions=[];}
+    draw();
   }
   function home(){
-    const lobby=tables.find(table=>table.game===selected);
+    const lobby=tables.find(table=>table.table===tableId);
     return h('div.rec-content',
-      h('p.rec-lede',selected==='oware'?'Sow seeds across the board and capture them in pairs or threes.':'Bring your four pieces around the board and into home.'),
+      h('p.rec-lede',summaries[selected]),
       control('Play against NPCs',startSolo,true),
-      control(lobby&&!lobby.playing?`Join friends · ${lobby.occupied} at the table`:'Play with friends',()=>action('join',{game:selected}),false,
+      control(lobby&&!lobby.playing?`Join friends · ${lobby.occupied} at the table`:'Play with friends',()=>action('join',{game:selected,table:tableId}),false,
         !connected||Boolean(lobby?.playing)),
       !connected?h('p.rec-muted','You can play NPCs while offline.'):null,
       lobby?.playing?h('p.rec-muted','A shared match is in progress.'):null);
@@ -112,7 +156,7 @@ export function createTerraceUI({button, dialog, player, room, send, onOpen,onCl
   function lobby(){
     return h('div.rec-content',h('p.rec-lede',online.host?'Ask friends in this room to join at the table.':'Your host will start the match.'),
       h('ol.rec-players',online.players.map((name,seat)=>h('li',`${name}${seat===online.seat?' (you)':''}`))),
-      activityInvite(room(),'games-terrace','Games Terrace invite link'),
+      activityInvite(room(),parkTableArrivalId(tableId),'Games Terrace invite link'),
       online.host?control('Start match',()=>action('start',{fill: true}),true,online.players.length<2):null,
       selected==='ludo'&&online.host?h('p.rec-muted','NPCs take any empty seats.'):null,
       control('Leave table',()=>action('leave')));
@@ -122,21 +166,26 @@ export function createTerraceUI({button, dialog, player, room, send, onOpen,onCl
     const players = solo?.players ?? online.players;
     const seat = solo ? 0 : online.seat;
     const isOware = selected==='oware';
+    const isChess = selected==='chess';
     const playing = round.winner===null;
     const name=i=>i===seat?'You':players[i];
     let status;
     if(!playing)status=round.winner===-1?'Draw':round.winner===seat?'You win':name(round.winner)+' wins';
     else status=round.turn===seat?'Your turn':name(round.turn)+' is playing';
     const last=round.last;
-    const hint=last?.skipped?`${name(last.seat)} rolled ${last.roll} and passed.`:
+    const hint=isChess?[round.result??(round.check?'Check':null),last?.san].filter(Boolean).join(' · '):last?.skipped?`${name(last.seat)} rolled ${last.roll} and passed.`:
       last?.captured?`${name(last.seat)} captured ${last.captured}${isOware?' seeds':' pieces'}.`:
       last?.home?`${name(last.seat)} brought a piece home.`:'';
     return h('div.rec-content.rec-match',
-      h('div.rec-score',players.map((label,i)=>h('div',{className:isOware?'':cellClass(i),dataset:{turn:String(playing&&round.turn===i)}},
-        h('small',i===seat?'You':label),h('strong',isOware?round.score[i]:round.tokens[i].filter(value=>value===56).length+'/4')))),
+      h('div.rec-score',players.map((label,i)=>h('div',{className:isChess||isOware?'':cellClass(i),dataset:{turn:String(playing&&round.turn===i)}},
+        h('small',i===seat?'You':label),isChess?round.clock?h('strong.chess-clock',{dataset:{clock:i}},displayClock(round.clock.remaining[i])):h('strong',i===0?'White':'Black'):
+          h('strong',isOware?round.score[i]:round.tokens[i].filter(value=>value===56).length+'/4')))),
       h('div.rec-turn',{role:'status'},h('strong',status),hint?h('span',hint):null),
-      isOware?owareBoard(round,seat,playing,turn):ludoBoard(round,seat,playing,turn),
-      !isOware&&playing?h('div.ludo-controls',
+      isChess?chessBoard(round,seat,chessFrom,square=>selectChessSquare(round,square)):
+        isOware?owareBoard(round,seat,playing,turn):ludoBoard(round,seat,playing,turn),
+      isChess&&promotions.length?h('div.chess-promotion',h('strong','Promote to'),
+        promotions.map(move=>control(pieceName[move.promotion],()=>playChessMove(move)))):null,
+      selected==='ludo'&&playing?h('div.ludo-controls',
         h('div.ludo-die',{'aria-label':'Dice'},round.die??last?.roll??'–'),
         control('Roll dice',()=>turn('roll'),true,round.turn!==seat||round.die!==null),
         round.turn===seat&&round.die!==null?h('div.ludo-moves',round.legal.map(index=>control('Piece '+(index+1),()=>turn('token',index)))):null):null,
@@ -146,11 +195,9 @@ export function createTerraceUI({button, dialog, player, room, send, onOpen,onCl
   function draw(){
     if(!dialog.open)return;
     const focus=document.activeElement?.dataset.move;
-    dialog.replaceChildren(recreationHeader(dialog,'Games Terrace',gameNames[selected],'terrace-title'),
+    dialog.replaceChildren(recreationHeader(dialog,`Games Terrace · Table ${tableId?.split('-').at(-1).toUpperCase()??'A'}`,gameNames[selected],'terrace-title'),
       ranking?(connected?weeklyScoreRows(board):h('div.rec-content',h('p','Connect to see the weekly standings.'))):
-      rules?h('div.rec-content',h('p',selected==='oware'
-        ?'Pick a pit in your row. Sow one seed per pit. If the final seed leaves two or three in an opposing pit, capture those seeds and adjacent qualifying pits behind it. Feed an empty opposing row when you can. A capture that empties the opponent’s row is skipped. Win with 25 seeds.'
-        :'Roll a six to leave the yard and roll again on a six. Three sixes in a row end the turn. Land on an opponent to send their piece back, except on starred squares. Reach home with an exact roll. This table uses classic forward captures.'),
+      rules?h('div.rec-content',h('p',rulesCopy[selected]),
         control('Back to game',()=>{rules=false;draw();},true)):
         solo||online?.round?play():online?.phase==='lobby'?lobby():home(),
       h('footer.rec-footer',ranking?control('Back to game',()=>{ranking=false;draw();}):!rules?[
@@ -160,11 +207,9 @@ export function createTerraceUI({button, dialog, player, room, send, onOpen,onCl
     if(focus) Array.from(dialog.querySelectorAll('[data-move]')).find(n=>n.dataset.move===focus&&!n.disabled)?.focus();
   }
   function open(){
-    if(!canResume()){
-      const game=gameIds.find(near);
-      if(!game)return;
-      selected=game;reset();
-    }
+    const table=nearby();
+    if(!table||myTable()&&online.phase!=='finished'&&table.tableId!==tableId)return;
+    if(!canResume()||tableId!==table.tableId){selected=table.id;tableId=table.tableId;reset();}
     rules=false;ranking=false;
     onOpen();
     dialog.showModal();
@@ -179,9 +224,19 @@ export function createTerraceUI({button, dialog, player, room, send, onOpen,onCl
   dialog.addEventListener('close',()=>{clearTimeout(timer);onClose();});
   return {
     update(){
-      const game=canResume()?selected:gameIds.find(near);
-      button.hidden=!game || !near(game);
-      if(game)button.lastElementChild.textContent=(canResume()?'Open ':'Play ')+gameNames[game];
+      const table=nearby();
+      button.hidden=!table||Boolean(myTable()&&online.phase!=='finished'&&table.tableId!==tableId);
+      if(table)button.lastElementChild.textContent=(canResume()&&table.tableId===tableId?'Open ':'Play ')+table.name;
+    },
+    tick(){
+      const round=online?.round;
+      if(!dialog.open||!round?.clock||round.winner!==null||rules||ranking)return;
+      const time=Date.now()+clockOffset;
+      for(const clock of dialog.querySelectorAll('[data-clock]')){
+        const seat=Number(clock.dataset.clock);
+        const next=displayClock(round.clock.remaining[seat]-(round.turn===seat?time-round.clock.since:0));
+        if(clock.textContent!==next)clock.textContent=next;
+      }
     },
     connection(active){
       if(online && online.phase!=='finished'){online=null;notice='The room connection changed.';}
@@ -195,7 +250,11 @@ export function createTerraceUI({button, dialog, player, room, send, onOpen,onCl
       if(message.t==='table-board'&&message.game===selected)board=message;
       if(message.t==='table-state'){
         if(message.phase==='idle'){online=null;notice=message.reason??'';}
-        else {online=message;selected=message.game;notice='';}
+        else {
+          if(message.round?.revision!==online?.round?.revision){chessFrom=null;promotions=[];}
+          if(message.time!==undefined)clockOffset=message.time-Date.now();
+          online=message;selected=message.game;tableId=message.table??tableId;notice='';
+        }
       }
       draw();
     },
