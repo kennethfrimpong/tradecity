@@ -360,6 +360,7 @@ function openVoicePanel() {
   resetInputs();
   social.pushToTalk?.(false);
   voiceDialog.showModal();
+  voiceDialog.querySelector('h2')?.focus({preventScroll:true});
   return true;
 }
 voiceButton.onclick = openVoicePanel;

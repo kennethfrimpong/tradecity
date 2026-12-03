@@ -55,12 +55,12 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
     else if (icon) el.replaceChildren(uiIcon(icon),element('span',label));
     return el;
   }
-  const heading = element('h2', 'Nearby voice');
+  const heading = h('h2',{id:'nearby-voice-title',tabIndex:-1},'Nearby voice');
   const close = action('Close nearby voice', () => dialog.close(), 'voice-close', 'close', true);
   const header = element('header', '', 'voice-header');
   const badge = element('span', 'Off', 'voice-state');
   badge.setAttribute('role', 'status');
-  header.append(h('div.voice-heading', uiIcon('waves'), heading), badge, close);
+  header.append(h('div.voice-heading',h('span.voice-heading-mark',uiIcon('waves')),heading),badge,close);
   const message = element('p', '', 'voice-message');
   message.setAttribute('role', 'status');
   const controls = element('div', '', 'voice-controls');
@@ -68,13 +68,19 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
   const footer=element('footer','','voice-footer');
   const peopleCount=element('span','','voice-people-count');
   const nearbySection=h('details.voice-nearby',h('summary',uiIcon('nearby'),h('span','Nearby players'),peopleCount,uiIcon('chevron')),list);
-  const audienceOptions=options('audience','Audience','nearby',[['all','Anyone nearby'],['friends','Friends only']],audience);
-  const modeOptions=options('microphone','Microphone','mic',[['off','Listen only'],['hold','Hold to talk'],['open','Open mic'],['tap','Tap to toggle']],mode);
+  const audienceOptions=options('audience','Audience',[
+    ['all','Anyone nearby','nearby'],['friends','Friends only','friends'],
+  ],audience);
+  const modeOptions=options('microphone','Microphone',[
+    ['hold','Hold','push-to-talk','Hold to talk'],['open','Open mic','mic'],
+    ['tap','Toggle','toggle','Tap to toggle'],['off','Listen','headphones','Listen only'],
+  ],mode);
   const volumeInput=element('input');
   Object.assign(volumeInput,{type:'range',min:0,max:100,value:Math.round(volume*100)});
+  volumeInput.dataset.padStep='5';
   const modeHelp=element('small','','voice-help');
   const resume=action('Resume audio', ()=>unlockAudio(), '', 'volume');
-  const primary=action('Activate voice', activate, 'voice-primary', 'power');
+  const primary=action('Join voice', () => primary.dataset.action==='close'?dialog.close():activate(), 'voice-primary', 'power');
   const primaryLabel=primary.querySelector('span');
   const leave=action('Turn off voice', ()=>{
     wanted=false;restoreNotice=false;restoreMic=false;openedFromActivation=false;
@@ -83,26 +89,27 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
     reset();
     render();
   }, 'voice-leave', 'power', true);
-  function options(name,label,icon,values,selected){
-    const select=h('select',{name,'aria-label':label},values.map(([value,text])=>h('option',{value},text)));
-    select.value=selected;
-    return h('label.voice-field',h('span.voice-inline',uiIcon(icon),label),
-      h('span.voice-select',select,uiIcon('chevron')));
+  function options(name,label,values,selected){
+    const choices=values.map(([value,text,icon,accessible=text])=>h('label.voice-option',
+      h('input',{type:'radio',name,value,checked:value===selected,'aria-label':accessible}),
+      h('span',uiIcon(icon),text)));
+    return h('fieldset.voice-choices',{dataset:{kind:name}},h('legend',label),h('div.voice-segment',choices));
   }
-  const selection=group=>group.querySelector('select').value;
+  const selection=group=>group.querySelector('input:checked').value;
   const volumeField=element('label','','voice-field voice-volume');
   volumeInput.setAttribute('aria-label','Voice volume');
   const level=h('output',{'aria-hidden':'true'},Math.round(volume*100)+'%');
-  volumeField.append(h('span.voice-inline',uiIcon('volume'),'Volume'),h('span.voice-range',volumeInput,level));
+  volumeField.append(h('span.voice-inline',uiIcon('volume')),h('span.voice-range',volumeInput,level));
   controls.append(audienceOptions,modeOptions,modeHelp,volumeField);
-  modeOptions.onchange=renderControls;
+  controls.onchange=renderControls;
   volumeInput.oninput=()=>{
     setSoundLevel('voice', volumeInput.value);
   };
   onSoundLevels(levels=>{volume=levels.voice/100;volumeInput.value=levels.voice;level.textContent=levels.voice+'%';});
   footer.append(resume,leave,primary);
   dialog.classList.add('proximity-voice');
-  signInBlock=element('div');
+  dialog.setAttribute('aria-labelledby',heading.id);
+  signInBlock=element('div','','voice-sign-in');
   dialog.replaceChildren(header,message,controls,signInBlock,nearbySection,footer);
   const safety=voiceSafety(dialog);
   safety.hidden=true;
@@ -139,8 +146,8 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
       checkingAccount=true;
       renderControls();
       try{
-        if(!await voiceAccount(signInBlock,()=>{note='Signed in. Choose Activate voice.';renderControls();})){
-          wanted=false;stopMic();note='Sign in, then activate voice.';return;
+        if(!await voiceAccount(signInBlock,()=>{note='Signed in. Choose Join voice.';renderControls();})){
+          wanted=false;stopMic();note='Sign in to join voice.';return;
         }
         const account=await api('/voice/account');
         if(account.restriction){
@@ -206,9 +213,10 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
     button.dataset.voiceState=state;
     onStatus?.(state);
     button.setAttribute('aria-pressed',String(active));
-    const badgeText=active?'On':joinTimer||checkingAccount?'Connecting':'Off';
+    const badgeText=active?'On':joinTimer||checkingAccount?'Connecting':myId&&!capable?'Unavailable':'Off';
     if(badge.textContent!==badgeText)badge.textContent=badgeText;
-    badge.classList.toggle('active', active);
+    badge.classList.toggle('active',active);
+    dialog.dataset.voiceState=state;
     drawMic();
     const playbackBlocked=context?.state!=='running'||[...peers.values()].some(peer=>peer.playbackBlocked);
     const connectionFailed=[...peers.values()].some(peer=>peer.failed||peer.pc.connectionState==='failed');
@@ -218,21 +226,28 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
         : !capable ? myId ? 'Voice is unavailable in this room or browser.' : 'Waiting for the street connection…' : '');
     if(message.textContent!==status)message.textContent=status;
     const micMode=selection(modeOptions);
-    const help=micMode==='off' ? '' :
-      micMode==='open' ? 'Speak hands-free. Rejoining starts muted.' :
-      micMode==='tap' ? (touch.matches?'Tap the mic to mute or unmute.':'Tap the mic or press V to mute or unmute.') :
-      touch.matches?'Hold the mic above the map.':'Hold V or the left bumper to talk.';
-    modeHelp.hidden=!help;
-    if(modeHelp.textContent!==help)modeHelp.textContent=help;
+    const help=micMode==='off'?'Mic off. You can still hear others.':
+      micMode==='open'?'Hands-free. Rejoining starts muted.':
+      micMode==='tap'?'Tap to mute or unmute.':'Hold to speak.';
+    const hotkey=!touch.matches&&(micMode==='tap'||micMode==='hold')?'V':'';
+    const hintKey=hotkey+help;
+    if(modeHelp.dataset.hint!==hintKey){
+      modeHelp.dataset.hint=hintKey;
+      modeHelp.replaceChildren(...(hotkey?[h('kbd',hotkey),h('kbd','LB')]:[]),help);
+    }
     if(peopleCount.textContent!==String(people.length))peopleCount.textContent=people.length;
-    const nextLabel=active?'Apply settings':joinTimer?'Activating…':'Activate voice';
+    const needsApply=active&&(audience!==selection(audienceOptions)||mode!==micMode||mode!=='off'&&!mic);
+    primary.dataset.action=active&&!needsApply?'close':'activate';
+    const nextLabel=active?(needsApply?'Apply changes':'Done'):joinTimer||checkingAccount?'Joining…':'Join voice';
     if(primaryLabel.textContent!==nextLabel){
       primaryLabel.textContent=nextLabel;
       primary.firstElementChild.replaceWith(uiIcon(active?'check':'power'));
     }
-    primary.disabled=!enabled.enabled || !capable || Boolean(joinTimer || pendingMic || checkingAccount);
+    primary.hidden=(!capable||!enabled.enabled)&&!active;
+    primary.disabled=Boolean(joinTimer || pendingMic || checkingAccount);
     leave.hidden=!active && !joinTimer && !readVoicePreferences().enabled;
-    resume.hidden=!active || (context?.state==='running' && ![...peers.values()].some(peer=>peer.playbackBlocked));
+    resume.hidden=!active||!playbackBlocked;
+    footer.hidden=primary.hidden&&leave.hidden&&resume.hidden;
     nearbySection.hidden=!active;
     safety.hidden=!accountRequired;
   }
@@ -629,7 +644,7 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
           if(!wanted){send({t:'voice-leave'});break;}
           clearTimeout(joinTimer);joinTimer=undefined;
           ice=message.ice;
-          if(restoreNotice && mode!=='off' && !mic)note='Voice is on. Apply settings to enable your microphone if needed.';
+          if(restoreNotice && mode!=='off' && !mic)note='Apply changes to enable your mic.';
           restoreNotice=false;
           if(message.pass)localStorage.setItem(playerKey,message.pass);
           finishActivation();render();break;
