@@ -30,7 +30,7 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
   const preferences = readVoicePreferences();
   let { audience, mode } = preferences;
   let volume = preferences.volume / 100;
-  let capable = false, myId, room, ice, context, mic, pendingMic, micRevision=0;
+  let capable = false, myId, ice, context, mic, pendingMic, micRevision=0;
   let speaking=false, wanted=preferences.enabled, joinTimer, nearby=[];
   let restoreMic=wanted, restoreNotice=wanted, welcomeRevision=0, lastMeter=0;
   let audibleTalkers = new Set();
@@ -60,20 +60,16 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
   const header = element('header', '', 'voice-header');
   const badge = element('span', 'Off', 'voice-state');
   badge.setAttribute('role', 'status');
-  header.append(h('div.voice-heading', h('span.voice-heading-mark', uiIcon('waves')), heading), badge, close);
+  header.append(h('div.voice-heading', uiIcon('waves'), heading), badge, close);
   const message = element('p', '', 'voice-message');
   message.setAttribute('role', 'status');
   const controls = element('div', '', 'voice-controls');
   const list = element('div', '', 'voice-list');
   const footer=element('footer','','voice-footer');
-  const nearbySection=element('section','','voice-nearby');
-  const nearbyTitle=element('h3','Nearby players');
-  const roomLabel=element('small');
-  const nearbyHeader=element('div','','voice-nearby-header');
-  nearbyHeader.append(h('div.voice-inline',uiIcon('nearby'),nearbyTitle),roomLabel);
-  nearbySection.append(nearbyHeader,list);
-  const audienceOptions=options('audience','Audience', [['all','Anyone nearby','nearby'],['friends','Friends only','friends']], audience);
-  const modeOptions=options('microphone','Microphone', [['off','Listen only','headphones'],['hold','Hold to talk','hold'],['open','Open mic','mic'],['tap','Tap to toggle','toggle']], mode);
+  const peopleCount=element('span','','voice-people-count');
+  const nearbySection=h('details.voice-nearby',h('summary',uiIcon('nearby'),h('span','Nearby players'),peopleCount,uiIcon('chevron')),list);
+  const audienceOptions=options('audience','Audience','nearby',[['all','Anyone nearby'],['friends','Friends only']],audience);
+  const modeOptions=options('microphone','Microphone','mic',[['off','Listen only'],['hold','Hold to talk'],['open','Open mic'],['tap','Tap to toggle']],mode);
   const volumeInput=element('input');
   Object.assign(volumeInput,{type:'range',min:0,max:100,value:Math.round(volume*100)});
   const modeHelp=element('small','','voice-help');
@@ -87,26 +83,18 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
     reset();
     render();
   }, 'voice-leave', 'power', true);
-  function options(name, label, values, selected) {
-    const group=element('fieldset','','voice-field');
-    const choices=element('div','','voice-options');
-    for(const [value,text,icon] of values){
-      const option=element('input');
-      Object.assign(option,{type:'radio',name,value,checked:value===selected});
-      const label=element('label');
-      label.append(option,h('span.voice-choice',uiIcon(icon),element('span',text)));
-      choices.append(label);
-    }
-    group.append(element('legend',label),choices);
-    return group;
+  function options(name,label,icon,values,selected){
+    const select=h('select',{name,'aria-label':label},values.map(([value,text])=>h('option',{value},text)));
+    select.value=selected;
+    return h('label.voice-field',h('span.voice-inline',uiIcon(icon),label),
+      h('span.voice-select',select,uiIcon('chevron')));
   }
-  const selection=group=>group.querySelector('input:checked').value;
+  const selection=group=>group.querySelector('select').value;
   const volumeField=element('label','','voice-field voice-volume');
   volumeInput.setAttribute('aria-label','Voice volume');
   const level=h('output',{'aria-hidden':'true'},Math.round(volume*100)+'%');
-  volumeField.append(h('span.voice-inline',uiIcon('volume'),'Voice volume'),level,volumeInput);
-  modeOptions.append(modeHelp);
-  controls.append(audienceOptions,modeOptions,volumeField);
+  volumeField.append(h('span.voice-inline',uiIcon('volume'),'Volume'),h('span.voice-range',volumeInput,level));
+  controls.append(audienceOptions,modeOptions,modeHelp,volumeField);
   modeOptions.onchange=renderControls;
   volumeInput.oninput=()=>{
     setSoundLevel('voice', volumeInput.value);
@@ -128,6 +116,7 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
     for(const peer of peers.values())startPlayback(peer);
   }
   async function activate() {
+    note='';
     unlockAudio();
     audience=selection(audienceOptions);
     const previousMode=mode;
@@ -221,17 +210,12 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
     if(badge.textContent!==badgeText)badge.textContent=badgeText;
     badge.classList.toggle('active', active);
     drawMic();
-    const connected=[...peers.values()].filter(p=>p.pc.connectionState==='connected').length;
-    const failed=[...peers.values()].some(p=>p.failed || p.pc.connectionState==='failed');
+    const playbackBlocked=context?.state!=='running'||[...peers.values()].some(peer=>peer.playbackBlocked);
+    const connectionFailed=[...peers.values()].some(peer=>peer.failed||peer.pc.connectionState==='failed');
     const status=!enabled.enabled ? enabled.message || 'Nearby voice is paused.' :
-      note || (active ? (context?.state!=='running' || [...peers.values()].some(peer=>peer.playbackBlocked)) ? 'Resume audio to hear other players.' :
-        connected ? connected+' '+(connected===1?'player connected':'players connected') :
-        failed ? 'Voice could not reach a nearby player. Retrying…' :
-        nearby.length ? 'Connecting to nearby players…' :
-        people.length ? 'No matches for this audience.' :
-        '' :
-        (joinTimer||checkingAccount) ? 'Activating voice…' : !capable ? myId ? 'Voice is unavailable in this room or browser.' : 'Waiting for the street connection…' :
-        '');
+      note || (active
+        ? playbackBlocked ? 'Resume audio to hear other players.' : connectionFailed ? 'Reconnecting to nearby players…' : ''
+        : !capable ? myId ? 'Voice is unavailable in this room or browser.' : 'Waiting for the street connection…' : '');
     if(message.textContent!==status)message.textContent=status;
     const micMode=selection(modeOptions);
     const help=micMode==='off' ? '' :
@@ -240,7 +224,7 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
       touch.matches?'Hold the mic above the map.':'Hold V or the left bumper to talk.';
     modeHelp.hidden=!help;
     if(modeHelp.textContent!==help)modeHelp.textContent=help;
-    roomLabel.textContent=room?'Room '+room:'';
+    if(peopleCount.textContent!==String(people.length))peopleCount.textContent=people.length;
     const nextLabel=active?'Apply settings':joinTimer?'Activating…':'Activate voice';
     if(primaryLabel.textContent!==nextLabel){
       primaryLabel.textContent=nextLabel;
@@ -255,9 +239,11 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
   function render() {
     renderControls();
     const active=Boolean(ice);
+    if(!active)nearbySection.open=false;
     list.replaceChildren();
     if (!active) return;
     if (reportTarget) {
+      nearbySection.open=true;
       const select = element('select');
       select.setAttribute('aria-label', 'Reason for report');
       for (const reason of reasons) select.append(element('option', reason));
@@ -631,12 +617,12 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
     welcome(message) {
       reset(!wanted || !message.voice);
       capable=Boolean(message.voice && window.RTCPeerConnection && AudioOutput);
-      myId=message.id;room=message.room;accountRequired=Boolean(message.voiceAccount);
+      myId=message.id;accountRequired=Boolean(message.voiceAccount);
       render();
       const revision=++welcomeRevision;
       if (capable) void restoreSession(revision);
     },
-    disconnect() { ++welcomeRevision;checkingAccount=false;reset(!wanted); myId=null;room=null;capable=false;render(); },
+    disconnect() { ++welcomeRevision;checkingAccount=false;reset(!wanted); myId=null;capable=false;render(); },
     receive(message) {
       switch (message.t) {
         case 'voice-ready':
