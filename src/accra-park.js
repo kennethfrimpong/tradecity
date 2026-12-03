@@ -278,7 +278,7 @@ export function buildAccraPark(builder, m, scene, paintedSign) {
   buildParkGameTables(builder,m);
   buildParkEventSites(builder,m,paintedSign);
 
-  const litPoints=[...parkLamps.filter((_,index)=>index%2===0),[26,115.4],[38,156.1],[63.2,124.8],...mazeCheckpoints];
+  const litPoints=[[-11.65,80],[-2,75.6],...parkLamps.filter((_,index)=>index%2===0),[26,115.4],[38,156.1],[63.2,124.8],...mazeCheckpoints];
   const lights=litPoints.map(([x,z])=>{
     const light=new THREE.PointLight('#ffd39b',0,13,1.85);
     light.position.set(x,3.0,z);scene.add(light);return light;

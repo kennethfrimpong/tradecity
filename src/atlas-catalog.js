@@ -1,3 +1,4 @@
+import { inParkCommons, parkCommons } from './park-commons.js';
 import { onParkWalk, parkLinkPlaces } from './park-link.js';
 import { hidePlace } from './hide-seek-layout.js';
 import { eventPlaces } from './recreation-layout.js';
@@ -30,6 +31,7 @@ const areaInfo = {
 };
 
 const ownDetails = {
+  [parkCommons.id]:{purpose:parkCommons.summary,mapPoint:parkCommons.look,labelLeft:true,activity:parkCommons.activity,arrival:'Use the open entrance beside the Park Walk sign.'},
   [gamesPlace.id]:{purpose:'Find the board-game tables and shaded seating beside the Great Lawn.',activity:'Visit the games terrace'},
   'mall-garden': {purpose:'Meet friends, sit by the fountain, or take the lift to the upper galleries.'},
   'mall-stage': {purpose:'Find the small performance stage at the back of Garden Court.'},
@@ -57,6 +59,7 @@ export function playerArea({x,z,y}) {
   if (inBounds(x,z,mallForecourt)) return 'Mall Garden Entrance';
   if (insideMall(x,z)) return mallName+' · '+mallLevels[floorNumber(y)].name;
   if (insidePark(x,z)) return parkPlace.name;
+  if (inParkCommons(x,z)) return parkCommons.name;
   if (onParkWalk(x,z)) return 'Park Walk';
   if (inExchange(x,z)) return exchange.name;
   if (inGarden(x,z)) return garden.name;
@@ -89,7 +92,7 @@ const describe = place=>{
     kind==='food'?'Use the order prompt at the counter.':kind==='services'?'Open the service menu at the counter.':'Use the browse prompt to see what’s for sale.':purpose);
   const activity=own?.activity??area?.activity??place.activity??(parkGameSections.some(game=>place.id==='park-'+game.id)?'Play '+place.name:undefined);
   return {
-    ...place, kind, location, purpose, arrival, activity, boardGame:parkGameSections.some(game=>place.id==='park-'+game.id), featured:Boolean(accraBrands[place.id]), area:Boolean(area), labelLeft:area?.labelLeft, mapPoint:area?.mapPoint??place.point,
+    ...place, kind, location, purpose, arrival, activity, boardGame:parkGameSections.some(game=>place.id==='park-'+game.id), featured:Boolean(accraBrands[place.id]), area:Boolean(area)||place.id===parkCommons.id, labelLeft:area?.labelLeft??own?.labelLeft, mapPoint:area?.mapPoint??own?.mapPoint??place.point,
     searchName:tokens(place.name),
     searchAction:tokens([place.category,activity,...products].filter(Boolean).join(' ')),
     searchExtra:tokens([place.keywords,own?.extra,location,kind].filter(Boolean).join(' ')),
@@ -100,7 +103,7 @@ const boardGamePlaces = parkGameSections.filter(game => !eventPlaces.some(place 
     id:'park-' + game.id, name:game.name, category:'Park recreation', location:gamesPlace.name,
     point:[62.95,game.z], look:[64.6,game.z], keywords:'board game tabletop practice friends',
   }));
-const allPlaces = () => [...places,marketLane,palmCourt,parkPlace,gamesPlace,parkParkingPlace,dispatchPlace,hidePlace,...eastPlaces,...eventPlaces,...boardGamePlaces,...parkLinkPlaces];
+const allPlaces = () => [...places,marketLane,palmCourt,parkPlace,gamesPlace,parkParkingPlace,dispatchPlace,hidePlace,...eastPlaces,...eventPlaces,...boardGamePlaces,parkCommons,...parkLinkPlaces];
 export const destinations = allPlaces().map(describe);
 export const landmarkPlaces = destinations.filter(place=>place.area);
 // Real stores (src/stores.js) rename shops after this module loads; the lists are rebuilt in place.

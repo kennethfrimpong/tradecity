@@ -1,3 +1,4 @@
+import { commonsBounds, commonsGate } from './park-commons.js';
 import { parkWalkBounds, parkWalkTurn } from './park-link.js';
 import { mallForecourt, mallGarden, mallMapCenter, mallWing } from './mall-wing-layout.js';
 import { accraPark, gamesTerrace, mazeWalls, parkAccess, parkPaths, pondOutline } from './accra-park-layout.js';
@@ -128,6 +129,11 @@ export function drawDistrictMap(canvas, size, camera) {
   }
   rect(accraPark.left,accraPark.front,accraPark.right-accraPark.left,accraPark.back-accraPark.front,'#32544D');
   for(const {left,front,right,back} of [parkWalkBounds,parkWalkTurn])rect(left,front,right-left,back-front,'#b5a486');
+  const commons=commonsBounds;
+  rect(commons.left,commons.front,commons.right-commons.left,commons.back-commons.front,'#8d8068');
+  rect(commons.right-.72,commonsGate.front,1.45,commonsGate.back-commonsGate.front,'#b5a486');
+  roof(-15.1,77.3,6.9,5.45,'#44715e');
+  ctx.beginPath();ctx.arc(X(-3.2),Z(80.1),Math.max(2,scale*2.13),0,Math.PI*2);ctx.fillStyle='#5697a3';ctx.fill();
   rect(51.5,112.7,23.2,27,'#528667');
   for(const [l,f,r,b] of [parkAccess.approach,parkAccess.lot])rect(l,f,r-l,b-f,'#252839');
   for(const x of parkAccess.bays)rect(x+.9,103.7,.14,3.8,'#c7b999');

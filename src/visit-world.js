@@ -1,3 +1,4 @@
+import { buildStreetDirections } from './street-directions.js';
 import { buildPavementTraders, pavementVendors } from './pavement-traders.js';
 import { parkPeople } from './park-people.js';
 import { buildAccraPark } from './accra-park.js';
@@ -739,6 +740,7 @@ export async function buildVisitWorld(scene, anisotropy) {
   buildPalmCourt(builder,m,paintedSign);
   buildGardenDistrict(builder,m,paintedSign);
   const parkLight=buildAccraPark(builder,m,scene,paintedSign);
+  buildStreetDirections(builder,paintedSign);
   const setEastNight = buildEastJunction(builder,m,paintedSign,scene);
   buildPavementTraders(builder, m);
   const adverts = buildStreetAdverts(builder);

@@ -11,6 +11,10 @@ import { actor } from './visit-people.js';
 // Stops are biased towards things people actually use. The middle of the maze entrance and
 // the lawn paths stay open; the park regulars meet off to the sides.
 const meetingSpots={
+  commonsEntry:{point:[5.2,77.4],look:[-3.2,80.1],pause:1},
+  commonsPool:{point:[.65,80.4],look:[-3.2,80.1],pause:7},
+  commonsPavilion:{point:[-11.7,76.9],look:[-11.65,80],pause:5},
+  commonsSouth:{point:[-8.9,86.15],look:[-3.2,80.1],pause:6},
   gate:{point:[26.0,106.7],look:[25.8,100],pause:2},
   exchange:{point:[28.65,96.7],look:[30,81],pause:5},
   walk:{point:[36.1,111.2],look:[51.5,116],pause:0},
@@ -20,8 +24,8 @@ const meetingSpots={
   lawnSouth:{point:[55.3,120.1],look:[63,125],pause:0},
   terraceEntry:{point:[62.3,111.3],look:[64.6,115.4],pause:4},
   terraceEast:{point:[68.2,115.4],look:[64.6,115.4],pause:5},
-  terraceSouth:{point:[61.1,119.9],look:[64.6,120.3],pause:9},
-  terraceNorth:{point:[61.1,127.2],look:[64.6,124.5],pause:9},
+  terraceSouth:{point:[57.1,121.8],look:[60.65,120.3],pause:5,shelter:true},
+  terraceNorth:{point:[57.3,129.0],look:[60.65,128.7],pause:6,shelter:true},
   lawnWest:{point:[51.7,130.9],look:[65,128],pause:0},
   lawnEast:{point:[74.4,131.8],look:[63,124],pause:0},
   fountainWest:{point:[57.8,136.8],look:[61.2,138.75],pause:8},
@@ -51,6 +55,8 @@ const walking=[
   ['Afriyie','reader','stroll','#935641','#4b5259','puff','terraceNorth','terraceNorth',['terraceNorth','lakeView','fountainEast','lawnSouth','terraceSouth','terraceEntry']],
   ['Ato','browser','quick','#4c6078','#565144','cap','trees','mazeExit',['mazeExit','lakeWest','fountainWest','lawnEntry','lawnWest']],
   ['Selorm','customer','measured','#58714c','#655344','wrap','fountainEast','fountainEast',['fountainEast','lakeEast','bridgeEast','lakeBack','lawnEast']],
+  ['Binta','reader','measured','#827264','#435455','braids','commonsPavilion','commonsPavilion',['commonsPavilion','commonsSouth','commonsPool','commonsEntry']],
+  ['Mensah','browser','stroll','#5d806c','#443946','crop','commonsEntry','commonsEntry',['commonsEntry','commonsPool','commonsPavilion','commonsSouth']],
 ];
 
 const seated=[
@@ -63,7 +69,7 @@ const seated=[
   {name:'Akweley',model:'customer',top:'#9a586d',bottom:'#54564e',hair:'wrap',seat:parkBenchSeat(parkBenches[7],-1)},
 ];
 const parkChats=CHATS.filter(lines=>['Chale, how far?','Ei! Long time!','Did you watch the match yesterday?','Are you coming for the wedding on Saturday?'].includes(lines[0]));
-const nearPark=({x,z})=>z>accraPark.front-19&&z<accraPark.back+7&&x>accraPark.left-4&&x<accraPark.right+6;
+const nearPark=({x,z})=>(z>62&&z<92&&x>-23&&x<13)||z>accraPark.front-19&&z<accraPark.back+7&&x>accraPark.left-4&&x<accraPark.right+6;
 const distance=(p,[x,z])=>Math.hypot(x-p.x,z-p.z);
 
 export function parkPeople(scene,speech){
@@ -138,10 +144,14 @@ export function parkPeople(scene,speech){
   function walk(npc,visitor,neighbors,dt,canRoute){
     const {person}=npc,p=person.group.position;
     if(npc.talk.hold(dt,visitor)){npc.body.move(0,0);return 0;}
-    const goal=npc.audience??meetingSpots[npc.visits[npc.step]];
+    const meeting=meetingSpots[npc.visits[npc.step]];
+    const goal=npc.audience??(meeting.shelter?{
+      ...meeting,point:[meeting.point[0]+(Math.round(npc.strideOffset/2.22)%3-1)*.77,
+        meeting.point[1]+(Math.round(npc.strideOffset/2.22)%2-.5)*.96],
+    }:meeting);
     if(npc.audience&&npc.activity==='watching'){
       turnToward(person,goal.look[0]-p.x,goal.look[1]-p.z,dt,3);
-      person.animate(dt,0,Math.sin(clock*.76+npc.strideOffset)*.11,0,.14);
+      person.animate(dt,0,Math.sin(clock*.71+npc.strideOffset)*.18,0,.19+Math.sin(clock*.53+npc.strideOffset)*.07);
       if(npc.reactionAt>clock){
         const phase=(npc.reactionAt-clock)/1.1;
         gesturePoint.set(p.x+(goal.look[0]-p.x)*.19,p.y+1.29,p.z+(goal.look[1]-p.z)*.19);
@@ -161,7 +171,13 @@ export function parkPeople(scene,speech){
       }
       return 0;
     }
-    if(distance(p,goal.point)<(npc.audience?.51:.32)){
+    if(distance(p,goal.point)<.32){
+      if(npc.audience&&neighbors.some(other=>other!==p&&Math.abs(other.y-p.y)<.8&&Math.hypot(other.x-p.x,other.z-p.z)<.83)){
+        npc.vx=npc.vz=0;
+        npc.body.move(0,0);
+        person.animate(dt,0,0,0,.08);
+        return 0;
+      }
       stop(npc,goal);
       if(npc.audience)npc.activity='watching';
       return 0;
@@ -230,11 +246,14 @@ export function parkPeople(scene,speech){
     }
     if(!table||audienceMembers.length>=3||!people.length)return;
     const [x,z]=[table.x,table.z],side=table.station==='A'?1:-1;
-    const targets=[[x+side*1.83,z+.83],[x+side*1.95,z-.88],[x+side*2.51,z+.18]];
+    // Keep the chair approach clear and give the onlookers a shallow arc around the table.
+    const targets=[[x+side*1.90,z+1.42],[x+side*2.08,z-1.42],[x+side*3.03,z]];
+    const current=audienceMembers.map(npc=>npc.audience.point);
+    const empty=targets.filter(point=>!current.some(other=>distance({x:point[0],z:point[1]},other)<.1));
     const nearby=people.filter(npc=>!npc.audience&&npc.person.group.visible&&!npc.talk.state.engaged&&distance(npc.person.group.position,[x,z])<15)
       .sort((a,b)=>distance(a.person.group.position,[x,z])-distance(b.person.group.position,[x,z]));
-    for(const npc of nearby.slice(0,3-audienceMembers.length)){
-      npc.audience={point:targets[audienceMembers.length],look:[x,z],pause:0};
+    for(const [index,npc] of nearby.slice(0,empty.length).entries()){
+      npc.audience={point:empty[index],look:[x,z],pause:0};
       npc.activity='walking';
       npc.path=[];
       npc.retry=0;

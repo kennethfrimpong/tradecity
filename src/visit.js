@@ -1,3 +1,5 @@
+import { inParkCommons } from './park-commons.js';
+import { onParkWalk } from './park-link.js';
 import { createTableWatchUI } from './table-watch-ui.js';
 import { createParkGameAudio } from './park-game-audio.js';
 import { createBoardGameWorld } from './board-game-world.js';
@@ -1123,7 +1125,7 @@ function updateHint() {
   }
   const covered = inArcade || Boolean(business) || inExchange(player.x,player.z);
   audio.setRoom(inside || covered);
-  audio.setScene(inside || business?.food ? 'kitchen' : covered ? 'arcade' : insidePark(player.x,player.z)||inGardenDistrict(player.x,player.z) ? 'garden'
+  audio.setScene(inside || business?.food ? 'kitchen' : covered ? 'arcade' : insidePark(player.x,player.z)||inGardenDistrict(player.x,player.z)||onParkWalk(player.x,player.z)||inParkCommons(player.x,player.z) ? 'garden'
     : inCourtyard(player.x,player.z)||(player.x>17&&player.z>20&&!eastLocation(player.x,player.z)) ? 'market' : 'street', nightAmount);
 }
 
@@ -1719,7 +1721,7 @@ async function run(profile, openVoice) {
       if(!riding){
         const foot=world.player.animate(fixedStep,speed,glance,Number(player.pose === 1 || player.pose === 2),0,false,player.pose,player.jumpVelocity,player.windup);
         if(foot&&player.grounded)audio.step({
-          foot,running:speed>3.55,quiet:player.crouched,surface:insidePark(player.x,player.z)?parkStepSurface(player.x,player.z):undefined,
+          foot,running:speed>3.55,quiet:player.crouched,surface:inParkCommons(player.x,player.z)||onParkWalk(player.x,player.z)?'stone':insidePark(player.x,player.z)?parkStepSurface(player.x,player.z):undefined,
         });
         raisePhone(fixedStep,world.player,phoneDialog.open);
       }
