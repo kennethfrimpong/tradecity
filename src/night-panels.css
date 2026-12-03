@@ -1,6 +1,6 @@
 /* In-game sheets share a quiet shell, with paper surfaces for maps and receipts. */
 #player-setup, #room-invite-dialog, #street-room, #district-atlas,
-#mall-lift-dialog, #shop-counter, #my-orders, #nearby-voice-dialog,
+#mall-lift-dialog, #shop-counter, #my-orders,
 #shop-voice-dialog, #hud-menu, #visit-ticket {
   --sheet-ink: #2b2330;
   --sheet-night: #251e2b;
@@ -30,7 +30,7 @@
   font-family: var(--tc-body);
 }
 :is(#player-setup, #room-invite-dialog, #street-room, #district-atlas, #mall-lift-dialog,
-#shop-counter, #my-orders, #nearby-voice-dialog, #shop-voice-dialog, #visit-ticket)::backdrop {
+#shop-counter, #my-orders, #shop-voice-dialog, #visit-ticket)::backdrop {
   background: #130d1ac7;
   backdrop-filter: none;
 }
@@ -45,7 +45,7 @@
 }
 #player-setup h1, #room-invite-dialog h1,
 .visit :is(#shop-counter, #my-orders, #mall-lift-dialog, #district-atlas, #street-room) .atlas-head h1,
-#nearby-voice-dialog .voice-header h2, #shop-voice-dialog h2 {
+#shop-voice-dialog h2 {
   font: 540 clamp(28px, 5vw, 44px)/1.03 Fraunces, Georgia, serif;
   letter-spacing: -.04em;
   text-transform: none;
@@ -165,26 +165,6 @@
 #player-setup .controller-card { background: #fff9f2; }
 #player-setup .controller-bindings dt { background: var(--sheet-layer); border-color: var(--sheet-line); }
 
-#nearby-voice-dialog {
-  --voice-border: var(--sheet-line);
-  --voice-muted: var(--sheet-muted);
-  padding: clamp(14px, 4vw, 22px);
-}
-#nearby-voice-dialog .voice-header h2 { font-size: clamp(26px, 6vw, 39px); margin-right: auto; }
-#nearby-voice-dialog .voice-state {
-  border-radius: 99px;
-  background: var(--sheet-layer);
-  color: var(--sheet-muted);
-  padding: 4px 9px;
-  font-size: .75rem;
-  font-weight: 750;
-}
-#nearby-voice-dialog .voice-state.active { background: #dceadd; color: #28543f; }
-#nearby-voice-dialog :is(button, .voice-options span) { background: #fff9f2; }
-#nearby-voice-dialog .voice-options input:checked + span { color: #2c473b; border-color: #789784; background: #e2ede3; }
-#nearby-voice-dialog button.voice-primary { color: var(--sheet-light); background: var(--sheet-night); border-color: var(--sheet-night); }
-#nearby-voice-dialog .voice-message { min-height: 0; margin-top: 12px; }
-#nearby-voice-dialog .voice-field input[type="range"] { accent-color: #476f5c; }
 #shop-voice-dialog { padding: 16px; }
 
 #shop-counter.real-counter .atlas-head { border-width: 0 0 1px; }
@@ -275,6 +255,5 @@
   #player-setup .wardrobe-stage { min-height: 215px; }
   #player-setup .wardrobe-stage canvas { max-width: 178px; }
   #player-setup .guide-tile { min-height: 64px; }
-  #nearby-voice-dialog { max-height: calc(100dvh - 1.2rem); }
   #shop-counter .real-actions { padding-block: 8px; }
 }
