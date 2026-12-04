@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { geometryGrid, mesh, tube } from './city-pet-tailoring.js';
 import { fitShowHair, fitMakeup } from './city-pet-styles.js';
+import { bindingMaterial, bodyFacts, conformSurface, createSkirt, limbClearance, skinnedGarment } from './city-pet-garments.js';
 
 const TAU=2*Math.PI;
 const {clamp,lerp,smoothstep}=THREE.MathUtils;
@@ -132,109 +133,55 @@ function woven(item) {
   return textile;
 }
 
+// Hem and flare are shares of the pelvis-to-head span (negative is below the pelvis). Every
+// dress stays at or below the knee; the evening dresses fall to mid-calf.
+const dressCuts={
+  oxblood:{hem:-.42,flare:.030},indigo:{hem:-.40,flare:.026},floral:{hem:-.42,flare:.052},
+  champagne:{hem:-.44,flare:.022},rose:{hem:-.37,flare:.05},robe:{hem:-.47,flare:.034,vee:.12},
+  lilac:{hem:-.40,flare:.018},cobalt:{hem:-.47,flare:.042},midnight:{hem:-.47,flare:.038},
+};
+
 function fitDress(group,fit,item) {
-  const textile=woven(item), {body,cat}=fit;
-  // The back hem lifts around the tail and the armholes dip at the sides.
-  const cut=cat?[
-    [.445,.233,.285,-.174],[.51,.217,.258,-.168],[.61,.206,.241,-.181],
-    [.71,.191,.225,-.190],[.80,.179,.201,-.186],[.88,.160,.182,-.163],
-    [.96,.156,.167,-.151],[1.015,.127,.154,-.144],[1.049,.105,.112,-.123],
-  ]:[
-    [.305,.182,.170,-.143],[.366,.169,.163,-.150],[.45,.151,.156,-.158],[.54,.142,.146,-.159],
-    [.64,.131,.132,-.157],[.72,.129,.134,-.155],[.80,.124,.124,-.160],[.86,.100,.096,-.155],
-    [.885,.079,.063,-.151],
-  ];
-  const outline=(u,t)=>{
-    const index=clamp(Math.floor(t*(cut.length-1)),0,cut.length-2);
-    const f=t*(cut.length-1)-index;
-    const [y,width,front,back]=cut[index].map((value,i)=>lerp(value,cut[index+1][i],f));
-    const theta=u*TAU, sine=Math.sin(theta), cosine=Math.cos(theta);
-    const fade=1-smoothstep(t,.07,.55);
-    const pleat=Math.sin(theta*13)*fade*.009;
-    const tail=fade*smoothstep(-cosine,.60,.97)*(cat?.29:.24);
-    const armhole=Math.pow(t,2.45)*smoothstep(Math.abs(sine),.47,.99)*(cat?.140:.106);
-    const lowCut=(item.id==='rose'?.022:0)*smoothstep(t,.68,1)*Math.max(0,cosine);
-    const extraFlare=(item.id==='floral'?.018:item.id==='robe'?.013:0)*fade;
-    const point=v(sine*(width+pleat+extraFlare),y+tail-armhole-lowCut+fit.dressOffset,
-      (front+back)*.5+cosine*((front-back)*.5+pleat+extraFlare));
-    if(t>.18)fit.followSurface(point,theta,t);
-    return point;
+  const textile=woven(item),{body,cat,frame,shoulder}=fit;
+  const facts=fit.facts();
+  const cut=dressCuts[item.id]??{hem:-.42,flare:.03};
+  const waist=.08,offset=cat?.012:.010,span=frame.headY-frame.pelvisY;
+  const back=shoulder+.10,front=shoulder+.035;
+  // Armholes and the tail opening are cut by distance from the bones, so their edges are smooth.
+  // Round armholes around each shoulder joint; below them the arm hangs outside the cloth.
+  const openings=[8,11].map(bone=>limbClearance(body,bone,bone,1.0,cat?.74:.68,[.42,.45]));
+  // The bodice: above the waist, under a scooped neckline, clear of arms, tail and head.
+  const shape=f=>{
+    const vee=cut.vee?cut.vee*(1-smoothstep(Math.abs(f.x-frame.centerX),.004,.07))*f.front:0;
+    const neckline=lerp(back,front,f.front*f.front)-vee;
+    let clear=Infinity;
+    for(const opening of openings)clear=Math.min(clear,opening(f)/span);
+    return Math.min(neckline-f.level,f.level-(waist-.07),clear);
   };
-  function covered(x,y,z,bodyWeight,tailWeight){
-    if(bodyWeight<.78||tailWeight>.12||y<(cat?.43:.31)||y>(cat?1.04:.89))return false;
-    const theta=Math.atan2(x,z-(cat?.018:-.022));
-    const u=theta/TAU;
-    const hem=outline(u,0), collar=outline(u,1);
-    if(y<hem.y+.048||y>collar.y-.060)return false;
-    return Math.abs(x)<(cat?.232:.184);
-  }
-  function skinned(geometry,material){
-    const position=geometry.getAttribute('position'), ids=[], weights=[];
-    const point=new THREE.Vector3();
-    for(let i=0;i<position.count;i++){
-      point.fromBufferAttribute(position,i);
-      const joints=fit.skinWeights(point);
-      for(const [index,weight] of joints){ids.push(index);weights.push(weight);}
-    }
-    geometry.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(ids,4));
-    geometry.setAttribute('skinWeight',new THREE.Float32BufferAttribute(weights,4));
-    const fabric=new THREE.SkinnedMesh(geometry,material);
-    fabric.bind(body.skeleton,body.bindMatrix);
-    fabric.castShadow=true;fabric.frustumCulled=false;group.add(fabric);
-  }
-  skinned(geometryGrid(36,64,outline,2,1.6),textile.cloth);
-  const raised=(u,t)=>{
-    const point=outline(u,t);
-    point.x*=1.018;point.z+=Math.cos(u*TAU)*.004;return point;
-  };
-  for(const [edge,width,material] of [[.014,.028,textile.trim],[.956,.024,textile.trim],
-    [.48,item.id==='robe'?.077:.033,textile.reverse]]){
-    skinned(geometryGrid(2,64,(u,t)=>raised(u,edge+t*width)),material);
-  }
-  if(item.id==='floral'||item.id==='robe'){
-    for(const side of [-1,1]){
-      const panel=geometryGrid(11,18,(u,t)=>{
-        const angle=side*lerp(.138,.356,u),point=raised(angle,.88+t*.106);
-        const arch=Math.pow(Math.sin(u*Math.PI),1.25)*t;
-        point.x+=side*arch*(cat?.054:.036);
-        point.y+=arch*(cat?.072:.061);
-        point.z+=Math.cos(u*Math.PI)*t*.009;
-        return point;
-      },1.5,.65);
-      skinned(panel,textile.cloth);
-    }
-  }
-  if(item.id==='floral'){
-    for(const side of [-1,1]){
-      const collar=geometryGrid(8,26,(u,t)=>{
-        const across=side*(.014+u*.198);
-        return raised(across,1-t*(.15*Math.sin(Math.PI*u)**.8+.037));
-      });
-      skinned(collar,textile.trim);
-    }
-  }
-  if(item.id==='robe'){
-    for(const side of [-1,1]){
-      const lapel=geometryGrid(16,8,(u,t)=>raised(
-        side*(.12-t*(side<0?.12:.151)+(u-.5)*(.075-.035*t)),1-t*(side<0?.37:.48)));
-      skinned(lapel,textile.trim);
-    }
-  }
-  return covered;
+  const region=f=>Math.min(shape(f),(.85-f.arm)*.12,(.5-f.leg)*.12,(.3-f.tail)*.12,(.5-f.head-f.ear)*.12);
+  const accent=item.id==='floral'?'#ebdfcc':item.accent;
+  const bodice=conformSurface(body,facts,region,{offset,centerX:frame.centerX,centerZ:frame.centerZ,fullIndex:fit.fullIndex,binding:shape});
+  group.add(skinnedGarment(bodice,bindingMaterial(textile.cloth,accent,.022),body));
+  const skirt=createSkirt(body,facts,{...frame,waist,hem:cut.hem,offset,flare:cut.flare,
+    material:bindingMaterial(textile.cloth,accent,.03)});
+  group.add(skirt.mesh);
+  return {region,skirt};
 }
 
-function fitBandana(group,fit,item,dress) {
-  const {cat,neckPoint,neckCentre}=fit,textile=woven(item);
-  const collar=(u,t)=>{
-    const angle=TAU*u, facing=Math.cos(angle);
-    const y=neckCentre.y+(.47-t)*.037-facing*.026;
-    return neckPoint(angle,y,.008+(dress?.004:0));
-  };
-  group.add(mesh(geometryGrid(7,64,collar,1.3,1),textile.cloth));
+function fitBandana(group,fit,item,dress,worn) {
+  const {cat,neckPoint,neckCentre,body,frame}=fit,textile=woven(item);
+  // The band round the neck is cut from the neck's own skin, so it stays snug as the head turns.
+  const span=frame.headY-frame.pelvisY,width=.019;
+  const band=f=>(width-Math.abs(f.y-(neckCentre.y+.008-(f.front*2-1)*.026)))/span;
+  const collar=new THREE.SkinnedMesh(conformSurface(body,fit.facts(),f=>Math.min(band(f),(.5-f.arm)*.12,(.5-f.ear)*.12),
+    {offset:.009+(dress?.003:0),uvScale:[3,6],centerX:neckCentre.x,centerZ:neckCentre.z,fullIndex:fit.fullIndex,binding:band}),
+    bindingMaterial(textile.cloth,item.accent,.004));
+  collar.bind(body.skeleton,body.bindMatrix);collar.castShadow=true;collar.frustumCulled=false;
+  worn.add(collar);
   const bib=(u,t)=>{
     const wide=(1-t)*.96+.04,angle=(u-.5)*1.47*wide;
     const y=neckCentre.y-.043-t*(cat?.153:.130);
-    return neckPoint(angle,y,.014+(dress?.027:0)+Math.sin(t*Math.PI)*.007);
+    return neckPoint(angle,y,.012+(dress?.012:0)+Math.sin(t*Math.PI)*.006);
   };
   group.add(mesh(geometryGrid(16,28,bib),textile.cloth));
   const binding=[...Array.from({length:13},(_,i)=>bib(0,i/13)),...Array.from({length:14},(_,i)=>bib(1,1-i/13))];
@@ -254,7 +201,7 @@ function fitChain(group,fit,item,scarf,dress) {
   const chainPoint=angle=>{
     const drop=Math.pow((1+Math.cos(angle))*.5,2.5);
     const y=lerp(neckCentre.y+.010,lowest,drop);
-    return neckPoint(angle,y,.009+drop*(scarf?.051:dress?.034:.008));
+    return neckPoint(angle,y,.009+drop*(scarf?.030:dress?.014:.008));
   };
   const curve=new THREE.CatmullRomCurve3(Array.from({length:96},(_,i)=>chainPoint(i*TAU/96)),true);
   const tangent=new THREE.Vector3(),xAxis=new THREE.Vector3(1,0,0);
@@ -271,7 +218,7 @@ function fitChain(group,fit,item,scarf,dress) {
   }
   if(item.id==='silver')return null;
   const pendant=new THREE.Group();
-  pendant.position.copy(neckPoint(0,lowest-.016,.014+(scarf?.053:dress?.040:.010)));
+  pendant.position.copy(neckPoint(0,lowest-.016,.014+(scarf?.032:dress?.018:.010)));
   const radius=crowned?.018:.021;
   const plate=mesh(new THREE.CylinderGeometry(radius,radius,.005,32),metal);plate.rotation.x=Math.PI/2;
   const disc=mesh(new THREE.CircleGeometry(radius*.86,28),inset);disc.position.z=.0031;
@@ -284,25 +231,36 @@ function fitChain(group,fit,item,scarf,dress) {
   return pendant;
 }
 
+// The cap's crown is cut from the skull itself, with openings for the ears, so it sits on the head
+// at every angle. The bill follows the brow and the button marks the top of the head.
 function fitCap(group,fit,item) {
-  const textile=woven(item),{cat,crown}=fit;
-  const width=cat?.102:.103,depth=cat?.081:.078,height=cat?.057:.061;
-  const crownCurve=(u,t)=>{
-    const a=u*TAU,b=t*Math.PI/2,radial=Math.cos(b);
-    return v(crown.x+Math.sin(a)*width*radial,crown.y+height*Math.sin(b),crown.z+Math.cos(a)*depth*radial);
-  };
-  group.add(mesh(geometryGrid(14,42,crownCurve),textile.cloth));
-  for(let seam=0;seam<6;seam++)group.add(tube(Array.from({length:10},(_,i)=>crownCurve(seam/6,i/10).add(v(0,.001,0))),.0016,textile.trim,false,12));
+  const textile=woven(item),{body,frame}=fit,facts=fit.facts();
+  const span=frame.headY-frame.pelvisY;
+  const skull=facts.filter(f=>f.head>.8&&f.ear<.1);
+  const top=Math.max(...skull.map(f=>f.y)),depth=top-frame.headY;
+  const back=top-depth*.42,front=top-depth*.30;
+  const brim=f=>lerp(back,front,smoothstep(f.front,.25,.9));
+  const shape=f=>(f.y-brim(f))/span;
+  const region=f=>Math.min(shape(f),(.45-f.ear)*.12,(f.head-.6)*.12);
+  const crown=new THREE.Mesh(conformSurface(body,facts,region,{offset:.006,uvScale:[3,6],
+    centerX:frame.centerX,centerZ:frame.centerZ,fullIndex:fit.fullIndex,binding:shape}),bindingMaterial(textile.cloth,item.accent,.012));
+  crown.castShadow=true;group.add(crown);
+  // The bill: rooted along the brow at the front of the brim, curving down slightly.
+  const brow=skull.filter(f=>Math.abs(f.y-front)<depth*.08);
+  const centreX=brow.reduce((sum,f)=>sum+f.x,0)/(brow.length||1);
+  const reach=Math.max(...brow.map(f=>f.z)),half=Math.max(...brow.map(f=>Math.abs(f.x-centreX)))*.92;
+  const length=depth*.55;
   const bill=(u,t)=>{
-    const s=2*u-1,x=s*width*.93;
-    return v(crown.x+x,crown.y-.008-t*.018+Math.abs(s)*.012,
-      crown.z+depth*.38+Math.sqrt(Math.max(0,1-s*s))*(.030+t*.096));
+    const s=2*u-1,round=1-Math.sqrt(Math.max(0,1-s*s));
+    return v(centreX+s*half*(1-t*.18),front-.004-t*depth*.07+round*depth*.04,
+      reach-round*half*.75+t*length*(1-s*s*.55));
   };
-  group.add(mesh(geometryGrid(4,30,bill),textile.cloth));
-  group.add(mesh(geometryGrid(4,30,(u,t)=>bill(1-u,t).add(v(0,-.004,0))),textile.cloth));
-  group.add(tube(Array.from({length:22},(_,i)=>bill(i/21,1)),.003,textile.trim));
-  const pin=mesh(new THREE.SphereGeometry(.007,14,8),textile.reverse);
-  pin.scale.y=.45;pin.position.copy(crown).y+=height;
+  group.add(mesh(geometryGrid(6,30,bill),textile.cloth));
+  group.add(mesh(geometryGrid(6,30,(u,t)=>bill(1-u,t).add(v(0,-.003,0))),textile.reverse));
+  group.add(tube(Array.from({length:22},(_,i)=>bill(i/21,1)),.0026,textile.trim));
+  const peak=skull.reduce((best,f)=>f.y>best.y?f:best,skull[0]);
+  const pin=mesh(new THREE.SphereGeometry(.0075,14,8),textile.reverse);
+  pin.scale.y=.45;pin.position.set(peak.x,peak.y+.007,peak.z);
   group.add(pin);
 }
 
@@ -332,105 +290,26 @@ function fitHair(group,fit) {
   }
 }
 
-function measurePetFit(body,root,spine,neck,thighs,cat) {
-  const geometry=body.geometry;
-  const positions=geometry.getAttribute('position');
-  const indices=geometry.getAttribute('skinIndex'), weights=geometry.getAttribute('skinWeight');
-  const skeleton=body.skeleton.bones;
-  const pelvis=skeleton.indexOf(root), chest=skeleton.indexOf(spine), throat=skeleton.indexOf(neck);
-  const [leftThigh,rightThigh]=thighs.map(bone=>skeleton.indexOf(bone));
-  // Keep the torso and shoulder samples. Excluding the free paws and tail keeps the cut close to the body.
-  const bins=new Map();
-  for(let i=0;i<positions.count;i++){
-    const y=positions.getY(i);
-    if(y<(cat?.39:.28)||y>(cat?1.11:.94))continue;
-    const entries=[[indices.getX(i),weights.getX(i)],[indices.getY(i),weights.getY(i)],
-      [indices.getZ(i),weights.getZ(i)],[indices.getW(i),weights.getW(i)]];
-    const torso=entries.reduce((total,[bone,weight])=>total+([pelvis,chest,throat].includes(bone)?weight:0),0);
-    if(torso<.39)continue;
-    const key=Math.round(y*40);
-    if(!bins.has(key))bins.set(key,[]);
-    bins.get(key).push({x:positions.getX(i),y,z:positions.getZ(i),entries,torso});
-  }
-  const neighbors=new Map();
-  function neighborhood(y) {
-    const key=Math.round(y*40);
-    if(!neighbors.has(key))neighbors.set(key,[bins.get(key-1),bins.get(key),bins.get(key+1)].filter(Boolean).flat());
-    return neighbors.get(key);
-  }
-  return {
-    followSurface(point,angle,height){
-      const dx=Math.sin(angle),dz=Math.cos(angle), centerZ=cat?.018:-.022;
-      const original=point.x*dx+(point.z-centerZ)*dz;
-      let fitted=original;
-      for(const sample of neighborhood(point.y)){
-        const tangent=sample.x*dz-(sample.z-centerZ)*dx;
-        const radius=sample.x*dx+(sample.z-centerZ)*dz;
-        const relevance=(1-smoothstep(Math.abs(tangent),.013,.043))*
-          (1-smoothstep(Math.abs(sample.y-point.y),.009,.033));
-        const allowance=clamp(radius+.009-original,0,.039)*relevance;
-        fitted=Math.max(fitted,original+allowance);
-      }
-      const allowance=(fitted-original)*smoothstep(height,.27,.58);
-      point.x+=dx*allowance;point.z+=dz*allowance;
-    },
-    skinWeights(point){
-      let best=null, distance=Infinity;
-      for(const sample of neighborhood(point.y)){
-        const delta=(sample.x-point.x)**2+2.5*(sample.y-point.y)**2+(sample.z-point.z)**2;
-        if(delta<distance){best=sample;distance=delta;}
-      }
-      const upper=smoothstep(point.y,cat?.63:.49,cat?.93:.79);
-      const pull=best?.torso??0;
-      const follow=(point.y>(cat?.62:.49)? .50:.21)*pull;
-      const result=new Map([[pelvis,(1-upper)*(1-follow)],[chest,upper*(1-follow)]]);
-      if(best)for(const [bone,weight] of best.entries){
-        // Let the hips carry most of the hem. Shoulders and neck still move with their cloth edges.
-        const joint=([pelvis,chest,throat].includes(bone)||point.y>(cat?.88:.75))?bone:pelvis;
-        result.set(joint,(result.get(joint)||0)+weight*follow);
-      }
-      const stretch=(1-smoothstep(point.y,cat?.460:.338,cat?.65:.531))*smoothstep(point.z,-.085,.17)*.28;
-      const split=smoothstep(point.x,-.135,.135),hipWeight=result.get(pelvis)||0;
-      result.set(pelvis,hipWeight*(1-stretch));
-      result.set(leftThigh,(result.get(leftThigh)||0)+hipWeight*stretch*(1-split));
-      result.set(rightThigh,(result.get(rightThigh)||0)+hipWeight*stretch*split);
-      const ranked=[...result].sort((a,b)=>b[1]-a[1]).slice(0,4);
-      const total=ranked.reduce((sum,[,weight])=>sum+weight,0)||1;
-      while(ranked.length<4)ranked.push([pelvis,0]);
-      return ranked.map(([bone,weight])=>[bone,weight/total]);
-    },
-  };
-}
-
-function coveredSurface(mesh,body,thighs){
+// Hides skin (and fur strands) under a garment so nothing pokes through the cloth.
+function coveredSurface(mesh,frame,threshold){
   const geometry=mesh.geometry, original=geometry.index;
   const positions=geometry.getAttribute('position');
-  const joint=geometry.getAttribute('skinIndex'), weights=geometry.getAttribute('skinWeight');
-  const bones=body.skeleton.bones;
-  const tail=7, torso=new Set([0,1,2,...thighs.map(bone=>bones.indexOf(bone))]);
   const cache=new WeakMap();
-  return coverage=>{
-    if(!coverage){geometry.setIndex(original);return;}
-    if(!cache.has(coverage)){
+  let facts=null;
+  return region=>{
+    if(!region){geometry.setIndex(original);return;}
+    if(!cache.has(region)){
+      facts??=bodyFacts(mesh,frame);
       const masked=new Uint8Array(positions.count), formed=[];
-      const read=['X','Y','Z','W'];
-      for(let i=0;i<masked.length;i++){
-        let core=0,tailWeight=0;
-        for(const c of read){
-          const bone=joint['get'+c](i), weight=weights['get'+c](i);
-          if(torso.has(bone))core+=weight;
-          if(bone===tail)tailWeight+=weight;
-        }
-        masked[i]=coverage(positions.getX(i),positions.getY(i),positions.getZ(i),core,tailWeight);
-      }
+      for(let i=0;i<masked.length;i++)masked[i]=region(facts[i])>threshold;
       const length=original?.count??positions.count;
       for(let i=0;i<length;i+=3){
         const a=original?original.getX(i):i,b=original?original.getX(i+1):i+1,c=original?original.getX(i+2):i+2;
         if(!masked[a]||!masked[b]||!masked[c])formed.push(a,b,c);
       }
-      cache.set(coverage,new THREE.BufferAttribute(new Uint32Array(formed),1));
+      cache.set(region,new THREE.BufferAttribute(new Uint32Array(formed),1));
     }
-    geometry.setIndex(cache.get(coverage));
+    geometry.setIndex(cache.get(region));
   };
 }
 
@@ -447,19 +326,52 @@ function neckFitting(body,center,cat) {
       direction.set(Math.sin(angle),0,Math.cos(angle));
       origin.set(center.x,y,center.z);
       ray.set(origin,direction);
-      const hit=ray.intersectObject(surface,false).find(point=>point.distance>.042);
-      const depth=hit?clamp(hit.distance,.064,cat?.216:.181):cat?.125:.111;
+      const hit=ray.intersectObject(surface,false).find(point=>point.distance>.015);
+      const depth=hit?clamp(hit.distance,.035,cat?.216:.181):cat?.105:.09;
       cache.set(key,v(origin.x+direction.x*depth,y,origin.z+direction.z*depth));
     }
     return cache.get(key).clone().add(v(Math.sin(angle)*offset,0,Math.cos(angle)*offset));
   };
 }
 
+// The middle of the neck at the collar's height, measured from the skin so collars wrap evenly.
+function neckMiddle(body,guess) {
+  const P=body.geometry.getAttribute('position'),J=body.geometry.getAttribute('skinIndex');
+  let x=0,z=0,n=0;
+  for(let i=0;i<P.count;i++){
+    if(Math.abs(P.getY(i)-guess.y)>.008)continue;
+    const bone=J.getX(i);
+    if(bone>3)continue;
+    x+=P.getX(i);z+=P.getZ(i);n++;
+  }
+  return n>20?v(x/n,guess.y,z/n):guess;
+}
+
+function torsoCentre(body,y) {
+  const P=body.geometry.getAttribute('position'),J=body.geometry.getAttribute('skinIndex'),W=body.geometry.getAttribute('skinWeight');
+  let x=0,z=0,n=0;
+  for(let i=0;i<P.count;i++){
+    if(Math.abs(P.getY(i)-y)>.03)continue;
+    let torso=0;
+    for(const lane of ['X','Y','Z','W'])if(J['get'+lane](i)<=2)torso+=W['get'+lane](i);
+    if(torso<.8)continue;
+    x+=P.getX(i);z+=P.getZ(i);n++;
+  }
+  return n?{centerX:x/n,centerZ:z/n}:{centerX:0,centerZ:0};
+}
+
 export function createPetWardrobe({body,root,spine,neck,head,thighs,groom,cat,gloss}) {
-  const neckCentre=cat?v(.015,1.078,.009):v(0,.912,-.049);
+  const neckCentre=neckMiddle(body,cat?v(.015,1.078,.009):v(0,.912,-.049));
   const crown=cat?v(.025,1.387,.070):v(0,1.186,-.006);
-  const fit={body,cat,crown,neckCentre,neckPoint:neckFitting(body,neckCentre,cat),dressOffset:cat?-.021:-.010};
-  let dressFit;
+  // The body's own measurements, taken in its standing bind pose.
+  const bones=body.skeleton.bones,matrix=new THREE.Matrix4();
+  const bindY=bone=>v(0,0,0).setFromMatrixPosition(matrix.copy(body.skeleton.boneInverses[bones.indexOf(bone)]).invert())
+    .applyMatrix4(body.bindMatrixInverse).y;
+  const pelvisY=bindY(root),headY=bindY(head);
+  const frame={pelvisY,headY,...torsoCentre(body,pelvisY+(headY-pelvisY)*.02)};
+  let facts=null;
+  const fit={body,cat,crown,neckCentre,neckPoint:neckFitting(body,neckCentre,cat),frame,fullIndex:body.geometry.index,
+    shoulder:(bindY(bones[8])-pelvisY)/(headY-pelvisY),facts:()=>facts??=bodyFacts(body,frame)};
   const layers={dress:new THREE.Group(),head:new THREE.Group(),scarf:new THREE.Group(),chain:new THREE.Group(),face:new THREE.Group()};
   const inverse=new THREE.Matrix4();
   for(const [part,bone] of [[layers.head,head],[layers.scarf,neck],[layers.chain,neck],[layers.face,head]]){
@@ -468,9 +380,12 @@ export function createPetWardrobe({body,root,spine,neck,head,thighs,groom,cat,gl
     bone.add(part);
   }
   body.parent.add(layers.dress);
+  // Skinned pieces (cut from the body) live beside the body, not under a bone.
+  const worn=Object.fromEntries(Object.keys(layers).map(id=>[id,new THREE.Group()]));
+  for(const group of Object.values(worn))body.parent.add(group);
   const slots=new Map();
-  let pendant=null,hair=null,makeup=null,current={};
-  const visibleSkin=[body,groom].filter(Boolean).map(part=>coveredSurface(part,body,thighs));
+  let pendant=null,hair=null,makeup=null,skirt=null,current={};
+  const visibleSkin=[coveredSurface(body,frame,.018),groom&&coveredSurface(groom,frame,-.006)].filter(Boolean);
   return {
     get earCover(){return hair?.earCover??0;},
     get dressed(){return Boolean(current.dress);},
@@ -481,9 +396,9 @@ export function createPetWardrobe({body,root,spine,neck,head,thighs,groom,cat,gl
         const overDress=(id==='chain'||id==='scarf')&&Boolean(selection.dress);
         const key=selected?selected.id+(extended?'-wide':'')+(overDress?'-dress':''):'';
         if(current[id]===key)continue;
-        current[id]=key;layers[id].clear();
+        current[id]=key;layers[id].clear();worn[id].clear();
         if(id==='chain')pendant=null;
-        if(id==='dress'&&!selected)for(const apply of visibleSkin)apply(null);
+        if(id==='dress'){skirt=null;if(!selected)for(const apply of visibleSkin)apply(null);}
         if(id==='head')hair=null;
         if(id==='face'){
           makeup=null;
@@ -491,24 +406,22 @@ export function createPetWardrobe({body,root,spine,neck,head,thighs,groom,cat,gl
         }
         if(!selected)continue;
         if(!slots.has(key)){
-          const fitted=new THREE.Group();
-          let charm=null,style=null,coverage=null;
-          if(id==='dress'){
-            dressFit??={...fit,...measurePetFit(body,root,spine,neck,thighs,cat)};
-            coverage=fitDress(fitted,dressFit,selected);
-          }
+          const fitted=new THREE.Group(),skinned=new THREE.Group();
+          let charm=null,style=null,coverage=null,cloth=null;
+          if(id==='dress')({region:coverage,skirt:cloth}=fitDress(fitted,fit,selected));
           if(id==='head'){
             if(selected.id==='cap')fitCap(fitted,fit,selected);
             else if(selected.id==='locs')fitHair(fitted,fit);
             else style=fitShowHair(fitted,fit,selected.id);
           }
-          if(id==='scarf')fitBandana(fitted,fit,selected,overDress);
+          if(id==='scarf')fitBandana(fitted,fit,selected,overDress,skinned);
           if(id==='chain')charm=fitChain(fitted,fit,selected,extended,overDress);
           if(id==='face')style=fitMakeup(fitted,fit,selected.id);
-          slots.set(key,{fitted,charm,style,coverage});
+          slots.set(key,{fitted,skinned,charm,style,coverage,cloth});
         }
-        const {fitted,charm,style,coverage}=slots.get(key);
-        layers[id].add(fitted);
+        const {fitted,skinned,charm,style,coverage,cloth}=slots.get(key);
+        if(cloth){skirt=cloth;cloth.reset();}
+        layers[id].add(fitted);worn[id].add(skinned);
         if(coverage)for(const apply of visibleSkin)apply(coverage);
         if(charm)pendant=charm;
         if(id==='head')hair=style;
@@ -516,6 +429,7 @@ export function createPetWardrobe({body,root,spine,neck,head,thighs,groom,cat,gl
       }
     },
     tick(time,phase,gait,run,blink){
+      skirt?.update(time);
       hair?.tick(time,phase,gait,run);
       makeup?.tick(blink);
       if(!pendant)return;

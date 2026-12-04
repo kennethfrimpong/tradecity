@@ -65,6 +65,8 @@ async function startStudio() {
   const walkKeys={w:[0,-1],a:[-1,0],s:[0,1],d:[1,0],arrowup:[0,-1],arrowleft:[-1,0],arrowdown:[0,1],arrowright:[1,0]};
   const locomotion=new THREE.Vector2();
   const clock=new THREE.Clock();
+  // Development only: lets an automated check zoom the studio camera for close inspection.
+  if(import.meta.env.DEV)window.__petStudio={camera,scene,renderer};
   let selected=initial, comparison=false, closeUp=false, cameraView='orbit', mode='idle', yaw=.18, pitch=.17;
   let drag=null, elapsed=0, phase=0, speed=0, run=0, sprint=false, wardrobeOpen=false;
   let talkStart=-20, waveStart=-20, nextLine=0, walkPhase=0, category=0, coastMode=null;
