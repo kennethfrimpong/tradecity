@@ -14,7 +14,7 @@ try {
   renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
 } catch {
   byId('pet-fallback').hidden=false;
-  for(const button of [...modeButtons,byId('lineup'),byId('detail'),byId('portrait'),byId('reset')])button.disabled=true;
+  for(const button of [...modeButtons,byId('lineup'),byId('detail'),byId('portrait'),byId('profile')])button.disabled=true;
 }
 if(renderer)startStudio().catch(error=>{
   console.error(error);
@@ -52,7 +52,8 @@ async function startStudio() {
   const walkKeys={w:[0,-1],a:[-1,0],s:[0,1],d:[1,0],arrowup:[0,-1],arrowleft:[-1,0],arrowdown:[0,1],arrowright:[1,0]};
   const locomotion=new THREE.Vector2(), directionHeld=new THREE.Vector2();
   const clock=new THREE.Clock();
-  let selected=0, comparison=false, closeUp=false, mode='idle', yaw=.18, pitch=.17, drag=null, elapsed=0, stride=0, gait=0;
+  let selected=0, comparison=false, closeUp=false, profile=false, mode='idle', yaw=.18, pitch=.17;
+  let drag=null, elapsed=0, stride=0, gait=0;
   let talkStart=-20, waveStart=-20, nextLine=0, walkPhase=-.89;
   const actors=byId('roster');
   const choices=cityPets.map((pet,index)=>{
@@ -81,6 +82,7 @@ async function startStudio() {
     byId('portrait').setAttribute('aria-pressed',String(!comparison&&!closeUp));
     byId('detail').setAttribute('aria-pressed',String(closeUp));
     byId('lineup').setAttribute('aria-pressed',String(comparison));
+    byId('profile').setAttribute('aria-pressed',String(profile));
     modeButtons.forEach(button=>{
       button.disabled=comparison;
       button.setAttribute('aria-pressed',String(!comparison&&button.id===mode));
@@ -92,14 +94,14 @@ async function startStudio() {
       if(comparison||index===selected)scene.add(group);
       else scene.remove(group);
       const center=(models.length-1)/2;
-      group.position.set(comparison?(index-center)*.69:0,0,0);
-      group.rotation.y=comparison?(center-index)*.11:0;
+      group.position.set(comparison?(index-center)*(profile?.90:.69):0,0,0);
+      group.rotation.y=comparison?(profile?Math.PI/2:(center-index)*.11):0;
     });
     setButtons();
     resize();
   }
   function select(index) {
-    selected=index;comparison=false;closeUp=false;mode='idle';yaw=.18;pitch=.17;nextLine=0;line.hidden=true;
+    selected=index;comparison=false;closeUp=false;profile=false;mode='idle';yaw=.18;pitch=.17;nextLine=0;line.hidden=true;
     window.speechSynthesis?.cancel();
     gait=0;directionHeld.set(0,0);keys.clear();
     const name=document.createElement('strong');
@@ -109,7 +111,7 @@ async function startStudio() {
     sceneView();
   }
   function compare() {
-    comparison=true;closeUp=false;mode='idle';yaw=.04;pitch=.145;line.hidden=true;gait=0;keys.clear();
+    comparison=true;closeUp=false;profile=false;mode='idle';yaw=.04;pitch=.145;line.hidden=true;gait=0;keys.clear();
     window.speechSynthesis?.cancel();
     byId('selected-pet').textContent='Coat variations';
     choices.forEach(choice=>choice.setAttribute('aria-pressed','false'));
@@ -118,6 +120,9 @@ async function startStudio() {
   function setMode(next) {
     if((mode==='drive'||mode==='walk')&&next!==mode)models[selected].group.position.set(0,0,0);
     mode=next;keys.clear();directionHeld.set(0,0);
+    if(profile&&(next==='walk'||next==='drive')){
+      profile=false;yaw=.18;pitch=.17;
+    }
     window.speechSynthesis?.cancel();
     if(next==='talk'){
       const variants=cityPets[selected].lines;
@@ -144,7 +149,7 @@ async function startStudio() {
     const aspect=width/height;
     const moving=mode==='walk'||mode==='drive';
     const vertical=Math.max(comparison?1.61:moving?1.86:closeUp?.67:1.63,
-      (comparison?2.84:moving?2.25:closeUp?.52:.93)/aspect);
+      (comparison?(profile?3.72:2.84):moving?2.25:closeUp?.52:.93)/aspect);
     Object.assign(camera,{left:-vertical*aspect/2,right:vertical*aspect/2,top:vertical/2,bottom:-vertical/2});
     camera.updateProjectionMatrix();
   }
@@ -152,10 +157,17 @@ async function startStudio() {
   byId('detail').onclick=()=>{
     if(comparison)select(selected);
     if(mode==='drive'||mode==='walk')setMode('idle');
-    closeUp=true;yaw=.10;pitch=.05;setButtons();resize();
+    closeUp=true;profile=false;yaw=.10;pitch=.05;setButtons();resize();
   };
   byId('lineup').onclick=compare;
-  byId('reset').onclick=()=>{yaw=comparison?.04:mode==='drive'?0:.18;pitch=mode==='drive'?.24:closeUp?.05:.17;};
+  byId('profile').onclick=()=>{
+    if(mode==='walk'||mode==='drive')setMode('idle');
+    profile=!profile;
+    yaw=comparison?0:profile?Math.PI/2:.18;
+    pitch=profile?.055:closeUp?.05:.17;
+    if(comparison)sceneView();
+    else setButtons();
+  };
   for(const button of modeButtons)button.onclick=()=>setMode(button.id);
   canvas.addEventListener('pointerdown',event=>{
     canvas.setPointerCapture(event.pointerId);drag={id:event.pointerId,x:event.clientX,y:event.clientY};

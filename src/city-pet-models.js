@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { addDogGroom, addDogWhiskers } from './city-pet-groom.js';
 import tabby from './assets/pets/tabby.glb?url';
 import chihuahua from './assets/pets/chihuahua.glb?url';
 
@@ -47,11 +48,21 @@ async function petMesh(pet) {
   const geometry=source.geometry.clone();
   geometry.applyMatrix4(source.matrixWorld).rotateY(pet.yaw)
     .translate(pet.centerX??0,0,0).scale(pet.scale,pet.scale,pet.scale);
-  return {geometry,material:pet.coat?coatMaterial(source.material,pet.coat):source.material};
+  const dog=pet.asset===chihuahua;
+  const coat=pet.coat??(dog?'cream':null);
+  const material=coat?coatMaterial(source.material,coat):source.material;
+  return {geometry,material,strands:dog?coatMaterial(source.material,coat,true):null};
 }
 
-function coatMaterial(base,coat) {
+function coatMaterial(base,coat,strands=false) {
   const material=base.clone();
+  const dog=coat!=='black';
+  if(dog)material.metalness=0;
+  if(strands){
+    material.side=THREE.DoubleSide;
+    material.vertexColors=true;
+    material.roughnessMap=material.normalMap=null;
+  }
   const marks=coat==='black'? `
     vec3 fur = vec3(.015, .012, .014) + sampleDepth * vec3(.049, .046, .051);
     float eyeBand = smoothstep(.332, .342, rest.y) * (1. - smoothstep(.364, .378, rest.y))
@@ -59,7 +70,7 @@ function coatMaterial(base,coat) {
     float amber = smoothstep(-.014, .023, original.g - original.r)
       * smoothstep(.038, .135, original.g - original.b) * smoothstep(.14, .32, original.g);
     diffuseColor.rgb = mix(fur, original, eyeBand * amber);
-  ` : `
+  ` : coat==='black-and-tan'? `
     vec3 black = vec3(.016, .013, .015) + sampleDepth * .045;
     vec3 tan = (.61 + sampleDepth * .6) * vec3(.44, .218, .088);
     float brow = 1. - smoothstep(.40, 1., length(vec2((abs(rest.x) - .142) / .065, (rest.y - .484) / .044)));
@@ -73,8 +84,12 @@ function coatMaterial(base,coat) {
     diffuseColor.rgb = mix(mix(black, tan, max(max(cheek, toes), brow)), tan * .67, max(bib *.72, ear*.72));
     float eyes = 1. - smoothstep(.63, 1.08, length(vec2((abs(rest.x) - .137) / .037, (rest.y - .426) / .035)));
     diffuseColor.rgb = mix(diffuseColor.rgb, original * .84, eyes * smoothstep(.765, .795, rest.z));
+  ` : `
+    float cream = smoothstep(.21, .79, rest.z) * smoothstep(-.17, .45, rest.y);
+    float back = smoothstep(-.12, .31, rest.y) * (1. - smoothstep(.06, .48, rest.z));
+    diffuseColor.rgb *= mix(vec3(1.), vec3(1.045, .99, .92), .71 * cream + .29 * back);
   `;
-  material.customProgramCacheKey=()=>coat;
+  material.customProgramCacheKey=()=>coat+(strands?'-hair':'-surface');
   material.onBeforeCompile=shader=>{
     shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute vec3 petRest;\nvarying vec3 vPetRest;')
       .replace('#include <begin_vertex>','#include <begin_vertex>\nvPetRest = petRest;');
@@ -83,12 +98,24 @@ function coatMaterial(base,coat) {
         vec3 rest = vPetRest;
         vec3 original = diffuseColor.rgb;
         float sampleDepth = pow(dot(original,vec3(.2126,.7152,.0722)),.66);
-        ${marks}`);
+        ${marks}
+        ${dog?`
+          float fiber = rest.x * 1320. + rest.z * 549. + sin(rest.y * 127. + rest.z * 54.) * 1.3;
+          float visibility = 1. - smoothstep(.42, 2.2, fwidth(fiber));
+          diffuseColor.rgb *= 1. + visibility * (.096 * sin(fiber) + .06 * cos(fiber * .61 + rest.y * 102.));
+        `:''}`);
+    if(dog&&!strands)shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+      float cup = length(vec2((abs(rest.x)-.138)/.056,(rest.y-.427)/.047));
+      float iris = (1.-smoothstep(.61,1.12,cup))*smoothstep(.756,.796,rest.z);
+      float nose = (1.-smoothstep(.43,1.,length(rest.xy-vec2(0.,.328))*19.))*smoothstep(.851,.912,rest.z);
+      float wet = max(iris,nose*.82);
+      roughnessFactor = mix(clamp(roughnessFactor,.76,.96),.22,wet);
+    `);
   };
   return material;
 }
 
-function rigPetModel(pet,geometry,material) {
+function rigPetModel(pet,geometry,material,strands) {
   const hips=vector(pet.hips).multiplyScalar(pet.scale);
   const bones=[],points=[];
   const model=new THREE.Group();
@@ -117,7 +144,8 @@ function rigPetModel(pet,geometry,material) {
   }
   const fore=[-1,1].map(side=>makeLeg('fore',side)),hind=[-1,1].map(side=>makeLeg('hind',side));
 
-  const vertices=geometry.getAttribute('position'),joints=[],weights=[],rest=pet.coat?new Float32Array(vertices.count*3):null;
+  const vertices=geometry.getAttribute('position'),joints=[],weights=[];
+  const rest=pet.coat||strands?new Float32Array(vertices.count*3):null;
   const cat=pet.hips[1]>0;
   const schema=cat?{
     bodyLow:.097,bodyHigh:.187,legSplit:-.012,legRadiusX:.039,legRadiusZ:.062,tailStart:-.159,tailHeight:.253,
@@ -137,12 +165,14 @@ function rigPetModel(pet,geometry,material) {
     const axisX=lerp(a.x,b.x,along)/pet.scale,axisZ=lerp(a.z,b.z,along)/pet.scale;
     const distance=Math.hypot((x-axisX)/schema.legRadiusX,(z-axisZ)/schema.legRadiusZ);
     const boundary=smoothstep(y,schema.bodyLow,schema.bodyHigh);
-    const limb=(1-boundary)*(1-smoothstep(distance,1.02,1.61))*smoothstep(Math.abs(x),cat?.006:.016,cat?.024:.07);
+    const belowBelly=cat?1-smoothstep(y,.101,.125):1-smoothstep(y,-.509,-.454);
+    const limb=Math.max(belowBelly,(1-boundary)*(1-smoothstep(distance,1.02,1.61))*smoothstep(Math.abs(x),cat?.006:.016,cat?.024:.07));
     const kneeY=knee.y/pet.scale,upperY=upper.y/pet.scale,pawY=paw.y/pet.scale;
     const bend=1-smoothstep(y,kneeY-(upperY-kneeY)*.42,kneeY+(upperY-kneeY)*.41);
     const toe=1-smoothstep(y,pawY-(kneeY-pawY)*.17,pawY+(kneeY-pawY)*.22);
     const neckShare=smoothstep(z,schema.faceStart-(schema.faceFront-schema.faceStart)*.49,schema.faceFront);
-    const crown=cat?smoothstep(y,.274,.328)*smoothstep(z,.066,.122):0;
+    const crown=cat?smoothstep(y,.274,.328)*smoothstep(z,.066,.122):
+      smoothstep(y,.116,.327)*smoothstep(z,.308,.449);
     const face=Math.max(crown,smoothstep(y,schema.faceLow,schema.faceHigh)*neckShare,smoothstep(z,schema.faceStart,schema.faceFront));
     const wag=(1-smoothstep(z,schema.tailStart-.022/pet.scale,schema.tailStart+.03/pet.scale))
       *smoothstep(y,schema.tailHeight-.025/pet.scale,schema.tailHeight+.09/pet.scale);
@@ -150,7 +180,7 @@ function rigPetModel(pet,geometry,material) {
       *(1-smoothstep(y,schema.jawLow,schema.jawHigh))*smoothstep(y,schema.jawLow-.062/pet.scale,schema.jawLow);
     const earShare=smoothstep(y,schema.earLow,schema.earHigh)*smoothstep(Math.abs(x),pet.ear[0]*.55,pet.ear[0]*1.34);
     const trunk=(1-wag)*(1-limb);
-    const spineShare=smoothstep(z,pet.hips[2]-.026/pet.scale,pet.fore[0][2]-.018/pet.scale);
+    const spineShare=smoothstep(z,pet.hips[2]-.014/pet.scale,pet.hips[2]+.145/pet.scale);
     const blend=[
       [leg.upper,limb*(1-bend)],[leg.lower,limb*bend*(1-toe)],[leg.paw,limb*toe],
       [0,trunk*(1-face)*(1-spineShare)],[spine,trunk*(1-face)*spineShare*(1-neckShare*.77)],
@@ -171,18 +201,25 @@ function rigPetModel(pet,geometry,material) {
   skin.add(root);
   skin.bind(new THREE.Skeleton(bones));
   model.add(skin);
-  const height=hips.y-pet.floor*pet.scale;
+  const floor=pet.floor*pet.scale,ankleDepth=.012;
+  const height=Math.min(...hind.map(({upper,chain,upperLength,lowerLength})=>{
+    const reach=upperLength+lowerLength-.003;
+    return chain[2].y-floor-bones[upper].position.y+
+      Math.sqrt(reach*reach-(ankleDepth-bones[upper].position.z)**2);
+  }));
+  const chestLift=-Math.atan2(pet.neck[2]-pet.hips[2],pet.neck[1]-pet.hips[1]);
+  const neckLift=-Math.atan2(pet.head[2]-pet.neck[2],pet.head[1]-pet.neck[1]);
   const foreReach=fore[0].upperLength+fore[0].lowerLength;
   function pose({time=0,stride=0,gait=0,talk=0,gesture=0,wave=0}={}){
     const rock=Math.sin(stride)*gait;
-    const stand=-1.40+gait*.074+Math.sin(time*1.82)*.016;
+    const stand=chestLift+gait*.024+Math.sin(time*1.82)*.008;
     const hipTurn=rock*.066;
     const sway=rock*.022+gesture*.017;
-    root.position.set(sway,height-gait*.016*(1+Math.cos(stride*2))*.5-.011,0);
+    root.position.set(sway,height-gait*(.011+.015*(1+Math.cos(stride*2))*.5),0);
     root.rotation.y=hipTurn;
-    bones[spine].rotation.set(stand,-hipTurn*.55,-rock*.037+gesture*.026);
-    bones[neck].rotation.set(-stand*.47,-hipTurn*.3,0);
-    bones[head].rotation.set(-stand*.53+Math.sin(time*2.1)*.035+talk*.049,
+    bones[spine].rotation.set(stand,-hipTurn*.55,-rock*.026+gesture*.019);
+    bones[neck].rotation.set(neckLift-stand,-hipTurn*.3,0);
+    bones[head].rotation.set(-neckLift+Math.sin(time*2.1)*.021+talk*.032,
       (pet.lookYaw??0)+Math.sin(time*.94)*.062+gesture*.19,Math.sin(time*1.32)*.022);
     bones[jaw].rotation.x=talk*.068;
     bones[tail].rotation.set(pet.floor>-.1?-.91:.065,Math.sin(time*2.35)*(gait*.35+.20),rock*.13);
@@ -190,10 +227,13 @@ function rigPetModel(pet,geometry,material) {
     for(const item of fore){
       const {upper,lower,paw,side,upperAngle,lowerAngle}=item;
       const hand=side>0?gesture:gesture*.22;
-      const aim=-.15+side*rock*.49-hand*1.07;
-      bones[upper].position.x=(points[upper].x-hips.x)+side*.012;
-      bones[upper].rotation.set(aim-stand-upperAngle,side*hand*.27,side*(.15+hand*.27+wave*.19));
-      const elbow=-.14-Math.max(0,-side*rock)*.24-hand*.76;
+      const aim=-.034+side*rock*.38-hand*1.07;
+      const chestY=points[upper].y-hips.y,chestZ=points[upper].z-hips.z;
+      const shoulderDepth=chestY*Math.sin(stand)+chestZ*Math.cos(stand)-.026;
+      bones[upper].position.set(points[upper].x-hips.x+side*.012,
+        chestY-shoulderDepth*Math.sin(stand),chestZ-shoulderDepth*Math.cos(stand));
+      bones[upper].rotation.set(aim-stand-upperAngle,side*hand*.27,side*(.103+hand*.27+wave*.19));
+      const elbow=-.086-Math.max(0,-side*rock)*.17-hand*.76;
       bones[lower].rotation.x=elbow+upperAngle-lowerAngle;
       bones[paw].rotation.x=-.12-hand*.24;
     }
@@ -203,11 +243,12 @@ function rigPetModel(pet,geometry,material) {
       const swing=(cycle-stance)/(1-stance),reach=foreReach*.46*gait;
       const strideZ=cycle<stance?lerp(reach/2,-reach/2,cycle/stance):lerp(-reach/2,reach/2,smoothstep(swing,0,1));
       const lift=cycle<stance?0:Math.sin(Math.PI*swing)*reach*.52;
-      const y=chain[2].y-pet.floor*pet.scale+lift-root.position.y-bones[upper].position.y;
-      const z=.028+strideZ, distance=Math.min(upperLength+lowerLength-.002,Math.hypot(y,z));
+      const y=chain[2].y-floor+lift-root.position.y-bones[upper].position.y;
+      const z=ankleDepth+strideZ-bones[upper].position.z;
+      const distance=Math.min(upperLength+lowerLength-.002,Math.hypot(y,z));
       const bend=Math.PI-arc((upperLength**2+lowerLength**2-distance**2)/(2*upperLength*lowerLength));
       const tilt=Math.atan2(-z,-y)-arc((upperLength**2+distance**2-lowerLength**2)/(2*upperLength*distance));
-      bones[upper].rotation.set(tilt-upperAngle,-hipTurn,side*.085);
+      bones[upper].rotation.set(tilt-upperAngle,-hipTurn,side*.051);
       bones[lower].rotation.x=bend+upperAngle-lowerAngle;
       bones[paw].rotation.x=lowerAngle-tilt-bend;
       bones[paw].rotation.y=side*.12;
@@ -216,10 +257,44 @@ function rigPetModel(pet,geometry,material) {
   pose();
   model.updateMatrixWorld(true);
   const face=bones[head].getWorldPosition(new THREE.Vector3());
+  shapeStandingRest(skin,root.position.y,face.y,[0,spine,neck]);
+  if(strands){
+    addDogGroom(model,skin,strands);
+    addDogWhiskers(bones[head],points[head],pet.scale,Boolean(pet.coat));
+  }
   return {group:model,pose,headHeight:face.y,headDepth:face.z+.082,walkSpeed:foreReach*.46*petStrideRate/TAU/stanceFraction};
 }
 
+function shapeStandingRest(mesh,pelvisY,headY,torsoJoints) {
+  mesh.skeleton.update();
+  const p=mesh.geometry.getAttribute('position'),n=mesh.geometry.getAttribute('normal');
+  const joints=mesh.geometry.getAttribute('skinIndex'),weights=mesh.geometry.getAttribute('skinWeight');
+  const rest=new Float32Array(p.count*3),directions=new Float32Array(p.count*3);
+  const base=new THREE.Vector3(),tip=new THREE.Vector3(),normal=new THREE.Vector3();
+  for(let i=0;i<p.count;i++){
+    const grip=torsoJoints.includes(joints.getX(i))*weights.getX(i)+torsoJoints.includes(joints.getY(i))*weights.getY(i)+
+      torsoJoints.includes(joints.getZ(i))*weights.getZ(i)+torsoJoints.includes(joints.getW(i))*weights.getW(i);
+    base.fromBufferAttribute(p,i);
+    tip.copy(base).addScaledVector(normal.fromBufferAttribute(n,i),.001);
+    mesh.applyBoneTransform(i,base);
+    mesh.applyBoneTransform(i,tip);
+    const level=(base.y-pelvisY)/(headY-pelvisY);
+    const chest=smoothstep(level,.13,.48)*(1-smoothstep(level,.72,.99));
+    const nape=smoothstep(level,.61,.84)*(1-smoothstep(level,.96,1.19))*(1-smoothstep(base.z,-.067,-.009));
+    const waist=smoothstep(level,-.17,.09)*(1-smoothstep(level,.22,.54));
+    tip.sub(base);
+    tip.z*=1-.36*chest*grip;
+    tip.normalize();
+    base.z+=grip*(nape*.052-chest*(.033+.32*base.z)-waist*clamp(base.z-.016,0,.18)*.25);
+    rest.set(base.toArray(),i*3);directions.set(tip.toArray(),i*3);
+  }
+  mesh.geometry.setAttribute('position',new THREE.BufferAttribute(rest,3));
+  mesh.geometry.setAttribute('normal',new THREE.BufferAttribute(directions,3));
+  mesh.geometry.computeBoundingSphere();
+  mesh.bind(mesh.skeleton);
+}
+
 export async function createCityPet(pet) {
-  const {geometry,material}=await petMesh(pet);
-  return rigPetModel(pet,geometry,material);
+  const {geometry,material,strands}=await petMesh(pet);
+  return rigPetModel(pet,geometry,material,strands);
 }
