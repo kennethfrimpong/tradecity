@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import tabby from './assets/pets/tabby.glb?url';
 import chihuahua from './assets/pets/chihuahua.glb?url';
 
-export const cityPets=[
+const basePets=[
   { name:'Kofi',breed:'Brown mackerel tabby',color:'#a28668',asset:tabby,scale:2.15,yaw:.66,centerX:.038,lookYaw:-.59,floor:.008,
     hips:[0,.237,-.142],neck:[-.010,.269,.125],head:[-.007,.328,.168],
     fore:[[.058,.211,.119],[.058,.115,.112],[.057,.020,.124]],
@@ -18,15 +18,28 @@ export const cityPets=[
     lines:['Wait for me. My legs are shorter than yours.','I’ll race you to that bench. Ready?'] },
 ];
 
+export const cityPets=[
+  basePets[0],
+  {...basePets[0],name:'Esi',breed:'Black shorthair',color:'#5c5759',coat:'black',
+    lines:['I called next at the Oware table. Are you coming?','I think they saved us a seat under the light.']},
+  basePets[1],
+  {...basePets[1],name:'Kweku',breed:'Black-and-tan Chihuahua',color:'#72574a',coat:'black-and-tan',
+    lines:['Hold on. I want to see what they’re selling.','That bench over there is free. Come on.']},
+];
+
 const {clamp,lerp,smoothstep}=THREE.MathUtils;
 const TAU=2*Math.PI;
+export const petStrideRate=6.8;
+const stanceFraction=.60;
 const loader=new GLTFLoader();
+const loadedPets=new Map();
 const vector=coordinates=>new THREE.Vector3(...coordinates);
 const angle=(a,b)=>Math.atan2(a.z-b.z,a.y-b.y);
 const arc=(n)=>Math.acos(clamp(n,-1,1));
 
 async function petMesh(pet) {
-  const {scene}=await loader.loadAsync(pet.asset);
+  if(!loadedPets.has(pet.asset))loadedPets.set(pet.asset,loader.loadAsync(pet.asset));
+  const {scene}=await loadedPets.get(pet.asset);
   scene.updateMatrixWorld(true);
   let source;
   scene.traverse(object=>{if(object.isMesh)source=object;});
@@ -34,7 +47,45 @@ async function petMesh(pet) {
   const geometry=source.geometry.clone();
   geometry.applyMatrix4(source.matrixWorld).rotateY(pet.yaw)
     .translate(pet.centerX??0,0,0).scale(pet.scale,pet.scale,pet.scale);
-  return {geometry,material:source.material};
+  return {geometry,material:pet.coat?coatMaterial(source.material,pet.coat):source.material};
+}
+
+function coatMaterial(base,coat) {
+  const material=base.clone();
+  const marks=coat==='black'? `
+    vec3 fur = vec3(.015, .012, .014) + sampleDepth * vec3(.049, .046, .051);
+    float eyeBand = smoothstep(.332, .342, rest.y) * (1. - smoothstep(.364, .378, rest.y))
+      * smoothstep(.143, .179, rest.z);
+    float amber = smoothstep(-.014, .023, original.g - original.r)
+      * smoothstep(.038, .135, original.g - original.b) * smoothstep(.14, .32, original.g);
+    diffuseColor.rgb = mix(fur, original, eyeBand * amber);
+  ` : `
+    vec3 black = vec3(.016, .013, .015) + sampleDepth * .045;
+    vec3 tan = (.61 + sampleDepth * .6) * vec3(.44, .218, .088);
+    float brow = 1. - smoothstep(.40, 1., length(vec2((abs(rest.x) - .142) / .065, (rest.y - .484) / .044)));
+    brow *= smoothstep(.58, .78, rest.z) * .88;
+    float cheek = smoothstep(.65, .84, rest.z) * (1. - smoothstep(.318, .405, rest.y))
+      * smoothstep(.041, .123, abs(rest.x));
+    float toes = 1. - smoothstep(-.67 + .031 * sin(rest.z * 19.), -.43, rest.y);
+    float bib = smoothstep(.292, .444, rest.z) * (1. - smoothstep(.04, .17, abs(rest.x)))
+      * smoothstep(-.39, -.24, rest.y) * (1. - smoothstep(-.06, .094, rest.y));
+    float ear = smoothstep(.49, .61, rest.y) * smoothstep(.355, .56, rest.z) * smoothstep(.20, .29, abs(rest.x));
+    diffuseColor.rgb = mix(mix(black, tan, max(max(cheek, toes), brow)), tan * .67, max(bib *.72, ear*.72));
+    float eyes = 1. - smoothstep(.63, 1.08, length(vec2((abs(rest.x) - .137) / .037, (rest.y - .426) / .035)));
+    diffuseColor.rgb = mix(diffuseColor.rgb, original * .84, eyes * smoothstep(.765, .795, rest.z));
+  `;
+  material.customProgramCacheKey=()=>coat;
+  material.onBeforeCompile=shader=>{
+    shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute vec3 petRest;\nvarying vec3 vPetRest;')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nvPetRest = petRest;');
+    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vPetRest;')
+      .replace('#include <map_fragment>',`#include <map_fragment>
+        vec3 rest = vPetRest;
+        vec3 original = diffuseColor.rgb;
+        float sampleDepth = pow(dot(original,vec3(.2126,.7152,.0722)),.66);
+        ${marks}`);
+  };
+  return material;
 }
 
 function rigPetModel(pet,geometry,material) {
@@ -66,7 +117,7 @@ function rigPetModel(pet,geometry,material) {
   }
   const fore=[-1,1].map(side=>makeLeg('fore',side)),hind=[-1,1].map(side=>makeLeg('hind',side));
 
-  const vertices=geometry.getAttribute('position'),joints=[],weights=[];
+  const vertices=geometry.getAttribute('position'),joints=[],weights=[],rest=pet.coat?new Float32Array(vertices.count*3):null;
   const cat=pet.hips[1]>0;
   const schema=cat?{
     bodyLow:.097,bodyHigh:.187,legSplit:-.012,legRadiusX:.039,legRadiusZ:.062,tailStart:-.159,tailHeight:.253,
@@ -77,6 +128,7 @@ function rigPetModel(pet,geometry,material) {
   };
   for(let i=0;i<vertices.count;i++){
     const x=vertices.getX(i)/pet.scale,y=vertices.getY(i)/pet.scale,z=vertices.getZ(i)/pet.scale;
+    if(rest)rest.set([x,y,z],i*3);
     const side=x<0?0:1,leg=z>schema.legSplit?fore[side]:hind[side];
     const [upper,knee,paw]=leg.chain;
     const high=y>=knee.y/pet.scale;
@@ -112,6 +164,7 @@ function rigPetModel(pet,geometry,material) {
   }
   geometry.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(joints,4));
   geometry.setAttribute('skinWeight',new THREE.Float32BufferAttribute(weights,4));
+  if(rest)geometry.setAttribute('petRest',new THREE.BufferAttribute(rest,3));
   geometry.computeBoundingSphere();
   const skin=new THREE.SkinnedMesh(geometry,material);
   skin.castShadow=true;skin.receiveShadow=true;skin.frustumCulled=false;
@@ -146,7 +199,7 @@ function rigPetModel(pet,geometry,material) {
     }
     for(const item of hind){
       const {upper,lower,paw,side,chain,upperLength,lowerLength,upperAngle,lowerAngle}=item;
-      const cycle=((stride/TAU+(side>0?.5:0))%1+1)%1,stance=.58;
+      const cycle=((stride/TAU+(side>0?.5:0))%1+1)%1,stance=stanceFraction;
       const swing=(cycle-stance)/(1-stance),reach=foreReach*.46*gait;
       const strideZ=cycle<stance?lerp(reach/2,-reach/2,cycle/stance):lerp(-reach/2,reach/2,smoothstep(swing,0,1));
       const lift=cycle<stance?0:Math.sin(Math.PI*swing)*reach*.52;
@@ -163,7 +216,7 @@ function rigPetModel(pet,geometry,material) {
   pose();
   model.updateMatrixWorld(true);
   const face=bones[head].getWorldPosition(new THREE.Vector3());
-  return {group:model,pose,headHeight:face.y,headDepth:face.z+.082,walkSpeed:foreReach*.46*1.31/.58};
+  return {group:model,pose,headHeight:face.y,headDepth:face.z+.082,walkSpeed:foreReach*.46*petStrideRate/TAU/stanceFraction};
 }
 
 export async function createCityPet(pet) {
