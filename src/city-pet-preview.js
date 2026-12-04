@@ -4,6 +4,7 @@ import '@fontsource-variable/fraunces';
 import { cityPets, createCityPet } from './city-pet-models.js';
 import { wardrobe, wardrobeLooks } from './city-pet-wardrobe.js';
 import { PET_FLOOR } from './city-pet-motion.js';
+import { createStudioRide } from './city-pet-rides.js';
 import './city-pet-preview.css';
 
 const byId = id => document.getElementById(id);
@@ -19,14 +20,14 @@ const calls=[
   'I just left the shops. I’ll meet you by the fountain.',
 ];
 const wardrobeSections=[{id:'looks',label:'Looks',items:wardrobeLooks},...wardrobe];
-const direction=byId('movement'), hint=byId('movement-hint');
+const direction=byId('movement'), hint=byId('movement-hint'), rideSelect=byId('ride-select');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 let renderer;
 try {
   renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
 } catch {
   byId('pet-fallback').hidden=false;
-  for(const button of [...modeButtons,byId('lineup'),byId('detail'),byId('portrait'),angleSelect,wardrobeToggle])button.disabled=true;
+  for(const button of [...modeButtons,byId('lineup'),byId('detail'),byId('portrait'),angleSelect,wardrobeToggle,rideSelect])button.disabled=true;
 }
 if(renderer)startStudio().catch(error=>{
   console.error(error);
@@ -75,11 +76,13 @@ async function startStudio() {
       const item=items.find(item=>item.id===stored?.[index]?.[id]);
       if(item)selection[id]=item.id;
     }
-    model.wardrobe.set(selection);
+    model.wardrobe?.set(selection);
     return selection;
   });
+  const vehicleCache=new Map();
+  let activeRide=null,manualRide=false;
   const autoMoving=value=>value==='walk'||value==='run';
-  const moving=()=>autoMoving(mode)||mode==='drive'||coastMode!==null;
+  const moving=()=>Boolean(activeRide)||autoMoving(mode)||mode==='drive'||coastMode!==null;
   const profile=()=>cameraView==='side';
   const diffAngle=(to,from)=>Math.atan2(Math.sin(to-from),Math.cos(to-from));
   const approach=(from,to,step)=>from+THREE.MathUtils.clamp(to-from,-step,step);
@@ -111,15 +114,26 @@ async function startStudio() {
     byId('detail').setAttribute('aria-pressed',String(closeUp));
     byId('lineup').setAttribute('aria-pressed',String(comparison));
     angleSelect.value=cameraView;
-    wardrobeToggle.disabled=comparison;
+    wardrobeToggle.disabled=comparison||!models[selected].wardrobe;
+    rideSelect.disabled=comparison;
     byId('sprint').setAttribute('aria-pressed',String(sprint));
-    wardrobePanel.hidden=comparison||!wardrobeOpen;
+    wardrobePanel.hidden=wardrobeToggle.disabled||!wardrobeOpen;
     wardrobeToggle.setAttribute('aria-expanded',String(!wardrobePanel.hidden));
     modeButtons.forEach(button=>{
       button.disabled=comparison;
-      button.setAttribute('aria-pressed',String(!comparison&&button.id===mode));
+      button.setAttribute('aria-pressed',String(!comparison&&(activeRide?button.id==='drive'&&manualRide:button.id===mode)));
     });
-    direction.hidden=hint.hidden=mode!=='drive';
+    byId('drive').textContent=activeRide&&manualRide?'Auto ride':'Take control';
+    direction.hidden=hint.hidden=activeRide?!manualRide:mode!=='drive';
+    byId('call').hidden=!models[selected].phone&&!comparison;
+    byId('sprint').hidden=Boolean(activeRide);
+    hint.textContent=activeRide?'W or ↑ to go, S or ↓ to brake. Steer with A/D or the arrows.':
+      'Arrow keys or WASD to walk. Hold Shift to run.';
+    direction.setAttribute('aria-label',activeRide?'Ride controls':'Walk controls');
+    for(const [key,walk,ride] of [['arrowleft','Walk left','Steer left'],['arrowup','Walk forward','Accelerate'],
+      ['arrowdown','Walk backward','Brake'],['arrowright','Walk right','Steer right']]){
+      direction.querySelector('[data-key="'+key+'"]').setAttribute('aria-label',activeRide?ride:walk);
+    }
   }
   function sceneView() {
     models.forEach(({group},index)=>{
@@ -127,12 +141,14 @@ async function startStudio() {
       else scene.remove(group);
       const center=(models.length-1)/2;
       group.position.set(comparison?(index-center)*(profile()?.90:.69):0,0,0);
+      group.rotation.z=0;
       group.rotation.y=comparison?(cameraView==='orbit'?(center-index)*.11:-cameraAngles[cameraView]):0;
     });
     setButtons();
     resize();
   }
   function select(index) {
+    removeRide();
     selected=index;comparison=false;closeUp=false;cameraView='orbit';mode='idle';yaw=.18;pitch=.17;nextLine=0;line.hidden=true;
     window.speechSynthesis?.cancel();
     speed=run=phase=0;sprint=false;coastMode=null;keys.clear();
@@ -144,13 +160,40 @@ async function startStudio() {
     sceneView();
   }
   function compare() {
+    removeRide();
     comparison=true;closeUp=false;cameraView='orbit';mode='idle';yaw=.04;pitch=.145;line.hidden=true;speed=run=phase=0;coastMode=null;keys.clear();
     window.speechSynthesis?.cancel();
     byId('selected-pet').textContent='Coat variations';
     choices.forEach(choice=>choice.setAttribute('aria-pressed','false'));
     sceneView();
   }
+  function removeRide() {
+    if(!activeRide)return;
+    scene.remove(activeRide.group);
+    models[selected].group.rotation.z=0;
+    activeRide=null;manualRide=false;rideSelect.value='';
+    keys.clear();
+  }
+  rideSelect.onchange=()=>{
+    const type=rideSelect.value;
+    removeRide();
+    setMode('idle');
+    if(!type)return;
+    const key=selected+':'+type;
+    if(!vehicleCache.has(key))vehicleCache.set(key,createStudioRide(type,models[selected].riderFit));
+    activeRide=vehicleCache.get(key);
+    coastMode=null;speed=run=phase=0;
+    activeRide.reset();scene.add(activeRide.group);
+    rideSelect.value=type;closeUp=false;mode='ride';cameraView='quarter';pitch=.18;
+    setButtons();resize();
+  };
   function setMode(next) {
+    if(activeRide&&next==='drive'){
+      manualRide=!manualRide;keys.clear();
+      if(!manualRide)activeRide.reset();
+      setButtons();return;
+    }
+    removeRide();
     const continuing=autoMoving(next)&&(autoMoving(mode)||autoMoving(coastMode));
     const stopping=next==='idle'&&moving()&&speed>.02;
     if(stopping){
@@ -167,12 +210,12 @@ async function startStudio() {
     window.speechSynthesis?.cancel();
     if(next==='talk'||next==='call'){
       const variants=cityPets[selected].lines;
-      line.textContent=next==='call'?calls[selected]:variants[nextLine++%variants.length];
+      line.textContent=next==='call'?(calls[selected]??variants[0]):variants[nextLine++%variants.length];
       talkStart=elapsed;line.hidden=false;
       const voice=window.speechSynthesis?.getVoices().find(item=>item.localService&&/^en[-_]/i.test(item.lang));
       if(voice){
         const speech=new SpeechSynthesisUtterance(line.textContent);
-        speech.voice=voice;speech.rate=[1.02,.96,.91,1.07][selected];speech.pitch=[1.11,1.04,.88,.96][selected];
+        speech.voice=voice;speech.rate=[1.02,.96,.91,1.07][selected%4];speech.pitch=[1.11,1.04,.88,.96][selected%4];
         window.speechSynthesis.speak(speech);
       }
     }else line.hidden=true;
@@ -187,8 +230,9 @@ async function startStudio() {
     if(!width||!height)return;
     renderer.setSize(Math.round(width),Math.round(height),false);
     const aspect=width/height;
-    const vertical=Math.max(comparison?1.70:moving()?1.76:closeUp?.67:1.63,
-      (comparison?(profile()?3.72:2.84):moving()?1.12:closeUp?.58:.93)/aspect);
+    const comparisonWidth=(models.length-1)*(profile()?.90:.69)+1.0;
+    const vertical=Math.max(comparison?1.70:moving()?1.83:closeUp?.67:1.63,
+      (comparison?comparisonWidth:activeRide?1.50:moving()?1.12:closeUp?.58:.93)/aspect);
     Object.assign(camera,{left:-vertical*aspect/2,right:vertical*aspect/2,top:vertical/2,bottom:-vertical/2});
     camera.updateProjectionMatrix();
   }
@@ -284,7 +328,7 @@ async function startStudio() {
   }
   window.addEventListener('keydown',event=>{
     const key=event.key.toLowerCase();
-    if(mode!=='drive'||(!walkKeys[key]&&key!=='shift')||event.altKey||event.ctrlKey||event.metaKey||
+    if((mode!=='drive'&&!(activeRide&&manualRide))||(!walkKeys[key]&&key!=='shift')||event.altKey||event.ctrlKey||event.metaKey||
       /INPUT|SELECT|TEXTAREA/.test(event.target.tagName))return;
     event.preventDefault();keys.add(key);
   });
@@ -292,7 +336,7 @@ async function startStudio() {
   window.addEventListener('blur',()=>keys.clear());
   window.addEventListener('pagehide',()=>window.speechSynthesis?.cancel());
   new ResizeObserver(resize).observe(stage);
-  select(0);
+  select(2);
   renderer.setAnimationLoop(()=>{
     const dt=Math.min(clock.getDelta(),.060);elapsed+=dt;
     const model=models[selected],character=model.group;
@@ -333,6 +377,14 @@ async function startStudio() {
     if(coastMode&&speed===0){
       coastMode=null;resize();
     }
+    let ride=null;
+    if(activeRide){
+      ride=activeRide.tick(dt,{manual:manualRide,left:keys.has('a')||keys.has('arrowleft'),
+        right:keys.has('d')||keys.has('arrowright'),forward:keys.has('w')||keys.has('arrowup'),
+        brake:keys.has('s')||keys.has('arrowdown')});
+      character.position.copy(activeRide.group.position);
+      character.rotation.set(0,activeRide.group.rotation.y,ride.lean,'YXZ');
+    }
     const actualSpeed=dt>0?travelled/dt:0;
     const gait=Math.min(1,actualSpeed/pace.speed);
     const turnRate=dt>0?diffAngle(character.rotation.y,oldHeading)/dt:0;
@@ -352,10 +404,10 @@ async function startStudio() {
       const player=index===selected;
       model.pose({time:reduced.matches&&!gait&&!talking&&!waving?0:elapsed+index*.8,dt,phase,
         gait:player?gait:0,run:player?run:0,speed:player?actualSpeed:0,turnRate:player?turnRate:0,pace,
-        talk:player?lips:0,call:player?call:0,gesture,wave:waving?Math.sin(wave*8.1)*gesture:0});
+        talk:player?lips:0,call:player?call:0,ride:player?ride:null,gesture,wave:waving?Math.sin(wave*8.1)*gesture:0});
     });
     const travel=moving();
-    look.set(comparison?0:character.position.x,comparison?.735:closeUp?model.headHeight+.035:travel?model.headHeight*.61:model.headHeight*.62,
+    look.set(comparison?0:character.position.x,comparison?.735:activeRide?.62:closeUp?model.headHeight+.035:travel?model.headHeight*.61:model.headHeight*.62,
       comparison?.07:character.position.z+(closeUp?model.headDepth:0));
     const heading=cameraView==='orbit'?yaw:comparison?0:cameraAngles[cameraView]+character.rotation.y;
     cartesian.set(Math.sin(heading)*8.5,Math.sin(pitch)*8.5,Math.cos(heading)*8.5);

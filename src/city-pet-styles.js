@@ -108,7 +108,7 @@ export function fitShowHair(group,fit,id) {
   const hair=new THREE.Group();
   hair.position.set(cat?.048:0,cat?1.429:1.295,cat?.025:-.045);
   hair.rotation.y=cat?.385:0;group.add(hair);
-  const {material,tick}=fiberMaterial(style,blunt?.006:blown?.066:ragged?.052:.026);
+  const {material,tick}=fiberMaterial(style,blunt?.006:blown?.066:ragged?.052:curls?.011:.023);
   const width=cat?.188:.183, front=cat?.181:.158, back=cat?.183:.159;
   const outline=(u,t)=>{
     const azimuth=(u-.5)*TAU;
@@ -121,8 +121,10 @@ export function fitShowHair(group,fit,id) {
     const loose=smoothstep(t,.53,1);
     const radius=Math.pow(Math.sin(t*Math.PI/2),.69)*(1+(ragged?.041:curls?.045:.018)*Math.sin(azimuth*(curls?22:41)+t*6));
     const bent=blunt?-loose*.052:ragged?loose*.25:blown?loose*.31:loose*.13;
-    const capX=Math.sin(angle)*width*radius*(1+bent*face);
-    const depth=Math.cos(angle)*(Math.cos(angle)>0?front:back)*radius;
+    // A continuous, fuller layer under the curls clears the ears and nape during head turns.
+    const clearance=(cat?(curls?.067:.037):(curls?.033:.013))*face*smoothstep(t,.13,.64);
+    const capX=Math.sin(angle)*(width+clearance)*radius*(1+bent*face);
+    const depth=Math.cos(angle)*((Math.cos(angle)>0?front:back)+clearance)*radius;
     return v(capX+(blown?.124*loose**1.6*face:0),-fall*Math.pow(t,1.43)+.010*Math.sin(t*Math.PI)*Math.cos(azimuth),
       depth-loose*rear*(blown?.080:.022));
   };
@@ -181,7 +183,7 @@ export function fitShowHair(group,fit,id) {
       hair.add(earring);
     }
   }
-  return {tick,earCover:blunt?1:(shape==='long'||curls)?.78:0};
+  return {tick,earCover:blunt||curls?1:shape==='long'?.90:0};
 }
 
 export function fitMakeup(group,{cat},id) {

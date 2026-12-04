@@ -93,14 +93,14 @@ export function createPetFoot(side, chain) {
 }
 const pitchAxis=new THREE.Vector3(1,0,0);
 
-export function createPetReach(chain) {
+export function createPetReach(chain, hint=[.61,-.86,-.38]) {
   const restUpper=chain[1].clone().sub(chain[0]),restLower=chain[2].clone().sub(chain[1]);
   const upperLength=restUpper.length(),lowerLength=restLower.length();
   restUpper.normalize();restLower.normalize();
   const handDirection=new THREE.Vector3(),elbowOffset=new THREE.Vector3(),elbowDirection=new THREE.Vector3();
-  const bendHint=new THREE.Vector3(.61,-.86,-.38), target=new THREE.Vector3();
+  const bendHint=new THREE.Vector3(...hint), target=new THREE.Vector3();
   const upperAim=new THREE.Quaternion(), lowerAim=new THREE.Quaternion(), inverse=new THREE.Quaternion();
-  return function reach(upper,lower,wrist,worldTarget,blend) {
+  return function reach(upper,lower,wrist,worldTarget,blend,contactYaw=null,contactPitch=0) {
     target.copy(worldTarget);
     upper.parent.worldToLocal(target);
     target.sub(upper.position);
@@ -114,7 +114,14 @@ export function createPetReach(chain) {
     lowerAim.setFromUnitVectors(restLower,handDirection);
     upper.quaternion.slerp(upperAim,blend);
     lower.quaternion.slerp(lowerAim,blend);
-    wrist.rotation.x=lerp(wrist.rotation.x,-.31,blend);
-    wrist.rotation.y=lerp(wrist.rotation.y,.17,blend);
+    if(contactYaw!==null){
+      const parentRotation=lower.getWorldQuaternion(inverse);
+      upperAim.setFromAxisAngle(up,contactYaw);
+      upperAim.multiply(lowerAim.setFromAxisAngle(pitchAxis,contactPitch));
+      wrist.quaternion.slerp(parentRotation.invert().multiply(upperAim),blend);
+    }else{
+      wrist.rotation.x=lerp(wrist.rotation.x,-.31,blend);
+      wrist.rotation.y=lerp(wrist.rotation.y,.17,blend);
+    }
   };
 }
