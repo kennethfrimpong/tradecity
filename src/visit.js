@@ -1118,7 +1118,9 @@ function updateHint() {
     for(const boardButton of [terraceButton,parkEventButton])boardButton.hidden=true;
   }
   activeAction=boardAction();
-  const secondary=activeAction?.source===sitButton||activeAction?.source===challengeButton;
+  // Another prompt owns E: sitting, a challenge, or the Wall of Fame once its prompt is on screen.
+  const secondary=activeAction?.source===sitButton||activeAction?.source===challengeButton||
+    activeAction?.source===fameDialog&&!nearbyAction.hidden;
   for(const boardButton of [terraceButton,parkEventButton])boardButton.firstElementChild.hidden=secondary;
   const next = seated ? '' : inLift ? liftControl.status() : activity ? activity : (inside || businessAt(player.x,player.z)) && !(shop || atCounter || talk || chatting || !document.querySelector('#nav-guide').hidden) ? (businessAt(player.x,player.z)?.food || inside ? 'Walk up to the counter to order' : 'Walk up to the counter') : '';
   if (lastHint !== next) {
@@ -1311,7 +1313,9 @@ function interact(jumpIfIdle = false) {
   if (modalOpen() || riding || transitionSeat) return;
   if(hideSeek.active()){hideSeek.tag();return;}
   const action=boardAction();
-  if(action){action.run();return;}
+  // E follows what the screen shows: an off-screen Wall of Fame must not steal it from a visible game button.
+  const shown=!nearbyAction.hidden&&nearbyAction.lastElementChild.textContent===action?.label;
+  if(action&&(shown||action.source!==fameDialog)){action.run();return;}
   if(seated&&!terraceButton.hidden)terraceButton.click();
   else if(seated&&!parkEventButton.hidden)parkEventButton.click();
   else if (seated) standUp();

@@ -19,9 +19,9 @@ const cellClass = index => 'rec-color-'+index;
 const summaries={chess:'Play a 10-minute game with a five-second increment, or practice with a park regular.',
   oware:'Sow seeds across the board and capture them in pairs or threes.',ludo:'Bring your four pieces around the board and into home.'};
 const rulesCopy={
-  chess:'Choose a piece to see its legal moves. Checkmate wins. The board handles special moves, promotion and drawn positions. Each player has 10 minutes, with 5 seconds added after each move in a shared match.',
-  oware:'Pick a pit in your row. Sow one seed per pit. If the final seed leaves two or three in an opposing pit, capture those seeds and adjacent qualifying pits behind it. Feed an empty opposing row when you can. A capture that empties the opponent’s row is skipped. Win with 25 seeds.',
-  ludo:'Roll a six to leave the yard and roll again on a six. Three sixes in a row end the turn. Land on an opponent to send their piece back, except on starred squares. Reach home with an exact roll. This table uses classic forward captures.',
+  chess:'Choose a piece to see its legal moves. Checkmate wins. The board handles special moves, promotion and drawn positions. Each player has 10 minutes, with 5 seconds added after each move in a shared match. Running out of time loses, unless your opponent has too little left to checkmate.',
+  oware:'Pick a pit in your row. Sow one seed per pit. If the final seed leaves two or three in an opposing pit, capture those seeds and adjacent qualifying pits behind it. Feed an empty opposing row when you can; if you can’t, the game ends and each side keeps the seeds on its own row. A capture that would empty the opponent’s row is skipped. Win with 25 seeds. A position repeated three times ends the game the same way.',
+  ludo:'Roll a six to leave the yard and roll again on a six. Three sixes in a row end the turn. Land on an opponent to send their piece back, except on starred squares. Two of your own pieces can’t share a square. Reach home with an exact roll. This table uses classic forward captures.',
 };
 const pieceName={k:'king',q:'queen',r:'rook',b:'bishop',n:'knight',p:'pawn'};
 const letter=index=>'abcdefgh'[index];
@@ -178,6 +178,8 @@ export function createTerraceUI({button, dialog, player, room, send, onOpen,onCl
   }
   const myTable=()=>online?.phase&&online.phase!=='idle';
   const nearby=()=>nearestParkTable(player.x,player.z,player.y,2.12,table=>gameIds.includes(table.id));
+  // Leaving a live ranked match between two people concedes it, so the button says so.
+  const resigns=()=>Boolean(!solo&&online?.phase==='playing'&&!online.practice&&online.players?.length===2);
   const action=(type,fields={})=>{if(!send({t:'table-'+type,...fields})){notice='Connect to the shared street to play with friends.';draw();}};
   function reset() { clearTimeout(timer);if(solo)practice.end();solo=null;online=null;notice='';chessFrom=null;promotions=[];drawnRevision=0;board=null;difficulty=null;recommendation=null; }
   const toss=input=>()=>{
@@ -282,7 +284,7 @@ export function createTerraceUI({button, dialog, player, room, send, onOpen,onCl
         ludoDie(round.die??last?.roll,animate&&last?.index===undefined),
         flickTray({request:flick=>submit({kind:'roll',flick}),enabled:round.turn===seat&&round.die===null,last,animate}),
         round.turn===seat&&round.die!==null?h('div.ludo-moves',round.legal.map(index=>control('Piece '+(index+1),()=>turn('token',index)))):null):null,
-      resultAction(solo||online?.practice?'End practice':'Leave match','exit',()=>{if(solo){reset();draw();}else action('leave');}));
+      resultAction(solo||online?.practice?'End practice':resigns()?'Resign':'Leave match','exit',()=>{if(solo){reset();draw();}else action('leave',{resign:resigns()});}));
   }
   function draw(){
     if(!dialog.open)return;
@@ -291,12 +293,12 @@ export function createTerraceUI({button, dialog, player, room, send, onOpen,onCl
     const focused=document.activeElement;
     const focus=focused?.dataset.move;
     const live=dialog.dataset.tableView==='true';
-    const leave=()=>{if(solo){reset();draw();}else action('leave');};
+    const leave=()=>{if(solo){reset();draw();}else action('leave',{resign:resigns()});};
     const rulesPage=()=>{rules=true;draw();};
     const rankPage=()=>{ranking=true;if(connected)action('board',{game:selected});draw();};
     const matchOptions=live?[
       ['How to play','book',rulesPage],['Rankings','ranks',rankPage],
-      [solo||online?.practice?'End practice':'Leave match','exit',leave],
+      [solo||online?.practice?'End practice':resigns()?'Resign':'Leave match','exit',leave],
     ]:[];
     drawRecreation(dialog,`Games Terrace · Table ${tableId?.split('-').at(-1).toUpperCase()??'A'}`,gameNames[selected],'terrace-title',controls?.(),matchOptions,
       ranking?(connected?weeklyScoreRows(board):h('div.rec-content',h('p','Connect to see the weekly standings.'))):

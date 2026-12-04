@@ -40,9 +40,19 @@ export function createTerraceGames(send, { now = Date.now, roll = () => randomIn
     }
     availability(table.room);
   }
-  function leave(player) {
+  function leave(player, resign = false) {
     const table = player.terraceTable;
     if (!table) return;
+    const round = table.round, seat = table.people.indexOf(player);
+    // Choosing to leave a ranked two-player match concedes it; a dropped connection does not.
+    if (resign && round && round.winner === null && !table.practice && table.people.length === 2 && table.names?.length === 2) {
+      round.winner = 1 - seat;
+      round.result = `${player.name ?? 'Your opponent'} resigned`;
+      round.revision++;
+      broadcast(table);
+      finish(table);
+      return;
+    }
     player.terraceTable = null;
     if (table.round) {
       if (table.round.winner !== null) {
@@ -72,7 +82,7 @@ export function createTerraceGames(send, { now = Date.now, roll = () => randomIn
     }
     if (t === 'table-sync') return push(player, { t: 'table-tables', tables: list(room) });
     if (t === 'table-leave') {
-      leave(player);
+      leave(player, message.resign === true);
       return push(player, { t: 'table-state', phase: 'idle', game: current?.game });
     }
     if (t === 'table-practice' && gameIds.includes(game)) {

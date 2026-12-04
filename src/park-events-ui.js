@@ -22,7 +22,7 @@ const instructions={
   'eight-ball':'Tap the cloth or use the aim slider, set power, then shoot. On an open table the first legal pot after the break assigns solids or stripes. Hit your group first. A foul gives the next player ball in hand. Clear your group, then call and sink the 8. An early 8 or a wrong-pocket 8 loses.',
   'mini-golf':'Aim and putt across three greens. Bank off the rails and go around barriers. The shaded ridge slopes toward the lower rail. Each hole is capped at seven putts. Fewest strokes wins.',
   dame:'Move diagonally. Captures are compulsory in a match. Find the longest capture chain. Men can capture backwards, and kings travel along diagonals.',
-  dominoes:'Play a tile on either open end with matching pips. If neither end matches, draw until a tile fits or the pile is empty. Empty your hand first.',
+  dominoes:'Play a tile on either open end with matching pips. The first tile can be any tile. If neither end matches, draw until a tile fits or the pile is empty, then pass. Empty your hand first, or hold the fewest pips if nobody can play.',
   pilolo:'Find the four sticks on the park paths, then return to this sign. In a team, both players contribute to the same hunt.',
 };
 const soloNames={'eight-ball':'Practice a rack','mini-golf':'Play solo',dame:'Capture puzzles',dominoes:'Tile puzzles',pilolo:'Solo hunt'};
@@ -107,6 +107,9 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
   };
   const eventNow=()=>Date.now()+offset;
   const request=(t,fields={})=>send({t:'park-'+t,...fields});
+  // Leaving a live ranked head-to-head match concedes it, so the button says so.
+  const resigns=()=>Boolean(!offline&&active?.phase==='playing'&&active.mode==='multiplayer'&&active.names?.length===2&&
+    selected!=='mini-golf'&&selected!=='pilolo');
   const tableAt=id=>parkEventTable(id,player.x,player.z,player.y)?.tableId;
   const fresh=()=>{
     clearTimeout(strokeTimer);strokeRevision=nextStroke=cueRevision=0;
@@ -198,7 +201,7 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
     if(!playing&&!inMotion){
       const outcome=matchOutcome(view.winner,seat,names(),view.winner===0&&(solo||isHunt));
       const detail=selected==='eight-ball'&&view.mode==='solo'&&view.winner===1?
-        'The rack ended when the 8 dropped early, on a foul or in an uncalled pocket.':outcome.detail;
+        'The rack ended when the 8 dropped early, on a foul or in an uncalled pocket.':view.result??outcome.detail;
       return result(active?.roundKey??offline??`${selected}:${view.started}`,{...outcome,detail,
         stats:isHunt?[[`${view.score[0]}/4`,'Sticks found'],[formatTime(Math.max(0,(view.ended??view.time)-view.started)),'Time']]:
           names().map((name,index)=>[stats[index],index===seat?'You':name]),
@@ -223,7 +226,7 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
         view.last?.effect?h('span',view.last.effect):
         view.last?.capped?h('span','Seven-putt limit reached'):null)),h('div.rec-play-area',surface),
       playing&&isHunt?action('Back to the park',()=>dialog.close(),'primary'):null,
-      action(offline?'End practice':'Leave game',()=>{if(offline){fresh();stand();draw();}else request('leave');}));
+      action(offline?'End practice':resigns()?'Resign':'Leave game',()=>{if(offline){fresh();stand();draw();}else request('leave',{resign:resigns()});}));
   }
   function draw(){
     if(!dialog.open)return;
@@ -235,7 +238,7 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
     const handScroll=hand?.scrollLeft??0;
     const matchOptions=dialog.dataset.tableView==='true'?[
       ['Rules','book',()=>changeTab('rules')],['Rankings','ranks',()=>changeTab('board')],
-      [offline?'End practice':'Leave game','exit',()=>{if(offline){fresh();stand();draw();}else request('leave');}],
+      [offline?'End practice':resigns()?'Resign':'Leave game','exit',()=>{if(offline){fresh();stand();draw();}else request('leave',{resign:resigns()});}],
     ]:[];
     const venue=tableId?`${events[selected].venue} · Table ${tableId.at(-1).toUpperCase()}`:events[selected].venue;
     drawRecreation(dialog,venue,events[selected].name,'park-event-title',(tableId||selected==='mini-golf')&&controls?.(),matchOptions,

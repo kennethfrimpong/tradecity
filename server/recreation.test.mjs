@@ -154,3 +154,42 @@ test('driver and mate complete three stops and collect each fare once', () => {
   assert.equal(last(b,'dispatch-exit').summary.fares,2000);
   assert.equal(last(b,'dispatch-exit').summary.count,0);
 });
+
+test('choosing to leave a live Chess match resigns it, while a dropped connection records nothing', () => {
+  let time=100;
+  const [west]=parkGameTables.filter(table=>table.id==='chess');
+  const at=[west.x,0,west.z];
+  const results=[];
+  const open=()=>{
+    const {room,players:[a,b],send}=fixture([at,at]);
+    const games=createTerraceGames(send,{now:()=>time,record:(players,game,winner)=>results.push({players,game,winner})});
+    for(const p of [a,b])games.receive(p,{t:'table-join',game:'chess',table:west.tableId});
+    games.receive(a,{t:'table-start'});
+    return {games,a,b,room};
+  };
+  const first=open();
+  first.games.receive(first.a,{t:'table-leave',resign:true});
+  assert.equal(last(first.b,'table-state').round.winner,1);
+  assert.equal(last(first.b,'table-state').round.result,'Player 0 resigned');
+  assert.equal(last(first.a,'table-state').phase,'idle');
+  assert.deepEqual(results.map(r=>r.winner),[1]);
+  const second=open();
+  second.games.leave(second.b);
+  assert.equal(last(second.a,'table-state').phase,'idle');
+  assert.equal(results.length,1);
+});
+
+test('a flag only wins when the opponent still has mating material', async () => {
+  const { expireChessClock } = await import('../src/terrace-rules.js');
+  const flagged=fen=>{
+    const round=newTableGame('chess',2,0);
+    round.chess.load(fen);
+    round.turn=round.chess.turn()==='w'?0:1;
+    expireChessClock(round,round.clock.remaining[round.turn]);
+    return round.winner;
+  };
+  assert.equal(flagged('4k3/8/8/8/8/8/8/4K2Q w - - 0 1'),-1);
+  assert.equal(flagged('4k3/8/8/8/8/8/8/2n1K3 w - - 0 1'),-1);
+  assert.equal(flagged('4k3/8/8/8/8/8/P7/2n1K3 w - - 0 1'),1);
+  assert.equal(flagged('4k3/8/8/8/8/8/8/2r1K3 w - - 0 1'),1);
+});

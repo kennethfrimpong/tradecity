@@ -51,9 +51,19 @@ export function createParkEvents({send,record,requestBoard,boardAudio,audience,n
     }
     if(session.mode==='multiplayer')announce(session.room);
   }
-  function leave(p){
+  function leave(p,resign=false){
     const session=p.parkEvent;
     if(!session)return;
+    const {state}=session;
+    // Choosing to leave a ranked head-to-head match concedes it; a dropped connection does not.
+    if(resign&&state&&state.winner===null&&session.mode==='multiplayer'&&session.people.length===2&&state.score.length===2&&
+      session.game!=='mini-golf'&&session.game!=='pilolo'){
+      state.winner=1-session.people.indexOf(p);
+      state.result=`${p.name??'Your opponent'} resigned`;
+      state.revision++;
+      change(session,now());
+      return;
+    }
     if(session.state||session.people.length===1)remove(session,session.state&&session.mode==='multiplayer'?'A player left the game.':null);
     else {
       session.people=session.people.filter(person=>person!==p);p.parkEvent=null;
@@ -100,7 +110,7 @@ export function createParkEvents({send,record,requestBoard,boardAudio,audience,n
       return;
     }
     if(t==='park-leave'){
-      leave(player);return push(player,{t:'park-state',phase:'idle',game:current?.game});
+      leave(player,message.resign===true);return push(player,{t:'park-state',phase:'idle',game:current?.game});
     }
     if(t==='park-play'){
       if(current)return note(player,'Leave your current game first.');

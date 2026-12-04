@@ -115,3 +115,13 @@ test('mini golf has distinct playable holes, a cap, and lower scores outrank hig
   assert.ok(board.save(stamp,'mini-golf','multiplayer',[row('Kojo',10)]));
   assert.deepEqual(board.board(stamp,'mini-golf','multiplayer',[]).city.map(r=>[r.names[0],r.points]),[['Kojo',92],['Ama',91]]);
 });
+
+test('choosing to leave a live head-to-head park game resigns it to the other player',()=>{
+  const {players,packet,results,start,send}=fixture('dots');
+  start();
+  send(players[1],'leave',{resign:true});
+  assert.equal(packet(players[0]).state.winner,0);
+  assert.equal(packet(players[0]).state.result,'Guest 1 resigned');
+  assert.equal(packet(players[1]).phase,'idle');
+  assert.equal(results.length,1);
+});

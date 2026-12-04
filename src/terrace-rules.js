@@ -13,7 +13,10 @@ export function expireChessClock(state,time){
   if(state.game!=='chess'||state.winner!==null||!state.clock||time-state.clock.since<state.clock.remaining[state.turn])return false;
   state.clock.remaining[state.turn]=0;
   const opponent=state.turn===0?'b':'w';
-  const canMate=state.chess.board().flat().some(piece=>piece?.color===opponent&&piece.type!=='k');
+  // The flag only wins if the opponent could still mate: a lone king, or a lone minor piece against a bare king, cannot.
+  const pieces=state.chess.board().flat().filter(piece=>piece&&piece.type!=='k');
+  const theirs=pieces.filter(piece=>piece.color===opponent);
+  const canMate=theirs.length>1||theirs.length===1&&(!['n','b'].includes(theirs[0].type)||pieces.length>1);
   state.winner=canMate?1-state.turn:-1;
   state.result='Time expired';state.revision++;
   return true;
