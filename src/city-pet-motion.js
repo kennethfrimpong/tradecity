@@ -92,3 +92,29 @@ export function createPetFoot(side, chain) {
   };
 }
 const pitchAxis=new THREE.Vector3(1,0,0);
+
+export function createPetReach(chain) {
+  const restUpper=chain[1].clone().sub(chain[0]),restLower=chain[2].clone().sub(chain[1]);
+  const upperLength=restUpper.length(),lowerLength=restLower.length();
+  restUpper.normalize();restLower.normalize();
+  const handDirection=new THREE.Vector3(),elbowOffset=new THREE.Vector3(),elbowDirection=new THREE.Vector3();
+  const bendHint=new THREE.Vector3(.61,-.86,-.38), target=new THREE.Vector3();
+  const upperAim=new THREE.Quaternion(), lowerAim=new THREE.Quaternion(), inverse=new THREE.Quaternion();
+  return function reach(upper,lower,wrist,worldTarget,blend) {
+    target.copy(worldTarget);
+    upper.parent.worldToLocal(target);
+    target.sub(upper.position);
+    const distance=clamp(target.length(),Math.abs(upperLength-lowerLength)+.002,upperLength+lowerLength-.003);
+    target.normalize();
+    elbowDirection.copy(bendHint).addScaledVector(target,-bendHint.dot(target)).normalize();
+    const along=(upperLength**2+distance**2-lowerLength**2)/(2*distance);
+    elbowOffset.copy(target).multiplyScalar(along).addScaledVector(elbowDirection,Math.sqrt(Math.max(0,upperLength**2-along**2)));
+    upperAim.setFromUnitVectors(restUpper,elbowDirection.copy(elbowOffset).normalize());
+    handDirection.copy(target).multiplyScalar(distance).sub(elbowOffset).normalize().applyQuaternion(inverse.copy(upperAim).invert());
+    lowerAim.setFromUnitVectors(restLower,handDirection);
+    upper.quaternion.slerp(upperAim,blend);
+    lower.quaternion.slerp(lowerAim,blend);
+    wrist.rotation.x=lerp(wrist.rotation.x,-.31,blend);
+    wrist.rotation.y=lerp(wrist.rotation.y,.17,blend);
+  };
+}

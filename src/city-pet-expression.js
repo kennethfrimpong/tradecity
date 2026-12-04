@@ -2,6 +2,19 @@ import * as THREE from 'three';
 
 const {smoothstep}=THREE.MathUtils;
 
+export function earTuckShape(geometry,cat) {
+  const p=geometry.getAttribute('position'), delta=new Float32Array(p.count*3);
+  const centerX=cat?.048:0, base=cat?1.313:1.166;
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i)-centerX,y=p.getY(i),z=p.getZ(i);
+    const ear=smoothstep(y,base,base+.088)*smoothstep(Math.abs(x),cat?.052:.077,cat?.109:.154);
+    delta[i*3]=-x*ear*.28;
+    delta[i*3+1]=-(y-base+.020)*ear*.84;
+    delta[i*3+2]=-.028*ear*(z>0?1:-.24);
+  }
+  return new THREE.BufferAttribute(delta,3);
+}
+
 export function addFaceShapes(mesh, cat, scale) {
   const geometry=mesh.geometry;
   const surface=geometry.getAttribute('petRest'),position=geometry.getAttribute('position');
@@ -34,6 +47,7 @@ export function addFaceShapes(mesh, cat, scale) {
   geometry.morphAttributes.position=[
     new THREE.BufferAttribute(blinking,3),
     new THREE.BufferAttribute(perking,3),
+    earTuckShape(geometry,cat),
   ];
   mesh.updateMorphTargets();
 }

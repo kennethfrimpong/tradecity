@@ -85,7 +85,7 @@ button:disabled { cursor:default;opacity:.44;background:transparent; }
   .stage-floor { grid-template-columns:1fr;gap:3px;padding-block:6px; }
   .stage-bar { gap:4px; }
   .stage-bar button { padding-inline:7px;font-size:.71rem; }
-  .motion { display:grid;grid-template-columns:repeat(4,minmax(0,.62fr)) minmax(0,1.2fr); }
+  .motion { display:grid;grid-template-columns:repeat(6,minmax(0,.68fr)) minmax(0,1.25fr); }
   .motion button { padding:4px; }
   #movement { justify-content:center; }
   #movement-hint { text-align:center; }
@@ -100,12 +100,12 @@ button:disabled { cursor:default;opacity:.44;background:transparent; }
 #wardrobe-toggle[aria-expanded=true] { background:#3d3627;color:var(--accent);border-color:#b18b57; }
 #wardrobe { background:var(--surface);border:1px solid var(--line);margin-top:11px;padding:9px; }
 .wardrobe-tabs,.wardrobe-items { display:grid;gap:6px; }
-.wardrobe-tabs { grid-template-columns:repeat(4,minmax(0,1fr)); }
-.wardrobe-items { grid-template-columns:minmax(53px,.54fr) repeat(2,minmax(0,1fr));margin-top:6px; }
+.wardrobe-tabs { grid-template-columns:repeat(6,minmax(0,1fr)); }
+.wardrobe-items { grid-template-columns:repeat(4,minmax(0,1fr));margin-top:6px; }
 .wardrobe-items button {
   display:flex;align-items:center;gap:8px;text-align:left;border-color:var(--line);background:#1a231c;
 }
-.wardrobe-items button:first-child { justify-content:center; }
+.wardrobe-presets button { min-height:50px; }
 .wardrobe-items button[aria-pressed=true] { border-color:#c6a678;background:#3d3627;color:#fff1d7; }
 .wardrobe-swatch {
   flex:none;width:23px;height:23px;border:1px solid var(--item-accent);border-radius:4px;
@@ -114,9 +114,15 @@ button:disabled { cursor:default;opacity:.44;background:transparent; }
 @media(max-width:480px){
   #angle { font-size:.71rem; }
   .selection { justify-content:space-between; }
-  .motion { grid-template-columns:repeat(5,minmax(0,.68fr)) minmax(0,1.25fr); }
   .motion button { font-size:.72rem;padding-inline:2px; }
   .wardrobe-tabs button,.wardrobe-items button { padding-inline:4px;font-size:.72rem; }
   .wardrobe-items button { gap:4px; }
   .wardrobe-swatch { width:16px;height:20px; }
+}
+@media(max-width:740px) {
+  .wardrobe-items { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@media(max-width:480px) {
+  .wardrobe-tabs { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .wardrobe-items { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }

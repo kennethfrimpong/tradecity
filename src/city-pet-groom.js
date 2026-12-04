@@ -76,6 +76,7 @@ export function addDogGroom(parent,body,material) {
   fur.bind(body.skeleton,body.bindMatrix);
   fur.frustumCulled=false;
   parent.add(fur);
+  return fur;
 }
 
 export function addDogWhiskers(head,origin,scale,dark) {

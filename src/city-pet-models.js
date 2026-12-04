@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { addDogGroom, addDogWhiskers } from './city-pet-groom.js';
-import { addFaceShapes, createPetExpression } from './city-pet-expression.js';
-import { createPetFoot, petPace, PET_FLOOR, PET_TURN } from './city-pet-motion.js';
+import { addFaceShapes, createPetExpression, earTuckShape } from './city-pet-expression.js';
+import { createPetFoot, createPetReach, petPace, PET_FLOOR, PET_TURN } from './city-pet-motion.js';
 import { createPetWardrobe } from './city-pet-wardrobe.js';
+import { fitStudioPhone, petGloss } from './city-pet-styles.js';
 import tabby from './assets/pets/tabby.glb?url';
 import chihuahua from './assets/pets/chihuahua.glb?url';
 
@@ -49,7 +50,7 @@ async function petMesh(pet) {
     .translate(pet.centerX??0,0,0).scale(pet.scale,pet.scale,pet.scale);
   const dog=pet.asset===chihuahua;
   const coat=pet.coat??(dog?'cream':null);
-  const material=coat?coatMaterial(source.material,coat):source.material;
+  const material=coat?coatMaterial(source.material,coat):source.material.clone();
   return {geometry,material,strands:dog?coatMaterial(source.material,coat,true):null};
 }
 
@@ -210,20 +211,27 @@ function rigPetModel(pet,geometry,material,strands) {
   const neckLift=-Math.atan2(pet.head[2]-pet.neck[2],pet.head[1]-pet.neck[1]);
   const feet=hind.map(({side,chain})=>createPetFoot(side,chain));
   const react=createPetExpression(cityPets.indexOf(pet)+1,cat);
-  let wardrobe, floorOffset=0;
-  function pose({time=0,dt=0,phase=0,gait=0,run=0,speed=0,turnRate=0,pace=petPace(cat,0),talk=0,gesture=0,wave=0}={}){
-    const stride=phase*PET_TURN, rock=Math.sin(stride)*gait;
-    const headingLean=clamp(turnRate*.036,-.12,.12)*gait;
+  const reachPhone=createPetReach(fore[1].chain);
+  const phoneTarget=new THREE.Vector3();
+  let wardrobe, phone, petFur, floorOffset=0, cover=0;
+  function pose({time=0,dt=0,phase=0,gait=0,run=0,speed=0,turnRate=0,pace=petPace(cat,0),talk=0,gesture=0,wave=0,call=0}={}){
+    const stride=phase*PET_TURN;
+    const walkWeight=gait*(1-run),runWeight=gait*run,restWeight=1-gait;
+    const step=Math.sin(stride),rock=step*gait;
+    const headingLean=clamp(turnRate*.039,-.15,.15)*gait;
     const rhythm=Math.cos(stride*2+.63);
-    const lean=gait*lerp(.030,.145,run);
-    const stand=chestLift+lean+Math.sin(time*1.82)*.008;
-    const hipTurn=rock*lerp(.085,.098,run);
-    const sway=rock*lerp(cat?.031:.020,.023,run)+gesture*.014;
-    const travelHeight=lerp((cat?-.026:-.017)-.011*rhythm,-.030+.049*Math.cos(2*stride+1),run);
+    const lean=walkWeight*.037+runWeight*.188;
+    const breath=Math.sin(time*1.86);
+    const stand=chestLift+lean+breath*(.003+restWeight*.010);
+    const hipTurn=step*(.084*walkWeight+.119*runWeight);
+    const balance=(Math.sin(time*.76)*.014-.008)*restWeight;
+    const sway=step*((cat?.028:.021)*walkWeight+.026*runWeight)+gesture*.012+balance;
+    const travelHeight=((cat?-.024:-.016)-.010*rhythm)*walkWeight+
+      (-.038+.044*Math.cos(2*stride+1))*runWeight;
     const expression=react(time,dt,gait,talk,wave);
-    root.position.set(sway,height-(cat?.023:.015)+gait*travelHeight,0);
-    root.rotation.y=hipTurn;
-    bones[spine].rotation.set(stand,-hipTurn*.79,headingLean-rock*.026+gesture*.019);
+    root.position.set(sway,height-(cat?.023:.015)+travelHeight+breath*restWeight*.003,0);
+    root.rotation.set(0,hipTurn,headingLean*.38-Math.cos(stride)*walkWeight*.018-balance*.28);
+    bones[spine].rotation.set(stand,-hipTurn*.94,headingLean-rock*.037+gesture*.024);
     bones[neck].rotation.set(neckLift-stand+lean*.42,-hipTurn*.45,-headingLean*.33);
     bones[head].rotation.set(-neckLift+expression.pitch-Math.sin(stride*2)*gait*.018,
       (pet.lookYaw??0)-(cat?.28*gait:0)+expression.yaw+gesture*.15,expression.roll-headingLean*.38);
@@ -234,28 +242,43 @@ function rigPetModel(pet,geometry,material,strands) {
     }
     bones[tail].rotation.set(cat?-.91+gait*.27:-.03+gait*.13,
       Math.sin(time*(cat?1.96:3.7)+Math.sin(time*.93))*(gait*.28+(cat?.20:.24)),rock*.21-headingLean*.7);
+    cover=THREE.MathUtils.damp(cover,wardrobe?.earCover??0,19,dt);
+    if(skin.morphTargetInfluences)skin.morphTargetInfluences[2]=cover;
+    if(petFur)petFur.morphTargetInfluences[0]=cover;
     ears.forEach((i,j)=>{
-      const ear=expression.ears*(j===0?-.63:1);
-      bones[i].rotation.set(talk*.10+Math.sin(time*2.75+j*2.7)*.026+Math.abs(ear)*.26,
-        ear+Math.sin(time*2.12+j*3.0)*.035,ear*.27);
+      const ear=expression.ears*(j===0?-.63:1)*(1-cover*.83);
+      bones[i].rotation.set(talk*.10+Math.sin(time*2.75+j*2.7)*.026+Math.abs(ear)*.26+cover*.27,
+        ear+Math.sin(time*2.12+j*3.0)*.035,ear*.27+(j===0?-1:1)*cover*.53);
     });
     for(const item of fore){
       const {upper,lower,paw,side,upperAngle,lowerAngle}=item;
       const hand=side>0?gesture:gesture*.22;
-      const swing=side*rock*lerp(cat?.27:.30,.60,run);
-      const aim=-.048+swing-hand*1.09;
+      const armPhase=Math.sin(stride+side*.13);
+      const swing=side*armPhase*(walkWeight*(cat?.34:.32)+runWeight*.66);
+      const aim=-.040-restWeight*.025+swing-hand*1.09;
       const chestY=points[upper].y-hips.y,chestZ=points[upper].z-hips.z;
-      const shoulderDepth=chestY*Math.sin(stand)+chestZ*Math.cos(stand)-.024;
-      bones[upper].position.set(points[upper].x-hips.x+side*.015,
-        chestY-shoulderDepth*Math.sin(stand),chestZ-shoulderDepth*Math.cos(stand));
-      bones[upper].rotation.set(aim-stand-upperAngle,side*hand*.27,side*(.127+hand*.27+wave*.19));
-      const elbow=-.060-run*.69*gait-Math.max(0,-swing)*.24-hand*.76;
-      bones[lower].rotation.x=elbow+upperAngle-lowerAngle;
-      bones[paw].rotation.x=-.070-hand*.21-swing*.12;
+      const shoulderDepth=chestY*Math.sin(stand)+chestZ*Math.cos(stand)-.022;
+      bones[upper].position.set(points[upper].x-hips.x+side*(.015+runWeight*.007),
+        chestY-shoulderDepth*Math.sin(stand)+Math.max(0,-swing)*.027,chestZ-shoulderDepth*Math.cos(stand));
+      bones[upper].rotation.set(aim-stand-upperAngle,side*(hand*.27-swing*.13),
+        side*(.127+hand*.27+wave*.19+Math.abs(swing)*.08));
+      const flex=.081*restWeight+.16*walkWeight+.92*runWeight+Math.max(0,-swing)*.26+hand*.76;
+      bones[lower].rotation.set(-flex+upperAngle-lowerAngle,-side*(.066+.14*runWeight),
+        side*(.021+.065*runWeight));
+      bones[paw].rotation.set(-.080-hand*.20-swing*.15+runWeight*.12,
+        side*(.11+walkWeight*.05+runWeight*.17),side*.047);
+    }
+    if(phone){
+      phone.group.visible=call>.15;
+      if(call>.001){
+        phone.grip.getWorldPosition(phoneTarget);
+        const {upper,lower,paw}=fore[1];
+        reachPhone(bones[upper],bones[lower],bones[paw],phoneTarget,call);
+      }
     }
     hind.forEach(({upper,lower,paw},i)=>feet[i]({model,root,upper:bones[upper],lower:bones[lower],paw:bones[paw],
       phase,pace,gait,run,speed,turnRate,floor:floor-floorOffset,cat}));
-    wardrobe?.tick(time,phase,gait,run);
+    wardrobe?.tick(time,phase,gait,run,expression.blink);
   }
   pose();
   model.updateMatrixWorld(true);
@@ -265,10 +288,19 @@ function rigPetModel(pet,geometry,material,strands) {
   floorOffset=PET_FLOOR-geometry.boundingBox.min.y;
   addFaceShapes(skin,cat,pet.scale);
   if(strands){
-    addDogGroom(model,skin,strands);
+    petFur=addDogGroom(model,skin,strands);
+    petFur.geometry.morphTargetsRelative=true;
+    petFur.geometry.morphAttributes.position=[earTuckShape(petFur.geometry,cat)];
+    petFur.updateMorphTargets();
     addDogWhiskers(bones[head],points[head],pet.scale,Boolean(pet.coat));
   }
-  wardrobe=createPetWardrobe({body:skin,cat,root,spine:bones[spine],neck:bones[neck],head:bones[head]});
+  const gloss=petGloss(material,cat,Boolean(pet.coat||strands));
+  phone=fitStudioPhone({cat});
+  const mount=new THREE.Group();
+  mount.matrix.copy(bones[head].matrixWorld).invert();mount.matrixAutoUpdate=false;
+  mount.add(phone.group);bones[head].add(mount);
+  wardrobe=createPetWardrobe({body:skin,cat,root,spine:bones[spine],neck:bones[neck],head:bones[head],
+    thighs:hind.map(({upper})=>bones[upper]),gloss});
   return {group:model,pose,wardrobe,headHeight:face.y,headDepth:face.z+.082,pace:run=>petPace(cat,run)};
 }
 
