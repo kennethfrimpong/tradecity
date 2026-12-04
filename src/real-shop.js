@@ -132,7 +132,7 @@ export function createRealCounter(dialog, viewOrder, shopHelp) {
     const ways = [store.pickup.enabled && 'pickup', zones.length && 'delivery'].filter(Boolean);
     let way = ways[0];
     const zone = h('select', zones.map(z => h('option', { value: z.id }, `${z.name} · ${cedis(z.fee)}${z.eta ? ' · ' + z.eta : ''}`)));
-    const address = h('textarea', { rows: 2, maxLength: 300, value: preview ? '12 Sample Street' : '', placeholder: 'House number, street, landmark', required: true });
+    const address = h('textarea', { rows: 2, maxLength: 300, value: preview ? '12 Sample Street' : '', placeholder: 'House number, street, landmark', required: true, readOnly: preview });
     const phone = h('input', { type: 'tel', value: preview ? '020 000 0000' : localPhone(user.phone), placeholder: '024 123 4567', required: true, readOnly: preview, autocomplete: preview ? 'off' : 'tel' });
     const service = lines().some(l => l.kind === 'service');
     const note = h('textarea', { rows: 2, maxLength: 300, placeholder: service ? 'Preferred day and time' : 'Anything the store should know' });
@@ -176,7 +176,7 @@ export function createRealCounter(dialog, viewOrder, shopHelp) {
       service ? h('label', 'When would you like it?', note)
         : h('details.real-note-field', h('summary', 'Add a note'), h('label', 'Note for the store', note)),
       summary, problem,
-      h('p.real-hint', preview ? 'This payment is simulated.' : 'Pay with MoMo or card through Paystack. The store confirms your order after payment.'));
+      h('p.real-hint', preview ? 'This payment is simulated, and sample details are used so nothing personal is shared with the demo store.' : 'Pay with MoMo or card through Paystack. The store confirms your order after payment.'));
     if (!ways.length) return clear(body, h('p.real-error', `${store.name} isn’t set up for pickup or delivery yet.`));
     clear(body, form);
     footer.append(pay);

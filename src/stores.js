@@ -21,8 +21,10 @@ export async function loadRealStores(timeout = 2500) {
     if (!res.ok) return realStores;
     const { stores } = await res.json();
     for (const store of stores) if (store.slot && store.products.length) {
-      const seededDemo = store.slot === 'produce-mat' && store.name === 'Market Lane Demo Store';
-      realStores.set(store.slot, {...store, preview:!mode || mode.preview === true || seededDemo});
+      // Only the server says a store is a demo. A failed /auth/me must never label a real-money
+      // shop "Demo orders"; the seeded demo store counts as one only in local development.
+      const seededDemo = import.meta.env.DEV && store.slot === 'produce-mat' && store.name === 'Market Lane Demo Store';
+      realStores.set(store.slot, {...store, preview: mode?.preview === true || seededDemo});
     }
     applyRealStores();
   } catch {}
