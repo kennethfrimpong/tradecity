@@ -1,0 +1,94 @@
+import * as THREE from 'three';
+
+const {clamp,lerp,smoothstep}=THREE.MathUtils;
+export const PET_TURN=Math.PI*2;
+export const PET_FLOOR=-.01;
+const up=new THREE.Vector3(0,1,0), forward=new THREE.Vector3(0,0,1);
+
+export function petPace(cat,run) {
+  return {
+    speed:lerp(cat?.61:.50,cat?1.27:1.11,run),
+    cadence:lerp(cat?1.23:1.28,cat?1.88:2.03,run),
+    contact:lerp(.62,.43,run),
+  };
+}
+
+export function createPetFoot(side, chain) {
+  const thigh=chain[1].clone().sub(chain[0]);
+  const shin=chain[2].clone().sub(chain[1]);
+  const thighLength=thigh.length(),shinLength=shin.length();
+  thigh.normalize(); shin.normalize();
+  const planted=new THREE.Vector3(), launch=new THREE.Vector3(), landing=new THREE.Vector3();
+  const sole=new THREE.Vector3(), target=new THREE.Vector3(), knee=new THREE.Vector3(), pole=new THREE.Vector3();
+  const kneeDirection=new THREE.Vector3(), ankleDirection=new THREE.Vector3();
+  const inverse=new THREE.Quaternion(), bootRotation=new THREE.Quaternion(), turn=new THREE.Quaternion();
+  const takeoffRoll=new THREE.Quaternion();
+  let previous=null, plantedYaw=0, launchYaw=0, landingYaw=0;
+
+  function place(out,model,hipX,depth,heading,advance=0) {
+    const sin=Math.sin(heading),cos=Math.cos(heading);
+    out.set(hipX*cos+depth*sin+advance*Math.sin(model.rotation.y)+model.position.x,0,
+      -hipX*sin+depth*cos+advance*Math.cos(model.rotation.y)+model.position.z);
+  }
+
+  return function solve({model,root,upper,lower,paw,phase,pace,gait,run,speed,turnRate,floor,cat}) {
+    const yaw=model.rotation.y;
+    const step=((phase+(side>0?.5:0))%1+1)%1;
+    const still=gait<.025;
+    const contact=still||step<pace.contact;
+    const swing=clamp((step-pace.contact)/(1-pace.contact),0,1);
+    const hipX=side*(Math.abs(chain[0].x)+(cat?.008:.012));
+    const ankleDepth=.014, strideLength=speed*pace.contact/Math.max(pace.cadence*gait,.1);
+    let groundYaw=yaw, lift=0, toePitch=0;
+
+    if(still){
+      previous=null;
+      place(sole,model,hipX,ankleDepth,yaw);
+    }else if(contact){
+      if(previous===null){
+        place(planted,model,hipX,ankleDepth+strideLength*(.5-step/pace.contact),yaw);
+        plantedYaw=yaw;
+      }else if(!previous){
+        planted.copy(landing);plantedYaw=landingYaw;
+      }
+      sole.copy(planted);groundYaw=plantedYaw;
+    }else{
+      if(previous!==false){
+        if(previous===null)place(planted,model,hipX,ankleDepth-strideLength*.5,yaw);
+        launch.copy(planted);launchYaw=previous===null?yaw:plantedYaw;
+      }
+      const remaining=(1-step)/Math.max(pace.cadence*gait,.16);
+      const incoming=yaw+clamp(turnRate*remaining,-.60,.60)*.35;
+      place(landing,model,hipX,ankleDepth+strideLength*.50,incoming,speed*remaining);
+      const travel=smoothstep(swing,0,1);
+      sole.copy(launch).lerp(landing,travel);
+      groundYaw=launchYaw+Math.atan2(Math.sin(yaw-launchYaw),Math.cos(yaw-launchYaw))*travel;
+      lift=Math.pow(Math.sin(Math.PI*swing),1.35)*lerp(cat?.075:.058,cat?.163:.133,run);
+      toePitch=Math.sin(PET_TURN*swing)*lerp(.21,.52,run);
+      landingYaw=incoming;
+    }
+    if(!still)previous=contact;
+
+    // Keep contact in world space as the pelvis passes the foot. Ease into the first step.
+    sole.sub(model.position).applyAxisAngle(up,-yaw);
+    sole.x=lerp(hipX,sole.x,gait);
+    sole.z=lerp(ankleDepth,sole.z,gait);
+    sole.y=chain[2].y-floor+lift*gait;
+    target.copy(sole).sub(root.position).applyQuaternion(inverse.copy(root.quaternion).invert()).sub(upper.position);
+    const distance=clamp(target.length(),Math.abs(thighLength-shinLength)+.002,thighLength+shinLength-.002);
+    target.normalize();
+    pole.copy(forward).addScaledVector(target,-target.z).normalize();
+    const projection=(thighLength**2+distance**2-shinLength**2)/(2*distance);
+    knee.copy(target).multiplyScalar(projection).addScaledVector(pole,Math.sqrt(Math.max(0,thighLength**2-projection**2)));
+    kneeDirection.copy(knee).normalize();
+    ankleDirection.copy(target).multiplyScalar(distance).sub(knee).normalize();
+    upper.quaternion.setFromUnitVectors(thigh,kneeDirection);
+    lower.quaternion.setFromUnitVectors(shin,ankleDirection.applyQuaternion(inverse.copy(upper.quaternion).invert()));
+    bootRotation.setFromAxisAngle(up,groundYaw-yaw+side*(cat?.075:.105));
+    takeoffRoll.setFromAxisAngle(pitchAxis,toePitch*gait);
+    bootRotation.multiply(takeoffRoll);
+    turn.copy(root.quaternion).multiply(upper.quaternion).multiply(lower.quaternion).invert();
+    paw.quaternion.copy(turn).multiply(bootRotation);
+  };
+}
+const pitchAxis=new THREE.Vector3(1,0,0);

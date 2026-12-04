@@ -21,7 +21,13 @@
             <button type="button" id="detail" aria-pressed="false">Close-up</button>
             <button type="button" id="lineup" aria-pressed="false">Compare all</button>
           </div>
-          <button type="button" id="profile" aria-pressed="false">Profile</button>
+          <select id="angle" aria-label="Camera angle">
+            <option value="orbit">Orbit</option>
+            <option value="front">Front</option>
+            <option value="side">Side</option>
+            <option value="rear">Rear</option>
+            <option value="quarter">¾ view</option>
+          </select>
         </div>
         <div id="pet-stage">
           <canvas id="pet-model" aria-label="Interactive 3D character viewer"></canvas>
@@ -29,22 +35,34 @@
           <div id="pet-fallback" role="status" hidden>3D playback needs WebGL.</div>
         </div>
         <div class="stage-floor">
-          <p id="selected-pet" aria-live="polite"></p>
+          <div class="selection">
+            <p id="selected-pet" aria-live="polite"></p>
+            <button type="button" id="wardrobe-toggle" aria-expanded="false" aria-controls="wardrobe">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5a3 3 0 1 1 4.3 2.7C12.5 8.1 12 8.5 12 9.5v1m0 0 8.8 5.6a1.5 1.5 0 0 1-.8 2.8H4a1.5 1.5 0 0 1-.8-2.8z"/></svg>
+              Wardrobe
+            </button>
+          </div>
           <div class="motion" role="group" aria-label="Character animations">
             <button type="button" id="idle" aria-pressed="true">Idle</button>
             <button type="button" id="walk" aria-pressed="false">Walk</button>
+            <button type="button" id="run" aria-pressed="false">Run</button>
             <button type="button" id="talk" aria-pressed="false">Talk</button>
             <button type="button" id="wave" aria-pressed="false">Wave</button>
             <button type="button" id="drive" aria-pressed="false">Take control</button>
           </div>
-          <p id="movement-hint" hidden>Hold an arrow or a WASD key to walk.</p>
+          <p id="movement-hint" hidden>Arrow keys or WASD to walk. Hold Shift to run.</p>
           <div id="movement" role="group" aria-label="Walk controls" hidden>
             <button type="button" data-key="arrowleft" aria-label="Walk left">←</button>
             <button type="button" data-key="arrowup" aria-label="Walk forward">↑</button>
             <button type="button" data-key="arrowdown" aria-label="Walk backward">↓</button>
             <button type="button" data-key="arrowright" aria-label="Walk right">→</button>
+            <button type="button" id="sprint" aria-pressed="false">Sprint</button>
           </div>
         </div>
+      </section>
+      <section id="wardrobe" aria-label="Character wardrobe" hidden>
+        <div class="wardrobe-tabs" id="wardrobe-tabs" role="group" aria-label="Accessory type"></div>
+        <div class="wardrobe-items" id="wardrobe-items" role="group" aria-label="Try on an accessory"></div>
       </section>
       <div class="roster" id="roster" role="group" aria-label="Choose a character"></div>
       <details class="model-credits">
