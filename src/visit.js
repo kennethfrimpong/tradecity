@@ -1767,6 +1767,8 @@ async function run(profile, openVoice) {
           foot,running:speed>3.55,quiet:player.crouched,surface:inParkCommons(player.x,player.z)||onParkWalk(player.x,player.z)?'stone':insidePark(player.x,player.z)?parkStepSurface(player.x,player.z):undefined,
         });
         raisePhone(fixedStep,world.player,phoneDialog.open);
+        // Animals hold their own handset; the shared one stays hidden for them.
+        world.player.raisePhone?.(phoneDialog.open,fixedStep);
       }
       accumulated -= fixedStep;
     }

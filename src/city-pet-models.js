@@ -254,13 +254,13 @@ function rigPetModel(pet,geometry,material,strands,sourceBones) {
   const phoneTarget=new THREE.Vector3();
   let wardrobe, phone, petFur, floorOffset=0, cover=0, ready=false;
   let riderShoulderHeight=0;
-  function pose({time=0,dt=0,phase=0,gait=0,run=0,speed=0,turnRate=0,pace=petPace(cat,0),talk=0,gesture=0,wave=0,call=0,ride=null}={}){
+  function pose({time=0,dt=0,phase=0,gait=0,run=0,speed=0,turnRate=0,pace=petPace(cat,0),talk=0,gesture=0,wave=0,call=0,ride=null,crouch=0}={}){
     const stride=phase*PET_TURN;
     const walkWeight=gait*(1-run),runWeight=gait*run,restWeight=1-gait;
     const step=Math.sin(stride),rock=step*gait;
     const headingLean=clamp(turnRate*.039,-.15,.15)*gait;
     const rhythm=Math.cos(stride*2+.63);
-    const lean=ride?ride.riderLean*ride.mount:walkWeight*.037+runWeight*.188;
+    const lean=ride?ride.riderLean*ride.mount:walkWeight*.037+runWeight*.188+crouch*.30;
     const breath=Math.sin(time*1.86);
     const stand=chestLift+(native?.042:0)+lean+breath*(.003+restWeight*.010);
     const hipTurn=step*(.084*walkWeight+.119*runWeight);
@@ -271,6 +271,8 @@ function rigPetModel(pet,geometry,material,strands,sourceBones) {
     const expression=react(time,dt,gait,talk,wave);
     const standingExtension=ready?(cat?.016:.013)*restWeight:0;
     root.position.set(sway,height-(cat?.023:.015)+standingExtension+travelHeight+breath*restWeight*.002,0);
+    // Crouching drops the hips; the feet stay planted and the knees take it.
+    root.position.y-=crouch*height*.40;
     if(ride)root.position.set(sway*(1-ride.mount),lerp(root.position.y,ride.seatHeight,ride.mount),ride.seatDepth*ride.mount);
     root.rotation.set(0,hipTurn,headingLean*.38-Math.cos(stride)*walkWeight*.018-balance*.28);
     bones[spine].rotation.set(stand,-hipTurn*.94,headingLean-rock*.037+gesture*.024);
@@ -323,7 +325,7 @@ function rigPetModel(pet,geometry,material,strands,sourceBones) {
     if(ride){
       for(const [i,{upper,lower,paw}] of fore.entries()){
         ride.contacts.hands[i].getWorldPosition(phoneTarget);
-        armTargets[i](bones[upper],bones[lower],bones[paw],phoneTarget,ride.mount,model.rotation.y,.40);
+        armTargets[i](bones[upper],bones[lower],bones[paw],phoneTarget,ride.mount,worldYaw(model),.40);
       }
       for(const [i,{upper,lower,paw}] of hind.entries()){
         feet[i]({model,root,upper:bones[upper],lower:bones[lower],paw:bones[paw],phase,pace,gait,run,speed,turnRate,
@@ -369,7 +371,15 @@ function rigPetModel(pet,geometry,material,strands,sourceBones) {
       thighs:hind.map(({upper})=>bones[upper]),groom:petFur,gloss});
   }
   ready=true;
-  return {group:model,pose,wardrobe,riderFit,phone:Boolean(phone),headHeight:face.y,headDepth:face.z+.082,pace:run=>petPace(cat,run)};
+  return {group:model,pose,wardrobe,riderFit,phone:Boolean(phone),headHeight:face.y,headDepth:face.z+.082,pace:run=>petPace(cat,run),
+    cat,skin,legLength:hind[0].upperLength+hind[0].lowerLength};
+}
+
+const facingScratch=new THREE.Vector3();
+// The direction the pet faces in the world, also when it sits inside a turned player group.
+function worldYaw(model) {
+  facingScratch.set(0,0,1).transformDirection(model.matrixWorld);
+  return Math.atan2(facingScratch.x,facingScratch.z);
 }
 
 function shapeStandingRest(mesh,pelvisY,headY,torsoJoints,kind) {

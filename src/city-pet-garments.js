@@ -326,7 +326,7 @@ export function createSkirt(body,facts,{pelvisY,headY,centerX,centerZ,waist,hem,
   boneBind(body,BONE.hips).decompose(scratch,bindRotation,new THREE.Vector3());
   bindRotation.invert();
   const world=bone=>new THREE.Vector3().setFromMatrixPosition(bones[bone].matrixWorld);
-  const inverse=new THREE.Matrix4();
+  const inverse=new THREE.Matrix4(),pelvisPosition=new THREE.Vector3(),pelvisScale=new THREE.Vector3();
   let settled=false,clock=null;
 
   function update(time) {
@@ -335,13 +335,17 @@ export function createSkirt(body,facts,{pelvisY,headY,centerX,centerZ,waist,hem,
     const dt=clock===null?0:clamp(time-clock,0,1/20);
     clock=time;
     const pelvis=bones[BONE.hips].matrixWorld;
-    rotation.setFromRotationMatrix(pelvis).multiply(bindRotation);
+    // Sizes below were measured on the unscaled body; the cloth runs in world space, so a pet
+    // grown to street size (its group scaled) needs them grown by the same factor.
+    const unit=pelvisScale.setFromMatrixScale(body.matrixWorld).x;
+    pelvis.decompose(pelvisPosition,rotation,pelvisScale);
+    rotation.multiply(bindRotation);
     for(let k=0;k<rest.length;k++)targets[k].copy(local[k]).applyMatrix4(pelvis);
     for(let c=0;c<columns;c++){
       if(!anchorRest[c])continue;
       const {i,lift}=anchorRest[c];
       body.applyBoneTransform(i,targets[c].fromBufferAttribute(P,i)).applyMatrix4(body.matrixWorld)
-        .add(scratch.copy(lift).applyQuaternion(rotation));
+        .add(scratch.copy(lift).multiplyScalar(unit).applyQuaternion(rotation));
     }
     const jump=settled&&points[0].distanceToSquared(targets[0])>.25;
     if(!settled||jump||dt===0){
@@ -362,17 +366,17 @@ export function createSkirt(body,facts,{pelvisY,headY,centerX,centerZ,waist,hem,
       }
       const colliders=[];
       for(const [side,[hip,knee,paw]] of legs.entries()){
-        colliders.push([world(hip),world(knee),radii.thigh[side]*.85+offset],[world(knee),world(paw),radii.shin[side]*.85+offset]);
+        colliders.push([world(hip),world(knee),(radii.thigh[side]*.85+offset)*unit],[world(knee),world(paw),(radii.shin[side]*.85+offset)*unit]);
       }
       for(const [side,[elbow,wrist]] of arms.entries()){
         const a=world(elbow),b=world(wrist);
-        colliders.push([a,b.clone().add(b.clone().sub(a).multiplyScalar(.35)),radii.forearm[side]+offset]);
+        colliders.push([a,b.clone().add(b.clone().sub(a).multiplyScalar(.35)),(radii.forearm[side]+offset)*unit]);
       }
-      colliders.push([world(BONE.tail),tailLocal.clone().applyMatrix4(bones[BONE.tail].matrixWorld),radii.tail+offset]);
+      colliders.push([world(BONE.tail),tailLocal.clone().applyMatrix4(bones[BONE.tail].matrixWorld),(radii.tail+offset)*unit]);
       for(let pass=0;pass<3;pass++){
         for(let r=1;r<=rows;r++)for(let c=0;c<columns;c++){
           const k=r*columns+c,p=points[k],above=points[k-columns];
-          const d=p.distanceTo(above),limit=panel[k]*1.03;
+          const d=p.distanceTo(above),limit=panel[k]*1.03*unit;
           if(d>limit)p.sub(above).multiplyScalar(limit/d).add(above);
           for(const [index,[a,b,radius]] of colliders.entries())if(r>2||index<4||(index===6&&r>1))pushOut(p,a,b,radius);
         }

@@ -25,14 +25,22 @@ export function createPetFoot(side, chain) {
   const takeoffRoll=new THREE.Quaternion();
   let previous=null, plantedYaw=0, launchYaw=0, landingYaw=0;
 
-  function place(out,model,hipX,depth,heading,advance=0) {
+  // Work from the model's world transform so a pet grown to street size, or one nested in a
+  // player group that faces the other way, still plants its feet where the world says they are.
+  const origin=new THREE.Vector3(), orientation=new THREE.Quaternion(), size=new THREE.Vector3(), facing=new THREE.Vector3();
+  let unit=1, yaw=0;
+  function place(out,hipX,depth,heading,advance=0) {
     const sin=Math.sin(heading),cos=Math.cos(heading);
-    out.set(hipX*cos+depth*sin+advance*Math.sin(model.rotation.y)+model.position.x,0,
-      -hipX*sin+depth*cos+advance*Math.cos(model.rotation.y)+model.position.z);
+    out.set((hipX*cos+depth*sin+advance*Math.sin(yaw))*unit+origin.x,0,
+      (-hipX*sin+depth*cos+advance*Math.cos(yaw))*unit+origin.z);
   }
 
   return function solve({model,root,upper,lower,paw,phase,pace,gait,run,speed,turnRate,floor,cat}) {
-    const yaw=model.rotation.y;
+    model.updateWorldMatrix(true,false);
+    model.matrixWorld.decompose(origin,orientation,size);
+    unit=size.x;
+    facing.copy(forward).applyQuaternion(orientation);
+    yaw=Math.atan2(facing.x,facing.z);
     const step=((phase+(side>0?.5:0))%1+1)%1;
     const still=gait<.025;
     const contact=still||step<pace.contact;
@@ -43,10 +51,10 @@ export function createPetFoot(side, chain) {
 
     if(still){
       previous=null;
-      place(sole,model,hipX,ankleDepth,yaw);
+      place(sole,hipX,ankleDepth,yaw);
     }else if(contact){
       if(previous===null){
-        place(planted,model,hipX,ankleDepth+strideLength*(.5-step/pace.contact),yaw);
+        place(planted,hipX,ankleDepth+strideLength*(.5-step/pace.contact),yaw);
         plantedYaw=yaw;
       }else if(!previous){
         planted.copy(landing);plantedYaw=landingYaw;
@@ -54,12 +62,12 @@ export function createPetFoot(side, chain) {
       sole.copy(planted);groundYaw=plantedYaw;
     }else{
       if(previous!==false){
-        if(previous===null)place(planted,model,hipX,ankleDepth-strideLength*.5,yaw);
+        if(previous===null)place(planted,hipX,ankleDepth-strideLength*.5,yaw);
         launch.copy(planted);launchYaw=previous===null?yaw:plantedYaw;
       }
       const remaining=(1-step)/Math.max(pace.cadence*gait,.16);
       const incoming=yaw+clamp(turnRate*remaining,-.60,.60)*.35;
-      place(landing,model,hipX,ankleDepth+strideLength*.50,incoming,speed*remaining);
+      place(landing,hipX,ankleDepth+strideLength*.50,incoming,speed*remaining);
       const travel=smoothstep(swing,0,1);
       sole.copy(launch).lerp(landing,travel);
       groundYaw=launchYaw+Math.atan2(Math.sin(yaw-launchYaw),Math.cos(yaw-launchYaw))*travel;
@@ -70,7 +78,7 @@ export function createPetFoot(side, chain) {
     if(!still)previous=contact;
 
     // Keep contact in world space as the pelvis passes the foot. Ease into the first step.
-    sole.sub(model.position).applyAxisAngle(up,-yaw);
+    sole.sub(origin).applyAxisAngle(up,-yaw).divideScalar(unit);
     sole.x=lerp(hipX,sole.x,gait);
     sole.z=lerp(ankleDepth,sole.z,gait);
     sole.y=chain[2].y-floor+lift*gait;

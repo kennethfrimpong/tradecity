@@ -1,0 +1,112 @@
+import * as THREE from 'three';
+import { cityPets, createCityPet } from './city-pet-models.js';
+
+// A studio pet played as a street avatar: grown to adult height and driven through the same
+// animate() call the human player uses, so the street, rooms and other players need no changes.
+
+const {clamp,damp,lerp,smoothstep}=THREE.MathUtils;
+// Top of the skull, in metres, about where a grown-up's crown sits. Ears go a little higher.
+const STATURE=1.70;
+// The skull's crown sits about this far above the head bone on every base pet.
+const CROWN=1.19;
+
+const shade=document.createElement('canvas');shade.width=shade.height=64;
+const shadeContext=shade.getContext('2d'),gradient=shadeContext.createRadialGradient(32,32,1,32,32,32);
+gradient.addColorStop(0,'rgba(27,22,15,.38)');gradient.addColorStop(.52,'rgba(29,24,17,.17)');gradient.addColorStop(1,'rgba(30,26,20,0)');
+shadeContext.fillStyle=gradient;shadeContext.fillRect(0,0,64,64);
+const contactMaterial=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(shade),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});
+const contactGeometry=new THREE.PlaneGeometry(.78,.58).rotateX(-Math.PI/2);
+
+export const playablePets=['Sena','Kweku','Kofi','Esi'];
+
+export function petInfo(name) {
+  return cityPets.find(pet=>pet.name===name);
+}
+
+export async function petAvatar(scene,name) {
+  const pet=petInfo(name);
+  if(!pet)throw new Error('Unknown pet '+name);
+  const made=await createCityPet(pet);
+  const model=made.group,unit=STATURE/(made.headHeight*CROWN);
+  const group=new THREE.Group();
+  // The human rigs face -z inside their group; the pets face +z.
+  model.rotation.y=Math.PI;
+  model.scale.setScalar(unit);
+  const contact=new THREE.Mesh(contactGeometry,contactMaterial);contact.position.y=.012;
+  group.add(contact,model);
+  scene.add(group);
+
+  // Name the joints other code reads off any avatar (camera checks, debug snapshots).
+  const bones=made.skin.skeleton.bones;
+  bones[0].name='Hips';bones[3].name='Head';bones[16].name='LeftFoot';bones[19].name='RightFoot';
+  made.skin.frustumCulled=false;
+
+  // Stride lengths per cycle, in the model's units. The street moves people far faster than the
+  // studio strolls, so the pet keeps a long-legged stride and quickens its cadence instead of
+  // stretching its legs past their reach.
+  const walkCycle=made.legLength*1.75,runCycle=made.legLength*2.35;
+  // Seated: hips on the chair, paws resting on the knees, feet on the floor in front.
+  const fit=made.riderFit,contacts={hands:[],feet:[]};
+  // Sizes in metres, turned into the model's units.
+  // A street chair's seat is about .46 m up; the hip joint sits a little above it and forward of
+  // the spot, so the croup and tail clear the chair back.
+  const seatHeight=.56/unit;
+  for(const side of [-1,1]){
+    const hand=new THREE.Object3D(),foot=new THREE.Object3D();
+    hand.position.set(side*fit.shoulderWidth*.85,seatHeight+.10/unit,.34/unit);
+    foot.position.set(side*fit.shoulderWidth*.75,.02/unit,.40/unit);
+    model.add(hand,foot);contacts.hands.push(hand);contacts.feet.push(foot);
+  }
+  const seat={mount:0,seatHeight,seatDepth:.08/unit,riderLean:-.06,contacts,motor:false,speed:0};
+
+  let phase=0,clock=Math.random()*10,pace=0,sit=0,call=0,run=0,crouch=0,oldYaw=null,disposed=false;
+  const turnRates=[];
+  function dispose(){
+    if(disposed)return;
+    disposed=true;
+    group.removeFromParent();
+    model.traverse(node=>{
+      if(node.isSkinnedMesh)node.skeleton.dispose();
+      if(node.isMesh){
+        node.geometry.dispose();
+        for(const material of [node.material].flat())material.dispose();
+      }
+    });
+  }
+  return {
+    model:'pet:'+name,pet:name,group,body:model,contact,dispose,turn:null,
+    alignPreview(){phase=0;clock=0;},
+    raisePhone(raised,dt){call=damp(call,raised?1:0,10,dt);},
+    // Same arguments as the human avatar's animate(); attention, pitch and carrying have no pet pose yet.
+    animate(dt,speed=0,_attention=0,seatWeight=0,_pitch=0,_carrying=false,pose=0){
+      clock+=dt;
+      sit=damp(sit,seatWeight,seatWeight?7:10,dt);
+      const seated=sit<.008?0:sit>.992?1:sit;
+      pace=damp(pace,speed,13,dt);
+      const airborne=pose===3;
+      crouch=damp(crouch,pose===4?1:0,13,dt);
+      run=damp(run,smoothstep(pace,2.6,3.9),6,dt);
+      const pacing=made.pace(run);
+      const local=pace/unit;
+      const gait=clamp(local/pacing.speed,0,1)*(1-seated)*(airborne?.25:1);
+      const cycle=lerp(walkCycle,runCycle,run);
+      const cadence=Math.max(pacing.cadence,local/cycle);
+      const before=phase;
+      phase+=dt*cadence*gait;
+      const yaw=group.rotation.y;
+      const delta=oldYaw===null?0:Math.atan2(Math.sin(yaw-oldYaw),Math.cos(yaw-oldYaw));
+      oldYaw=yaw;
+      turnRates.push(dt>0?delta/dt:0);if(turnRates.length>4)turnRates.shift();
+      const turnRate=turnRates.reduce((sum,value)=>sum+value,0)/turnRates.length;
+      seat.mount=seated;seat.speed=0;
+      model.updateWorldMatrix(true,false);
+      made.pose({time:clock,dt,phase,gait,run,speed:local*(1-seated),turnRate,pace:{...pacing,cadence},
+        call,ride:seated?seat:null,crouch,gesture:0,talk:0,wave:0});
+      // Each paw lands as its step comes round; report it so the street can play a footfall.
+      let footstep=null;
+      if(speed>.44&&!airborne&&!seated&&Math.floor(phase*2)!==Math.floor(before*2))
+        footstep=Math.floor(phase*2)%2?'right':'left';
+      return footstep;
+    },
+  };
+}

@@ -179,9 +179,9 @@ function avatarPreview(canvas, status) {
 }
 
 export function showWardrobe(dialog, { profile, finish, back, first = false }) {
-  const options = playerCharacters.flatMap(([character, label]) => {
+  const options = playerCharacters.flatMap(([character, label, kind]) => {
     const looks = playerLooks.flatMap(([model, outfit], id) => model === character ? [{ id, outfit }] : []);
-    return [{ character, label, looks }];
+    return [{ character, label, kind, looks }];
   });
   let selected = options.find(option => option.looks.some(look => look.id === profile.look)) ?? options[0];
   let look = selected.looks.some(option => option.id === profile.look) ? profile.look : selected.looks[0].id;
@@ -212,10 +212,10 @@ export function showWardrobe(dialog, { profile, finish, back, first = false }) {
         drawChoices();
         characters.querySelector('[aria-pressed="true"]').focus();
       },
-    }, option.label)));
+    }, option.label, option.kind ? h('small.wardrobe-kind', option.kind) : null)));
     clear(outfits, selected.looks.map(option => {
       const swatch = h('i.outfit-swatch', { 'aria-hidden': 'true' });
-      swatch.style.backgroundColor = playerLooks[option.id][2].top;
+      swatch.style.backgroundColor = playerLooks[option.id][2]?.top ?? '#6f8f5e';
       return h('button.wardrobe-chip', { type: 'button', 'aria-pressed': String(option.id === look), onclick: () => {
         look = option.id;
         drawChoices();

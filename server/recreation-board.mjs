@@ -11,7 +11,7 @@ export function weekStart(time) {
 }
 const validScores=(game,mode)=>game===hideGame?hideRoles.includes(mode):games.has(game)&&(eventModes.includes(mode)||eventIds.includes(game)&&['npc-easy','npc-advanced'].includes(mode));
 export const rankLooks=(names,looks)=>Array.isArray(looks)
-  ? names.map((_,index)=>Number.isInteger(looks[index])&&looks[index]>=0&&looks[index]<12?looks[index]:null)
+  ? names.map((_,index)=>Number.isInteger(looks[index])&&looks[index]>=0&&looks[index]<16?looks[index]:null)
   : undefined;
 const order=(a,b)=>b.points-a.points||a.ms-b.ms||a.at-b.at;
 export function createRecreationBoard(path) {
