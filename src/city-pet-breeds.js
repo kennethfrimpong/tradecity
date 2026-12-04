@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import beagle from './assets/boutique/koko.glb?url';
-import calico from './assets/boutique/miso.glb?url';
-import rabbit from './assets/boutique/lop-eared-rabbit.glb?url';
-import squirrel from './assets/boutique/red-squirrel.glb?url';
+import beagle from './assets/pets/koko-studio.glb?url';
+import calico from './assets/pets/miso-studio.glb?url';
+import rabbit from './assets/pets/lop-eared-rabbit-studio.glb?url';
+import squirrel from './assets/pets/red-squirrel-studio.glb?url';
 
 export const studioBreeds=[
   {name:'Koko',breed:'Beagle',kind:'dog',asset:beagle,scale:1.94,color:'#aa785d',
@@ -54,6 +54,14 @@ function fitBreedEyes(geometry,scale,axis) {
   }
 }
 
+export function studioFloatAttribute(attribute){
+  const size=attribute.itemSize;
+  const data=new Float32Array(attribute.count*size);
+  const components=['X','Y','Z','W'];
+  for(let i=0;i<attribute.count;i++)for(let j=0;j<size;j++)data[i*size+j]=attribute['get'+components[j]](i);
+  return new THREE.BufferAttribute(data,size);
+}
+
 export function adaptStudioBreed(scene,pet){
   const parts=[],materials=[];
   const finish=breedFinish[pet.kind];
@@ -74,13 +82,29 @@ export function adaptStudioBreed(scene,pet){
     if(!part.isSkinnedMesh||['Collar_Blue','Steel','Brass'].includes(materialName))return;
     const source=part.geometry,geom=new THREE.BufferGeometry();
     const position=source.getAttribute('position');
-    geom.setAttribute('position',position.clone());
+    geom.setAttribute('position',studioFloatAttribute(position));
     const normal=source.getAttribute('normal'),uv=source.getAttribute('uv');
-    if(normal)geom.setAttribute('normal',normal.clone());
-    geom.setAttribute('uv',uv?uv.clone():new THREE.BufferAttribute(new Float32Array(position.count*2),2));
+    if(normal)geom.setAttribute('normal',studioFloatAttribute(normal));
+    geom.setAttribute('uv',uv?studioFloatAttribute(uv):new THREE.BufferAttribute(new Float32Array(position.count*2),2));
     if(source.index)geom.setIndex(source.index.clone());
     else geom.setIndex(Array.from({length:source.getAttribute('position').count},(_,i)=>i));
     if(!normal)geom.computeVertexNormals();
+    if(position.normalized){
+      // Quantized skinned meshes store their position decode transform in the inverse bind matrices.
+      // Resolve it in the source pose before binding the standalone studio geometry.
+      part.skeleton.update();
+      const points=geom.getAttribute('position'),normals=geom.getAttribute('normal');
+      const point=new THREE.Vector3(),normalEnd=new THREE.Vector3();
+      for(let i=0;i<points.count;i++){
+        point.fromBufferAttribute(points,i);
+        normalEnd.fromBufferAttribute(normals,i).multiplyScalar(.001).add(point);
+        part.applyBoneTransform(i,point);
+        part.applyBoneTransform(i,normalEnd);
+        normalEnd.sub(point).normalize();
+        points.setXYZ(i,point.x,point.y,point.z);
+        normals.setXYZ(i,normalEnd.x,normalEnd.y,normalEnd.z);
+      }
+    }
     const color=source.getAttribute('color'),colors=new Float32Array(position.count*3);
     colors.fill(1);
     if(color)for(let i=0;i<position.count;i++)colors.set([color.getX(i),color.getY(i),color.getZ(i)],i*3);

@@ -57,26 +57,25 @@ async function startStudio() {
   const fill=new THREE.DirectionalLight(0xe4e9ff,.65);
   fill.position.set(3,1.5,3);scene.add(fill);
   const status=byId('pet-fallback');
-  status.textContent='Loading the characters…';
-  status.hidden=false;
-  const models=await Promise.all(cityPets.map(createCityPet));
-  status.hidden=true;
+  const initial=2;
+  const models=Array(cityPets.length).fill(null);
+  const requests=new Map();
+  let viewRequest=0;
   const cartesian=new THREE.Vector3(), keys=new Set();
   const walkKeys={w:[0,-1],a:[-1,0],s:[0,1],d:[1,0],arrowup:[0,-1],arrowleft:[-1,0],arrowdown:[0,1],arrowright:[1,0]};
   const locomotion=new THREE.Vector2();
   const clock=new THREE.Clock();
-  let selected=0, comparison=false, closeUp=false, cameraView='orbit', mode='idle', yaw=.18, pitch=.17;
+  let selected=initial, comparison=false, closeUp=false, cameraView='orbit', mode='idle', yaw=.18, pitch=.17;
   let drag=null, elapsed=0, phase=0, speed=0, run=0, sprint=false, wardrobeOpen=false;
   let talkStart=-20, waveStart=-20, nextLine=0, walkPhase=0, category=0, coastMode=null;
   let stored;
   try{stored=JSON.parse(localStorage.getItem(wardrobeKey));}catch{}
-  const outfits=models.map((model,index)=>{
+  const outfits=cityPets.map((_,index)=>{
     const selection={};
     for(const {id,items} of wardrobe){
       const item=items.find(item=>item.id===stored?.[index]?.[id]);
       if(item)selection[id]=item.id;
     }
-    model.wardrobe?.set(selection);
     return selection;
   });
   const vehicleCache=new Map();
@@ -91,14 +90,49 @@ async function startStudio() {
     const actor=document.createElement('button');
     actor.type='button';actor.style.setProperty('--pet-color',pet.color);
     actor.setAttribute('aria-pressed','false');
-    const img=document.createElement('img');img.alt='';
-    img.width=80;img.height=80;img.src=portrait(index);
+    const thumb=document.createElement('span');
+    thumb.className='pet-thumb';thumb.setAttribute('aria-hidden','true');
     const text=document.createElement('span'), name=document.createElement('strong'), breed=document.createElement('small');
     name.textContent=pet.name;breed.textContent=pet.breed;text.append(name,breed);
-    actor.append(img,text);actor.onclick=()=>select(index);
+    actor.append(thumb,text);actor.onclick=()=>choose(index);
     actors.append(actor);
     return actor;
   });
+  async function load(index){
+    if(models[index])return models[index];
+    if(!requests.has(index)){
+      const choice=choices[index];
+      choice.setAttribute('aria-busy','true');
+      const request=createCityPet(cityPets[index]).then(model=>{
+        model.wardrobe?.set(outfits[index]);
+        models[index]=model;
+        const image=document.createElement('img');
+        image.alt='';image.width=80;image.height=80;image.src=portrait(index);
+        choice.firstElementChild.replaceChildren(image);
+        resize();
+        return model;
+      }).finally(()=>{
+        requests.delete(index);
+        choice.removeAttribute('aria-busy');
+      });
+      requests.set(index,request);
+    }
+    return requests.get(index);
+  }
+  async function choose(index){
+    const current=++viewRequest;
+    if(!models[index]){
+      status.hidden=false;status.textContent='Loading '+cityPets[index].name+'…';
+      try{await load(index);}
+      catch(error){
+        if(current===viewRequest)status.textContent=cityPets[index].name+' could not load. Select the character to try again.';
+        console.error(error);return;
+      }
+      if(current!==viewRequest)return;
+    }
+    status.hidden=true;
+    select(index);
+  }
   function portrait(index) {
     const frame=new THREE.OrthographicCamera(-.25,.25,.25,-.25,.1,30);
     const y=models[index].headHeight+.042;
@@ -116,6 +150,8 @@ async function startStudio() {
     angleSelect.value=cameraView;
     wardrobeToggle.disabled=comparison||!models[selected].wardrobe;
     rideSelect.disabled=comparison;
+    angleSelect.disabled=false;
+    byId('portrait').disabled=byId('detail').disabled=byId('lineup').disabled=false;
     byId('sprint').setAttribute('aria-pressed',String(sprint));
     wardrobePanel.hidden=wardrobeToggle.disabled||!wardrobeOpen;
     wardrobeToggle.setAttribute('aria-expanded',String(!wardrobePanel.hidden));
@@ -136,13 +172,18 @@ async function startStudio() {
     }
   }
   function sceneView() {
-    models.forEach(({group},index)=>{
+    const available=models.filter(Boolean);
+    let slot=0;
+    models.forEach((model,index)=>{
+      if(!model)return;
+      const {group}=model;
       if(comparison||index===selected)scene.add(group);
       else scene.remove(group);
-      const center=(models.length-1)/2;
-      group.position.set(comparison?(index-center)*(profile()?.90:.69):0,0,0);
+      const center=(available.length-1)/2;
+      group.position.set(comparison?(slot-center)*(profile()?.90:.69):0,0,0);
       group.rotation.z=0;
-      group.rotation.y=comparison?(cameraView==='orbit'?(center-index)*.11:-cameraAngles[cameraView]):0;
+      group.rotation.y=comparison?(cameraView==='orbit'?(center-slot)*.11:-cameraAngles[cameraView]):0;
+      slot++;
     });
     setButtons();
     resize();
@@ -159,13 +200,25 @@ async function startStudio() {
     updateWardrobe();
     sceneView();
   }
-  function compare() {
+  async function compare() {
+    const current=++viewRequest;
+    status.hidden=true;
     removeRide();
     comparison=true;closeUp=false;cameraView='orbit';mode='idle';yaw=.04;pitch=.145;line.hidden=true;speed=run=phase=0;coastMode=null;keys.clear();
     window.speechSynthesis?.cancel();
-    byId('selected-pet').textContent='Coat variations';
+    byId('selected-pet').textContent='Character lineup';
     choices.forEach(choice=>choice.setAttribute('aria-pressed','false'));
     sceneView();
+    for(const [index,pet] of cityPets.entries()){
+      if(current!==viewRequest||!comparison)return;
+      if(models[index])continue;
+      status.textContent='Adding '+pet.name+' to the lineup…';
+      status.hidden=false;
+      try{await load(index);}
+      catch(error){console.error(error);}
+      if(current===viewRequest&&comparison)sceneView();
+    }
+    if(current===viewRequest)status.hidden=true;
   }
   function removeRide() {
     if(!activeRide)return;
@@ -230,15 +283,15 @@ async function startStudio() {
     if(!width||!height)return;
     renderer.setSize(Math.round(width),Math.round(height),false);
     const aspect=width/height;
-    const comparisonWidth=(models.length-1)*(profile()?.90:.69)+1.0;
+    const comparisonWidth=(models.filter(Boolean).length-1)*(profile()?.90:.69)+1.0;
     const vertical=Math.max(comparison?1.70:moving()?1.83:closeUp?.67:1.63,
       (comparison?comparisonWidth:activeRide?1.50:moving()?1.12:closeUp?.58:.93)/aspect);
     Object.assign(camera,{left:-vertical*aspect/2,right:vertical*aspect/2,top:vertical/2,bottom:-vertical/2});
     camera.updateProjectionMatrix();
   }
-  byId('portrait').onclick=()=>select(selected);
+  byId('portrait').onclick=()=>choose(selected);
   byId('detail').onclick=()=>{
-    if(comparison)select(selected);
+    if(comparison){viewRequest++;status.hidden=true;select(selected);}
     if(moving())setMode('idle');
     closeUp=true;cameraView='orbit';yaw=.10;pitch=.05;setButtons();resize();
   };
@@ -335,11 +388,15 @@ async function startStudio() {
   window.addEventListener('keyup',event=>keys.delete(event.key.toLowerCase()));
   window.addEventListener('blur',()=>keys.clear());
   window.addEventListener('pagehide',()=>window.speechSynthesis?.cancel());
+  const actions=[...modeButtons,rideSelect,angleSelect,wardrobeToggle,byId('detail'),byId('portrait'),byId('lineup')];
+  for(const button of actions)button.disabled=true;
   new ResizeObserver(resize).observe(stage);
-  select(2);
+  await choose(initial);
   renderer.setAnimationLoop(()=>{
     const dt=Math.min(clock.getDelta(),.060);elapsed+=dt;
-    const model=models[selected],character=model.group;
+    const model=models[selected];
+    if(!model)return;
+    const character=model.group;
     const oldHeading=character.rotation.y;
     locomotion.set(0,0);
     if(mode==='drive')for(const key of keys){
@@ -398,7 +455,7 @@ async function startStudio() {
     const waving=mode==='wave'&&elapsed-waveStart<3.1;
     const wave=elapsed-waveStart;
     models.forEach((model,index)=>{
-      if(!comparison&&index!==selected)return;
+      if(!model||(!comparison&&index!==selected))return;
       const gesture=index!==selected?0:waving?Math.min(1,wave*3,(3.1-wave)*3)*.81:
         talking&&!onCall?Math.max(0,Math.sin(phrase*1.6))*.39:0;
       const player=index===selected;

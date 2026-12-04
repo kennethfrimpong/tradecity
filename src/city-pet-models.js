@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { addDogGroom, addDogWhiskers } from './city-pet-groom.js';
 import { addFaceShapes, createPetExpression, earTuckShape } from './city-pet-expression.js';
 import { createPetFoot, createPetReach, petPace, PET_FLOOR, PET_TURN } from './city-pet-motion.js';
@@ -7,7 +8,7 @@ import { createPetWardrobe } from './city-pet-wardrobe.js';
 import { fitStudioPhone, petGloss } from './city-pet-styles.js';
 import tabby from './assets/pets/tabby.glb?url';
 import chihuahua from './assets/pets/chihuahua.glb?url';
-import { adaptStudioBreed, refineStandingSurface, studioBreeds } from './city-pet-breeds.js';
+import { adaptStudioBreed, refineStandingSurface, studioBreeds, studioFloatAttribute } from './city-pet-breeds.js';
 
 const basePets=[
   { name:'Kofi',breed:'Brown mackerel tabby',color:'#a28668',asset:tabby,scale:2.15,yaw:.66,centerX:.038,lookYaw:-.59,floor:.008,
@@ -35,13 +36,22 @@ export const cityPets=[
 ];
 
 const {clamp,lerp,smoothstep}=THREE.MathUtils;
-const loader=new GLTFLoader();
+const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const loadedPets=new Map();
 const vector=coordinates=>new THREE.Vector3(...coordinates);
 const angle=(a,b)=>Math.atan2(a.z-b.z,a.y-b.y);
 
 async function petMesh(pet) {
-  if(!loadedPets.has(pet.asset))loadedPets.set(pet.asset,loader.loadAsync(pet.asset));
+  if(!loadedPets.has(pet.asset)){
+    const url=new URL(pet.asset,location.href);
+    const model=fetch(url,{signal:AbortSignal.timeout(90000)}).then(response=>{
+      if(!response.ok)throw new Error('Could not load '+pet.name+' ('+response.status+')');
+      return response.arrayBuffer();
+    }).then(data=>loader.parseAsync(data,new URL('.',url).href)).catch(error=>{
+      loadedPets.delete(pet.asset);throw error;
+    });
+    loadedPets.set(pet.asset,model);
+  }
   const {scene}=await loadedPets.get(pet.asset);
   scene.updateMatrixWorld(true);
   if(pet.sourceRig)return adaptStudioBreed(scene,pet);
@@ -49,6 +59,9 @@ async function petMesh(pet) {
   scene.traverse(object=>{if(object.isMesh)source=object;});
   if(!source)throw new Error('The pet mesh is missing.');
   const geometry=source.geometry.clone();
+  for(const name of ['position','normal','uv']){
+    geometry.setAttribute(name,studioFloatAttribute(geometry.getAttribute(name)));
+  }
   geometry.applyMatrix4(source.matrixWorld).rotateY(pet.yaw)
     .translate(pet.centerX??0,0,0).scale(pet.scale,pet.scale,pet.scale);
   const dog=pet.asset===chihuahua;
