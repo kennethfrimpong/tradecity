@@ -73,7 +73,7 @@ export function conformSurface(body,facts,region,{offset=.01,uvScale=[2,2.6],cen
     }
     return cut.get(key);
   };
-  const triangles=[];
+  const triangles=[],boundary=[];
   const count=index?index.count:P.count;
   for(let k=0;k<count;k+=3){
     const ids=[0,1,2].map(j=>index?index.getX(k+j):k+j);
@@ -85,10 +85,11 @@ export function conformSurface(body,facts,region,{offset=.01,uvScale=[2,2.6],cen
     let r=0;
     while(inside[r]!==(n===1))r++;
     const [a,b,c]=[ids[r],ids[(r+1)%3],ids[(r+2)%3]];
-    if(n===1)triangles.push([at(a),edge(a,b),edge(a,c)]);
+    if(n===1){const ab=edge(a,b),ac=edge(a,c);triangles.push([at(a),ab,ac]);boundary.push([ab,ac]);}
     else{
       const ab=edge(a,b),ca=edge(c,a);
       triangles.push([ab,at(b),at(c)],[ab,at(c),ca]);
+      boundary.push([ab,ca]);
     }
   }
   const position=new Float32Array(triangles.length*9),normal=new Float32Array(triangles.length*9);
@@ -116,7 +117,64 @@ export function conformSurface(body,facts,region,{offset=.01,uvScale=[2,2.6],cen
   geometry.setAttribute('skinIndex',new THREE.BufferAttribute(skinIndex,4));
   geometry.setAttribute('skinWeight',new THREE.BufferAttribute(skinWeight,4));
   geometry.computeBoundingSphere();
+  // The cut edge, segment by segment, for piping (see pipeEdges).
+  geometry.userData.boundary=boundary;
+  geometry.userData.offset=offset;
   return geometry;
+}
+
+// Piping: a thin round cord sewn along a garment's cut edges, skinned to the body like the cloth.
+// Only edges cut by the garment's own shape get it (trim below maxTrim); where cloth simply stops
+// at an arm or the tail, the edge stays plain. A real cord keeps an even width however coarse the
+// body's triangles are, where a painted band would blotch.
+export function pipeEdges(geometry,body,material,{radius=.0032,maxTrim=.01}={}) {
+  const lift=(geometry.userData.offset??0)+radius*.55;
+  const links=new Map();
+  const link=(a,b)=>{if(!links.has(a))links.set(a,[]);links.get(a).push(b);};
+  for(const [a,b] of geometry.userData.boundary??[]){
+    if(Math.max(a.trim,b.trim)>maxTrim||a.p.distanceToSquared(b.p)<1e-12)continue;
+    link(a,b);link(b,a);
+  }
+  const used=new Set(),group=new THREE.Group();
+  // Start open chains from their ends, then whatever is left is a loop.
+  const starts=[...[...links].filter(([,next])=>next.length===1).map(([point])=>point),...links.keys()];
+  for(const start of starts){
+    if(used.has(start))continue;
+    const chain=[start];used.add(start);
+    for(let at=start;;){
+      const next=links.get(at).find(point=>!used.has(point));
+      if(!next)break;
+      chain.push(next);used.add(next);at=next;
+    }
+    if(chain.length<4)continue;
+    const closed=links.get(chain.at(-1)).includes(start)&&chain.length>4;
+    let points=chain.map(v=>v.p.clone().addScaledVector(v.n,lift));
+    // Even out the little zigzags the triangle cuts leave behind.
+    for(let pass=0;pass<3;pass++){
+      const copy=points.map(point=>point.clone());
+      for(let i=0;i<points.length;i++){
+        if(!closed&&(i===0||i===points.length-1))continue;
+        const before=copy[(i+points.length-1)%points.length],after=copy[(i+1)%points.length];
+        points[i].copy(copy[i]).multiplyScalar(2).add(before).add(after).multiplyScalar(.25);
+      }
+    }
+    const segments=Math.max(8,chain.length*2),radial=6;
+    const tube=new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points,closed),segments,radius,radial,closed);
+    const count=tube.getAttribute('position').count;
+    const skinIndex=new Uint16Array(count*4),skinWeight=new Float32Array(count*4);
+    for(let j=0;j<count;j++){
+      const t=Math.floor(j/(radial+1))/segments;
+      const source=chain[Math.min(chain.length-1,Math.round(t*(closed?chain.length:chain.length-1)))%chain.length];
+      source.w.forEach(([bone,weight],lane)=>{skinIndex[j*4+lane]=bone;skinWeight[j*4+lane]=weight;});
+    }
+    tube.setAttribute('skinIndex',new THREE.BufferAttribute(skinIndex,4));
+    tube.setAttribute('skinWeight',new THREE.BufferAttribute(skinWeight,4));
+    const cord=new THREE.SkinnedMesh(tube,material);
+    cord.bind(body.skeleton,body.bindMatrix);
+    cord.castShadow=true;cord.frustumCulled=false;
+    group.add(cord);
+  }
+  return group;
 }
 
 // Cloth with a contrasting binding where the region value is small (along every cut edge).
@@ -322,6 +380,7 @@ export function createSkirt(body,facts,{pelvisY,headY,centerX,centerZ,waist,hem,
   skirt.castShadow=true;skirt.receiveShadow=true;skirt.frustumCulled=false;
 
   const points=rest.map(()=>new THREE.Vector3()),last=rest.map(()=>new THREE.Vector3()),targets=rest.map(()=>new THREE.Vector3());
+  const drape=Array.from({length:columns},()=>new THREE.Vector3());
   const bones=body.skeleton.bones,scratch=new THREE.Vector3(),rotation=new THREE.Quaternion(),bindRotation=new THREE.Quaternion();
   boneBind(body,BONE.hips).decompose(scratch,bindRotation,new THREE.Vector3());
   bindRotation.invert();
@@ -374,6 +433,23 @@ export function createSkirt(body,facts,{pelvisY,headY,centerX,centerZ,waist,hem,
       }
       colliders.push([world(BONE.tail),tailLocal.clone().applyMatrix4(bones[BONE.tail].matrixWorld),(radii.tail+offset)*unit]);
       for(let pass=0;pass<3;pass++){
+        // Cloth pushed out by a knee hangs straight down from it instead of tucking back in
+        // under the bump, and spreads a little round the sides, so no ledge forms at the knee.
+        for(let r=2;r<=rows;r++){
+          for(let c=0;c<columns;c++){
+            const k=r*columns+c,p=points[k],above=points[k-columns],t=targets[k],ta=targets[k-columns];
+            const ax=pelvisPosition.x,az=pelvisPosition.z;
+            const hangX=t.x+(above.x-ta.x),hangZ=t.z+(above.z-ta.z);
+            if(Math.hypot(hangX-ax,hangZ-az)>Math.hypot(p.x-ax,p.z-az)){p.x=hangX;p.z=hangZ;}
+          }
+          const row=r*columns;
+          for(let c=0;c<columns;c++)drape[c].set(points[row+c].x-targets[row+c].x,0,points[row+c].z-targets[row+c].z);
+          for(let c=0;c<columns;c++){
+            const l=drape[(c+columns-1)%columns],m=drape[c],n=drape[(c+1)%columns];
+            points[row+c].x=targets[row+c].x+(l.x+m.x*2+n.x)/4;
+            points[row+c].z=targets[row+c].z+(l.z+m.z*2+n.z)/4;
+          }
+        }
         for(let r=1;r<=rows;r++)for(let c=0;c<columns;c++){
           const k=r*columns+c,p=points[k],above=points[k-columns];
           const d=p.distanceTo(above),limit=panel[k]*1.03*unit;

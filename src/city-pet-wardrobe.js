@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { geometryGrid, mesh, tube } from './city-pet-tailoring.js';
 import { fitShowHair, fitMakeup } from './city-pet-styles.js';
-import { bindingMaterial, bodyFacts, conformSurface, createSkirt, limbClearance, skinnedGarment } from './city-pet-garments.js';
+import { bindingMaterial, bodyFacts, conformSurface, createSkirt, limbClearance, pipeEdges, skinnedGarment } from './city-pet-garments.js';
 
 const TAU=2*Math.PI;
 const {clamp,lerp,smoothstep}=THREE.MathUtils;
@@ -161,23 +161,29 @@ function fitDress(group,fit,item) {
   const region=f=>Math.min(shape(f),(.85-f.arm)*.12,(.5-f.leg)*.12,(.3-f.tail)*.12,(.5-f.head-f.ear)*.12);
   const accent=item.id==='floral'?'#ebdfcc':item.accent;
   const bodice=conformSurface(body,facts,region,{offset,centerX:frame.centerX,centerZ:frame.centerZ,fullIndex:fit.fullIndex,binding:shape});
-  group.add(skinnedGarment(bodice,bindingMaterial(textile.cloth,accent,.022),body));
+  group.add(skinnedGarment(bodice,textile.cloth,body));
+  // A cord of the accent colour finishes the neckline, armholes and waist.
+  group.add(pipeEdges(bodice,body,new THREE.MeshStandardMaterial({color:accent,roughness:.62})));
   const skirt=createSkirt(body,facts,{...frame,waist,hem:cut.hem,offset,flare:cut.flare,
     material:bindingMaterial(textile.cloth,accent,.03)});
   group.add(skirt.mesh);
   return {region,skirt};
 }
 
-function fitBandana(group,fit,item,dress,worn) {
-  const {cat,neckPoint,neckCentre,body,frame}=fit,textile=woven(item);
-  // The band round the neck is cut from the neck's own skin, so it stays snug as the head turns.
-  const span=frame.headY-frame.pelvisY,width=.019;
-  const band=f=>(width-Math.abs(f.y-(neckCentre.y+.008-(f.front*2-1)*.026)))/span;
-  const collar=new THREE.SkinnedMesh(conformSurface(body,fit.facts(),f=>Math.min(band(f),(.5-f.arm)*.12,(.5-f.ear)*.12),
-    {offset:.009+(dress?.003:0),uvScale:[3,6],centerX:neckCentre.x,centerZ:neckCentre.z,fullIndex:fit.fullIndex,binding:band}),
-    bindingMaterial(textile.cloth,item.accent,.004));
-  collar.bind(body.skeleton,body.bindMatrix);collar.castShadow=true;collar.frustumCulled=false;
-  worn.add(collar);
+function fitBandana(group,fit,item,dress) {
+  const {cat,neckPoint,neckCentre}=fit,textile=woven(item);
+  // The band: a smooth ring of cloth riding on the neck, lower at the front where it meets the bib
+  // and higher behind, lifted clear of the fur so no tufts poke through and its edges stay even.
+  const lift=.011+(dress?.005:0),width=.034;
+  const bandY=(angle,t)=>neckCentre.y+.008-Math.cos(angle)*.034+(t-.5)*width;
+  const band=(u,t)=>{
+    const angle=u*TAU-Math.PI;
+    return neckPoint(angle,bandY(angle,t),lift+Math.sin(t*Math.PI)*.003).toArray();
+  };
+  group.add(mesh(geometryGrid(4,72,band,6,1),textile.cloth));
+  for(const t of [0,1])
+    group.add(tube(Array.from({length:48},(_,i)=>new THREE.Vector3(...band(i/48,t))),.0026,textile.trim,true,96));
+  // The bib hangs from the band at the front.
   const bib=(u,t)=>{
     const wide=(1-t)*.96+.04,angle=(u-.5)*1.47*wide;
     const y=neckCentre.y-.043-t*(cat?.153:.130);
@@ -186,10 +192,22 @@ function fitBandana(group,fit,item,dress,worn) {
   group.add(mesh(geometryGrid(16,28,bib),textile.cloth));
   const binding=[...Array.from({length:13},(_,i)=>bib(0,i/13)),...Array.from({length:14},(_,i)=>bib(1,1-i/13))];
   group.add(tube(binding,.0029,textile.trim,false,36));
-  const tie=mesh(new THREE.SphereGeometry(1,16,10),textile.reverse);
-  tie.scale.set(.027,.018,.020);
-  tie.position.copy(neckPoint(Math.PI,neckCentre.y+.019,.016));
-  group.add(tie);
+  // A small square knot at the back, lying flat on the band, with two short ends hanging below it.
+  const back=Math.PI,knotY=bandY(back,.5);
+  const knot=mesh(new THREE.SphereGeometry(1,16,10),textile.reverse);
+  knot.scale.set(.015,.011,.007);
+  knot.position.copy(neckPoint(back,knotY,lift+.004));
+  knot.lookAt(neckPoint(back,knotY,lift+.05));
+  group.add(knot);
+  // The ends are flat ribbons, cut on the slant and a little narrower at the tip.
+  for(const side of [-1,1]){
+    const end=(u,t)=>{
+      const angle=back+side*(.07+t*.15),across=(u-.5)*lerp(.016,.011,t);
+      const p=neckPoint(angle,knotY-.004-t*.042+across*side*.5,lift+.003+t*.003);
+      return p.add(v(Math.cos(angle)*across,0,-Math.sin(angle)*across));
+    };
+    group.add(mesh(geometryGrid(5,1,(u,t)=>end(u,t)),textile.cloth));
+  }
 }
 
 function fitChain(group,fit,item,scarf,dress) {

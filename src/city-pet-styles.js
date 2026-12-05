@@ -8,7 +8,7 @@ const v=(x,y,z)=>new THREE.Vector3(x,y,z);
 const schemes={
   'bow-bob': {shape:'bob',base:'#161119',streak:'#59434f',bow:true},
   'ink-bob': {shape:'bob',base:'#241719',streak:'#68504b'},
-  honey: {shape:'long',base:'#87603a',streak:'#e2be83',metal:'#edbb76'},
+  honey: {shape:'long',base:'#87603a',streak:'#e2be83'},
   blowout: {shape:'blown',base:'#9e7c52',streak:'#f0d2a2'},
   tousled: {shape:'messy',base:'#19121d',streak:'#635269'},
   'blue-curls': {shape:'curls',base:'#0b2455',streak:'#3774c5',gem:'#347edb'},
@@ -100,6 +100,66 @@ function addTiara(group,y,z,color) {
   }
 }
 
+// Shapes the hairline to the head it sits on. The wig's crown is lowered onto the skull, the fringe
+// is kept above the eyes, and the shell is widened only where the skull would push through, so the same style hugs a narrow chihuahua head and a broad cat head alike.
+function conformToHead(hair,outline,fit,{eyeY,blunt}) {
+  const facts=fit.facts?.();
+  if(!facts)return outline;
+  const solid=[];
+  let top=-Infinity;
+  for(let i=0;i<facts.length;i++){
+    const f=facts[i];
+    // Ears stand up through the hair, as they would through a real coat, so only the skull counts.
+    if(f.head<.8||f.ear>.1)continue;
+    const {x,y,z}=f;
+    top=Math.max(top,y);
+    solid.push(x,y,z,0);
+  }
+  if(!isFinite(top))return outline;
+  // Sit the crown a hair's thickness above the skull rather than hovering over it.
+  hair.position.y=Math.min(hair.position.y,top+.016);
+  const cos=Math.cos(-hair.rotation.y),sin=Math.sin(-hair.rotation.y);
+  const local=[];
+  for(let i=0;i<solid.length;i+=4){
+    const x=solid[i]-hair.position.x,z=solid[i+2]-hair.position.z;
+    local.push(x*cos+z*sin,solid[i+1]-hair.position.y,-x*sin+z*cos,solid[i+3]);
+  }
+  // The fringe stops a little above the eyes.
+  const brow=Math.max(.04,hair.position.y-(eyeY+.026));
+  const bins=64, scale=new Float32Array(bins).fill(blunt?.86:.94), samples=12;
+  const shell=(u,t)=>{const p=outline(u,t);return {p,r:Math.hypot(p.x,p.z)};};
+  const hemAt=u=>-outline(u,1).y;
+  for(let b=0;b<bins;b++){
+    const u=(b+.5)/bins;
+    for(let s=1;s<=samples;s++){
+      const t=s/samples,{p,r}=shell(u,t);
+      if(r<.02)continue;
+      const azimuth=Math.atan2(p.x,p.z);
+      for(let i=0;i<local.length;i+=4){
+        const y=local[i+1];
+        if(Math.abs(y-p.y)>.012)continue;
+        const gap=Math.abs(Math.atan2(local[i],local[i+2])-azimuth);
+        if(Math.min(gap,TAU-gap)>TAU/bins)continue;
+        const need=(Math.hypot(local[i],local[i+2])+(local[i+3]?.014:.009))/r;
+        if(need>scale[b])scale[b]=Math.min(1.45,need);
+      }
+    }
+  }
+  const smooth=Float32Array.from(scale,(_,b)=>Math.max(scale[b],
+    (scale[(b+bins-1)%bins]+2*scale[b]+scale[(b+1)%bins])/4,
+    (scale[(b+bins-2)%bins]+scale[(b+2)%bins])/2*.97));
+  return (u,t)=>{
+    const p=outline(u,t), f=((u%1)+1)%1*bins-.5, i=Math.floor(f), w=f-i;
+    const k=lerp(smooth[(i+bins)%bins],smooth[(i+1)%bins],w);
+    p.x*=k;p.z*=k;
+    // Front of the head: shorten the fringe so it clears the eyes.
+    const front=Math.max(0,Math.cos((u-.5)*TAU));
+    const hem=hemAt(u);
+    if(front>0&&hem>brow)p.y*=lerp(1,brow/hem,smoothstep(front,.35,.85));
+    return p;
+  };
+}
+
 export function fitShowHair(group,fit,id) {
   const style=schemes[id], {cat}=fit;
   if(!style)return null;
@@ -121,14 +181,16 @@ export function fitShowHair(group,fit,id) {
     const loose=smoothstep(t,.53,1);
     const radius=Math.pow(Math.sin(t*Math.PI/2),.69)*(1+(ragged?.041:curls?.045:.018)*Math.sin(azimuth*(curls?22:41)+t*6));
     const bent=blunt?-loose*.052:ragged?loose*.25:blown?loose*.31:loose*.13;
-    // A continuous, fuller layer under the curls clears the ears and nape during head turns.
-    const clearance=(cat?(curls?.067:.037):(curls?.033:.013))*face*smoothstep(t,.13,.64);
+    // The ears now stand through the hair and conformToHead keeps the skull covered, so only a little
+    // extra fullness is left under the curls for head turns.
+    const clearance=(curls?.012:0)*face*smoothstep(t,.13,.64);
     const capX=Math.sin(angle)*(width+clearance)*radius*(1+bent*face);
     const depth=Math.cos(angle)*((Math.cos(angle)>0?front:back)+clearance)*radius;
     return v(capX+(blown?.124*loose**1.6*face:0),-fall*Math.pow(t,1.43)+.010*Math.sin(t*Math.PI)*Math.cos(azimuth),
       depth-loose*rear*(blown?.080:.022));
   };
-  const pieces=[geometryGrid(24,100,outline)];
+  const fitted=conformToHead(hair,outline,fit,{eyeY:cat?1.289:1.085,blunt});
+  const pieces=[geometryGrid(24,100,fitted)];
   if(long){
     const count=curls?30:ragged?35:28;
     for(let i=0;i<count;i++){
@@ -140,7 +202,7 @@ export function fitShowHair(group,fit,id) {
         const along=lerp(start,end,t);
         const sweep=(ragged?.033:blown?.016:.009)*Math.sin(t*TAU+i*.77)*t;
         const across=curls?.0025:widthOffset;
-        const point=outline(u+sweep+(a-.5)*across,Math.min(1,along));
+        const point=fitted(u+sweep+(a-.5)*across,Math.min(1,along));
         const shell=.005+Math.sin(a*Math.PI)*(.003+widthOffset*.38);
         if(curls){
           const curl=t*TAU*2.40+i*.71,thickness=(.0065+.003*hash(i))*(1-.82*smoothstep(t,.82,1));
@@ -160,30 +222,18 @@ export function fitShowHair(group,fit,id) {
   const styleMesh=mesh(mergeGeometries(pieces),material);
   hair.add(styleMesh);
   for(const piece of pieces)piece.dispose();
-  if(style.bow)addBow(hair,v(-.088,-.066,.158),.81);
+  // The bow is pinned to the hair itself, above the left eye, so it can't float off the head.
+  if(style.bow)addBow(hair,fitted(.43,.34).multiplyScalar(1.03),.81);
   if(style.gem){
-    addTiara(hair,-.073,.156,style.gem);
+    // Like the bow, the tiara and side bows sit on the hair's surface rather than at fixed points.
+    const brow=fitted(.5,.4);
+    addTiara(hair,brow.y,brow.z+.012,style.gem);
     if(shape==='curls'&&id==='dark-curls'){
-      addBow(hair,v(-.148,-.107,.099),.51);
-      addBow(hair,v(.142,-.113,.104),.45);
+      addBow(hair,fitted(.37,.48).multiplyScalar(1.06),.51);
+      addBow(hair,fitted(.63,.48).multiplyScalar(1.06),.45);
     }
   }
-  if(style.metal){
-    const metal=satin(style.metal,.30,.65),stone=satin('#ffeacd',.24,.33);
-    for(const side of [-1,1]){
-      const earring=new THREE.Group();
-      earring.position.set(side*.142,-.217,.092);
-      earring.rotation.z=side*.12;
-      earring.add(tube([v(0,.015,0),v(.004,.008,.008),v(0,-.008,.009)],.0028,metal));
-      for(let i=0;i<3;i++){
-        const drop=mesh(new THREE.OctahedronGeometry(.008-i*.0014,0),stone);
-        drop.position.set(0,-.008-i*.013,.009);drop.scale.set(.68,1.28,.58);
-        earring.add(drop);
-      }
-      hair.add(earring);
-    }
-  }
-  return {tick,earCover:blunt||curls?1:shape==='long'?.90:0};
+  return {tick,earCover:0};
 }
 
 export function fitMakeup(group,{cat},id) {
