@@ -104,8 +104,8 @@ export function createPoolPlay({audio,scene3d,onMode}){
   const power=h('div.pool-power',{role:'slider','aria-label':'Pull the cue back to set power, release to shoot','aria-valuemin':0,'aria-valuemax':100,'aria-valuenow':0,tabIndex:0},
     h('span.pool-power-track',powerFill,powerHandle),powerValue,h('small','Pull'));
   const fine=h('div.pool-fine',{role:'slider','aria-label':'Fine aim','aria-valuemin':-180,'aria-valuemax':180,tabIndex:0},h('span.pool-fine-wheel'));
-  const viewButton=h('button.pool-tool',{type:'button',onclick:()=>setMode(mode==='3d'?'2d':'3d')});
-  const topButton=h('button.pool-tool',{type:'button',onclick:()=>{topView=!topView;sync();}});
+  const viewButton=h('button.pool-tool.pool-view',{type:'button',onclick:()=>setMode(mode==='3d'?'2d':'3d')});
+  const topButton=h('button.pool-tool.pool-top',{type:'button',onclick:()=>{topView=!topView;sync();}});
   const placeButton=h('button.pool-tool.pool-place',{type:'button',hidden:true,onclick:()=>{aim.cue=null;sync();}},'Move cue ball');
   const element=h('section.pool-hud',{dataset:{mode}},
     canvas,touch,
