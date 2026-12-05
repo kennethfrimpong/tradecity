@@ -1,0 +1,211 @@
+/* Homepage on the UI system, at loud volume. The 3D street stays the backdrop; the
+   title sits on it in white with a magenta hard shadow, and every card, button and
+   menu is a keylined Festival board that follows light and dark (src/ui-system.css). */
+
+.home-live {
+  --warm-border: var(--ui-keyline);
+  --warm-ink: var(--ui-ink);
+  --warm-panel: var(--ui-surface);
+  --focus: var(--tc-cyan);
+  --home-board-line: 3px solid var(--ui-keyline);
+  --home-board-shadow: 4px 4px 0 var(--ui-drop);
+  font-family: var(--tc-body);
+}
+.home-live :is(button, a, summary, select, input):focus-visible { outline: 3px solid var(--tc-cyan); outline-offset: 3px; }
+
+/* The street shows through on the left in Night, never a warm wash. */
+.home-night-original .home-night-shade {
+  background:
+    linear-gradient(90deg, #14112BE6, #14112B70 46%, transparent 78%),
+    linear-gradient(0deg, #14112BB3, transparent 34%);
+}
+
+/* Title block -------------------------------------------------------- */
+.home-live.home-night-original .home-night-panel h1 {
+  font: 800 clamp(46px, 7.2vw, 108px)/.92 var(--tc-display);
+  letter-spacing: -.02em;
+  text-transform: uppercase;
+  color: #FFFFFF;
+  text-shadow: 5px 5px 0 var(--tc-magenta);
+}
+.home-live .home-night-panel .home-city-country,
+.home-night-original .home-night-panel h1 i {
+  color: var(--tc-sun);
+  font-family: var(--tc-display);
+  font-weight: 700;
+  letter-spacing: -.01em;
+}
+.home-night-original .home-night-panel p { color: #FFFFFF; font-family: var(--tc-body); font-weight: 600; }
+.home-night-panel p i, .home-city-currency::before { background: var(--tc-sun); }
+
+/* Enter: the one big sun button */
+.home-live .home-night-panel > .home-primary, .home-live .home-primary {
+  border: 3px solid var(--tc-ink-fixed);
+  border-radius: 0;
+  background: var(--tc-sun);
+  color: var(--tc-ink-fixed) !important;
+  box-shadow: 5px 5px 0 var(--tc-magenta);
+  font: 800 15px/1 var(--tc-display);
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+.home-live .home-night-panel > .home-primary:hover, .home-live .home-primary:hover { background: #FFE173; transform: translate(-1px, -1px); box-shadow: 6px 6px 0 var(--tc-magenta); }
+.home-live .home-primary:active { transform: translate(4px, 4px); box-shadow: 1px 1px 0 var(--tc-magenta); }
+
+/* Sundown / Night switch */
+.home-night-original .home-night-toggle {
+  padding: 4px;
+  border: var(--home-board-line);
+  border-radius: var(--tc-radius);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  box-shadow: var(--home-board-shadow);
+  backdrop-filter: none;
+}
+.home-night-original .home-night-toggle button { border-radius: var(--tc-radius-sm); color: var(--ui-ink); font-weight: 800; }
+.home-night-original .home-night-toggle button:hover { background: var(--ui-surface-2); color: var(--ui-ink); }
+.home-night-original .home-night-toggle button[aria-pressed="true"] { background: var(--tc-sun); color: var(--tc-ink-fixed); }
+
+/* Cards: profile and map ---------------------------------------------- */
+.home-live .home-profile, .home-live .home-header .home-atlas-hud, .home-live .home-atlas-hud {
+  border: var(--home-board-line);
+  border-radius: var(--tc-radius);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  box-shadow: var(--home-board-shadow);
+  backdrop-filter: none;
+}
+.home-portrait { border: 2px solid var(--ui-keyline); border-radius: var(--tc-radius-sm); background: var(--tc-deep); }
+.home-live .home-profile-copy strong { color: var(--ui-ink); font: 700 15px/1.15 var(--tc-display); letter-spacing: -.01em; }
+.home-live .home-profile-identity { color: var(--ui-ink); }
+.home-live .home-atlas-hud > :not(.home-atlas-map), .home-live .home-atlas-hud > :not(.home-atlas-map) * { color: var(--ui-ink); }
+.home-profile-greeting { color: var(--tc-magenta); font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.home-profile-copy .home-outfit { color: var(--ui-ink-muted); }
+.home-live .home-profile-actions { border-top: 1.5px solid var(--tc-night-16); padding-top: 4px; }
+.home-live .home-profile-actions button { color: var(--ui-ink); font-weight: 800; }
+.home-live .home-profile-actions button:is(:hover, :focus-visible) { background: var(--ui-surface-2); border-color: transparent; }
+.home-live .home-profile-actions svg { color: var(--tc-magenta); }
+
+/* Brand, sound and small round buttons */
+.home-live .home-brand-row { color: #FFFFFF; }
+.home-live .home-brand-row > :not(details) { font-family: var(--tc-display); }
+.home-live :is(.home-popover-panel, .home-atlas-hud) { font-family: var(--tc-body); }
+.home-audio-settings > summary, .home-live .home-cycle {
+  border: 2px solid var(--ui-keyline);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  box-shadow: 2px 2px 0 var(--ui-drop);
+  backdrop-filter: none;
+}
+.home-live .home-cycle:hover, .home-live .home-cycle[aria-pressed="true"] { background: var(--tc-sun); color: var(--tc-ink-fixed); border-color: var(--tc-ink-fixed); }
+
+/* City picker --------------------------------------------------------- */
+.home-live .home-city-slider .home-night-stops button,
+.home-live .home-slider-controls :is(button, summary) {
+  border: 2px solid var(--ui-keyline);
+  border-radius: var(--tc-radius);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  box-shadow: 3px 3px 0 var(--ui-drop);
+  font-weight: 800;
+  backdrop-filter: none;
+}
+.home-live .home-city-slider .home-night-stops button:hover,
+.home-live .home-slider-controls :is(button, summary):hover { background: var(--ui-surface-2); color: var(--ui-ink); }
+.home-live .home-city-slider .home-night-stops button[aria-pressed="true"] {
+  border-color: var(--tc-ink-fixed);
+  background: var(--tc-sun);
+  color: var(--tc-ink-fixed);
+  box-shadow: 3px 3px 0 var(--tc-magenta);
+}
+.home-live .home-city-slider .home-night-stops button img { border-radius: var(--tc-radius-sm); }
+
+/* Menus that pop out of a button */
+.home-popover-panel {
+  border: var(--home-board-line);
+  border-radius: var(--tc-radius);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  box-shadow: var(--home-board-shadow);
+}
+.home-popover .home-popover-panel button { color: var(--ui-ink); font-weight: 700; }
+.home-popover .home-popover-panel button:is(:hover, :focus-visible) { background: var(--ui-surface-2); border-color: transparent; }
+.home-popover .home-popover-panel button[aria-current] { background: var(--tc-sun); color: var(--tc-ink-fixed); }
+.home-popover-panel svg { color: var(--tc-magenta); }
+.home-popover .home-popover-panel button[aria-current] svg { color: var(--tc-ink-fixed); }
+.home-switch { border: 1.5px solid var(--ui-keyline); background: var(--ui-surface-2); }
+.home-switch::after { background: var(--ui-ink-muted); }
+button[aria-pressed="true"] .home-switch { border-color: var(--tc-ink-fixed); background: var(--tc-mint); }
+button[aria-pressed="true"] .home-switch::after { background: var(--tc-ink-fixed); }
+.home-audio-settings .sound-level input { accent-color: var(--tc-magenta); }
+.home-audio-settings .home-mobile-light button[aria-pressed="true"] { background: var(--tc-sun); color: var(--tc-ink-fixed); }
+
+/* What people in the preview are saying */
+.home-preview-subtitle, .home-preview-subtitle.is-anchored::after {
+  border: 2px solid var(--ui-keyline);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+}
+.home-preview-subtitle { border-radius: var(--tc-radius); box-shadow: 3px 3px 0 var(--ui-drop); font-weight: 600; }
+.home-preview-subtitle b { color: var(--tc-magenta); font-weight: 800; }
+.home-preview-subtitle.is-nearby, .home-preview-subtitle.is-nearby.is-anchored::after { border-color: var(--tc-mint); }
+.home-preview-subtitle.is-nearby b { color: var(--ui-ink); }
+.home-preview-subtitle.is-nearby b::before { background: var(--tc-mint); animation: tc-pulse 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .home-preview-subtitle.is-nearby b::before { animation: none; } }
+
+/* Profile, wardrobe, join and voice sheets: quiet panels with a violet stripe ---- */
+#home-player-dialog {
+  --tc-magenta: #FF3D8B;
+  --tc-display: 'Unbounded', 'Arial Black', sans-serif;
+  --tc-body: 'Manrope', system-ui, sans-serif;
+  --panel-line: 1.5px solid var(--tc-night-16);
+  --focus: var(--tc-cyan);
+  color: var(--ui-ink);
+  background: var(--ui-surface);
+  border: var(--tc-quiet-line);
+  border-radius: var(--tc-radius-lg);
+  box-shadow: var(--tc-quiet-board-shadow);
+  font-family: var(--tc-body);
+  color-scheme: var(--ui-scheme);
+}
+#home-player-dialog::backdrop { background: #14112B99; backdrop-filter: none; }
+#home-player-dialog header { box-shadow: inset 0 6px 0 var(--tc-violet); padding-top: 19px; }
+#home-player-dialog :is(h1, h2) { font-family: var(--tc-display); font-weight: 700; letter-spacing: -.01em; color: var(--ui-ink); }
+#home-player-dialog > p { color: var(--ui-ink-muted); }
+#home-player-dialog button:not(.player-text), #home-player-dialog select {
+  border: var(--tc-quiet-line);
+  border-radius: var(--tc-radius);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  font: 700 14px/1.2 var(--tc-body);
+}
+#home-player-dialog :is(button, select):hover { border-color: var(--ui-keyline); background: var(--ui-surface-2); }
+#home-player-dialog :is(button.district-primary, footer button:last-child, .wardrobe-chip[aria-pressed="true"]) {
+  background: var(--tc-sun);
+  color: var(--tc-ink-fixed);
+  border-color: var(--tc-ink-fixed);
+  box-shadow: var(--tc-quiet-shadow);
+}
+#home-player-dialog :is(.wardrobe-field input, .account-fields input) {
+  border: var(--tc-quiet-line);
+  border-radius: var(--tc-radius);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+}
+#home-player-dialog .wardrobe-stage { background: var(--tc-deep); }
+#home-player-dialog .player-text { color: var(--ui-ink); font-weight: 700; }
+#home-player-dialog .home-profile-sheet-identity {
+  border: 1.5px solid var(--tc-night-16);
+  border-radius: var(--tc-radius);
+  background: var(--ui-surface-2);
+  color: var(--ui-ink);
+}
+#home-player-dialog .home-profile-sheet-identity strong { color: var(--ui-ink); font: 700 17px/1.15 var(--tc-display); }
+#home-player-dialog .home-profile-sheet-identity :is(small, .home-outfit) { color: var(--ui-ink-muted); }
+#home-player-dialog .home-profile-sheet-identity .home-profile-greeting { color: var(--tc-magenta); }
+#home-player-dialog .home-profile-sheet-actions svg { color: var(--tc-magenta); }
+
+/* Live and coming-soon badges */
+.home-live .home-state { font-weight: 800; letter-spacing: .08em; }
+.home-live .home-state:not(.is-upcoming)::before { background: var(--tc-mint); box-shadow: 0 0 0 3px #3DDC8440; }
+.home-live .home-upcoming { border: 2px solid var(--tc-ink-fixed); border-radius: var(--tc-radius-sm); background: var(--tc-cyan); color: var(--tc-ink-fixed); font-weight: 800; }

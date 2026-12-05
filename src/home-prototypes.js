@@ -6,6 +6,9 @@ import '@fontsource-variable/fraunces';
 import '@fontsource-variable/manrope';
 import './home-prototypes.css';
 import './tradecity-home.css';
+import './ui-system.css';
+import './home-system.css';
+import { themeLabel } from './ui-theme.js';
 import { streetPreviewNames } from './city-street-previews.js';
 import { createHomeSoundtrack, homeAudioPreference, saveHomeAudioPreference } from './home-soundtrack.js';
 import { createHomePreviewVoice } from './home-preview-voice.js';
@@ -187,6 +190,7 @@ const audioSettings = () => `<details class="home-popover home-audio-settings">
     <p class="home-audio-state" hidden>Tap or press a key to start sound.</p>
     <a class="home-track-credit" hidden target="_blank" rel="noopener"></a>
     ${state.city==='tradecity'?'<div class="home-mobile-light"><span>Lighting</span><button type="button" data-action="day" aria-pressed="'+!state.night+'">Sundown</button><button type="button" data-action="night" aria-pressed="'+state.night+'">Night</button></div>':''}
+    <button type="button" class="home-theme-switch" data-theme-cycle aria-label="Appearance: ${themeLabel()}"><span>Appearance</span><b>${themeLabel()}</b></button>
     <a class="home-audio-credits" href="./credits.txt" target="_blank" rel="noopener">Music credits</a>
   </div>
 </details>`;

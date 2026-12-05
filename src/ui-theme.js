@@ -20,9 +20,26 @@ export function setTheme(mode) {
   applyTheme(mode);
 }
 
+export const themeLabel = () => labels[currentTheme()];
+
 applyTheme();
 
-// The street menu's Settings get one more row, which cycles Auto → Light → Dark.
+// Any button marked data-theme-cycle switches Auto → Light → Dark and shows the result
+// in its <b>. One listener for the page, so buttons in re-rendered menus keep working.
+function syncSwitches() {
+  for (const button of document.querySelectorAll('[data-theme-cycle]')) {
+    const value = button.querySelector('b');
+    if (value) value.textContent = themeLabel();
+    button.setAttribute('aria-label', `Appearance: ${themeLabel()}`);
+  }
+}
+document.addEventListener('click', event => {
+  if (!event.target.closest?.('[data-theme-cycle]')) return;
+  setTheme(modes[(modes.indexOf(currentTheme()) + 1) % modes.length]);
+  syncSwitches();
+});
+
+// The street menu's Settings get one more row.
 function addSwitch() {
   const group = document.querySelector('.hud-menu-settings .hud-menu-group');
   if (!group) return false;
@@ -32,18 +49,17 @@ function addSwitch() {
   button.type = 'button';
   button.id = 'visit-theme';
   button.className = 'visit-sound';
-  const sync = () => {
-    value.textContent = labels[currentTheme()];
-    button.replaceChildren('Appearance ', value);
-    button.setAttribute('aria-label', `Appearance: ${labels[currentTheme()]}`);
-  };
-  button.onclick = () => { setTheme(modes[(modes.indexOf(currentTheme()) + 1) % modes.length]); sync(); };
-  sync();
+  button.dataset.themeCycle = '';
+  button.replaceChildren('Appearance ', value);
   group.insertBefore(button, group.querySelector('a'));
+  syncSwitches();
   return true;
 }
 
+// The street builds its menu after this module runs, so watch for it; pages without
+// a street menu (the homepage has its own switch) stop watching after a minute.
 if (!addSwitch()) {
   const watch = new MutationObserver(() => { if (addSwitch()) watch.disconnect(); });
   watch.observe(document.documentElement, { childList: true, subtree: true });
+  setTimeout(() => watch.disconnect(), 60000);
 }

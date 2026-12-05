@@ -4,8 +4,37 @@
    shadows, no tilt, sentence case, one bright button per panel.
    Loaded last, so in-game panels take these values over older per-screen styles. */
 
+@font-face {
+  font-family: 'Unbounded';
+  src: url('@fontsource-variable/unbounded/files/unbounded-latin-wght-normal.woff2') format('woff2');
+  font-weight: 200 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Manrope';
+  src: url('@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2') format('woff2');
+  font-weight: 200 800;
+  font-display: swap;
+}
+
 :root {
-  /* Paint (the Festival colours live in theme.css; these are their soft tints) */
+  /* Festival paint and type. theme.css still declares the same values for the street;
+     these make this file complete on pages that don't load theme.css (homepage, business). */
+  --tc-night: #14112B;
+  --tc-wall: #1E1A40;
+  --tc-deep: #2A2552;
+  --tc-white: #FFFFFF;
+  --tc-paper: #F4F1FF;
+  --tc-magenta: #FF3D8B;
+  --tc-sun: #FFD43B;
+  --tc-cyan: #2DD4E8;
+  --tc-violet: #6B5FD6;
+  --tc-muted: #5A5478;
+  --tc-muted-on-dark: #C9C5E6;
+  --tc-display: 'Unbounded', 'Arial Black', sans-serif;
+  --tc-body: 'Manrope', system-ui, sans-serif;
+
+  /* Soft tints and two extra hues */
   --tc-orange: #FF8A3D;
   --tc-mint: #3DDC84;
   --tc-sun-soft: #FFF6CC;
