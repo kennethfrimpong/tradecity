@@ -434,18 +434,33 @@ export function createVisitSound() {
       eventMusic = null; player.retired = true; retire(player);
     }, 6500);
   }
+  // Synthesised game sounds use white noise of their own: the shared `noise` buffer is only made
+  // when the recorded beds are missing, and it is too dark for clicks and taps.
+  let whiteBuffer=null;
+  function whiteNoise() {
+    if (whiteBuffer) return whiteBuffer;
+    whiteBuffer = context.createBuffer(1, context.sampleRate * 3, context.sampleRate);
+    const samples = whiteBuffer.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+    return whiteBuffer;
+  }
   const gameTimbres={
     'kite-calabash':[2920,.084,.19],dots:[1850,.095,.12],
     'eight-ball':[1840,.055,.28],'mini-golf':[1280,.058,.22],
   };
+  // Table-game taps (kite & calabash, dots, mini-golf) have no recorded takes: they are always
+  // synthesised, from white noise that exists whether or not the recorded beds loaded.
   function gameCue(game,last) {
-    if (!noise || !enabled || context?.state !== 'running') return;
+    if (!enabled || context?.state !== 'running' || !gameTimbres[game]) return;
+    const white=whiteNoise();
     const [frequency,decay,level]=gameTimbres[game];
     const impact=(delay,frequency,decay,level)=>{
       const start=context.currentTime+delay;
       const source=context.createBufferSource(), filter=context.createBiquadFilter(), gain=context.createGain();
-      source.buffer=noise;filter.type='bandpass';filter.frequency.value=frequency;filter.Q.value=1.1;
-      gain.gain.setValueAtTime(level,start);gain.gain.exponentialRampToValueAtTime(.001,start+decay);
+      source.buffer=white;filter.type='bandpass';filter.frequency.value=frequency;filter.Q.value=1.1;
+      // These levels were set against the old smoothed noise; match its loudness at this pitch.
+      const dark=.083/Math.sqrt(1.841-1.834*Math.cos(2*Math.PI*frequency/context.sampleRate));
+      gain.gain.setValueAtTime(level*dark,start);gain.gain.exponentialRampToValueAtTime(.001,start+decay);
       source.connect(filter).connect(gain).connect(sfx);
       source.start(start,Math.random()*2,decay+.01);
       source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect();};
@@ -460,23 +475,13 @@ export function createVisitSound() {
   // takes (game-pool-*) are used once they exist; until then each one is synthesised.
   const poolClips={ball:'game-pool-ball',kiss:'game-pool-kiss',break:'game-pool-break',rail:'game-pool-cushion',
     rattle:'game-pool-rattle',pocket:'game-pool-pocket',cue:'game-pool-cue',rack:'game-pool-rack'};
-  // The synthesised pool sounds use their own white noise: the shared buffer is only made
-  // when the recorded beds are missing, and it is too dark for ivory clicks.
-  let poolWhite=null;
-  function poolNoise() {
-    if (poolWhite) return poolWhite;
-    poolWhite = context.createBuffer(1, context.sampleRate * 3, context.sampleRate);
-    const samples = poolWhite.getChannelData(0);
-    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
-    return poolWhite;
-  }
   function poolSound(kind,strength=.5,pan=0) {
     if (!enabled || context?.state !== 'running') return;
     const level=Math.max(.04,Math.min(1,strength));
     const recorded=poolClips[kind];
     const fixed=kind==='break'||kind==='rack'||kind==='rattle';
     if (recorded && clip(recorded) && play(recorded,{gain:fixed?.9:.25+.75*level,pan,rate:spread(.96,1.04)})) return;
-    const white=poolNoise();
+    const white=whiteNoise();
     const now=context.currentTime;
     const panner=context.createStereoPanner();panner.pan.value=pan;panner.connect(sfx);
     const burst=(delay,type,frequency,q,decay,gain)=>{
@@ -532,7 +537,7 @@ export function createVisitSound() {
     if (!poolRollVoice) {
       if (level<.01) return;
       const source=context.createBufferSource(),filter=context.createBiquadFilter(),gain=context.createGain(),panner=context.createStereoPanner();
-      source.buffer=poolNoise();source.loop=true;filter.type='lowpass';filter.frequency.value=220;filter.Q.value=.7;gain.gain.value=0;
+      source.buffer=whiteNoise();source.loop=true;filter.type='lowpass';filter.frequency.value=220;filter.Q.value=.7;gain.gain.value=0;
       source.connect(filter).connect(gain).connect(panner).connect(sfx);source.start();
       poolRollVoice={source,filter,gain,panner};
     }
