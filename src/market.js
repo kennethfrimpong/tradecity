@@ -5,6 +5,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { parkBackdropTrees, parkTrees } from './accra-park-layout.js';
 import { grove } from './garden-layout.js';
 import { eastTrees } from './east-junction-layout.js';
+import { installDistanceCull } from './distance-cull.js';
 
 const files = {
   acacia:new URL('./assets/market/shade-tree.glb',import.meta.url).href,
@@ -16,6 +17,8 @@ const files = {
 };
 
 export async function furnishMarket(scene) {
+  // Runs once per street scene, so the scene-wide distance culling is installed here too.
+  installDistanceCull(scene);
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const models = new Map(await Promise.all(Object.entries(files).map(async ([id,url])=>{
     const { scene: model } = await loader.loadAsync(url);

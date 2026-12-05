@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mesh, tube } from './city-pet-tailoring.js';
 import { PET_FLOOR } from './city-pet-motion.js';
+import { mergeLeafMeshes } from './merge-static.js';
 
 const {clamp,damp,lerp,smoothstep}=THREE.MathUtils;
 const v=(x,y,z)=>new THREE.Vector3(x,y,z);
@@ -158,6 +159,8 @@ export function buildRide(type,{stature,arm,shoulderHeight,shoulderWidth},{scale
     rear.rotation.x=front.rotation.x=fork.rotation.y=pedalAxle.rotation.x=0;
     for(const {pedal} of footrests)pedal.rotation.x=0;
   }
+  // ~70 primitives become a handful of meshes; wheels, fork, cranks and pedals still move.
+  mergeLeafMeshes(group);
   return {group,visual,motor,scale,radius,wheelbase,maximum,riderLean,contacts,roll,resetRoll,
     seatPosition,seatDepth,get crank(){return crank;}};
 }
