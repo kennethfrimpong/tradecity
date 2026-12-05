@@ -5,6 +5,7 @@ import marketScreenshot from './assets/cities/accra-market-welcome.webp';
 import { api, clear, h } from './business/kit.js';
 import { createDressedPlayer, playerCharacters, playerLooks } from './player-looks.js';
 import './player-setup.css';
+import './ui-theme.js'; // light, dark or Auto: a player preference, applied before panels open
 import { controllerPanel, watchControllerMenu } from './controller-setup.js';
 
 const profileKey = 'tradecity.profile';

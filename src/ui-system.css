@@ -1,0 +1,528 @@
+/* TradeCity UI system: one set of Festival paint and type, at two volumes.
+   Loud (theme.css): homepage, HUD signs, wins. 3px keylines, 5–10px hard shadows, tilt, caps.
+   Quiet (this file): every panel that opens over the street. 2px keylines, small hard
+   shadows, no tilt, sentence case, one bright button per panel.
+   Loaded last, so in-game panels take these values over older per-screen styles. */
+
+:root {
+  /* Paint (the Festival colours live in theme.css; these are their soft tints) */
+  --tc-orange: #FF8A3D;
+  --tc-mint: #3DDC84;
+  --tc-sun-soft: #FFF6CC;
+  --tc-cyan-soft: #E3FAFD;
+  --tc-magenta-soft: #FFE3EE;
+  --tc-night-08: #14112B14;
+  --tc-night-16: #14112B29;
+  --tc-night-40: #14112B66;
+  --tc-ink-fixed: #14112B;  /* text on sun, cyan, magenta and the game colours, in both modes */
+
+  /* Light and dark: panels read these; theme.css colours are re-pointed to them inside panels. */
+  --ui-scheme: light;
+  --ui-surface: #FFFFFF;
+  --ui-surface-2: #F4F1FF;
+  --ui-ink: #14112B;
+  --ui-ink-muted: #5A5478;
+  --ui-keyline: #14112B;
+  --ui-drop: #14112B;
+  --ui-danger: #B3124F;
+
+  /* Type: Unbounded for titles and numbers that matter, Manrope for everything else */
+  --tc-size-xs: 11px;   /* kickers, captions */
+  --tc-size-sm: 13px;   /* hints, metadata */
+  --tc-size-md: 15px;   /* body, buttons */
+  --tc-size-lg: 18px;   /* section headings */
+  --tc-size-title: clamp(22px, 4.6vw, 30px);
+  --tc-size-title-loud: clamp(28px, 5vw, 44px);
+
+  /* Space and shape */
+  --tc-space-1: 4px;
+  --tc-space-2: 8px;
+  --tc-space-3: 12px;
+  --tc-space-4: 16px;
+  --tc-space-5: 24px;
+  --tc-radius-sm: 4px;
+  --tc-radius: 6px;
+  --tc-radius-lg: 10px;
+  --tc-hit: 44px;
+
+  /* Quiet volume */
+  --tc-quiet-line: 2px solid var(--ui-keyline);
+  --tc-quiet-hair: 1.5px solid var(--tc-night-16);
+  --tc-quiet-shadow: 2px 2px 0 var(--ui-drop);
+  --tc-quiet-board-shadow: 6px 6px 0 var(--ui-drop);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ui-scheme: dark;
+    --ui-surface: #1E1A40;
+    --ui-surface-2: #2A2552;
+    --ui-ink: #FFFFFF;
+    --ui-ink-muted: #C9C5E6;
+    --ui-keyline: #6B64AE;
+    --ui-drop: #05040C;
+    --ui-danger: #FF7AAE;
+    --tc-night-08: #FFFFFF14;
+    --tc-night-16: #FFFFFF26;
+    --tc-night-40: #FFFFFF66;
+    --tc-sun-soft: #4A4120;
+    --tc-cyan-soft: #173D4A;
+    --tc-magenta-soft: #4A1F38;
+  }
+}
+:root[data-theme="dark"] {
+  --ui-scheme: dark;
+  --ui-surface: #1E1A40;
+  --ui-surface-2: #2A2552;
+  --ui-ink: #FFFFFF;
+  --ui-ink-muted: #C9C5E6;
+  --ui-keyline: #6B64AE;
+  --ui-drop: #05040C;
+  --ui-danger: #FF7AAE;
+  --tc-night-08: #FFFFFF14;
+  --tc-night-16: #FFFFFF26;
+  --tc-night-40: #FFFFFF66;
+  --tc-sun-soft: #4A4120;
+  --tc-cyan-soft: #173D4A;
+  --tc-magenta-soft: #4A1F38;
+}
+
+/* Panels ---------------------------------------------------------------- */
+:is(#player-setup, #room-invite-dialog, #street-room, #district-atlas, #mall-lift-dialog,
+#shop-counter, #my-orders, #shop-voice-dialog, #hud-menu, #visit-ticket, .rec-dialog) {
+  --tc-night: var(--ui-ink);
+  --tc-white: var(--ui-surface);
+  --tc-paper: var(--ui-surface-2);
+  --tc-muted: var(--ui-ink-muted);
+  --tc-line: var(--tc-quiet-line);
+  --tc-shadow: var(--tc-quiet-shadow);
+  --tc-shadow-lg: var(--tc-quiet-shadow);
+  --panel-line: var(--tc-quiet-line);
+  color: var(--tc-night);
+  background: var(--tc-white);
+  border: var(--tc-quiet-line);
+  border-radius: var(--tc-radius-lg);
+  box-shadow: var(--tc-quiet-board-shadow);
+  font: 500 var(--tc-size-md)/1.45 var(--tc-body);
+  color-scheme: var(--ui-scheme);
+  transform: none;
+}
+:is(#player-setup, #room-invite-dialog, #street-room, #district-atlas, #mall-lift-dialog,
+#shop-counter, #my-orders, #shop-voice-dialog, #visit-ticket, .rec-dialog)::backdrop {
+  background: #14112B99;
+  backdrop-filter: none;
+}
+
+/* Head: kicker, title, close */
+#player-setup .player-panel-header, #room-invite-dialog .player-panel-header,
+.visit :is(#shop-counter, #my-orders, #mall-lift-dialog, #district-atlas, #street-room) .atlas-head,
+:is(.rec-dialog, #tc-ui) .rec-head, #visit-ticket .ticket-bar {
+  color: var(--tc-night);
+  background: var(--tc-white);
+  border: 0;
+  border-bottom: var(--tc-quiet-hair);
+  margin: 0;
+  padding: var(--tc-space-3) var(--tc-space-4) var(--tc-space-3) clamp(14px, 4vw, 22px);
+}
+#player-setup h1, #room-invite-dialog h1, #shop-voice-dialog h2, #visit-ticket h1,
+.visit :is(#shop-counter, #my-orders, #mall-lift-dialog, #district-atlas, #street-room) .atlas-head h1,
+.visit #shop-counter.real-counter .atlas-head h1, .visit #my-orders .atlas-head h1,
+:is(.rec-dialog, #tc-ui) .rec-head h1, #player-setup.controller-dialog h1 {
+  margin: 0;
+  color: var(--tc-night);
+  font: 700 var(--tc-size-title)/1.1 var(--tc-display);
+  letter-spacing: -.01em;
+  text-transform: none;
+  text-shadow: none;
+  overflow-wrap: anywhere;
+}
+.visit :is(#shop-counter, #my-orders, #mall-lift-dialog, #district-atlas, #street-room) .atlas-head small,
+:is(.rec-dialog, #tc-ui) .rec-head p, .arrival-kicker, #visit-ticket .ticket-bar small {
+  color: var(--tc-muted);
+  font: 800 var(--tc-size-xs)/1.25 var(--tc-body);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+:is(#player-setup, #room-invite-dialog, #street-room, #district-atlas, #mall-lift-dialog,
+#shop-counter, #my-orders, #visit-ticket) :is(.district-close, .ticket-close),
+.visit :is(#shop-counter, #my-orders, #mall-lift-dialog, #district-atlas) .atlas-head .district-close,
+:is(.rec-dialog, #tc-ui) .rec-close {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  border: var(--tc-quiet-line);
+  border-radius: var(--tc-radius);
+  background: var(--tc-white);
+  color: var(--tc-night);
+  box-shadow: none;
+  font: 700 18px/1 var(--tc-body);
+  transform: none;
+}
+
+/* Body and foot */
+:is(.rec-dialog, #tc-ui) .rec-content { gap: var(--tc-space-3); padding: var(--tc-space-4) clamp(14px, 4vw, 22px) var(--tc-space-3); }
+:is(.rec-dialog, #tc-ui) :is(.rec-muted, .rec-turn span) { color: var(--tc-muted); font-size: var(--tc-size-sm); }
+:is(.rec-dialog, #tc-ui) .rec-footer { padding: var(--tc-space-2) clamp(14px, 4vw, 22px) var(--tc-space-4); gap: var(--tc-space-2); }
+:is(#shop-counter, #my-orders) :is(.atlas-foot, .real-actions) {
+  margin: 0;
+  border-top: var(--tc-quiet-hair);
+  background: var(--tc-paper);
+  color: var(--tc-night);
+}
+.visit #shop-counter .atlas-foot small { color: var(--tc-muted); letter-spacing: .06em; }
+.visit #shop-counter .atlas-foot strong { color: var(--tc-night); font: 700 22px/1.1 var(--tc-display); }
+
+/* Buttons ---------------------------------------------------------------- */
+/* Primary: the one bright button in a panel. */
+:is(#player-setup, #room-invite-dialog, #street-room, #district-atlas, #mall-lift-dialog,
+#shop-counter, #my-orders, #shop-voice-dialog, #visit-ticket, .rec-dialog)
+:is(.district-primary, .rec-primary, .ticket-primary),
+#shop-counter .atlas-foot .district-primary,
+#player-setup .arrival-copy > .district-primary,
+#district-atlas .destination-actions .district-primary {
+  min-height: var(--tc-hit);
+  padding: 10px 18px;
+  border: var(--tc-quiet-line);
+  border-radius: var(--tc-radius);
+  background: var(--tc-sun);
+  color: var(--tc-ink-fixed);
+  box-shadow: var(--tc-quiet-shadow);
+  font: 800 var(--tc-size-md)/1.15 var(--tc-body);
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: pointer;
+}
+:is(#player-setup, #room-invite-dialog, #street-room, #district-atlas, #mall-lift-dialog,
+#shop-counter, #my-orders, #shop-voice-dialog, #visit-ticket, .rec-dialog)
+:is(.district-primary, .rec-primary, .ticket-primary):not(:disabled):hover,
+#player-setup .arrival-copy > .district-primary:not(:disabled):hover,
+#district-atlas .destination-actions .district-primary:not(:disabled):hover {
+  background: #FFE173;
+  color: var(--tc-ink-fixed);
+}
+:is(#player-setup, #room-invite-dialog, #street-room, #district-atlas, #mall-lift-dialog,
+#shop-counter, #my-orders, #shop-voice-dialog, #visit-ticket, .rec-dialog)
+:is(.district-primary, .rec-primary, .ticket-primary):not(:disabled):active {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+
+/* Secondary: white, outlined, no shadow. */
+:is(#player-setup, #room-invite-dialog, #street-room, #district-atlas, #mall-lift-dialog,
+#shop-counter, #my-orders, #shop-voice-dialog, #visit-ticket, .rec-dialog)
+:is(.player-secondary, .real-secondary, .rec-control, .ticket-link, .search-all, .quantity button,
+.sale-choices [data-edit], .kiosk-back, .kiosk-all-items),
+.visit #district-atlas .destination-actions button:not(.district-primary) {
+  min-height: var(--tc-hit);
+  padding: 8px 14px;
+  border: var(--tc-quiet-line);
+  border-radius: var(--tc-radius);
+  background: var(--tc-white);
+  color: var(--tc-night);
+  box-shadow: none;
+  font: 700 var(--tc-size-md)/1.15 var(--tc-body);
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: pointer;
+}
+:is(#player-setup, #room-invite-dialog, #street-room, #district-atlas, #mall-lift-dialog,
+#shop-counter, #my-orders, #shop-voice-dialog, #visit-ticket, .rec-dialog)
+:is(.player-secondary, .real-secondary, .rec-control, .ticket-link, .search-all, .quantity button,
+.sale-choices [data-edit], .kiosk-back, .kiosk-all-items, .district-close, .rec-close):not(:disabled):hover,
+.visit #district-atlas .destination-actions button:not(.district-primary):not(:disabled):hover {
+  background: var(--tc-paper);
+}
+:is(.rec-dialog, #tc-ui) .rec-footer .rec-control { min-height: 36px; padding: 5px 12px; font-size: var(--tc-size-sm); }
+:is(#player-setup, #room-invite-dialog) .player-text { color: var(--tc-night); font-weight: 700; text-underline-offset: .2em; }
+
+/* Disabled stays readable: greyed, not faded into the background. */
+:is(#player-setup, #room-invite-dialog, #street-room, #district-atlas, #mall-lift-dialog,
+#shop-counter, #my-orders, #shop-voice-dialog, #visit-ticket, .rec-dialog) button:disabled {
+  opacity: 1;
+  border-color: var(--tc-night-40);
+  background: var(--tc-paper);
+  color: var(--tc-night-40);
+  box-shadow: none;
+  cursor: default;
+}
+
+/* Choices, chips and fields ---------------------------------------------- */
+/* Anything you pick from a set: grey outline until chosen, then sun. */
+#player-setup :is(.wardrobe-chip, .player-preview-toggle), #district-atlas .atlas-filters button,
+#shop-counter .real-ways button, #player-setup .controller-choices button, .street-looks span {
+  border: var(--tc-quiet-line);
+  border-radius: var(--tc-radius);
+  background: var(--tc-white);
+  color: var(--tc-night);
+  box-shadow: none;
+  font-weight: 700;
+  text-transform: none;
+}
+#player-setup :is(.wardrobe-chip, .player-preview-toggle)[aria-pressed]:not([aria-pressed="false"]),
+#district-atlas .atlas-filters button[aria-pressed]:not([aria-pressed="false"]), .visit #district-atlas .place[aria-pressed]:not([aria-pressed="false"]),
+#shop-counter .real-ways button[aria-pressed]:not([aria-pressed="false"]), #player-setup .controller-choices button[aria-pressed]:not([aria-pressed="false"]),
+.street-looks input:checked + span {
+  background: var(--tc-sun);
+  color: var(--tc-ink-fixed);
+  box-shadow: var(--tc-quiet-shadow);
+}
+#shop-counter .real-ways { border: 0; gap: var(--tc-space-2); overflow: visible; }
+#shop-counter .real-ways button + button { border-left: var(--tc-quiet-line); }
+#shop-counter .real-chip, #my-orders .real-chip { border-radius: var(--tc-radius-sm); }
+:is(.rec-dialog, #tc-ui) .rec-score div {
+  background: var(--tc-white);
+  border: var(--tc-quiet-hair);
+  border-bottom: 4px solid var(--piece, var(--tc-night-40));
+  border-radius: var(--tc-radius);
+}
+:is(.rec-dialog, #tc-ui) .rec-score [data-turn="true"] { background: var(--tc-sun-soft); border-color: var(--tc-night); border-bottom-color: var(--piece, var(--tc-night)); }
+:is(.rec-dialog, #tc-ui) .rec-score strong { font: 700 var(--tc-size-md)/1.2 var(--tc-display); }
+
+:is(#player-setup, #room-invite-dialog, #street-room, #district-atlas, #shop-counter, #my-orders, .rec-dialog)
+:is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea) {
+  min-height: var(--tc-hit);
+  border: var(--tc-quiet-line);
+  border-radius: var(--tc-radius);
+  background: var(--tc-white);
+  color: var(--tc-night);
+  box-shadow: none;
+  font: 600 var(--tc-size-md)/1.3 var(--tc-body);
+}
+:is(#player-setup, #room-invite-dialog, #street-room, #district-atlas, #shop-counter, #my-orders, #shop-voice-dialog, .rec-dialog)
+:is(button, a, input, select, textarea, summary):focus-visible {
+  outline: 3px solid var(--tc-cyan);
+  outline-offset: 2px;
+}
+#shop-counter .real-form label, #shop-counter .real-hint { color: var(--tc-muted); }
+#shop-counter .real-order-summary { border: var(--tc-quiet-hair); border-radius: var(--tc-radius); padding: 12px 14px 2px; background: var(--tc-paper); }
+#shop-counter .real-note-field summary { cursor: pointer; width: fit-content; min-height: 36px; padding: 8px 0; font-weight: 700; }
+#shop-counter .real-note-field[open] label { margin-top: 6px; }
+#shop-counter .real-item { border-color: var(--tc-night-16); }
+#shop-counter .atlas-head h1:focus { outline: none; }
+#my-orders { padding: 0; }
+#my-orders > :is(p, ul, ol) { margin: 12px clamp(14px, 4vw, 22px); }
+#my-orders .atlas-foot { padding: 10px clamp(14px, 4vw, 22px); }
+#shop-voice-dialog { padding: var(--tc-space-4); }
+
+
+/* Game lobbies --------------------------------------------------------- */
+/* One cover colour for every game; each game keeps its own drawn decoration. */
+:is(.rec-dialog, #tc-ui) { --game-banner: var(--tc-night); }
+:is(.rec-dialog, #tc-ui) .park-filter { gap: var(--tc-space-2); }
+:is(.rec-dialog, #tc-ui) .park-filter button {
+  min-height: 38px;
+  padding: 5px 12px;
+  border: var(--tc-quiet-line);
+  border-radius: var(--tc-radius);
+  background: var(--tc-white);
+  color: var(--tc-night);
+  font: 700 var(--tc-size-sm)/1.2 var(--tc-body);
+}
+:is(.rec-dialog, #tc-ui) .park-filter [aria-pressed]:not([aria-pressed="false"]) { background: var(--tc-sun); color: var(--tc-ink-fixed); box-shadow: var(--tc-quiet-shadow); }
+:is(.rec-dialog, #tc-ui) :is(.game-lobby-play, .game-lobby-ranks) {
+  border: var(--tc-quiet-line);
+  border-radius: var(--tc-radius-lg);
+  background: var(--tc-white);
+}
+:is(.rec-dialog, #tc-ui) .game-lobby-cover { color: var(--tc-white); background: var(--tc-night); }
+:is(.rec-dialog, #tc-ui) .game-lobby-cover span { color: var(--tc-sun); font-family: var(--tc-display); }
+:is(.rec-dialog, #tc-ui) .game-lobby-cover p { color: var(--tc-muted-on-dark); font-size: var(--tc-size-sm); }
+:is(.rec-dialog, #tc-ui) .game-lobby-choices button, :is(.rec-dialog, #tc-ui) .game-lobby-ranks button { font-size: var(--tc-size-sm); }
+:is(.rec-dialog, #tc-ui) .game-lobby-ranks h2 { font: 700 var(--tc-size-md)/1.2 var(--tc-display); }
+:is(.rec-dialog, #tc-ui) .game-lobby-ranks p { color: var(--tc-muted); font-size: var(--tc-size-sm); }
+:is(.rec-dialog, #tc-ui) .game-lobby-ranks li { border-bottom: var(--tc-quiet-hair); }
+:is(.rec-dialog, #tc-ui) .game-lobby-ranks li b { color: var(--tc-muted); }
+
+/* Players in a match: a white card each; whoever's turn it is gets sun. */
+:is(.rec-dialog, #tc-ui) .match-player { border: var(--tc-quiet-hair); border-radius: var(--tc-radius); background: var(--tc-white); box-shadow: none; }
+:is(.rec-dialog, #tc-ui) .match-player[data-current="true"] { border: var(--tc-quiet-line); background: var(--tc-sun-soft); box-shadow: var(--tc-quiet-shadow); }
+:is(.rec-dialog, #tc-ui) .match-face { border-radius: var(--tc-radius-sm); background: var(--tc-deep); color: var(--tc-white); }
+:is(.rec-dialog, #tc-ui) .match-player-info small { color: var(--tc-muted); }
+:is(.rec-dialog, #tc-ui) .match-player-value { font-family: var(--tc-display); font-weight: 700; }
+/* What the person across the table just said, under the panel. */
+.rec-table-caption, #tc-ui.rec-table-caption { border-radius: var(--tc-radius); background: var(--tc-ink-fixed); color: #FFFFFF; font: 600 var(--tc-size-sm)/1.35 var(--tc-body); }
+
+/* Life: colour, icons and indicators ----------------------------------- */
+/* Every game has its own Festival colour. It paints the panel's top stripe,
+   the lobby cover and the chosen tab; everything else stays calm. */
+.rec-dialog { --game-accent: var(--tc-magenta); --game-on-accent: var(--tc-ink-fixed); }
+:is([data-board-game="chess"], [data-board-game="dots"], [data-game="chess"], [data-game="dots"]) { --game-accent: var(--tc-violet); --game-on-accent: var(--tc-white); }
+:is([data-board-game="oware"], [data-board-game="pilolo"], [data-board-game="fame"], [data-game="oware"], [data-game="pilolo"]) { --game-accent: var(--tc-sun); }
+:is([data-board-game="ludo"], [data-board-game="kite-calabash"], [data-game="ludo"], [data-game="kite-calabash"]) { --game-accent: var(--tc-magenta); }
+:is([data-board-game="dominoes"], [data-board-game="eight-ball"], [data-game="dominoes"], [data-game="eight-ball"]) { --game-accent: var(--tc-cyan); }
+:is([data-board-game="dame"], [data-game="dame"], [data-game="seek"], #seek-dialog) { --game-accent: var(--tc-orange); }
+:is([data-board-game="mini-golf"], [data-game="mini-golf"], [data-game="maze"], [data-game="dispatch"]) { --game-accent: var(--tc-mint); }
+#shop-counter { --game-accent: var(--tc-magenta); }
+#district-atlas { --game-accent: var(--tc-cyan); }
+#my-orders, #visit-ticket { --game-accent: var(--tc-sun); }
+#player-setup, #room-invite-dialog, #street-room { --game-accent: var(--tc-violet); }
+
+/* Top stripe */
+:is(.rec-dialog, #tc-ui) .rec-head,
+.visit :is(#shop-counter, #my-orders, #district-atlas, #street-room) .atlas-head,
+#player-setup .player-panel-header, #room-invite-dialog .player-panel-header {
+  box-shadow: inset 0 6px 0 var(--game-accent);
+  padding-top: calc(var(--tc-space-3) + 6px);
+}
+
+/* Lobby cover in the game's colour, with its mark on a white tile */
+:is(.rec-dialog, #tc-ui) .game-lobby-cover { background: var(--game-accent); color: var(--game-on-accent); border-bottom: var(--tc-quiet-line); }
+:is(.rec-dialog, #tc-ui) .game-lobby-cover p { color: var(--game-on-accent); font-weight: 700; }
+:is(.rec-dialog, #tc-ui) .game-lobby-cover > span {
+  display: grid; place-items: center; width: 44px; height: 44px;
+  border: var(--tc-quiet-line); border-radius: var(--tc-radius);
+  background: var(--tc-white); color: var(--tc-night);
+  box-shadow: var(--tc-quiet-shadow);
+  font: 700 22px/1 var(--tc-display);
+}
+:is(.rec-dialog, #tc-ui) .park-filter [aria-pressed]:not([aria-pressed="false"]) { background: var(--game-accent); color: var(--game-on-accent); }
+
+/* Buttons with icons: icon first, label after; the lead button is the bright one. */
+:is(.rec-dialog, #tc-ui) :is(.rec-control, .rec-primary):has(.ui-icon) { display: inline-flex; align-items: center; gap: var(--tc-space-2); }
+:is(.rec-dialog, #tc-ui) :is(.rec-control, .rec-primary) .ui-icon { width: 18px; height: 18px; stroke-width: 2.2; }
+:is(.rec-dialog, #tc-ui) .game-lobby-lead:not(:disabled) {
+  background: var(--tc-sun);
+  color: var(--tc-ink-fixed);
+  box-shadow: var(--tc-quiet-shadow);
+  font-weight: 800;
+}
+:is(.rec-dialog, #tc-ui) .game-lobby-lead:not(:disabled):hover { background: #FFE173; }
+:is(.rec-dialog, #tc-ui) .game-lobby-lead:not(:disabled):active { transform: translate(2px, 2px); box-shadow: none; }
+
+/* Standings: a live dot, and medals for the top three */
+:is(.rec-dialog, #tc-ui) .game-lobby-ranks > p { display: flex; align-items: center; gap: 6px; }
+:is(.rec-dialog, #tc-ui) .game-lobby-ranks > p::before {
+  content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--tc-night-40);
+}
+:is(.rec-dialog, #tc-ui) .game-lobby-ranks[data-live="true"] > p::before { background: var(--tc-mint); box-shadow: 0 0 0 3px #3DDC8440; }
+:is(.rec-dialog, #tc-ui) .game-lobby-ranks ol { list-style: none; padding: 0; counter-reset: rank; }
+:is(.rec-dialog, #tc-ui) .game-lobby-ranks li { display: grid; grid-template-columns: 22px minmax(0, 1fr); column-gap: 8px; align-items: center; counter-increment: rank; }
+:is(.rec-dialog, #tc-ui) .game-lobby-ranks li::before {
+  content: counter(rank); grid-row: span 2;
+  display: grid; place-items: center; width: 22px; height: 22px;
+  border: 1.5px solid var(--tc-night); border-radius: 50%;
+  background: var(--tc-paper); font: 700 11px/1 var(--tc-display);
+}
+:is(.rec-dialog, #tc-ui) .game-lobby-ranks li:is(:nth-child(1), :nth-child(2), :nth-child(3))::before { color: var(--tc-ink-fixed); border-color: var(--tc-ink-fixed); }
+:is(.rec-dialog, #tc-ui) .game-lobby-ranks li:nth-child(1)::before { background: var(--tc-sun); }
+:is(.rec-dialog, #tc-ui) .game-lobby-ranks li:nth-child(2)::before { background: #D9D6EE; }
+:is(.rec-dialog, #tc-ui) .game-lobby-ranks li:nth-child(3)::before { background: #F6B27A; }
+
+/* Whose turn: a pulsing dot in the game's colour beside their status */
+:is(.rec-dialog, #tc-ui) .match-player[data-current="true"] .match-player-info small { display: inline-flex; align-items: center; gap: 5px; }
+:is(.rec-dialog, #tc-ui) .match-player[data-current="true"] .match-player-info small::before {
+  content: ''; width: 8px; height: 8px; border-radius: 50%; flex: none;
+  background: var(--game-accent); border: 1.5px solid var(--tc-night);
+  animation: tc-pulse 1.4s ease-in-out infinite;
+}
+@keyframes tc-pulse { 50% { transform: scale(1.35); } }
+@media (prefers-reduced-motion: reduce) {
+  :is(.rec-dialog, #tc-ui) .match-player[data-current="true"] .match-player-info small::before { animation: none; }
+}
+
+/* Arrival card: the one in-game board that stays loud, on Night. -------- */
+#player-setup.arrival-panel { box-shadow: 8px 8px 0 var(--tc-magenta); }
+#player-setup .arrival-art { background: var(--tc-deep); }
+#player-setup .arrival-art::after { content: none; }
+#player-setup .arrival-city {
+  z-index: 1;
+  padding: 4px 8px;
+  border: var(--tc-quiet-line);
+  border-radius: var(--tc-radius-sm);
+  background: var(--tc-sun);
+  color: var(--tc-ink-fixed);
+  box-shadow: none;
+  transform: rotate(-1.5deg);
+  font: 800 var(--tc-size-sm)/1.2 var(--tc-body);
+}
+#player-setup .arrival-copy {
+  align-content: center;
+  gap: 10px;
+  padding: clamp(19px, 4vw, 32px);
+  background: var(--tc-ink-fixed);
+  color: #FFFFFF;
+}
+#player-setup .arrival-copy h1 { color: #FFFFFF; font-size: var(--tc-size-title-loud); text-transform: uppercase; max-width: none; }
+#player-setup .arrival-copy .arrival-kicker { color: var(--tc-sun); }
+#player-setup .arrival-copy p { color: #C9C5E6; }
+#player-setup .arrival-copy :is(summary, .player-text) { color: #FFFFFF; }
+#player-setup .arrival-copy .player-text { display: inline-flex; align-items: center; }
+#player-setup .arrival-copy .player-secondary { border-color: #FFFFFF; background: transparent; color: #FFFFFF; }
+#player-setup .arrival-copy .player-secondary:not(:disabled):hover { background: #FFFFFF1A; }
+.arrival-options { border-top: 1px solid #FFFFFF2E; }
+.arrival-options summary { display: list-item; min-height: 39px; padding: 10px 0; cursor: pointer; font-weight: 700; font-size: var(--tc-size-sm); }
+.arrival-options .player-actions { gap: 3px; margin-inline: -9px; }
+
+/* Account panel: a title and a row of choices, no header strip. */
+#player-setup.account-panel { display: grid; gap: var(--tc-space-3); padding: var(--tc-space-4) clamp(16px, 4vw, 22px) var(--tc-space-3); }
+#player-setup.account-panel .player-actions { display: flex; flex-wrap: wrap; gap: var(--tc-space-2); align-items: center; }
+
+/* Wardrobe, guide and controller setup */
+#player-setup .wardrobe-stage { background: var(--tc-deep); }
+#player-setup .guide-grid { gap: 0 16px; }
+#player-setup .guide-tile {
+  grid-template-columns: 76px minmax(0, 1fr);
+  min-height: 78px;
+  border: 0;
+  border-bottom: var(--tc-quiet-hair);
+  background: transparent;
+}
+#player-setup.controller-dialog { background: var(--tc-white); }
+#player-setup .controller-setup {
+  --pad-ink: var(--tc-night);
+  --pad-muted: var(--tc-muted);
+  --pad-line: var(--tc-night-16);
+  background: var(--tc-white);
+}
+#player-setup .controller-choices { background: var(--tc-paper); }
+#player-setup .controller-card { background: var(--tc-white); }
+#player-setup .controller-bindings dt { background: var(--tc-paper); border-color: var(--tc-night-16); }
+
+/* Map: a white board around a painted night map. */
+#district-atlas :is(.atlas-map, .map-toolbar select, .local-map-controls button), #district-atlas .place {
+  border-radius: var(--tc-radius);
+  box-shadow: none;
+  text-transform: none;
+}
+#district-atlas .atlas-map { border: var(--tc-quiet-line); }
+/* The toolbar belongs to the painted night map, so it stays Night in both modes. */
+#district-atlas .map-toolbar { background: var(--tc-ink-fixed); color: #FFFFFF; border-bottom-color: var(--tc-ink-fixed); }
+.visit #district-atlas :is(.atlas-location, .atlas-results h2, .atlas-results h3) {
+  color: var(--tc-muted);
+  font: 800 var(--tc-size-xs)/1.25 var(--tc-body);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+/* Street menu */
+.visit #hud-menu { background: var(--tc-white); color: var(--tc-night); }
+#hud-menu :is(.visit-sound, #visit-sound, #atlas-button, #people-button, summary) { color: var(--tc-night); background: transparent; }
+#hud-menu :is(.visit-sound, #visit-sound, #atlas-button, #people-button, summary):hover { background: var(--tc-paper); }
+#hud-menu .hud-menu-group h2 { color: var(--tc-muted); font: 800 var(--tc-size-xs)/1.2 var(--tc-body); letter-spacing: .1em; text-transform: uppercase; }
+#hud-menu .visit-sound b { color: var(--tc-muted); }
+#hud-menu summary::after { border-color: var(--tc-night); }
+#hud-menu :is(button, a, summary):focus-visible { outline-color: var(--tc-cyan); }
+#hud-menu :is(.hud-menu-settings, .hud-menu-group + .hud-menu-group, #visit-exit) { border-color: var(--tc-night-16); }
+#hud-menu #visit-exit { color: var(--ui-danger); }
+#hud-menu .sound-level input { accent-color: var(--tc-magenta); }
+
+#mall-lift-dialog .district-close { transform: none; }
+
+@media (max-width: 700px) {
+  #player-setup.arrival-panel[open] { display: block; }
+  #player-setup .arrival-art { min-height: clamp(83px, 22dvh, 156px); border: 0; }
+  #player-setup .arrival-city { left: 15px; bottom: 12px; }
+  #player-setup .arrival-copy { gap: 7px; }
+  #player-setup .arrival-copy > .district-primary { justify-self: stretch; }
+  #player-setup .wardrobe-stage { min-height: 215px; }
+  #player-setup .wardrobe-stage canvas { max-width: 178px; }
+  #player-setup .guide-tile { min-height: 64px; }
+  #shop-counter .real-actions { padding-block: 8px; }
+  /* Phones: panels sit closer to the edge, so the board shadow shrinks. */
+  :is(#player-setup, #room-invite-dialog, #street-room, #district-atlas, #mall-lift-dialog,
+  #shop-counter, #my-orders, #visit-ticket, .rec-dialog) { box-shadow: 4px 4px 0 var(--ui-drop); }
+}
