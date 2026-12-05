@@ -1133,6 +1133,7 @@ li.is-now .errand-check { background: var(--tc-sun); }
   font:750 14px/1.15 var(--tc-body);white-space:nowrap;box-shadow:0 3px 13px #0006;touch-action:manipulation;cursor:pointer}
 .nearby-action::after{content:"";position:absolute;left:50%;bottom:calc(-6px - var(--action-stem,0px));width:1px;height:calc(6px + var(--action-stem,0px));
   background:#cbb489;transform:translateX(-50%);pointer-events:none}
+.nearby-action[data-free]::after{display:none}
 .nearby-action kbd{
   display:inline-grid;place-items:center;flex:0 0 26px;width:26px;height:26px;padding:0;border:0;border-radius:5px;
   background:#f5dfaf;color:#20332a;box-shadow:none;font:800 13px/1 system-ui,sans-serif;text-align:center

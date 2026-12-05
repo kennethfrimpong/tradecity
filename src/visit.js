@@ -963,11 +963,63 @@ function positionAction(){
   key.hidden=!glyph;
   if(key.textContent!==glyph)key.textContent=glyph;
   if(text.textContent!==action.label)text.textContent=action.label;
-  nearbyAction.style.left=((actionPoint.x+1)*50)+'%';
-  const cap=mobile()?66:71;
-  nearbyAction.style.top=Math.min(cap,screenY)+'%';
-  nearbyAction.style.setProperty('--action-stem',Math.min(44,Math.max(0,screenY-cap)*window.innerHeight/100)+'px');
+  placeAction(action,(actionPoint.x+1)*50,screenY);
   nearbyAction.onclick=action.run;
+}
+// The prompt never covers the player or the controls. It stays on its object (with a stem down to it)
+// when that's clear; otherwise it moves under the player's feet, beside them, or above their head.
+const promptAvoid='.visit-hud,.minimap,#visit-stick,#visit-actions,#visit-speech,#visit-hint,#visit-convo,#visit-sit,#visit-challenge';
+let promptObstacles=[], obstaclesRead=0, promptSlot=null, promptFor=null;
+const figurePoint=new THREE.Vector3(), cameraRight=new THREE.Vector3();
+function playerFigure(width,height){
+  const y=player.y??0, onBike=bikes?.active();
+  cameraRight.setFromMatrixColumn(camera.matrixWorld,0);
+  // Feet and head, a shoulder's width either side; on a bike also both wheels on the ground.
+  const spots=[[0,0],[0,onBike?1.95:1.85]];
+  if(onBike)spots.push([.95,0],[-.95,0]);
+  const xs=[],ys=[];
+  for(const [along,up] of spots)for(const side of [-.42,.42]){
+    figurePoint.set(player.x+cameraRight.x*side+Math.sin(player.facing)*along,y+up,
+      player.z+cameraRight.z*side-Math.cos(player.facing)*along).project(camera);
+    xs.push((figurePoint.x+1)/2*width);ys.push((1-figurePoint.y)/2*height);
+  }
+  return {left:Math.min(...xs),right:Math.max(...xs),top:Math.min(...ys),bottom:Math.max(...ys)};
+}
+function placeAction(action,xPercent,yPercent){
+  const frame=nearbyAction.offsetParent??document.body, width=frame.clientWidth, height=frame.clientHeight;
+  const now=performance.now();
+  if(now-obstaclesRead>250){
+    obstaclesRead=now;
+    promptObstacles=[...document.querySelectorAll(promptAvoid)].map(element=>element.getBoundingClientRect())
+      .filter(box=>box.width>0&&box.height>0);
+  }
+  if(promptFor!==action.label){promptFor=action.label;promptSlot=null;}
+  const w=nearbyAction.offsetWidth, h=nearbyAction.offsetHeight, gap=10, edge=6;
+  const figure=playerFigure(width,height);
+  const box=(x,bottom)=>({x,bottom,left:x-w/2,right:x+w/2,top:bottom-h});
+  const meets=(a,b)=>a.left<b.right+edge&&a.right>b.left-edge&&a.top<b.bottom+edge&&a.bottom>b.top-edge;
+  const clear=a=>a.left>=edge&&a.right<=width-edge&&a.top>=edge&&a.bottom<=height-edge&&
+    !meets(a,figure)&&!promptObstacles.some(b=>meets(a,b));
+  const anchorX=xPercent*width/100, anchorY=yPercent*height/100, cap=(mobile()?.66:.71)*height;
+  const middle=(figure.left+figure.right)/2, waist=(figure.top+figure.bottom)/2+h/2;
+  const toward=anchorX<middle?-1:1;
+  const sideways=direction=>box(direction<0?figure.left-gap-w/2:figure.right+gap+w/2,waist);
+  const options=[
+    action.point===player?null:Object.assign(box(anchorX,Math.min(cap,anchorY)),{slot:'object'}),
+    Object.assign(box(middle,figure.bottom+gap+h),{slot:'below'}),
+    Object.assign(sideways(toward),{slot:toward<0?'left':'right'}),
+    Object.assign(sideways(-toward),{slot:toward<0?'right':'left'}),
+    Object.assign(box(middle,figure.top-gap),{slot:'above'}),
+  ].filter(Boolean);
+  // Keep the last spot while it stays clear, so the prompt doesn't hop about as you move.
+  const kept=options.find(option=>option.slot===promptSlot);
+  const chosen=(kept&&clear(kept)?kept:options.find(clear))??options.at(-1);
+  promptSlot=chosen.slot;
+  const onObject=chosen.slot==='object';
+  nearbyAction.style.left=chosen.x+'px';
+  nearbyAction.style.top=chosen.bottom+'px';
+  nearbyAction.style.setProperty('--action-stem',onObject?Math.min(44,Math.max(0,anchorY-cap))+'px':'0px');
+  nearbyAction.toggleAttribute('data-free',!onObject);
 }
 function requestJump() {
   if (!world || modalOpen() || liftControl?.busy() || bikes?.active()) return;
