@@ -6,7 +6,8 @@ import { eventSnapshot, playEvent, startEvent } from '../src/park-event-rules.js
 import { marketBot,marketCard } from '../src/kite-calabash-rules.js';
 import { dotsBot } from '../src/dots-rules.js';
 import { golfBot,golfHoles,maxPutts } from '../src/park-golf-rules.js';
-import { poolBot,poolSurface } from '../src/park-pool-rules.js';
+import { poolBot,poolSpeed,poolSurface,poolTable } from '../src/park-pool-rules.js';
+import { simulatePool } from '../src/park-ball-physics.js';
 import { events,shotPace } from '../src/recreation-layout.js';
 
 const randomSource=seed=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
@@ -124,4 +125,38 @@ test('choosing to leave a live head-to-head park game resigns it to the other pl
   assert.equal(packet(players[0]).state.result,'Guest 1 resigned');
   assert.equal(packet(players[1]).phase,'idle');
   assert.equal(results.length,1);
+});
+
+test('8-ball physics: the break spreads the rack, spin changes the cue ball path and replays match the server',()=>{
+  const state=startEvent('eight-ball','npc',0,randomSource(5));
+  const rack=state.balls.slice();
+  assert.ok(playEvent(state,0,{kind:'shot',angle:0,power:96,spin:[0,0],cue:[.6,poolSurface.height/2]}));
+  const moved=state.balls.filter((ball,id)=>id&&ball&&Math.hypot(ball[0]-rack[id][0],ball[1]-rack[id][1])>.25).length+
+    state.last.potted.filter(([id])=>id).length;
+  assert.ok(moved>=10,`only ${moved} balls left the rack area`);
+  // A second client replays the stroke from state.last and lands on exactly the server's table.
+  const {start,angle,speed,spin}=state.last;
+  assert.equal(speed,poolSpeed(96));
+  const replay=simulatePool({table:poolTable,balls:start,angle,speed,spin,record:true});
+  assert.deepEqual(replay.balls.map((ball,id)=>state.last.potted.some(([p])=>p===id&&id===8)?null:ball).filter((b,id)=>id!==8),
+    state.balls.filter((b,id)=>id!==8));
+  assert.ok(replay.frames.length>60&&replay.events.some(event=>event.kind==='rail'));
+  const line=spin=>simulatePool({table:poolTable,balls:[[.6,.635],null,[1,.635]],angle:0,speed:2.5,spin}).balls[0][0];
+  assert.ok(line([0,-1])<.6,'draw brings the cue ball back');
+  assert.ok(line([0,1])>line([0,0])+.2,'follow carries it through');
+  const english=side=>simulatePool({table:poolTable,balls:[[1,.4]],angle:-90,speed:2,spin:[side,0],maxTime:.5}).balls[0][0];
+  assert.ok(english(1)>1.05&&english(-1)<.95,'side spin changes the cushion rebound');
+});
+
+test('8-ball validates strokes, keeps the break cue ball behind the head string and the NPC finishes racks',()=>{
+  const s=startEvent('eight-ball','npc',0,randomSource(8));
+  assert.ok(!playEvent(s,0,{kind:'shot',angle:0,power:90,spin:[1,1]}));
+  assert.ok(!playEvent(s,0,{kind:'shot',angle:0,power:90,cue:[1.2,.6]}));
+  assert.ok(!playEvent(s,0,{kind:'shot',angle:0,power:0}));
+  for(const level of ['easy','medium','advanced']){
+    const rng=randomSource(level.length*31);
+    const game=startEvent('eight-ball','npc',0,rng,2,level);
+    while(game.winner===null)assert.ok(playEvent(game,game.turn,poolBot(game,game.turn,rng,level),rng));
+    assert.ok(game.used<100,level+' NPC should finish a rack');
+  }
 });

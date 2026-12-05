@@ -1,9 +1,9 @@
 import { h } from './business/kit.js';
 import { marketCard,marketSuits } from './kite-calabash-rules.js';
 import { dotsEdges,dotsSize } from './dots-rules.js';
-import { poolSurface,poolSpeed,ballGroup,groupName,cuePlace } from './park-pool-rules.js';
+import { poolSurface,poolTable,ballGroup,groupName,cuePlace } from './park-pool-rules.js';
 import { golfHoles,golfSpeed,maxPutts } from './park-golf-rules.js';
-import { simulateBalls } from './park-ball-physics.js';
+import { simulateBalls,simulatePool } from './park-ball-physics.js';
 import './park-new-game-ui.css';
 
 const button=(label,action,disabled=false)=>h('button.rec-control',{type:'button',onclick:action,disabled},label);
@@ -116,8 +116,8 @@ export function ballPanel(state,seat,move,options,animate,locked) {
   inner.append(aim);
   const balls=golf?state.positions:state.balls;
   const last=state.last;
-  const frames=replay?simulateBalls({surface,balls:golf?[last.start]:last.start,
-    angle:last.angle,speed:golf?golfSpeed(last.power):poolSpeed(last.power),record:true}).frames:null;
+  const frames=replay?(golf?simulateBalls({surface,balls:[last.start],angle:last.angle,speed:golfSpeed(last.power),record:true}):
+    simulatePool({table:poolTable,balls:last.start,angle:last.angle,speed:last.speed,spin:last.spin,record:true})).frames:null;
   function ball(index,point){
     const tint=golf?(index===displaySeat?'#fff6dc':'#e9b576'):palette[index===0?0:index===8?8:((index-1)%8)+1];
     const style=ballStyle(...point)+`;--ball-color:${tint}`;
