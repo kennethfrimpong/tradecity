@@ -215,3 +215,6 @@ button[aria-pressed="true"] .home-switch::after { background: var(--tc-ink-fixed
 .home-live .home-state { font-weight: 800; letter-spacing: .08em; }
 .home-live .home-state:not(.is-upcoming)::before { background: var(--tc-mint); box-shadow: 0 0 0 3px #3DDC8440; }
 .home-live .home-upcoming { border: 2px solid var(--tc-ink-fixed); border-radius: var(--tc-radius-sm); background: var(--tc-cyan); color: var(--tc-ink-fixed); font-weight: 800; }
+
+/* The little city label on the map card */
+.home-live .home-atlas-point span, .home-atlas-point span { font-family: var(--tc-body); font-weight: 800; }

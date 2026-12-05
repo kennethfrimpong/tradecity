@@ -1,8 +1,6 @@
 import { roomCodeForm, roomCodeLink } from './room-code.js';
 import { h } from './business/kit.js';
 import { connectSoundSliders, soundSliders } from './sound-levels.js';
-import '@fontsource-variable/dm-sans';
-import '@fontsource-variable/fraunces';
 import '@fontsource-variable/manrope';
 import './home-prototypes.css';
 import './tradecity-home.css';
