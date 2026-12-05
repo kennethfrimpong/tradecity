@@ -27,7 +27,7 @@ const basePets=[
 
 export const cityPets=[
   basePets[0],
-  {...basePets[0],name:'Esi',breed:'Black shorthair',color:'#5c5759',coat:'black',
+  {...basePets[0],name:'Afua',breed:'Black shorthair',color:'#5c5759',coat:'black',
     lines:['I called next at the Oware table. Are you coming?','I think they saved us a seat under the light.']},
   basePets[1],
   {...basePets[1],name:'Kweku',breed:'Black-and-tan Chihuahua',color:'#72574a',coat:'black-and-tan',

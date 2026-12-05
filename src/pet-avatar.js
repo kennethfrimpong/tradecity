@@ -17,7 +17,7 @@ shadeContext.fillStyle=gradient;shadeContext.fillRect(0,0,64,64);
 const contactMaterial=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(shade),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});
 const contactGeometry=new THREE.PlaneGeometry(.78,.58).rotateX(-Math.PI/2);
 
-export const playablePets=['Sena','Kweku','Kofi','Esi'];
+export const playablePets=['Sena','Kweku','Kofi','Afua'];
 
 export function petInfo(name) {
   return cityPets.find(pet=>pet.name===name);
