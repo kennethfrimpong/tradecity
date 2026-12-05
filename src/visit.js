@@ -1836,7 +1836,7 @@ async function run(profile, openVoice) {
         const foot=world.player.animate(fixedStep,onBike?0:speed,onBike?0:glance,Number(onBike || player.pose === 1 || player.pose === 2),0,false,onBike?1:player.pose,player.jumpVelocity,player.windup);
         if(onBike)bikes.pose();
         if(foot&&player.grounded)audio.step({
-          foot,running:speed>3.55,quiet:player.crouched,surface:inParkCommons(player.x,player.z)||onParkWalk(player.x,player.z)?'stone':insidePark(player.x,player.z)?parkStepSurface(player.x,player.z):undefined,
+          foot,running:speed>3.55,quiet:player.crouched,paws:Boolean(world.player.pet),surface:inParkCommons(player.x,player.z)||onParkWalk(player.x,player.z)?'stone':insidePark(player.x,player.z)?parkStepSurface(player.x,player.z):undefined,
         });
         raisePhone(fixedStep,world.player,phoneDialog.open);
         // Animals hold their own handset; the shared one stays hidden for them.
@@ -1866,6 +1866,7 @@ async function run(profile, openVoice) {
     camera.getWorldDirection(listenDirection);
     const streetSound=world.soundState(), dispatchSound=dispatch.sound();
     if(dispatchSound)streetSound.traffic.push(dispatchSound);
+    audio.ride(bikes.active()?{type:bikes.type(),speed:bikes.speed()}:null,dt);
     audio.update(dt,{x:player.x,y:player.y,z:player.z,fx:listenDirection.x,fz:listenDirection.z,hour:hunting?20.45:gameHour,lift:liftPhase==='ride'||liftPhase==='call',...streetSound,hunting,
     music:hunting||phone.radioPlaying()?[]:[...musicAround({x:player.x,z:player.z,y:player.y,kitchen:inRoom()},gameHour),...world.music()]});
     if(!sayLayer.hidden)drawBubbles(camera);

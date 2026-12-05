@@ -701,7 +701,8 @@ export function buildHighStreet(b, m, scene) {
     front.move?.(x, z, true);
   }
 
-  // Sliding doors open as you approach.
+  // Sliding doors open as you approach. Each pair is heard once as it starts to open or close.
+  const doorNoises = [];
   function tick(dt, player, pedestrians = []) {
     for (const front of fronts) {
       settle(front, player);
@@ -712,12 +713,15 @@ export function buildHighStreet(b, m, scene) {
     const nearby = [player, ...pedestrians];
     for (const door of doors) {
       const near = door.front.open && nearby.some(p => (door.point[0] - p.x) ** 2 + (door.point[1] - p.z) ** 2 < 2.6 ** 2);
+      if (door === door.front.doors[0] && door.near !== undefined && near !== door.near && doorNoises.length < 8)
+        doorNoises.push({ x: door.point[0], z: door.point[1], opening: near });
+      door.near = near;
       door.t = THREE.MathUtils.damp(door.t, near ? 1 : 0, 5, dt);
       door.leaf.position.x = THREE.MathUtils.lerp(door.closed, door.open, door.t);
     }
   }
   const isOpen = id => fronts.find(front => front.shop.id === id)?.open ?? true;
-  return { tick, spots, setHour, start, isOpen };
+  return { tick, spots, setHour, start, isOpen, doorNoises: () => doorNoises.splice(0) };
 }
 
 // ---- Street advertising ------------------------------------------------------

@@ -7541,6 +7541,62 @@
       "files": [
         "34d34ec6504c.mp3"
       ]
+    },
+    "paw-pavement": {
+      "loop": false,
+      "files": [
+        "3c808f689be3.mp3",
+        "b8a602069ad1.mp3",
+        "097a099ef1e1.mp3",
+        "a13c6558c9e9.mp3"
+      ]
+    },
+    "paw-tile": {
+      "loop": false,
+      "files": [
+        "fa79bdb7804d.mp3",
+        "38d0f0eb1d8c.mp3",
+        "51f3f78d86d1.mp3",
+        "04f513446570.mp3"
+      ]
+    },
+    "bike-roll": {
+      "loop": true,
+      "files": [
+        "4d6d1749aed2.mp3"
+      ]
+    },
+    "moto-engine": {
+      "loop": true,
+      "files": [
+        "67fa601a0100.mp3"
+      ]
+    },
+    "bike-brake": {
+      "loop": false,
+      "files": [
+        "e49cfcc52237.mp3",
+        "4e2e5d1584ab.mp3"
+      ]
+    },
+    "moto-brake": {
+      "loop": false,
+      "files": [
+        "5e617179d516.mp3"
+      ]
+    },
+    "bike-stand": {
+      "loop": false,
+      "files": [
+        "01373e5ed629.mp3",
+        "62ee2d94b6fd.mp3"
+      ]
+    },
+    "door-slide": {
+      "loop": false,
+      "files": [
+        "9d9aa4e6d5ec.mp3"
+      ]
     }
   }
 }

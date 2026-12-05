@@ -24,6 +24,7 @@ const LEVELS = {
   'shop-door': .5, voice: .75, 'frozy-bell': .5, 'lift-ding': .32, 'lift-doors': .55, 'lift-hum': .9, map: .7,
   'car-engine': 1.6, 'trotro-engine': 1.8, 'car-horn': .75, 'van-door': .7, 'car-door': .6,
   goat: .55, sheep: .5, rooster: .3, 'far-horn': .2, 'far-moto': .3, 'far-dog': .22,
+  'paw-pavement': .4, 'paw-tile': .36, 'door-slide': .3, 'bike-roll': 1.5, 'moto-engine': .8, 'bike-brake': .45, 'moto-brake': .5, 'bike-stand': .55,
 };
 // How busy the distant town sounds from each area.
 const TOWN = { street: 1, market: .8, garden: .5, arcade: .5, kitchen: .6 };
@@ -691,6 +692,10 @@ export function createVisitSound() {
     if (hour > 5 && hour < 8.5) every('rooster', dt, 18, 40, () => far('rooster'));
 
     steer('lift', 'lift-hum', s.lift ? 1 : 0, { bus: sfx });
+    // Shop doors sliding open and shut, heard from where they are.
+    for (const door of s.doors ?? [])
+      if (!playAt('door-slide', door.x, door.z, { reach: 14, rate: door.opening ? spread(1, 1.06) : spread(.9, .96) }))
+        playAt('lift-doors', door.x, door.z, { reach: 14, gain: .55, rate: door.opening ? 1.2 : 1.1 });
 
     // Every trotro has its radio on; so does every other taxi.
     const radios = (s.traffic ?? []).filter(t => t.trotro || t.id % 2 === 0).map(t => ({
@@ -699,6 +704,96 @@ export function createVisitSound() {
     }));
     music(s.hunting ? [] : [...(s.music ?? []), ...radios]);
     recordedBed();
+  }
+
+  // Riding sounds. Recorded clips take over once tools/make-sounds.mjs has made them; until then
+  // a filtered-noise tyre roll, a two-oscillator engine and short synthesized squeals stand in.
+  let rideNoise, rideVoice = null, rideType = null, rideSpeed = 0, brakeRest = 0;
+  function softNoise() {
+    if (rideNoise) return rideNoise;
+    rideNoise = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
+    const samples = rideNoise.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+    return rideNoise;
+  }
+  function synthRide(type) {
+    const gain = context.createGain(); gain.gain.value = 0; gain.connect(sfx);
+    const roll = context.createBufferSource(), rollTone = context.createBiquadFilter(), rollGain = context.createGain();
+    roll.buffer = softNoise(); roll.loop = true;
+    rollTone.type = 'bandpass'; rollTone.Q.value = .7;
+    roll.connect(rollTone).connect(rollGain).connect(gain); roll.start();
+    const parts = { gain, roll, rollTone, rollGain, oscillators: [] };
+    if (type === 'motorbike') {
+      const engine = context.createGain(), tone = context.createBiquadFilter();
+      tone.type = 'lowpass'; tone.frequency.value = 520; tone.Q.value = 2.2;
+      engine.gain.value = .22; engine.connect(tone).connect(gain);
+      for (const [wave, ratio, level] of [['sawtooth', 1, .7], ['square', 2.02, .25]]) {
+        const osc = context.createOscillator(), amount = context.createGain();
+        osc.type = wave; amount.gain.value = level; osc.connect(amount).connect(engine); osc.start();
+        parts.oscillators.push([osc, ratio]);
+      }
+      parts.tone = tone;
+    }
+    return parts;
+  }
+  function stopRide(parts) {
+    const now = context.currentTime;
+    parts.gain.gain.setTargetAtTime(0, now, .12);
+    setTimeout(() => { parts.roll.stop(); for (const [osc] of parts.oscillators) osc.stop(); parts.gain.disconnect(); }, 900);
+  }
+  function synthSqueal(type) {
+    const now = context.currentTime, gain = context.createGain();
+    gain.connect(sfx);
+    if (type === 'motorbike') {
+      // A short tyre scuff on the road.
+      const source = context.createBufferSource(), tone = context.createBiquadFilter();
+      source.buffer = softNoise(); tone.type = 'bandpass'; tone.frequency.value = 900; tone.Q.value = 1.4;
+      source.connect(tone).connect(gain);
+      gain.gain.setValueAtTime(.001, now); gain.gain.exponentialRampToValueAtTime(.16, now + .03); gain.gain.exponentialRampToValueAtTime(.001, now + .42);
+      source.start(now, Math.random(), .45);
+      return;
+    }
+    // Rim brake pads: a thin squeal that wavers and dies away.
+    const osc = context.createOscillator(), wobble = context.createOscillator(), depth = context.createGain();
+    osc.type = 'triangle'; osc.frequency.value = spread(2350, 2900);
+    wobble.frequency.value = 17; depth.gain.value = 38; wobble.connect(depth).connect(osc.frequency);
+    osc.connect(gain);
+    gain.gain.setValueAtTime(.001, now); gain.gain.exponentialRampToValueAtTime(.045, now + .05); gain.gain.exponentialRampToValueAtTime(.001, now + .55);
+    osc.start(now); wobble.start(now); osc.stop(now + .6); wobble.stop(now + .6);
+  }
+  // The local rider: { type, speed } each frame, or null when on foot.
+  function ride(state, dt) {
+    if (!enabled || context?.state !== 'running') return;
+    const type = state?.type ?? null;
+    if (type !== rideType) {
+      // The stand kicks up as you set off and drops as you leave the ride.
+      if (!play('bike-stand', { rate: spread(.95, 1.05) })) play('tick', { gain: .9, rate: .55 });
+      if (rideVoice) { stopRide(rideVoice); rideVoice = null; }
+      for (const key of ['ride-bicycle', 'ride-motorbike']) loops.get(key)?.gain.gain.setTargetAtTime(0, context.currentTime, .12);
+      rideType = type; rideSpeed = 0;
+    }
+    if (!type) return;
+    const speed = Math.abs(state.speed), effort = Math.min(1, speed / (type === 'motorbike' ? 5 : 4.2));
+    // Hard braking from speed squeals once, then rests a moment.
+    brakeRest = Math.max(0, brakeRest - dt);
+    if (dt > 0 && rideSpeed > 1.1 && (rideSpeed - speed) / dt > 3.4 && !brakeRest) {
+      if (!play(type === 'motorbike' ? 'moto-brake' : 'bike-brake', { rate: spread(.95, 1.05) })) synthSqueal(type);
+      brakeRest = 1.2;
+    }
+    rideSpeed = speed;
+    const recorded = type === 'motorbike' ? 'moto-engine' : 'bike-roll';
+    if (clip(recorded)) {
+      steer('ride-' + type, recorded, type === 'motorbike' ? .45 + .55 * effort : Math.min(1, speed / 1.2) * (.4 + .6 * effort),
+        { bus: sfx, rate: .82 + .4 * effort });
+      return;
+    }
+    rideVoice ??= synthRide(type);
+    const now = context.currentTime, v = rideVoice;
+    v.gain.gain.setTargetAtTime(1, now, .1);
+    v.rollTone.frequency.setTargetAtTime(220 + 260 * effort, now, .1);
+    v.rollGain.gain.setTargetAtTime(Math.min(1, speed / 1.5) * (.05 + .07 * effort), now, .1);
+    for (const [osc, ratio] of v.oscillators) osc.frequency.setTargetAtTime((34 + 62 * effort) * ratio, now, .15);
+    v.tone?.frequency.setTargetAtTime(420 + 900 * effort, now, .15);
   }
 
   function synthStep() {
@@ -737,7 +832,15 @@ export function createVisitSound() {
       if (zone === nextZone && night === n) return;
       zone = nextZone; night = n; mix();
     },
-    step({foot,running,quiet=false,surface=indoor?'tile':'stone'}) {
+    step({foot,running,quiet=false,surface=indoor?'tile':'stone',paws=false}) {
+      // Grown-up pets pad along on soft paws, with a faint click of claws on hard floors.
+      if(paws){
+        const pad=surface==='tile'?'paw-tile':'paw-pavement';
+        const rate=spread(1.32,1.5)*(running?1.08:1),gain=(quiet?.4:running?.85:.62)*spread(.85,1.05);
+        if(!play(pad,{pan:foot==='left'?-.08:.08,gain:gain*1.4,rate:spread(.95,1.06)})&&
+          !play('footstep-'+surface,{take:Math.floor(Math.random()*6),pan:foot==='left'?-.08:.08,gain:gain*.55,rate}))synthStep();
+        return;
+      }
       const name='footstep-'+surface;
       const side=foot==='left' ? 0 : 3, key=name+side;
       const previous=recentFootstep.get(key);
@@ -762,6 +865,7 @@ export function createVisitSound() {
       });
     },
     cue(name, options) { if (name === 'errand') stinger(); return play(name, options); },
+    ride,
     // A line of dialogue (src/voice-lines.js), close by and centred.
     say: name => play(name, { solo: true }),
     murmur,

@@ -48,6 +48,17 @@ const SOUNDS = {
   // Footsteps, a few takes each so walking never sounds like one sample on repeat
   'step-pavement': ['A single footstep in canvas sneakers on dusty concrete pavement, close and dry, no reverb.', .5, { variants: 4 }],
   'step-tile': ['A single footstep in canvas sneakers on a polished tile floor indoors, close, slight room echo.', .5, { variants: 4 }],
+  // A grown-up pet walking: soft pads, a faint click of claws on hard floors
+  'paw-pavement': ['A single soft padded paw step of a large dog on dusty concrete pavement, a faint click of claws, close and dry, no reverb.', .5, { variants: 4 }],
+  'paw-tile': ['A single soft padded paw step of a large dog on a polished tile floor indoors, light claw tap, close, slight room echo.', .5, { variants: 4 }],
+
+  // Riding: the player's own bicycle or motorbike. Loops follow speed.
+  'bike-roll': ['Riding a bicycle on smooth asphalt: tyres humming on the road and the steady ticking of the rear hub freewheel, close, no wind noise.' + NO_MUSIC, 6, { loop: true }],
+  'moto-engine': ['Engine of a small 110cc moped motorbike ridden at steady speed, buzzing four-stroke putter, heard by the rider, close.' + NO_MUSIC, 6, { loop: true }],
+  'bike-brake': ['Bicycle rim brakes squeezed hard: a short thin squeal of brake pads as the bike slows, outdoors.', .8, { variants: 2 }],
+  'moto-brake': ['A small motorbike braking hard on asphalt, a brief tyre scuff and the engine dropping to idle.', 1],
+  'bike-stand': ['A bicycle kickstand flicked up with a light metal clack, outdoors, close.', .5, { variants: 2 }],
+  'door-slide': ['Automatic glass shop doors sliding open with a soft electric whir and rubber seal, outdoors entrance.', 1.4],
 
   // Traffic, played from each vehicle's position. Engines loop and follow the vehicle's speed.
   'car-engine': ['Engine of a small petrol saloon car cruising slowly past, steady low hum and tyre roll on asphalt, close.' + NO_MUSIC, 8, { loop: true }],
