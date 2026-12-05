@@ -141,7 +141,21 @@ export function poolTableGeometry(width,height,{cornerMouth=.118,sideMouth=.132,
       {x:width+drop,y:y+sy*drop,r:cornerDrop,aim:[width-corner*.42,y-sy*corner*.42],mouth:cornerMouth,corner:true},
     ];
   });
-  return {width,height,radius:R,segments,pockets};
+  // Cushion rubber outlines for drawing: each nose plus the jaws at its ends, out to the rail.
+  const back=.052,cushions=[];
+  const jawEnd=(i,j)=>[segments[i][2],segments[i][3],segments[j][2],segments[j][3]];
+  for(let r=0;r<2;r++){
+    const base=r*6,top=r?height:0,out=r?height+back:-back;
+    const [lx,ly,sx,sy]=jawEnd(base+2,base+4),[tx,ty,rx,ry]=jawEnd(base+5,base+3);
+    cushions.push([[corner,top],[width/2-side,top],[sx,sy],[sx,out],[lx,out],[lx,ly]]);
+    cushions.push([[width/2+side,top],[width-corner,top],[rx,ry],[rx,out],[tx,out],[tx,ty]]);
+  }
+  for(let r=0;r<2;r++){
+    const base=12+r*3,edge=r?width:0,out=r?width+back:-back;
+    const a=segments[base+1],b=segments[base+2];
+    cushions.push([[edge,corner],[edge,height-corner],[b[2],b[3]],[out,b[3]],[out,a[3]],[a[2],a[3]]]);
+  }
+  return {width,height,radius:R,segments,pockets,cushions};
 }
 
 /** Cue ball speed, spin and squirt for a stroke; spin is [side, height] with side>0 = right English, height>0 = follow. */

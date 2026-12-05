@@ -1,4 +1,5 @@
 import { golfHoles } from './park-golf-rules.js';
+import { poolPlayback } from './park-pool-rules.js';
 import { parkPavilionGames, nearestParkTable, parkGamePlace } from './accra-park-layout.js';
 
 const pavilionPlaces=Object.fromEntries(parkPavilionGames.map(({id,name,spots})=>{
@@ -28,7 +29,9 @@ export const modeLabel={solo:'Solo',npc:'vs NPC',multiplayer:'Multiplayer'};
 export const isParkTableEvent=id=>id==='dame'||id==='dominoes'||Object.hasOwn(pavilionPlaces,id);
 export const eventCapacity=game=>events[game]?.maxPlayers??2;
 export const supportsSolo=game=>events[game]?.solo!==false;
-export const shotPace=game=>game==='eight-ball'||game==='mini-golf'?1620:0;
+// Pool waits for the shot to finish replaying (a little less, so the next stroke is never refused).
+export const shotPace=(game,state)=>game==='eight-ball'&&state?.last?.duration!==undefined?
+  Math.max(400,Math.round(poolPlayback(state.last.duration)*1000)-500):game==='eight-ball'||game==='mini-golf'?1620:0;
 export const eventScoreLabel=(game,points)=>game==='mini-golf'?`${100-points} strokes`:`${points} pts`;
 export const onPuttingCourse=(x,z,y)=>Math.abs(y)<.65&&golfHoles.some(({world:[left,top],width,height})=>
   x>=left-.65&&x<=left+width+.65&&z>=top-.7&&z<=top+height+1.25);

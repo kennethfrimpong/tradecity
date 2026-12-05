@@ -94,7 +94,7 @@ export function movePool(state,seat,move) {
   if(!foul&&!state.breaking&&!state.groups[seat]&&pot){
     state.groups[seat]=ballGroup(pot[0]);state.groups[1-seat]=3-state.groups[seat];
   }
-  state.last={seat,...aim,speed,start,potted,foul,reason,first,break:state.breaking,pocket:pocketValid?nominated:null};
+  state.last={seat,...aim,speed,duration:result.duration,start,potted,foul,reason,first,break:state.breaking,pocket:pocketValid?nominated:null};
   if(eight){
     if(state.breaking)spot(balls,8);
     else {
@@ -206,3 +206,7 @@ export function poolBot(state,seat,random,difficulty='medium'){
   const aim=near?degrees(near.ball[0]-from[0],near.ball[1]-from[1]):0;
   return finish({angle:aim,power:poolPower(Math.min(5,1.6+(near?.d??1)*.9)),spin:[0,0],pocket:0,...(state.ballInHand?{cue:from}:{})});
 }
+
+// Shots replay in real time; a long slow roll-out runs faster after six seconds.
+export const poolPlayback=duration=>duration<=6?duration:6+(duration-6)/2.5;
+export const poolSimTime=elapsed=>elapsed<=6?elapsed:6+(elapsed-6)*2.5;

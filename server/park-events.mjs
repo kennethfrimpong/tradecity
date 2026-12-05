@@ -157,8 +157,8 @@ export function createParkEvents({send,record,requestBoard,boardAudio,audience,n
     if(message.revision!==state.revision||time<current.shotAt)return;
     const seat=current.people.indexOf(player);
     if(playEvent(state,seat,message,random)){
-      current.shotAt=time+shotPace(current.game);
-      current.botAt=time+Math.max(530,shotPace(current.game));
+      current.shotAt=time+shotPace(current.game,state);
+      current.botAt=time+Math.max(530,shotPace(current.game,state))+(current.game==='eight-ball'?2600:0);
       change(current,time);
     }
   }
@@ -182,8 +182,9 @@ export function createParkEvents({send,record,requestBoard,boardAudio,audience,n
       if(session.mode!=='npc'||time<session.botAt)continue;
       const move=npcAction(state,random);
       if(move&&playEvent(state,1,move,random)){
-        session.shotAt=time+shotPace(session.game);
-        session.botAt=time+Math.max(620,shotPace(session.game));change(session,time);
+        session.shotAt=time+shotPace(session.game,state);
+        // The NPC's own shot plays out (with its cue strike) before the player is up.
+        session.botAt=time+Math.max(620,shotPace(session.game,state))+(session.game==='eight-ball'?2600:0);change(session,time);
       }
     }
   }
