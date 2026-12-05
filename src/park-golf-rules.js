@@ -5,7 +5,7 @@ const green=(name,world,tee,cup,barriers=[],slope=null,guide=[])=>({
   name,world,tee,guide, ...common, holes:[{x:cup[0],y:cup[1],r:.215,max:2.2}],barriers,slope,
 });
 export const golfHoles=[
-  green('The Straight',[9.6,161.8],[.64,1.60],[6.54,1.60]),
+  green('The Straight',[9.6,161.8],[.64,1.60],[6.54,1.02]),
   green('The Gate',[19.85,161.8],[.64,.77],[6.62,2.40],
     [{x:3.49,y:.0,w:.30,h:1.84}],null,[[2.8,2.52],[4.7,2.44]]),
   green('The Ridge',[30.1,161.8],[.65,2.53],[6.72,.67],

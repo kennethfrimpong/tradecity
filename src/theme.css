@@ -528,6 +528,8 @@ body:has(dialog.rec-dialog[open], dialog:modal) .visit-actions { visibility: hid
   font: 900 13px/1 var(--tc-display);
 }
 .local-map-controls button:not(:disabled):hover { background: var(--tc-sun); }
+/* At the zoom limit a button stays visible, just greyed, instead of fading into the map. */
+.local-map-controls button:disabled { opacity: 1; color: rgb(43 35 48 / .3); background: rgb(249 242 232 / .85); cursor: default; }
 .atlas-search input {
   min-height: 50px;
   border: var(--tc-line);

@@ -23,6 +23,9 @@ export function productGroup(product, shopId) {
 }
 
 export function kioskShelf({products, state, group, photo, price, available, card}) {
+  // A handful of products fits on one screen: search, sort and filters would only get in the way.
+  if(products.length<=6)return h('div.kiosk-shelf',h('div.kiosk-results',h('section.kiosk-products-section',
+    products.length?h('div.kiosk-item-grid',products.map(card)):h('p.kiosk-empty','Nothing on sale here yet.'))));
   const groups=new Map();
   for(const item of products){
     const label=group(item);

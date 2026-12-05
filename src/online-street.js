@@ -1,5 +1,6 @@
 // The shared street on TradeCity's own room server (server/rooms.mjs). Turned on by `?online` in
-// the link, optionally with a name: `?online=Kwasi`. Other players walk the street as
+// the link, optionally with a name for a new guest: `?online=Kwasi` (a saved profile's name wins,
+// so two test windows need different origins, e.g. localhost and 127.0.0.1). Other players walk the street as
 // townspeople, a small name tag shows only when you're close, and the caption under the place
 // name says how many people are on your copy of the street. Nothing else on screen.
 import * as THREE from 'three';

@@ -14,7 +14,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 :root { background: var(--tc-paper); color: var(--tc-night); }
 * { box-sizing: border-box; }
-body { margin: 0; min-height: 100vh; font: 500 15px/1.45 var(--tc-body); background: var(--tc-paper); color: var(--tc-night); }
+body { margin: 0; display: flow-root; min-height: 100vh; font: 500 15px/1.45 var(--tc-body); background: var(--tc-paper); color: var(--tc-night); }
 h1, h2, h3 { font-family: var(--tc-display); font-weight: 800; line-height: 1.1; margin: 0 0 .5em; }
 h1 { font-size: 22px; } h2 { font-size: 18px; } h3 { font-size: 15px; }
 p { margin: 0 0 .75em; }

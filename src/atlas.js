@@ -180,7 +180,7 @@ export function createAtlas({dialog,player,findRoute,resetInputs,onClose,liftCon
       const featured=!query&&filter==='nearby'?destinations.filter(place=>place.featured):[];
       if(featured.length){
         const label=document.createElement('h3');
-        label.textContent='At Mall Crossing';
+        label.textContent='Featured stores';
         list.append(label);
         featured.forEach(addPlace);
       }

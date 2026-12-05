@@ -87,10 +87,14 @@ export function createRealCounter(dialog, viewOrder, shopHelp) {
     return [head(store.name, 'Checkout'), help, body, footer];
   }
 
+  // Signing in shouldn't hide what you're about to buy.
+  const basketSummary = () => h('ul.real-summary.real-basket-preview', lines().map(l => h('li', h('span', `${l.qty} × ${l.name}`), h('span', cedis(l.price * l.qty)))),
+    h('li.total', h('span', 'Basket total'), h('span', cedis(subtotal()))));
+
   function signIn(body, footer) {
     if (preview) {
       const problem = h('p.real-error');
-      clear(body, h('h2', 'Try a demo order'), h('p.real-hint', 'Use sample details. Checkout simulates payment without charging you.'),
+      clear(body, basketSummary(), h('h2', 'Try a demo order'), h('p.real-hint', 'Use sample details. Checkout simulates payment without charging you.'),
         h('button.district-primary', { onclick: async e => {
           const button = e.currentTarget;
           button.disabled = true;
@@ -123,7 +127,7 @@ export function createRealCounter(dialog, viewOrder, shopHelp) {
         note.textContent = `We sent a code to ${r.sentTo}.`; step1.hidden = true; step2.hidden = false; code.focus();
       } catch (err) { problem.textContent = err.message; }
     } }, h('label', 'Your phone number or email', address), h('button.district-primary', { type: 'submit' }, 'Send me a code'));
-    clear(body, h('h2', 'Sign in to order'), note, step1, step2, problem);
+    clear(body, basketSummary(), h('h2', 'Sign in to order'), note, step1, step2, problem);
     address.focus();
   }
 
