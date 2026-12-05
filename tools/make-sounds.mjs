@@ -1,6 +1,7 @@
 // TradeCity's sounds, made once with ElevenLabs sound effects (model SFX v3) and kept in the repo.
 //   node tools/make-sounds.mjs --dry     what would be made and roughly what it costs
 //   node tools/make-sounds.mjs           make missing clips, write src/sound-manifest.json and tools/out/sound-review.html
+//                                        (a clip whose new take is not made yet keeps playing its previous recording)
 //   --only=abena-hello,pay               make only these (others stay missing until a later run);
 //                                        a trailing * matches a prefix: --only=talk-*  or  --only=talk-staff*
 //   --no-voices                          skip the spoken lines (src/voice-lines.js, spoken with Eleven v4)
@@ -148,11 +149,14 @@ async function speak(x) {
     method: 'POST', headers: { 'xi-api-key': KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ text: x.say, model_id: VOICE_MODEL }),
   });
 }
+// A refused take stops the run, but what was already made is still normalised and listed below,
+// so a re-run neither pays for it twice nor leaves it unnormalised.
+let failed = false;
 for (const x of todo) {
   let r = x.voice ? await speak(x) : await generate(x, x.loop);
   // If this model refuses the loop flag, fall back to a plain clip; the engine crossfades its ends.
   if (!r.ok && !x.voice && x.loop && r.status === 422) r = await generate(x, false);
-  if (!r.ok) { console.error(x.name, r.status, (await r.text()).slice(0, 200)); process.exit(1); }
+  if (!r.ok) { console.error(x.name, r.status, (await r.text()).slice(0, 200)); failed = true; break; }
   writeFileSync(file(x), Buffer.from(await r.arrayBuffer()));
   console.log('made', x.name, x.take ? '#' + (x.take + 1) : '');
 }
@@ -175,13 +179,29 @@ for (const x of plan.filter(x => normalizeAll || todo.includes(x) && existsSync(
   renameSync(tmp, path);
 }
 
+// The manifest lists only takes that exist. A clip whose new take is not made yet (an edited prompt
+// or line, or one left out by --only or --no-voices) keeps its previous recording until it is,
+// so a partial run never points the game at a missing file or silences a line.
+const manifestUrl = new URL('src/sound-manifest.json', root);
+const previous = (() => { try { return JSON.parse(readFileSync(manifestUrl, 'utf8')).clips ?? {}; } catch { return {}; } })();
+const made = name => existsSync(new URL(name, audioDir));
 const manifest = { version: 1, model: MODEL, clips: {} };
-for (const x of plan) (manifest.clips[x.name] ??= { loop: Boolean(x.loop), files: [] }).files.push(`${x.id}.mp3`);
-writeFileSync(new URL('src/sound-manifest.json', root), JSON.stringify(manifest, null, 2) + '\n');
+for (const x of plan) {
+  const entry = manifest.clips[x.name] ??= { loop: Boolean(x.loop), files: [] };
+  if (made(`${x.id}.mp3`)) entry.files.push(`${x.id}.mp3`);
+}
+const waiting = [];
+for (const [name, entry] of Object.entries(manifest.clips)) {
+  if (entry.files.length) continue;
+  const old = (previous[name]?.files ?? []).filter(made);
+  if (old.length) { entry.files = old; waiting.push(name); } else delete manifest.clips[name];
+}
+writeFileSync(manifestUrl, JSON.stringify(manifest, null, 2) + '\n');
 console.log('wrote src/sound-manifest.json');
+if (waiting.length) console.log(`${waiting.length} clips keep their previous take until the new one is made`);
 
-// Remove clips no longer in the plan (old prompts).
-const keep = new Set(plan.map(x => `${x.id}.mp3`));
+// Remove takes nothing uses any more: not in the plan and not kept above.
+const keep = new Set([...plan.map(x => `${x.id}.mp3`), ...Object.values(manifest.clips).flatMap(c => c.files)]);
 for (const f of readdirSync(audioDir)) if (f.endsWith('.mp3') && !keep.has(f) && !f.endsWith('.tmp.mp3')) { unlinkSync(new URL(f, audioDir)); console.log('removed stale', f); }
 
 // A page to listen to every clip.
@@ -192,3 +212,4 @@ writeFileSync(new URL('sound-review.html', outDir), `<!doctype html><meta charse
 <h1>TradeCity sounds</h1><p>Click to play; loops play until clicked again.</p>${rows}
 <script>let a,cur;document.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(a){a.pause();cur.classList.remove('on');if(cur===b){a=cur=null;return}}a=new Audio(b.dataset.src);cur=b;a.loop=b.dataset.loop==='true';a.onended=()=>b.classList.remove('on');a.play();b.classList.add('on')}</script>`);
 console.log('wrote tools/out/sound-review.html');
+if (failed) process.exit(1);
