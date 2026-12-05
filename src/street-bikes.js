@@ -10,11 +10,17 @@ const {clamp,damp,lerp,smoothstep}=THREE.MathUtils;
 // Sent as the avatar pose to other players. 0-4 are walking, sitting, kneeling, jumping, crouching.
 export const BIKE_POSE={bicycle:5,motorbike:6};
 export const bikeType=pose=>pose===5?'bicycle':pose===6?'motorbike':null;
-// Speeds in metres a second; the room protocol carries up to 5.1.
+// Speeds in metres a second. Running is about 4.8, so both rides are clearly quicker:
+// the bicycle settles near 6.5 and the motorbike near 10.4. Other players see the ride
+// from its positions, so these aren't limited by the speed byte the room protocol carries.
+// drag and aero always act; coast is the extra slowing (freewheel, engine braking) off the throttle.
 const HANDLING={
-  bicycle:{top:4.2,reverse:.85,push:2.3,brake:5.4,drag:.30,steer:.62},
-  motorbike:{top:5.0,reverse:1.0,push:3.6,brake:6.8,drag:.22,steer:.55},
+  bicycle:{top:7,reverse:.85,push:2.6,brake:6.0,drag:.45,aero:.006,coast:.55,steer:.62},
+  motorbike:{top:11,reverse:1.0,push:4.2,brake:8.0,drag:.32,aero:.005,coast:1.1,steer:.55},
 };
+// A stall this long (seconds) against something solid is a crash. The controller can return
+// almost no movement for a single step on a road seam, and that mustn't stop the ride.
+const CRASH_TIME=.1;
 const MOUNT_TIME=.5,LEAVE_TIME=.45;
 const angleDelta=(to,from)=>Math.atan2(Math.sin(to-from),Math.cos(to-from));
 const v=new THREE.Vector3(),w=new THREE.Vector3();
@@ -125,16 +131,17 @@ export function mountRider(scene,avatar,type){
 }
 
 // Where the bikes wait: along the kerb, clear of the shopfront walkway the townspeople use.
-// Each faces west down the pavement (facing -x).
-const WEST=-Math.PI/2;
+// Each stands angled toward Junction Road (facing between north, -z, and west, -x), so a bike
+// you get on points at the road and not into the next bike in the rack.
+const TO_ROAD=-Math.PI/4;
 const STANDS=[
   // Mall crossing, a few steps left of the arrival point.
-  {type:'bicycle',x:-3.45,z:19.55,facing:WEST},
-  {type:'bicycle',x:-5.15,z:19.55,facing:WEST},
-  {type:'motorbike',x:-8.35,z:19.55,facing:WEST},
+  {type:'bicycle',x:-3.45,z:19.55,facing:TO_ROAD},
+  {type:'bicycle',x:-5.15,z:19.55,facing:TO_ROAD},
+  {type:'motorbike',x:-8.35,z:19.55,facing:TO_ROAD},
   // Market Lane corner.
-  {type:'bicycle',x:46.1,z:19.55,facing:WEST},
-  {type:'motorbike',x:47.9,z:19.55,facing:WEST},
+  {type:'bicycle',x:46.1,z:19.55,facing:TO_ROAD},
+  {type:'motorbike',x:47.9,z:19.55,facing:TO_ROAD},
 ];
 const PARKED_FIT={stature:1.55,arm:.55,shoulderHeight:.47,shoulderWidth:.19};
 
@@ -164,7 +171,7 @@ export function createStreetBikes(scene,{player,capsule,physics=null,bump=()=>{}
   }
   for(const {type,x,z,facing} of STANDS)park(type,x,0,z,facing);
 
-  let rider=null,mode=null,clock=0,speed=0,steer=0,lean=0,yawRate=0;
+  let rider=null,mode=null,clock=0,speed=0,steer=0,lean=0,yawRate=0,stalled=0;
   function nearest(maxDistance=1.35){
     let found=null,best=maxDistance;
     for(const bike of parked){
@@ -179,7 +186,7 @@ export function createStreetBikes(scene,{player,capsule,physics=null,bump=()=>{}
     release(bike);
     disposeGroup(bike.group);
     rider=mountRider(scene,avatar,bike.type);
-    mode='mounting';clock=0;speed=steer=lean=yawRate=0;
+    mode='mounting';clock=0;speed=steer=lean=yawRate=stalled=0;
     player.x=bike.x;player.z=bike.z;player.facing=bike.facing;
     player.vx=player.vz=0;
     capsule.place(bike.x,bike.y,bike.z);
@@ -223,10 +230,11 @@ export function createStreetBikes(scene,{player,capsule,physics=null,bump=()=>{}
         else clock=0;
       }
       let accel;
-      if(throttle>.15)accel=speed<-.05?handling.brake:handling.push*throttle*(1-Math.max(0,speed)/handling.top);
+      // Full push until close to top speed, then it tapers off.
+      if(throttle>.15)accel=speed<-.05?handling.brake:handling.push*throttle*(1-(Math.max(0,speed)/handling.top)**4);
       else if(throttle<-.15)accel=speed>.05?-handling.brake:-handling.push*.6*(1+speed/handling.reverse);
-      else accel=0;
-      accel-=Math.sign(speed)*(handling.drag+.03*speed*speed);
+      else accel=-Math.sign(speed)*handling.coast;
+      accel-=Math.sign(speed)*(handling.drag+handling.aero*speed*speed);
       const before=speed;
       speed=clamp(speed+accel*dt,-handling.reverse,handling.top);
       if(Math.abs(throttle)<=.15&&Math.sign(speed)!==Math.sign(before))speed=0;
@@ -247,8 +255,10 @@ export function createStreetBikes(scene,{player,capsule,physics=null,bump=()=>{}
       }
       player.grounded=motion.grounded;player.jumpVelocity=motion.verticalSpeed;
       const distance=(player.x-oldX)*forwardX+(player.z-oldZ)*forwardZ;
-      // Ran into something: the ride stops short.
-      if(Math.abs(speed)>.6&&Math.abs(distance)<Math.abs(speed)*dt*.45){speed*=.25;bump();}
+      // Ran into something: the ride stops short once the stall lasts.
+      const stuck=Math.abs(speed)>.6&&Math.abs(distance)<Math.abs(speed)*dt*.45;
+      stalled=stuck?stalled+dt:0;
+      if(stalled>=CRASH_TIME){speed*=.25;stalled=0;bump();}
       // Stopped, it tips a little onto the left foot.
       lean=damp(lean,clamp(Math.atan2(speed*yawRate,9.81),-.5,.5)-(Math.abs(speed)<.3?.07*mountAmount:0),5,dt);
       player.vx=player.vz=0;

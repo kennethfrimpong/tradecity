@@ -918,7 +918,8 @@ function boardAction(){
     point:watchTarget,y:1.40,label:'Watch '+watchTarget.name,run:()=>watchButton.click(),source:watchButton,
   };
   if(bikes?.active())return {point:player,y:1.25,label:'Get off',run:()=>bikes.dismount(),source:bikePrompt};
-  const bike=!seated&&player.grounded&&!player.crouched&&!hideSeek.active()?bikes?.near():null;
+  // Not player.grounded: it flickers for a step on pavement seams. near() checks you're level with the bike.
+  const bike=!seated&&!player.crouched&&!hideSeek.active()?bikes?.near():null;
   if(bike)return {point:bike,y:1.05,label:bike.type==='motorbike'?'Ride motorbike':'Ride bicycle',
     run:()=>{if(!modalOpen()&&!riding&&!transitionSeat){atlas?.manual();bikes.mount(world.player,bike);}},source:bikePrompt};
   const close=nearbySeat();
@@ -1090,7 +1091,9 @@ let social={tick(){},info(){return null;}};
 function updateHint() {
   const inside = inRoom();
   const atCounter = counterRange();
-  const seat = !seated && !transitionSeat && nearbySeat();
+  // On a bike, E means getting off: the street's other E prompts step aside until you're on foot.
+  const onBike = Boolean(bikes?.active());
+  const seat = !seated && !transitionSeat && !onBike && nearbySeat();
   updateChallenge();
   sitButton.hidden = !seated && !(seat && player.grounded);
   const sitLabel = seated ? 'Stand' : seat ? `Sit on ${seat.label}` : 'Sit';
@@ -1098,7 +1101,7 @@ function updateHint() {
   const chatting = performance.now()<speechUntil && !atCounter;
   speech.hidden = !chatting;
   const seller=vendor();
-  const talk = !atCounter && !chatting && seller;
+  const talk = !atCounter && !chatting && !onBike && seller;
   talkButton.hidden = !talk;
   if (talk) {
     const label = seller.label;
@@ -1112,8 +1115,8 @@ function updateHint() {
   const inLift=liftControl?.busy();
   const floor=inArcade?mallLevels[floorNumber(player.y)]:null;
   const nearLift=!inLift&&inArcade&&liftControl?.near();
-  shopButton.hidden=!shop||inLift;
-  liftButton.hidden=!nearLift;
+  shopButton.hidden=!shop||inLift||onBike;
+  liftButton.hidden=!nearLift||onBike;
   // Verb and shop name are set apart so a phone can put the name on its own smaller line.
   const shopLabel=shop?.food?['Order at',shop.name]:['Browse',shop?.name];
   if (shop) actionLabel(shopButton,...shopLabel);
@@ -1124,7 +1127,7 @@ function updateHint() {
   parkEvents.update();
   hideSeek.update();
   dispatch?.update();
-  watchTarget=!seated&&!transitionSeat&&!riding&&!hideSeek.active()&&Math.abs(player.y)<.65
+  watchTarget=!seated&&!transitionSeat&&!riding&&!onBike&&!hideSeek.active()&&Math.abs(player.y)<.65
     ? parkGameTables.find(table=>Math.hypot(player.x-table.x,player.z-table.z)<2.65&&
       liveTables.some(game=>game.table===table.tableId&&!game.positions.some(([id])=>id===localId)))
     :null;
@@ -1145,7 +1148,7 @@ function updateHint() {
     hint.hidden = !next;
     lastHint = next;
   }
-  orderButton.hidden = !atCounter;
+  orderButton.hidden = !atCounter || onBike;
   const business = businessAt(player.x,player.z);
   const location = inLift?mallName:shop?shop.name:business?business.name:floor?floor.name:inside?waakyeShop.name:
     playerArea(player);
@@ -1353,12 +1356,14 @@ function updateCamera(dt, first = false) {
   const pitchSin = Math.sin(view.pitch);
   const pitchCos = Math.cos(view.pitch);
   const indoors = inRoom() || insideMall(view.x,view.z) || Boolean(businessAt(view.x,view.z));
-  const restDistance = riding ? 5.6 : seated?.spot.tableId ? 2.2 : seated ? 1.34 : indoors ? (mobile() ? 2.6 : 2.82) : (mobile() ? 4.05 : 4.25);
+  const onBike = view===player && Boolean(bikes?.active());
+  const restDistance = riding ? 5.6 : onBike ? 4.9 : seated?.spot.tableId ? 2.2 : seated ? 1.34 : indoors ? (mobile() ? 2.6 : 2.82) : (mobile() ? 4.05 : 4.25);
   const side = playingTable?.74:indoors?.21:.42;
   const seatLower = view===player&&player.crouched?.49:player.pose === 2 ? .58 : player.pose === 1 ? .28 : 0;
   cameraElevation = THREE.MathUtils.damp(cameraElevation,view.y - seatLower,10,dt);
 
-  anchor.set(view.x + cos * side, 1.47 + cameraElevation, view.z + sin * side);
+  const rise = onBike ? .55 : 0;
+  anchor.set(view.x + cos * side, 1.47 + rise + cameraElevation, view.z + sin * side);
   focusPoint.set(view.x + sin * 1.77 + cos * side, (playingTable?1.79:1.51) + cameraElevation, view.z - cos * 1.77 + sin * side);
   camDirection.set(-sin * pitchCos, pitchSin, cos * pitchCos);
   ray.set(anchor, camDirection);
