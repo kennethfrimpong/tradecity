@@ -1,18 +1,16 @@
 import * as THREE from 'three';
 import { parkGameTables,parkGameSeat } from './accra-park-layout.js';
 import { golfHoles } from './park-golf-rules.js';
-import { poolSurface } from './park-pool-rules.js';
 
 const flat={shadow:false};
 const material=(color,roughness=.76)=>new THREE.MeshStandardMaterial({color,roughness});
 
 export function buildNewParkGames(b,m,paintedSign){
-  const {box,block,cylinder,ellipsoid,floor,mesh,seat}=b;
+  const {box,block,cylinder,floor,mesh,seat}=b;
   const bronze=material('#c29a5c',.46), black=material('#182b25'), timber=material('#76513c'), ivory=material('#dbc9a6');
   const felt=material('#366951'), greens=[material('#698c50'),material('#678344'),material('#597c51')];
   const base=m.paver[3].clone();base.color.set('#ccbca2');
   const cloth=material('#e3b47f'), line=material('#8f6a55');
-  const ballColors=['#fff6dc','#ddb94b','#375eab','#aa4937','#865889','#da803f','#2d6447','#7f4939','#252c27'].map(color=>material(color,.3));
 
   function board(title,detail,x,z,width,facing=0,y=1.55){
     const plaque=paintedSign([
@@ -61,24 +59,13 @@ export function buildNewParkGames(b,m,paintedSign){
     const {x,z,id,station}=table;
     const pool=id==='eight-ball',w=pool?2.77:1.42,d=pool?1.50:.92;
     box(x,.74,z,w,.24,d,timber);
-    box(x,.874,z,w-.14,.027,d-.13,pool?felt:cloth,flat);
+    if(!pool)box(x,.874,z,w-.14,.027,d-.13,cloth,flat);
     for(const dx of [-w*.33,w*.33])for(const dz of [-d*.34,d*.34]){
       box(x+dx,.36,z+dz,.095,.72,.095,black);box(x+dx,.045,z+dz,.145,.075,.15,timber);
     }
     block(x,z,w,d,0,.886,true);
+    // The 8-ball table top (cloth, cushions, pockets and balls) is built live by park-pool-3d.js.
     if(pool){
-      for(const edge of [-1,1]){
-        for(const side of [-1,1])box(x+side*.68,.909,z+edge*.704,1.18,.05,.08,black);
-        box(x+edge*1.332,.906,z,.075,.05,1.20,black);
-      }
-      for(const pocket of poolSurface.holes){
-        cylinder(x+pocket.x-poolSurface.width/2,.893,z+pocket.y-poolSurface.height/2,.074,.07,.025,black,flat,14);
-      }
-      for(let column=0;column<5;column++)for(let row=0;row<=column;row++){
-        ellipsoid(x+.42+column*.049,.913,z+(row-column*.5)*.057,.028,.028,.028,ballColors[(column*2+row+1)%8+1],flat);
-      }
-      ellipsoid(x-.68,.914,z,.029,.029,.029,ballColors[0],flat);
-      box(x-.27,.900,z+.44,.95,.02,.021,ivory,{rotation:[0,.12,0],shadow:false});
     }else if(id==='kite-calabash'){
       for(const [index,color] of ['#995740','#5c638d','#4a7868','#bc8648'].entries()){
         box(x+(index-1.5)*.23,.9,z,.14,.014,.21,material(color),{rotation:[0,(index-1.5)*.23,0],shadow:false});
@@ -91,7 +78,8 @@ export function buildNewParkGames(b,m,paintedSign){
     }
     const label=paintedSign([{text:station,y:41,size:76,family:'Georgia',weight:700,color:'#f7e6bd'}],'#26483a',210,86);
     mesh(new THREE.PlaneGeometry(.29,.105),label,x,.749,z+d/2+.002,{shadow:false});
-    for(const side of [-1,1,-2,2].slice(0,table.seats)){
+    // Pool is played standing, so the billiards tables have no chairs.
+    for(const side of [-1,1,-2,2].slice(0,pool?0:table.seats)){
       const spec=parkGameSeat(table,side);
       chair({...spec,tableId:table.tableId,index:[-1,1,-2,2].indexOf(side)});
     }

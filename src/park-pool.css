@@ -1,0 +1,127 @@
+/* Parkside Billiards playing screen. Festival paint: Night keylines, hard offset
+   shadows, Unbounded labels, Magenta / Sun / Cyan accents with Night text. */
+#park-event-dialog.rec-dialog[data-pool-view="true"]{
+  position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;
+  border:0;border-radius:0;background:transparent;box-shadow:none;overflow:hidden;color:#fff;
+}
+#park-event-dialog.rec-dialog[data-pool-view="true"]::backdrop{background:transparent}
+#park-event-dialog.rec-dialog[data-pool-view="true"] .rec-head{
+  position:absolute;z-index:6;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));
+  padding:0;background:transparent;box-shadow:none;border:0;
+}
+#park-event-dialog.rec-dialog[data-pool-view="true"] .rec-title,#park-event-dialog.rec-dialog[data-pool-view="true"] .rec-table-caption,
+#park-event-dialog.rec-dialog[data-pool-view="true"] .park-event-tabs,#park-event-dialog.rec-dialog[data-pool-view="true"] .rec-footer:has(span:empty){display:none}
+#park-event-dialog.rec-dialog[data-pool-view="true"] .rec-head-actions{gap:6px}
+#park-event-dialog.rec-dialog[data-pool-view="true"] .rec-head-actions>*:not(.rec-game-menu):not(.rec-close){display:none}
+#park-event-dialog.rec-dialog[data-pool-view="true"] .rec-close,#park-event-dialog.rec-dialog[data-pool-view="true"] .rec-game-menu summary{
+  background:var(--tc-night,#14112B);color:#fff;border:3px solid var(--tc-night,#14112B);box-shadow:3px 3px 0 #0008;
+  width:42px;min-width:42px;min-height:42px;border-radius:12px;
+}
+#park-event-dialog.rec-dialog[data-pool-view="true"] .rec-footer{position:absolute;z-index:6;left:50%;bottom:12px;transform:translateX(-50%);
+  background:var(--tc-night,#14112B);border-radius:10px;padding:6px 12px;font-size:.78rem}
+
+.pool-hud{position:absolute;inset:0;font-family:var(--tc-body,Manrope,system-ui,sans-serif);user-select:none;-webkit-user-select:none;
+  --night:#14112B;--sun:#FFD43B;--magenta:#FF3D8B;--cyan:#2DD4E8;--paper:#F4F1FF}
+.pool-table-2d{position:absolute;inset:0;width:100%;height:100%;background:#1E1A40;touch-action:none;display:none}
+.pool-hud[data-mode="2d"] .pool-table-2d{display:block}
+.pool-touch{position:absolute;inset:0;touch-action:none;cursor:crosshair}
+.pool-hud[data-mode="2d"] .pool-touch{display:none}
+.pool-hud[data-turn="false"] .pool-touch,.pool-hud[data-turn="false"] .pool-table-2d{cursor:default}
+
+.pool-bar{position:absolute;z-index:3;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;gap:8px;max-width:calc(100vw - 130px);pointer-events:none}
+.pool-vs{font:800 .62rem/1 var(--tc-display,'Unbounded',sans-serif);color:#fff;text-shadow:1px 1px 0 var(--night);opacity:.85}
+.pool-chip{display:grid;grid-template-columns:auto auto;align-items:center;column-gap:7px;row-gap:3px;min-width:0;
+  background:var(--night);color:#fff;border:3px solid var(--night);border-radius:12px;padding:5px 10px 6px;box-shadow:4px 4px 0 #0007}
+.pool-chip b{font:800 .74rem/1.1 var(--tc-display,'Unbounded',sans-serif);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:13ch}
+.pool-chip-group{font-size:.62rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#C9C5E6}
+.pool-chip-dots{grid-column:1/-1;display:flex;gap:3px;min-height:0}
+.pool-chip-dots:empty{display:none}
+.pool-chip-dots i{width:9px;height:9px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1.5px #ffffff30}
+.pool-chip-dots i[data-stripe="true"]{background:linear-gradient(#fff 0 28%,var(--c) 28% 72%,#fff 72%)}
+.pool-chip-dots i[data-gone="true"]{opacity:.22;transform:scale(.7)}
+.pool-chip[data-turn="true"]{background:var(--sun);color:var(--night)}
+.pool-chip[data-turn="true"] .pool-chip-group{color:#4a3d00}
+.pool-chip[hidden]{display:none}
+.pool-chip[hidden]+.pool-vs,.pool-vs:has(+.pool-chip[hidden]){display:none}
+
+.pool-status{position:absolute;z-index:3;top:calc(max(10px,env(safe-area-inset-top)) + 62px);left:50%;transform:translateX(-50%);
+  margin:0;padding:5px 11px;border-radius:9px;background:#14112Bd9;color:#fff;font-size:.76rem;font-weight:700;white-space:nowrap;pointer-events:none;
+  max-width:calc(100vw - 24px);overflow:hidden;text-overflow:ellipsis}
+.pool-status:empty{display:none}
+.pool-toast{position:absolute;z-index:4;top:30%;left:50%;transform:translate(-50%,-8px) rotate(-1.5deg) scale(.96);opacity:0;pointer-events:none;
+  background:var(--paper);color:var(--night);border:3px solid var(--night);border-radius:14px;box-shadow:6px 6px 0 var(--night);
+  padding:10px 16px;font:800 clamp(.8rem,2.6vw,1rem)/1.25 var(--tc-display,'Unbounded',sans-serif);text-align:center;max-width:min(88vw,480px);
+  transition:opacity .18s,transform .18s}
+.pool-toast[data-show="true"]{opacity:1;transform:translate(-50%,0) rotate(-1.5deg)}
+.pool-toast[data-tone="foul"]{background:var(--magenta)}
+.pool-toast[data-tone="pot"]{background:var(--sun)}
+.pool-toast[data-tone="win"]{background:var(--cyan)}
+
+.pool-left,.pool-right{position:absolute;z-index:3;bottom:max(16px,env(safe-area-inset-bottom));display:flex;align-items:flex-end;gap:10px}
+.pool-left{left:max(14px,env(safe-area-inset-left))}
+.pool-right{right:max(14px,env(safe-area-inset-right))}
+.pool-hud[data-turn="false"] .pool-left,.pool-hud[data-turn="false"] .pool-right{opacity:0;pointer-events:none;transform:translateY(12px)}
+.pool-left,.pool-right{transition:opacity .2s,transform .2s}
+
+.pool-spin{display:grid;justify-items:center;gap:3px;background:none;border:0;padding:0;cursor:pointer;color:#fff;font:inherit}
+.pool-spin small,.pool-power small{font:800 .56rem/1 var(--tc-display,'Unbounded',sans-serif);letter-spacing:.06em;text-transform:uppercase;text-shadow:1px 1px 0 var(--night)}
+.pool-spin-ball{position:relative;width:54px;height:54px;border-radius:50%;background:#FBF6EA;border:3px solid var(--night);box-shadow:4px 4px 0 var(--night)}
+.pool-spin-ball i,.pool-spin-face i{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--magenta);border:2px solid var(--night)}
+.pool-spin-panel{position:absolute;bottom:calc(100% + 12px);left:0;display:grid;justify-items:center;gap:8px;
+  background:var(--night);border:3px solid var(--night);border-radius:16px;padding:12px;box-shadow:6px 6px 0 #0009}
+.pool-spin-panel[hidden]{display:none}
+.pool-spin-face{position:relative;width:150px;height:150px;border-radius:50%;background:#FBF6EA;touch-action:none;cursor:crosshair;
+  box-shadow:inset -10px -12px 0 #00000014}
+.pool-spin-face i{width:22px;height:22px;margin:-11px 0 0 -11px;border-width:3px}
+.pool-spin-cross{position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(#14112B30,#14112B30) center/1.5px 84% no-repeat,linear-gradient(#14112B30,#14112B30) center/84% 1.5px no-repeat}
+.pool-spin-face::after{content:"";position:absolute;inset:8%;border-radius:50%;border:2px dashed #14112B40;pointer-events:none}
+.pool-spin-label{font-size:.72rem;font-weight:800;color:var(--sun)}
+.pool-mini{font:800 .66rem/1 var(--tc-display,'Unbounded',sans-serif);background:var(--cyan);color:var(--night);border:2px solid var(--night);
+  border-radius:8px;padding:7px 10px;cursor:pointer}
+
+.pool-power{position:relative;display:grid;justify-items:center;gap:5px;touch-action:none;cursor:ns-resize;outline-offset:4px}
+.pool-power-track{position:relative;display:block;width:46px;height:min(40dvh,300px);border-radius:14px;background:var(--night);border:3px solid var(--night);
+  box-shadow:4px 4px 0 #0008;overflow:hidden}
+.pool-power-fill{position:absolute;left:0;right:0;top:0;height:0;background:var(--magenta)}
+.pool-power-handle{position:absolute;left:4px;right:4px;top:0;height:22px;transform:translateY(-2px);
+  background:var(--sun);border:2px solid var(--night);border-radius:8px;display:grid;place-items:center}
+.pool-power-handle b{width:60%;height:3px;border-radius:2px;background:var(--night);box-shadow:0 -5px 0 var(--night),0 5px 0 var(--night)}
+.pool-power-value{font:800 .8rem/1 var(--tc-display,'Unbounded',sans-serif);color:#fff;text-shadow:1px 1px 0 var(--night)}
+.pool-power[data-ready="false"]{opacity:.5}
+.pool-fine{width:26px;height:min(28dvh,200px);border-radius:10px;background:var(--night);border:3px solid var(--night);box-shadow:4px 4px 0 #0008;
+  overflow:hidden;touch-action:none;cursor:ns-resize;margin-bottom:22px}
+.pool-fine-wheel{display:block;height:100%;
+  background:repeating-linear-gradient(180deg,#2DD4E8 0 2px,transparent 2px 9px);background-position:0 var(--turn,0);opacity:.75}
+
+.pool-tools{position:absolute;z-index:5;top:calc(max(8px,env(safe-area-inset-top)) + 52px);right:max(8px,env(safe-area-inset-right));
+  display:grid;gap:6px;justify-items:end}
+.pool-tool{font:800 .62rem/1 var(--tc-display,'Unbounded',sans-serif);letter-spacing:.03em;background:var(--paper);color:var(--night);
+  border:3px solid var(--night);border-radius:10px;padding:8px 10px;box-shadow:3px 3px 0 var(--night);cursor:pointer;min-height:36px}
+.pool-tool[hidden]{display:none}
+.pool-tool.pool-place{background:var(--cyan)}
+.pool-hud[data-moving="true"] .pool-tool.pool-place{display:none}
+
+@media (max-width:560px){
+  .pool-bar{gap:5px;max-width:calc(100vw - 112px);left:calc(50% - 46px)}
+  .pool-chip{padding:4px 7px 5px;border-radius:10px}
+  .pool-chip b{font-size:.62rem;max-width:9ch}
+  .pool-chip-group{font-size:.54rem}
+  /* Once groups are set the coloured dots say it; keep the room for the names. */
+  .pool-chip:has(.pool-chip-dots:not(:empty)) .pool-chip-group{display:none}
+  .pool-chip-dots i{width:7px;height:7px}
+  .pool-status{top:calc(max(10px,env(safe-area-inset-top)) + 56px);font-size:.7rem}
+  .pool-power-track{width:42px;height:min(34dvh,240px)}
+  .pool-fine{height:min(24dvh,170px)}
+  .pool-spin-ball{width:48px;height:48px}
+  .pool-status{max-width:calc(100vw - 20px)}
+  /* Below the status line, so a long status never runs under the buttons. */
+  .pool-tools{top:calc(max(8px,env(safe-area-inset-top)) + 92px)}
+}
+@media (prefers-reduced-motion:reduce){.pool-toast,.pool-left,.pool-right{transition:none}}
+
+/* While the pool table is in play, the walking HUD steps aside. */
+body:has(#park-event-dialog[open][data-pool-view="true"]) :is(.visit-hud,.minimap,#nav-guide,.nearby-action,.visit-stage-note,.visit-controls,.visit-move-tools,.hud-actions){
+  visibility:hidden !important;
+}

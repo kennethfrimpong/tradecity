@@ -134,7 +134,7 @@ export async function actor(scene, id, idle = 'Idle', { rides = false, relaxedSt
       if(o.userData.modestLayers)o.material.dispose();
     });
   }
-  let crouchBlend=0, sitBlend=0;
+  let crouchBlend=0, sitBlend=0, cueBlend=0;
   return {model:id,group,body,contact,dispose,turn,
     alignPreview(){ phase=0; clock=0; stance.time=0; },
     gaitState: walkingStyle ? () => ({ style:gait, metres:+walkingStyle.distance.toFixed(2), phase:+phase.toFixed(3), speed:+pace.toFixed(2), hold:+hold.toFixed(2),
@@ -196,6 +196,7 @@ export async function actor(scene, id, idle = 'Idle', { rides = false, relaxedSt
       turn.present=false;
     }
     crouchBlend=THREE.MathUtils.damp(crouchBlend,pose===4?1:0,13,dt);
+    if(pose!==7)cueBlend=0;
     if(crouchBlend>.02){
       hips.position.y-=.48*crouchBlend;
       if(spine)spine.rotation.x+=.30*crouchBlend;
@@ -203,6 +204,17 @@ export async function actor(scene, id, idle = 'Idle', { rides = false, relaxedSt
         const sway=Math.sin((phase+(i?0:.5))*2*Math.PI)*Math.min(.19,pace*.12);
         solve(group.localToWorld(footPoint.set(i?.164:-.164,.065+.03*Math.max(0,sway),.06+sway)),crouchBlend);
       }
+    } else if (pose === 7) {
+      // Over the cue (pose 7; 5 and 6 are bikes): bent at the hips, bridge hand forward, cue arm drawn back at the side.
+      cueBlend=THREE.MathUtils.damp(cueBlend,1,9,dt);
+      hips.position.y-=.13*cueBlend;
+      if(spine)spine.rotation.x+=.62*cueBlend;
+      if(head)head.rotation.x-=.42*cueBlend;
+      const [leftLegs,rightLegs]=legsForJump;
+      leftLegs[0].rotateX(-.32*cueBlend);leftLegs[1].rotateX(.36*cueBlend);
+      rightLegs[0].rotateX(.12*cueBlend);
+      leftLegs[2].rotateX(-1.15*cueBlend);leftLegs[2].rotateZ(.25*cueBlend);leftLegs[3].rotateX(-.25*cueBlend);
+      rightLegs[2].rotateX(-.35*cueBlend);rightLegs[2].rotateZ(-.32*cueBlend);rightLegs[3].rotateX(-1.25*cueBlend);
     } else if (pose === 2) {
       hips.position.y -= .37;
       for (let index = 0; index < feetOnGround.length; index++) feetOnGround[index](group.localToWorld(footPoint.set(index ? .18 : -.18, .065, -.35)));

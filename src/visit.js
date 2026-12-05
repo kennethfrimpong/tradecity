@@ -861,6 +861,8 @@ function chairMessage(message, me) {
     boardWorld?.sync(message.games,chairOffers,me);
     for(const game of message.games){
       const position=game.positions.find(([id])=>id===me);
+      // Pool has no chairs: the 8-ball view walks each player to the cue ball instead.
+      if(parkGameTables.find(table=>table.tableId===game.table)?.id==='eight-ball')continue;
       if(position && seated?.kind!=='practice' && transitionSeat?.kind!=='practice'){
         startSeating(parkGamePlace(game.table,position[1]),game.practice?'practice':'match');
         break;
@@ -993,6 +995,10 @@ const parkEvents=createParkEventUI({
   button:parkEventButton,dialog:parkEventDialog,strip:document.querySelector('#park-event-strip'),collect:piloloStickButton,
   player,send:message=>social.sendActivity?.(message),room:()=>social.room?.(),onOpen:openRecreation,onClose:resumeWalk,canOpen:()=>!modalOpen(),controls:boardControls,resultMusic:audio.resultMusic,gameCue:audio.gameCue,say:tableCue,localAudio:(...args)=>gamesAudio?.local(...args),stand:()=>standUp(false),
   localSeat(table,npc){if(startSeating(parkGamePlace(table,0),'offline'))boardWorld?.practice(table,npc);},
+  // Pool is played standing: no chair, the player steps up to the cue ball (see tickPoolStance).
+  poolStance(table,npc){boardWorld?.practice(table,npc);},
+  poolNpc:(table,spot,step)=>boardWorld?.stance(table,1,spot,step)??0,
+  poolSound:(...args)=>audio.pool?.(...args),
 });
 const hideSeek=createHideSeekUI({
   button:seekButton,dialog:seekDialog,hud:document.querySelector('#seek-hud'),blind:document.querySelector('#seek-blind'),
@@ -1170,8 +1176,32 @@ let lastInputAngle = null;
 let freeLookUntil = 0;
 const angleDelta = (to, from) => Math.atan2(Math.sin(to-from), Math.cos(to-from));
 
+// At the pool table the player walks round to the cue ball and bends over the shot.
+let poolStanding=false;
+function tickPoolStance(dt){
+  const spot=parkEvents.poolSpot?.(player.x,player.z);
+  if(!spot){
+    if(poolStanding){poolStanding=false;player.pose=0;capsule?.place(player.x,player.y,player.z);}
+    return null;
+  }
+  poolStanding=true;
+  // Head for the next corner on the way round the table, or straight to the spot.
+  const [nx,nz]=spot.next??[spot.x,spot.z];
+  const distance=Math.hypot(spot.x-player.x,spot.z-player.z);
+  const dx=nx-player.x,dz=nz-player.z,leg=Math.hypot(dx,dz);
+  const step=Math.min(leg,1.6*dt);
+  if(leg>.002){player.x+=dx/leg*step;player.z+=dz/leg*step;}
+  player.y=0;
+  const facing=distance>.25?Math.atan2(dx,-dz):spot.facing;
+  player.facing+=clamp(angleDelta(facing,player.facing),-6*dt,6*dt);
+  player.yaw=player.facing;
+  player.pose=spot.aiming&&distance<.08?7:0;  // 7: over the cue (5 and 6 are bikes)
+  return step;
+}
 function move(dt) {
   if(liftControl?.busy())return liftControl.tick(dt);
+  const poolStep=tickPoolStance(dt);
+  if(poolStep!==null)return poolStep;
   if(transitionSeat)return tickSeat(dt);
   const pad = gamepad.state;
   const vertical = Number(keys.has('w') || keys.has('arrowup')) - Number(keys.has('s') || keys.has('arrowdown')) - stick.y - pad.z;
@@ -1290,7 +1320,20 @@ let cameraDistance = 3.9;
 let cameraElevation = 0;
 let cameraLayout;
 
+const worldUp = new THREE.Vector3(0, 1, 0);
 function updateCamera(dt, first = false) {
+  // The 3D pool table drives its own over-the-cue, top-down and follow-the-shot views.
+  const poolRig=parkEvents.camera?.(dt);
+  if(poolRig){
+    if(cameraLayout!=='pool'){cameraLayout='pool';camera.clearViewOffset();}
+    camera.position.copy(poolRig.position);camera.up.copy(poolRig.up);camera.lookAt(poolRig.target);
+    if(Math.abs(camera.fov-poolRig.fov)>.01){camera.fov=poolRig.fov;camera.updateProjectionMatrix();}
+    return;
+  }
+  if(cameraLayout==='pool'){
+    cameraLayout=null;camera.up.copy(worldUp);
+    camera.fov=window.innerWidth/window.innerHeight<.85?72:58;camera.updateProjectionMatrix();
+  }
   const view=(hideSeek.watching()&&social.huntView?.(hideSeek.seeker()))||player;
   const playingTable=[terraceDialog,parkEventDialog].some(dialog=>dialog.open&&dialog.dataset.tableView==='true');
   const compact=window.matchMedia('(max-width: 720px)').matches;
@@ -1355,6 +1398,7 @@ function interact(jumpIfIdle = false) {
   else if (jumpIfIdle) requestJump();
 }
 const gamepad = createVisitGamepad({
+  takeover: (pad, buttons, previous) => parkEvents.gamepad?.(pad, buttons, previous),
   panel: () => openPanel() ?? (hudActions.classList.contains('menu-open') ? hudActions.querySelector('.hud-menu') : null),
   interact: () => interact(true),
   back: () => { const dialog = openPanel(); if(phoneDialog.open)phone?.back();else if (dialog) dialog.close(); else if(hudActions.classList.contains('menu-open'))setHudMenu(false);else if(hideSeek.active())toggleCrouch();else toggleSeat(); },
@@ -1648,7 +1692,7 @@ async function run(profile, openVoice) {
   }
 
   mountManagedAdBoards(scene);
-  parkEvents.mount(scene,world.findRoute);
+  parkEvents.mount(scene,world.findRoute,camera);
   fameWall.mount(world.fameWall);
   boardWorld=createBoardGameWorld(scene,world.speech,player);
   const humanAudience=(x,z)=>social.info()?.others.filter(o=>{
@@ -1801,7 +1845,7 @@ async function run(profile, openVoice) {
     }
     social.tick(dt,gaitSpeed);
     if(riding!==wasRiding)quality.setRide(riding);
-    world.player.group.visible=!riding&&!hideSeek.watching();
+    world.player.group.visible=!riding&&!hideSeek.watching()&&!parkEvents.hidePlayer?.();
     world.fan.rotation.y += dt * 9;
     updateCamera(dt);
     if(!modalOpen()){

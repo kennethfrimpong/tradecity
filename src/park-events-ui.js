@@ -1,6 +1,8 @@
 import { npcLevelLabel, npcLevels, npcRankingMode } from './npc-difficulty.js';
 import { calibrateNpcMatch, npcDifficultyPicker, npcMatchNote, npcMatchSettings } from './npc-difficulty-ui.js';
 import { ballPanel, dotsPanel, kiteCalabashPanel, newGameStats } from './park-new-game-ui.js';
+import { createPoolPlay } from './park-pool-play.js';
+import { createPool3D,poolRest,poolWalkStep } from './park-pool-3d.js';
 import { golfHoles } from './park-golf-rules.js';
 import { nearestParkTable } from './accra-park-layout.js';
 import { gameLobby,matchLineup, matchOutcome, resultAction, resultPresenter } from './match-presentation.js';
@@ -84,7 +86,12 @@ export function dominoPanel(view,seat,move,selected,choose,animate){
     canMove&&!view.legal.length&&view.mode!=='solo'?action(view.bag?'Draw one':'Pass turn',()=>move({kind:view.bag?'draw':'pass'}),'primary'):null,
     canMove&&view.mode==='solo'?action('Next layout',()=>move({kind:'next'})):null);
 }
-export function createParkEventUI({button,dialog,strip,collect,player,send,room,onOpen,onClose,canOpen,controls,localSeat,say,stand,localAudio,resultMusic,gameCue}){
+export function createParkEventUI({button,dialog,strip,collect,player,send,room,onOpen,onClose,canOpen,controls,localSeat,say,stand,localAudio,resultMusic,gameCue,poolSound,poolStance,poolNpc}){
+  // 8-ball plays on its own full-screen layer (2D table or the 3D table in the park).
+  let pool3d=null;
+  const pool=createPoolPlay({audio:{pool:poolSound},scene3d:{pick:(...a)=>pool3d?.pick(...a),render:o=>pool3d?.render(o)},onMode:()=>draw()});
+  const poolOn=()=>selected==='eight-ball'&&tab==='play'&&Boolean(tableId)&&Boolean(playState())&&active?.phase!=='lobby'&&
+    (playState().winner===null||pool.busy());
   let difficulty, recommendation, rankingLevel='medium';
   const finishPractice=round=>{
     recommendation=calibrateNpcMatch(selected,round,difficulty)??recommendation;
@@ -132,7 +139,7 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
     offline=startEvent(selected,next,Date.now(),undefined,undefined,difficulty?.level);
     botAt=Date.now()+530;
     if(selected==='pilolo')dialog.close();
-    else if(tableId){ localSeat(tableId, next==='npc'); if(next==='npc')say(tableId,'start',1); }
+    else if(tableId){ if(selected==='eight-ball')poolStance?.(tableId,next==='npc');else localSeat(tableId, next==='npc'); if(next==='npc')say(tableId,'start',1); }
     draw();
   };
   let boardTimer;
@@ -190,11 +197,16 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
   function match(){
     const view=playState(), seat=active?.seat??0, playing=view.winner===null;
     const animate=drawnRevision!==view.revision;
-    if(modernEventGames.includes(selected)&&view.last&&view.revision!==cueRevision){
+    if(selected==='eight-ball'&&(playing||pool.busy())&&tab==='play'){
+      drawnRevision=view.revision;
+      pool.update(view,{seat:active?.seat??0,move,names:names(),settled:()=>draw()});
+      return pool.element;
+    }
+    if(modernEventGames.includes(selected)&&view.last&&view.revision!==cueRevision&&selected!=='eight-ball'){
       cueRevision=view.revision;
       gameCue?.(selected,view.last);
     }
-    if(shotPace(selected)&&view.last?.start&&view.revision!==strokeRevision){
+    if(shotPace(selected)&&selected!=='eight-ball'&&view.last?.start&&view.revision!==strokeRevision){
       strokeRevision=view.revision;
       nextStroke=Date.now()+shotPace(selected);
       aim.cue=null;aim.pocket=null;
@@ -239,12 +251,13 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
   function draw(){
     if(!dialog.open)return;
     dialog.dataset.boardGame=selected;
-    dialog.dataset.tableView=String(tab==='play'&&(Boolean(tableId)||selected==='mini-golf')&&(playState()?.winner===null||Date.now()<nextStroke));
+    dialog.dataset.poolView=String(poolOn());
+    dialog.dataset.tableView=String(!poolOn()&&tab==='play'&&(Boolean(tableId)||selected==='mini-golf')&&(playState()?.winner===null||Date.now()<nextStroke));
     const focused=document.activeElement;
     const focus=focused?.dataset.eventKey;
     const hand=dialog.querySelector('.market-hand .market-cards,.domino-hand');
     const handScroll=hand?.scrollLeft??0;
-    const matchOptions=dialog.dataset.tableView==='true'?[
+    const matchOptions=dialog.dataset.tableView==='true'||dialog.dataset.poolView==='true'?[
       ['Rules','book',()=>changeTab('rules')],['Rankings','ranks',()=>changeTab('board')],
       [quitLabel(),'exit',quit],
     ]:[];
@@ -290,8 +303,9 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
     Math.hypot(x-player.x,z-player.z)<1.32):-1;
   button.onclick=open;strip.onclick=open;collect.onclick=collectOrFinish;
   dialog.addEventListener('close',onClose);
-  function mount(place,route){
+  function mount(place,route,camera){
     worldScene=place;findRoute=route;
+    pool3d=createPool3D(place);pool3d.setCamera(camera);
     const ball=new THREE.SphereGeometry(.092,16,10);
     golfBalls=['#fff2ca','#edb069'].map(color=>{
       const mesh=new THREE.Mesh(ball,new THREE.MeshStandardMaterial({color,roughness:.36}));
@@ -352,11 +366,19 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
     group.position.copy(target);group.rotation.y=Math.atan2(before.x-after.x,before.z-after.z);
     group.visible=true;rivalActor.animate(dt,elapsed>=4*legMs+returnMs?0:Math.min(4.9,route.length*1000/duration));
   }
-  function tick(){
+  function tickGames(){
     const time=offline?Date.now():eventNow();
     if(offline&&offline.winner===null){
+      // At the pool table the NPC waits for the balls to stop, then lines up its shot.
+      if(selected==='eight-ball'&&pool.busy())botAt=Math.max(botAt,time+1900);
+      // At the pool table the NPC plans its shot first, walks round to the cue ball, then plays.
+      if(selected==='eight-ball'&&offline.mode==='npc'&&offline.turn===1&&!pool.busy()){
+        if(npcPlan?.revision!==offline.revision)npcPlan={revision:offline.revision,command:npcAction(offline)};
+        const eta=npcWalk(npcStance());
+        if(eta>0)botAt=Math.max(botAt,time+eta*1000+800);
+      }
       if(offline.mode==='npc'&&time>=botAt){
-        const command=npcAction(offline);
+        const command=npcPlan?.revision===offline.revision?npcPlan.command:npcAction(offline);
         if(command&&playEvent(offline,1,command)){
           botAt=time+Math.max(620,shotPace(selected));
           if(tableId)localAudio?.(tableId,selected,playState());
@@ -396,8 +418,59 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
       collect.lastElementChild.textContent=count===4?'Finish hunt':'Pick up stick';
     }
   }
+  // Dev builds only: lets a test script line up and play pool shots.
+  if(import.meta.env?.DEV)globalThis.__TC_POOL__={render:()=>pool.renderState(),state:()=>playState()};
+  function poolFrame(){
+    const on=dialog.open&&dialog.dataset.poolView==='true';
+    pool3d?.attach(on||pool.busy()?tableId:null);
+    if(on)pool.frame();
+    if(!on&&!playState())pool.reset();
+    if(selected==='eight-ball'&&offline?.mode==='npc')npcWalk(npcStance());
+  }
+  // Who stands where at the pool table. The shooter stands behind the cue ball, bent
+  // over the cue until just after the strike; the other player waits off a corner.
+  let npcPlan=null;
+  function shooterSpot(seat,o,planned){
+    const replay=o.replay;
+    if(replay?.last&&replay.last.seat===seat){
+      const spot=pool3d?.stance([replay.last.start[0]],replay.last.angle,tableId);
+      return spot&&{...spot,aiming:performance.now()<replay.start+450};
+    }
+    if(planned&&!replay)return planned;
+    return {...poolRest(tableId,seat),aiming:false};
+  }
+  function npcStance(){
+    const o=pool.renderState();
+    if(!o||!tableId)return null;
+    let planned=null;
+    const command=npcPlan?.revision===offline?.revision?npcPlan.command:null;
+    if(offline?.turn===1&&command?.kind==='shot'){
+      const cue=command.cue??o.view.balls[0];
+      const spot=cue&&pool3d?.stance([cue],command.angle,tableId);
+      if(spot)planned={...spot,aiming:true};
+    }
+    return shooterSpot(1,o,planned);
+  }
+  function npcWalk(spot){return spot&&tableId?poolNpc?.(tableId,spot,(from,to)=>poolWalkStep(tableId,from,to))??0:0;}
   return {
-    mount,tick,
+    mount,tick(){tickGames();poolFrame();},
+    /** Camera pose while the 3D pool table is in play, or null. */
+    camera(dt){
+      if(dialog.dataset.poolView!=='true'||!dialog.open||pool.mode!=='3d')return null;
+      return pool3d?.rig(pool.renderState(),dt)??null;
+    },
+    /** Where the local player should stand at the pool table, and the next step there (or null to walk freely). */
+    poolSpot(x,z){
+      if(dialog.dataset.poolView!=='true'||!dialog.open||!pool.renderState())return null;
+      const o=pool.renderState(),seat=o.seat;
+      if(seat==null)return null;
+      const aiming=o.canShoot&&pool.mode==='3d'&&!pool.topView;
+      const spot=o.canShoot?{...pool3d?.stance(o.balls,o.aim.angle,tableId),aiming}:shooterSpot(seat,o,null);
+      if(!spot||!Number.isFinite(spot.x))return null;
+      return {...spot,next:poolWalkStep(tableId,[x,z],[spot.x,spot.z])};
+    },
+    hidePlayer:()=>dialog.open&&dialog.dataset.poolView==='true'&&pool.mode==='3d'&&!pool.topView&&Boolean(pool.renderState()?.canShoot),
+    gamepad:(pad,buttons,previous)=>dialog.open&&dialog.dataset.poolView==='true'&&pool.gamepad(pad,buttons,previous,()=>dialog.close()),
     leaveTable(reason=''){
       if(!tableId||(!offline&&!active))return;
       if(active&&active.phase!=='finished')request('leave');
@@ -451,6 +524,6 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
       }
       draw();
     },
-    info:()=>({connected,selected,state:playState(),active}),
+    info:()=>({connected,selected,state:playState(),active,pool:pool.active()?{...pool.info(),world:pool3d?.info()??null}:null}),
   };
 }

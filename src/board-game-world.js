@@ -47,7 +47,28 @@ export function createBoardGameWorld(scene, speech, player) {
     lastLine.set(line,time);
     cues.set(table,{cue,index,line,until:time+5});
   }
+  // Pool is played standing: the NPC walks round the table to its shot and waits off a corner.
+  function walk(entry,dt){
+    const {person,goal:{spot,step}}=entry,at=person.group.position;
+    const [nx,nz]=step([at.x,at.z],[spot.x,spot.z]);
+    const dx=nx-at.x,dz=nz-at.z,leg=Math.hypot(dx,dz),left=Math.hypot(spot.x-at.x,spot.z-at.z);
+    const move=Math.min(leg,1.45*dt);
+    if(leg>.002){at.x+=dx/leg*move;at.z+=dz/leg*move;}
+    at.y=0;
+    const facing=left>.25&&leg>.002?Math.atan2(dx,-dz):spot.facing;
+    const turn=Math.atan2(Math.sin(-facing-person.group.rotation.y),Math.cos(-facing-person.group.rotation.y));
+    person.group.rotation.y+=Math.max(-6*dt,Math.min(6*dt,turn));
+    person.animate(dt,dt>0?move/dt:0,0,0,.06,false,spot.aiming&&left<.08?7:0);
+    entry.eta=left<.03?0:(leg+Math.hypot(spot.x-nx,spot.z-nz))/1.45+.35;
+  }
   return {
+    /** Send a table's NPC to a spot ({x,z,facing,aiming}); `step` gives the next point round the table. Returns seconds to get there. */
+    stance(table,index,spot,step){
+      const entry=performers.get(table+':'+index);
+      if(!entry?.person||!spot)return 0;
+      entry.goal={spot,step};
+      return entry.eta??1;
+    },
     practice(table, enabled){
       const layout=parkGameTables.find(item=>item.tableId===table);
       // Seat only the opponents the game has (Ludo three, everything else one, opposite you), not every spare chair.
@@ -109,6 +130,7 @@ export function createBoardGameWorld(scene, speech, player) {
           }
           entry.line=null;
         }
+        if(entry.goal){walk(entry,dt);continue;}
         person.animate(dt,0,Math.sin(time*.52+spot.z)*.09,1,.21,false,1);
         entry.gesture=Math.max(0,(entry.gesture??0)-dt);
         if(entry.gesture>0){

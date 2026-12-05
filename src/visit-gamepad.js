@@ -17,6 +17,12 @@ export function createVisitGamepad(actions) {
     if (active?.index !== pad.index) previous = [];
     active = pad;
     const buttons = pad.buttons.map(button => button.pressed);
+    // A game screen that reads the controller itself (the pool table) gets it whole.
+    if (actions.takeover?.(pad, buttons, previous)) {
+      previous = buttons;
+      Object.assign(state, { x: 0, z: 0, lookX: 0, lookY: 0, sprint: false });
+      return;
+    }
     const panel = actions.panel?.();
     if (panel) {
       controllerMenuInput(panel,buttons,previous,actions.back);
