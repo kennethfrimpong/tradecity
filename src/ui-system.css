@@ -673,6 +673,37 @@
 #park-maze-dialog :is(.maze-times li, .maze-nav) { border-color: var(--tc-night-16); }
 #park-maze-dialog .maze-share input { border: var(--tc-quiet-line); border-radius: var(--tc-radius); background: var(--ui-surface); color: var(--ui-ink); }
 
+/* Nearby voice and the shop voice desk: the same quiet panel; choices go sun, the level is magenta. */
+:is(.proximity-voice, #tc-boost) {
+  --tc-night: var(--ui-ink);
+  color: var(--ui-ink);
+  background: var(--ui-surface);
+  border: var(--tc-quiet-line);
+  border-radius: var(--tc-radius-lg);
+  box-shadow: inset 0 6px 0 var(--tc-violet), 4px 4px 0 var(--ui-drop);
+  color-scheme: var(--ui-scheme);
+  font-family: var(--tc-body);
+}
+:is(.proximity-voice, #tc-boost)::backdrop { background: transparent; }
+:is(.proximity-voice, #tc-boost) .voice-header { padding-top: 12px; border-bottom: var(--tc-quiet-hair); }
+:is(.proximity-voice, #tc-boost) .voice-header h2 { color: var(--ui-ink); font: 700 var(--tc-size-lg)/1.2 var(--tc-display); }
+:is(.proximity-voice, #tc-boost) .voice-heading-mark { border-radius: var(--tc-radius); background: var(--tc-violet); color: #FFFFFF; }
+:is(.proximity-voice, #tc-boost) :is(.voice-message, .voice-help, .voice-choices legend, .voice-state) { color: var(--ui-ink-muted); }
+:is(.proximity-voice, #tc-boost) .voice-state.active { color: var(--ui-good); }
+:is(.proximity-voice, #tc-boost) .voice-message { border-radius: var(--tc-radius); background: var(--ui-surface-2); color: var(--ui-ink); }
+:is(.proximity-voice, #tc-boost) .voice-state::before { background: var(--tc-night-40); }
+:is(.proximity-voice, #tc-boost) .voice-state.active::before { background: var(--tc-mint); }
+:is(.proximity-voice, #tc-boost) button { border: var(--tc-quiet-line); border-radius: var(--tc-radius); background: var(--ui-surface); color: var(--ui-ink); }
+:is(.proximity-voice, #tc-boost) button:hover { background: var(--ui-surface-2); }
+:is(.proximity-voice, #tc-boost) .voice-segment { gap: 4px; border: 0; background: none; }
+:is(.proximity-voice, #tc-boost) .voice-option span { border: var(--tc-quiet-line); border-radius: var(--tc-radius); background: var(--ui-surface); color: var(--ui-ink); font-weight: 700; }
+:is(.proximity-voice, #tc-boost) .voice-option input:hover + span { background: var(--ui-surface-2); }
+:is(.proximity-voice, #tc-boost) .voice-option input:checked + span { border-color: var(--tc-ink-fixed); background: var(--tc-sun); color: var(--tc-ink-fixed); box-shadow: var(--tc-quiet-shadow); }
+:is(.proximity-voice, #tc-boost) .voice-option input:checked + span .ui-icon { color: var(--tc-ink-fixed); }
+:is(.proximity-voice, #tc-boost) .voice-help kbd { border: 1.5px solid var(--ui-keyline); border-radius: var(--tc-radius-sm); background: var(--ui-surface-2); color: var(--ui-ink); }
+:is(.proximity-voice, #tc-boost) .voice-range, :is(.proximity-voice, #tc-boost) input[type="range"] { accent-color: var(--tc-magenta); }
+:is(.proximity-voice, #tc-boost) .voice-volume .ui-icon { color: var(--ui-ink-muted); }
+
 /* Arrival card: the one in-game board that stays loud, on Night. -------- */
 #player-setup.arrival-panel { box-shadow: 8px 8px 0 var(--tc-magenta); }
 #player-setup .arrival-art { background: var(--tc-deep); }
