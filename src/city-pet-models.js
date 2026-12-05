@@ -331,11 +331,10 @@ function rigPetModel(pet,geometry,material,strands,sourceBones) {
         feet[i]({model,root,upper:bones[upper],lower:bones[lower],paw:bones[paw],phase,pace,gait,run,speed,turnRate,
           floor:floor-floorOffset,cat,drift});
         ride.contacts.feet[i].getWorldPosition(phoneTarget);
-        if(ride.motor&&ride.speed<.20&&i===0){
-          const support=1-smoothstep(ride.speed,.025,.20);
-          phoneTarget.y=lerp(phoneTarget.y,.026,support);
-        }
-        pedalTargets[i](bones[upper],bones[lower],bones[paw],phoneTarget,ride.mount,model.rotation.y);
+        // Stopping puts the left foot down; walking the ride backwards puts both down.
+        const support=i===0?1-smoothstep(ride.speed,.025,.20):smoothstep(-ride.speed,.02,.12);
+        if(support>0)phoneTarget.y=lerp(phoneTarget.y,ride.ground??.026,support);
+        pedalTargets[i](bones[upper],bones[lower],bones[paw],phoneTarget,ride.mount,worldYaw(model));
       }
     }else hind.forEach(({upper,lower,paw},i)=>feet[i]({model,root,upper:bones[upper],lower:bones[lower],paw:bones[paw],
       // In the air the feet draw up under the body.

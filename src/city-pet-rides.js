@@ -35,12 +35,14 @@ function wheel(radius,motor,rubber,alloy,dark){
   return group;
 }
 
-export function createStudioRide(type,{stature,arm,shoulderHeight,shoulderWidth}){
+// A bicycle or motorbike sized to its rider. Lengths are in the rider's units (metres for a person,
+// model units for a pet before it is grown to street size). `saddle` raises the seat for long legs.
+export function buildRide(type,{stature,arm,shoulderHeight,shoulderWidth},{scale:fixedScale,saddle:raise=0}={}){
   const motor=type==='motorbike';
-  const scale=clamp(stature/1.23,.69,1.12);
+  const scale=fixedScale??clamp(stature/1.23,.69,1.12);
   const radius=motor?.239:.254;
   const wheelbase=motor?.891:.818,rearZ=-wheelbase*.43,frontZ=rearZ+wheelbase;
-  const seatHeight=motor?.480:.538;
+  const seatHeight=(motor?.480:.538)+raise;
   const riderLean=motor?.32:.43;
   const seatPosition=(seatHeight+.050)*scale,seatDepth=-.110*scale;
   const steeringAxis=frontZ-.100;
@@ -135,12 +137,39 @@ export function createStudioRide(type,{stature,arm,shoulderHeight,shoulderWidth}
   }
 
   const contacts={hands:handlebars,feet:footrests.map(({foot})=>foot)};
-  let speed=0,yaw=0,steer=0,lean=0,crank=0,wheelTurn=0,frontTurn=0,mountTime=0;
+  let wheelTurn=0,frontTurn=0,crank=0;
   const maximum=(motor?2.58:1.65)*scale;
-  function reset(){
-    speed=yaw=steer=lean=crank=wheelTurn=frontTurn=mountTime=0;
-    group.position.set(-1.75,0,0);group.rotation.y=0;visual.rotation.z=0;
+  // Turn the wheels by the distance travelled (negative rolls them backwards). The cranks only
+  // turn while the rider pedals; a bicycle freewheels when it coasts or is walked backwards.
+  function roll(distance,steer,lean,pedalling=true){
+    wheelTurn+=distance/(radius*scale);
+    frontTurn+=distance/(radius*scale*Math.max(.74,Math.cos(steer)));
+    if(!motor&&pedalling&&distance>0)crank+=distance/(radius*scale)*.66;
+    visual.rotation.z=lean;
+    fork.rotation.y=steer;
+    rear.rotation.x=wheelTurn;front.rotation.x=frontTurn;
+    if(!motor){
+      pedalAxle.rotation.x=crank;
+      for(const {pedal} of footrests)pedal.rotation.x=-crank;
+    }
+  }
+  function resetRoll(){
+    wheelTurn=frontTurn=crank=0;visual.rotation.z=0;
     rear.rotation.x=front.rotation.x=fork.rotation.y=pedalAxle.rotation.x=0;
+    for(const {pedal} of footrests)pedal.rotation.x=0;
+  }
+  return {group,visual,motor,scale,radius,wheelbase,maximum,riderLean,contacts,roll,resetRoll,
+    seatPosition,seatDepth,get crank(){return crank;}};
+}
+
+export function createStudioRide(type,fit){
+  const ride=buildRide(type,fit);
+  const {group,visual,motor,scale,wheelbase,maximum,riderLean,seatPosition,seatDepth,contacts}=ride;
+  let speed=0,yaw=0,steer=0,lean=0,mountTime=0;
+  function reset(){
+    speed=yaw=steer=lean=mountTime=0;
+    group.position.set(-1.75,0,0);group.rotation.y=0;
+    ride.resetRoll();
   }
   function tick(dt,{manual,left,right,forward,brake}){
     mountTime=Math.min(.58,mountTime+dt);
@@ -160,28 +189,21 @@ export function createStudioRide(type,{stature,arm,shoulderHeight,shoulderWidth}
     const x=group.position.x+Math.sin(yaw-turn*dt*.5)*distance;
     const z=group.position.z+Math.cos(yaw-turn*dt*.5)*distance;
     const blocked=manual&&(Math.abs(x)>3.6||Math.abs(z)>3.5);
+    let travelled=0;
     if(blocked){
       speed=Math.max(0,speed-dt*4.0);
       if(speed<.17)yaw+=Math.sign(directed||1)*dt*1.9;
     }else{
       group.position.set(x,0,z);
-      wheelTurn+=distance/(radius*scale);
-      frontTurn+=distance/(radius*scale*Math.max(.74,Math.cos(steer)));
-      if(!motor)crank+=distance/(radius*scale)*.66;
+      travelled=distance;
     }
     const corner=-Math.atan2(speed*turn,9.81);
     lean=damp(lean,corner,5.4,dt);
     group.rotation.y=yaw;
     visual.position.y=PET_FLOOR;
-    visual.rotation.z=lean;
-    fork.rotation.y=steer;
-    rear.rotation.x=wheelTurn;front.rotation.x=frontTurn;
-    if(!motor){
-      pedalAxle.rotation.x=crank;
-      for(const {pedal} of footrests)pedal.rotation.x=-crank;
-    }
+    ride.roll(travelled,steer,lean);
     group.updateMatrixWorld(true);
-    return {lean,speed,motor,mount,riderLean,seatHeight:seatPosition+visual.position.y,seatDepth,crank,contacts};
+    return {lean,speed,motor,mount,riderLean,seatHeight:seatPosition+visual.position.y,seatDepth,crank:ride.crank,contacts};
   }
   return {group,reset,tick};
 }

@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { createDressedPlayer, playerLooks } from './player-looks.js';
 import { nameTag } from './player-name-tag.js';
+import { bikeType, mountRider } from './street-bikes.js';
 import { setupProximityVoice } from './proximity-voice.js';
 import { normalizeRoomCode, roomName as friendlyRoomName } from '../server/room-names.mjs';
 import { decodeSnapshot, encodePosition } from '../server/protocol.mjs';
@@ -68,6 +69,7 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
   function forget(id) {
     const other = others.get(id); if (!other) return;
     if (other.tag) { other.tag.userData.dispose(); }
+    other.bike?.dispose();
     other.avatar?.dispose();
     others.delete(id);
   }
@@ -319,7 +321,23 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
         other.yaw += turnBy(other.yaw, yaw) * Math.min(1, dt * 12);
         avatar.group.rotation.y = other.yaw;
         const pose = b[6] >> 1;
-        avatar.animate(dt, gait, 0, Number(pose === 1 || pose === 2), 0, false, pose);
+        // On a bicycle or motorbike: the ride follows them, wheels turning with the way they move.
+        const type = bikeType(pose);
+        if (other.bike && (other.bike.type !== type || other.bike.avatar !== avatar)) { other.bike.dispose(); other.bike = null; }
+        if (type) {
+          if (!other.bike) { other.bike = mountRider(scene, avatar, type); other.ridden = { x, z, facing: -other.yaw }; }
+          const last = other.ridden, facing = -other.yaw;
+          const forwardX = Math.sin(facing), forwardZ = -Math.cos(facing);
+          const distance = (x - last.x) * forwardX + (z - last.z) * forwardZ;
+          const speed = dt > 0 ? distance / dt : 0, yawRate = dt > 0 ? turnBy(last.facing, facing) / dt : 0;
+          const wheelbase = other.bike.ride.wheelbase * other.bike.ride.scale * (avatar.unit ?? 1);
+          const steer = Math.abs(speed) > .2 ? THREE.MathUtils.clamp(Math.atan(yawRate * wheelbase / speed), -.6, .6) : 0;
+          const lean = THREE.MathUtils.clamp(Math.atan2(speed * yawRate, 9.81), -.5, .5) - (Math.abs(speed) < .3 ? .07 : 0);
+          other.ridden = { x, z, facing };
+          other.bike.place({ x, y, z, facing, speed, steer, lean, distance, pedalling: speed > .1, mount: 1 });
+          avatar.animate(dt, 0, 0, 1, 0, false, 1);
+          other.bike.pose();
+        } else avatar.animate(dt, gait, 0, Number(pose === 1 || pose === 2), 0, false, pose);
         const talking = voice.isSpeaking(id);
         other.tag.position.y=pose===1||pose===2?1.53:2.05;
         other.tag.userData.state(talking?'speaking':other.away?'away':'active');

@@ -57,6 +57,7 @@ import { createDressedPlayer } from './player-looks.js';
 import { shopVoice } from './shop-voice.js';
 import { shopAssistant } from './shop-assistant.js';
 import { createStreetPhone } from './street-phone.js';
+import { createStreetBikes } from './street-bikes.js';
 import { phoneInHand } from './phone-in-hand.js';
 import boutiqueCatalog from '../commerce/src/boutique-catalog.json';
 import './night-panels.css';
@@ -650,7 +651,8 @@ const moveKeys = new Set(['w', 's', 'a', 'd', 'arrowup', 'arrowdown', 'arrowleft
 const stick = { x: 0, y: 0, id: null, sprint: false };
 const player = { x: spawn.x, z: spawn.z, yaw: spawn.yaw, pitch: spawn.pitch, facing: spawn.yaw, vx: 0, vz: 0 };
 let physics;
-let capsule, seated, transitionSeat, jumpRequested = false;
+let capsule, seated, transitionSeat, jumpRequested = false, bikes;
+const bikePrompt=document.createElement('span');
 let boardWorld, gamesAudio, chairOffers = [], chairSitters = [], localId, pendingPractice, chairTimer, watchTarget, liveTables = [];
 const placements=parkGameTables.flatMap(table=>Array.from({length:table.seats},(_,index)=>parkGamePlace(table.tableId,index)));
 function showChairNotice(text) {
@@ -702,6 +704,7 @@ function startSeating(spot, kind) {
 }
 function toggleSeat() {
   if (!world || modalOpen() || liftControl?.busy() || transitionSeat) return;
+  if (bikes?.active()) { bikes.dismount(); return; }
   if (seated) { standUp(); return; }
   if (!player.grounded || Math.hypot(player.vx, player.vz) > .5) return;
   const seat = nearbySeat();
@@ -910,6 +913,10 @@ function boardAction(){
   if(watchTarget&&!watchButton.hidden)return {
     point:watchTarget,y:1.40,label:'Watch '+watchTarget.name,run:()=>watchButton.click(),source:watchButton,
   };
+  if(bikes?.active())return {point:player,y:1.25,label:'Get off',run:()=>bikes.dismount(),source:bikePrompt};
+  const bike=!seated&&player.grounded&&!player.crouched&&!hideSeek.active()?bikes?.near():null;
+  if(bike)return {point:bike,y:1.05,label:bike.type==='motorbike'?'Ride motorbike':'Ride bicycle',
+    run:()=>{if(!modalOpen()&&!riding&&!transitionSeat){atlas?.manual();bikes.mount(world.player,bike);}},source:bikePrompt};
   const close=nearbySeat();
   if(!seated && close && player.grounded)return {point:close,y:.84,label:'Sit',run:toggleSeat,source:sitButton};
   const seat=seated?.spot;
@@ -958,7 +965,7 @@ function positionAction(){
   nearbyAction.onclick=action.run;
 }
 function requestJump() {
-  if (!world || modalOpen() || liftControl?.busy()) return;
+  if (!world || modalOpen() || liftControl?.busy() || bikes?.active()) return;
   if (seated) { standUp(); return; }
   atlas.manual();
   jumpRequested = true;
@@ -1015,6 +1022,7 @@ function groundCrouch(next,force=false){
   player.crouched=next;player.pose=next?crouchPose:0;return true;
 }
 function toggleCrouch(){
+  if(bikes?.active())return;
   if(hideSeek.active()&&!hideSeek.locked()&&!modalOpen()&&player.grounded)groundCrouch(!player.crouched);
 }
 let world;
@@ -1170,11 +1178,23 @@ function move(dt) {
   const isPaused=modalOpen()||!hudMenu.hidden;
   const so=dispatch?.step(dt,vertical>.25?1:vertical<-.25?-1:0,isPaused);
   riding=Boolean(so||phone?.step(dt,!isPaused&&vertical>.25));
+  // A taxi or dispatch run takes over: the bike is left where it stands.
+  if(riding)bikes?.forceOff();
   if(so){
     player.yaw+=pad.lookX*dt*1.55;
     player.pitch=clamp(player.pitch-pad.lookY*dt*.9,-.22,.78);
   }
   if(riding)return 0;
+  if(bikes?.active()){
+    // Forward pedals or opens the throttle; back brakes, then walks the ride backwards. Left and right steer.
+    const held=isPaused||hideSeek.locked();
+    const steering=Number(keys.has('d'))-Number(keys.has('a'))+stick.x+pad.x;
+    const look=Number(keys.has('arrowright'))-Number(keys.has('arrowleft'))+pad.lookX;
+    player.yaw+=look*dt*1.55;
+    player.pitch=clamp(player.pitch-pad.lookY*dt*.9,-.22,.78);
+    jumpRequested=false;
+    return bikes.step(dt,{throttle:held?0:clamp(vertical,-1,1),turn:held?0:clamp(steering,-1,1)});
+  }
   if (modalOpen()||hideSeek.locked()) return 0;
   const horizontal = Number(keys.has('d')) - Number(keys.has('a')) + stick.x + pad.x;
   const turn = Number(keys.has('arrowright')) - Number(keys.has('arrowleft')) + pad.lookX;
@@ -1311,6 +1331,7 @@ function updateCamera(dt, first = false) {
 
 function interact(jumpIfIdle = false) {
   if (modalOpen() || riding || transitionSeat) return;
+  if (bikes?.active()) { bikes.dismount(); return; }
   if(hideSeek.active()){hideSeek.tag();return;}
   const action=boardAction();
   // E follows what the screen shows: an off-screen Wall of Fame must not steal it from a visible game button.
@@ -1534,6 +1555,9 @@ async function run(profile, openVoice) {
   loader.step('Opening the shops…', .96);
   physics = await createVisitPhysics(world.obstacles,world.slabs,world.slopes);
   capsule = physics.character(player.x,player.z);
+  bikes = createStreetBikes(scene,{player,capsule,physics,bump:()=>gamepad.bump(),
+    indoors:(x,z,y)=>insideMall(x,z)||Boolean(businessAt(x,z))||Boolean(currentShop(x,z,y))||inExchange(x,z)||
+      z<doorway.z-.09&&x>-5.14&&x<5.61});
   await world.start(physics,player);
   physics.step();
   let party, pavilion, roomTheme;
@@ -1762,7 +1786,10 @@ async function run(profile, openVoice) {
       physics.step();
       const glance = angleDelta(player.facing,player.yaw) * (1-THREE.MathUtils.smoothstep(speed,.06,.76));
       if(!riding){
-        const foot=world.player.animate(fixedStep,speed,glance,Number(player.pose === 1 || player.pose === 2),0,false,player.pose,player.jumpVelocity,player.windup);
+        const onBike=bikes.active();
+        if(onBike)bikes.place(world.player);
+        const foot=world.player.animate(fixedStep,onBike?0:speed,onBike?0:glance,Number(onBike || player.pose === 1 || player.pose === 2),0,false,onBike?1:player.pose,player.jumpVelocity,player.windup);
+        if(onBike)bikes.pose();
         if(foot&&player.grounded)audio.step({
           foot,running:speed>3.55,quiet:player.crouched,surface:inParkCommons(player.x,player.z)||onParkWalk(player.x,player.z)?'stone':insidePark(player.x,player.z)?parkStepSurface(player.x,player.z):undefined,
         });
@@ -1802,6 +1829,7 @@ async function run(profile, openVoice) {
 
   if (import.meta.env.DEV) globalThis.__TC_DEBUG__ = { renderer, scene, camera, player, audio, physics, world,
     get seat() { return transitionSeat; }, get social() { return social.info(); }, get party() { return party; },
+    bikes, keys, move, interact,
     teleport(x, z, y = 0) { player.x = x; player.y = y; player.z = z; capsule.place(x, y, z); },
     // Walks with a held key for `seconds` of game time, independent of the frame rate; returns the path.
     walk(seconds, key = 'w') {

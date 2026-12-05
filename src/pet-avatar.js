@@ -77,6 +77,10 @@ export async function petAvatar(scene,name) {
   const avatar={
     // Set by a preview that animates a walk without moving the avatar: the ground slides back instead.
     treadmill:false,
+    // Set while on a bicycle or motorbike: the ride's seat, lean and contact points (see street-bikes.js).
+    riding:null,
+    // For fitting a ride: the pet's proportions in its own units, and how much it is grown.
+    riderFit:made.riderFit,unit,
     model:'pet:'+name,pet:name,group,body:model,contact,dispose,turn:null,
     alignPreview(){phase=0;clock=0;},
     raisePhone(raised,dt){call=damp(call,raised?1:0,10,dt);},
@@ -97,7 +101,8 @@ export async function petAvatar(scene,name) {
       run=damp(run,smoothstep(pace,2.6,3.9),6,dt);
       const pacing=made.pace(run);
       const local=pace/unit;
-      const gait=clamp(local/pacing.speed,0,1)*(1-seated)*(1-tuck);
+      const ride=avatar.riding;
+      const gait=ride?0:clamp(local/pacing.speed,0,1)*(1-seated)*(1-tuck);
       const cycle=lerp(walkCycle,runCycle,run);
       const cadence=Math.max(pacing.cadence,local/cycle);
       const before=phase;
@@ -108,13 +113,14 @@ export async function petAvatar(scene,name) {
       turnRates.push(dt>0?delta/dt:0);if(turnRates.length>4)turnRates.shift();
       const turnRate=turnRates.reduce((sum,value)=>sum+value,0)/turnRates.length;
       seat.mount=seated;seat.speed=0;
+      model.rotation.set(0,Math.PI,ride?ride.lean:0);
       model.updateWorldMatrix(true,false);
       if(avatar.treadmill)drift.set(-Math.sin(yaw),0,-Math.cos(yaw)).multiplyScalar(pace*dt);
       made.pose({time:clock,dt,phase,gait,run,speed:local*(1-seated),turnRate,pace:{...pacing,cadence},
-        call,ride:seated?seat:null,crouch:Math.max(crouch,squash),tuck,drift:avatar.treadmill?drift:null,gesture:0,talk:0,wave:0});
+        call,ride:ride??(seated?seat:null),crouch:Math.max(crouch,squash),tuck,drift:avatar.treadmill?drift:null,gesture:0,talk:0,wave:0});
       // Each paw lands as its step comes round; report it so the street can play a footfall.
       let footstep=null;
-      if(speed>.44&&!airborne&&!seated&&Math.floor(phase*2)!==Math.floor(before*2))
+      if(speed>.44&&!airborne&&!seated&&!ride&&Math.floor(phase*2)!==Math.floor(before*2))
         footstep=Math.floor(phase*2)%2?'right':'left';
       return footstep;
     },
