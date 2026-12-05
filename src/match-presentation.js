@@ -74,6 +74,8 @@ export function gameLobby({game,detail,primary,secondary=[],invite,board,ranking
     if(!button.querySelector('.ui-icon'))button.prepend(uiIcon(button===primary?'friends':index<=1?'play':'spark'));
   });
   if(rankings?.tagName==='BUTTON'&&!rankings.querySelector('.ui-icon'))rankings.prepend(uiIcon('ranks'));
+  const share=invite?.querySelector?.('button');
+  if(share&&!share.querySelector('.ui-icon'))share.prepend(uiIcon('link'));
   return h('div.game-lobby',{dataset:{game}},
     h('div.game-lobby-play',
       h('div.game-lobby-cover',h('span',{'aria-hidden':'true'},gameMarks[game]),h('p',detail),h('i.game-lobby-decoration',{'aria-hidden':'true'})),

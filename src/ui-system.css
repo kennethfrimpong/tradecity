@@ -352,6 +352,10 @@
 /* Game lobbies --------------------------------------------------------- */
 /* One cover colour for every game; each game keeps its own drawn decoration. */
 :is(.rec-dialog, #tc-ui) { --game-banner: var(--tc-night); }
+/* A wash of the game's colour behind the title, and of violet behind the standings. */
+:is(.rec-dialog, #tc-ui) .rec-head { background: color-mix(in srgb, var(--game-accent) 16%, var(--ui-surface)); }
+:is(.rec-dialog, #tc-ui) .game-lobby .game-lobby-ranks { background: color-mix(in srgb, var(--tc-violet) 12%, var(--ui-surface)); }
+
 :is(.rec-dialog, #tc-ui) .park-filter { gap: var(--tc-space-2); }
 :is(.rec-dialog, #tc-ui) .park-filter button {
   min-height: 38px;
@@ -516,6 +520,49 @@
 .visit-convo .convo-close { width: 40px; height: 40px; border: var(--tc-quiet-line); border-radius: var(--tc-radius); background: var(--tc-white); color: var(--tc-night); font: 700 18px/1 var(--tc-body); }
 .visit-convo .convo-close:focus-visible { outline-color: var(--tc-cyan); }
 .visit-convo .convo-product { border: var(--tc-quiet-hair); border-radius: var(--tc-radius-sm); background: var(--tc-paper); }
+
+/* Solid colour: in a lobby every action is a painted button, not an outline.
+   Sun for the one you can take first, then magenta and cyan for the others,
+   mint for the invite, violet for the standings. The tab row is a Night strip. */
+:is(.rec-dialog, #tc-ui) .game-lobby-choices > button:not(.game-lobby-lead):not(:disabled),
+:is(.rec-dialog, #tc-ui) .game-lobby-choices .rec-share button:not(:disabled),
+:is(.rec-dialog, #tc-ui) .game-lobby-rank-action button:not(:disabled) {
+  border-color: var(--tc-ink-fixed);
+  background: var(--tc-magenta);
+  color: var(--tc-ink-fixed);
+  box-shadow: 2px 2px 0 var(--ui-drop);
+  font-weight: 800;
+}
+:is(.rec-dialog, #tc-ui) .game-lobby-choices > button:not(.game-lobby-lead):not(:disabled) ~ button:not(.game-lobby-lead):not(:disabled) { background: var(--tc-cyan); }
+:is(.rec-dialog, #tc-ui) .game-lobby-choices .rec-share button:not(:disabled) { background: var(--tc-mint); }
+:is(.rec-dialog, #tc-ui) .game-lobby-rank-action button:not(:disabled) { background: var(--tc-violet); color: #FFFFFF; }
+:is(.rec-dialog, #tc-ui) :is(.game-lobby-choices, .game-lobby-rank-action) button:not(:disabled):hover { filter: brightness(1.08); }
+:is(.rec-dialog, #tc-ui) :is(.game-lobby-choices, .game-lobby-rank-action) button:not(:disabled):active { transform: translate(2px, 2px); box-shadow: none; }
+/* Disabled actions say so with a hatch, rather than looking like a pale button. */
+:is(.rec-dialog, #tc-ui) .game-lobby-choices button:disabled {
+  background: repeating-linear-gradient(135deg, var(--ui-surface-2) 0 6px, var(--ui-surface) 6px 12px);
+  border-style: dashed;
+}
+
+:is(.rec-dialog, #tc-ui) .park-filter {
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--tc-radius);
+  background: var(--tc-ink-fixed);
+  width: fit-content;
+}
+:is(.rec-dialog, #tc-ui) .park-filter button {
+  border-color: transparent;
+  background: transparent;
+  color: #FFFFFF;
+}
+:is(.rec-dialog, #tc-ui) .park-filter button:hover { background: #FFFFFF1F; }
+:is(.rec-dialog, #tc-ui) .park-filter [aria-pressed]:not([aria-pressed="false"]) {
+  border-color: var(--tc-ink-fixed);
+  background: var(--game-accent);
+  color: var(--game-on-accent);
+  box-shadow: none;
+}
 
 /* Arrival card: the one in-game board that stays loud, on Night. -------- */
 #player-setup.arrival-panel { box-shadow: 8px 8px 0 var(--tc-magenta); }
