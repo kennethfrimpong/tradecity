@@ -242,9 +242,13 @@ function rigPetModel(pet,geometry,material,strands,sourceBones) {
   const chestLift=-Math.atan2(pet.neck[2]-pet.hips[2],pet.neck[1]-pet.hips[1]);
   const neckLift=-Math.atan2(pet.head[2]-pet.neck[2],pet.head[1]-pet.neck[1]);
   if(native){
-    const compact=pet.kind==='dog'?.90:pet.kind==='cat'?.93:.96;
+    const compact=pet.kind==='dog'?.86:pet.kind==='cat'?.80:.94;
     bones[neck].position.multiplyScalar(compact);
-    bones[head].position.y*=pet.kind==='dog'?.89:1;
+    bones[head].position.y*=pet.kind==='dog'?.86:pet.kind==='cat'?.82:1;
+    // These bodies come from four-legged models, whose heads read small once they stand at human
+    // height. A larger head (ears and jaw with it) gives them the face-forward proportions of Sena and
+    // Kweku; it is baked into the standing rest below, so it costs nothing at run time.
+    bones[head].scale.setScalar({dog:1.24,cat:1.26,rabbit:1.12,squirrel:1.16}[pet.kind]??1);
   }
   const feet=hind.map(({side,chain})=>createPetFoot(side,chain));
   const react=createPetExpression(cityPets.findIndex(item=>item.name===pet.name)+1,cat);
