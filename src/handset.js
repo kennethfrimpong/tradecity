@@ -141,7 +141,9 @@ export function createHandset({dialog,shortcuts,openApp,rides,status,renderRides
   let shortcutOrder='';
   function refreshQuick(){
     const active=[...(rideAlert?['rides']:[]),...(latestRadio.playing?['radio']:[])];
-    const ids=[...new Set([...active,...recent,'rides','radio'])].slice(0,3);
+    // Rides and radio keep their places; only the third slot follows the latest app, so the
+    // HUD doesn't reshuffle under your thumb as you try apps.
+    const ids=[...new Set([...active,'rides','radio',...recent])].slice(0,3);
     for(const id of ids)hudApps.get(id).dataset.active=String(active.includes(id));
     if(ids.join()===shortcutOrder)return;
     shortcutOrder=ids.join();
