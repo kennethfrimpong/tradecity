@@ -11,7 +11,7 @@ import { h } from './business/kit.js';
 import { atEvent,eventCapacity,eventModes,eventScoreLabel,events,isParkTableEvent,modeLabel,onPuttingCourse,parkEventTable,shotPace,supportsSolo } from './recreation-layout.js';
 import { parkTableArrivalId } from './accra-park-layout.js';
 import { eventSnapshot,finishHunt,modernEventGames,npcAction,parkOpponent,piloloPace,playEvent,rivalSticks,startEvent,takeStick } from './park-event-rules.js';
-import { dots } from './park-table-rules.js';
+import { damePuzzleCount, dots } from './park-table-rules.js';
 import { actor } from './visit-people.js';
 import { activityInvite,drawRecreation } from './terrace-ui.js';
 import './park-events-ui.css';
@@ -232,7 +232,13 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
             if(view.mode==='multiplayer'||isHunt){fresh();stand();tab='play';draw();}else start(view.mode);
           },true),resultAction('Rankings','ranks',()=>changeTab('board'))]});
     }
-    const title=inMotion?'Ball in motion':isHunt?'Find the marked sticks':view.turn===seat?'Your turn':opponent+' is playing';
+    const puzzles=selected==='dame'&&view.mode==='solo';
+    const title=inMotion?'Ball in motion':isHunt?'Find the marked sticks':
+      puzzles?`Puzzle ${Math.min(view.round+1,damePuzzleCount())} of ${damePuzzleCount()} · find the longest capture`:
+      view.turn===seat?'Your turn':opponent+' is playing';
+    // After each puzzle: did that move find the best capture?
+    const puzzleFeedback=puzzles&&view.last?(view.last.best&&view.last.points===view.last.best?
+      `Best capture: ${view.last.points} piece${view.last.points===1?'':'s'}`:`${view.last.points} of ${view.last.best} possible`):null;
     const surface=selected==='dame'?damePanel(view,seat,selectDame,move,(path,redraw=true)=>{selectDame=path;if(redraw)draw();},animate):
       selected==='dominoes'?dominoPanel(view,seat,move,selectDomino,(tile,redraw=true)=>{selectDomino=tile;if(redraw)draw();},animate):
       selected==='kite-calabash'?kiteCalabashPanel(view,seat,move):selected==='dots'?dotsPanel(view,seat,move):
@@ -241,7 +247,7 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
     const scores=!isHunt?matchLineup({players:names(),looks:active?.looks,seat,round:view,values:stats,animate,
       practice:view.mode!=='multiplayer'}):null;
     return h('div.rec-content.rec-match',
-      h('div.rec-match-lead',scores,h('div.rec-turn',{role:'status'},h('strong',title),view.last?.points&&selected==='dame'?h('span',view.last.points+' captures'):
+      h('div.rec-match-lead',scores,h('div.rec-turn',{role:'status'},h('strong',title),puzzleFeedback?h('span',puzzleFeedback):view.last?.points&&selected==='dame'?h('span',view.last.points+' captures'):
         !inMotion&&view.last?.foul?h('span','Foul · ball in hand'):
         view.last?.effect?h('span',view.last.effect):
         view.last?.capped?h('span','Seven-putt limit reached'):null)),h('div.rec-play-area',surface),

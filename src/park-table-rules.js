@@ -62,6 +62,7 @@ function damePosition(puzzle=null){
   return board;
 }
 export const sameMove=(a,b)=>a?.from===b?.from&&Array.isArray(b?.path)&&a.path.length===b.path.length&&a.path.every((point,i)=>point===b.path[i]);
+export const damePuzzleCount=()=>pieces.size;
 export function initDame(mode){
   const board=damePosition(mode==='solo'?0:null);
   return {board,mode,turn:0,round:0,score:[0,0],kingMoves:0,seen:new Map(),winner:null,last:null};
@@ -73,8 +74,10 @@ export function moveDame(state,seat,move){
     if(!Number.isInteger(move.from)||!Array.isArray(move.path)||move.path.length<1||move.path.length>20||
       !move.path.every(i=>Number.isInteger(i)&&i>=0&&i<100))return false;
     const points=chosen?.taken.length??0;
+    // Dame forces the longest capture, so every legal move is the best one; anything else scores 0.
+    const best=Math.max(0,...legal.map(m=>m.taken.length));
     state.score[0]+=points;
-    state.last={points};
+    state.last={points,best};
     state.round++;
     if(state.round===pieces.size)state.winner=0;
     else state.board=damePosition(state.round);
