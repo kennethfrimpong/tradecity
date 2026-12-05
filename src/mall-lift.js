@@ -23,7 +23,8 @@ export function buildMallLift(b,m,scene,sign){
     b.box(lift.x,y+2.22,z,width,.29,.27,frame);
     b.box(lift.x-1.14,y+1.13,z,.19,2.26,.28,frame);
     b.box(lift.x+1.14,y+1.13,z,.19,2.26,.28,frame);
-    b.block(lift.x,z,width,.14,y-.02,y+2.40);
+    // The doors also stop the follow camera, so it never ends up inside the shaft behind them.
+    b.block(lift.x,z,width,.14,y-.02,y+2.40,true);
     b.floor(lift.x,z-.185,2.30,.53,y+.018,m.silver,.16);
     b.box(lift.x+1.34,y+1.11,z-.04,.16,.36,.071,frame);
     b.box(lift.x+1.34,y+1.208,z-.082,.079,.067,.01,warm,{shadow:false});
@@ -146,7 +147,8 @@ export function createMallLift({visual,player,dialog,position,resetInputs,onClos
       if(t>=.58)next('leave');
     }else if(trip.phase==='leave'){
       const p=smoothstep(t,0,1.52);
-      place(lift.x,y1,lerp(lift.z,lift.lobby[1],p));
+      // Step well clear of the doors so the camera has room behind you.
+      place(lift.x,y1,lerp(lift.z,lift.lobby[1]-1.2,p));
       if(p===1)next('finish');
     }else{
       visual.update(y1,trip.to,1-smoothstep(t,0,.46));
