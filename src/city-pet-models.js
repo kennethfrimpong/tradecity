@@ -335,6 +335,7 @@ function rigPetModel(pet,geometry,material,strands,sourceBones,shape) {
   const pedalTargets=hind.map(({side,chain})=>createPetReach(chain,[side*.12,.03,1]));
   const reachPhone=armTargets[1];
   const phoneTarget=new THREE.Vector3();
+  const armShoulder=new THREE.Vector3(),armTarget=new THREE.Vector3(),armBend=new THREE.Vector3(),armParent=new THREE.Matrix4();
   let wardrobe, phone, petFur, floorOffset=0, cover=0, ready=false;
   let riderShoulderHeight=0;
   function pose({time=0,dt=0,phase=0,gait=0,run=0,speed=0,turnRate=0,pace=petPace(cat,0),talk=0,gesture=0,wave=0,call=0,ride=null,crouch=0,tuck=0,drift=null}={}){
@@ -346,10 +347,13 @@ function rigPetModel(pet,geometry,material,strands,sourceBones,shape) {
     const lean=ride?ride.riderLean*ride.mount:walkWeight*.037+runWeight*.188+crouch*.30;
     const breath=Math.sin(time*1.86);
     const stand=chestLift+(native?.042:0)+lean+breath*(.003+restWeight*.010);
-    const hipTurn=step*(.084*walkWeight+.119*runWeight);
+    // The pelvis turns furthest at each heel strike, the reaching leg's hip forward; the shoulders
+    // answer the other way and the neck takes it out again, so the head keeps looking ahead.
+    const hipTurn=Math.cos(stride)*(.115*walkWeight+.15*runWeight);
     const balance=(Math.sin(time*.76)*.014-.008)*restWeight;
     const sway=step*((cat?.028:.021)*walkWeight+.026*runWeight)+gesture*.012+balance;
-    const travelHeight=((cat?-.024:-.016)-.010*rhythm)*walkWeight+
+    // A person's stance leg straightens under the body: only a small bob, not a crouch.
+    const travelHeight=((cat?-.012:-.007)-.011*rhythm)*walkWeight+
       (-.038+.044*Math.cos(2*stride+1))*runWeight;
     const expression=react(time,dt,gait,talk,wave);
     const standingExtension=ready?(cat?.016:.013)*restWeight:0;
@@ -358,8 +362,8 @@ function rigPetModel(pet,geometry,material,strands,sourceBones,shape) {
     root.position.y-=crouch*height*.40;
     if(ride)root.position.set(sway*(1-ride.mount),lerp(root.position.y,ride.seatHeight,ride.mount),ride.seatDepth*ride.mount);
     root.rotation.set(0,hipTurn,headingLean*.38-Math.cos(stride)*walkWeight*.018-balance*.28);
-    bones[spine].rotation.set(stand,-hipTurn*.94,headingLean-rock*.037+gesture*.024);
-    bones[neck].rotation.set(neckLift-stand+lean*.42,-hipTurn*.45,-headingLean*.33);
+    bones[spine].rotation.set(stand,-hipTurn*1.85,headingLean-rock*.037+gesture*.024);
+    bones[neck].rotation.set(neckLift-stand+lean*.42,hipTurn*.80,-headingLean*.33);
     bones[head].rotation.set(-neckLift+expression.pitch-Math.sin(stride*2)*gait*.018,
       (pet.lookYaw??0)-(cat?.28*gait:0)+expression.yaw+gesture*.15,expression.roll-headingLean*.38);
     bones[jaw].rotation.x=(native&&pet.kind==='dog'?-.11:0)+talk*.081+expression.mouth*.09;
@@ -378,6 +382,8 @@ function rigPetModel(pet,geometry,material,strands,sourceBones,shape) {
         ear+Math.sin(time*2.12+j*3.0)*.035,ear*.27+(j===0?-1:1)*cover*.53);
     });
     const sleeveClearance=wardrobe?.dressed?(cat?.030:.015):0;
+    // Not while rigging: the mesh, fur and garments are bound in the original arm pose.
+    const hang=ready?(1-tuck)*(ride?1-ride.mount:1)*(1-crouch*.7):0;
     for(const item of fore){
       const {upper,lower,paw,side,upperAngle,lowerAngle}=item;
       const hand=side>0?gesture:gesture*.22;
@@ -386,7 +392,7 @@ function rigPetModel(pet,geometry,material,strands,sourceBones,shape) {
       const aim=-.040-restWeight*.025+swing-hand*1.09-tuck*.55;
       const chestY=points[upper].y-hips.y,chestZ=points[upper].z-hips.z;
       const riderReach=ride?Math.sin(lean)*riderShoulderHeight*.94:0;
-      const shoulderDepth=chestY*Math.sin(stand)+chestZ*Math.cos(stand)-.022-riderReach;
+      const shoulderDepth=chestY*Math.sin(stand)+chestZ*Math.cos(stand)-.022-.035*hang-riderReach;
       bones[upper].position.set(points[upper].x-hips.x+side*((native?.007:.015)+runWeight*.007+sleeveClearance),
         chestY-shoulderDepth*Math.sin(stand)+Math.max(0,-swing)*.027,chestZ-shoulderDepth*Math.cos(stand));
       bones[upper].rotation.set(aim-stand-upperAngle,side*(hand*.27-swing*.13),
@@ -396,6 +402,34 @@ function rigPetModel(pet,geometry,material,strands,sourceBones,shape) {
         side*(.021+.065*runWeight));
       bones[paw].rotation.set(-.080-hand*.20-swing*.15+runWeight*.12,
         side*(.11+walkWeight*.05+runWeight*.17),side*.047);
+    }
+    // Upright like a person: the forelegs hang at the sides as arms and swing from the shoulder,
+    // each against the leg on its own side, elbows bending back, more on the back swing and the run.
+    if(hang>.001){
+      model.updateWorldMatrix(true,true);
+      for(const item of fore){
+        const {upper,lower,paw,side,upperLength,lowerLength}=item;
+        const hand=side>0?gesture:gesture*.22;
+        const weight=hang*(1-smoothstep(hand,.02,.4));
+        if(weight<.001)continue;
+        const legAhead=Math.cos(stride+(side>0?Math.PI:0));
+        // Hands rest a little ahead of the hip line and swing about that. The back swing stays
+        // shallower: an animal's shoulder skin tears if the arm goes far behind the body.
+        const sway=-legAhead*(walkWeight*(cat?.50:.56)+runWeight*.85);
+        const swing=.16+.12*runWeight+(sway<0?sway*(cat?.45:.62):sway);
+        const back=Math.max(0,-swing);
+        const arm=upperLength+lowerLength;
+        const reach=arm*(.988-walkWeight*(.035+.12*back)-runWeight*(.30+.16*back));
+        const out=(cat?.13:.13)+sleeveClearance*2.2+runWeight*.05;
+        bones[upper].getWorldPosition(armShoulder);model.worldToLocal(armShoulder);
+        armTarget.set(side*Math.sin(out),-Math.cos(out)*Math.cos(swing),Math.sin(swing))
+          .multiplyScalar(reach).add(armShoulder);
+        model.localToWorld(armTarget);
+        armBend.set(side*(cat?.16:.28),-.12-runWeight*.3,-1).transformDirection(model.matrixWorld)
+          .transformDirection(armParent.copy(bones[upper].parent.matrixWorld).invert());
+        armTargets[fore.indexOf(item)](bones[upper],bones[lower],bones[paw],armTarget,weight,'relaxed',
+          1.0+back*.25+runWeight*.20,armBend);
+      }
     }
     if(phone){
       phone.group.visible=call>.15;

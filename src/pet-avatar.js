@@ -44,7 +44,7 @@ export async function petAvatar(scene,name) {
   // Stride lengths per cycle, in the model's units. The street moves people far faster than the
   // studio strolls, so the pet keeps a long-legged stride and quickens its cadence instead of
   // stretching its legs past their reach.
-  const walkCycle=made.legLength*1.75,runCycle=made.legLength*2.35;
+  const walkCycle=made.legLength*2.05,runCycle=made.legLength*2.7;
   // Seated: hips on the chair, paws resting on the knees, feet on the floor in front.
   const fit=made.riderFit,contacts={hands:[],feet:[]};
   // Sizes in metres, turned into the model's units.

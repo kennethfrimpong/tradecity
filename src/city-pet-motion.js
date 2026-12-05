@@ -73,7 +73,7 @@ export function createPetFoot(side, chain) {
       const travel=smoothstep(swing,0,1);
       sole.copy(launch).lerp(landing,travel);
       groundYaw=launchYaw+Math.atan2(Math.sin(yaw-launchYaw),Math.cos(yaw-launchYaw))*travel;
-      lift=Math.pow(Math.sin(Math.PI*swing),1.35)*lerp(cat?.075:.058,cat?.163:.133,run);
+      lift=Math.pow(Math.sin(Math.PI*swing),1.35)*lerp(cat?.088:.076,cat?.163:.14,run);
       toePitch=Math.sin(PET_TURN*swing)*lerp(.21,.52,run);
       landingYaw=incoming;
     }
@@ -110,13 +110,16 @@ export function createPetReach(chain, hint=[.61,-.86,-.38]) {
   const handDirection=new THREE.Vector3(),elbowOffset=new THREE.Vector3(),elbowDirection=new THREE.Vector3();
   const bendHint=new THREE.Vector3(...hint), target=new THREE.Vector3();
   const upperAim=new THREE.Quaternion(), lowerAim=new THREE.Quaternion(), inverse=new THREE.Quaternion();
-  return function reach(upper,lower,wrist,worldTarget,blend,contactYaw=null,contactPitch=0) {
+  // bend: optional elbow direction in the upper bone's parent space, in place of the fixed hint.
+  // contactYaw 'relaxed' lets the wrist hang in line with the forearm, as a person's hand does.
+  return function reach(upper,lower,wrist,worldTarget,blend,contactYaw=null,contactPitch=0,bend=null) {
     target.copy(worldTarget);
     upper.parent.worldToLocal(target);
     target.sub(upper.position);
     const distance=clamp(target.length(),Math.abs(upperLength-lowerLength)+.002,upperLength+lowerLength-.003);
     target.normalize();
-    elbowDirection.copy(bendHint).addScaledVector(target,-bendHint.dot(target)).normalize();
+    const hint=bend??bendHint;
+    elbowDirection.copy(hint).addScaledVector(target,-hint.dot(target)).normalize();
     const along=(upperLength**2+distance**2-lowerLength**2)/(2*distance);
     elbowOffset.copy(target).multiplyScalar(along).addScaledVector(elbowDirection,Math.sqrt(Math.max(0,upperLength**2-along**2)));
     upperAim.setFromUnitVectors(restUpper,elbowDirection.copy(elbowOffset).normalize());
@@ -124,7 +127,11 @@ export function createPetReach(chain, hint=[.61,-.86,-.38]) {
     lowerAim.setFromUnitVectors(restLower,handDirection);
     upper.quaternion.slerp(upperAim,blend);
     lower.quaternion.slerp(lowerAim,blend);
-    if(contactYaw!==null){
+    if(contactYaw==='relaxed'){
+      wrist.rotation.x=lerp(wrist.rotation.x,contactPitch,blend);
+      wrist.rotation.y=lerp(wrist.rotation.y,0,blend);
+      wrist.rotation.z=lerp(wrist.rotation.z,0,blend);
+    }else if(contactYaw!==null){
       const parentRotation=lower.getWorldQuaternion(inverse);
       upperAim.setFromAxisAngle(up,contactYaw);
       upperAim.multiply(lowerAim.setFromAxisAngle(pitchAxis,contactPitch));
