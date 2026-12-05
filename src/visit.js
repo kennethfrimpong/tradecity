@@ -1908,6 +1908,7 @@ async function run(profile, openVoice) {
     world.player.group.visible=!riding&&!hideSeek.watching()&&!parkEvents.hidePlayer?.();
     world.fan.rotation.y += dt * 9;
     updateCamera(dt);
+    world.cameraAt?.(camera.position,world.player?.group);
     if(!modalOpen()){
       if(!hunting){updateHint();updateTalkers();minimap.update(timestamp);}
     }

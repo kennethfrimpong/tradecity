@@ -805,13 +805,29 @@ export async function buildVisitWorld(scene, anisotropy) {
     if(casters.length||person)movers.push({root:child,casters,person,lit:true,drawn:true});
   }
   let shadowReach=Infinity,crowdReach=Infinity;
+  // Nor is anyone right up against the follow camera, or standing just in front of it between the
+  // camera and the player, so a passer-by's head never fills the view. They're drawn again once
+  // they've stepped a little further off (the margins differ so nobody flickers at the edge).
+  const eye=new THREE.Vector3();let eyeSet=false,keepDrawn=null;
+  function crowdsEye(root,near,x,z){
+    const top=root.position.y+1.8,y=Math.min(Math.max(eye.y,root.position.y),top);
+    const distance=Math.hypot(root.position.x-eye.x,y-eye.y,root.position.z-eye.z);
+    if(distance<(near?1.2:.9))return true;
+    // Across the ground, along the line from the camera to the player.
+    const lineX=x-eye.x,lineZ=z-eye.z,length=Math.hypot(lineX,lineZ);
+    if(length<.5)return false;
+    const offX=root.position.x-eye.x,offZ=root.position.z-eye.z;
+    const along=(offX*lineX+offZ*lineZ)/length,across=Math.abs(offX*lineZ-offZ*lineX)/length;
+    return along>0&&along<Math.min(length-.6,near?2.7:2.4)&&across<(near?.7:.55);
+  }
   function updateMovers(x,z){
     for(const mover of movers){
       const {root}=mover;
       const distance=Math.hypot(root.position.x-x,root.position.z-z);
       const lit=root.visible&&distance<shadowReach;
       if(lit!==mover.lit){mover.lit=lit;for(const mesh of mover.casters)mesh.castShadow=lit;}
-      const drawn=distance<crowdReach;
+      mover.near=eyeSet&&mover.person&&root!==keepDrawn&&crowdsEye(root,mover.near,x,z);
+      const drawn=distance<crowdReach&&!mover.near;
       if(mover.person&&drawn!==mover.drawn){mover.drawn=drawn;root.traverse(o=>o.layers.set(drawn?0:1));}
     }
   }
@@ -919,7 +935,9 @@ export async function buildVisitWorld(scene, anisotropy) {
       ...crowd.talkers(), ...mallCast.talkers(), ...life.talkers(), ...busker.talkers(), ...park.talkers()],
     engage: id => owner(id)?.engage(id), release: id => owner(id)?.release(id), point: (id, x, z) => owner(id)?.point(id, x, z),
   };
-  return { ...collision, ...people, fan, findRoute, fameWall:parkFeatures.fameWall, mallLift, setHour, speech, talkers, setQuality, trackLight, ambientCount:mallCast.ambientCount,
+  // The follow camera's position each frame, and the one figure never hidden for being close (the player).
+  function cameraAt(position,keep){eye.copy(position);eyeSet=true;keepDrawn=keep??null;}
+  return { ...collision, ...people, fan, cameraAt, findRoute, fameWall:parkFeatures.fameWall, mallLift, setHour, speech, talkers, setQuality, trackLight, ambientCount:mallCast.ambientCount,
     soundState:()=>({...life.sound(),doors:highStreet.doorNoises()}), parkAudience:park.audience, parkAudienceSize:park.audienceSize, parkReaction:park.reaction, parkAudienceCaption:park.audienceCaption, busker, music:busker.music, parkSeatTaken:park.seatTaken,
     streetState:()=>({...life.state(),crowd:crowd.state(),companions:companions.state(),shoppers:shoppers.state(),mall:mallCast.state(),park:park.state()}),
     start(physics,player){vendors.start(physics);people.start(physics);life.start(physics);crowd.start(physics,findRoute);companions.start(physics);mallCast.start(physics,findRoute);shoppers.start(physics,findRoute,highStreet.isOpen);highStreet.start(physics);busker.start(physics);return park.start(physics,findRoute,player);},
