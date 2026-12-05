@@ -155,6 +155,12 @@ button[aria-pressed="true"] .home-switch::after { background: var(--tc-ink-fixed
 
 /* Profile, wardrobe, join and voice sheets: quiet panels with a violet stripe ---- */
 #home-player-dialog {
+  /* tradecity-home.css remaps these for the old dark sheet; take the page's Festival values back,
+     or sun-filled selected chips and the primary button turn dark plum under dark ink. */
+  --tc-night: inherit;
+  --tc-paper: inherit;
+  --tc-white: inherit;
+  --tc-sun: inherit;
   --tc-magenta: #FF3D8B;
   --tc-display: 'Unbounded', 'Arial Black', sans-serif;
   --tc-body: 'Manrope', system-ui, sans-serif;
@@ -169,7 +175,7 @@ button[aria-pressed="true"] .home-switch::after { background: var(--tc-ink-fixed
   color-scheme: var(--ui-scheme);
 }
 #home-player-dialog::backdrop { background: #14112B99; backdrop-filter: none; }
-#home-player-dialog header { box-shadow: inset 0 6px 0 var(--tc-violet); padding-top: 19px; }
+#home-player-dialog header { background: var(--ui-surface); box-shadow: inset 0 6px 0 var(--tc-violet); padding-top: 19px; }
 #home-player-dialog :is(h1, h2) { font-family: var(--tc-display); font-weight: 700; letter-spacing: -.01em; color: var(--ui-ink); }
 #home-player-dialog > p { color: var(--ui-ink-muted); }
 #home-player-dialog button:not(.player-text), #home-player-dialog select {
@@ -186,7 +192,7 @@ button[aria-pressed="true"] .home-switch::after { background: var(--tc-ink-fixed
   border-color: var(--tc-ink-fixed);
   box-shadow: var(--tc-quiet-shadow);
 }
-#home-player-dialog :is(.wardrobe-field input, .account-fields input) {
+#home-player-dialog :is(.wardrobe-field input, .account-fields input, .room-code-form input) {
   border: var(--tc-quiet-line);
   border-radius: var(--tc-radius);
   background: var(--ui-surface);
