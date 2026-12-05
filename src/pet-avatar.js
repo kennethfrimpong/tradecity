@@ -59,7 +59,8 @@ export async function petAvatar(scene,name) {
   }
   const seat={mount:0,seatHeight,seatDepth:.08/unit,riderLean:-.06,contacts,motor:false,speed:0};
 
-  let phase=0,clock=Math.random()*10,pace=0,sit=0,call=0,run=0,crouch=0,oldYaw=null,disposed=false;
+  let phase=0,clock=Math.random()*10,pace=0,sit=0,call=0,run=0,crouch=0,tuck=0,landing=0,wasAirborne=false,oldYaw=null,disposed=false;
+  const drift=new THREE.Vector3();
   const turnRates=[];
   function dispose(){
     if(disposed)return;
@@ -73,7 +74,9 @@ export async function petAvatar(scene,name) {
       }
     });
   }
-  return {
+  const avatar={
+    // Set by a preview that animates a walk without moving the avatar: the ground slides back instead.
+    treadmill:false,
     model:'pet:'+name,pet:name,group,body:model,contact,dispose,turn:null,
     alignPreview(){phase=0;clock=0;},
     raisePhone(raised,dt){call=damp(call,raised?1:0,10,dt);},
@@ -84,11 +87,17 @@ export async function petAvatar(scene,name) {
       const seated=sit<.008?0:sit>.992?1:sit;
       pace=damp(pace,speed,13,dt);
       const airborne=pose===3;
+      if(wasAirborne&&!airborne)landing=.19;
+      wasAirborne=airborne;
+      landing=Math.max(0,landing-dt);
+      tuck=damp(tuck,airborne?1:0,airborne?16:12,dt);
+      // Knees give a little as the feet take the landing.
       crouch=damp(crouch,pose===4?1:0,13,dt);
+      const squash=Math.sin(Math.PI*landing/.19)*.35;
       run=damp(run,smoothstep(pace,2.6,3.9),6,dt);
       const pacing=made.pace(run);
       const local=pace/unit;
-      const gait=clamp(local/pacing.speed,0,1)*(1-seated)*(airborne?.25:1);
+      const gait=clamp(local/pacing.speed,0,1)*(1-seated)*(1-tuck);
       const cycle=lerp(walkCycle,runCycle,run);
       const cadence=Math.max(pacing.cadence,local/cycle);
       const before=phase;
@@ -100,8 +109,9 @@ export async function petAvatar(scene,name) {
       const turnRate=turnRates.reduce((sum,value)=>sum+value,0)/turnRates.length;
       seat.mount=seated;seat.speed=0;
       model.updateWorldMatrix(true,false);
+      if(avatar.treadmill)drift.set(-Math.sin(yaw),0,-Math.cos(yaw)).multiplyScalar(pace*dt);
       made.pose({time:clock,dt,phase,gait,run,speed:local*(1-seated),turnRate,pace:{...pacing,cadence},
-        call,ride:seated?seat:null,crouch,gesture:0,talk:0,wave:0});
+        call,ride:seated?seat:null,crouch:Math.max(crouch,squash),tuck,drift:avatar.treadmill?drift:null,gesture:0,talk:0,wave:0});
       // Each paw lands as its step comes round; report it so the street can play a footfall.
       let footstep=null;
       if(speed>.44&&!airborne&&!seated&&Math.floor(phase*2)!==Math.floor(before*2))
@@ -109,4 +119,5 @@ export async function petAvatar(scene,name) {
       return footstep;
     },
   };
+  return avatar;
 }

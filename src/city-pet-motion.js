@@ -35,7 +35,9 @@ export function createPetFoot(side, chain) {
       (-hipX*sin+depth*cos+advance*Math.cos(yaw))*unit+origin.z);
   }
 
-  return function solve({model,root,upper,lower,paw,phase,pace,gait,run,speed,turnRate,floor,cat}) {
+  // drift: how far the ground under the feet moved this frame, in world units (a treadmill).
+  return function solve({model,root,upper,lower,paw,phase,pace,gait,run,speed,turnRate,floor,cat,drift=null}) {
+    if(drift){planted.sub(drift);launch.sub(drift);landing.sub(drift);}
     model.updateWorldMatrix(true,false);
     model.matrixWorld.decompose(origin,orientation,size);
     unit=size.x;

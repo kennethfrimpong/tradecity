@@ -254,7 +254,7 @@ function rigPetModel(pet,geometry,material,strands,sourceBones) {
   const phoneTarget=new THREE.Vector3();
   let wardrobe, phone, petFur, floorOffset=0, cover=0, ready=false;
   let riderShoulderHeight=0;
-  function pose({time=0,dt=0,phase=0,gait=0,run=0,speed=0,turnRate=0,pace=petPace(cat,0),talk=0,gesture=0,wave=0,call=0,ride=null,crouch=0}={}){
+  function pose({time=0,dt=0,phase=0,gait=0,run=0,speed=0,turnRate=0,pace=petPace(cat,0),talk=0,gesture=0,wave=0,call=0,ride=null,crouch=0,tuck=0,drift=null}={}){
     const stride=phase*PET_TURN;
     const walkWeight=gait*(1-run),runWeight=gait*run,restWeight=1-gait;
     const step=Math.sin(stride),rock=step*gait;
@@ -300,7 +300,7 @@ function rigPetModel(pet,geometry,material,strands,sourceBones) {
       const hand=side>0?gesture:gesture*.22;
       const armPhase=Math.sin(stride+side*.13);
       const swing=side*armPhase*(walkWeight*(cat?.34:.32)+runWeight*.66);
-      const aim=-.040-restWeight*.025+swing-hand*1.09;
+      const aim=-.040-restWeight*.025+swing-hand*1.09-tuck*.55;
       const chestY=points[upper].y-hips.y,chestZ=points[upper].z-hips.z;
       const riderReach=ride?Math.sin(lean)*riderShoulderHeight*.94:0;
       const shoulderDepth=chestY*Math.sin(stand)+chestZ*Math.cos(stand)-.022-riderReach;
@@ -329,7 +329,7 @@ function rigPetModel(pet,geometry,material,strands,sourceBones) {
       }
       for(const [i,{upper,lower,paw}] of hind.entries()){
         feet[i]({model,root,upper:bones[upper],lower:bones[lower],paw:bones[paw],phase,pace,gait,run,speed,turnRate,
-          floor:floor-floorOffset,cat});
+          floor:floor-floorOffset,cat,drift});
         ride.contacts.feet[i].getWorldPosition(phoneTarget);
         if(ride.motor&&ride.speed<.20&&i===0){
           const support=1-smoothstep(ride.speed,.025,.20);
@@ -338,7 +338,8 @@ function rigPetModel(pet,geometry,material,strands,sourceBones) {
         pedalTargets[i](bones[upper],bones[lower],bones[paw],phoneTarget,ride.mount,model.rotation.y);
       }
     }else hind.forEach(({upper,lower,paw},i)=>feet[i]({model,root,upper:bones[upper],lower:bones[lower],paw:bones[paw],
-      phase,pace,gait,run,speed,turnRate,floor:floor-floorOffset,cat}));
+      // In the air the feet draw up under the body.
+      phase,pace,gait,run,speed,turnRate,floor:floor-floorOffset-tuck*height*.34,cat,drift}));
     wardrobe?.tick(time,phase,gait,run,expression.blink);
   }
   pose();

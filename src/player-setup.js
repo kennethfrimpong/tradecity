@@ -153,6 +153,8 @@ function avatarPreview(canvas, status) {
         if (request !== revision) return next.dispose();
         current?.dispose();
         current = next;
+        // Animals plant their feet in the world; in the preview the ground moves under them instead.
+        if ('treadmill' in current) current.treadmill = true;
         current.group.rotation.y = -.27;
         draw(1 / 60);
         status.hidden = true;
