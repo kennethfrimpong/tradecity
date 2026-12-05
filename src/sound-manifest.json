@@ -7597,6 +7597,71 @@
       "files": [
         "9d9aa4e6d5ec.mp3"
       ]
+    },
+    "game-pool-ball": {
+      "loop": false,
+      "files": [
+        "9a8a8c59de59.mp3",
+        "0cdd539025fb.mp3",
+        "daaa22289533.mp3",
+        "82b20201ba79.mp3"
+      ]
+    },
+    "game-pool-kiss": {
+      "loop": false,
+      "files": [
+        "c3ee389d106f.mp3",
+        "31fdfdd496b1.mp3"
+      ]
+    },
+    "game-pool-break": {
+      "loop": false,
+      "files": [
+        "69eb61ccdb85.mp3",
+        "f86868829c85.mp3"
+      ]
+    },
+    "game-pool-cushion": {
+      "loop": false,
+      "files": [
+        "d7077a2de560.mp3",
+        "df4dc0be46b5.mp3",
+        "d39f670abbab.mp3"
+      ]
+    },
+    "game-pool-rattle": {
+      "loop": false,
+      "files": [
+        "48b7cad8073a.mp3",
+        "f591a6433102.mp3"
+      ]
+    },
+    "game-pool-pocket": {
+      "loop": false,
+      "files": [
+        "bcf17d639194.mp3",
+        "93ead88cc84e.mp3",
+        "f528b2e7a6ed.mp3"
+      ]
+    },
+    "game-pool-cue": {
+      "loop": false,
+      "files": [
+        "c80c8652b0fe.mp3",
+        "a0de16829f2c.mp3"
+      ]
+    },
+    "game-pool-roll": {
+      "loop": true,
+      "files": [
+        "aff3df069120.mp3"
+      ]
+    },
+    "game-pool-rack": {
+      "loop": false,
+      "files": [
+        "94a12d70190d.mp3"
+      ]
     }
   }
 }
