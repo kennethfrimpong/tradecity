@@ -399,7 +399,7 @@
 :is([data-board-game="ludo"], [data-board-game="kite-calabash"], [data-game="ludo"], [data-game="kite-calabash"]) { --game-accent: var(--tc-magenta); }
 :is([data-board-game="dominoes"], [data-board-game="eight-ball"], [data-game="dominoes"], [data-game="eight-ball"]) { --game-accent: var(--tc-cyan); }
 :is([data-board-game="dame"], [data-game="dame"], [data-game="seek"], #seek-dialog) { --game-accent: var(--tc-orange); }
-:is([data-board-game="mini-golf"], [data-game="mini-golf"], [data-game="maze"], [data-game="dispatch"]) { --game-accent: var(--tc-mint); }
+:is([data-board-game="mini-golf"], [data-game="mini-golf"], [data-game="maze"], [data-game="dispatch"], #dispatch-dialog) { --game-accent: var(--tc-mint); }
 #shop-counter { --game-accent: var(--tc-magenta); }
 #district-atlas { --game-accent: var(--tc-cyan); }
 #my-orders, #visit-ticket { --game-accent: var(--tc-sun); }
@@ -703,6 +703,17 @@
 :is(.proximity-voice, #tc-boost) .voice-help kbd { border: 1.5px solid var(--ui-keyline); border-radius: var(--tc-radius-sm); background: var(--ui-surface-2); color: var(--ui-ink); }
 :is(.proximity-voice, #tc-boost) .voice-range, :is(.proximity-voice, #tc-boost) input[type="range"] { accent-color: var(--tc-magenta); }
 :is(.proximity-voice, #tc-boost) .voice-volume .ui-icon { color: var(--ui-ink-muted); }
+
+/* Trotro dispatch: two role cards and the route line. */
+:is(.rec-dialog, #tc-boost) .dispatch-roles section { border: var(--tc-quiet-line); border-radius: var(--tc-radius); background: var(--ui-surface); }
+:is(.rec-dialog, #tc-boost) .dispatch-roles h2 { color: var(--ui-ink); font: 700 var(--tc-size-md)/1.2 var(--tc-display); }
+:is(.rec-dialog, #tc-boost) .dispatch-roles section button:not(:disabled) { border-color: var(--tc-ink-fixed); background: var(--tc-magenta); color: var(--tc-ink-fixed); box-shadow: 2px 2px 0 var(--ui-drop); font-weight: 800; }
+:is(.rec-dialog, #tc-boost) .dispatch-roles section + section button:not(:disabled) { background: var(--tc-cyan); }
+:is(.rec-dialog, #tc-boost) .dispatch-stops { color: var(--ui-ink-muted); font-weight: 700; }
+:is(.rec-dialog, #tc-boost) .dispatch-stops li:not(:last-child)::before { background: var(--tc-night-40); }
+:is(.rec-dialog, #tc-boost) .dispatch-stops li i { border-color: var(--ui-keyline); background: var(--ui-surface); }
+:is(.rec-dialog, #tc-boost) .dispatch-stops li[data-visited="true"] i { background: var(--tc-magenta); border-color: var(--tc-ink-fixed); }
+:is(.rec-dialog, #tc-boost) .dispatch-stops li[aria-current="step"] i { background: var(--tc-sun); border-color: var(--tc-ink-fixed); outline-color: var(--tc-sun); }
 
 /* Arrival card: the one in-game board that stays loud, on Night. -------- */
 #player-setup.arrival-panel { box-shadow: 8px 8px 0 var(--tc-magenta); }
