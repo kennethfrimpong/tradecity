@@ -119,7 +119,15 @@ export async function createVisitPhysics(obstacles,slabs=[],slopes=[]) {
           y: verticalSpeed * fixedStep,
           z: zSpeed * fixedStep,
         },undefined,movementGroups);
-        const translated = controller.computedMovement();
+        let translated = controller.computedMovement();
+        // The controller can return almost no sideways movement for a single step on flat
+        // ground while it settles against the floor. Retry that step without the downward part.
+        const wantX = xSpeed * fixedStep, wantZ = zSpeed * fixedStep, want = Math.hypot(wantX, wantZ);
+        if (want > 1e-4 && Math.hypot(translated.x, translated.z) < want * .25) {
+          controller.computeColliderMovement(shape, { x: wantX, y: 0, z: wantZ }, undefined, movementGroups);
+          const retry = controller.computedMovement();
+          if (Math.hypot(retry.x, retry.z) > Math.hypot(translated.x, translated.z) + 1e-4) translated = retry;
+        }
         const old = body.translation();
         const next = { x: old.x + translated.x, y: old.y + translated.y, z: old.z + translated.z };
         body.setNextKinematicTranslation(next);
