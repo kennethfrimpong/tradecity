@@ -5,7 +5,11 @@ import { cityPets, createCityPet } from './city-pet-models.js';
 import { wardrobe, wardrobeLooks } from './city-pet-wardrobe.js';
 import { PET_FLOOR } from './city-pet-motion.js';
 import { createStudioRide } from './city-pet-rides.js';
+import { playablePets } from './pet-avatar.js';
+import { characterPortrait } from './character-portraits.js';
 import './city-pet-preview.css';
+
+const wardrobePictures=import.meta.glob('./assets/pet-wardrobe-thumbs/*.webp',{eager:true,query:'?url',import:'default'});
 
 const byId = id => document.getElementById(id);
 const stage=byId('pet-stage'), canvas=byId('pet-model'), line=byId('pet-line');
@@ -94,6 +98,14 @@ async function startStudio() {
     actor.setAttribute('aria-pressed','false');
     const thumb=document.createElement('span');
     thumb.className='pet-thumb';thumb.setAttribute('aria-hidden','true');
+    // The home page's portrait shows until this pet's model loads and is photographed in its outfit.
+    // Animal looks follow the 12 human looks in player-looks.js.
+    const still=characterPortrait(12+playablePets.indexOf(pet.name));
+    if(playablePets.includes(pet.name)&&still){
+      const image=document.createElement('img');
+      image.alt='';image.width=80;image.height=80;image.decoding='async';image.src=still;image.className='is-still';
+      thumb.append(image);
+    }
     const text=document.createElement('span'), name=document.createElement('strong'), breed=document.createElement('small');
     name.textContent=pet.name;breed.textContent=pet.breed;text.append(name,breed);
     actor.append(thumb,text);actor.onclick=()=>choose(index);
@@ -333,6 +345,13 @@ async function startStudio() {
         swatch.className='wardrobe-swatch';swatch.setAttribute('aria-hidden','true');
         swatch.style.setProperty('--item-color',item.color);
         swatch.style.setProperty('--item-accent',item.accent);
+        // A picture of the piece being worn; its colours show until the picture loads.
+        const picture=wardrobePictures[`./assets/pet-wardrobe-thumbs/${id}-${item.id}.webp`];
+        if(picture){
+          const photo=document.createElement('img');
+          photo.src=picture;photo.alt='';photo.decoding='async';
+          swatch.append(photo);swatch.classList.add('has-picture');
+        }
         button.append(swatch);
       }
       button.append(name);

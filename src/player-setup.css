@@ -102,9 +102,16 @@
 .wardrobe-choices { display: flex; gap: 6px; flex-wrap: wrap; }
 .wardrobe-chip { display: inline-flex; align-items: center; gap: 6px; padding-inline: 9px; }
 .wardrobe-chip[aria-pressed="true"] { background: var(--tc-sun); box-shadow: 2px 2px var(--tc-night); }
-.wardrobe-chip:has(.wardrobe-kind) { flex-direction: column; align-items: flex-start; gap: 0; line-height: 1.15; padding-block: 4px; }
+/* Character and outfit choices: a small portrait of that look beside the name. */
+.wardrobe-choice { gap: 8px; padding: 4px 10px 4px 4px; text-align: left; }
+.wardrobe-choice-text { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; }
 .wardrobe-kind { font-size: 11px; font-weight: 600; opacity: .72; }
-.outfit-swatch { display: block; width: 14px; height: 14px; border: 1px solid var(--tc-night); border-radius: 50%; }
+.wardrobe-picture { flex: none; display: block; width: 36px; height: 36px; overflow: hidden; border-radius: 6px;
+  box-shadow: inset 0 0 0 1px #14112B26; }
+.wardrobe-picture img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 8%;
+  transform: scale(1.5); transform-origin: 50% 12%; }
+/* An outfit is about the clothes: frame the shoulders and chest rather than the face. */
+.wardrobe-picture.is-outfit img { object-position: 50% 100%; transform: scale(1.25); transform-origin: 50% 85%; }
 .setup-error { color: #942f35; font-weight: 750; font-size: 14px; }
 .setup-error:empty { display: none; }
 #player-setup.account-panel { width: min(480px, calc(100vw - 28px)); }

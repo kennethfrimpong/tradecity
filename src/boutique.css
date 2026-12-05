@@ -34,9 +34,12 @@ button:focus-visible,a:focus-visible,canvas:focus-visible { outline:3px solid #a
 .boutique-notice { color:#5e4232; font-weight:700; margin:.55rem 0; }
 .boutique-notice:empty { display:none; }
 .boutique-shelf { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr)); gap:9px; margin-top:13px; }
-.boutique-shelf button { color:inherit;text-align:left;display:grid;grid-template-columns:24px 1fr; gap:3px 9px; align-items:center; background:#f9f6ed; border:1px solid #dad2c3; padding:12px; min-height:68px; }
+.boutique-shelf button { color:inherit;text-align:left;display:grid;grid-template-columns:64px 1fr; gap:3px 11px; align-items:center; background:#f9f6ed; border:1px solid #dad2c3; padding:8px 12px 8px 8px; min-height:96px; }
 .boutique-shelf button[aria-pressed=true] { background:#e1e4d6;border-color:#637361; }
-.boutique-shelf i { width:21px;height:34px;grid-row:span 2;border-radius:3px;background:var(--sample);box-shadow:inset 0 0 0 1px #0002; }
+.boutique-shelf i { width:64px;height:80px;grid-row:span 2;border-radius:6px;overflow:hidden;
+  background:radial-gradient(ellipse at 50% 78%,color-mix(in srgb,var(--sample) 26%,#fff) 0%,color-mix(in srgb,var(--sample) 12%,#f4efe4) 70%);
+  box-shadow:inset 0 0 0 1px #0000001a; }
+.boutique-shelf i img { display:block;width:100%;height:100%;object-fit:contain; }
 .boutique-shelf small { color:#635d52; }
 @media(max-width:720px) {
   .boutique-header { padding-inline:16px; min-height:57px; }
@@ -45,6 +48,9 @@ button:focus-visible,a:focus-visible,canvas:focus-visible { outline:3px solid #a
   .boutique-stage { min-height:clamp(315px,94vw,416px); }
   .boutique-detail { padding:21px 18px; }
   .boutique-shelf { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  /* Two to a row on a phone: the picture sits above the name instead of beside it. */
+  .boutique-shelf button { grid-template-columns:1fr; align-content:start; padding:8px 10px 11px; }
+  .boutique-shelf i { width:100%; height:auto; aspect-ratio:1; grid-row:auto; margin-bottom:5px; }
 }
 
 .boutique-spotlight.comparing {display:flex; flex-direction:column}
@@ -57,7 +63,6 @@ button:focus-visible,a:focus-visible,canvas:focus-visible { outline:3px solid #a
 .boutique-spotlight { border-radius: 12px; box-shadow: 0 12px 34px #3d2f2212; }
 .boutique-detail { background: #ede7da; }
 .boutique-shelf button { border-radius: 8px; }
-.boutique-shelf i { height: 38px; }
 .boutique-shelf button:focus-visible { outline: 2px solid #2e6950; outline-offset: 2px; }
 @media (max-width: 700px) {
   .boutique-content { padding-top: 24px; }
@@ -80,7 +85,9 @@ button:focus-visible,a:focus-visible,canvas:focus-visible { outline:3px solid #a
   padding: 6px 9px; border: 1px solid #b6a891; border-radius: 6px; background: #f8f3e7; color: #302921; font-size: .82rem;
 }
 .boutique-swatches button[aria-pressed=true] { border-color: #365746; box-shadow: inset 0 0 0 1px #365746; }
-.boutique-swatches i { width: 17px; height: 23px; border-radius: 3px; }
+.boutique-swatches button { padding-left: 5px; }
+.boutique-swatches i { width: 34px; height: 34px; border-radius: 4px; overflow: hidden; box-shadow: inset 0 0 0 1px #0000001f; }
+.boutique-swatches i img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .comparing .boutique-detail { display: flex; flex-wrap: wrap; align-items: center; gap: 9px 18px; }
 .comparing .boutique-detail h2 { flex-basis: 100%; }
 .comparing .boutique-detail :is(.boutique-actions,.boutique-swatches) { margin: 0; }

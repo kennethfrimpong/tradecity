@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import marketScreenshot from './assets/cities/accra-market-welcome.webp';
 import { api, clear, h } from './business/kit.js';
 import { createDressedPlayer, playerCharacters, playerLooks } from './player-looks.js';
+import { characterPortrait } from './character-portraits.js';
 import './player-setup.css';
 import './ui-theme.js'; // light, dark or Auto: a player preference, applied before panels open
 import { controllerPanel, watchControllerMenu } from './controller-setup.js';
@@ -208,8 +209,17 @@ export function showWardrobe(dialog, { profile, finish, back, first = false }) {
   walk.setAttribute('aria-pressed', 'false');
   stage.append(walk);
 
+  // Each choice shows a portrait of that character in that look; the look's colour shows behind it.
+  const picture = (id, outfit = false) => {
+    const frame = h(outfit ? 'i.wardrobe-picture.is-outfit' : 'i.wardrobe-picture', { 'aria-hidden': 'true' });
+    frame.style.backgroundColor = playerLooks[id]?.[2]?.top ?? '#6f8f5e';
+    const photo = characterPortrait(id);
+    if (photo) frame.append(h('img', { src: photo, alt: '', decoding: 'async' }));
+    return frame;
+  };
+
   function drawChoices() {
-    clear(characters, options.map(option => h('button.wardrobe-chip', {
+    clear(characters, options.map(option => h('button.wardrobe-chip.wardrobe-choice', {
       type: 'button', 'aria-pressed': String(option === selected), onclick: () => {
         if (option === selected) return;
         selected = option;
@@ -217,11 +227,10 @@ export function showWardrobe(dialog, { profile, finish, back, first = false }) {
         drawChoices();
         characters.querySelector('[aria-pressed="true"]').focus();
       },
-    }, option.label, option.kind ? h('small.wardrobe-kind', option.kind) : null)));
+    }, picture(option.looks[0].id), h('span.wardrobe-choice-text', option.label, option.kind ? h('small.wardrobe-kind', option.kind) : null))));
     clear(outfits, selected.looks.map(option => {
-      const swatch = h('i.outfit-swatch', { 'aria-hidden': 'true' });
-      swatch.style.backgroundColor = playerLooks[option.id][2]?.top ?? '#6f8f5e';
-      return h('button.wardrobe-chip', { type: 'button', 'aria-pressed': String(option.id === look), onclick: () => {
+      const swatch = picture(option.id, true);
+      return h('button.wardrobe-chip.wardrobe-choice', { type: 'button', 'aria-pressed': String(option.id === look), onclick: () => {
         look = option.id;
         drawChoices();
         outfits.querySelector('[aria-pressed="true"]').focus();

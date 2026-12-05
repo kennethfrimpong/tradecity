@@ -6,6 +6,8 @@ import { fabricEditions } from './boutique-fabrics.js';
 import { startShowcase } from './boutique-showcase.js';
 import './boutique.css';
 
+const thumbnails = import.meta.glob('./assets/boutique-thumbs/*.webp', { eager:true, query:'?url', import:'default' });
+
 const filters = { outfit:'Outfits', pet:'Pets', escort:'Escorts', room:'Private rooms' };
 const params = new URLSearchParams(location.search);
 const defaultId = catalog.find(item=>item.id===params.get('item'))?.id ?? catalog[0].id;
@@ -56,7 +58,10 @@ function drawFilters() {
 }
 function drawShelf() {
   clear(shelf, items().map(item=>{
-    const swatch=h('i',{'aria-hidden':'true'});swatch.style.setProperty('--sample',item.finish);
+    // A picture of the piece itself, rendered from the showcase models; its finish shows behind it.
+    const picture=thumbnails[`./assets/boutique-thumbs/${item.id}.webp`];
+    const swatch=h('i',{'aria-hidden':'true'},picture?h('img',{src:picture,alt:'',loading:'lazy',decoding:'async'}):null);
+    swatch.style.setProperty('--sample',item.finish);
     return button([swatch,h('strong',item.name),h('small',item.subtitle)],()=>choose(item),{'aria-pressed':String(selected?.id===item.id)});
   }));
 }
@@ -90,7 +95,9 @@ function drawDetails() {
   const editions=fabricEditions[item.id];
   fabrics.hidden=!editions;
   clear(fabrics, editions?.map((edition,index)=>{
-    const swatch=h('i',{'aria-hidden':'true'});
+    // A close-up of the cloth itself; its colours show until the picture loads.
+    const cloth=thumbnails[`./assets/boutique-thumbs/${item.id}-${index}.webp`];
+    const swatch=h('i',{'aria-hidden':'true'},cloth?h('img',{src:cloth,alt:'',decoding:'async'}):null);
     swatch.style.background=edition.colors ? `linear-gradient(115deg,${edition.colors.join(',')})` : item.finish;
     return button([swatch,edition.name],()=>{
       fabric=index;comparison=false;choose(item);
