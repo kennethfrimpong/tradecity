@@ -99,7 +99,11 @@ export async function actor(scene, id, idle = 'Idle', { rides = false, relaxedSt
   const layeredBones=[head,spine,body.getObjectByName('Spine'),hips];
   for(const side of ['Left','Right']){
     for(const joint of ['Arm','ForeArm','UpLeg','Leg'])layeredBones.push(body.getObjectByName(side+joint));
-    if(relaxedStanding||walkingStyle)layeredBones.push(body.getObjectByName(side+'Foot'));
+    if(rides||relaxedStanding||walkingStyle)layeredBones.push(body.getObjectByName(side+'Foot'));
+    if(rides){
+      for(const joint of ['Hand','FingerBase','HandFinger1'])layeredBones.push(body.getObjectByName(side+joint));
+      layeredBones.push(body.getObjectByName(side[0]+'Thumb'));
+    }
   }
   let applyStanding,pivot;
   const turn=walkingStyle?{goal:0,look:0,rate:0,lead:0,present:false,facedLastStep:false}:null;

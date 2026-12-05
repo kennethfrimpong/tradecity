@@ -93,7 +93,7 @@ export function createPool3D(scene){
     cloth:new THREE.MeshStandardMaterial({color:poolCloth,roughness:.93}),
     cushion:new THREE.MeshStandardMaterial({color:poolClothDeep,roughness:.9}),
     wood:new THREE.MeshStandardMaterial({color:poolWood,roughness:.55}),
-    night:new THREE.MeshStandardMaterial({color:'#0B0918',roughness:.8}),
+    pocket:new THREE.MeshStandardMaterial({color:'#0B0918',roughness:.94,side:THREE.BackSide}),
     sun:new THREE.MeshStandardMaterial({color:'#FFD43B',roughness:.4,emissive:'#5a4300',emissiveIntensity:.25}),
   };
   const materials=Array.from({length:16},(_,id)=>new THREE.MeshPhysicalMaterial({map:ballTexture(id),roughness:.2,clearcoat:1,clearcoatRoughness:.06}));
@@ -107,7 +107,7 @@ export function createPool3D(scene){
     const shape=new THREE.Shape();
     shape.moveTo(-.12,-.12);shape.lineTo(W+.12,-.12);shape.lineTo(W+.12,H+.12);shape.lineTo(-.12,H+.12);shape.closePath();
     for(const pocket of poolTable.pockets){
-      const hole=new THREE.Path();hole.absarc(pocket.x,pocket.y,pocket.corner?.062:.056,0,Math.PI*2,true);shape.holes.push(hole);
+      const hole=new THREE.Path();hole.absarc(pocket.x,pocket.y,pocket.r,0,Math.PI*2,true);shape.holes.push(hole);
     }
     const clothGeometry=new THREE.ShapeGeometry(shape,24);clothGeometry.rotateX(Math.PI/2);
     const cloth=new THREE.Mesh(clothGeometry,shared.cloth);cloth.position.y=clothY;cloth.receiveShadow=true;
@@ -119,21 +119,23 @@ export function createPool3D(scene){
       const mesh=new THREE.Mesh(geo,shared.cushion);mesh.position.y=railTop-.002;mesh.castShadow=mesh.receiveShadow=true;
       group.add(mesh);
     }
-    // Wooden rails around the cushions, notched at the pockets by the dark pocket cups.
+    // Keep the outside rail clear of the pocket liners, including the deeper side pockets.
     const rail=(x,z,w,d)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,.07,d),shared.wood);m.position.set(x,railTop-.033,z);m.castShadow=m.receiveShadow=true;group.add(m);};
-    for(const y of [-.13,H+.13])rail(W/2,y,W+.32,.06);
-    for(const x of [-.13,W+.13])rail(x,H/2,.06,H+.2);
+    for(const y of [-.138,H+.138])rail(W/2,y,W+.32,.044);
+    for(const x of [-.138,W+.138])rail(x,H/2,.044,H+.232);
     const half=W/2-.062-.07;
     for(const y of [-.077,H+.077])for(const x of [.07+half/2,W-.07-half/2])rail(x,y,half,.054);
     for(const x of [-.077,W+.077])rail(x,H/2,.054,H-.14);
-    for(const pocket of poolTable.pockets){
-      const cup=new THREE.Mesh(new THREE.CylinderGeometry(pocket.corner?.068:.062,.05,.11,20,1,true),shared.night);
-      cup.position.set(pocket.x,clothY-.05,pocket.y);group.add(cup);
-      const floor=new THREE.Mesh(new THREE.CircleGeometry(.06,16),shared.night);floor.rotation.x=-Math.PI/2;floor.position.set(pocket.x,clothY-.1,pocket.y);group.add(floor);
-      const rim=new THREE.Mesh(new THREE.TorusGeometry(pocket.corner?.072:.066,.012,8,24,Math.PI*1.25),shared.night);
-      rim.rotation.x=-Math.PI/2;rim.position.set(pocket.x,railTop+.004,pocket.y);
-      rim.rotation.z=Math.atan2(pocket.y-H/2,pocket.x-W/2)-Math.PI*.625;
-      group.add(rim);
+    const liners=new Map();
+    for(const {x,y,r} of poolTable.pockets){
+      if(!liners.has(r)){
+        // One closed floor and wall surface, ending in a small bevel flush with the cloth.
+        const profile=[[0,-.112],[r*.65,-.112],[r*.85,-.083],[r-.002,-.010],[r+.004,0]];
+        liners.set(r,new THREE.LatheGeometry(profile.map(([radius,depth])=>new THREE.Vector2(radius,depth)),40));
+      }
+      const pocket=new THREE.Mesh(liners.get(r),shared.pocket);
+      pocket.position.set(x,clothY+.001,y);
+      group.add(pocket);
     }
     const diamond=new THREE.CircleGeometry(.009,4);diamond.rotateX(-Math.PI/2);
     for(let k=1;k<8;k++)if(k!==4)for(const y of [-.105,H+.105]){const m=new THREE.Mesh(diamond,shared.sun);m.position.set(k*W/8,railTop+.003,y);group.add(m);}

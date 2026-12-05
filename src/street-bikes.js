@@ -24,6 +24,38 @@ const CRASH_TIME=.1;
 const MOUNT_TIME=.5,LEAVE_TIME=.45;
 const angleDelta=(to,from)=>Math.atan2(Math.sin(to-from),Math.cos(to-from));
 const v=new THREE.Vector3(),w=new THREE.Vector3();
+const limbTarget=new THREE.Vector3();
+const contactTurn=new THREE.Quaternion(),parentTurn=new THREE.Quaternion(),groundTurn=new THREE.Quaternion();
+const curlAxis=new THREE.Vector3(1,0,0);
+const riderSides=['Left','Right'];
+
+function poseContact({bone,solve,offset},point,rotation,weight){
+  // The contact belongs to the palm or sole. The IK chain ends at the wrist or ankle.
+  limbTarget.copy(offset).applyQuaternion(rotation).negate().add(point);
+  solve(limbTarget,weight);
+  bone.parent.getWorldQuaternion(parentTurn).invert();
+  bone.quaternion.slerp(parentTurn.multiply(rotation),weight);
+}
+
+function riderHand(avatar,side){
+  const bone=avatar.body.getObjectByName(side+'Hand');
+  const fingers=avatar.body.getObjectByName(side+'HandFinger1');
+  const thumb=avatar.body.getObjectByName(side[0]+'Thumb');
+  const offset=fingers.parent.position.clone().addScaledVector(fingers.position,.35);
+  const curl=[[fingers.parent,.62],[fingers,1.12],[thumb,.55]].map(([joint,angle])=>({
+    joint,rotation:new THREE.Quaternion().setFromAxisAngle(curlAxis,angle),
+  }));
+  const solve=arm(avatar,side,new THREE.Vector3(side==='Left'?-.4:.4,-1,.22));
+  return {bone,solve,offset,curl};
+}
+
+function riderFoot(avatar,side){
+  const bone=avatar.body.getObjectByName(side+'Foot');
+  const toe=avatar.body.getObjectByName(side+'ToeBase');
+  const offset=toe.position.clone().multiplyScalar(.5);
+  offset.y=toe.position.y-.022;
+  return {bone,solve:leg(avatar,side),offset};
+}
 
 function disposeGroup(group){
   group.removeFromParent();
@@ -65,12 +97,10 @@ export function mountRider(scene,avatar,type){
   }
   scene.add(ride.group);
   const hips=pet?null:avatar.body.getObjectByName('Hips');
-  const spine=pet?null:avatar.body.getObjectByName('Spine1')??avatar.body.getObjectByName('Spine');
-  const hands=pet?[]:[arm(avatar,'Left',new THREE.Vector3(-1,-.55,.25)),arm(avatar,'Right',new THREE.Vector3(1,-.55,.25))];
-  const feet=pet?[]:[leg(avatar,'Left'),leg(avatar,'Right')];
+  const spine=pet?null:avatar.body.getObjectByName('Spine')??avatar.body.getObjectByName('Spine1');
+  const hands=pet?[]:riderSides.map(side=>riderHand(avatar,side));
+  const feet=pet?[]:riderSides.map(side=>riderFoot(avatar,side));
   const seatLocal=new THREE.Vector3(0,ride.seatPosition/ride.scale,ride.seatDepth/ride.scale);
-  // Ankles sit a little above the pedal or footrest.
-  const ankle=.07/(pet?1:ride.scale);
   let state={speed:0,lean:0,mount:0,distance:0},stroll=0;
   const rideState={lean:0,speed:0,motor:ride.motor,mount:0,riderLean:ride.riderLean,
     seatHeight:ride.seatPosition+ride.visual.position.y,seatDepth:ride.seatDepth,contacts:ride.contacts,ground:0};
@@ -94,31 +124,45 @@ export function mountRider(scene,avatar,type){
     pose(){
       if(pet)return;
       const {mount,lean,speed}=state;
+      if(mount<.001)return;
       const {group}=avatar;
+      const stopped=1-smoothstep(Math.abs(speed),.05,.35);
+      const backing=smoothstep(-speed,.02,.15);
+      const grounded=Math.max(stopped,backing);
       // The rider leans with the frame. Their own forward is -z, so the roll turns the other way.
       group.rotation.z=-lean*mount;
       group.updateMatrixWorld(true);
-      ride.visual.localToWorld(v.copy(seatLocal));
-      v.y+=.06*mount;
+      // Slide forward off the high part of the saddle to reach the road at a stop.
+      v.copy(seatLocal);
+      v.z+=(ride.motor?.04:.15)*grounded;
+      ride.visual.localToWorld(v);
+      v.y+=(.06-(ride.motor?.075:.14)*grounded)*mount;
       hips.getWorldPosition(w);
       group.position.addScaledVector(v.sub(w),mount);
-      if(spine)spine.rotation.x+=ride.riderLean*.55*mount;
+      if(spine)spine.rotation.x+=ride.riderLean*mount;
       group.updateMatrixWorld(true);
-      for(const [i,reach] of hands.entries())reach(ride.contacts.hands[i].getWorldPosition(v),mount);
+      // The frame faces +z, so its +x grip and peg are on the rider's left.
+      for(let i=0;i<hands.length;i++){
+        const hand=hands[i],grip=ride.contacts.hands[1-i];
+        grip.localToWorld(v.set(i===0?-.022:.022,.006,.012));
+        poseContact(hand,v,grip.getWorldQuaternion(contactTurn),mount);
+        for(const {joint,rotation} of hand.curl)joint.quaternion.slerp(rotation,mount);
+      }
       // Stopped, the left foot goes down beside the frame; backing up, both feet walk it back.
-      const stopped=1-smoothstep(Math.abs(speed),.05,.35);
-      const backing=smoothstep(-speed,.02,.15);
-      for(const [i,reach] of feet.entries()){
-        ride.contacts.feet[i].getWorldPosition(v);
-        v.y+=ankle;
-        const down=i===0?Math.max(stopped,backing):backing;
+      for(let i=0;i<feet.length;i++){
+        const support=ride.contacts.feet[1-i];
+        // The markers sit .034 above the peg centres. Place the sole on the rubber.
+        support.localToWorld(v.set(0,-.022,0));
+        support.getWorldQuaternion(contactTurn);
+        const down=i===0?grounded:backing;
         if(down>0){
           const side=i===0?1:-1,step=backing*Math.sin(stroll+i*Math.PI)*.16;
-          ride.group.localToWorld(w.set(side*.27,.09,-.05+step));
+          ride.group.localToWorld(w.set(side*.27,.01,-.05+step));
           w.y+=backing*Math.max(0,Math.cos(stroll+i*Math.PI))*.06;
           v.lerp(w,down);
+          contactTurn.slerp(ride.group.getWorldQuaternion(groundTurn),down);
         }
-        reach(v,mount);
+        poseContact(feet[i],v,contactTurn,mount);
       }
     },
     // Off the rider. keep leaves the ride in the scene (parked where it stopped).
