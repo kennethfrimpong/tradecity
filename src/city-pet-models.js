@@ -8,7 +8,8 @@ import { createPetWardrobe } from './city-pet-wardrobe.js';
 import { fitStudioPhone, petGloss } from './city-pet-styles.js';
 import tabby from './assets/pets/tabby.glb?url';
 import chihuahua from './assets/pets/chihuahua.glb?url';
-import { adaptStudioBreed, refineStandingSurface, studioBreeds, studioFloatAttribute } from './city-pet-breeds.js';
+import { refineStandingSurface, studioFloatAttribute } from './city-pet-breeds.js';
+import { reshapePetGeometry } from './city-pet-shapes.js';
 
 const basePets=[
   { name:'Kofi',breed:'Brown mackerel tabby',color:'#a28668',asset:tabby,scale:2.15,yaw:.66,centerX:.038,lookYaw:-.59,floor:.008,
@@ -32,7 +33,15 @@ export const cityPets=[
   basePets[1],
   {...basePets[1],name:'Kweku',breed:'Black-and-tan Chihuahua',color:'#72574a',coat:'black-and-tan',
     lines:['Hold on. I want to see what they’re selling.','That bench over there is free. Come on.']},
-  ...studioBreeds,
+  // Grown from the same two base meshes: reshaped ears, muzzle and tail, and their own coats.
+  {...basePets[1],name:'Koko',breed:'Beagle',color:'#aa785d',coat:'beagle',shape:'beagle',
+    lines:['I can smell lunch from here.','Want to go around the block?']},
+  {...basePets[0],name:'Miso',breed:'Calico shorthair',color:'#a98a6e',coat:'calico',
+    lines:['The sunny table by the railing is mine.','I’ll meet you at the corner.']},
+  {...basePets[1],name:'Nana',breed:'Lop-eared rabbit',color:'#ada193',coat:'rabbit',shape:'rabbit',
+    lines:['I heard there’s a garden behind the shops.','Can we stop at the fruit stall?']},
+  {...basePets[1],name:'Pip',breed:'Red squirrel',color:'#986249',coat:'squirrel',shape:'squirrel',
+    lines:['I’ll race you to the park gate.','I know where the big trees are.']},
 ];
 
 const {clamp,lerp,smoothstep}=THREE.MathUtils;
@@ -54,7 +63,6 @@ async function petMesh(pet) {
   }
   const {scene}=await loadedPets.get(pet.asset);
   scene.updateMatrixWorld(true);
-  if(pet.sourceRig)return adaptStudioBreed(scene,pet);
   let source;
   scene.traverse(object=>{if(object.isMesh)source=object;});
   if(!source)throw new Error('The pet mesh is missing.');
@@ -64,21 +72,28 @@ async function petMesh(pet) {
   }
   geometry.applyMatrix4(source.matrixWorld).rotateY(pet.yaw)
     .translate(pet.centerX??0,0,0).scale(pet.scale,pet.scale,pet.scale);
+  const shape=pet.shape?reshapePetGeometry(geometry,pet.scale,pet.shape):null;
   const dog=pet.asset===chihuahua;
   const coat=pet.coat??(dog?'cream':null);
   const material=coat?coatMaterial(source.material,coat):source.material.clone();
-  return {geometry,material,strands:dog?coatMaterial(source.material,coat,true):null};
+  return {geometry,material,shape,strands:dog?coatMaterial(source.material,coat,true):null};
 }
 
 function coatMaterial(base,coat,strands=false) {
   const material=base.clone();
-  const dog=coat!=='black';
+  const dog=coat!=='black'&&coat!=='calico';
   if(dog)material.metalness=0;
   if(strands){
     material.side=THREE.DoubleSide;
     material.vertexColors=true;
     material.roughnessMap=material.normalMap=null;
   }
+  // The base's own eyes and nose stay; the nose takes the coat's nose colour.
+  const keepFace=nose=>`
+    float eyeCup = length(vec2((abs(rest.x) - .138) / .056, (rest.y - .427) / .047));
+    float eyeKeep = (1. - smoothstep(.61, 1.12, eyeCup)) * smoothstep(.756, .796, rest.z);
+    float noseTip = (1. - smoothstep(.43, 1., length(rest.xy - vec2(0., .328)) * 19.)) * smoothstep(.851, .912, rest.z);
+    diffuseColor.rgb = mix(mix(diffuseColor.rgb, ${nose} + sampleDepth * .05, noseTip), original, eyeKeep);`;
   const marks=coat==='black'? `
     vec3 fur = vec3(.015, .012, .014) + sampleDepth * vec3(.049, .046, .051);
     float eyeBand = smoothstep(.332, .342, rest.y) * (1. - smoothstep(.364, .378, rest.y))
@@ -100,6 +115,71 @@ function coatMaterial(base,coat,strands=false) {
     diffuseColor.rgb = mix(mix(black, tan, max(max(cheek, toes), brow)), tan * .67, max(bib *.72, ear*.72));
     float eyes = 1. - smoothstep(.63, 1.08, length(vec2((abs(rest.x) - .137) / .037, (rest.y - .426) / .035)));
     diffuseColor.rgb = mix(diffuseColor.rgb, original * .84, eyes * smoothstep(.765, .795, rest.z));
+  ` : coat==='beagle'? `
+    float wob = .018 * sin(rest.x * 29. + rest.z * 11.) + .022 * sin(rest.z * 19. - rest.y * 13.);
+    vec3 white = (.70 + sampleDepth * .36) * vec3(.97, .94, .88);
+    vec3 tan = (.46 + sampleDepth * .62) * vec3(.74, .42, .18);
+    vec3 black = vec3(.018, .015, .013) + sampleDepth * .05;
+    float saddle = smoothstep(-.10 + wob, .02 + wob, rest.y) * smoothstep(-.84, -.68, rest.z) * (1. - smoothstep(.12, .30, rest.z + wob));
+    float under = 1. - smoothstep(-.34 + wob, -.18 + wob, rest.y);
+    float chest = smoothstep(.20, .36, rest.z) * (1. - smoothstep(.02, .22, rest.y + wob)) * (1. - smoothstep(.62, .80, rest.z));
+    float muzzle = smoothstep(.78, .86, rest.z) * (1. - smoothstep(.33, .40, rest.y + wob * .5));
+    float blaze = (1. - smoothstep(.035, .065, abs(rest.x))) * smoothstep(.62, .72, rest.z) * smoothstep(.40, .47, rest.y) * (1. - smoothstep(.62, .70, rest.y));
+    float tip = 1. - smoothstep(.05, .09, length(rest - vec3(0., .25, -.63)));
+    float light = max(max(under, chest), max(max(muzzle, blaze), tip));
+    diffuseColor.rgb = mix(mix(tan, black, saddle), white, light);
+    ${keepFace('vec3(.035, .03, .03)')}
+  ` : coat==='rabbit'? `
+    float wob = .02 * sin(rest.x * 27. + rest.z * 13.) + .02 * sin(rest.z * 21. - rest.y * 15.);
+    vec3 agouti = (.20 + sampleDepth * .38) * vec3(.66, .52, .38);
+    vec3 cream = (.72 + sampleDepth * .30) * vec3(.95, .90, .81);
+    float under = (1. - smoothstep(-.44 + wob, -.32 + wob, rest.y)) * smoothstep(-.62, -.52, rest.y) * (1. - smoothstep(.10, .30, abs(rest.x)));
+    float chest = smoothstep(.26, .40, rest.z) * (1. - smoothstep(-.16, .02, rest.y + wob)) * (1. - smoothstep(.56, .72, rest.z)) * (1. - smoothstep(.08, .20, abs(rest.x)));
+    float chin = smoothstep(.76, .88, rest.z) * (1. - smoothstep(.26, .34, rest.y));
+    float puff = smoothstep(-.70, -.78, rest.z) * smoothstep(-.02, .06, rest.y);
+    float ear = smoothstep(.53, .66, rest.y) * smoothstep(.13, .25, abs(rest.x));
+    diffuseColor.rgb = mix(agouti * (1. - ear * .16), cream, max(max(under, chest), max(chin, puff)));
+    ${keepFace('vec3(.50, .33, .31)')}
+  ` : coat==='squirrel'? `
+    float wob = .02 * sin(rest.x * 25. + rest.z * 14.) + .016 * sin(rest.z * 23. - rest.y * 12.);
+    vec3 red = (.40 + sampleDepth * .58) * vec3(.80, .35, .13);
+    vec3 cream = (.74 + sampleDepth * .30) * vec3(.97, .92, .83);
+    float under = (1. - smoothstep(-.40 + wob, -.28 + wob, rest.y)) * smoothstep(-.60, -.50, rest.y) * (1. - smoothstep(.12, .24, abs(rest.x)));
+    float chest = smoothstep(.20, .36, rest.z) * (1. - smoothstep(-.04, .14, rest.y + wob)) * (1. - smoothstep(.70, .84, rest.z)) * (1. - smoothstep(.12, .24, abs(rest.x)));
+    float chin = smoothstep(.70, .86, rest.z) * (1. - smoothstep(.20, .28, rest.y));
+    float ring = length(vec2((abs(rest.x) - .15) / .10, (rest.y - .425) / .085));
+    ring = smoothstep(.86, .98, ring) * (1. - smoothstep(1.02, 1.16, ring)) * smoothstep(.70, .76, rest.z);
+    float tail = smoothstep(-.70, -.78, rest.z) * smoothstep(-.02, .08, rest.y);
+    float tips = smoothstep(.53, .66, rest.y) * smoothstep(.13, .25, abs(rest.x)) * smoothstep(.74, .86, rest.y);
+    vec3 fur = mix(red, red * vec3(.86, .80, .76), tail);
+    diffuseColor.rgb = mix(mix(fur, red * .45, tips), cream, max(max(under, chest), max(chin, ring * .55)));
+    ${keepFace('vec3(.04, .03, .03)')}
+  ` : coat==='calico'? `
+    float wob = .008 * sin(rest.x * 61. + rest.z * 23.) + .006 * sin(rest.z * 47. - rest.y * 31.);
+    float lum = dot(original, vec3(.2126, .7152, .0722));
+    float chroma = max(max(original.r, original.g), original.b) - min(min(original.r, original.g), original.b);
+    float whiteFur = smoothstep(.28, .46, lum) * (1. - smoothstep(.13, .26, chroma));
+    float low = 1. - smoothstep(.11 + wob, .17 + wob, rest.y);
+    float n1 = sin(rest.x * 38. + rest.z * 21. + 1.3) + sin(rest.z * 33. - rest.y * 27.) + sin(rest.y * 29. + rest.x * 24. + .7);
+    float n2 = sin(rest.x * 31. - rest.z * 26. + 2.1) + sin(rest.z * 24. + rest.y * 35. + .4) + sin(rest.y * 22. - rest.x * 30. + 1.9);
+    float ginger = smoothstep(.25, .65, n1 + wob * 20.);
+    float dark = smoothstep(.45, .85, n2 + wob * 20.) * (1. - ginger * .85);
+    vec3 white = (.70 + sampleDepth * .34) * vec3(.97, .94, .89);
+    vec3 orange = (.30 + sampleDepth * .80) * vec3(.88, .47, .17);
+    vec3 black = vec3(.03, .026, .024) + sampleDepth * .085;
+    vec3 patched = mix(mix(white, orange, ginger), black, dark);
+    // A white lower face, below the eyes, as most calicos have.
+    float lowerFace = smoothstep(.29, .30, rest.y) * (1. - smoothstep(.336, .346, rest.y + wob)) * smoothstep(.10, .14, rest.z);
+    diffuseColor.rgb = mix(patched, white, max(max(whiteFur, low), lowerFace));
+    // The tabby's eyes, where they sit on the (turned) head; kept exactly as painted.
+    float eyeKeep = max(1. - smoothstep(.017, .025, length(rest - vec3(.061, .355, .227))),
+      1. - smoothstep(.017, .025, length(rest - vec3(.092, .354, .185))));
+    float pink = smoothstep(.08, .16, original.r - original.g) * smoothstep(.10, .2, original.r - original.b)
+      * smoothstep(.45, .6, original.r) * smoothstep(.15, .19, rest.z) * smoothstep(.30, .33, rest.y)
+      * (1. - smoothstep(.04, .10, original.g - original.b));
+    diffuseColor.rgb = mix(diffuseColor.rgb, original, max(eyeKeep, pink));
+    float catNose = 1. - smoothstep(.006, .011, length((rest - vec3(.095, .3215, .2235)) * vec3(1., 1.5, 1.)));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.70, .42, .42) * (.7 + sampleDepth * .4), catNose);
   ` : `
     float cream = smoothstep(.21, .79, rest.z) * smoothstep(-.17, .45, rest.y);
     float back = smoothstep(-.12, .31, rest.y) * (1. - smoothstep(.06, .48, rest.z));
@@ -131,7 +211,7 @@ function coatMaterial(base,coat,strands=false) {
   return material;
 }
 
-function rigPetModel(pet,geometry,material,strands,sourceBones) {
+function rigPetModel(pet,geometry,material,strands,sourceBones,shape) {
   const hips=vector(pet.hips).multiplyScalar(pet.scale);
   const bones=[],points=[];
   const model=new THREE.Group();
@@ -179,7 +259,10 @@ function rigPetModel(pet,geometry,material,strands,sourceBones) {
     faceStart:.446,faceFront:.763,faceLow:.078,faceHigh:.326,jawLow:.188,jawHigh:.278,earLow:.524,earHigh:.777,
   };
   for(let i=0;i<vertices.count;i++){
-    const x=vertices.getX(i)/pet.scale,y=vertices.getY(i)/pet.scale,z=vertices.getZ(i)/pet.scale;
+    // A reshaped mesh is rigged and marked on its original layout (see city-pet-shapes.js).
+    const original=geometry.userData.rest;
+    const x=original?original[i*3]:vertices.getX(i)/pet.scale,y=original?original[i*3+1]:vertices.getY(i)/pet.scale,
+      z=original?original[i*3+2]:vertices.getZ(i)/pet.scale;
     rest.set([x,y,z],i*3);
     if(native){
       for(const lane of ['X','Y','Z','W']){
@@ -245,10 +328,6 @@ function rigPetModel(pet,geometry,material,strands,sourceBones) {
     const compact=pet.kind==='dog'?.86:pet.kind==='cat'?.80:.94;
     bones[neck].position.multiplyScalar(compact);
     bones[head].position.y*=pet.kind==='dog'?.86:pet.kind==='cat'?.82:1;
-    // These bodies come from four-legged models, whose heads read small once they stand at human
-    // height. A larger head (ears and jaw with it) gives them the face-forward proportions of Sena and
-    // Kweku; it is baked into the standing rest below, so it costs nothing at run time.
-    bones[head].scale.setScalar({dog:1.24,cat:1.26,rabbit:1.12,squirrel:1.16}[pet.kind]??1);
   }
   const feet=hind.map(({side,chain})=>createPetFoot(side,chain));
   const react=createPetExpression(cityPets.findIndex(item=>item.name===pet.name)+1,cat);
@@ -363,7 +442,7 @@ function rigPetModel(pet,geometry,material,strands,sourceBones) {
     petFur.geometry.morphTargetsRelative=true;
     petFur.geometry.morphAttributes.position=[earTuckShape(petFur.geometry,cat)];
     petFur.updateMorphTargets();
-    addDogWhiskers(bones[head],points[head],pet.scale,Boolean(pet.coat));
+    addDogWhiskers(bones[head],points[head],pet.scale,Boolean(pet.coat),shape);
   }
   if(!native){
     const gloss=petGloss(material,cat,Boolean(pet.coat||strands));
@@ -436,6 +515,6 @@ function shapeStandingRest(mesh,pelvisY,headY,torsoJoints,kind) {
 
 export async function createCityPet(pet) {
   const fitting=await petMesh(pet);
-  const {geometry,material,strands,names}=fitting;
-  return rigPetModel(fitting.pet??pet,geometry,material,strands,names);
+  const {geometry,material,strands,names,shape}=fitting;
+  return rigPetModel(fitting.pet??pet,geometry,material,strands,names,shape);
 }

@@ -79,13 +79,15 @@ export function addDogGroom(parent,body,material) {
   return fur;
 }
 
-export function addDogWhiskers(head,origin,scale,dark) {
+export function addDogWhiskers(head,origin,scale,dark,shape=null) {
   const points=[];
   const rand=seededRandom(1915);
   for(const side of [-1,1])for(let i=0;i<6;i++){
     const start=new THREE.Vector3(side*(.074+i*.009),.272-i*.009,.866-i*.006);
     const tip=new THREE.Vector3(side*(.183+i*.013+rand()*.018),.276-i*.013+rand()*.027,.844-i*.012);
     const middle=start.clone().lerp(tip,.49).add(new THREE.Vector3(0,.010,.016));
+    // A reshaped muzzle carries its whiskers with it.
+    if(shape)for(const p of [start,middle,tip])shape(p,p);
     for(const p of [start,middle,middle,tip])points.push(p.x*scale-origin.x,p.y*scale-origin.y,p.z*scale-origin.z);
   }
   const geometry=new THREE.BufferGeometry();
