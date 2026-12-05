@@ -203,7 +203,11 @@ export function createPoolPlay({audio,scene3d,onMode}){
   function update(nextView,nextCtx){
     const fresh=!view||nextView.started!==view.started;
     view=nextView;ctx=nextCtx;
-    if(fresh){replay=null;pendingKey=null;shown=view.balls.slice();quats=Array.from({length:16},(_,id)=>restQuat(id));aimedRevision=-1;}
+    if(fresh){
+      if(replay)audio?.roll?.(0);
+      replay=null;pendingKey=null;shown=view.balls.slice();quats=Array.from({length:16},(_,id)=>restQuat(id));aimedRevision=-1;
+      if(view.breaking&&view.winner==null)audio?.pool?.('rack',1,0);
+    }
     if(view.revision!==revision){
       revision=view.revision;
       const key=keyOf(view.last);
@@ -220,6 +224,7 @@ export function createPoolPlay({audio,scene3d,onMode}){
   }
   function finishReplay(){
     const done=replay;replay=null;
+    audio?.roll?.(0);
     // Our own stroke can finish before the room confirms it: hold its final table until then.
     shown=pendingKey&&done.key===pendingKey?done.result.balls.slice():view.balls.slice();
     if(!pendingKey)describe(view.last);
@@ -666,11 +671,29 @@ export function createPoolPlay({audio,scene3d,onMode}){
       quats[id]=spinQuat(quats[id],ball[2],ball[3],ball[4],step);
       return [ball[0]+(next[0]-ball[0])*t,ball[1]+(next[1]-ball[1])*t];
     });
+    // The cloth rumbles with how fast the balls are rolling, centred on where they are.
+    let rolling=0,weighted=0;
+    for(const [id,ball] of A.entries()){
+      const next=B[id];
+      if(!ball||!next)continue;
+      const speed=Math.hypot(next[0]-ball[0],next[1]-ball[1])*60;
+      rolling+=speed;weighted+=speed*ball[0];
+    }
+    audio?.roll?.(Math.min(1,rolling/2.4),rolling>.01?pan([weighted/rolling,0]):0);
     while(replay.next<events.length&&events[replay.next].t<=sim){
       const e=events[replay.next++];
       if(e.kind==='cue'&&!replay.preroll)continue;
       const at=e.kind==='pocket'?poolTable.pockets[e.b]:shown[e.a]??replay.result.balls[e.a];
-      audio?.pool?.(e.kind,Math.min(1,e.strength/(e.kind==='ball'?5:e.kind==='rail'?4:2.5)),pan(at),e);
+      let kind=e.kind,strength=Math.min(1,e.strength/(e.kind==='ball'?5:e.kind==='rail'?4:2.5));
+      if(kind==='ball'){
+        // The break is one big crack; the first half-second of the scatter is in it.
+        if(replay.last?.break&&replay.breakAt===undefined){replay.breakAt=e.t;kind='break';}
+        else if(replay.breakAt!==undefined&&e.t-replay.breakAt<.5)kind=null;
+        else if(e.strength<.7)kind='kiss';
+      }else if(kind==='rail'&&at&&poolTable.pockets.some(p=>Math.hypot((at.x??at[0])-p.x,(at[1]??at.y)-p.y)<p.r+.05)){
+        kind='rattle';  // a cushion hit right in the mouth of a pocket is the jaws
+      }
+      if(kind)audio?.pool?.(kind,strength,pan(at),e);
       scene3d?.event?.(e);
     }
     if(sim>=replay.duration)finishReplay();
@@ -709,6 +732,6 @@ export function createPoolPlay({audio,scene3d,onMode}){
     get mode(){return mode;},get topView(){return topView;},
     busy:()=>moving(),
     info:()=>({mode,topView,aim:{...aim},moving:moving(),replay:replay?{duration:replay.duration,events:replay.events.length}:null,shown}),
-    reset(){view=null;replay=null;pendingKey=null;revision=-1;},
+    reset(){if(replay)audio?.roll?.(0);view=null;replay=null;pendingKey=null;revision=-1;},
   };
 }

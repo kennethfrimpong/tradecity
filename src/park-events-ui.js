@@ -86,10 +86,10 @@ export function dominoPanel(view,seat,move,selected,choose,animate){
     canMove&&!view.legal.length&&view.mode!=='solo'?action(view.bag?'Draw one':'Pass turn',()=>move({kind:view.bag?'draw':'pass'}),'primary'):null,
     canMove&&view.mode==='solo'?action('Next layout',()=>move({kind:'next'})):null);
 }
-export function createParkEventUI({button,dialog,strip,collect,player,send,room,onOpen,onClose,canOpen,controls,localSeat,say,stand,localAudio,resultMusic,gameCue,poolSound,poolStance,poolNpc}){
+export function createParkEventUI({button,dialog,strip,collect,player,send,room,onOpen,onClose,canOpen,controls,localSeat,say,stand,localAudio,resultMusic,gameCue,poolSound,poolRoll,poolStance,poolNpc}){
   // 8-ball plays on its own full-screen layer (2D table or the 3D table in the park).
   let pool3d=null;
-  const pool=createPoolPlay({audio:{pool:poolSound},scene3d:{pick:(...a)=>pool3d?.pick(...a),render:o=>pool3d?.render(o)},onMode:()=>draw()});
+  const pool=createPoolPlay({audio:{pool:poolSound,roll:poolRoll},scene3d:{pick:(...a)=>pool3d?.pick(...a),render:o=>pool3d?.render(o)},onMode:()=>draw()});
   const poolOn=()=>selected==='eight-ball'&&tab==='play'&&Boolean(tableId)&&Boolean(playState())&&active?.phase!=='lobby'&&
     (playState().winner===null||pool.busy());
   let difficulty, recommendation, rankingLevel='medium';

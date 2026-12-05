@@ -454,19 +454,33 @@ export function createVisitSound() {
     if(game==='mini-golf'&&last.holed)impact(.83,frequency*.50,.14,level*.58);
   }
 
-  // Pool: ivory-hard ball clicks, a cushion's dull thud, the drop into a pocket and the
-  // tip on the cue ball. Recorded takes (game-pool-*) are used once they exist.
+  // Pool: hard ball clicks and soft kisses, the break, a cushion's dull thud, a rattle in the
+  // jaws, the drop into a pocket, the tip on the cue ball and the rack being set. Recorded
+  // takes (game-pool-*) are used once they exist; until then each one is synthesised.
+  const poolClips={ball:'game-pool-ball',kiss:'game-pool-kiss',break:'game-pool-break',rail:'game-pool-cushion',
+    rattle:'game-pool-rattle',pocket:'game-pool-pocket',cue:'game-pool-cue',rack:'game-pool-rack'};
+  // The synthesised pool sounds use their own white noise: the shared buffer is only made
+  // when the recorded beds are missing, and it is too dark for ivory clicks.
+  let poolWhite=null;
+  function poolNoise() {
+    if (poolWhite) return poolWhite;
+    poolWhite = context.createBuffer(1, context.sampleRate * 3, context.sampleRate);
+    const samples = poolWhite.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+    return poolWhite;
+  }
   function poolSound(kind,strength=.5,pan=0) {
     if (!enabled || context?.state !== 'running') return;
     const level=Math.max(.04,Math.min(1,strength));
-    const recorded={ball:'game-pool-ball',rail:'game-pool-cushion',pocket:'game-pool-pocket',cue:'game-pool-cue'}[kind];
-    if (recorded && clip(recorded) && play(recorded,{gain:.25+.75*level,pan,rate:spread(.96,1.04)})) return;
-    if (!noise) return;
+    const recorded=poolClips[kind];
+    const fixed=kind==='break'||kind==='rack'||kind==='rattle';
+    if (recorded && clip(recorded) && play(recorded,{gain:fixed?.9:.25+.75*level,pan,rate:spread(.96,1.04)})) return;
+    const white=poolNoise();
     const now=context.currentTime;
     const panner=context.createStereoPanner();panner.pan.value=pan;panner.connect(sfx);
     const burst=(delay,type,frequency,q,decay,gain)=>{
       const source=context.createBufferSource(),filter=context.createBiquadFilter(),amp=context.createGain();
-      source.buffer=noise;filter.type=type;filter.frequency.value=frequency;filter.Q.value=q;
+      source.buffer=white;filter.type=type;filter.frequency.value=frequency;filter.Q.value=q;
       amp.gain.setValueAtTime(gain,now+delay);amp.gain.exponentialRampToValueAtTime(.0005,now+delay+decay);
       source.connect(filter).connect(amp).connect(panner);
       source.start(now+delay,Math.random()*2,decay+.02);
@@ -479,9 +493,21 @@ export function createVisitSound() {
       osc.connect(amp).connect(panner);osc.start(now+delay);osc.stop(now+delay+decay+.02);
       osc.onended=()=>{osc.disconnect();amp.disconnect();};
     };
-    if(kind==='ball'){
-      burst(0,'bandpass',spread(3300,3900),2.2,.035,.55*level);
-      tone(0,spread(2550,2850),.045,.16*level,'triangle');
+    if(kind==='ball'||kind==='kiss'){
+      const soft=kind==='kiss'?.35:1;
+      burst(0,'bandpass',spread(3300,3900),2.2,.035,.55*level*soft);
+      tone(0,spread(2550,2850),.045,.16*level*soft,'triangle');
+    }else if(kind==='break'){
+      // One big crack, then the rack scattering into a spray of smaller clicks.
+      burst(0,'bandpass',2600,1.2,.06,.8);tone(0,2300,.06,.22,'triangle');
+      for(let i=0;i<14;i++)burst(.04+Math.random()*.7,'bandpass',spread(2900,4100),2.4,.03,(.32-.016*i)*Math.random()+.05);
+      for(let i=0;i<4;i++)burst(.25+Math.random()*.8,'lowpass',480,.8,.08,.18);
+    }else if(kind==='rattle'){
+      for(const at of [0,.09])burst(at,'lowpass',620,.9,.07,.4*level+.1);
+      tone(0,140,.1,.2);tone(.09,150,.1,.16);
+    }else if(kind==='rack'){
+      for(let i=0;i<9;i++)burst(i*.07+Math.random()*.03,'bandpass',spread(2800,3700),2.2,.03,.16+.04*Math.random());
+      burst(.75,'lowpass',700,.8,.08,.22);
     }else if(kind==='rail'){
       burst(0,'lowpass',520,.8,.09,.42*level);
       tone(0,spread(120,150),.11,.22*level);
@@ -494,6 +520,25 @@ export function createVisitSound() {
       tone(0,spread(980,1080),.03,.1*level,'triangle');
     }
     setTimeout(()=>panner.disconnect(),900);
+  }
+
+  // Balls rolling on the cloth: a low rumble that follows how fast everything is moving.
+  let poolRollVoice=null;
+  function poolRoll(level=0,pan=0) {
+    if (!enabled || context?.state !== 'running') return;
+    level=Math.max(0,Math.min(1,level));
+    if (clip('game-pool-roll')) { steer('pool-roll','game-pool-roll',level,{bus:sfx,pan,rate:.9+.25*level}); return; }
+    if (!poolRollVoice) {
+      if (level<.01) return;
+      const source=context.createBufferSource(),filter=context.createBiquadFilter(),gain=context.createGain(),panner=context.createStereoPanner();
+      source.buffer=poolNoise();source.loop=true;filter.type='lowpass';filter.frequency.value=220;filter.Q.value=.7;gain.gain.value=0;
+      source.connect(filter).connect(gain).connect(panner).connect(sfx);source.start();
+      poolRollVoice={source,filter,gain,panner};
+    }
+    const now=context.currentTime,v=poolRollVoice;
+    v.gain.gain.setTargetAtTime(level*.3,now,.08);
+    v.filter.frequency.setTargetAtTime(160+260*level,now,.1);
+    v.panner.pan.setTargetAtTime(pan,now,.1);
   }
 
   function resultMusic(tone) {
@@ -678,6 +723,7 @@ export function createVisitSound() {
     resultMusic,
     gameCue,
     pool: poolSound,
+    poolRoll,
     get music() { return musicOn; },
     setMusic(on) {
       musicOn = on;

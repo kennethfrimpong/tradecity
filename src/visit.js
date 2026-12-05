@@ -999,6 +999,7 @@ const parkEvents=createParkEventUI({
   poolStance(table,npc){boardWorld?.practice(table,npc);},
   poolNpc:(table,spot,step)=>boardWorld?.stance(table,1,spot,step)??0,
   poolSound:(...args)=>audio.pool?.(...args),
+  poolRoll:(...args)=>audio.poolRoll?.(...args),
 });
 const hideSeek=createHideSeekUI({
   button:seekButton,dialog:seekDialog,hud:document.querySelector('#seek-hud'),blind:document.querySelector('#seek-blind'),
