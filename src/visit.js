@@ -749,7 +749,9 @@ function tickSeat(dt) {
     const motion = capsule.move(speed*dx/remaining,speed*dz/remaining);
     const moved = Math.hypot(player.x-motion.x,player.z-motion.z);
     Object.assign(player,{x:motion.x,y:motion.y,z:motion.z});
-    if(step.elapsed>6.5 || moved<.002 && step.elapsed>1){
+    // The capsule can catch on a floor seam for a single frame; only a stall that lasts gives up.
+    step.stalled=moved<.002?(step.stalled??0)+dt:0;
+    if(step.elapsed>6.5 || step.stalled>.25 && step.elapsed>1){
       if(Math.hypot(player.x-spot.x,player.z-spot.z)>.88){
         const reason='The chair is blocked. Try from the other side.';
         standUp(true,reason);
