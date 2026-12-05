@@ -2,7 +2,8 @@ import { vendorDesk } from './vendor-voice.js';
 // TradeCity for vendors: the orders coming in from the street, the products on sale, the
 // store's hours, pickup and delivery, and sales. Works on a phone at the counter.
 import './business.css';
-import '@fontsource-variable/dm-sans';
+import '../ui-system.css';
+import { themeLabel } from '../ui-theme.js';
 import './vendor-dashboard.css';
 import { api, ago, ask, busy, cedis, clear, clock, field, forInput, h, sheet, STATUS, statusChip, toast, toggle, toPesewas, signInCard } from './kit.js';
 
@@ -55,6 +56,7 @@ function frame() {
       h('button', { dataset: { tab: key }, onclick: () => show(key) }, label, key === 'orders' ? h('span.badge', { hidden: true }) : null)));
   clear(app, h('header.topbar', h('div.vendor-topbar-inner',
     h('div.vendor-brand', h('span.mark', 'TradeCity'), switcher), chipSlot,
+    h('button.theme-switch', { type: 'button', dataset: { themeCycle: '' }, 'aria-label': `Appearance: ${themeLabel()}` }, 'Appearance ', h('b', themeLabel())),
     h('button', { onclick: signOut }, 'Sign out'))), tabs, notice, main);
   paintStatus();
 }

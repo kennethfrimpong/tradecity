@@ -1,22 +1,9 @@
 .vendor-dashboard {
-  --tc-night: #22312b;
-  --tc-paper: #f1f4ef;
-  --tc-white: #fff;
-  --tc-muted: #536158;
-  --tc-muted-on-dark: #d4e0d8;
-  --tc-cyan: #cbe7d8;
-  --tc-sun: #f1e1bd;
-  --tc-magenta: #256a50;
-  --tc-violet: #246050;
-  --tc-line: 1px solid #d7dfd7;
-  --tc-shadow: none;
-  --tc-shadow-lg: 0 18px 60px #12281935;
-  --tc-display: 'DM Sans Variable', system-ui, sans-serif;
-  --tc-body: var(--tc-display);
+  /* Same Festival system as the admin console and the street (src/ui-system.css). */
   --vendor-width: 960px;
   font: 500 15px/1.45 var(--tc-body);
 }
-.vendor-dashboard :is(button, a, input, select, textarea):focus-visible { outline-color: #29785f; }
+.vendor-dashboard :is(button, a, input, select, textarea):focus-visible { outline: 3px solid var(--tc-cyan); outline-offset: 2px; }
 .vendor-dashboard .topbar { padding: 0; }
 .vendor-topbar-inner {
   width: 100%;
@@ -30,28 +17,26 @@
 }
 .vendor-topbar-inner button { flex: none; min-height: 40px; }
 .vendor-brand { display: grid; gap: 3px; flex: 1; min-width: 0; }
-.vendor-brand .mark { color: #c0decf; font: 650 .78rem var(--tc-body); letter-spacing: .02em; }
+.vendor-brand .mark { color: var(--tc-sun); font: 800 .72rem var(--tc-display); letter-spacing: .08em; }
 .vendor-brand .store { font-size: clamp(15px, 3.8vw, 19px); line-height: 1.1; }
 .vendor-dashboard .tabs { justify-content: center; }
 .vendor-dashboard .tabs button { flex: 0 1 170px; letter-spacing: 0; min-height: 46px; font-size: 14px; }
 .vendor-dashboard .tabs button[aria-current='page'] { box-shadow: inset 0 -3px 0 var(--tc-magenta); }
-.vendor-dashboard .tabs button:hover { background: #edf5f0; }
-.vendor-dashboard .tabs .badge { position: static; display: inline-grid; place-items: center; color: #fff; vertical-align: middle; }
+.vendor-dashboard .tabs button:hover { background: var(--tc-paper); }
+.vendor-dashboard .tabs .badge { position: static; display: inline-grid; place-items: center; vertical-align: middle; }
 .vendor-dashboard :is(main, .vendor-notice) { max-width: var(--vendor-width); margin-inline: auto; }
 .vendor-dashboard .vendor-notice { padding-inline: 16px; }
 .vendor-notice:empty { display: none; }
 .vendor-dashboard .vendor-notice .callout { margin: 14px 0 0; }
-.vendor-dashboard .callout { border: var(--tc-line); border-left: 3px solid #548c71; }
-.vendor-dashboard .callout.warn { background: #fff8e9; border-color: #e5d5b5; border-left-color: #a87b3f; }
-.vendor-dashboard :is(.board, .card, .stat) { box-shadow: none; border-radius: 10px; }
-.vendor-dashboard .card:hover { transform: none; border-color: #83ad98; box-shadow: 0 3px 10px #1a463012; }
-.vendor-dashboard .card.new { border-color: #a6c5b4; border-left: 3px solid #287356; }
-.vendor-dashboard :is(.s-paid, .s-new) { color: #184b38; background: #d9eee2; }
-.vendor-dashboard .chip { border: 1px solid #314b352e; }
-.vendor-dashboard .topbar .chip { border-color: #ffffff50; }
-.vendor-dashboard .primary { color: #fff; background: #256a50; box-shadow: none; border: 1px solid #256a50; }
-.vendor-dashboard .primary:hover { background: #1a5640; }
-.vendor-dashboard :is(.primary, .secondary, .danger) { border-radius: 7px; min-height: 42px; }
+.vendor-dashboard .callout { border: var(--tc-line); border-left: 8px solid var(--tc-cyan); }
+.vendor-dashboard .callout.warn { background: var(--tc-sun-soft); border-left-color: var(--tc-orange); }
+.vendor-dashboard :is(.board, .stat) { border-radius: var(--tc-radius-lg); }
+.vendor-dashboard .card { border-radius: var(--tc-radius-lg); }
+
+.vendor-dashboard .card.new { border-left-width: 8px; }
+
+.vendor-dashboard .primary:hover { background: #FFE173; }
+.vendor-dashboard :is(.primary, .secondary, .danger) { border-radius: var(--tc-radius); min-height: 44px; }
 .vendor-dashboard .signin { width: min(420px, calc(100% - 32px)); }
 .vendor-dashboard .segmented button + button { border-left: var(--tc-line); }
 
@@ -60,4 +45,7 @@
   .vendor-dashboard .tabs button[aria-current='page'] { box-shadow: inset 0 3px 0 var(--tc-magenta); }
   .vendor-dashboard .tabs .badge { margin-left: 2px; }
   .vendor-dashboard .topbar .chip { font-size: 10px; padding-inline: 5px; }
+  /* The switch shows only its value on phones, so the store name has room. */
+  .vendor-dashboard .theme-switch { font-size: 0; padding-inline: 4px; }
+  .vendor-dashboard .theme-switch b { font-size: 13px; }
 }

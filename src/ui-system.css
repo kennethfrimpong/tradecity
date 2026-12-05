@@ -54,6 +54,10 @@
   --ui-keyline: #14112B;
   --ui-drop: #14112B;
   --ui-danger: #B3124F;
+  --ui-good: #0F7A45;
+  --ui-warn: #8A5300;
+  --ui-info: #1D5FB8;
+  --ui-link: #C2185B;  /* magenta that reads on white */
 
   /* Type: Unbounded for titles and numbers that matter, Manrope for everything else */
   --tc-size-xs: 11px;   /* kickers, captions */
@@ -90,6 +94,10 @@
     --ui-keyline: #6B64AE;
     --ui-drop: #05040C;
     --ui-danger: #FF7AAE;
+    --ui-good: #6BE3A4;
+    --ui-warn: #FFCF87;
+    --ui-info: #A6C7FF;
+    --ui-link: #FFD43B;
     --tc-night-08: #FFFFFF14;
     --tc-night-16: #FFFFFF26;
     --tc-night-40: #FFFFFF66;
@@ -107,6 +115,10 @@
   --ui-keyline: #6B64AE;
   --ui-drop: #05040C;
   --ui-danger: #FF7AAE;
+  --ui-good: #6BE3A4;
+  --ui-warn: #FFCF87;
+  --ui-info: #A6C7FF;
+  --ui-link: #FFD43B;
   --tc-night-08: #FFFFFF14;
   --tc-night-16: #FFFFFF26;
   --tc-night-40: #FFFFFF66;

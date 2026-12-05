@@ -3,7 +3,8 @@ import { engagement } from './engagement.js';
 // TradeCity admin: onboarding vendors by hand into shops in the street, how each gets paid,
 // every order, money owed both ways, and the (closed) vendor applications.
 import './business.css';
-import '@fontsource-variable/dm-sans';
+import '../ui-system.css';
+import { themeLabel } from '../ui-theme.js';
 import './admin.css';
 import { api, ask, busy, cedis, clear, clock, field, forInput, h, sheet, STATUS, statusChip, toast, toPesewas, signInCard } from './kit.js';
 import { openButton, overview, pagination, people, rowLink, search, section, select, system, table } from './operations.js';
@@ -60,6 +61,7 @@ async function start() {
   const topbar = h('header.ops-topbar',
     h('span.ops-environment', h('i', { 'aria-hidden': 'true' }), me.preview ? 'Friends preview' : 'Commerce'),
     h('span.ops-test-label', me.preview ? 'Test payments' : ''),
+    h('button.ops-theme', { type: 'button', dataset: { themeCycle: '' }, 'aria-label': `Appearance: ${themeLabel()}` }, 'Appearance ', h('b', themeLabel())),
     h('button.ops-signout', { type: 'button', onclick: signOut }, 'Sign out'));
   clear(app, h('a.ops-skip', { href: '#ops-main' }, 'Skip to content'), h('div.ops-shell', sidebar, h('div.ops-workspace-body', topbar, main)));
   sidebar.addEventListener('keydown', event => {
