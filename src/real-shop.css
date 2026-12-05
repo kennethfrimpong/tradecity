@@ -68,3 +68,5 @@
 @keyframes real-spin { to { transform: rotate(360deg); } }
 #my-orders { width: min(520px, calc(100vw - 24px)); }
 .real-tag { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 3px; background: #285a45; color: #fff6db; letter-spacing: .08em; }
+
+.real-kicker { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }

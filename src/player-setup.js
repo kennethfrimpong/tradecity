@@ -48,7 +48,9 @@ export function playerOutfit(profile) {
 }
 
 export function guestPlayerProfile(name = '') {
-  return { name: cleanName(name) || `Guest ${Math.floor(100 + Math.random() * 900)}`, look: 0 };
+  // Guests start in a random human look, so a room of newcomers isn't a row of identical twins.
+  const humans = playerLooks.flatMap(([model], id) => model.startsWith('pet:') ? [] : [id]);
+  return { name: cleanName(name) || `Guest ${Math.floor(100 + Math.random() * 900)}`, look: humans[Math.floor(Math.random() * humans.length)] ?? 0 };
 }
 
 export function showArrival(dialog, enter, { returning, signOut } = {}) {

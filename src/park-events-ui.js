@@ -107,6 +107,14 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
   };
   const eventNow=()=>Date.now()+offset;
   const request=(t,fields={})=>send({t:'park-'+t,...fields});
+  // Resigning takes a second tap within three seconds, so a stray tap can't throw a match.
+  let confirmUntil=0;
+  const quitLabel=()=>offline?'End practice':resigns()?(Date.now()<confirmUntil?'Tap again to resign':'Resign'):'Leave game';
+  const quit=()=>{
+    if(offline){fresh();stand();draw();return;}
+    if(resigns()&&Date.now()>=confirmUntil){confirmUntil=Date.now()+3000;draw();setTimeout(draw,3050);return;}
+    confirmUntil=0;request('leave',{resign:resigns()});
+  };
   // Leaving a live ranked head-to-head match concedes it, so the button says so.
   const resigns=()=>Boolean(!offline&&active?.phase==='playing'&&active.mode==='multiplayer'&&active.names?.length===2&&
     selected!=='mini-golf'&&selected!=='pilolo');
@@ -226,7 +234,7 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
         view.last?.effect?h('span',view.last.effect):
         view.last?.capped?h('span','Seven-putt limit reached'):null)),h('div.rec-play-area',surface),
       playing&&isHunt?action('Back to the park',()=>dialog.close(),'primary'):null,
-      action(offline?'End practice':resigns()?'Resign':'Leave game',()=>{if(offline){fresh();stand();draw();}else request('leave',{resign:resigns()});}));
+      action(quitLabel(),quit));
   }
   function draw(){
     if(!dialog.open)return;
@@ -238,7 +246,7 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
     const handScroll=hand?.scrollLeft??0;
     const matchOptions=dialog.dataset.tableView==='true'?[
       ['Rules','book',()=>changeTab('rules')],['Rankings','ranks',()=>changeTab('board')],
-      [offline?'End practice':resigns()?'Resign':'Leave game','exit',()=>{if(offline){fresh();stand();draw();}else request('leave',{resign:resigns()});}],
+      [quitLabel(),'exit',quit],
     ]:[];
     const venue=tableId?`${events[selected].venue} · Table ${tableId.at(-1).toUpperCase()}`:events[selected].venue;
     drawRecreation(dialog,venue,events[selected].name,'park-event-title',(tableId||selected==='mini-golf')&&controls?.(),matchOptions,

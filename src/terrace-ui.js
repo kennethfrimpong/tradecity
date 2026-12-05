@@ -3,7 +3,7 @@ import { ludoPlacements } from './ad-board-layout.js';
 import { gameSponsor } from './game-advertising.js';
 import { diceFlick,diceToss } from './ludo-dice-physics.js';
 import { flickTray } from './ludo-dice-ui.js';
-import { gameLobby,matchPortrait,matchLineup, matchOutcome, resultAction, resultPresenter } from './match-presentation.js';
+import { gameLobby,matchLineup, matchOutcome, resultAction, resultPresenter } from './match-presentation.js';
 import { h } from './business/kit.js';
 import { uiIcon } from './ui-icons.js';
 import { roomCodeLink } from './room-code.js';
@@ -131,7 +131,7 @@ export function ludoBoard(round, seat, playing, move, animate) {
   const cell = (cls,[x,y],props={},...children) => h(cls,{style:`--x:${x};--y:${y}`,...props},children);
   const yards=[[0,0],[9,0],[9,9],[0,9]];
   const yardNames = h('div.ludo-yards',yards.map((point,i)=>cell('div.ludo-yard.'+cellClass(i),point,{},
-    gameSponsor(ludoPlacements[i].id)??h('img.ludo-yard-portrait',{src:matchPortrait([2,5,8,10][i]),alt:'',draggable:false}))));
+    gameSponsor(ludoPlacements[i].id))));
   const track = [...ludoTrack.map(point => cell('i.ludo-cell',point)),
     ...ludoSafeCells.map(point=>cell('i.ludo-star',point,{},'✦')),
     ...ludoHomes.flatMap((lane,index)=>lane.map(point=>cell('i.ludo-cell.ludo-home.'+cellClass(index),point))),
@@ -180,6 +180,14 @@ export function createTerraceUI({button, dialog, player, room, send, onOpen,onCl
   const nearby=()=>nearestParkTable(player.x,player.z,player.y,2.12,table=>gameIds.includes(table.id));
   // Leaving a live ranked match between two people concedes it, so the button says so.
   const resigns=()=>Boolean(!solo&&online?.phase==='playing'&&!online.practice&&online.players?.length===2);
+  // Resigning takes a second tap within three seconds, so a stray tap can't throw a match.
+  let confirmUntil=0;
+  const quitLabel=()=>solo||online?.practice?'End practice':resigns()?(Date.now()<confirmUntil?'Tap again to resign':'Resign'):'Leave match';
+  const quit=()=>{
+    if(solo){reset();draw();return;}
+    if(resigns()&&Date.now()>=confirmUntil){confirmUntil=Date.now()+3000;draw();setTimeout(draw,3050);return;}
+    confirmUntil=0;action('leave',{resign:resigns()});
+  };
   const action=(type,fields={})=>{if(!send({t:'table-'+type,...fields})){notice='Connect to the shared street to play with friends.';draw();}};
   function reset() { clearTimeout(timer);if(solo)practice.end();solo=null;online=null;notice='';chessFrom=null;promotions=[];drawnRevision=0;board=null;difficulty=null;recommendation=null; }
   const toss=input=>()=>{
@@ -261,7 +269,8 @@ export function createTerraceUI({button, dialog, player, room, send, onOpen,onCl
       last?.home?`${name(last.seat)} brought a piece home.`:'';
     const values=players.map((_,index)=>isChess?round.clock
       ?h('span.chess-clock',{dataset:{clock:index}},displayClock(round.clock.remaining[index])):index===0?'White':'Black'
-      :isOware?`${round.score[index]} seeds`:round.tokens[index].filter(value=>value===56).length+'/4 home');
+      :isOware?`${round.score[index]} seeds`:[h('i.ludo-swatch.'+cellClass(index),{title:ludoColors[index],'aria-label':ludoColors[index]}),
+        `${round.tokens[index].filter(value=>value===56).length}/4`]);
     if(!playing){
       const outcome=matchOutcome(round.winner,seat,players);
       return result(solo??online.roundKey??`${tableId}:${online.time}`,{...outcome,
@@ -284,7 +293,7 @@ export function createTerraceUI({button, dialog, player, room, send, onOpen,onCl
         ludoDie(round.die??last?.roll,animate&&last?.index===undefined),
         flickTray({request:flick=>submit({kind:'roll',flick}),enabled:round.turn===seat&&round.die===null,last,animate}),
         round.turn===seat&&round.die!==null?h('div.ludo-moves',round.legal.map(index=>control('Piece '+(index+1),()=>turn('token',index)))):null):null,
-      resultAction(solo||online?.practice?'End practice':resigns()?'Resign':'Leave match','exit',()=>{if(solo){reset();draw();}else action('leave',{resign:resigns()});}));
+      resultAction(quitLabel(),'exit',quit));
   }
   function draw(){
     if(!dialog.open)return;
@@ -293,12 +302,12 @@ export function createTerraceUI({button, dialog, player, room, send, onOpen,onCl
     const focused=document.activeElement;
     const focus=focused?.dataset.move;
     const live=dialog.dataset.tableView==='true';
-    const leave=()=>{if(solo){reset();draw();}else action('leave',{resign:resigns()});};
+    const leave=quit;
     const rulesPage=()=>{rules=true;draw();};
     const rankPage=()=>{ranking=true;if(connected)action('board',{game:selected});draw();};
     const matchOptions=live?[
       ['How to play','book',rulesPage],['Rankings','ranks',rankPage],
-      [solo||online?.practice?'End practice':resigns()?'Resign':'Leave match','exit',leave],
+      [quitLabel(),'exit',leave],
     ]:[];
     drawRecreation(dialog,`Games Terrace · Table ${tableId?.split('-').at(-1).toUpperCase()??'A'}`,gameNames[selected],'terrace-title',controls?.(),matchOptions,
       ranking?(connected?weeklyScoreRows(board):h('div.rec-content',h('p','Connect to see the weekly standings.'))):

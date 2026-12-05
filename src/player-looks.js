@@ -22,7 +22,7 @@ export const playerLooks = [
 ];
 
 export const playerCharacters = [
-  ['customer', 'Esi'], ['neighbor', 'Kwame'], ['browser', 'Kojo'], ['reader', 'Abena'],
+  ['visitor', 'Yaw'], ['customer', 'Esi'], ['neighbor', 'Kwame'], ['browser', 'Kojo'], ['reader', 'Abena'],
   ...playablePets.map(name => ['pet:' + name, name, petInfo(name).breed]),
 ];
 

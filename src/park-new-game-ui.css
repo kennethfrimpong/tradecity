@@ -33,11 +33,17 @@
 .dots-edge{border:0;padding:0;background:transparent;border-radius:5px}
 .dots-edge[data-edge="horizontal"]{width:20%;height:24px}
 .dots-edge[data-edge="vertical"]{width:24px;height:26%}
-.dots-edge::before{content:"";position:absolute;inset:8px 0;background:var(--edge,#c8b7a2);border-radius:5px}
-.dots-edge[data-edge="vertical"]::before{inset:0 8px}
+/* An open line is a faint dotted guide; a drawn line is solid in its owner's colour. */
+.dots-edge::before{content:"";position:absolute;inset:11px 0;border-radius:2px;
+  background:repeating-linear-gradient(90deg,#cdbca5 0 5px,transparent 5px 10px)}
+.dots-edge[data-edge="vertical"]::before{inset:0 11px;background:repeating-linear-gradient(180deg,#cdbca5 0 5px,transparent 5px 10px)}
 .dots-edge[data-owner="0"],.dots-box[data-owner="0"]{--edge:#a54d35}
 .dots-edge[data-owner="1"],.dots-box[data-owner="1"]{--edge:#47698c}
-.dots-edge[data-last="true"]::before,.dots-edge:not(:disabled):hover::before{outline:2px solid #a7874c;background:#946940}
+.dots-edge[data-owner="0"]::before,.dots-edge[data-owner="1"]::before{inset:8px 0;background:var(--edge);border-radius:5px}
+.dots-edge[data-edge="vertical"][data-owner="0"]::before,.dots-edge[data-edge="vertical"][data-owner="1"]::before{inset:0 8px}
+.dots-edge[data-last="true"]::before{outline:2px solid #f2c14e;outline-offset:2px}
+.dots-edge:not(:disabled):hover::before{inset:8px 0;background:#a54d3599;border-radius:5px}
+.dots-edge[data-edge="vertical"]:not(:disabled):hover::before{inset:0 8px}
 .dots-box{width:20.5%;height:26.5%;background:color-mix(in srgb,var(--edge),#f8ead0 76%);border-radius:4px;color:var(--edge);display:grid;place-items:center;pointer-events:none}
 .ball-game{display:grid;gap:9px}
 .ball-surface{aspect-ratio:var(--surface-ratio);box-sizing:content-box;padding:4px;border:11px solid #70503d;border-radius:16px;position:relative;

@@ -163,6 +163,8 @@ kbd {
   max-width: 100%;
 }
 .visit-actions:not(:has(> :not([hidden]))) { display: none; }
+/* A game panel or modal owns the screen: its own controls replace the street's E prompts. */
+body:has(dialog.rec-dialog[open], dialog:modal) .visit-actions { visibility: hidden; }
 .visit-order span { text-align: left; text-wrap: balance; }
 .visit-order span b, .visit-order span small { font: inherit; color: inherit; }
 .act-icon {

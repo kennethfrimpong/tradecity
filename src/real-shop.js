@@ -43,8 +43,8 @@ export function createRealCounter(dialog, viewOrder, shopHelp) {
   const canOrder = () => feature('ordering').enabled && store.open && store.acceptingOrders;
 
   const head = (kicker, title, badge = false) => h('header.atlas-head', h('div',
-    badge ? h('span.merchant-mark', store.preview ? 'Demo orders' : 'Real shop') : null,
-    h('small', kicker), h('h1', { tabIndex: -1 }, title)),
+    h('div.real-kicker', badge ? h('span.merchant-mark', store.preview ? 'Demo orders' : 'Real shop') : null, h('small', kicker)),
+    h('h1', { tabIndex: -1 }, title)),
     h('button.district-close', { 'data-close': '', 'aria-label': 'Close shop' }, '×'));
   const content = (...children) => h('div.real-body', children);
   const actions = (...buttons) => h('footer.real-actions', buttons);

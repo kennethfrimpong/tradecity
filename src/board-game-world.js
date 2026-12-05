@@ -50,7 +50,9 @@ export function createBoardGameWorld(scene, speech, player) {
   return {
     practice(table, enabled){
       const layout=parkGameTables.find(item=>item.tableId===table);
-      practice=enabled&&layout?{table,bots:Array.from({length:layout.seats-1},(_,i)=>i+1)}:null;
+      // Seat only the opponents the game has (Ludo three, everything else one, opposite you), not every spare chair.
+      const opponents=layout?.id==='ludo'?3:1;
+      practice=enabled&&layout?{table,bots:Array.from({length:Math.min(opponents,layout.seats-1)},(_,i)=>i+1)}:null;
       update();
     },
     sync(games, offers, me){
