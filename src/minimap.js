@@ -144,5 +144,7 @@ export function createMinimap({ button, player, atlas, liftControl, walkObjectiv
 
   button.hidden = false;
   button.onclick = () => { if (!liftControl.busy()) atlas.open(); };
+  // Draw the first frame now, so the map is already there as the loading card fades.
+  update(performance.now());
   return { update, info: () => state };
 }

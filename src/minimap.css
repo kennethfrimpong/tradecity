@@ -16,6 +16,7 @@
   box-shadow: 0 3px 14px #131c1a7a;
   text-align: left;
 }
+.minimap[hidden] { display: none; }
 .minimap:hover { border-color: #fff0c5; }
 .minimap canvas {
   grid-column: 1 / -1;

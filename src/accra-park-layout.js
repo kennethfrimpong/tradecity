@@ -179,7 +179,10 @@ export const terraceArrival = { id:'games-terrace', name:'Games Terrace', descri
   x:62.9,z:120.3,yaw:Math.PI/2,pitch:.15 };
 export const parkTableArrivalId=tableId=>'terrace-'+tableId;
 export const parkTableArrivals=parkGameTables.map(table=>{
-  const [x,z]=table.annex?parkGamePlace(table.tableId,0).approaches[0]:[
+  // Pool is played standing: arrive square to the middle of the long rail, with the
+  // camera behind you on the Park Walk rather than over a hedge.
+  const pool=table.id==='eight-ball'&&parkGamePlace(table.tableId,0);
+  const [x,z]=pool?[table.x,pool.approaches[0][1]]:table.annex?parkGamePlace(table.tableId,0).approaches[0]:[
     table.x+{A:-1.6,B:1.6,C:0,D:0}[table.station],table.z+('CD'.includes(table.station)?-1.62:0),
   ];
   return {id:parkTableArrivalId(table.tableId),name:`${table.name} · Table ${table.station}`,

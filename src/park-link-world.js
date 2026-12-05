@@ -15,8 +15,10 @@ export function buildParkLink(b,m,paintedSign,foliage) {
   const {left,right}=parkWalkBounds;
   for(const side of [-1,1]){
     const x=side<0?left-.24:right+.24;
-    const end=side<0?107.8:105.86, start=48.61;
-    const spans=side<0?[[start,commonsGate.front],[commonsGate.back,end]]:[[start,end]];
+    // The walk opens into the billiards pavilion (z 102.05 to 106.45 in park-new-game-world.js):
+    // the hedges stop at its front edge so they never run through a table or the sign.
+    const pavilion=101.9, start=48.61;
+    const spans=side<0?[[start,commonsGate.front],[commonsGate.back,pavilion],[106.6,107.8]]:[[start,pavilion]];
     for(const [from,to] of spans)for(let a=from;a<to;a+=4.9){
       const stop=Math.min(to,a+4.9), z=(a+stop)/2, length=stop-a;
       box(x,.21,z,.51,.42,length,m.curb,flat);
