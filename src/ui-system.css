@@ -424,6 +424,58 @@
   :is(.rec-dialog, #tc-ui) .match-player[data-current="true"] .match-player-info small::before { animation: none; }
 }
 
+/* "Real shop" tag: mint, on the counter and in the street prompts */
+.merchant-mark, #tc-ui.merchant-mark {
+  padding: 3px 8px;
+  border: 1.5px solid var(--tc-ink-fixed);
+  border-radius: var(--tc-radius-sm);
+  background: var(--tc-mint);
+  color: var(--tc-ink-fixed);
+  font: 800 var(--tc-size-xs)/1.2 var(--tc-body);
+}
+.merchant-mark::before { color: var(--tc-ink-fixed); }
+
+/* Street prompts ------------------------------------------------------- */
+/* The floating "E · Play Dominoes" sign: a small Night signboard with a sun key and stem. */
+.nearby-action, #tc-ui.nearby-action {
+  min-height: 42px;
+  padding: 5px 14px 5px 6px;
+  border: 2px solid var(--tc-ink-fixed);
+  border-radius: var(--tc-radius);
+  background: var(--tc-ink-fixed);
+  color: #FFFFFF;
+  box-shadow: 3px 3px 0 var(--tc-sun);
+  font: 800 var(--tc-size-sm)/1.15 var(--tc-body);
+}
+.nearby-action::after { width: 2px; background: var(--tc-sun); }
+.nearby-action kbd {
+  border-radius: var(--tc-radius-sm);
+  background: var(--tc-sun);
+  color: var(--tc-ink-fixed);
+  font: 700 13px/1 var(--tc-display);
+}
+.nearby-action:hover { background: var(--tc-deep); }
+
+/* Conversation and speech: boards over the street that follow light and dark;
+   the tilted name tag stays loud. */
+.visit-convo, .visit-speech {
+  --tc-night: var(--ui-ink);
+  --tc-white: var(--ui-surface);
+  --tc-paper: var(--ui-surface-2);
+  --tc-line: var(--tc-quiet-line);
+  border: var(--tc-quiet-line);
+  border-radius: var(--tc-radius);
+  box-shadow: 4px 4px 0 var(--ui-drop);
+  color-scheme: var(--ui-scheme);
+}
+:is(.visit-convo, .visit-speech) strong { border-color: var(--tc-ink-fixed); color: var(--tc-ink-fixed); }
+.convo-replies button { border: var(--tc-quiet-line); border-radius: var(--tc-radius); }
+.convo-replies button:is(:hover, :focus-visible) { background: var(--tc-sun); color: var(--tc-ink-fixed); }
+.convo-replies button:is(:hover, :focus-visible) kbd { background: var(--tc-ink-fixed); color: #FFFFFF; }
+.visit-convo .convo-close { width: 40px; height: 40px; border: var(--tc-quiet-line); border-radius: var(--tc-radius); background: var(--tc-white); color: var(--tc-night); font: 700 18px/1 var(--tc-body); }
+.visit-convo .convo-close:focus-visible { outline-color: var(--tc-cyan); }
+.visit-convo .convo-product { border: var(--tc-quiet-hair); border-radius: var(--tc-radius-sm); background: var(--tc-paper); }
+
 /* Arrival card: the one in-game board that stays loud, on Night. -------- */
 #player-setup.arrival-panel { box-shadow: 8px 8px 0 var(--tc-magenta); }
 #player-setup .arrival-art { background: var(--tc-deep); }

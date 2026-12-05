@@ -61,9 +61,9 @@ export function createRealCounter(dialog, viewOrder, shopHelp) {
     const card = p => {
       const qty = cart.get(p.id) ?? 0, max = Math.min(20, p.stock ?? 20), soldOut = p.stock === 0;
       const change = d => () => { const n = Math.max(0, Math.min(max, qty + d)); n ? cart.set(p.id, n) : cart.delete(p.id); draw(false); dialog.querySelector(`[data-p="${p.id}${d}"]`)?.focus(); };
-      return h('article.kiosk-item-card', p.photo ? h('img', {src:p.photo,alt:'',loading:'lazy'}) : null,
+      return h('article.kiosk-item-card', { dataset: { inBasket: qty > 0, soldOut } }, qty ? h('span.kiosk-in-basket', { 'aria-label': `${qty} in basket` }, qty) : null, p.photo ? h('img', {src:p.photo,alt:'',loading:'lazy'}) : null,
         h('div.kiosk-item-text',h('strong',p.name),p.unit?h('small',p.unit):null,p.description?h('small',p.description):null,h('b',cedis(p.price)),
-          soldOut?h('small','Sold out'):p.stock!==null&&p.stock<=5?h('small',`${p.stock} left`):null,
+          soldOut?h('small.kiosk-stock',{dataset:{level:'out'}},'Sold out'):p.stock!==null&&p.stock<=5?h('small.kiosk-stock',{dataset:{level:'low'}},`${p.stock} left`):null,
           h('div.quantity', h('button', { 'aria-label': `Remove ${p.name}`, 'data-p': `${p.id}-1`, disabled: !qty, onclick: change(-1) }, '−'), h('span', qty),
             h('button', { 'aria-label': `Add ${p.name}`, 'data-p': `${p.id}1`, disabled: soldOut || qty >= max || !canOrder(), onclick: change(1) }, '+'))));
     };

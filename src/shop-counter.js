@@ -39,11 +39,11 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp) {
     const card=product=>{
       const src=photo(product),index=products.indexOf(product);
       const image=src?h('img',{src,alt:'',loading:'lazy'}):null;
-      return h('article.kiosk-item-card',
+      return h('article.kiosk-item-card',{dataset:{soldOut:Boolean(product.unavailable)}},
         image&&product.images?h('button.kiosk-item-cover',{type:'button','aria-label':'Photos of '+product.name,'data-gallery':index,onclick:()=>showProduct(product,index)},image):image,
         h('div.kiosk-item-text',h('strong',product.name),h('small',product.unit),
           product.price===null ? null : h('b',(product.sourceOnly?'From ':'')+money(product.price)),
-          product.unavailable ? h('small','Sold out') : null));
+          product.unavailable ? h('small.kiosk-stock',{dataset:{level:'out'}},'Sold out') : null));
     };
     const shelf=kioskShelf({products,state:catalog,photo,card,group:p=>productGroup(p,shop.id),
       price:p=>p.price,available:p=>p.price!==null&&!p.unavailable&&!p.sourceOnly});
