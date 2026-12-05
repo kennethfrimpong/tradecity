@@ -31,14 +31,35 @@ export async function furnishMarket(scene) {
     pivot.add(model);
     return [id,{pivot,height:bounds.max.y-bounds.min.y}];
   })));
+  // Every tree, plant, crate and chair of one kind is drawn together: each part of the model
+  // becomes one InstancedMesh (split by whether it casts shadows) instead of a clone per spot.
+  const placements=new Map();
+  const transform=new THREE.Object3D();
   function place(id,x,y,z,height,angle,shadows=true) {
-    const {pivot,height:original} = models.get(id);
-    const copy = pivot.clone(true);
-    copy.position.set(x,y,z);
-    copy.rotation.y=angle;
-    copy.scale.setScalar(height/original);
-    if(!shadows)copy.traverse(obj=>{if(obj.isMesh)obj.castShadow=false;});
-    scene.add(copy);
+    const {height:original} = models.get(id);
+    transform.position.set(x,y,z);
+    transform.rotation.set(0,angle,0);
+    transform.scale.setScalar(height/original);
+    transform.updateMatrix();
+    const key=id+(shadows?':shadow':':flat');
+    if(!placements.has(key))placements.set(key,{id,shadows,matrices:[]});
+    placements.get(key).matrices.push(transform.matrix.clone());
+  }
+  function buildInstances(){
+    const instance=new THREE.Matrix4();
+    for(const {id,shadows,matrices} of placements.values()){
+      const {pivot}=models.get(id);
+      pivot.updateMatrixWorld(true);
+      pivot.traverse(part=>{
+        if(!part.isMesh)return;
+        const mesh=new THREE.InstancedMesh(part.geometry,part.material,matrices.length);
+        matrices.forEach((matrix,i)=>mesh.setMatrixAt(i,instance.multiplyMatrices(matrix,part.matrixWorld)));
+        mesh.instanceMatrix.needsUpdate=true;
+        mesh.castShadow=shadows;mesh.receiveShadow=true;
+        mesh.computeBoundingSphere();
+        scene.add(mesh);
+      });
+    }
   }
   for(const [id,x,z,h,angle] of [['acacia',-10.5,5.85,5.4,.6],['acacia',14.7,6.6,5.35,-.8],['palm',-17,1.8,5.2,-1.55],['acacia',-19,-8.9,7.6,1],['palm',9,-8.6,8.3,-.8],['palm',22,19.4,6.7,-.3],['acacia',-23,15.7,6.4,2.3]])place(id,x,0,z,h,angle);
   for(const [i,[x,z]] of grove.entries()){
@@ -71,4 +92,5 @@ export async function furnishMarket(scene) {
     place('fruit',x,y+.26,z,.155,angle+.45);
   }
   for (const [x,z,a] of [[5.69,3.78,.2],[6.1,3.73,-.5],[6.54,3.69,.54]]) place('fruit',x,.81,z,.19,a);
+  buildInstances();
 }
