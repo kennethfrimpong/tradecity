@@ -454,6 +454,48 @@ export function createVisitSound() {
     if(game==='mini-golf'&&last.holed)impact(.83,frequency*.50,.14,level*.58);
   }
 
+  // Pool: ivory-hard ball clicks, a cushion's dull thud, the drop into a pocket and the
+  // tip on the cue ball. Recorded takes (game-pool-*) are used once they exist.
+  function poolSound(kind,strength=.5,pan=0) {
+    if (!enabled || context?.state !== 'running') return;
+    const level=Math.max(.04,Math.min(1,strength));
+    const recorded={ball:'game-pool-ball',rail:'game-pool-cushion',pocket:'game-pool-pocket',cue:'game-pool-cue'}[kind];
+    if (recorded && clip(recorded) && play(recorded,{gain:.25+.75*level,pan,rate:spread(.96,1.04)})) return;
+    if (!noise) return;
+    const now=context.currentTime;
+    const panner=context.createStereoPanner();panner.pan.value=pan;panner.connect(sfx);
+    const burst=(delay,type,frequency,q,decay,gain)=>{
+      const source=context.createBufferSource(),filter=context.createBiquadFilter(),amp=context.createGain();
+      source.buffer=noise;filter.type=type;filter.frequency.value=frequency;filter.Q.value=q;
+      amp.gain.setValueAtTime(gain,now+delay);amp.gain.exponentialRampToValueAtTime(.0005,now+delay+decay);
+      source.connect(filter).connect(amp).connect(panner);
+      source.start(now+delay,Math.random()*2,decay+.02);
+      source.onended=()=>{source.disconnect();filter.disconnect();amp.disconnect();};
+    };
+    const tone=(delay,frequency,decay,gain,type='sine')=>{
+      const osc=context.createOscillator(),amp=context.createGain();
+      osc.type=type;osc.frequency.value=frequency;
+      amp.gain.setValueAtTime(gain,now+delay);amp.gain.exponentialRampToValueAtTime(.0005,now+delay+decay);
+      osc.connect(amp).connect(panner);osc.start(now+delay);osc.stop(now+delay+decay+.02);
+      osc.onended=()=>{osc.disconnect();amp.disconnect();};
+    };
+    if(kind==='ball'){
+      burst(0,'bandpass',spread(3300,3900),2.2,.035,.55*level);
+      tone(0,spread(2550,2850),.045,.16*level,'triangle');
+    }else if(kind==='rail'){
+      burst(0,'lowpass',520,.8,.09,.42*level);
+      tone(0,spread(120,150),.11,.22*level);
+    }else if(kind==='pocket'){
+      burst(0,'lowpass',380,.7,.12,.38*level+.1);
+      tone(.01,92,.18,.24);
+      for(let i=1;i<4;i++)burst(.06+i*.055,'bandpass',900-i*120,3,.04,.08/i);
+    }else if(kind==='cue'){
+      burst(0,'bandpass',1900,1.6,.03,.45*level+.08);
+      tone(0,spread(980,1080),.03,.1*level,'triangle');
+    }
+    setTimeout(()=>panner.disconnect(),900);
+  }
+
   function resultMusic(tone) {
     if (!musicOn || !enabled || context?.state !== 'running') return;
     const notes = tone==='win'||tone==='complete' ? [60,64,67,72,76,79,76,72] :
@@ -635,6 +677,7 @@ export function createVisitSound() {
     interruptSpeech,
     resultMusic,
     gameCue,
+    pool: poolSound,
     get music() { return musicOn; },
     setMusic(on) {
       musicOn = on;

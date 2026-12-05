@@ -9,6 +9,10 @@ export const gameEffects = {
   'game-crowd-cheer':['Small lively group of adult onlookers in an outdoor Ghanaian park reacting to the winning move, two surprised shouts and scattered hand claps spreading through the group, settles naturally, no stadium echo, no music.',3.3,{variants:2}],
   'game-crowd-laugh':['A natural wave of warm, friendly laughter from a mix of adults watching a board game close by outside, different pitches and timings, not a canned sitcom audience, no mocking, no music.',2.5,{variants:2}],
   'game-crowd-boo':['A brief, playful collective groan and one soft theatrical boo from a handful of adults at a friendly outdoor board game after an unlucky roll, trails off into a chuckle, no aggression, no stadium acoustics, no music.',2.4,{variants:2}],
+  'game-pool-ball':['Two glossy resin pool balls colliding once on a felt table, a single sharp bright clack, close, dry, no voice or music.',.5,{variants:3}],
+  'game-pool-cushion':['A pool ball bouncing once off the rubber cushion of a felt billiard table, a short dull thud, close, no voice or music.',.5,{variants:2}],
+  'game-pool-pocket':['A pool ball dropping into a leather corner pocket of a billiard table and settling with a soft knock, close, no voice or music.',.9,{variants:2}],
+  'game-pool-cue':['A chalked leather cue tip striking a pool cue ball, one crisp short tock, close, no voice or music.',.4,{variants:2}],
   'game-activity-start':['One short bright hand-blown referee whistle at a friendly outdoor park race, natural quick breath, no voices or music.',.8],
   'game-activity-found':['Hands briefly brush through short grass and pick up a dry wooden stick, close, subtle, no voices or music.',.8,{variants:2}],
 };
