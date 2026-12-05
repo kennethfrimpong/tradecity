@@ -276,7 +276,7 @@
 .visit #district-atlas .destination-actions button:not(.district-primary):not(:disabled):hover {
   background: var(--tc-paper);
 }
-:is(.rec-dialog, #tc-ui) .rec-footer .rec-control { min-height: 36px; padding: 5px 12px; font-size: var(--tc-size-sm); }
+:is(.rec-dialog, #tc-ui) .rec-footer button.rec-control { min-height: 36px; padding: 5px 12px; font-size: var(--tc-size-sm); }
 :is(#player-setup, #room-invite-dialog) .player-text { color: var(--tc-night); font-weight: 700; text-underline-offset: .2em; }
 
 /* Disabled stays readable: greyed, not faded into the background. */
@@ -434,7 +434,7 @@
   box-shadow: var(--tc-quiet-shadow);
   font-weight: 800;
 }
-:is(.rec-dialog, #tc-ui) .game-lobby-lead:not(:disabled):hover { background: #FFE173; }
+:is(.rec-dialog, #tc-ui) button.game-lobby-lead:not(:disabled):hover { background: #FFE173; }
 :is(.rec-dialog, #tc-ui) .game-lobby-lead:not(:disabled):active { transform: translate(2px, 2px); box-shadow: none; }
 
 /* Standings: a live dot, and medals for the top three */
@@ -563,6 +563,100 @@
   color: var(--game-on-accent);
   box-shadow: none;
 }
+
+/* In a match: game actions are solid cyan, the way out is solid Night, footer links violet. */
+:is(.rec-dialog, #tc-ui) .rec-match button.rec-control:not(:disabled) {
+  border-color: var(--tc-ink-fixed);
+  background: var(--tc-cyan);
+  color: var(--tc-ink-fixed);
+  box-shadow: 2px 2px 0 var(--ui-drop);
+  font-weight: 800;
+}
+:is(.rec-dialog, #tc-ui) button.rec-control:has(.ui-icon[data-icon="exit"]):not(:disabled),
+:is(.rec-dialog, #tc-ui) .rec-match > button.rec-control:last-child:not(:disabled) {
+  border-color: var(--tc-ink-fixed);
+  background: var(--tc-ink-fixed);
+  color: #FFFFFF;
+  box-shadow: 2px 2px 0 var(--tc-magenta);
+}
+:is(.rec-dialog, #tc-ui) .rec-footer button.rec-control:not(:disabled) {
+  border-color: var(--tc-ink-fixed);
+  background: var(--tc-violet);
+  color: #FFFFFF;
+}
+:is(.rec-dialog, #tc-ui) :is(.rec-match, .rec-footer, .match-result-actions) button.rec-control:not(:disabled):hover { filter: brightness(1.08); }
+:is(.rec-dialog, #tc-ui) :is(.rec-match, .match-result-actions) button.rec-control:not(:disabled):active { transform: translate(2px, 2px); box-shadow: none; }
+
+/* Result screens: the hero is painted by the outcome. */
+:is(.rec-dialog, #tc-ui) .match-result {
+  border: var(--tc-quiet-line);
+  border-radius: var(--tc-radius-lg);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  box-shadow: 3px 3px 0 var(--ui-drop);
+}
+:is(.rec-dialog, #tc-ui) .match-result[data-tone] .match-result-hero {
+  background: var(--tc-sun);
+  color: var(--tc-ink-fixed);
+  border-bottom: var(--tc-quiet-line);
+}
+:is(.rec-dialog, #tc-ui) .match-result[data-tone="loss"] .match-result-hero { background: var(--tc-deep); color: #FFFFFF; }
+:is(.rec-dialog, #tc-ui) .match-result[data-tone="draw"] .match-result-hero { background: var(--tc-cyan); }
+:is(.rec-dialog, #tc-ui) .match-result h2 {
+  font: 800 clamp(28px, 6vw, 44px)/1 var(--tc-display);
+  letter-spacing: -.01em;
+  text-transform: uppercase;
+  text-shadow: 3px 3px 0 var(--tc-magenta);
+}
+:is(.rec-dialog, #tc-ui) .match-result[data-tone="loss"] h2 { text-shadow: 3px 3px 0 var(--tc-violet); }
+:is(.rec-dialog, #tc-ui) .match-result-icon {
+  border: 2px solid var(--tc-ink-fixed);
+  border-radius: var(--tc-radius);
+  background: #FFFFFF;
+  color: var(--tc-ink-fixed);
+  box-shadow: 2px 2px 0 var(--tc-ink-fixed);
+}
+:is(.rec-dialog, #tc-ui) .match-result-stats div { border: var(--tc-quiet-hair); border-radius: var(--tc-radius); background: var(--tc-sun-soft); }
+:is(.rec-dialog, #tc-ui) .match-result-stats div:nth-child(3n+2) { background: var(--tc-cyan-soft); }
+:is(.rec-dialog, #tc-ui) .match-result-stats div:nth-child(3n+3) { background: var(--tc-magenta-soft); }
+:is(.rec-dialog, #tc-ui) .match-result dt { color: var(--ui-ink-muted); font-weight: 800; }
+:is(.rec-dialog, #tc-ui) .match-result dd { color: var(--ui-ink); font-family: var(--tc-display); font-weight: 700; }
+:is(.rec-dialog, #tc-ui) .match-result-note { border: var(--tc-quiet-hair); border-radius: var(--tc-radius); background: var(--ui-surface-2); color: var(--ui-ink); }
+:is(.rec-dialog, #tc-ui) .match-result-note > .ui-icon { color: var(--tc-magenta); }
+:is(.rec-dialog, #tc-ui) .match-result-actions button.rec-control:not(:disabled) {
+  border-color: var(--tc-ink-fixed);
+  background: var(--tc-magenta);
+  color: var(--tc-ink-fixed);
+  box-shadow: 2px 2px 0 var(--ui-drop);
+  font-weight: 800;
+}
+:is(.rec-dialog, #tc-ui) .match-result-actions button.rec-control:not(:disabled) ~ button.rec-control:not(:disabled):not(:has([data-icon="exit"])) { background: var(--tc-cyan); }
+:is(.rec-dialog, #tc-ui) .match-result-actions button.rec-control:not(:disabled) ~ button.rec-control:not(:disabled) ~ button.rec-control:not(:disabled):not(:has([data-icon="exit"])) { background: var(--tc-violet); color: #FFFFFF; }
+:is(.rec-dialog, #tc-ui) .match-result-actions button.rec-control:has(.ui-icon[data-icon="exit"]):not(:disabled) { background: var(--tc-ink-fixed); color: #FFFFFF; box-shadow: 2px 2px 0 var(--tc-magenta); }
+
+/* Header tools (voice, mic, game menu) match the close button; the game menu opens as a Night sign. */
+:is(.rec-dialog, #tc-ui) .rec-head-actions :is(.rec-board-voice, .rec-board-mic, .rec-game-menu summary) {
+  border: var(--tc-quiet-line);
+  border-radius: var(--tc-radius);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  box-shadow: none;
+}
+:is(.rec-dialog, #tc-ui) .rec-head-actions .rec-close { border: var(--tc-quiet-line); background: var(--ui-surface); color: var(--ui-ink); }
+:is(.rec-dialog, #tc-ui) .rec-head-actions .rec-board-voice[data-voice-state="on"] { background: var(--tc-mint); color: var(--tc-ink-fixed); border-color: var(--tc-ink-fixed); }
+:is(.rec-dialog, #tc-ui) .rec-head-actions :is(.rec-board-voice[data-voice-state="speaking"], .rec-board-mic[aria-pressed="true"]) { background: var(--tc-magenta); color: var(--tc-ink-fixed); border-color: var(--tc-ink-fixed); }
+:is(.rec-dialog, #tc-ui) .rec-watcher-count { border-radius: var(--tc-radius-sm); background: var(--tc-ink-fixed); color: #FFFFFF; }
+:is(.rec-dialog, #tc-ui) .rec-game-menu-actions {
+  border: 2px solid var(--tc-ink-fixed);
+  border-radius: var(--tc-radius);
+  background: var(--tc-ink-fixed);
+  color: #FFFFFF;
+  box-shadow: 3px 3px 0 var(--tc-magenta);
+}
+:is(.rec-dialog, #tc-ui) .rec-game-menu-actions button { border: 0; border-radius: var(--tc-radius-sm); background: transparent; color: #FFFFFF; font: 700 var(--tc-size-sm)/1.2 var(--tc-body); }
+:is(.rec-dialog, #tc-ui) .rec-game-menu-actions button:hover { background: #FFFFFF1F; }
+:is(.rec-dialog, #tc-ui) .rec-game-menu-actions button:last-child { color: var(--tc-sun); }
+:is(.rec-dialog, #tc-ui) .rec-head .rec-table-caption, :is(.rec-table-caption, #tc-ui) { background: var(--tc-ink-fixed); color: #FFFFFF; }
 
 /* Arrival card: the one in-game board that stays loud, on Night. -------- */
 #player-setup.arrival-panel { box-shadow: 8px 8px 0 var(--tc-magenta); }

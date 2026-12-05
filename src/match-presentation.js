@@ -48,7 +48,7 @@ export function resultPresenter(playMusic) {
     if(reveal){shown=key;playMusic?.(tone);}
     const celebrate=reveal&&(tone==='win'||tone==='complete');
     const particles=celebrate?h('div.match-confetti',{'aria-hidden':'true'},Array.from({length:28},(_,i)=>
-      h('i',{style:`--x:${(i*37)%100}%;--lag:${(i%7)*59}ms;--spin:${i*47}deg;--drift:${(i%9-4)*13}px;--paper:${['#edbd63','#f17b5f','#8dcdb3','#fae6b9'][i%4]}`}))):null;
+      h('i',{style:`--x:${(i*37)%100}%;--lag:${(i%7)*59}ms;--spin:${i*47}deg;--drift:${(i%9-4)*13}px;--paper:${['#FF3D8B','#FFD43B','#2DD4E8','#3DDC84','#6B5FD6'][i%5]}`}))):null;
     if(reveal)hero=h('div.match-result-hero',h('span.match-result-icon',{'aria-hidden':'true'}, {win:'✦',complete:'✦',loss:'↗',draw:'='}[tone]),
       h('h2',title),detail?h('p',detail):null,particles);
     const standing= rank?.rank ? [`#${rank.rank}`,rankLabel] : !ranked ? ['Practice','Leaderboard'] :

@@ -79,6 +79,7 @@ export function uiIcon(name) {
   svg.setAttribute('viewBox','0 0 24 24');
   svg.setAttribute('aria-hidden','true');
   svg.setAttribute('class','ui-icon');
+  svg.dataset.icon = name;
   svg.innerHTML = shapes[name];
   return svg;
 }
