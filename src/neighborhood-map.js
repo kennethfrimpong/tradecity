@@ -118,6 +118,7 @@ export function createNeighborhoodMap({root,player,getLayer,onPick,onLayerChange
 
     const taken=[];
     const labels=[];
+    const placed=[];
     const padding=18;
     for(const {place,pin,label} of markers){
       const [x,z]=place===target?place.point:place.mapPoint;
@@ -130,19 +131,25 @@ export function createNeighborhoodMap({root,player,getLayer,onPick,onLayerChange
       taken.push([xx,yy]);
       pin.style.setProperty('--pin-x',xx+'px');
       pin.style.setProperty('--pin-y',yy+'px');
-
-      if(place.area || place.featured || place.boardGame || place.id.endsWith('-link') || place===target){
-        label.hidden=false;
-        const width=label.offsetWidth;
-        const rightX=xx+14,leftX=xx-14-width;
-        const fits=x=>x>=4&&x+width<=w-4;
-        const clear=x=>fits(x)&&!labels.some(([a,y,l])=>Math.abs(y-yy)<19&&x<a+l+3&&x+width+3>a);
-        const choices=place.labelLeft?[leftX,rightX]:[rightX,leftX];
-        const labelX=choices.find(clear)??(place===target?choices.find(fits):undefined);
-        label.hidden=labelX===undefined;
-        pin.classList.toggle('label-left',labelX===leftX);
-        if(!label.hidden)labels.push([labelX,yy,width]);
-      }
+      placed.push({place,pin,label,xx,yy});
+    }
+    // Labels go on after every pin is down, so a name never covers another place's pin
+    // (or the player) as well as never covering another name. The target is placed first.
+    placed.sort((a,b)=>(b.place===target)-(a.place===target));
+    for(const {place,pin,label,xx,yy} of placed){
+      if(!(place.area || place.featured || place.boardGame || place.id.endsWith('-link') || place===target)){label.hidden=true;continue;}
+      label.hidden=false;
+      const width=label.offsetWidth;
+      const rightX=xx+14,leftX=xx-14-width;
+      const fits=x=>x>=4&&x+width<=w-4;
+      const coversPin=x=>taken.some(([cx,cy])=>(cx!==xx||cy!==yy)&&Math.abs(cy-yy)<23&&cx+12>x&&cx-12<x+width)||
+        sameLevel&&Math.abs(pz-yy)<20&&px+9>x&&px-9<x+width;
+      const clear=x=>fits(x)&&!coversPin(x)&&!labels.some(([a,y,l])=>Math.abs(y-yy)<19&&x<a+l+3&&x+width+3>a);
+      const choices=place.labelLeft?[leftX,rightX]:[rightX,leftX];
+      const labelX=choices.find(clear)??(place===target?choices.find(fits):undefined);
+      label.hidden=labelX===undefined;
+      pin.classList.toggle('label-left',labelX===leftX);
+      if(!label.hidden)labels.push([labelX,yy,width]);
     }
 
     zoomIn.disabled=camera.zoom>=(view.value==='street'?4.6:2.8)-.01;
