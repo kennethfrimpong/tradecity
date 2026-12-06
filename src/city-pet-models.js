@@ -336,6 +336,18 @@ function rigPetModel(pet,geometry,material,strands,sourceBones,shape) {
   const reachPhone=armTargets[1];
   const phoneTarget=new THREE.Vector3();
   const armShoulder=new THREE.Vector3(),armTarget=new THREE.Vector3(),armBend=new THREE.Vector3(),armParent=new THREE.Matrix4();
+  const rideHip=new THREE.Vector3(),rideFoot=new THREE.Vector3(),rideAxis=new THREE.Vector3();
+  // Where a rider puts a foot down: on the road, a little outside and ahead of that hip.
+  function groundFoot(i,ground){
+    const {upper,side}=hind[i];
+    bones[upper].updateWorldMatrix(true,false);
+    bones[upper].getWorldPosition(rideHip);
+    rideFoot.copy(rideHip)
+      .addScaledVector(rideAxis.setFromMatrixColumn(model.matrixWorld,0).normalize(),side*.06)
+      .addScaledVector(rideAxis.setFromMatrixColumn(model.matrixWorld,2).normalize(),.04);
+    rideFoot.y=ground+.012;
+    return rideFoot;
+  }
   let wardrobe, phone, petFur, floorOffset=0, cover=0, ready=false;
   let riderShoulderHeight=0;
   function pose({time=0,dt=0,phase=0,gait=0,run=0,speed=0,turnRate=0,pace=petPace(cat,0),talk=0,gesture=0,wave=0,call=0,ride=null,crouch=0,tuck=0,drift=null}={}){
@@ -360,7 +372,23 @@ function rigPetModel(pet,geometry,material,strands,sourceBones,shape) {
     root.position.set(sway,height-(cat?.023:.015)+standingExtension+travelHeight+breath*restWeight*.002,0);
     // Crouching drops the hips; the feet stay planted and the knees take it.
     root.position.y-=crouch*height*.40;
-    if(ride)root.position.set(sway*(1-ride.mount),lerp(root.position.y,ride.seatHeight,ride.mount),ride.seatDepth*ride.mount);
+    // Stopped, the rider puts the left foot down; walking the ride backwards puts both down.
+    const footDown=ride&&!ride.chair?[1-smoothstep(ride.speed,.025,.20),smoothstep(-ride.speed,.02,.12)]:[0,0];
+    if(ride){
+      root.position.set(sway*(1-ride.mount),lerp(root.position.y,ride.seatHeight,ride.mount),ride.seatDepth*ride.mount);
+      // A short-legged rider can't reach the road from the saddle. It slides forward and down off it,
+      // only as far as the foot needs (a cat's long legs reach without moving).
+      const down=footDown[0]*ride.mount;
+      if(down>.001){
+        const {upperLength,lowerLength}=hind[0];
+        groundFoot(0,ride.ground??.026);
+        const scale=model.getWorldScale(rideAxis).x,reach=(upperLength+lowerLength)*scale*.95;
+        const across=Math.hypot(rideHip.x-rideFoot.x,rideHip.z-rideFoot.z);
+        const drop=clamp(rideHip.y-rideFoot.y-Math.sqrt(Math.max(0,reach*reach-across*across)),0,.12)/scale;
+        root.position.y-=drop*down;
+        root.position.z+=drop*(ride.motor?.35:.9)*down;
+      }
+    }
     root.rotation.set(0,hipTurn,headingLean*.38-Math.cos(stride)*walkWeight*.018-balance*.28);
     bones[spine].rotation.set(stand,-hipTurn*1.85,headingLean-rock*.037+gesture*.024);
     bones[neck].rotation.set(neckLift-stand+lean*.42,hipTurn*.80,-headingLean*.33);
@@ -448,9 +476,9 @@ function rigPetModel(pet,geometry,material,strands,sourceBones,shape) {
         feet[i]({model,root,upper:bones[upper],lower:bones[lower],paw:bones[paw],phase,pace,gait,run,speed,turnRate,
           floor:floor-floorOffset,cat,drift});
         ride.contacts.feet[i].getWorldPosition(phoneTarget);
-        // Stopping puts the left foot down; walking the ride backwards puts both down.
-        const support=i===0?1-smoothstep(ride.speed,.025,.20):smoothstep(-ride.speed,.02,.12);
-        if(support>0)phoneTarget.y=lerp(phoneTarget.y,ride.ground??.026,support);
+        // A foot that comes off the pedal goes down on the road beside the frame.
+        const support=footDown[i];
+        if(support>0)phoneTarget.lerp(groundFoot(i,ride.ground??.026),support);
         pedalTargets[i](bones[upper],bones[lower],bones[paw],phoneTarget,ride.mount,worldYaw(model));
       }
     }else hind.forEach(({upper,lower,paw},i)=>feet[i]({model,root,upper:bones[upper],lower:bones[lower],paw:bones[paw],

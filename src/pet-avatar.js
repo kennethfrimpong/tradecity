@@ -57,7 +57,7 @@ export async function petAvatar(scene,name) {
     foot.position.set(side*fit.shoulderWidth*.75,.02/unit,.40/unit);
     model.add(hand,foot);contacts.hands.push(hand);contacts.feet.push(foot);
   }
-  const seat={mount:0,seatHeight,seatDepth:.08/unit,riderLean:-.06,contacts,motor:false,speed:0};
+  const seat={mount:0,seatHeight,seatDepth:.08/unit,riderLean:-.06,contacts,motor:false,speed:0,chair:true};
 
   let phase=0,clock=Math.random()*10,pace=0,sit=0,call=0,run=0,crouch=0,tuck=0,landing=0,wasAirborne=false,oldYaw=null,disposed=false;
   const drift=new THREE.Vector3();
