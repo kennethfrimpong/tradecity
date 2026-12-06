@@ -1379,6 +1379,7 @@ function speechBlocked(ear, speaker) {
 }
 let cameraDistance = 3.9;
 let cameraElevation = 0;
+let seatLift = 0;
 let cameraLayout;
 
 const worldUp = new THREE.Vector3(0, 1, 0);
@@ -1408,8 +1409,6 @@ function updateCamera(dt, first = false) {
   const seatedYaw=playingTable&&seated?.spot.tableId&&view===player?seated.spot.facing:view.yaw;
   const sin = Math.sin(seatedYaw);
   const cos = Math.cos(seatedYaw);
-  const pitchSin = Math.sin(view.pitch);
-  const pitchCos = Math.cos(view.pitch);
   const indoors = inRoom() || insideMall(view.x,view.z) || Boolean(businessAt(view.x,view.z));
   const onBike = view===player && Boolean(bikes?.active());
   const restDistance = riding ? 5.6 : onBike ? 4.9 : seated?.spot.tableId ? 2.2 : seated ? 1.34 : indoors ? (mobile() ? 2.6 : 2.82) : (mobile() ? 4.05 : 4.25);
@@ -1424,15 +1423,30 @@ function updateCamera(dt, first = false) {
   anchor.set(view.x + cos * side, 1.47 + rise + cameraElevation, view.z + sin * side);
   if (matchTable) focusPoint.set(matchTable.x, .95 + cameraElevation, matchTable.z);
   else focusPoint.set(view.x + sin * 1.77 + cos * side, (playingTable?1.79:1.51) + cameraElevation, view.z - cos * 1.77 + sin * side);
-  camDirection.set(-sin * pitchCos, pitchSin, cos * pitchCos);
-  ray.set(anchor, camDirection);
-  let distance = restDistance;
-  for (const box of world.walls) {
-    if (!ray.intersectBox(box, rayHit)) continue;
-    const hit = rayHit.distanceTo(anchor);
-    distance = Math.min(distance, hit - .16);
+  const boom = pitch => {
+    camDirection.set(-sin * Math.cos(pitch), Math.sin(pitch), cos * Math.cos(pitch));
+    ray.set(anchor, camDirection);
+    let reach = restDistance;
+    for (const box of world.walls) {
+      if (!ray.intersectBox(box, rayHit)) continue;
+      reach = Math.min(reach, rayHit.distanceTo(anchor) - .16);
+    }
+    return Math.max(.28, reach);
+  };
+  // On a bench or chair with its back to a wall or shop window, the wall cuts the boom to a few
+  // centimetres and the head fills the screen. Tilt the boom up over the head until it has room,
+  // easing there so the view doesn't jump.
+  let liftTarget = 0;
+  if (seated && !seated.spot.tableId && view === player && boom(view.pitch) < restDistance * .8) {
+    let best = -1;
+    for (const lift of [.3, .55, .8]) {
+      const reach = boom(Math.min(1.25, view.pitch + lift));
+      if (reach > best + .05) { best = reach; liftTarget = lift; }
+      if (reach >= restDistance * .8) break;
+    }
   }
-  distance = Math.max(.28, distance);
+  seatLift = first ? liftTarget : THREE.MathUtils.damp(seatLift, liftTarget, 5, dt);
+  const distance = boom(Math.min(1.25, view.pitch + seatLift));
   cameraDistance = first || distance < cameraDistance ? distance : lerp(cameraDistance, distance, 1 - Math.exp(-dt * 9));
   camera.position.copy(anchor).addScaledVector(camDirection, cameraDistance);
   camera.lookAt(focusPoint);
