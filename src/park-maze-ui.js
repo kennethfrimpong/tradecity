@@ -114,6 +114,9 @@ export function createMazeUI({button,dialog,strip,player,send,room,onOpen,onClos
       const previous=state.phase;
       state={...message,at:performance.now()};
       notice='';
+      // The HUD loop pauses while a dialog is open, and the results dialog opens right now,
+      // so settle the strip here instead of leaving "Go to the finish gate" behind it.
+      if(!practice)strip.hidden=state.phase!=='running';
       if(state.phase==='running'&&previous!=='running'){finishBoard=null;if(dialog.open)close();}
       else if(state.phase==='finished'&&canOpen())show();
       else draw();
