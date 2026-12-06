@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { stalls } from './district.js';
 
 // Repeating woven designs follow the folds of both the stock and the shade cloth.
 function weave(dark, light, motif, pattern) {
@@ -160,6 +161,9 @@ export function buildMarketLane(b,m,sign){
     b.box(packingX,.48,packingZ,1.07,.09,.6,m.oak);
     for(const a of [-.41,.41])for(const d of [-.22,.22])b.box(packingX+a,.25,packingZ+d,.06,.5,.06,m.rust);
     b.box(x-1.17,.72,z-.95,.73,.44,.045,m.cream);
-    label(side?'Cotton Prints':'Garden Eggs',x-1.17,.72,z-.978,.69,.38,'#e9d6a8','#342e25',side?'Fraunces, Georgia, serif':'"DM Sans", sans-serif');
+    // A real store on this mat names what it actually sells; otherwise the stall's own sign.
+    const stall=stalls.find(item=>item.id===(side?'cotton-mat':'produce-mat'));
+    const sells=stall?.real?(stall.real.products?.[0]?.name??stall.name):(side?'Cotton Prints':'Garden Eggs');
+    label(sells,x-1.17,.72,z-.978,.69,.38,'#e9d6a8','#342e25',side?'Fraunces, Georgia, serif':'"DM Sans", sans-serif');
   }
 }

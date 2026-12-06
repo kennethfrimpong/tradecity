@@ -1822,9 +1822,13 @@ async function run(profile, openVoice) {
         resetInputs();
         const title = h('h1', { id: 'player-setup-title' }, profile.name);
         setupDialog.className = 'district-dialog player-panel account-panel';
+        // A guest has no account to sign out of: for them the same button starts over.
+        const leave = h('button.player-secondary', { onclick: signOutOfPreview }, 'Sign out');
+        api('/auth/me').then(me => { if (!me?.user?.phone && !me?.user?.email) leave.textContent = 'Start over as someone new'; })
+          .catch(() => { leave.textContent = 'Start over as someone new'; });
         setupDialog.replaceChildren(title, h('div.player-actions',
-          h('button.player-secondary', { onclick: () => showWardrobe(setupDialog, { profile, finish(next) { profile = next; social.changeProfile(next); } }) }, 'Change outfit'),
-          h('button.player-secondary', { onclick: signOutOfPreview }, 'Sign out'),
+          h('button.player-secondary', { onclick: () => showWardrobe(setupDialog, { profile, finish(next) { profile = next; social.changeProfile(next); } }) }, 'Change look or name'),
+          leave,
           h('button.player-text', { onclick: () => setupDialog.close() }, 'Back to the street')));
         setupDialog.showModal();
       };

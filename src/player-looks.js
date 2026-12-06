@@ -22,7 +22,9 @@ export const playerLooks = [
 ];
 
 export const playerCharacters = [
-  ['visitor', 'Yaw'], ['customer', 'Esi'], ['neighbor', 'Kwame'], ['browser', 'Kojo'], ['reader', 'Abena'],
+  // Kojo and Abena are also NPCs at the game tables (with other faces), so the wardrobe uses names
+  // no one else in the city has.
+  ['visitor', 'Yaw'], ['customer', 'Esi'], ['neighbor', 'Kwame'], ['browser', 'Ekow'], ['reader', 'Serwaa'],
   ...playablePets.map(name => ['pet:' + name, name, petInfo(name).breed]),
 ];
 
