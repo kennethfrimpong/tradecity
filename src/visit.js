@@ -745,7 +745,7 @@ function tickSeat(dt) {
     const heading=Math.atan2(dx,-dz);
     player.facing+=clamp(angleDelta(heading,player.facing),-7*dt,7*dt);
     player.yaw+=angleDelta(heading,player.yaw)*Math.min(1,dt*4);
-    const speed=Math.min(1.5,remaining/dt);
+    const speed=Math.min(2.2,remaining/dt);
     const motion = capsule.move(speed*dx/remaining,speed*dz/remaining);
     const moved = Math.hypot(player.x-motion.x,player.z-motion.z);
     Object.assign(player,{x:motion.x,y:motion.y,z:motion.z});
@@ -923,7 +923,10 @@ function boardAction(){
   if(bike)return {point:bike,y:1.05,label:bike.type==='motorbike'?'Ride motorbike':'Ride bicycle',
     run:()=>{if(!modalOpen()&&!riding&&!transitionSeat){atlas?.manual();bikes.mount(world.player,bike);}},source:bikePrompt};
   const close=nearbySeat();
-  if(!seated && close && player.grounded)return {point:close,y:.84,label:'Sit',run:toggleSeat,source:sitButton};
+  // At a game table, E always opens the game (starting a match walks you to your chair), so it
+  // doesn't depend on whether you happened to stop next to a chair. The HUD's Sit still sits.
+  const gameTable=close?.tableId && (!terraceButton.hidden || !parkEventButton.hidden);
+  if(!seated && close && player.grounded && !gameTable)return {point:close,y:.84,label:'Sit',run:toggleSeat,source:sitButton};
   const seat=seated?.spot;
   if(seat?.tableId && !challengeButton.hidden && !challengeButton.disabled){
     const table=parkGameTables.find(table=>table.tableId===seat.tableId);
@@ -1410,13 +1413,17 @@ function updateCamera(dt, first = false) {
   const indoors = inRoom() || insideMall(view.x,view.z) || Boolean(businessAt(view.x,view.z));
   const onBike = view===player && Boolean(bikes?.active());
   const restDistance = riding ? 5.6 : onBike ? 4.9 : seated?.spot.tableId ? 2.2 : seated ? 1.34 : indoors ? (mobile() ? 2.6 : 2.82) : (mobile() ? 4.05 : 4.25);
-  const side = playingTable?.74:indoors?.21:.42;
+  // Seated in a match: look down at the middle of the table from just above your shoulder, so
+  // the board and the player across it sit in the clear space beside the game panel.
+  const matchTable = playingTable && seated?.spot.tableId && view===player ? parkGameTables.find(table=>table.tableId===seated.spot.tableId) : null;
+  const side = matchTable?.62:playingTable?.74:indoors?.21:.42;
   const seatLower = view===player&&player.crouched?.49:player.pose === 2 ? .58 : player.pose === 1 ? .28 : 0;
   cameraElevation = THREE.MathUtils.damp(cameraElevation,view.y - seatLower,10,dt);
 
-  const rise = onBike ? .55 : 0;
+  const rise = onBike || matchTable ? .55 : 0;
   anchor.set(view.x + cos * side, 1.47 + rise + cameraElevation, view.z + sin * side);
-  focusPoint.set(view.x + sin * 1.77 + cos * side, (playingTable?1.79:1.51) + cameraElevation, view.z - cos * 1.77 + sin * side);
+  if (matchTable) focusPoint.set(matchTable.x, .95 + cameraElevation, matchTable.z);
+  else focusPoint.set(view.x + sin * 1.77 + cos * side, (playingTable?1.79:1.51) + cameraElevation, view.z - cos * 1.77 + sin * side);
   camDirection.set(-sin * pitchCos, pitchSin, cos * pitchCos);
   ray.set(anchor, camDirection);
   let distance = restDistance;
