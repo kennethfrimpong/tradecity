@@ -51,10 +51,16 @@ export async function petAvatar(scene,name) {
   // A street chair's seat is about .46 m up; the hip joint sits a little above it and forward of
   // the spot, so the croup and tail clear the chair back.
   const seatHeight=.56/unit;
+  // Sat like a person: thigh along the seat, shin hanging from the knee. Long legs reach the floor;
+  // a short-legged animal's paws hang clear of it, as a child's do, instead of the leg being pulled
+  // straight down to the floor (which reads as standing in front of the chair).
+  const thigh=made.legLength*.5,shin=made.legLength*.5;
+  const dangle=seatHeight-shin*.9>.02/unit;
+  const footHeight=dangle?seatHeight-shin*.9:.02/unit,footAhead=dangle?.08/unit+thigh*.95:.40/unit;
   for(const side of [-1,1]){
     const hand=new THREE.Object3D(),foot=new THREE.Object3D();
-    hand.position.set(side*fit.shoulderWidth*.85,seatHeight+.10/unit,.34/unit);
-    foot.position.set(side*fit.shoulderWidth*.75,.02/unit,.40/unit);
+    hand.position.set(side*fit.shoulderWidth*.85,seatHeight+.10/unit,Math.min(.34/unit,footAhead*.85));
+    foot.position.set(side*fit.shoulderWidth*.75,footHeight,footAhead);
     model.add(hand,foot);contacts.hands.push(hand);contacts.feet.push(foot);
   }
   const seat={mount:0,seatHeight,seatDepth:.08/unit,riderLean:-.06,contacts,motor:false,speed:0,chair:true};
