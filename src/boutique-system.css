@@ -1,0 +1,82 @@
+/* The Boutique on the UI system (src/ui-system.css): a Night bar, a loud Unbounded title,
+   keylined boards and sun for what you pick, in light and dark. The product stage keeps its
+   coloured studio backdrop; that is the item's photograph, not page chrome. */
+
+:root {
+  font-family: var(--tc-body);
+  color: var(--ui-ink);
+  background: var(--ui-surface-2);
+  color-scheme: var(--ui-scheme);
+}
+:is(button, a, canvas):focus-visible { outline: 3px solid var(--tc-cyan); outline-offset: 3px; }
+body, main.boutique, .boutique { background: var(--ui-surface-2); color: var(--ui-ink); }
+
+.boutique-header {
+  background: var(--tc-ink-fixed);
+  color: #FFFFFF;
+  border-bottom: 0;
+  box-shadow: inset 0 -4px 0 var(--tc-magenta);
+}
+.boutique-brand { font-family: var(--tc-display); font-weight: 800; color: #FFFFFF; }
+.boutique-brand span { color: var(--tc-sun); font-family: var(--tc-body); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; font-size: .72rem; }
+.boutique-back { color: #FFFFFF; font-weight: 800; text-underline-offset: .25em; }
+.boutique-back:hover { color: var(--tc-sun); }
+
+.boutique-heading h1 {
+  font: 800 clamp(34px, 6vw, 72px)/.95 var(--tc-display);
+  letter-spacing: -.02em;
+  text-transform: uppercase;
+  color: var(--ui-ink);
+  text-shadow: 4px 4px 0 var(--tc-magenta);
+}
+
+/* Category tabs: keylined, the chosen one sun; "My collection" violet */
+.boutique-filters button {
+  border: var(--tc-quiet-line);
+  border-radius: var(--tc-radius);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  font-weight: 800;
+}
+.boutique-filters button:hover { background: var(--ui-surface-2); }
+.boutique-filters button[aria-pressed=true] { border-color: var(--tc-ink-fixed); background: var(--tc-sun); color: var(--tc-ink-fixed); box-shadow: var(--tc-quiet-shadow); }
+.boutique-filters button:last-child:not([aria-pressed=true]) { border-color: var(--tc-ink-fixed); background: var(--tc-violet); color: #FFFFFF; }
+
+/* Spotlight: one keylined board around the stage and the details */
+.boutique-spotlight { background: var(--ui-surface); border: var(--tc-quiet-line); border-radius: var(--tc-radius-lg); box-shadow: var(--tc-quiet-board-shadow); overflow: hidden; }
+.boutique-detail { background: var(--ui-surface); color: var(--ui-ink); }
+.boutique-kind { color: var(--tc-magenta); font-weight: 800; }
+.boutique-detail h2 { font: 700 clamp(28px, 4vw, 48px)/1.02 var(--tc-display); letter-spacing: -.01em; color: var(--ui-ink); }
+.boutique-subtitle { color: var(--ui-ink); font-weight: 800; }
+.boutique-detail p { color: var(--ui-ink-muted); }
+.boutique-price { font: 700 1.3rem/1.2 var(--tc-display); color: var(--ui-ink); }
+.boutique-notice { color: var(--ui-ink-muted); }
+
+.boutique-primary, .boutique-secondary { border-radius: var(--tc-radius); font-weight: 800; min-height: 44px; }
+.boutique-primary { border: 2px solid var(--tc-ink-fixed); background: var(--tc-sun); color: var(--tc-ink-fixed); box-shadow: var(--tc-quiet-shadow); }
+.boutique-primary:hover { background: #FFE173; }
+.boutique-primary:active { transform: translate(2px, 2px); box-shadow: none; }
+.boutique-secondary { border: var(--tc-quiet-line); background: var(--ui-surface); color: var(--ui-ink); }
+.boutique-secondary:hover { background: var(--ui-surface-2); }
+
+/* Stage controls: a Night pill with the chosen view in sun */
+.boutique-angles, .boutique-motion { border: 2px solid var(--tc-ink-fixed); border-radius: var(--tc-radius); background: var(--tc-ink-fixed); }
+.boutique-angles button, .boutique-motion { color: #FFFFFF; font-weight: 800; }
+.boutique-angles button + button { border-left-color: #FFFFFF26; }
+.boutique-angles button[aria-pressed=true], .boutique-motion[aria-pressed=true] { background: var(--tc-sun); color: var(--tc-ink-fixed); }
+
+.boutique-swatches button[aria-pressed=true] { border-color: var(--tc-ink-fixed); box-shadow: 0 0 0 2px var(--tc-sun); }
+
+/* The shelf: keylined cards, the chosen one sun */
+.boutique-shelf button {
+  border: var(--tc-quiet-line);
+  border-radius: var(--tc-radius-lg);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+}
+.boutique-shelf button:hover { box-shadow: var(--tc-quiet-shadow); }
+.boutique-shelf button[aria-pressed=true] { border-color: var(--tc-ink-fixed); background: var(--tc-sun-soft); box-shadow: 3px 3px 0 var(--tc-sun); }
+.boutique-shelf button strong, .boutique-shelf button b { font-weight: 800; }
+.boutique-shelf small { color: var(--ui-ink-muted); }
+.boutique-shelf i { border-radius: var(--tc-radius); background: var(--ui-surface-2); }
+.boutique-shelf button:focus-visible { outline: 3px solid var(--tc-cyan); }

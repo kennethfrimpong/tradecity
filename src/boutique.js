@@ -1,10 +1,11 @@
-import '@fontsource-variable/dm-sans';
-import '@fontsource-variable/fraunces';
 import catalog from '../commerce/src/boutique-catalog.json';
 import { api, cedis, clear, h } from './business/kit.js';
 import { fabricEditions } from './boutique-fabrics.js';
 import { startShowcase } from './boutique-showcase.js';
 import './boutique.css';
+import './ui-system.css';
+import './boutique-system.css';
+import './ui-theme.js';
 
 const thumbnails = import.meta.glob('./assets/boutique-thumbs/*.webp', { eager:true, query:'?url', import:'default' });
 
