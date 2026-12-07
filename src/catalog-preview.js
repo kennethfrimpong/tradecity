@@ -4,6 +4,7 @@ import './catalog-preview.css';
 import { h } from './business/kit.js';
 import { accraBrands } from './accra-brand-catalog.js';
 import { brandImage, catalogImage, catalogThumbnail } from './accra-brand-media.js';
+import { applyShopIdentity, shopIdentity } from './shop-identity.js';
 import { nkutoProductDetails } from './nkuto-dialogue.js';
 import { talkId } from './talk-id.js';
 import soundManifest from './sound-manifest.json';
@@ -278,7 +279,8 @@ function renderBrowseTools() {
   );
 }
 function brandMark() {
-  return store === 'skin-gourmet' ? h('img.brand-mark', {src:brandImage('nkuto-logo-dark'), alt:''}) : null;
+  const {logo}=brand();
+  return logo ? h('img.brand-mark', {src:brandImage(logo), alt:''}) : null;
 }
 function renderBrowse() {
   const info = brand();
@@ -324,6 +326,7 @@ function renderBasket() {
   );
 }
 function render() {
+  applyShopIdentity(document.body, shopIdentity({id:store}));
   document.body.dataset.layout = design;
   document.body.dataset.store = store;
   if (!chrome.childElementCount) renderChrome();

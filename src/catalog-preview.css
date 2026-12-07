@@ -136,6 +136,29 @@ h3 { font-size: 1.06rem; line-height: 1.2; }
 .index-header .brand-mark, .kiosk-header .brand-mark { display: none; }
 .kiosk-header { text-align: center; margin-top: 2.25rem; }
 .kiosk-header h1 { font-size: clamp(2.4rem,5.5vw,4.5rem); color: var(--accent); }
+body.shop-themed {
+  --action: var(--shop-brand);
+  --action-text: var(--shop-on-brand);
+  --accent: var(--shop-accent);
+  --ring: color-mix(in srgb, var(--shop-brand) 65%, var(--ink));
+}
+.shop-themed .shelf-header,
+.shop-themed .kiosk-header { background: var(--shop-brand); color: var(--shop-on-brand); }
+.shop-themed :is(.shelf-header, .kiosk-header) .shop-intro p,
+.shop-themed .kiosk-header h1 { color: var(--shop-on-brand); }
+.shop-themed .index-header { border-bottom: 3px solid var(--shop-brand); }
+.shop-themed .kiosk-header { padding: 1.2rem; }
+.shop-themed .brand-mark {
+  display: block;
+  width: clamp(48px, 7vw, 74px);
+  height: auto;
+  aspect-ratio: 1;
+  padding: 4px;
+  border-radius: 7px;
+  background: #fff;
+  object-position: center;
+}
+.shop-themed .kiosk-header .brand-mark { margin-inline: auto; }
 .catalog-tools { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .8rem 1.2rem; align-items: center; }
 .category-nav, .browse-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .category-button, .browse-controls input[type='search'], .browse-controls select, .stock-filter {

@@ -34,6 +34,7 @@ import { eastJunction } from './east-junction-layout.js';
 import { buildWestEnd } from './west-end.js';
 import { waakyeWura } from './accra-brand-catalog.js';
 import { waakyeShop } from './district.js';
+import { shopIdentity } from './shop-identity.js';
 
 export const doorway = { z: 2.7, left: -.82, right: 1.73 };
 export const counter = { x: .5, z: -4.1 };
@@ -349,12 +350,16 @@ function ground(b, m) {
   }
 }
 
-function storefront(b, m) {
+function storefront(b, m, logo) {
   const { box, wall, block, mesh, line } = b;
   const f = doorway.z;
   const flat = { shadow: false };
   const left = -5.12;
   const right = 5.62;
+  const red = m.chalk.clone();
+  red.color.set(waakyeWura.color);
+  const white = m.chalk.clone();
+  white.color.set(waakyeWura.accent);
   const frontSpan = (a, z, startY, endY, material) => {
     wall((a + z) / 2, (startY + endY) / 2, f, z - a, endY - startY, .28, material);
   };
@@ -363,17 +368,17 @@ function storefront(b, m) {
   wall(right, 1.77, -2.60, .27, 3.55, 10.58, m.cream);
   wall(.25, 1.76, -7.89, 10.8, 3.52, .26, m.chalk);
   wall(.24, 3.48, -2.5, 11.0, .27, 10.95, m.zinc);
-  frontSpan(left, -4.28, 0, 3.52, m.cream);
-  frontSpan(-4.28, -1.37, 0, 1.01, m.green);
-  frontSpan(-1.37, doorway.left, 0, 3.52, m.cream);
-  frontSpan(doorway.right, 2.68, 0, 3.52, m.cream);
-  frontSpan(2.68, 5.02, 0, .99, m.green);
-  frontSpan(5.02, right, 0, 3.52, m.cream);
-  frontSpan(left, right, 2.81, 3.52, m.cream);
+  frontSpan(left, -4.28, 0, 3.52, white);
+  frontSpan(-4.28, -1.37, 0, 1.01, red);
+  frontSpan(-1.37, doorway.left, 0, 3.52, white);
+  frontSpan(doorway.right, 2.68, 0, 3.52, white);
+  frontSpan(2.68, 5.02, 0, .99, red);
+  frontSpan(5.02, right, 0, 3.52, white);
+  frontSpan(left, right, 2.81, 3.52, white);
   box(.25, -.063, -2.57, 10.64, .12, 10.72, m.insideTile, flat);
   box(.457, .013, f + .09, 2.57, .05, .39, m.curb, flat);
-  box(.25, 3.64, 2.82, 11.44, .43, .23, m.cream);
-  box(.25, 3.91, 2.82, 11.53, .14, .33, m.rust);
+  box(.25, 3.64, 2.82, 11.44, .43, .23, white);
+  box(.25, 3.91, 2.82, 11.53, .14, .33, red);
 
   for (const [left, right, base] of [[-4.28, -1.37, 1.01], [2.68, 5.02, .99]]) {
     const center = (left + right) / 2;
@@ -401,19 +406,21 @@ function storefront(b, m) {
   box(1.57, 1.01, 1.74, .13, .075, .055, m.silver);
   block(1.66, 2.10, .09, 1.12, 0, 2.6);
 
+  const signCenter = logo ? 840 : 760;
   const sign = paintedSign([
-    { text: waakyeShop.name, x:762, y:77, size:116, color: '#fff0cc', family:'Georgia, serif', weight:700 },
-    { text: 'WAAKYE  ·  RICE MEALS  ·  TAKEAWAY', x:762, y:161, size:35, color:waakyeWura.accent },
+    { text: waakyeShop.name, x:signCenter, y:77, size:108, color:waakyeWura.accent },
+    { text: 'WAAKYE  ·  RICE MEALS  ·  TAKEAWAY', x:signCenter, y:157, size:36, color:waakyeWura.accent },
   ], waakyeWura.color,1520,195);
-  box(.28, 3.40, 2.942, 6.25, .813, .08, m.oak);
+  box(.28, 3.40, 2.942, 6.25, .813, .08, white);
   mesh(new THREE.PlaneGeometry(6.13, .74), sign, .28, 3.40, 2.987, flat);
+  if (logo) mesh(new THREE.PlaneGeometry(.66, .66), logo, -2.32, 3.40, 2.991, flat);
 
   // Corrugated canopy and its brackets are above the walkable doorway.
-  const clothRed = new THREE.MeshStandardMaterial({color:0x743930,roughness:.98,side:THREE.DoubleSide});
-  const clothOat = new THREE.MeshStandardMaterial({color:0xe3ae68,roughness:.98,side:THREE.DoubleSide});
+  const clothRed = new THREE.MeshStandardMaterial({color:waakyeWura.color,roughness:.98,side:THREE.DoubleSide});
+  const clothWhite = new THREE.MeshStandardMaterial({color:waakyeWura.accent,roughness:.98,side:THREE.DoubleSide});
   for (let i=0;i<28;i++) {
     const width=10.98/28, x=-5.18+(i+.5)*width;
-    const fabric=i%4===0?clothOat:clothRed;
+    const fabric=i%2===0?clothWhite:clothRed;
     box(x,2.94,3.54,width+.001,.032,1.57,fabric,{rotation:[.15,0,0]});
     const hem=new THREE.Shape();
     hem.moveTo(-width/2,0); hem.lineTo(width/2,0); hem.lineTo(width/2,-.079);
@@ -439,17 +446,17 @@ function storefront(b, m) {
     line([x + .08, 3.48, 2.94], [x + .08, .08, 2.94], .042, m.zinc);
   }
   const fascia = paintedSign([
-    { text: 'WAAKYE', y: 68, size: 67, color: '#422f24' },
-    { text: 'SILVER  ·  GOLD  ·  PLATINUM', y: 162, size: 33, color: '#633f2b' },
-  ], '#eddfbd', 528, 230);
+    { text: 'WAAKYE', y: 68, size: 67, color: waakyeWura.color },
+    { text: 'SILVER  ·  GOLD  ·  PLATINUM', y: 162, size: 33, color: waakyeWura.color },
+  ], waakyeWura.accent, 528, 230);
   mesh(new THREE.PlaneGeometry(.88, .68), fascia, -1.63, .77, 5.13, { shadow: false, rotation: [-.11, 0, 0] });
   box(-1.63, .6, 5.07, .95, 1.06, .09, m.oak, { rotation: [-.11, 0, 0] });
   line([-1.99, .03, 4.81], [-1.99, .98, 5.05], .035, m.oak);
   line([-1.24, .03, 4.81], [-1.24, .98, 5.05], .035, m.oak);
   block(-1.63, 5.0, 1, .51, 0, 1.1);
   const blade=paintedSign([
-    {text:'WAAKYE',y:60,size:71,color:'#ffedc5',family:'Georgia'},
-    {text:'WURA',y:145,size:79,color:waakyeWura.accent,family:'Georgia'},
+    {text:'WAAKYE',y:60,size:71,color:waakyeWura.accent},
+    {text:'WURA',y:145,size:79,color:waakyeWura.accent},
   ],waakyeWura.color,490,210);
   box(4.82,2.64,3.58,.122,.51,1.22,m.oak);
   for(const side of [-1,1])mesh(new THREE.PlaneGeometry(1.15,.46),blade,4.82+side*.068,2.64,3.58,{shadow:false,rotation:[0,side*Math.PI/2,0]});
@@ -548,7 +555,7 @@ function outdoorDetails(b, m) {
   }
 }
 
-function interior(b, m, scene) {
+function interior(b, m, scene, logo) {
   const { box, mesh, cylinder, ellipsoid, block, line } = b;
   const flat = { shadow: false };
   box(.27, .44, -7.731, 10.6, .88, .035, m.skirting, flat);
@@ -633,13 +640,15 @@ function interior(b, m, scene) {
     cylinder(4.11 - i * .14, 1.969, -7.54, .054, .047, .14, i % 4 ? m.cloth : m.red, flat, 8);
   }
 
+  const boardCenter = logo ? 530 : 470;
   const board = paintedSign([
-    { text: 'WAAKYE WURA', y: 65, size: 42, color: waakyeWura.accent, weight: 760 },
-    { text: 'Choose your pack', y: 157, size: 93, color: '#fff0d3', family:'Georgia, serif', weight: 800 },
-    { text: 'SILVER  ·  GOLD  ·  DIAMOND  ·  PLATINUM', y: 264, size: 38, color: '#eed8b1', weight: 720 },
+    { text: 'WAAKYE WURA', x:boardCenter, y: 65, size: 42, color: waakyeWura.accent, weight: 760 },
+    { text: 'Choose your pack', x:boardCenter, y: 157, size: 82, color: waakyeWura.accent },
+    { text: 'SILVER  ·  GOLD  ·  DIAMOND  ·  PLATINUM', x:boardCenter, y: 264, size: 36, color: waakyeWura.accent, weight: 720 },
   ], waakyeWura.color, 940, 330);
   box(.26, 2.64, -7.64, 4.96, .98, .08, m.oak);
   mesh(new THREE.PlaneGeometry(4.82, .88), board, .26, 2.64, -7.595, flat);
+  if (logo) mesh(new THREE.PlaneGeometry(.67, .67), logo, -1.67, 2.64, -7.591, flat);
   const sidesBoard = paintedSign([
     { text: 'SIDES', y: 42, size: 51, color: '#6d3123' },
     { text: 'Egg  ·  Gari', y: 112, size: 38, color: '#30392d', weight: 600 },
@@ -733,7 +742,15 @@ export async function buildVisitWorld(scene, anisotropy) {
   }
   buildWestEnd(builder, m);
   ground(builder, m);
-  storefront(builder, m);
+  const {logo:waakyeLogo}=shopIdentity(waakyeShop);
+  let waakyeMark=null;
+  if (waakyeLogo) {
+    const map=new THREE.TextureLoader().load(waakyeLogo);
+    map.colorSpace=THREE.SRGBColorSpace;
+    map.anisotropy=anisotropy;
+    waakyeMark=new THREE.MeshStandardMaterial({ map, roughness:.9 });
+  }
+  storefront(builder, m, waakyeMark);
   outdoorDetails(builder, m);
   const mallLift=buildArcade(builder,m,scene,paintedSign);
   buildMarketLane(builder,m,paintedSign);
@@ -744,7 +761,7 @@ export async function buildVisitWorld(scene, anisotropy) {
   const setEastNight = buildEastJunction(builder,m,paintedSign,scene);
   buildPavementTraders(builder, m);
   const adverts = buildStreetAdverts(builder);
-  const fan = interior(builder, m, scene);
+  const fan = interior(builder, m, scene, waakyeMark);
   const collision = builder.finish();
   const [shopPeople, vendors] = await Promise.all([highStreetPeople(scene, highStreet.spots, highStreet, speech), pavementVendors(scene)]);
   const routes=mallLevels.map(level=>createRoutes(collision.obstacles,level.number));

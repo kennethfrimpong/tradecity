@@ -5,6 +5,7 @@
 import './real-shop.css';
 import { kioskShelf, kioskState, productGroup, warmKiosk } from './store-kiosk.js';
 import { uploadedThumbnail } from './store-photos.js';
+import { shopHeading } from './shop-identity.js';
 import { feature } from './platform-features.js';
 import { api, cedis, clear, h, STATUS } from './business/kit.js';
 
@@ -40,7 +41,7 @@ function paystackPopup() {
 
 export function createRealCounter(dialog, viewOrder, shopHelp) {
   const pending = new Map();
-  let store,view,shelf,catalog;
+  let store,view,shelf,catalog,identity;
   const active = () => pending.get(store?.vendorId);
   const redraw = attempt => { if (active() === attempt && view === 'paying') draw(); };
   const basket = () => { if (!baskets.has(store.vendorId)) baskets.set(store.vendorId, new Map()); return baskets.get(store.vendorId); };
@@ -48,7 +49,7 @@ export function createRealCounter(dialog, viewOrder, shopHelp) {
   const subtotal = () => lines().reduce((sum, l) => sum + l.price * l.qty, 0);
   const canOrder = () => feature('ordering').enabled && store.open && store.acceptingOrders;
 
-  const head = (kicker, title, badge = false) => h('header.atlas-head', h('div',
+  const head = (kicker, title, badge = false) => h('header.atlas-head', shopHeading(identity,
     h('div.real-kicker', badge ? h('span.merchant-mark', store.preview ? 'Demo orders' : 'Real shop') : null, h('small', kicker)),
     h('h1', { tabIndex: -1 }, title)),
     h('button.district-close', { 'data-close': '', 'aria-label': 'Close shop' }, '×'));
@@ -274,8 +275,8 @@ export function createRealCounter(dialog, viewOrder, shopHelp) {
   });
   return {
     prepare(shop) { warmKiosk(realShelf(shop)); },
-    open(shop, items) {
-      store=shop.real;shelf=realShelf(shop);catalog=kioskState();
+    open(shop, items, branding) {
+      store=shop.real;shelf=realShelf(shop);catalog=kioskState();identity=branding;
       dialog.classList.add('real-counter','store-kiosk');
       const attempt = active();
       if(items && !attempt) {

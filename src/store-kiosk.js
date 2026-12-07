@@ -84,7 +84,8 @@ export function kioskShelf({products, state, group, photo, price, available, car
         h('div.kiosk-group-grid',[...groups].map(([label,items],index)=>{
           const src=categoryPhoto(items,photo);
           return h('button.kiosk-group-card',{type:'button',onclick:()=>select(label,'.kiosk-back')},
-            src?h('img',{loading:index<3?'eager':'lazy',decoding:'async',src,alt:''}):null,h('span',label),h('small',`${items.length} items`));
+            src?h('img',{loading:index<3?'eager':'lazy',decoding:'async',src,alt:''}):null,
+            h('span',label),h('small',`${items.length} ${items.length===1?'item':'items'}`));
         }))));
     }
     if(state.selected){

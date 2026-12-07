@@ -7,6 +7,7 @@ import { h } from './business/kit.js';
 import { catalogImage, catalogThumbnail } from './accra-brand-media.js';
 import { kioskShelf,kioskState,productGroup,warmKiosk } from './store-kiosk.js';
 import { warmShopImages } from './store-photos.js';
+import { applyShopIdentity, shopHeading, shopIdentity } from './shop-identity.js';
 
 function brandShelf(shop) {
   return {products:accraBrands[shop.id].catalog,group:p=>productGroup(p,shop.id),
@@ -24,7 +25,7 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp) {
   // Prices agreed by bargaining at a Market Lane stall: shop id → {item index: price}.
   const deals=new Map();
   const priceOf=(i)=>deals.get(shop.id)?.[i]??shop.products[i][2];
-  let shop,view,practice,catalog,receiptNumber=0;
+  let shop,view,practice,catalog,identity,receiptNumber=0;
   const closeButton = () => h('button.district-close',{type:'button','data-close':'','aria-label':'Close shop'},'×');
   function showProduct(product, opener) {
     const title=h('h1',{tabIndex:-1},product.name);
@@ -32,7 +33,7 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp) {
       const src=catalogImage(source);
       return src?h('img',{loading:index===0?'eager':'lazy',decoding:'async',src,alt:`${product.name}, photo ${index+1}`}):null;
     }));
-    dialog.replaceChildren(h('header.atlas-head',h('div',h('small',shop.name),title),closeButton()),
+    dialog.replaceChildren(h('header.atlas-head',shopHeading(identity,h('small',shop.name),title),closeButton()),
       h('div.kiosk-gallery-copy',h('p',product.unit),h('b',money(product.price)),
         product.unavailable?h('p','Sold out'):null),gallery,h('footer.atlas-foot.brand-catalog-actions',
         h('button',{type:'button',onclick:()=>{brandCatalog();dialog.querySelector(`[data-gallery="${opener}"]`)?.focus();}},'Back to products')));
@@ -53,7 +54,7 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp) {
     };
     const shelf=kioskShelf({...shelfOptions,products,photo,state:catalog,card});
     dialog.replaceChildren(
-      h('header.atlas-head',h('div',h('small',shop.category),title),closeButton()),
+      h('header.atlas-head',shopHeading(identity,h('small',shop.category),title),closeButton()),
       h('p.brand-catalog-note','Catalog preview. In-app ordering opens when this merchant is ready.'),
       shelf,practice ? h('footer.atlas-foot.brand-catalog-actions',h('button',{type:'button','data-plating':''},'Build a practice plate')):null);
     title.focus();
@@ -103,7 +104,9 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp) {
       else warmShopImages([displayPhoto(store.id)]);
     },
     open(store,{add,assistedBasket,practicePlate,productId}={}){
-      if(store.real){shop=store;view='real';return real.open(store,assistedBasket);}
+      identity=shopIdentity(store);
+      applyShopIdentity(dialog,identity);
+      if(store.real){shop=store;view='real';return real.open(store,assistedBasket,identity);}
       if(accraBrands[store.id]){
         shop=store;view='brand';practice=practicePlate;catalog=kioskState();
         dialog.classList.add('store-kiosk');
