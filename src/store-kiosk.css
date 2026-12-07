@@ -1,10 +1,18 @@
 /* Shop shelf: merchant colors sit on the shared light and dark UI surfaces. */
 #shop-counter.shop-themed {
-  --shop-tint: color-mix(in srgb, var(--shop-brand) 9%, var(--tc-white));
-  --shop-tint-raised: color-mix(in srgb, var(--shop-brand) 15%, var(--tc-white));
-  --shop-rule: color-mix(in srgb, var(--shop-brand) 42%, var(--tc-night-16));
-  --shop-text: color-mix(in srgb, var(--shop-brand) 42%, var(--tc-night));
+  --ui-surface: var(--shop-surface);
+  --ui-surface-2: var(--shop-raised);
+  --ui-ink: var(--shop-ink);
+  --ui-ink-muted: var(--shop-muted);
+  --ui-keyline: var(--shop-border);
+  --ui-drop: var(--shop-shadow);
+  --ui-link: var(--shop-highlight);
+  --tc-quiet-line: 2px solid var(--shop-border);
+  --tc-quiet-hair: 1.5px solid color-mix(in srgb, var(--shop-border) 48%, var(--shop-surface));
+  --tc-quiet-shadow: 2px 2px 0 var(--shop-shadow);
+  --tc-quiet-board-shadow: 6px 6px 0 var(--shop-shadow);
 }
+#shop-counter.shop-themed::backdrop { background: color-mix(in srgb, var(--shop-shadow, #111) 68%, transparent); }
 .visit #shop-counter.shop-themed > header.atlas-head {
   background: var(--shop-brand);
   color: var(--shop-on-brand);
@@ -30,23 +38,39 @@
   padding-inline: 6px;
 }
 #shop-counter.shop-themed .kiosk-group-card,
-#shop-counter.shop-themed :is(.atlas-foot, .real-actions, .brand-gallery img) {
-  background: var(--shop-tint);
+#shop-counter.shop-themed :is(.atlas-foot, .real-actions, .brand-gallery img, .real-note) {
+  background: var(--shop-raised);
 }
-#shop-counter.shop-themed .kiosk-group-card:nth-child(3n+2) { background: var(--shop-tint-raised); }
+#shop-counter.shop-themed .kiosk-item-card { background: var(--shop-card); }
+#shop-counter.shop-themed .kiosk-group-card:nth-child(3n+2) {
+  background: color-mix(in srgb, var(--shop-brand) 8%, var(--shop-raised));
+}
 #shop-counter.shop-themed .kiosk-group-card:nth-child(3n+3) {
-  background: color-mix(in srgb, var(--shop-accent) 24%, var(--shop-tint-raised));
+  background: color-mix(in srgb, var(--shop-accent) 8%, var(--shop-raised));
 }
-#shop-counter.shop-themed :is(.kiosk-group-card, .kiosk-item-card, .stock-list li) { border-color: var(--shop-rule); }
-#shop-counter.shop-themed .kiosk-item-text > b { color: var(--shop-text); }
-#shop-counter.shop-themed :is(.district-primary, .brand-catalog-actions [data-plating], .kiosk-item-card .quantity button:last-child:not(:disabled)) {
+#shop-counter.shop-themed :is(.kiosk-group-card, .kiosk-item-card, .stock-list li) {
+  border-color: color-mix(in srgb, var(--shop-border) 66%, var(--shop-surface));
+}
+#shop-counter.shop-themed :is(.kiosk-item-text > b, .real-basket-total strong) { color: var(--shop-highlight); }
+#shop-counter.shop-themed :is(.district-primary, .kiosk-in-basket, .brand-catalog-actions [data-plating],
+  .kiosk-item-card .quantity button:last-child:not(:disabled), .real-ways button[aria-pressed="true"]) {
   background: var(--shop-brand);
   color: var(--shop-on-brand);
 }
-#shop-counter.shop-themed :is(.district-primary, .brand-catalog-actions [data-plating], .kiosk-item-card .quantity button:last-child):not(:disabled):hover {
-  outline: 2px solid var(--shop-text);
+#shop-counter.shop-themed :is(.district-primary, .brand-catalog-actions [data-plating],
+  .kiosk-item-card .quantity button:last-child):not(:disabled):hover {
+  background: var(--shop-brand);
+  color: var(--shop-on-brand);
+  outline: 2px solid var(--shop-highlight);
   outline-offset: 2px;
 }
+#shop-counter.shop-themed :is(button, a, input, select, textarea, summary):focus-visible {
+  outline-color: var(--shop-highlight);
+}
+#shop-counter.shop-themed input::placeholder { color: var(--shop-muted); opacity: 1; }
+#shop-counter.shop-themed .kiosk-tools input[type="checkbox"] { accent-color: var(--shop-brand); }
+#shop-counter.shop-themed .kiosk-item-card[data-in-basket="true"] { box-shadow: 3px 3px 0 var(--shop-highlight); }
+#shop-counter.shop-themed .real-spinner { border-top-color: var(--shop-highlight); }
 #shop-counter.shop-themed .brand-catalog-actions [data-plating] {
   min-height: var(--tc-hit);
   padding: 8px 14px;

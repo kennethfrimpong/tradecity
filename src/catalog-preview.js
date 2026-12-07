@@ -5,6 +5,7 @@ import { h } from './business/kit.js';
 import { accraBrands } from './accra-brand-catalog.js';
 import { brandImage, catalogImage, catalogThumbnail } from './accra-brand-media.js';
 import { applyShopIdentity, shopIdentity } from './shop-identity.js';
+import './ui-theme.js';
 import { nkutoProductDetails } from './nkuto-dialogue.js';
 import { talkId } from './talk-id.js';
 import soundManifest from './sound-manifest.json';

@@ -19,6 +19,10 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; min-height: 100dvh; background: var(--paper); color: var(--ink); }
+:root[data-theme="dark"] { color-scheme: dark; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { color-scheme: dark; }
+}
 body[data-layout="index"] {
   --ink:#262e3a;
   --muted:#505a69;
@@ -137,10 +141,25 @@ h3 { font-size: 1.06rem; line-height: 1.2; }
 .kiosk-header { text-align: center; margin-top: 2.25rem; }
 .kiosk-header h1 { font-size: clamp(2.4rem,5.5vw,4.5rem); color: var(--accent); }
 body.shop-themed {
+  --paper: var(--shop-surface);
+  --surface: var(--shop-card);
+  --ink: var(--shop-ink);
+  --muted: var(--shop-muted);
+  --line: var(--shop-border);
   --action: var(--shop-brand);
   --action-text: var(--shop-on-brand);
   --accent: var(--shop-accent);
-  --ring: color-mix(in srgb, var(--shop-brand) 65%, var(--ink));
+  --ring: var(--shop-highlight);
+  --bar: var(--shop-raised);
+  --bar-text: var(--shop-ink);
+}
+.shop-themed :is(.preview-identity span, .preview-bar > select) { color: var(--ink); }
+.shop-themed .preview-bar > select option { color: var(--ink); background: var(--surface); }
+.shop-themed .layout-switch button[aria-pressed="true"] { background: var(--action); color: var(--action-text); }
+.shop-themed .index-row[aria-pressed="true"] { background: var(--shop-raised); }
+.shop-themed :is(.product-image, .product-main-image, .product-placeholder, .shelf-feature, .shelf-feature > span) {
+  color: var(--ink);
+  background: var(--shop-raised);
 }
 .shop-themed .shelf-header,
 .shop-themed .kiosk-header { background: var(--shop-brand); color: var(--shop-on-brand); }

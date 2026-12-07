@@ -1,6 +1,7 @@
 import { accraBrands } from './accra-brand-catalog.js';
 import { brandImage } from './accra-brand-media.js';
 import { h } from './business/kit.js';
+import './shop-colors.css';
 
 const hexColor = value => /^#[a-f\d]{6}$/i.test(value ?? '');
 

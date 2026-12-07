@@ -1,0 +1,29 @@
+/* Merchant colors supply the neutral surfaces as well as the accents. */
+.shop-themed {
+  --shop-surface: light-dark(
+    color-mix(in srgb, var(--shop-brand) 2%, #fff),
+    color-mix(in srgb, var(--shop-brand) 20%, #121212)
+  );
+  --shop-raised: light-dark(
+    color-mix(in srgb, var(--shop-brand) 8%, #fff),
+    color-mix(in srgb, var(--shop-brand) 28%, #191919)
+  );
+  --shop-card: light-dark(#fff, color-mix(in srgb, var(--shop-brand) 20%, #202020));
+  --shop-ink: light-dark(
+    color-mix(in srgb, var(--shop-brand) 12%, #151515),
+    color-mix(in srgb, var(--shop-accent) 8%, #fff)
+  );
+  --shop-muted: light-dark(
+    color-mix(in srgb, var(--shop-brand) 18%, #454545),
+    color-mix(in srgb, var(--shop-brand) 17%, #e6e1df)
+  );
+  --shop-border: light-dark(
+    color-mix(in srgb, var(--shop-brand) 34%, #938c88),
+    color-mix(in srgb, var(--shop-brand) 38%, #928782)
+  );
+  --shop-highlight: light-dark(
+    color-mix(in srgb, var(--shop-brand) 43%, #050505),
+    color-mix(in srgb, var(--shop-accent) 30%, #fff)
+  );
+  --shop-shadow: color-mix(in srgb, var(--shop-brand) 12%, #080808);
+}
