@@ -1,7 +1,7 @@
 import { parkWalkBounds } from './park-link.js';
 import * as THREE from 'three';
 import { displayPhoto } from './district.js';
-import { arcadeShops, atrium, bridge, lift, mall, mallLevels, mallName, stairs } from './mall-layout.js';
+import { arcadeShopfrontX, arcadeShops, atrium, bridge, lift, mall, mallLevels, mallName, stairs } from './mall-layout.js';
 import { streetFixtures } from './street-fixtures.js';
 import { zebra, stopLineOffset } from './street-crossing.js';
 import { buildMallLift } from './mall-lift.js';
@@ -253,7 +253,7 @@ export function buildArcade(b,m,scene,paintedSign) {
   const buildInterior=makeMallInteriors(b,m,plaque,photo);
   for(const shop of arcadeShops){
     const {wing,z,color,name,category,level,display}=shop;
-    const y=mallLevels[level].y, face=wing*6.88, sign=-wing*Math.PI/2, tint=finish(color);
+    const y=mallLevels[level].y, face=wing*arcadeShopfrontX, sign=-wing*Math.PI/2, tint=finish(color);
     const brand=accraBrands[shop.id];
     const shopFloor={
       home:m.oak, fabric:m.laminate, books:m.laminate,

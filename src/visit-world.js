@@ -33,10 +33,9 @@ import { buildStreetAdverts } from './street-adverts.js';
 import { eastJunction } from './east-junction-layout.js';
 import { buildWestEnd } from './west-end.js';
 import { waakyeWura } from './accra-brand-catalog.js';
-import { waakyeShop } from './district.js';
+import { waakyeDoorway as doorway, waakyeShop } from './district.js';
 import { shopIdentity } from './shop-identity.js';
 
-export const doorway = { z: 2.7, left: -.82, right: 1.73 };
 export const counter = { x: .5, z: -4.1 };
 
 const fileNames = [

@@ -29,6 +29,7 @@ const entries = [
   [2,1,1,'provisions','Junction Mart','Groceries','#2F64C8','grocery',[['Local rice','1 kg bag',24],['Groundnut paste','350 g jar',22],['Hibiscus tea','20 bags',18]]],
 ];
 
+export const arcadeShopfrontX = 6.88;
 export const arcadeShops = entries.map(([level,wing,bay,id,name,category,color,display,products])=>{
   const z=bay===0?30.35:38.95;
   return { id,name,category,level,wing,x:wing*9.05,z,point:[wing*8.55,z],look:[wing*10.69,z],color,display,products,

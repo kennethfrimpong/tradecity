@@ -11,6 +11,7 @@ import { streetPreviewNames } from './city-street-previews.js';
 import { createHomeSoundtrack, homeAudioPreference, saveHomeAudioPreference } from './home-soundtrack.js';
 import { createHomePreviewVoice } from './home-preview-voice.js';
 import { mountHomePlayer } from './home-player.js';
+import { showShopPicker } from './home-shop-picker.js';
 import { cities, futureCities } from './cities.js';
 import { modelCities } from './home-diorama.js';
 import { createHomeScene } from './home-scene.js';
@@ -417,6 +418,7 @@ function gameLobby(){
       <h1>Pick a spot.<br><span>Drop in.</span></h1>
       <div class="home-lobby-actions">
         <a class="home-primary" href="${spawnHref('arcade')}">Play now${icon('arrow')}</a>
+        <button type="button" class="home-lobby-secondary" data-action="visit-shop" aria-haspopup="dialog">${lobbyIcon('bag')}Visit shop</button>
         <button type="button" class="home-lobby-secondary" data-action="join-room" aria-haspopup="dialog">${lobbyIcon('friends')}Join a friend</button>
       </div>
     </div>
@@ -730,6 +732,8 @@ function click(event){
     main.querySelector('.home-continent-picker summary')?.focus({preventScroll:true});
   }else if(action==='join-room'){
     showJoinRoom();
+  }else if(action==='visit-shop'){
+    showShopPicker(playerDialog,spawnHref);
   }else if(action==='pets'){
     // Pets are characters in the wardrobe, so open it rather than spawning somewhere.
     main.querySelector('.home-profile-actions button')?.click();

@@ -38,6 +38,28 @@
 }
 .home-lobby-secondary:hover { background: var(--ui-surface-2); }
 
+#home-player-dialog.home-shop-picker { width: min(540px, calc(100vw - 26px)); }
+.home-shop-body { display: grid; gap: 12px; padding: 16px 18px 18px; }
+.home-shop-body p { margin: 0; color: var(--ui-ink-muted); font-size: var(--tc-size-sm); }
+.home-shop-search { display: grid; gap: 5px; font-weight: 800; font-size: var(--tc-size-sm); }
+.home-shop-body input {
+  width: 100%; min-width: 0; min-height: var(--tc-hit); padding: 8px 10px;
+  border: var(--tc-quiet-line); border-radius: var(--tc-radius); background: var(--ui-surface-2);
+  color: var(--ui-ink); font: 600 16px/1.2 var(--tc-body);
+}
+.home-shop-body input::placeholder { color: var(--ui-ink-muted); opacity: 1; }
+#home-player-dialog .home-shop-body select { width: 100%; min-height: 0; padding: 4px; font-size: var(--tc-size-sm); }
+.home-shop-body option { padding: 7px 6px; }
+.home-shop-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.home-shop-actions[hidden], .home-shop-status:empty { display: none; }
+.home-shop-visit {
+  display: inline-flex; align-items: center; justify-content: center; min-height: var(--tc-hit); padding: 8px 16px;
+  border: var(--tc-quiet-line); border-radius: var(--tc-radius); background: var(--ui-action);
+  color: var(--tc-ink-fixed); font: 800 var(--tc-size-sm)/1.2 var(--tc-body); text-decoration: none;
+}
+.home-shop-visit:hover { background: var(--ui-action-hover); }
+#home-player-dialog.home-shop-picker :is(input, select, button, a):focus-visible { outline: 3px solid var(--ui-focus); outline-offset: 2px; }
+
 /* Tiles: the character takes the big one */
 .home-lobby-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(150px, 1fr); gap: 14px; flex: 1; }
 .home-lobby-tile {
@@ -104,6 +126,7 @@
   .home-lobby-head h1 { font-size: clamp(36px, 11vw, 50px); text-shadow: 3px 3px 0 var(--tc-magenta); }
   .home-lobby-actions { width: 100%; }
   .home-lobby-actions > * { flex: 1 1 100%; justify-content: center; }
+  .home-lobby-actions > .home-lobby-secondary { flex-basis: calc(50% - 6px); padding-inline: 10px; }
   .home-lobby-tiles { grid-template-columns: 1fr; grid-auto-rows: auto; gap: 10px; }
   .home-lobby-hero { grid-column: auto; grid-row: auto; aspect-ratio: 4 / 3; margin-bottom: 6px; }
   .home-lobby-tile:not(.is-hero) {

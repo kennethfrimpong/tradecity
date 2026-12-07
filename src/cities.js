@@ -5,6 +5,7 @@ import { eventArrivals } from './recreation-layout.js';
 import { dispatchArrival } from './dispatch-route.js';
 import { parkArrival, parkTableArrivals, terraceArrival, wallOfFameArrival } from './accra-park-layout.js';
 import { drawDistrictMap } from './district-map.js';
+import { shopArrivals } from './shop-arrivals.js';
 
 // Each city owns its world entry point, local settings and legal arrival points.
 export const cities=[{
@@ -50,7 +51,7 @@ export const findCity=id=>cities.find(city=>city.id===id||city.aliases?.includes
 export const selectedCity=findCity(query.get('city'))??cities[0];
 const parkLinkArrivals=parkLinkStops.map(({id,name,point:[x,z],yaw})=>({id,name,x,z,yaw,pitch:.13}));
 const commonsArrival={id:parkCommons.id,name:parkCommons.name,x:parkWalkX,z:(commonsGate.front+commonsGate.back)/2,yaw:-Math.PI/2,pitch:.14};
-const directArrivals=selectedCity.id==='tradecity'?[...parkTableArrivals,...parkLinkArrivals,commonsArrival,wallOfFameArrival]:[];
+const directArrivals=selectedCity.id==='tradecity'?[...parkTableArrivals,...parkLinkArrivals,commonsArrival,wallOfFameArrival,...shopArrivals]:[];
 const arrivalId=query.get('arrival');
 export const arrival=selectedCity.arrivals.find(a=>a.id===arrivalId)??directArrivals.find(a=>a.id===arrivalId)??selectedCity.arrivals[1]??selectedCity.arrivals[0];
 export function homeUrl(){

@@ -20,6 +20,7 @@ export const stalls=[
 ];
 export const waakyeShop = {id:'ama',name:waakyeWura.name,category:waakyeWura.category,color:waakyeWura.color,food:true,street:true,
   point:[.5,-3.9],keywords:'restaurant food egg rice plantain lunch waakyewura',products:catalogProducts(waakyeWura)};
+export const waakyeDoorway = { z:2.7, left:-.82, right:1.73 };
 export const places = [
   waakyeShop,
   ...mallEntrances,

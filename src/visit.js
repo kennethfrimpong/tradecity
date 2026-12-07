@@ -16,7 +16,7 @@ import { homeUrl,selectedCity,arrival as spawn } from './cities.js';
 import './game-ui.css';
 import './visit.css';
 import './district.css';
-import { businessAt, currentShop, inCourtyard, insideMall, waakyeShop } from './district.js';
+import { businessAt, currentShop, inCourtyard, insideMall, waakyeDoorway as doorway, waakyeShop } from './district.js';
 import { playerArea } from './atlas-catalog.js';
 import { eastLocation } from './east-junction-layout.js';
 import { createAtlas } from './atlas.js';
@@ -40,7 +40,7 @@ import { createMyOrders, SHOPPER_STATUS } from './real-shop.js';
 import { progress } from './progress.js';
 import { api, h } from './business/kit.js';
 import { feature, onFeaturesChanged, watchFeatures } from './platform-features.js';
-import { buildVisitWorld, counter, doorway } from './visit-world.js';
+import { buildVisitWorld, counter } from './visit-world.js';
 import { createVisitOrder } from './visit-order.js';
 import { createVisitPhysics, fixedStep } from './visit-physics.js';
 import { createVisitSound } from './visit-sound.js';
@@ -88,7 +88,7 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
   <section class="visit-loader" role="status" aria-live="polite">
     <div class="loader-board">
       <span class="loader-kicker">${selectedCity.district} · ${selectedCity.name}</span>
-      <strong class="loader-place">${spawn.name}</strong>
+      <strong class="loader-place"></strong>
       <div class="loader-bar" aria-hidden="true"><i></i></div>
       <span class="loader-step">Painting the street…</span>
       <span class="loader-voice" data-voice-state="${initialVoice?'starting':'off'}"${sharedStreet?'':' hidden'}>${initialVoice?'Voice on · connecting':'Voice off'}</span>
@@ -211,12 +211,15 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
 const loader=(()=>{
   const root=document.querySelector('.visit-loader');
   const bar=root.querySelector('.loader-bar i'),step=root.querySelector('.loader-step');
+  const place=root.querySelector('.loader-place');
+  place.textContent=spawn.name;
   let floor=0,finished=false;
   const set=f=>{floor=Math.max(floor,f);bar.style.transform=`scaleX(${floor})`;};
   THREE.DefaultLoadingManager.onProgress=(_,loaded,total)=>{if(!finished)set(.08+.84*loaded/Math.max(total,1));};
   set(.04);
   return {
     step(text,f){step.textContent=text;set(f);},
+    destination(text){place.textContent=text;},
     done(){finished=true;set(1);root.classList.add('is-done');setTimeout(()=>root.remove(),520);},
   };
 })();
@@ -649,7 +652,7 @@ function drawBubbles(camera) {
 const keys = new Set();
 const moveKeys = new Set(['w', 's', 'a', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift']);
 const stick = { x: 0, y: 0, id: null, sprint: false };
-const player = { x: spawn.x, z: spawn.z, yaw: spawn.yaw, pitch: spawn.pitch, facing: spawn.yaw, vx: 0, vz: 0 };
+const player = { x: spawn.x, y: spawn.y ?? 0, z: spawn.z, yaw: spawn.yaw, pitch: spawn.pitch, facing: spawn.yaw, vx: 0, vz: 0 };
 let physics;
 let capsule, seated, transitionSeat, jumpRequested = false, bikes;
 const bikePrompt=document.createElement('span');
@@ -1032,7 +1035,6 @@ function requestJump() {
 }
 sitButton.onclick = toggleSeat;
 
-player.y = 0;
 const gardenWalk=createGardenWalk(gardenButton,player,()=>{
   atlas?.cancel();
   resetInputs();
@@ -1672,6 +1674,7 @@ async function run(profile, openVoice) {
   fit();
 
   await storesReady;
+  loader.destination(spawn.name);
   world = await buildVisitWorld(scene, Math.min(renderer.capabilities.getMaxAnisotropy(), 6));
   assistant=shopAssistant(scene,world,player);
   const boutique = await boutiqueReady;
@@ -1685,7 +1688,7 @@ async function run(profile, openVoice) {
   world.busker.listen(() => audio.beat('busker'));
   loader.step('Opening the shops…', .96);
   physics = await createVisitPhysics(world.obstacles,world.slabs,world.slopes);
-  capsule = physics.character(player.x,player.z);
+  capsule = physics.character(player.x,player.z,player.y+.035);
   bikes = createStreetBikes(scene,{player,capsule,physics,bump:()=>gamepad.bump(),
     indoors:(x,z,y)=>insideMall(x,z)||Boolean(businessAt(x,z))||Boolean(currentShop(x,z,y))||inExchange(x,z)||
       z<doorway.z-.09&&x>-5.14&&x<5.61});
