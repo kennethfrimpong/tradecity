@@ -542,12 +542,41 @@ reducedMotion.addEventListener('change',event=>{
   change({paused:event.matches});
 });
 
+// The first few visits, once the music has swelled in a little, a small note points at the sound
+// button so people know where to turn it down or off. Opening the settings retires it for good.
+const MUSIC_HINT='tradecity.home.musicHint';
+let musicHint='waiting';
+const musicHintsLeft=()=>{try{return Number(localStorage.getItem(MUSIC_HINT)??0)<3;}catch{return false;}};
+const countMusicHint=value=>{try{localStorage.setItem(MUSIC_HINT,String(value??Number(localStorage.getItem(MUSIC_HINT)??0)+1));}catch{}};
+function showMusicHint(next){
+  musicHint=next;
+  renderAudioSettings();
+}
+if(liveHome)document.addEventListener('toggle',event=>{
+  if(!event.target.matches?.('.home-audio-settings')||!event.target.open||musicHint==='done')return;
+  countMusicHint(3);
+  showMusicHint('done');
+},true);
+
 function renderAudioSettings() {
   const settings=main.querySelector('.home-audio-settings');
   if(!settings)return;
   const blocked=soundtrack.status==='blocked'||(previewAudio&&previewVoice.blocked);
   settings.querySelector('.home-audio-state').hidden=!blocked;
-  settings.querySelector('summary').innerHTML=icon(!blocked&&(soundtrack.enabled||previewAudio)?'audio':'mute');
+  if(musicHint==='waiting'&&soundtrack.status==='playing'&&soundtrack.enabled){
+    musicHint=musicHintsLeft()?'soon':'done';
+    if(musicHint==='soon')setTimeout(()=>{
+      if(musicHint!=='soon')return;
+      countMusicHint();
+      showMusicHint('showing');
+      setTimeout(()=>{if(musicHint==='showing')showMusicHint('done');},9000);
+    },3500);
+  }
+  settings.querySelector('summary').innerHTML=icon(!blocked&&(soundtrack.enabled||previewAudio)?'audio':'mute')+
+    (musicHint==='showing'&&!settings.open?'<span class="home-audio-hint" aria-hidden="true">Music’s on. Tap here to turn it down or off.</span>':'');
+  // Open the note towards the side of the screen with room (the button moves right on phones).
+  const box=settings.getBoundingClientRect();
+  settings.querySelector('.home-audio-hint')?.classList.toggle('is-right',box.left+box.width/2>innerWidth/2);
   settings.querySelector('[data-action="home-music"]').setAttribute('aria-pressed',String(soundtrack.enabled));
   settings.querySelector('[data-action="preview-audio"]')?.setAttribute('aria-pressed',String(previewAudio));
   const credit=settings.querySelector('.home-track-credit');

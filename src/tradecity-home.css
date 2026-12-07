@@ -435,3 +435,19 @@ button[aria-pressed="true"] .home-switch::after { transform:translateX(12px);bac
 
 .home-voice-label, #home-player-dialog .home-voice-form footer button { display:inline-flex; align-items:center; gap:6px; }
 #home-player-dialog header button[data-icon=close] { min-width:44px; min-height:44px; display:grid; place-items:center; }
+
+/* "Music's on" note under the sound button, shown the first few visits while the music swells in */
+.home-audio-hint {
+  position:absolute;top:calc(100% + 11px);left:-8px;z-index:9;width:max-content;max-width:min(230px,calc(100vw - 32px));
+  padding:9px 12px;border-radius:10px;background:var(--ui-action,#FFD23F);color:var(--tc-ink-fixed,#14112b);
+  box-shadow:0 10px 28px #0007;font:700 13px/1.3 var(--tc-body,system-ui);white-space:normal;text-align:left;
+  animation:home-audio-hint-in .35s cubic-bezier(.2,1.4,.4,1) both, home-audio-hint-out .4s ease 8.6s forwards;
+}
+.home-audio-hint::before {
+  content:"";position:absolute;bottom:100%;left:20px;border:7px solid transparent;border-bottom-color:var(--ui-action,#FFD23F);
+}
+.home-audio-hint.is-right { left:auto;right:-8px; }
+.home-audio-hint.is-right::before { left:auto;right:20px; }
+@keyframes home-audio-hint-in { from { opacity:0;transform:translateY(-6px) scale(.96); } }
+@keyframes home-audio-hint-out { to { opacity:0;transform:translateY(-4px); } }
+@media (prefers-reduced-motion:reduce) { .home-audio-hint { animation:none; } }

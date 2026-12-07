@@ -62,6 +62,19 @@ export function createHomeSoundtrack(onChange) {
     fadeFrame = requestAnimationFrame(frame);
   }
 
+  // The first song of a visit swells in: barely there for a couple of seconds, then slowly up to
+  // full level, so music that starts on its own never startles anyone. Later songs fade in quickly.
+  const SWELL = 16;
+  let swelled = false;
+  function swell(target) {
+    if (!gain) { level(target, SWELL); return; }
+    const now = context.currentTime, volume = gain.gain;
+    volume.cancelScheduledValues(now);
+    volume.setValueAtTime(0, now);
+    volume.linearRampToValueAtTime(target * .25, now + 2.5);
+    volume.linearRampToValueAtTime(target, now + SWELL);
+  }
+
   let environment = soundLevels().environment / 100;
   const targetVolume = () => (dialogue ? .16 : .36) * environment;
   onSoundLevels(levels => { environment = levels.environment / 100; if (status === 'playing') level(targetVolume(), .18); });
@@ -87,8 +100,11 @@ export function createHomeSoundtrack(onChange) {
         status = 'blocked';
       } else {
         status = 'playing';
-        fadeUntil = performance.now() + 3000;
-        level(targetVolume(), 3);
+        const first = !swelled;
+        swelled = true;
+        fadeUntil = performance.now() + (first ? SWELL : 3) * 1000;
+        if (first) swell(targetVolume());
+        else level(targetVolume(), 3);
       }
     } catch (error) {
       if (request !== revision) return;

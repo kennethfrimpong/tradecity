@@ -176,7 +176,12 @@ export function createVisitSound() {
     muffle.type = 'lowpass';
     muffle.frequency.value = 16000;
     musicBus = context.createGain();
-    musicBus.gain.value = musicOn ? MUSIC_LEVEL : 0;
+    // Music swells in when you arrive: quiet for a couple of seconds, then slowly up to its level.
+    musicBus.gain.setValueAtTime(0, context.currentTime);
+    if (musicOn) {
+      musicBus.gain.linearRampToValueAtTime(MUSIC_LEVEL * .25, context.currentTime + 2.5);
+      musicBus.gain.linearRampToValueAtTime(MUSIC_LEVEL, context.currentTime + 14);
+    }
     beds.connect(output);
     sfx.connect(output);
     musicBus.connect(output);
@@ -829,7 +834,7 @@ export function createVisitSound() {
     setMusic(on) {
       musicOn = on;
       try { localStorage.setItem(MUSIC_PREF, on ? 'on' : 'off'); } catch {}
-      musicBus?.gain.setTargetAtTime(on ? MUSIC_LEVEL : 0, context.currentTime, .15);
+      if (musicBus) { musicBus.gain.cancelScheduledValues(context.currentTime); musicBus.gain.setTargetAtTime(on ? MUSIC_LEVEL : 0, context.currentTime, .15); }
       return on;
     },
     setRoom(value) { if (indoor !== value) { indoor = value; mix(); } },
