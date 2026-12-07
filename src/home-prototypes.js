@@ -486,6 +486,9 @@ function render(){
   }
   updateStage();
   renderSubtitle(activeCue);
+  // Background prototypes: only loaded when the address asks for them (?bg=space etc).
+  if(state.concept==='lobby'&&new URLSearchParams(location.search).has('bg'))
+    import('./home-backdrops.js').then(({mountLobbyBackdrop})=>{const lobby=main.querySelector('.home-lobby');if(lobby)mountLobbyBackdrop(lobby);});
   document.title=state.concept==='lobby'?'TradeCity':liveHome?`TradeCity · ${city.label}`:`${concepts.find(item=>item.id===state.concept).name} · TradeCity`;
   scheduleRotation();
 }

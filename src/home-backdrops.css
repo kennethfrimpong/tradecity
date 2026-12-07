@@ -1,0 +1,91 @@
+/* Lobby background prototypes (?bg=…). The sky sits behind everything in the lobby; content stays on top. */
+
+.home-lobby[data-backdrop] { position: relative; isolation: isolate; background: var(--bd-sky); }
+:where(.home-lobby[data-backdrop] > *) { position: relative; z-index: 1; }
+.home-backdrop { position: absolute !important; inset: 0; z-index: 0 !important; overflow: hidden; pointer-events: none; }
+.home-backdrop > * { position: absolute; }
+.home-backdrop canvas { inset: 0; width: 100%; height: 100%; z-index: 1; }
+
+/* Deep space: nebula clouds and a ringed planet peeking in */
+.home-lobby[data-backdrop="space"] { --bd-sky: radial-gradient(ellipse at 50% 120%, #1a0f3d, transparent 60%), #05040f; }
+.bd-nebula {
+  inset: -10%;
+  background:
+    radial-gradient(ellipse 45% 35% at 18% 22%, #ff3d8b40, transparent 70%),
+    radial-gradient(ellipse 40% 45% at 78% 12%, #7b4fc94d, transparent 70%),
+    radial-gradient(ellipse 50% 30% at 62% 88%, #1fb5c533, transparent 70%),
+    radial-gradient(ellipse 30% 25% at 40% 55%, #ffb34724, transparent 70%);
+  filter: blur(18px);
+  animation: bd-breathe 24s ease-in-out infinite alternate;
+}
+.bd-planet {
+  z-index: 0; top: clamp(-260px, -16vw, -90px); left: 54%; width: clamp(220px, 30vw, 460px); aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle at 32% 30%, #ffb08a, #d1497a 38%, #4b1f6b 68%, #120a26 86%);
+  box-shadow: 0 0 80px #ff6aa033, inset -30px -40px 80px #05040fcc;
+}
+.bd-planet i {
+  position: absolute; inset: 38% -38%; border-radius: 50%;
+  border: 2px solid #ffd7b866; box-shadow: 0 0 0 9px #ffd7b81a, 0 0 0 18px #ffd7b80d;
+  transform: rotate(-18deg);
+}
+
+/* Milky Way: a soft diagonal band of light behind a dense star stripe */
+.home-lobby[data-backdrop="milky"] { --bd-sky: linear-gradient(180deg, #02030a, #070a1c 70%, #0d0e24); }
+.bd-band {
+  left: -20%; right: -20%; top: 4%; height: 36%; z-index: 0; transform: rotate(-13deg);
+  background:
+    radial-gradient(ellipse 50% 22% at 50% 50%, #fff4e073, transparent 70%),
+    radial-gradient(ellipse 70% 45% at 45% 50%, #c7a6ff40, transparent 70%),
+    radial-gradient(ellipse 60% 40% at 65% 55%, #ff9fd02e, transparent 70%);
+  filter: blur(18px);
+}
+
+/* Aurora: slow green and violet curtains over a northern sky */
+.home-lobby[data-backdrop="aurora"] { --bd-sky: linear-gradient(180deg, #020912, #04131c 55%, #071a20); }
+.bd-aurora { inset: -15% -20% 35%; z-index: 0; filter: blur(28px); }
+.bd-aurora i {
+  position: absolute; inset: 0; border-radius: 50%; opacity: .95;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 22px, #00000026 22px 34px),
+    linear-gradient(100deg, transparent 15%, #2cffb0aa 38%, #3ad6ff77 52%, transparent 72%);
+  -webkit-mask: linear-gradient(180deg, transparent, #000 35%, #000 70%, transparent);
+  mask: linear-gradient(180deg, transparent, #000 35%, #000 70%, transparent);
+  transform-origin: 50% 100%; animation: bd-curtain 18s ease-in-out infinite alternate;
+}
+.bd-aurora i:nth-child(2) { background: linear-gradient(80deg, transparent 30%, #9a5cffaa 48%, #ff3d8b66 58%, transparent 74%); animation-duration: 23s; animation-delay: -7s; }
+.bd-aurora i:nth-child(3) { inset: 10% 10% -10%; background: linear-gradient(95deg, transparent 35%, #2cffb088 50%, transparent 66%); animation-duration: 29s; animation-delay: -13s; }
+
+/* Constellations: a calm navy sky with stars joined up (the canvas draws the lines) */
+.home-lobby[data-backdrop="constellations"] { --bd-sky: radial-gradient(ellipse at 20% 0, #1b2a5c, transparent 55%), radial-gradient(ellipse at 90% 100%, #2a1550, transparent 55%), #070a1a; }
+
+/* Harmattan dusk: warm haze sinking behind the tiles, first stars overhead */
+.home-lobby[data-backdrop="dusk"] { --bd-sky: linear-gradient(180deg, #0c0a26 0, #2b1747 22%, #6b2a5e 40%, #c4515f 55%, #f08a4b 68%, #f7b25c 80%); }
+.bd-sun {
+  z-index: 0; left: 68%; top: 34%; width: clamp(160px, 18vw, 300px); aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle, #fff3c4, #ffc96b 45%, #ff8a3d 70%, transparent 72%);
+  box-shadow: 0 0 120px 40px #ff9a4a55; opacity: .9;
+}
+.home-lobby[data-backdrop="dusk"] .home-lobby-districts,
+.home-lobby[data-backdrop="dusk"] .home-lobby-districts :is(span, small) { color: #22102e; }
+.home-lobby[data-backdrop="dusk"] .home-lobby-districts .is-open small { color: #0d5a3a; }
+.bd-haze { inset: 30% 0 0; z-index: 2; background: linear-gradient(180deg, transparent, #f5a36a33 40%, #e9845c40); }
+
+@keyframes bd-breathe { to { transform: scale(1.08) translate(-2%, 1%); opacity: .8; } }
+@keyframes bd-curtain { 0% { transform: skewX(-12deg) translateX(-8%) scaleY(.9); } 100% { transform: skewX(14deg) translateX(10%) scaleY(1.1); } }
+@media (prefers-reduced-motion: reduce) { .bd-nebula, .bd-aurora i { animation: none; } }
+
+/* The prototype switcher (only shown with ?bg=…) */
+.home-backdrop-switch {
+  position: fixed !important; z-index: 20 !important; left: 50%; top: 14px; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 4px; max-width: calc(100vw - 20px); overflow-x: auto; padding: 5px;
+  border: 1.5px solid #ffffff33; border-radius: 999px; background: #0b0a18e6; box-shadow: 0 10px 30px #0008;
+  font: 700 12px/1 var(--tc-body); scrollbar-width: none;
+}
+.home-backdrop-switch > span { padding: 0 8px 0 10px; color: #ffffffa6; white-space: nowrap; }
+.home-backdrop-switch button {
+  flex: none; padding: 8px 12px; border: 0; border-radius: 999px; background: none; color: #fff; font: inherit; cursor: pointer; white-space: nowrap;
+}
+.home-backdrop-switch button:hover { background: #ffffff1f; }
+.home-backdrop-switch button[aria-pressed="true"] { background: var(--ui-action, #FFD23F); color: #14112B; }
+.home-backdrop-switch button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+@media (max-width: 760px) { .home-backdrop-switch { top: auto; bottom: 10px; left: 10px; right: 10px; transform: none; } .home-backdrop-switch > span { display: none; } }
