@@ -14,7 +14,8 @@ export const cities=[{
   drawMap:drawDistrictMap,
   arrivals:[
     {id:'market',name:'Market Lane',description:'Produce & textiles',x:24.2,z:31.4,yaw:Math.PI,pitch:.19},
-    {id:'arcade',name:'Mall crossing',description:'Shops & street services',x:.22,z:19.47,yaw:.02,pitch:.17},
+    // The main spawn: the far kerb outside Waakye Wura, facing the zebra crossing into Mango Junction Mall.
+    {id:'arcade',name:'Mall crossing',description:'Shops & street services',x:.22,z:5.6,yaw:Math.PI+.02,pitch:.12},
     {id:'palm-court',name:'Palm Court',description:'Food counters, barber & repairs',x:25.8,z:53.6,yaw:.06,pitch:.17},
     {id:'garden',name:'Garden Exchange',description:'Covered shopping centre & park',x:28.42,z:80.05,yaw:Math.PI/2,pitch:.14},
     parkArrival, terraceArrival, dispatchArrival, hideGate, ...eventArrivals,

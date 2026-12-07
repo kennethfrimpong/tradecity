@@ -1,0 +1,129 @@
+/* The homepage lobby: "Pick a spot. Drop in." Loud volume (Festival night board), with your own
+   character in the big tile, waiting at the mall crossing. Every tile spawns you at its spot.
+   On phones it becomes the character tile plus a plain list of spots. */
+
+.home-lobby {
+  --pad: clamp(18px, 3.4vw, 52px);
+  height: 100svh;
+  min-height: 640px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: 20px var(--pad) 26px;
+  background: radial-gradient(circle at 85% 0, color-mix(in srgb, var(--home-lobby-glow, var(--tc-violet)) 33%, transparent), transparent 45%), var(--tc-night);
+  color: #fff;
+}
+.home-lobby h1, .home-lobby strong { font-family: var(--tc-display); }
+
+/* Top bar: brand and sound on the left, your profile card on the right */
+.home-lobby-top { position: relative; z-index: 3; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.home-lobby .home-brand { font: 800 clamp(20px, 2vw, 26px)/1 var(--tc-display); letter-spacing: -.02em; }
+.home-lobby .home-profile { width: 232px; }
+
+/* Headline and the two ways in */
+.home-lobby-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px 32px; }
+.home-lobby-head h1 {
+  font: 800 clamp(40px, 6vw, 84px)/.92 var(--tc-display);
+  letter-spacing: -.02em;
+  text-transform: uppercase;
+  text-shadow: 5px 5px 0 var(--tc-magenta);
+}
+.home-lobby-head h1 span { color: var(--ui-action); }
+.home-lobby-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.home-lobby .home-lobby-actions .home-primary { min-height: 52px; padding: 0 22px; font-size: 17px; }
+.home-lobby-secondary {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 18px;
+  border: 3px solid var(--ui-keyline); background: var(--ui-surface); color: var(--ui-ink) !important;
+  box-shadow: 4px 4px 0 var(--ui-stripe, var(--tc-violet)); font: 800 15px/1 var(--tc-body);
+}
+.home-lobby-secondary:hover { background: var(--ui-surface-2); }
+
+/* Tiles: the character takes the big one */
+.home-lobby-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(150px, 1fr); gap: 14px; flex: 1; }
+.home-lobby-tile {
+  position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 10px;
+  overflow: hidden; padding: 16px; border: 2px solid var(--tc-ink-fixed); border-radius: var(--tc-radius-lg);
+  background: linear-gradient(180deg, transparent 28%, color-mix(in srgb, var(--tc-night) 93%, transparent)), var(--art, var(--tc-deep)) center / cover;
+  box-shadow: 5px 5px 0 var(--tone); color: #fff; text-align: left; text-decoration: none; font: inherit;
+  transition: transform .15s, box-shadow .15s;
+}
+.home-lobby-tile[data-tone="magenta"] { --tone: var(--tc-magenta); }
+.home-lobby-tile[data-tone="mint"] { --tone: var(--tc-mint); }
+.home-lobby-tile[data-tone="sun"] { --tone: var(--tc-sun); }
+.home-lobby-tile[data-tone="orange"] { --tone: var(--tc-orange); }
+.home-lobby-tile[data-tone="violet"] { --tone: var(--tc-sun); }
+.home-lobby-tile:hover, .home-lobby-tile:focus-visible { transform: translate(-2px, -2px); box-shadow: 7px 7px 0 var(--tone); }
+.home-lobby-copy { display: grid; gap: 8px; justify-items: start; }
+.home-lobby-tile strong { font-size: clamp(16px, 1.6vw, 23px); line-height: 1.08; text-transform: uppercase; }
+.home-lobby-tag {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px;
+  background: var(--tc-night); border: 1.5px solid #ffffff44;
+  font: 800 11px/1 var(--tc-body); letter-spacing: .06em; text-transform: uppercase;
+}
+.home-lobby .home-lobby-tag svg { width: 14px; height: 14px; color: var(--tone); }
+.home-lobby-go {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px;
+  background: color-mix(in srgb, var(--tc-night) 85%, transparent); font: 800 12px/1 var(--tc-body); white-space: nowrap;
+}
+.home-lobby .home-lobby-go svg { width: 14px; height: 14px; }
+.home-lobby-tile:is(:hover, :focus-visible) .home-lobby-go { background: #fff; color: var(--tc-ink-fixed); }
+
+/* The big tile: the live street with your character in it */
+.home-lobby-hero { position: relative; grid-column: span 2; grid-row: span 2; margin: 0; border-radius: var(--tc-radius-lg); }
+.home-lobby-hero .home-stage-slot { overflow: hidden; border-radius: var(--tc-radius-lg); }
+.home-lobby-hero .home-stage-slot .home-stage { border-radius: inherit; }
+.home-lobby-tile.is-hero {
+  position: absolute; inset: 0; z-index: 2; background: linear-gradient(180deg, transparent 52%, color-mix(in srgb, var(--tc-night) 90%, transparent));
+}
+.home-lobby-tile.is-hero strong { font-size: clamp(24px, 2.8vw, 40px); }
+.home-lobby-tile.is-hero .home-dot { --spot: var(--tc-mint); }
+.home-lobby-tile.is-hero .home-lobby-go { background: var(--ui-action); color: var(--tc-ink-fixed); font-size: 14px; padding: 9px 14px; }
+
+/* Pets: a button that opens the wardrobe */
+.home-lobby-tile.is-pets { cursor: pointer; background: radial-gradient(circle at 70% 30%, #FF3D8B66, transparent 60%), var(--tc-violet); }
+.home-lobby-faces { display: flex; }
+.home-lobby-faces img { width: 44px; height: 44px; margin-left: -10px; border-radius: 50%; border: 2px solid var(--tc-violet); background: var(--tc-deep); object-fit: cover; }
+.home-lobby-faces img:first-child { margin-left: 0; }
+
+/* Districts */
+.home-lobby-districts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; font: 800 14px/1.2 var(--tc-body); }
+.home-lobby-districts > span:first-child { display: inline-flex; align-items: center; gap: 6px; color: var(--tc-muted-on-dark); }
+.home-lobby-districts svg { width: 16px; height: 16px; }
+.home-lobby-districts small { margin-left: 4px; color: var(--tc-muted-on-dark); font-weight: 700; font-size: 12px; }
+.home-lobby-districts .is-open small { color: var(--tc-mint); }
+
+@media (prefers-reduced-motion: reduce) { .home-lobby-tile { transition: none; } }
+
+/* Phones: the character tile, then a plain list of spots */
+@media (max-width: 760px) {
+  .home-lobby { height: auto; min-height: 100svh; gap: 18px; padding: 14px 16px 22px; }
+  .home-lobby .home-profile { width: auto; }
+  .home-lobby .home-profile-actions, .home-lobby .home-profile-copy .home-outfit { display: none; }
+  .home-lobby .home-profile .home-profile-identity { grid-template-columns: 38px minmax(0, 1fr) 14px; gap: 8px; padding: 5px 8px 5px 5px; }
+  .home-lobby .home-profile .home-portrait { height: 38px; }
+  .home-lobby-head h1 { font-size: clamp(36px, 11vw, 50px); text-shadow: 3px 3px 0 var(--tc-magenta); }
+  .home-lobby-actions { width: 100%; }
+  .home-lobby-actions > * { flex: 1 1 100%; justify-content: center; }
+  .home-lobby-tiles { grid-template-columns: 1fr; grid-auto-rows: auto; gap: 10px; }
+  .home-lobby-hero { grid-column: auto; grid-row: auto; aspect-ratio: 4 / 3; margin-bottom: 6px; }
+  .home-lobby-tile:not(.is-hero) {
+    flex-direction: row; align-items: center; justify-content: space-between; min-height: 68px; padding: 8px 12px 8px 82px;
+    border-radius: var(--tc-radius); background: var(--tc-deep); box-shadow: 3px 3px 0 var(--tone);
+  }
+  .home-lobby-tile:not(.is-hero)::before {
+    content: ''; position: absolute; inset: 0 auto 0 0; width: 70px; z-index: -1;
+    background: var(--art, var(--tc-violet)) center / cover; border-right: 2px solid var(--tc-ink-fixed);
+  }
+  .home-lobby-tile:not(.is-hero) .home-lobby-copy { gap: 4px; min-width: 0; }
+  .home-lobby-tile:not(.is-hero) strong { font-size: 14px; }
+  .home-lobby-tile:not(.is-hero) .home-lobby-tag { padding: 0; border: 0; background: none; font-size: 10px; }
+  .home-lobby-tile:not(.is-hero) .home-lobby-go { flex: none; padding: 7px; font-size: 0; gap: 0; }
+  .home-lobby-tile:not(.is-hero) .home-lobby-go svg { width: 16px; height: 16px; }
+  .home-lobby-faces { display: none; }
+  .home-lobby-tile.is-hero { flex-direction: row; align-items: flex-end; justify-content: space-between; gap: 8px; padding: 10px; background: linear-gradient(180deg, transparent 70%, #14112BD9); }
+  .home-lobby-tile.is-hero .home-lobby-tag { display: none; }
+  .home-lobby-tile.is-hero strong { font-size: 17px; }
+  .home-lobby-tile.is-hero .home-lobby-go { flex: none; padding: 8px 11px; font-size: 12px; }
+  .home-lobby-tile.is-hero .home-lobby-go > span { display: none; }
+  .home-lobby-districts { font-size: 13px; }
+}

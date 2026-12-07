@@ -18,8 +18,14 @@ import { atlasMap } from './home-atlas.js';
 import voiceDemo from './assets/cities/home/nearby-voice-demo.mp4';
 import voiceDemoCaptions from './assets/cities/home/nearby-voice-demo.vtt?url&no-inline';
 import marketPhoto from './assets/cities/accra-market-welcome.webp';
+import mazePhoto from './assets/world-preview/maze.jpg';
+import gamesPhoto from './assets/world-preview/games.jpg';
+import { characterPortrait } from './character-portraits.js';
+import { savedPlayerProfile } from './player-setup.js';
+import './home-lobby.css';
 
 const concepts = [
+  { id:'lobby', name:'Game Lobby', summary:'Pick a spot and drop in. Your character waits at the mall crossing.' },
   { id:'night', name:'After Hours', summary:'Palm Court by night with a world map in the corner.' },
   { id:'street-only', name:'Street Only', summary:'One street and one way in. Open the map when you need it.' },
   { id:'night-map', name:'Night Map', summary:'Look down on Accra after dark and select a place to start.' },
@@ -33,11 +39,11 @@ const concepts = [
 const isNight = concept => ['night','street-only','night-map'].includes(concept);
 const isMap = concept => concept==='map'||concept==='night-map';
 const defaultStop = concept => ({
-  night:'arcade', 'street-only':'arcade', 'night-map':'arcade', cards:'garden', transit:'arcade',
+  lobby:'arcade', night:'arcade', 'street-only':'arcade', 'night-map':'arcade', cards:'garden', transit:'arcade',
 })[concept] ?? 'market';
 const stops = cities[0].arrivals;
 const requestedConcept = new URLSearchParams(location.search).get('home');
-const liveHome = !location.pathname.endsWith('/home-preview.html') && (!requestedConcept||requestedConcept==='night');
+const liveHome = !location.pathname.endsWith('/home-preview.html') && (!requestedConcept||requestedConcept==='lobby'||requestedConcept==='night');
 const continents = {
   Africa: ['tradecity','lagos','nairobi','johannesburg'],
   Europe: ['london','paris'],
@@ -59,7 +65,7 @@ const assets = import.meta.glob('./assets/cities/home/*.webp',{eager:true,query:
 const image = id => assets['./assets/cities/home/'+id+'.webp'];
 const selected = () => find(state.city);
 const stop = () => stops.find(item=>item.id===state.stop);
-const state = { concept:'night',city:'tradecity',region:'All',stop:'arcade',centered:false,night:true,paused:reducedMotion.matches };
+const state = { concept:'lobby',city:'tradecity',region:'All',stop:'arcade',centered:false,night:true,paused:reducedMotion.matches };
 const svgPaths = {
   atlas:'<path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16"/>',
   grid:'<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>',
@@ -108,7 +114,7 @@ const pinElements=new Map();
 
 function readLocation(){
   const query=new URLSearchParams(location.search);
-  state.concept=concepts.some(item=>item.id===query.get('home'))?query.get('home'):'night';
+  state.concept=concepts.some(item=>item.id===query.get('home'))?query.get('home'):'lobby';
   state.stop=stops.find(stop=>stop.id===query.get('stop'))?.id??defaultStop(state.concept);
   state.centered=isMap(state.concept)&&query.has('stop');
   state.night=query.get('light')!=='sundown';
@@ -122,7 +128,7 @@ function readLocation(){
 function shareLocation(){
   const url=new URL(location.href);
   url.searchParams.delete('atlas');
-  if(liveHome)url.searchParams.delete('home');
+  if(liveHome&&state.concept==='lobby')url.searchParams.delete('home');
   else url.searchParams.set('home',state.concept);
   if(state.city==='tradecity')url.searchParams.delete('destination');
   else url.searchParams.set('destination',state.city);
@@ -184,10 +190,10 @@ const audioSettings = () => `<details class="home-popover home-audio-settings">
   <div class="home-popover-panel">
     <div class="home-volume-controls">${soundSliders()}</div>
     <button type="button" data-action="home-music" aria-pressed="false"><span>Music</span><span class="home-switch" aria-hidden="true"></span></button>
-    ${previewVoice?.supported?`<button type="button" data-action="preview-audio" aria-pressed="true"><span>Preview dialogue</span><span class="home-switch" aria-hidden="true"></span></button>`:''}
+    ${previewVoice?.supported&&state.concept!=='lobby'?`<button type="button" data-action="preview-audio" aria-pressed="true"><span>Preview dialogue</span><span class="home-switch" aria-hidden="true"></span></button>`:''}
     <p class="home-audio-state" hidden>Tap or press a key to start sound.</p>
     <a class="home-track-credit" hidden target="_blank" rel="noopener"></a>
-    ${state.city==='tradecity'?'<div class="home-mobile-light"><span>Lighting</span><button type="button" data-action="day" aria-pressed="'+!state.night+'">Sundown</button><button type="button" data-action="night" aria-pressed="'+state.night+'">Night</button></div>':''}
+    ${state.city==='tradecity'&&state.concept!=='lobby'?'<div class="home-mobile-light"><span>Lighting</span><button type="button" data-action="day" aria-pressed="'+!state.night+'">Sundown</button><button type="button" data-action="night" aria-pressed="'+state.night+'">Night</button></div>':''}
     <button type="button" class="home-theme-switch" data-theme-cycle aria-label="Appearance: ${themeLabel()}"><span>Appearance</span><b>${themeLabel()}</b></button>
     <a class="home-audio-credits" href="./credits.txt" target="_blank" rel="noopener">Music credits</a>
   </div>
@@ -377,7 +383,64 @@ function streetOnly(){
   </section>`;
 }
 
-const views = {map:livingMap,street:streetWindow,dispatch:marketDispatch,cards:cityCards,transit:nextStop,model:modelCity,night:afterHours,'street-only':streetOnly,'night-map':livingMap};
+// The homepage: pick a spot and drop in. The big tile is your own character at the main spawn, on the
+// kerb outside Waakye Wura, about to cross into Mango Junction Mall. Every tile spawns you at its spot.
+const lobbyIcons = {
+  maze:'<path d="M4 4h16v16H4zM8 4v8h4M16 8v12M8 16h4"/>',
+  board:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
+  bag:'<path d="M5 8h14l-1 12H6L5 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
+  paw:'<circle cx="7" cy="9" r="1.8"/><circle cx="12" cy="7" r="1.8"/><circle cx="17" cy="9" r="1.8"/><path d="M8 17c0-3 2-5 4-5s4 2 4 5c0 2-2 2-4 2s-4 0-4-2Z"/>',
+  friends:'<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M15 14.5c3 0 6 2 6 5.5"/>',
+  globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/>',
+};
+const lobbyIcon = name => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${lobbyIcons[name]}</svg>`;
+function spawnHref(arrival){
+  const url=new URL(visitHref());
+  url.searchParams.set('arrival',arrival);
+  return url.href;
+}
+const lobbySpots = () => [
+  { arrival:'accra-park', icon:'maze', tag:'Hedge maze', title:'Race the hedge maze', place:'Maze gate', photo:mazePhoto, tone:'mint' },
+  { arrival:'games-terrace', icon:'board', tag:'Board games', title:'Chess, mancala, ludo and checkers', place:'Games Terrace', photo:gamesPhoto, tone:'sun' },
+  { arrival:'market', icon:'bag', tag:'Market', title:'Haggle at the stalls', place:'Market Lane', photo:image('market'), tone:'orange' },
+];
+const lobbyTile = ({ arrival, icon:symbol, tag, title, place, photo:art, tone }) =>
+  `<a class="home-lobby-tile" data-tone="${tone}" href="${spawnHref(arrival)}" style="--art:url('${art}')" aria-label="${title}. Spawn at ${place}">
+    <span class="home-lobby-copy"><span class="home-lobby-tag">${lobbyIcon(symbol)}${tag}</span><strong>${title}</strong></span>
+    <span class="home-lobby-go"><span>Spawn at </span>${place}${icon('arrow')}</span>
+  </a>`;
+function gameLobby(){
+  const pets=[12,14,18,19];
+  return `<section class="home-design home-live home-lobby">
+    <header class="home-lobby-top"><div class="home-brand-row">${brand}${audioSettings()}</div><div class="home-profile"></div></header>
+    <div class="home-lobby-head">
+      <h1>Pick a spot.<br><span>Drop in.</span></h1>
+      <div class="home-lobby-actions">
+        <a class="home-primary" href="${spawnHref('arcade')}">Play now${icon('arrow')}</a>
+        <button type="button" class="home-lobby-secondary" data-action="join-room" aria-haspopup="dialog">${lobbyIcon('friends')}Join a friend</button>
+      </div>
+    </div>
+    <div class="home-lobby-tiles">
+      <figure class="home-lobby-hero">${sceneSlot()}
+        <a class="home-lobby-tile is-hero" data-tone="magenta" href="${spawnHref('arcade')}" aria-label="Cross into the mall. Spawn at the mall crossing">
+          <span class="home-lobby-copy"><span class="home-lobby-tag">${dot}Mango Junction Mall</span><strong>Cross into the mall</strong></span>
+          <span class="home-lobby-go">Spawn here${icon('arrow')}</span>
+        </a>
+      </figure>
+      ${lobbySpots().map(lobbyTile).join('')}
+      <button type="button" class="home-lobby-tile is-pets" data-tone="violet" data-action="pets" style="--art:url('${characterPortrait(18)}')" aria-haspopup="dialog">
+        <span class="home-lobby-copy"><span class="home-lobby-tag">${lobbyIcon('paw')}Pets</span><strong>Play as a pet</strong>
+          <span class="home-lobby-faces">${pets.map(look=>`<img src="${characterPortrait(look)}" alt="" decoding="async">`).join('')}</span></span>
+        <span class="home-lobby-go"><span>Choose </span>a pet${icon('arrow')}</span>
+      </button>
+    </div>
+    <footer class="home-lobby-districts"><span>${lobbyIcon('globe')}Districts</span>
+      <span class="is-open">Accra <small>Open now</small></span><span>Lagos <small>Coming soon</small></span><span>London <small>Coming soon</small></span>
+    </footer>
+  </section>`;
+}
+
+const views = {lobby:gameLobby,map:livingMap,street:streetWindow,dispatch:marketDispatch,cards:cityCards,transit:nextStop,model:modelCity,night:afterHours,'street-only':streetOnly,'night-map':livingMap};
 let stage;
 let pinMode='';
 let rotation;
@@ -421,12 +484,19 @@ function render(){
   }
   updateStage();
   renderSubtitle(activeCue);
-  document.title=liveHome?`TradeCity · ${city.label}`:`${concepts.find(item=>item.id===state.concept).name} · TradeCity`;
+  document.title=state.concept==='lobby'?'TradeCity':liveHome?`TradeCity · ${city.label}`:`${concepts.find(item=>item.id===state.concept).name} · TradeCity`;
   scheduleRotation();
 }
 
 function updateStageBackground() {
   const city=selected();
+  if(state.concept==='lobby'){
+    stageBack.style.backgroundImage=`url('${image('arcade')}')`;
+    host.classList.remove('is-future');
+    host.tabIndex=-1;
+    host.setAttribute('aria-label','Your character at the mall crossing');
+    return;
+  }
   const fallback=liveHome&&city.upcoming&&!isFeatured(city.id)?'none':`url('${image(sceneImage())??marketPhoto}')`;
   stageBack.style.backgroundImage=fallback;
   host.classList.toggle('is-future',fallback==='none');
@@ -437,7 +507,8 @@ function updateStageBackground() {
 
 function updateStage() {
   stage?.update({
-    city:state.city, mode:isMap(state.concept)?'map':state.concept==='model'?'model':'street', stop:state.stop, concept:state.concept,
+    city:state.city, mode:state.concept==='lobby'?'lobby':isMap(state.concept)?'map':state.concept==='model'?'model':'street', stop:state.stop, concept:state.concept,
+    look:()=>savedPlayerProfile()?.look??0,
     centered:state.centered, night:isNight(state.concept)&&state.night, originalNight:state.concept==='night',
     sundown:isNight(state.concept)&&!state.night, live:liveHome, hasPreview:isFeatured(state.city),
     paused:state.paused, dialogOpen:()=>dialog.open||playerDialog.open,
@@ -446,7 +517,7 @@ function updateStage() {
 
 function scheduleRotation() {
   clearTimeout(rotation);
-  if(!liveHome||state.paused||state.city!=='tradecity'||document.hidden||host.classList.contains('is-loading'))return;
+  if(!liveHome||state.concept==='lobby'||state.paused||state.city!=='tradecity'||document.hidden||host.classList.contains('is-loading'))return;
   rotation=setTimeout(()=>{
     if(!dialog.open&&!playerDialog.open&&!pointers.size){
       state.stop=adjacentStop(1).id;
@@ -659,6 +730,9 @@ function click(event){
     main.querySelector('.home-continent-picker summary')?.focus({preventScroll:true});
   }else if(action==='join-room'){
     showJoinRoom();
+  }else if(action==='pets'){
+    // Pets are characters in the wardrobe, so open it rather than spawning somewhere.
+    main.querySelector('.home-profile-actions button')?.click();
   }else if(action==='home-music'){
     soundtrack.toggle();
   }else if(action==='preview-audio'){
