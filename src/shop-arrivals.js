@@ -7,7 +7,7 @@ import { terraceShops } from './terrace-shops.js';
 
 function arrival(shop, location, x, z, yaw, y = 0) {
   return {
-    id: `shop-${shop.id}`, x, y, z, yaw, pitch: .12, location,
+    id: `shop-${shop.id}`, x, y, z, yaw, pitch: .12, location, shop,
     get name() { return shop.name; },
     get category() { return shop.category; },
   };

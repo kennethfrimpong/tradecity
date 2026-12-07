@@ -1,5 +1,6 @@
 import { h } from './business/kit.js';
 import { shopArrivals } from './shop-arrivals.js';
+import { shopIdentity } from './shop-identity.js';
 
 // "Visit a shop": a search box over a plain list of shops. Each row is a link that spawns you outside the
 // shop, with a small button to copy that link. Rows wrap long names instead of clipping them, and a list
@@ -7,9 +8,10 @@ import { shopArrivals } from './shop-arrivals.js';
 
 const searchText = value => value.normalize('NFD').replace(/\p{Diacritic}|['’]/gu, '').toLowerCase();
 let storesReady;
+const linkIcon = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>';
 
 export function showShopPicker(dialog, spawnHref) {
-  const search = h('input', { type:'search', id:'home-shop-search', autocomplete:'off', enterKeyHint:'go', placeholder:'Name, category or area' });
+  const search = h('input', { type:'search', autocomplete:'off', enterKeyHint:'go', placeholder:'Search shops', 'aria-label':'Search shops' });
   const count = h('p.home-shop-count', { role:'status' });
   const list = h('ul.home-shop-list', { 'aria-label':'Shops' });
   const status = h('p.home-shop-status', { role:'status' });
@@ -26,24 +28,31 @@ export function showShopPicker(dialog, spawnHref) {
     address.hidden = true;
     try {
       await navigator.clipboard.writeText(link);
-      status.textContent = `Link to ${shop.name} copied.`;
+      status.textContent = 'Link copied.';
     } catch {
       if (!dialog.open) return;
       address.value = link;
       address.hidden = false;
-      status.textContent = `Copy this link to share ${shop.name}.`;
+      status.textContent = 'Copy this link:';
       address.focus();
       address.select();
     }
   }
 
+  // The shop's logo on its sign colour; shops without a logo show their initials instead.
+  function badge(shop) {
+    const identity = shopIdentity(shop.shop ?? {});
+    const initials = shop.name.replace(/&/g, ' ').split(/\s+/).filter(word => /^\p{L}/u.test(word)).slice(0, 2).map(word => word[0]).join('').toUpperCase();
+    return h('span.home-shop-logo', { 'aria-hidden':'true', style:`--logo-bg:${identity.color};--logo-ink:${identity.ink}` },
+      identity.logo ? h('img', { src:identity.logo, alt:'', loading:'lazy', decoding:'async' }) : initials);
+  }
+
   function row(shop) {
     return h('li',
       h('a.home-shop-row', { href:spawnHref(shop.id) },
-        h('strong', shop.name),
-        h('small', [shop.category, shop.location].filter(Boolean).join(' · '))),
-      h('button.home-shop-copy', { type:'button', 'aria-label':`Copy link to ${shop.name}`, title:'Copy link', onclick:() => copyLink(shop) },
-        h('span', { 'aria-hidden':'true' }, 'Copy link')));
+        badge(shop),
+        h('span.home-shop-name', h('strong', shop.name), shop.category && h('small', shop.category))),
+      h('button.home-shop-copy', { type:'button', 'aria-label':`Copy link to ${shop.name}`, title:'Copy link', onclick:() => copyLink(shop), innerHTML:linkIcon }));
   }
 
   let matches = [];
@@ -55,7 +64,7 @@ export function showShopPicker(dialog, spawnHref) {
     });
     list.replaceChildren(...matches.map(row));
     list.hidden = !matches.length;
-    count.textContent = matches.length ? `${matches.length} ${matches.length === 1 ? 'shop' : 'shops'}` : 'No shops match your search.';
+    count.textContent = matches.length ? '' : 'No shops match.';
   }
 
   search.addEventListener('input', renderShops);
@@ -70,9 +79,7 @@ export function showShopPicker(dialog, spawnHref) {
   dialog.setAttribute('aria-labelledby', 'home-shop-title');
   dialog.replaceChildren(h('header', h('h2', {id:'home-shop-title'}, 'Visit a shop'),
     h('button', { type:'button', onclick:() => dialog.close() }, 'Close')),
-  h('div.home-shop-body', h('p', 'Pick a shop to arrive outside its entrance.'),
-    h('label.home-shop-search', { htmlFor:search.id }, 'Search shops', search),
-    count, list, status, address));
+  h('div.home-shop-body', search, count, list, status, address));
   renderShops();
   dialog.showModal();
   // On phones, focusing the box would pop the keyboard over the list; let people scroll first.
