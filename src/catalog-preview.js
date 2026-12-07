@@ -3,7 +3,7 @@ import '@fontsource-variable/fraunces';
 import './catalog-preview.css';
 import { h } from './business/kit.js';
 import { accraBrands } from './accra-brand-catalog.js';
-import { brandImage, catalogImage } from './accra-brand-media.js';
+import { brandImage, catalogImage, catalogThumbnail } from './accra-brand-media.js';
 import { nkutoProductDetails } from './nkuto-dialogue.js';
 import { talkId } from './talk-id.js';
 import soundManifest from './sound-manifest.json';
@@ -61,7 +61,7 @@ const itemCount = () => [...basket().values()].reduce((a, b) => a + b, 0);
 const total = () => lines().reduce((sum, product) => sum + product.price * basket().get(keyOf(product)), 0);
 const image = (product, classes = '', loading = 'lazy') => {
   const src = media(product)[0];
-  return src ? h('img', {src:catalogImage(src), alt:'', className:classes, loading, decoding:'async'}) :
+  return src ? h('img', {loading, decoding:'async', src:catalogThumbnail(src), alt:'', className:classes}) :
     h('div.product-placeholder', {className:'product-placeholder ' + classes}, h('span', brandSettings[store].group(product)));
 };
 const button = (label, fn, classes = '', attrs = {}) => h('button', {type:'button', className:classes, onclick:fn, ...attrs}, label);
@@ -136,7 +136,7 @@ function productDialog(product) {
   const gallery = h('div.detail-gallery', imageView);
   if (photos.length > 1) {
     const thumbnails = h('div.detail-thumbs', photos.map((src,index) =>
-      button(h('img', {src:catalogImage(src), alt:''}), event => {
+      button(h('img', {loading:'lazy', decoding:'async', src:catalogThumbnail(src), alt:''}), event => {
         imageView.src = catalogImage(src);
         gallery.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed','false');
         event.currentTarget.setAttribute('aria-pressed','true');

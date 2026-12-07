@@ -53,7 +53,7 @@ export function createApp(deps: Deps, routes: Route[] = []): Hono<AppEnv> {
       if (!allowed) throw forbidden('This request has to come from TradeCity itself.');
     }
     await next();
-    c.header('cache-control', 'no-store');
+    if (!c.res.headers.has('cache-control')) c.header('cache-control', 'no-store');
   });
 
   app.get('/health', async c => {

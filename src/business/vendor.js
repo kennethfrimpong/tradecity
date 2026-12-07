@@ -4,6 +4,7 @@ import { vendorDesk } from './vendor-voice.js';
 import './business.css';
 import '../ui-system.css';
 import { themeLabel } from '../ui-theme.js';
+import { uploadedThumbnail } from '../store-photos.js';
 import './vendor-dashboard.css';
 import { api, ago, ask, busy, cedis, clear, clock, field, forInput, h, sheet, STATUS, statusChip, toast, toggle, toPesewas, signInCard } from './kit.js';
 
@@ -165,7 +166,7 @@ async function productsTab() {
   clear(main,
     h('div.section-head', h('h2', 'Products'), h('button.primary', { onclick: () => editProduct(null) }, '+ Add product')),
     products.length ? h('div.cards', products.map(p => h(`button.card.product${p.active ? '' : '.off'}`, { onclick: () => editProduct(p) },
-      p.photoUrl ? h('img', { src: p.photoUrl, alt: '' }) : h('span.noimg'),
+      p.photoUrl ? h('img', { loading: 'lazy', decoding: 'async', src: uploadedThumbnail(p.photoUrl), alt: '' }) : h('span.noimg'),
       h('div', h('strong', p.name), h('div.muted', [p.unit, p.stock === null ? null : `${p.stock} in stock`, p.active ? null : 'hidden'].filter(Boolean).join(' · '))),
       h('b', cedis(p.price))))) : h('p.empty', 'No products yet. Add the things you sell — they appear on your shop’s menu board in the street.'));
 }

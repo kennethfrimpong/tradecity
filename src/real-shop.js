@@ -3,7 +3,8 @@
 // and pays through Paystack. Real orders never touch the play wallet. "My orders" follows
 // them afterwards. Vendor text is always set as text, never as HTML.
 import './real-shop.css';
-import { kioskShelf, kioskState, productGroup } from './store-kiosk.js';
+import { kioskShelf, kioskState, productGroup, warmKiosk } from './store-kiosk.js';
+import { uploadedThumbnail } from './store-photos.js';
 import { feature } from './platform-features.js';
 import { api, cedis, clear, h, STATUS } from './business/kit.js';
 
@@ -22,6 +23,11 @@ const localPhone = phone => phone?.startsWith('+233') ? '0' + phone.slice(4) : p
 export const SHOPPER_STATUS = { ...STATUS, paid: 'Waiting for the store', accepted: 'Accepted — being prepared' };
 const chip = status => h(`span.real-chip.s-${status}`, SHOPPER_STATUS[status] ?? status);
 
+function realShelf(shop) {
+  return {products:shop.real.products,group:p=>productGroup(p,shop.id),
+    photo:p=>uploadedThumbnail(p.photo),price:p=>p.price,available:p=>p.stock!==0};
+}
+
 // Paystack's popup script loads only when someone pays.
 let paystackScript;
 function paystackPopup() {
@@ -34,7 +40,7 @@ function paystackPopup() {
 
 export function createRealCounter(dialog, viewOrder, shopHelp) {
   const pending = new Map();
-  let store,view,shopId,catalog;
+  let store,view,shelf,catalog;
   const active = () => pending.get(store?.vendorId);
   const redraw = attempt => { if (active() === attempt && view === 'paying') draw(); };
   const basket = () => { if (!baskets.has(store.vendorId)) baskets.set(store.vendorId, new Map()); return baskets.get(store.vendorId); };
@@ -58,10 +64,10 @@ export function createRealCounter(dialog, viewOrder, shopHelp) {
 
   function browse() {
     const cart = basket();
-    const card = p => {
+    const card = (p,loading) => {
       const qty = cart.get(p.id) ?? 0, max = Math.min(20, p.stock ?? 20), soldOut = p.stock === 0;
       const change = d => () => { const n = Math.max(0, Math.min(max, qty + d)); n ? cart.set(p.id, n) : cart.delete(p.id); draw(false); dialog.querySelector(`[data-p="${p.id}${d}"]`)?.focus(); };
-      return h('article.kiosk-item-card', { dataset: { inBasket: qty > 0, soldOut } }, qty ? h('span.kiosk-in-basket', { 'aria-label': `${qty} in basket` }, qty) : null, p.photo ? h('img', {src:p.photo,alt:'',loading:'lazy'}) : null,
+      return h('article.kiosk-item-card', { dataset: { inBasket: qty > 0, soldOut } }, qty ? h('span.kiosk-in-basket', { 'aria-label': `${qty} in basket` }, qty) : null, p.photo ? h('img', {loading,decoding:'async',src:shelf.photo(p),alt:''}) : null,
         h('div.kiosk-item-text',h('strong',p.name),p.unit?h('small',p.unit):null,p.description?h('small',p.description):null,h('b',cedis(p.price)),
           soldOut?h('small.kiosk-stock',{dataset:{level:'out'}},'Sold out'):p.stock!==null&&p.stock<=5?h('small.kiosk-stock',{dataset:{level:'low'}},`${p.stock} left`):null,
           h('div.quantity', h('button', { 'aria-label': `Remove ${p.name}`, 'data-p': `${p.id}-1`, disabled: !qty, onclick: change(-1) }, '−'), h('span', qty),
@@ -70,8 +76,7 @@ export function createRealCounter(dialog, viewOrder, shopHelp) {
     const closed = !feature('ordering').enabled ? feature('ordering').message || 'New orders are paused.' : !store.acceptingOrders ? `${store.name} isn’t taking orders right now.` : !store.open ? `${store.name} is closed now. You can look, and order when it opens.` : null;
     return [head(store.category ?? 'TradeCity', store.name, true),
       content(store.tagline ? h('p.real-tagline', store.tagline) : null, closed ? h('p.real-note', closed) : null,
-        shopHelp?.link(store),kioskShelf({products:store.products,state:catalog,group:p=>productGroup(p,shopId),
-          photo:p=>p.photo,price:p=>p.price,available:p=>p.stock!==0,card})),
+        shopHelp?.link(store),kioskShelf({...shelf,state:catalog,card})),
       actions(h('div.real-basket-total', h('small', 'Basket total'), h('strong', cedis(subtotal()))),
         h('button.district-primary', { disabled: !lines().length || !canOrder(), onclick: () => { view = 'checkout'; draw(); } }, 'Checkout'))];
   }
@@ -268,8 +273,9 @@ export function createRealCounter(dialog, viewOrder, shopHelp) {
     verify(attempt, attempt.error || undefined);
   });
   return {
+    prepare(shop) { warmKiosk(realShelf(shop)); },
     open(shop, items) {
-      store=shop.real;shopId=shop.id;catalog=kioskState();
+      store=shop.real;shelf=realShelf(shop);catalog=kioskState();
       dialog.classList.add('real-counter','store-kiosk');
       const attempt = active();
       if(items && !attempt) {

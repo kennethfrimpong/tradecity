@@ -32,7 +32,7 @@ import { createDispatchUI } from './dispatch-ui.js';
 import { createMazeUI } from './park-maze-ui.js';
 import { insidePark, parkGamePlace, parkGameTables, parkStepSurface, wallOfFamePlace } from './accra-park-layout.js';
 import { accraBrands } from './accra-brand-catalog.js';
-import { catalogImage } from './accra-brand-media.js';
+import { catalogThumbnail } from './accra-brand-media.js';
 import { createGardenWalk } from './garden-walk.js';
 import { createShopCounter } from './shop-counter.js';
 import { isNkutoShop } from './nkuto-dialogue.js';
@@ -565,7 +565,7 @@ function conversationProduct(shop, offered) {
   const vendor=shop.real?.products.find(product=>product.id===offered||product.name===offered);
   const src=sample?.images?.[0]??sample?.photo;
   if(vendor?.photo)return {name:vendor.name,image:vendor.photo};
-  return src?{name:sample.name,image:catalogImage(src)}:null;
+  return src?{name:sample.name,image:catalogThumbnail(src)}:null;
 }
 function showNode(node) {
   clearTimeout(convoTimer);
@@ -1143,6 +1143,7 @@ function orderHere() {
 
 // The shared street (OhMyGame or our own room server); replaced once it loads.
 let social={tick(){},info(){return null;}};
+let shopForImages=null;
 function updateHint() {
   const inside = inRoom();
   const atCounter = counterRange();
@@ -1164,10 +1165,16 @@ function updateHint() {
   }
   const shop=currentShop(player.x,player.z,player.y);
   const nearbyStore = shop ?? (atCounter ? waakyeShop : null);
+  const business=businessAt(player.x,player.z);
   document.querySelector('#real-shop-indicator').hidden = riding || !nearbyStore?.real || nearbyStore.real.preview;
   shopAssistanceIndicator.hidden=!(shop?.real&&shopHelp.online(shop.real))||riding;
   const inArcade=insideMall(player.x,player.z);
   const inLift=liftControl?.busy();
+  const nextShop=!onBike&&!riding&&!inLift ? nearbyStore ?? business ?? (inside ? waakyeShop : null) : null;
+  if(nextShop!==shopForImages){
+    shopForImages=nextShop;
+    if(nextShop)retail.prepare(nextShop);
+  }
   const floor=inArcade?mallLevels[floorNumber(player.y)]:null;
   const nearLift=!inLift&&inArcade&&liftControl?.near();
   shopButton.hidden=!shop||inLift||onBike;
@@ -1197,14 +1204,13 @@ function updateHint() {
   const secondary=activeAction?.source===sitButton||activeAction?.source===challengeButton||
     activeAction?.source===fameDialog&&!nearbyAction.hidden;
   for(const boardButton of [terraceButton,parkEventButton])boardButton.firstElementChild.hidden=secondary;
-  const next = seated ? '' : inLift ? liftControl.status() : activity ? activity : (inside || businessAt(player.x,player.z)) && !(shop || atCounter || talk || chatting || !document.querySelector('#nav-guide').hidden) ? (businessAt(player.x,player.z)?.food || inside ? 'Walk up to the counter to order' : 'Walk up to the counter') : '';
+  const next = seated ? '' : inLift ? liftControl.status() : activity ? activity : (inside || business) && !(shop || atCounter || talk || chatting || !document.querySelector('#nav-guide').hidden) ? (business?.food || inside ? 'Walk up to the counter to order' : 'Walk up to the counter') : '';
   if (lastHint !== next) {
     hint.textContent = next;
     hint.hidden = !next;
     lastHint = next;
   }
   orderButton.hidden = !atCounter || onBike;
-  const business = businessAt(player.x,player.z);
   const location = inLift?mallName:shop?shop.name:business?business.name:floor?floor.name:inside?waakyeShop.name:
     playerArea(player);
   if (locationLabel.textContent !== location) {

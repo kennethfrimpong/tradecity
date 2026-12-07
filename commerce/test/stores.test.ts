@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
+import sharp from 'sharp';
 import { testApp } from './helpers.ts';
 
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1]);
@@ -77,10 +78,28 @@ describe('onboarding and stores', () => {
     assert.equal(served.status, 200);
     assert.equal(served.headers.get('content-type'), 'image/jpeg');
     assert.equal(served.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(served.headers.get('cache-control'), 'public, max-age=31536000, immutable');
     const efesPhoto = await efe.post(`/api/vendor/${efeId}/media`, photo(JPEG));
     const products = (await afia.get(`/api/vendor/${afiaId}/products`)).body.products;
     assert.equal((await afia.patch(`/api/vendor/${afiaId}/products/${products[0].id}`, { photo: efesPhoto.body.id })).status, 400);
     assert.equal((await afia.patch(`/api/vendor/${afiaId}/products/${products[0].id}`, { photo: up.body.id })).status, 200);
+  });
+
+  it('serves reusable WebP thumbnails for uploads and keeps account responses private', async () => {
+    const original = await sharp({ create: { width: 960, height: 720, channels: 3, background: '#443755' } }).png().toBuffer();
+    const up = await afia.post(`/api/vendor/${afiaId}/media`, photo(original, 'store.png', 'image/png'));
+    assert.equal(up.status, 201);
+    const first = await t.app.request(up.body.url + '?size=480');
+    assert.equal(first.status, 200);
+    assert.equal(first.headers.get('content-type'), 'image/webp');
+    assert.equal(first.headers.get('cache-control'), 'public, max-age=31536000, immutable');
+    const bytes = Buffer.from(await first.arrayBuffer());
+    const { width, height } = await sharp(bytes).metadata();
+    assert.deepEqual([width, height], [480, 360]);
+    const again = await t.app.request(up.body.url + '?size=480');
+    assert.deepEqual(Buffer.from(await again.arrayBuffer()), bytes);
+    assert.equal((await t.app.request(up.body.url)).headers.get('content-type'), 'image/png');
+    assert.equal((await afia.get('/api/auth/me')).headers.get('cache-control'), 'no-store');
   });
 
   it('sets store hours, pickup and delivery zones', async () => {

@@ -1,4 +1,5 @@
 import { h } from './business/kit.js';
+import { warmShopImages } from './store-photos.js';
 import './store-kiosk.css';
 
 export const kioskState=()=>({selected:'', query:'', available:false, sort:'featured'});
@@ -22,16 +23,43 @@ export function productGroup(product, shopId) {
   return kind==='service'?'Services':'Products';
 }
 
-export function kioskShelf({products, state, group, photo, price, available, card}) {
-  // A handful of products fits on one screen: search, sort and filters would only get in the way.
-  if(products.length<=6)return h('div.kiosk-shelf',h('div.kiosk-results',h('section.kiosk-products-section',
-    products.length?h('div.kiosk-item-grid',products.map(card)):h('p.kiosk-empty','Nothing on sale here yet.'))));
+function productGroups(products, group) {
   const groups=new Map();
   for(const item of products){
     const label=group(item);
     if(!groups.has(label))groups.set(label,[]);
     groups.get(label).push(item);
   }
+  return groups;
+}
+
+function featuredProducts(products, available) {
+  const inStock=products.filter(available);
+  return (inStock.length ? inStock : products).slice(0,4);
+}
+
+const categoryPhoto=(items,photo)=>photo(items.find(photo)??items[0]);
+const rowSize=()=>matchMedia('(max-width: 650px)').matches ? 2 : 4;
+
+export function warmKiosk({products,group,photo,available}) {
+  if(products.length<=6){
+    warmShopImages(products.slice(0,rowSize()).map(photo));
+    return;
+  }
+  const groups=productGroups(products,group);
+  const categories=groups.size>1 ? [...groups.values()].map(items=>categoryPhoto(items,photo)) : [];
+  const firstRow=featuredProducts(products,available).slice(0,rowSize()).map(photo);
+  warmShopImages([...categories,...firstRow]);
+}
+
+export function kioskShelf({products, state, group, photo, price, available, card}) {
+  const row=rowSize();
+  const cards=items=>items.map((item,index)=>card(item,index<row?'eager':'lazy'));
+  // A handful of products fits on one screen: search, sort and filters would only get in the way.
+  if(products.length<=6)return h('div.kiosk-shelf',h('div.kiosk-results',h('section.kiosk-products-section',
+    products.length?h('div.kiosk-item-grid',cards(products)):h('p.kiosk-empty','Nothing on sale here yet.'))));
+  const groups=productGroups(products,group);
+  const featured=featuredProducts(products,available);
   const data=h('div.kiosk-results');
   const input=h('input',{type:'search',placeholder:'Search the menu','aria-label':'Search the menu',value:state.query});
   const sort=h('select',{'aria-label':'Sort products'},
@@ -50,15 +78,13 @@ export function kioskShelf({products, state, group, photo, price, available, car
       });
     }
     const landing=!state.selected&&!query.length&&!state.available&&state.sort==='featured';
-    const featuredCandidates=products.filter(available);
-    const featured=(featuredCandidates.length?featuredCandidates:products).slice(0,4);
     data.replaceChildren();
     if(landing&&groups.size>1){
       data.append(h('section.kiosk-categories-section',h('h2','Shop by category'),
-        h('div.kiosk-group-grid',[...groups].map(([label,items])=>{
-          const product=items.find(p=>photo(p))??items[0],src=photo(product);
+        h('div.kiosk-group-grid',[...groups].map(([label,items],index)=>{
+          const src=categoryPhoto(items,photo);
           return h('button.kiosk-group-card',{type:'button',onclick:()=>select(label,'.kiosk-back')},
-            src?h('img',{src,alt:'',loading:'lazy'}):null,h('span',label),h('small',`${items.length} items`));
+            src?h('img',{loading:index<3?'eager':'lazy',decoding:'async',src,alt:''}):null,h('span',label),h('small',`${items.length} items`));
         }))));
     }
     if(state.selected){
@@ -68,7 +94,7 @@ export function kioskShelf({products, state, group, photo, price, available, car
     const items=landing?featured:shown;
     data.append(h('section.kiosk-products-section',
       h('div.kiosk-section-head',h('h2',title),!landing?h('span',{role:'status'},`${shown.length} ${shown.length===1?'result':'results'}`):null),
-      items.length?h('div.kiosk-item-grid',items.map(card)):h('p.kiosk-empty','No matching products. Try another search.'),
+      items.length?h('div.kiosk-item-grid',cards(items)):h('p.kiosk-empty','No matching products. Try another search.'),
       landing&&featured.length<products.length?h('button.kiosk-all-items',{type:'button',onclick:()=>{
         state.sort='name';sort.value=state.sort;render();sort.focus();
       }},'See all products'):null));

@@ -1,7 +1,9 @@
 // Stores: the public list the game loads, photos, and everything a vendor manages from the
 // dashboard (store settings, delivery zones, products, photos, staff). Every vendor route
 // checks that the signed-in person belongs to that vendor.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { readFile, rename, unlink, writeFile } from 'node:fs/promises';
+import sharp from 'sharp';
 import { z } from 'zod';
 import type { Deps, Route } from './app.ts';
 import { parseAddress, requireMember, requireUser, userFor } from './auth.ts';
@@ -10,6 +12,33 @@ import { badRequest, conflict, forbidden, notFound } from './lib/errors.ts';
 import { token } from './lib/secrets.ts';
 
 const MAX_PHOTO = 2 * 1024 * 1024;
+const THUMBNAIL_SIZE = 480;
+const pendingThumbnails = new Map<string, Promise<Buffer | null>>();
+
+async function createThumbnail(path: string, source: Buffer) {
+  const thumbnail = await sharp(source, { limitInputPixels: 16_000_000 })
+    .autoOrient()
+    .resize({ width: THUMBNAIL_SIZE, height: THUMBNAIL_SIZE, fit: 'inside', withoutEnlargement: true })
+    .webp({ quality: 74 }).toBuffer();
+  const temporary = `${path}.${token(9)}`;
+  try {
+    await writeFile(temporary, thumbnail, { mode: 0o644, flag: 'wx' });
+    await rename(temporary, path);
+  } catch {
+    await unlink(temporary).catch(() => {});
+  }
+  return thumbnail;
+}
+
+function thumbnailFor(path: string, source: Buffer) {
+  let pending = pendingThumbnails.get(path);
+  if (!pending) {
+    pending = createThumbnail(path, source).catch(() => null).finally(() => pendingThumbnails.delete(path));
+    pendingThumbnails.set(path, pending);
+  }
+  return pending;
+}
+
 // Only these image types, recognised from their first bytes rather than what the upload claims.
 function imageType(bytes: Buffer): string | null {
   if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
@@ -64,9 +93,21 @@ export const storeRoutes: Route = (app, deps: Deps) => {
     if (!/^[A-Za-z0-9_-]{10,40}$/.test(mediaId)) throw notFound();
     const [row] = await sql<{ mime: string }[]>`select mime from media where id = ${mediaId}`;
     if (!row) throw notFound();
-    let file: Buffer;
-    try { file = readFileSync(`${deps.config.uploadsDir}/${mediaId}`); } catch { throw notFound(); }
-    return c.body(new Uint8Array(file), 200, { 'content-type': row.mime, 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' });
+    const originalPath = `${deps.config.uploadsDir}/${mediaId}`;
+    const wantsThumbnail = c.req.query('size') === String(THUMBNAIL_SIZE);
+    const thumbnailPath = `${originalPath}.thumb-${THUMBNAIL_SIZE}.webp`;
+    let thumbnail: Buffer | null = wantsThumbnail ? await readFile(thumbnailPath).catch(() => null) : null;
+    let file = thumbnail;
+    if (!file) {
+      file = await readFile(originalPath).catch(() => null);
+      if (!file) throw notFound();
+      if (wantsThumbnail) thumbnail = await thumbnailFor(thumbnailPath, file);
+    }
+    return c.body(new Uint8Array(thumbnail ?? file), 200, {
+      'content-type': thumbnail ? 'image/webp' : row.mime,
+      'cache-control': 'public, max-age=31536000, immutable',
+      'x-content-type-options': 'nosniff',
+    });
   });
 
   // ── Vendor dashboard ────────────────────────────────────────────────────────────────────
