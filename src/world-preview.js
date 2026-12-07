@@ -156,7 +156,7 @@ const concepts = {
     <section class="wp-lobby">
       <header class="wp-top">${brand}<nav>${live('2,184 online')}${secondary('Sign in', 'friends')}</nav></header>
       <div class="wp-lobby-head">
-        <h1>Meet people.<br><span>Play anything.</span></h1>
+        <h1>Pick a spot.<br><span>Drop in.</span></h1>
         <div class="wp-actions">${primary('Play now').replace('href="#"', `href="${spawnAt('arcade')}"`)}${secondary('Join a friend')}</div>
       </div>
       <div class="wp-tiles">
