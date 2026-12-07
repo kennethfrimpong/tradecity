@@ -11,7 +11,9 @@ import mazeShot from './assets/world-preview/maze.jpg';
 import gamesShot from './assets/world-preview/games.jpg';
 import lagos from './assets/cities/home/lagos.webp';
 import london from './assets/cities/home/london.webp';
-import terrain from './assets/cities/world-terrain.webp';
+import landShape from './assets/cities/home/atlas-hud.webp';
+import relief from './assets/cities/atlas-relief.jpg';
+import { projectWorldPoint } from './world-map.js';
 import voiceDemo from './assets/cities/home/nearby-voice-demo.mp4';
 
 const portraits = import.meta.glob('./assets/cities/home/portraits/*.webp', { eager: true, query: '?url', import: 'default' });
@@ -54,8 +56,44 @@ const arrivals = [
   ['Jae', 'Seoul', 9], ['Tom', 'Manchester', 2], ['Priya', 'Toronto', 11], ['Yaw', 'Accra', 0],
 ];
 
-// Pixel spots on the 900 × 456 world map: Sydney, Seoul, São Paulo, Toronto, Manchester.
-const origins = [[812, 322], [762, 120], [330, 302], [272, 95], [440, 66]];
+// The atlas images share the game's Robinson projection (world-map.js), so places go on by
+// longitude and latitude. The SVG overlay uses a 1000-wide box at the map's aspect.
+const MAP_W = 1000, MAP_H = 1000 * 1826 / 3600;
+const at = ([lon, lat]) => { const [x, y] = projectWorldPoint([lon, lat]); return [x * MAP_W, y * MAP_H]; };
+const pct = ([lon, lat]) => { const [x, y] = projectWorldPoint([lon, lat]); return `--x:${(x * 100).toFixed(2)}%;--y:${(y * 100).toFixed(2)}%`; };
+const accraAt = [-0.19, 5.6], lagosAt = [3.38, 6.52], londonAt = [-0.13, 51.5];
+// Where the illustrative arrivals came from: Sydney, Seoul, São Paulo, Toronto, Manchester.
+const origins = [[151.2, -33.87], [126.98, 37.57], [-46.63, -23.55], [-79.38, 43.65], [-2.24, 53.48]];
+function graticule() {
+  const line = points => 'M' + points.map(p => at(p).map(v => v.toFixed(1)).join(' ')).join('L');
+  const paths = [];
+  for (let lat = -60; lat <= 60; lat += 30) paths.push(line(Array.from({ length: 37 }, (_, i) => [-180 + i * 10, lat])));
+  for (let lon = -180; lon <= 180; lon += 30) paths.push(line(Array.from({ length: 19 }, (_, i) => [lon, -90 + i * 10])));
+  return paths;
+}
+const outline = () => 'M' + [...Array.from({ length: 19 }, (_, i) => [-180, -90 + i * 10]), ...Array.from({ length: 19 }, (_, i) => [180, 90 - i * 10])]
+  .map(p => at(p).map(v => v.toFixed(1)).join(' ')).join('L') + 'Z';
+function arc(from, to) {
+  const [x1, y1] = at(from), [x2, y2] = at(to);
+  const lift = Math.min(160, Math.hypot(x2 - x1, y2 - y1) * .35);
+  return `M${x1.toFixed(1)} ${y1.toFixed(1)} Q${((x1 + x2) / 2).toFixed(1)} ${(Math.min(y1, y2) - lift).toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+}
+function worldAtlas() {
+  return `<figure class="wp-map" data-atlas="flat" aria-label="World map: players arriving in Accra from around the world">
+        <svg class="wp-atlas-sea" viewBox="0 0 ${MAP_W} ${MAP_H.toFixed(1)}" aria-hidden="true"><path d="${outline()}"/>${graticule().map(d => `<path class="grid" d="${d}"/>`).join('')}</svg>
+        <span class="wp-atlas-land" style="--land:url('${landShape}')"></span>
+        <img class="wp-atlas-relief" src="${relief}" alt="">
+        <svg class="wp-arcs" viewBox="0 0 ${MAP_W} ${MAP_H.toFixed(1)}" aria-hidden="true">
+          ${origins.map((o, i) => `<path d="${arc(o, accraAt)}" style="--i:${i}"/>`).join('')}
+          ${origins.map(o => { const [x, y] = at(o); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5"/>`; }).join('')}
+        </svg>
+        <span class="wp-pin is-open" style="${pct(accraAt)}"><b>Accra</b><small>214 inside</small></span>
+        <span class="wp-pin is-next is-below" style="${pct(lagosAt)}"><b>Lagos</b><small>next</small></span>
+        <span class="wp-pin is-vote" style="${pct(londonAt)}"><b>London</b><small>vote</small></span>
+        <span class="wp-atlas-switch" role="group" aria-label="Map style (review only)"><button type="button" data-atlas-style="flat" aria-pressed="true">Flat</button><button type="button" data-atlas-style="relief" aria-pressed="false">Relief</button></span>
+        FEEDSLOT
+      </figure>`;
+}
 
 const brand =`<a class="wp-brand" href="#" aria-label="TradeCity home"><span class="wp-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>TradeCity</a>`;
 const people = (n = 5) => `<span class="wp-faces" aria-hidden="true">${[0, 7, 16, 4, 19, 11, 2].slice(0, n).map(i => `<img src="${face(i)}" alt="">`).join('')}</span>`;
@@ -102,17 +140,8 @@ const concepts = {
         <p>Hang out, talk, play games and explore one shared world, with districts inspired by real cities.</p>
         <div class="wp-actions">${primary('Drop in')}${secondary('Vote for the next district', 'vote')}</div>
       </div>
-      <figure class="wp-map" aria-label="World map: players arriving in Accra from around the world">
-        <img src="${terrain}" alt="">
-        <svg class="wp-arcs" viewBox="0 0 900 456" preserveAspectRatio="none" aria-hidden="true">
-          ${origins.map(([x, y], i) => `<path d="M${x} ${y} Q${(x + 447) / 2} ${Math.min(y, 213) - 70} 447 213" style="--i:${i}"/><circle cx="${x}" cy="${y}" r="5"/>`).join('')}
-        </svg>
-        <span class="wp-pin is-open" style="--x:49.7%;--y:46.7%"><b>Accra</b><small>214 inside</small></span>
-        <span class="wp-pin is-next is-below" style="--x:50.9%;--y:46.1%"><b>Lagos</b><small>next</small></span>
-        <span class="wp-pin is-vote" style="--x:49.1%;--y:15.8%"><b>London</b><small>vote</small></span>
-        <figcaption class="wp-feed"><h2>Just arrived</h2><ul>${arrivals.slice(0, 4).map(([n, c, m], i) => `
-          <li><img src="${face([3, 12, 6, 1][i])}" alt=""><span><b>${n}</b> from ${c}</span><small>${m ? m + ' min' : 'now'}</small></li>`).join('')}</ul></figcaption>
-      </figure>
+      ${worldAtlas().replace('FEEDSLOT', `<figcaption class="wp-feed"><h2>Just arrived</h2><ul>${arrivals.slice(0, 4).map(([n, c, m], i) => `
+          <li><img src="${face([3, 12, 6, 1][i])}" alt=""><span><b>${n}</b> from ${c}</span><small>${m ? m + ' min' : 'now'}</small></li>`).join('')}</ul></figcaption>`)}
       <div class="wp-world-districts">${districtCards()}</div>
     </section>`,
   },
@@ -175,6 +204,12 @@ root.addEventListener('click', event => {
     if (playing === key) { audio.pause(); playing = null; }
     else { audio.src = recordings[key]?.url; audio.currentTime = 0; audio.play().catch(() => {}); playing = key; }
     render(); return;
+  }
+  const style = event.target.closest('[data-atlas-style]');
+  if (style) {
+    const map = style.closest('.wp-map'); map.dataset.atlas = style.dataset.atlasStyle;
+    map.querySelectorAll('[data-atlas-style]').forEach(b => b.setAttribute('aria-pressed', String(b === style)));
+    return;
   }
   if (event.target.closest('a[href="#"]')) event.preventDefault();
 });
