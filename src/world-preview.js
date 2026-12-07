@@ -98,6 +98,10 @@ function worldAtlas() {
 const brand =`<a class="wp-brand" href="#" aria-label="TradeCity home"><span class="wp-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>TradeCity</a>`;
 const people = (n = 5) => `<span class="wp-faces" aria-hidden="true">${[0, 7, 16, 4, 19, 11, 2].slice(0, n).map(i => `<img src="${face(i)}" alt="">`).join('')}</span>`;
 const live = text => `<span class="wp-live"><span class="wp-dot"></span>${text}</span>`;
+// Each lobby tile drops you straight at that spot in the world, using the game's own ?arrival= points.
+const spawnAt = (arrival, voice = false) => `/?city=tradecity&enter=1&arrival=${arrival}${voice ? '&voice=1' : ''}`;
+const tile = (kind, arrival, place, media, body, voice = false, bg = '') =>
+  `<a class="wp-tile ${kind}" href="${spawnAt(arrival, voice)}"${bg ? ` style="--bg:url('${bg}')"` : ''}>${media}<div>${body}<span class="wp-spawn"><span>Spawn at </span>${place}${icons.arrow}</span></div></a>`;
 const primary = (label, extra = '') => `<a class="wp-btn wp-btn-primary ${extra}" href="#">${label}${icons.arrow}</a>`;
 const secondary = (label, icon = 'friends') => `<a class="wp-btn wp-btn-secondary" href="#">${icons[icon]}${label}</a>`;
 
@@ -122,7 +126,7 @@ const concepts = {
         ${live('2,184 people playing · 38 countries')}
         <h1>Walk in.<br><span>Say hi.</span><br>Play anything.</h1>
         <p>A living city you share with people from everywhere. Talk to whoever's nearby, shoot pool, race the hedge maze, ride across town, or play as a beagle. Free, in your browser.</p>
-        <div class="wp-actions">${primary('Play now')}${secondary('Join a friend')}</div>
+        <div class="wp-actions">${primary('Play now').replace('href="#"', `href="${spawnAt('arcade')}"`)}${secondary('Join a friend')}</div>
         <ul class="wp-chips">${activities.slice(0, 5).map(([i, t]) => `<li>${icons[i]}${t}</li>`).join('')}</ul>
       </div>
       <aside class="wp-side"><h2>Districts</h2>${districtCards(true)}<p class="wp-fine">Real-shop orders deliver in Accra.</p></aside>
@@ -147,20 +151,20 @@ const concepts = {
   },
   lobby: {
     label: 'C · Game lobby',
-    note: 'Feels like a game launcher: pick what you feel like doing, the world drops you there. Places come second.',
+    note: 'Feels like a game launcher: each tile spawns you right at that spot in the world (try them). Places come second.',
     html: () => `
     <section class="wp-lobby">
       <header class="wp-top">${brand}<nav>${live('2,184 online')}${secondary('Sign in', 'friends')}</nav></header>
       <div class="wp-lobby-head">
         <h1>Meet people.<br><span>Play anything.</span></h1>
-        <div class="wp-actions">${primary('Play now')}${secondary('Join a friend')}</div>
+        <div class="wp-actions">${primary('Play now').replace('href="#"', `href="${spawnAt('arcade')}"`)}${secondary('Join a friend')}</div>
       </div>
       <div class="wp-tiles">
-        <article class="wp-tile is-wide"><video src="${voiceDemo}" autoplay muted loop playsinline></video><div><span class="wp-tag">${icons.voice}Nearby voice</span><h2>Talk to whoever's around</h2><p>${people(4)} 46 conversations right now</p></div></article>
-        <article class="wp-tile" style="--bg:url('${mazeShot}')"><div><span class="wp-tag">${icons.maze}Hedge maze</span><h2>This week's best: 1:06</h2></div></article>
-        <article class="wp-tile" style="--bg:url('${gamesShot}')"><div><span class="wp-tag">${icons.pool}Board games</span><h2>12 tables open</h2></div></article>
-        <article class="wp-tile" style="--bg:url('${market}')"><div><span class="wp-tag">${icons.bag}Market</span><h2>Haggle, shop, order real food</h2></div></article>
-        <article class="wp-tile is-pets"><div><span class="wp-tag">${icons.paw}Pets</span><h2>Play as a pet</h2><p>${[12, 14, 18, 19].map(i => `<img src="${face(i)}" alt="">`).join('')}</p></div></article>
+        ${tile('is-wide', 'palm-court', 'Palm Court', `<video src="${voiceDemo}" autoplay muted loop playsinline></video>`, `<span class="wp-tag">${icons.voice}Nearby voice</span><h2>Talk to whoever's around</h2><p>${people(4)} 46 conversations right now</p>`, true)}
+        ${tile('', 'accra-park', 'Maze gate', '', `<span class="wp-tag">${icons.maze}Hedge maze</span><h2>This week's best: 1:06</h2>`, false, mazeShot)}
+        ${tile('', 'games-terrace', 'Games Terrace', '', `<span class="wp-tag">${icons.pool}Board games</span><h2>12 tables open</h2>`, false, gamesShot)}
+        ${tile('', 'market', 'Market Lane', '', `<span class="wp-tag">${icons.bag}Market</span><h2>Haggle, shop, order real food</h2>`, false, market)}
+        ${tile('is-pets', 'accra-park', 'Accra Park', '', `<span class="wp-tag">${icons.paw}Pets</span><h2>Play as a pet</h2><p>${[12, 14, 18, 19].map(i => `<img src="${face(i)}" alt="">`).join('')}</p>`)}
       </div>
       <footer class="wp-lobby-foot"><span>${icons.globe}Districts:</span>${districts.map(d => `<span class="is-${d.state}">${d.name} <small>${d.note}</small></span>`).join('')}</footer>
     </section>`,
