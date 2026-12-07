@@ -3,7 +3,7 @@ import { money } from './menu.js';
 import { progress } from './progress.js';
 import { createRealCounter } from './real-shop.js';
 import { accraBrands } from './accra-brand-catalog.js';
-import { h } from './business/kit.js';
+import { clear, h } from './business/kit.js';
 import { catalogImage, catalogThumbnail } from './accra-brand-media.js';
 import { kioskShelf,kioskState,productGroup,warmKiosk } from './store-kiosk.js';
 import { warmShopImages } from './store-photos.js';
@@ -53,7 +53,7 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp) {
           product.unavailable ? h('small.kiosk-stock',{dataset:{level:'out'}},'Sold out') : null));
     };
     const shelf=kioskShelf({...shelfOptions,products,photo,state:catalog,card});
-    dialog.replaceChildren(
+    clear(dialog,
       h('header.atlas-head',shopHeading(identity,h('small',shop.category),title),closeButton()),
       h('p.brand-catalog-note','Catalog preview. In-app ordering opens when this merchant is ready.'),
       shelf,practice ? h('footer.atlas-foot.brand-catalog-actions',h('button',{type:'button','data-plating':''},'Build a practice plate')):null);

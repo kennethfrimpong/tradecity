@@ -279,8 +279,8 @@ function renderBrowseTools() {
   );
 }
 function brandMark() {
-  const {logo}=brand();
-  return logo ? h('img.brand-mark', {src:brandImage(logo), alt:''}) : null;
+  const {logo,logoWide}=brand();
+  return logo ? h('img.brand-mark', {src:brandImage(logo), alt:'','data-wide':logoWide}) : null;
 }
 function renderBrowse() {
   const info = brand();

@@ -14,7 +14,7 @@ const nkutoGalleries = {
 };
 export const nkutoHaven = {
   name: 'Nkuto Haven', category: 'Ghanaian shea skincare', color: '#71502e',
-  accent: '#f4c557', logo: 'nkuto-logo-dark', source: nkutoOrigin + '/shop/',
+  accent: '#f4c557', logo: 'nkuto-logo-light', logoWide: true, source: nkutoOrigin + '/shop/',
   catalog: [
     ['big-jar-500g', 'Big Jar 500g', 'Shea butter · 500 g', 130],
     ['nkuto-balance-350g', 'Nkuto Balance 350g', 'Shea skincare · 350 g', 100],

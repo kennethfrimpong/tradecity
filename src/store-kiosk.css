@@ -24,6 +24,11 @@
   background: #fff;
   object-fit: contain;
 }
+.shop-brand-logo[data-wide] {
+  width: clamp(66px, 10vw, 94px);
+  aspect-ratio: 1.5;
+  padding-inline: 6px;
+}
 #shop-counter.shop-themed .kiosk-group-card,
 #shop-counter.shop-themed :is(.atlas-foot, .real-actions, .brand-gallery img) {
   background: var(--shop-tint);
@@ -50,6 +55,7 @@
   font: 800 var(--tc-size-md)/1.3 var(--tc-body);
 }
 #shop-counter.store-kiosk {
+  --kiosk-inset: clamp(12px, 2vw, 20px);
   width: min(920px, calc(100% - 1rem));
   max-width: none;
   max-height: calc(100dvh - 1rem);
@@ -62,8 +68,13 @@
   padding: var(--tc-space-3) clamp(12px, 3vw, 22px);
   margin: 0;
 }
-#shop-counter.store-kiosk .brand-catalog-note { padding: var(--tc-space-3) clamp(12px, 3vw, 22px) 0; color: var(--tc-muted); font-size: var(--tc-size-sm); }
-#shop-counter.store-kiosk > .kiosk-shelf { padding: var(--tc-space-3) clamp(12px, 2vw, 20px) var(--tc-space-4); }
+#shop-counter.store-kiosk > .brand-catalog-note {
+  margin: 0;
+  padding: var(--tc-space-3) var(--kiosk-inset) 0;
+  color: var(--tc-muted);
+  font-size: var(--tc-size-sm);
+}
+#shop-counter.store-kiosk > .kiosk-shelf { padding: var(--tc-space-5) var(--kiosk-inset) var(--tc-space-4); }
 
 .kiosk-shelf { color: var(--tc-night); font: 500 var(--tc-size-md)/1.35 var(--tc-body); }
 .kiosk-tools { display: flex; align-items: center; flex-wrap: wrap; gap: var(--tc-space-2); margin: 0 0 var(--tc-space-4); }
@@ -73,7 +84,7 @@
 .kiosk-shelf h2 { margin: 0; color: var(--tc-night); font: 700 var(--tc-size-lg)/1.2 var(--tc-display); }
 
 /* Categories: a tinted tile each */
-.kiosk-group-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--tc-space-2); margin: var(--tc-space-2) 0 var(--tc-space-4); }
+.kiosk-group-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--tc-space-2); margin: var(--tc-space-2) 0 var(--tc-space-5); }
 .kiosk-group-card {
   display: grid; grid-template-columns: 54px minmax(0, 1fr); grid-template-rows: 1fr 1fr;
   grid-template-areas: "photo label" "photo count";
@@ -90,7 +101,7 @@
 .kiosk-group-card small { grid-area: count; align-self: start; color: var(--tc-muted); font-weight: 600; font-size: var(--tc-size-xs); }
 .kiosk-group-card:not(:has(img)) { grid-template-columns: 1fr; grid-template-areas: "label" "count"; padding-left: 12px; }
 
-.kiosk-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--tc-space-2); margin: var(--tc-space-1) 0 var(--tc-space-3); }
+.kiosk-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--tc-space-2); margin: var(--tc-space-1) 0 var(--tc-space-4); }
 .kiosk-section-head > span { color: var(--tc-muted); font-size: var(--tc-size-xs); font-weight: 700; }
 
 /* Product cards */

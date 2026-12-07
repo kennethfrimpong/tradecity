@@ -20,7 +20,7 @@ export function shopIdentity(shop) {
   const brand = matchingBrand ? catalog : null;
   const color = [brand?.color, shop.brand, shop.color].find(hexColor) ?? '#5d4fa3';
   const accent = [brand?.accent, shop.accent, shop.trim].find(hexColor) ?? '#ffffff';
-  return { color, accent, ink: onColor(color), logo: brand?.logo ? brandImage(brand.logo) : null };
+  return { color, accent, ink: onColor(color), logo: brand?.logo ? brandImage(brand.logo) : null, logoWide: brand?.logoWide };
 }
 
 export function applyShopIdentity(element, identity) {
@@ -32,6 +32,6 @@ export function applyShopIdentity(element, identity) {
 
 export function shopHeading(identity, ...copy) {
   return h('div.shop-identity',
-    identity.logo ? h('img.shop-brand-logo', { src: identity.logo, alt: '', width: 64, height: 64 }) : null,
+    identity.logo ? h('img.shop-brand-logo', { src: identity.logo, alt: '', width: 64, height: 64, 'data-wide': identity.logoWide }) : null,
     h('div.shop-identity-copy', copy));
 }
