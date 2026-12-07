@@ -24,6 +24,7 @@ import gamesPhoto from './assets/world-preview/games.jpg';
 import { characterPortrait } from './character-portraits.js';
 import { savedPlayerProfile } from './player-setup.js';
 import './home-lobby.css';
+import { defaultBackdrop, mountLobbyBackdrop, stopLobbyBackdrop } from './home-backdrops.js';
 
 const concepts = [
   { id:'lobby', name:'Game Lobby', summary:'Pick a spot and drop in. Your character waits at the mall crossing.' },
@@ -412,7 +413,7 @@ const lobbyTile = ({ arrival, icon:symbol, tag, title, place, photo:art, tone })
   </a>`;
 function gameLobby(){
   const pets=[12,14,18,19];
-  return `<section class="home-design home-live home-lobby">
+  return `<section class="home-design home-live home-lobby" data-backdrop="${defaultBackdrop}">
     <header class="home-lobby-top"><div class="home-brand-row">${brand}${audioSettings()}</div><div class="home-profile"></div></header>
     <div class="home-lobby-head">
       <h1>Pick a spot.<br><span>Drop in.</span></h1>
@@ -486,9 +487,9 @@ function render(){
   }
   updateStage();
   renderSubtitle(activeCue);
-  // Background prototypes: only loaded when the address asks for them (?bg=space etc).
-  if(state.concept==='lobby'&&new URLSearchParams(location.search).has('bg'))
-    import('./home-backdrops.js').then(({mountLobbyBackdrop})=>{const lobby=main.querySelector('.home-lobby');if(lobby)mountLobbyBackdrop(lobby);});
+  // The lobby sky (Milky Way; ?bg=… previews the other prototypes with a switcher).
+  if(state.concept==='lobby')mountLobbyBackdrop(main.querySelector('.home-lobby'));
+  else stopLobbyBackdrop();
   document.title=state.concept==='lobby'?'TradeCity':liveHome?`TradeCity · ${city.label}`:`${concepts.find(item=>item.id===state.concept).name} · TradeCity`;
   scheduleRotation();
 }

@@ -1,10 +1,12 @@
-// Lobby background prototypes. Off unless the address has ?bg=<id>; a small switcher then lets you flip
-// between them in place. Stars are drawn on one canvas behind the lobby; the rest is CSS layers.
+// Lobby backgrounds. The Milky Way is the default (chosen 2026-12-07). The other skies stay as prototypes:
+// ?bg=<id> picks one and shows a small switcher to flip between them in place. Stars are drawn on one canvas
+// behind the lobby; the rest is CSS layers.
 
 import './home-backdrops.css';
 
+export const defaultBackdrop = 'milky';
 export const backdrops = [
-  { id:'current', name:'Current' },
+  { id:'current', name:'Plain' },
   { id:'space', name:'Deep space' },
   { id:'milky', name:'Milky Way' },
   { id:'aurora', name:'Aurora' },
@@ -32,19 +34,20 @@ const layers = {
 let stop = () => {};
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 
+export const stopLobbyBackdrop = () => stop();
+
 export function requestedBackdrop() {
   const id = new URLSearchParams(location.search).get('bg');
   if (id === null) return null;
   return backdrops.some(item => item.id === id) ? id : 'current';
 }
 
-export function mountLobbyBackdrop(section, id = requestedBackdrop()) {
+export function mountLobbyBackdrop(section, id = requestedBackdrop() ?? defaultBackdrop, withSwitcher = requestedBackdrop() !== null) {
   stop();
   section.querySelector('.home-backdrop')?.remove();
   section.querySelector('.home-backdrop-switch')?.remove();
-  if (!id) { delete section.dataset.backdrop; return; }
 
-  section.append(switcher(section, id));
+  if (withSwitcher) section.append(switcher(section, id));
   if (id === 'current') { delete section.dataset.backdrop; return; }
   section.dataset.backdrop = id;
   const layer = document.createElement('div');
@@ -67,7 +70,7 @@ function switcher(section, current) {
     const url = new URL(location.href);
     url.searchParams.set('bg', id);
     history.replaceState(history.state, '', url.href);
-    mountLobbyBackdrop(section, id);
+    mountLobbyBackdrop(section, id, true);
     section.querySelector(`.home-backdrop-switch [data-bg="${id}"]`)?.focus();
   });
   return bar;
