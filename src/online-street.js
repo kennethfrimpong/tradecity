@@ -23,7 +23,7 @@ export function roomsUrl() {
   return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/rooms`;
 }
 
-export function setupOnlineStreet({ scene, world, player, profile, voiceControls, onInvitation, onRoomJoin, onPresence, onTheme, boutique, rides, maze, terrace, dispatch, parkEvents, hideSeek, fameWall, chairMessage }) {
+export function setupOnlineStreet({ scene, world, player, profile, voiceControls, onInvitation, onRoomJoin, onPresence, onTheme, onEmote, boutique, rides, maze, terrace, dispatch, parkEvents, hideSeek, fameWall, chairMessage }) {
   const asked = new URLSearchParams(location.search).get('online')?.trim();
   let name = profile?.name ?? (asked?.slice(0, 16) || localStorage.getItem('tradecity.name') || 'Visitor');
   const storedLook = Number(localStorage.getItem('tradecity.look'));
@@ -201,6 +201,10 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
       else if (candidate === socket && message.t?.startsWith('maze-')) maze?.receive(message);
       else if (candidate === socket && message.t === 'room-invite-ready') onInvitation?.({ ...message, roomName: message.roomName ?? roomName });
       else if (candidate === socket && message.t === 'roster') roster(message.players);
+      else if (candidate === socket && message.t === 'emote') {
+        const other = others.get(message.id);
+        if (other?.avatar?.group.visible && !hideSeek?.active()) onEmote?.(other.avatar, message.e, other.look);
+      }
       else if (candidate === socket && message.t === 'room-presence') setPresence(message.state,message.deadline);
       else if (candidate === socket && message.t === 'transfer' && typeof message.ticket === 'string' && !incoming) connect(message.ticket);
     };
@@ -351,6 +355,12 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
     huntView(id){
       const other=others.get(id),at=other?.avatar?.group.position;
       return at&&other.avatar.group.visible?{x:at.x,y:at.y,z:at.z,yaw:-other.yaw,pitch:.16}:null;
+    },
+    // An emote or pet call for the players nearby; false when not connected.
+    emote(id) {
+      if(status!=='connected' || socket?.readyState!==WebSocket.OPEN)return false;
+      publishPosition(0);
+      socket.send(JSON.stringify({ t: 'emote', e: id }));return true;
     },
     sendActivity(message) {
       if(status!=='connected' || socket?.readyState!==WebSocket.OPEN)return false;

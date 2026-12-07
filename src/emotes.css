@@ -1,0 +1,23 @@
+/* Emote picker: a quiet strip under the top bar's buttons. */
+.emote-picker {
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 30;
+  display: grid; grid-template-columns: repeat(6, 44px); gap: 4px; width: max-content; padding: 6px;
+  border: var(--tc-quiet-line, 1.5px solid #14112b29); border-radius: 14px;
+  background: var(--ui-surface, #fff); box-shadow: var(--tc-quiet-board-shadow, 0 10px 30px #0003);
+}
+.emote-picker[hidden] { display: none; }
+.emote-picker button {
+  display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0 6px; border: 0; border-radius: 10px;
+  background: transparent; font: 26px/1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; cursor: pointer;
+}
+.emote-picker button:hover { background: var(--ui-surface-2, #f1eef8); }
+.emote-picker button:focus-visible { outline: 3px solid var(--ui-focus, #5b46d6); outline-offset: -3px; }
+.emote-picker .emote-call {
+  grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; background: var(--ui-action, #FFD23F); color: var(--tc-ink-fixed, #14112b);
+  font: 800 14px/1 var(--tc-body, system-ui);
+}
+.emote-picker .emote-call:hover { background: var(--ui-action-hover, #ffc61a); }
+.emote-picker kbd { padding: 2px 5px; border-radius: 5px; background: #14112b1f; font: 700 11px/1 var(--tc-body, system-ui); }
+@media (hover: none) { .emote-picker kbd { display: none; } }
+/* Phones: two neat rows of three. */
+@media (max-width: 440px) { .emote-picker { grid-template-columns: repeat(3, 44px); } }

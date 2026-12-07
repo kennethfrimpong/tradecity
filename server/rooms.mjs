@@ -24,7 +24,7 @@ import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypt
 import { WebSocketServer } from 'ws';
 import { activity, movementCounts, presence, RECONNECT_WINDOW } from './room-presence.mjs';
 import { normalizeRoomCode, roomCodeAlphabet, roomName } from './room-names.mjs';
-import { decodePosition, encodeSnapshot } from './protocol.mjs';
+import { decodePosition, encodeSnapshot, EMOTES, EMOTE_GAP_MS, EMOTE_REACH } from './protocol.mjs';
 import { resourceSampler, startRoomOperations } from './room-ops.mjs';
 import { voiceEnabled, voiceOperator, voiceWorker } from './voice-pilot.mjs';
 import { createStreetRides } from './street-rides.mjs';
@@ -397,6 +397,18 @@ async function worker() {
   function send(socket, message) {
     if (socket.readyState === 1) socket.send(typeof message === 'string' || message instanceof ArrayBuffer ? message : JSON.stringify(message));
   }
+  // An emote (or a pet's bark or meow) goes to the players near the sender, at most about one a second.
+  function emote(player, id) {
+    const time = Date.now();
+    if (!EMOTES.includes(id) || !player.at || time - (player.emotedAt ?? -Infinity) < EMOTE_GAP_MS) return;
+    player.emotedAt = time;
+    markActive(player);
+    const [x, y, z] = player.at, message = JSON.stringify({ t: 'emote', id: player.id, e: id });
+    for (const other of player.room.players.values()) {
+      if (other === player || !other.name || !other.at) continue;
+      if (Math.hypot(other.at[0] - x, other.at[1] - y, other.at[2] - z) <= EMOTE_REACH) send(other.socket, message);
+    }
+  }
   function roster(room) {
     room.dirty = true;   // a newcomer needs everyone's position, even people standing still
     const message = JSON.stringify({ t: 'roster', players: [...room.players.values()].filter(p => p.name).map(p => [p.id, p.name, p.look, p.outfit ?? null, p.away]) });
@@ -585,6 +597,7 @@ async function worker() {
       if (player.outfit !== outfit) { player.outfit = outfit; roster(player.room); }
     } else if (message?.t === 'room-invite' && player.name) { markActive(player); shareRoom(player); }
     else if (message?.t === 'room-activity' && player.name) markActive(player);
+    else if (message?.t === 'emote' && player.name && !huntActive(player)) emote(player, message.e);
     else if(message?.t==='fame-board' && player.name && !huntActive(player)){
       const time=Date.now();
       if(time-(player.fameAsked??-Infinity)>=3000){

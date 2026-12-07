@@ -75,6 +75,12 @@ const SOUNDS = {
   'far-horn': ['A car horn honking twice far away down a busy town street, distant and soft.', 1.5, { variants: 3 }],
   'far-moto': ['A small motorbike accelerating past at a distance down a town street, then fading away.', 2.5, { variants: 2 }],
   'far-dog': ['A dog barking a few times far away at night, distant, outdoors.', 2, { variants: 2 }],
+  // Pet calls and emotes (src/emotes.js), heard by players nearby.
+  'pet-bark': ['One friendly bark from a small happy dog, close, dry, no reverb.', .8, { variants: 3 }],
+  'pet-meow': ['One short friendly meow from a house cat, close, dry, no reverb.', 1, { variants: 3 }],
+  'pet-rabbit': ['A pet rabbit\'s tiny excited squeak and one quick thump of a hind foot on the ground, close, dry.', .8, { variants: 2 }],
+  'pet-squirrel': ['A red squirrel\'s short chattering chirp, close, outdoors, dry.', .8, { variants: 2 }],
+  'emote-clap': ['One person clapping their hands five or six times, cheerful, close, dry, no crowd.', 1.6],
 
   // Game events
   'pay': ['A phone tapped on a contactless card reader: a tiny soft tap, then a clean, bright two-note payment approved chime, the second note higher, short and pleasant.', 1],

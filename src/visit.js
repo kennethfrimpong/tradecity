@@ -61,6 +61,8 @@ import { createStreetBikes } from './street-bikes.js';
 import { phoneInHand } from './phone-in-hand.js';
 import boutiqueCatalog from '../commerce/src/boutique-catalog.json';
 import './night-panels.css';
+import { emotePicker, emoteSounds, showEmote, tickEmotes } from './emotes.js';
+import { EMOTE_REACH } from '../server/protocol.mjs';
 import './recreation-mobile.css';
 // Real stores replace demo shops before the street is built; started now so it overlaps loading.
 const storesReady = loadRealStores();
@@ -107,6 +109,7 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
       <div class="hud-action-row">
       <button type="button" id="handset-quick" class="handset-quick" aria-label="Open phone" title="Phone · P" aria-haspopup="dialog" aria-controls="street-phone" hidden><i class="handset-outline" aria-hidden="true"></i></button>
       <button type="button" id="nearby-voice" class="visit-sound hud-voice" aria-label="Nearby voice" aria-haspopup="dialog" aria-controls="nearby-voice-dialog" hidden>Voice</button>
+      <button type="button" id="emote-button" class="visit-sound hud-direct" aria-label="Emotes" title="Emotes · G" aria-haspopup="menu" disabled><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/></svg></button>
       <button type="button" id="atlas-button" class="visit-sound hud-direct" aria-label="Neighborhood map" title="Map · M" aria-haspopup="dialog" aria-controls="district-atlas" disabled><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2V5Zm6-2v16m6-14v16"/></svg></button>
       <button type="button" id="visit-exit" class="visit-sound hud-direct" aria-label="Leave street" title="Leave street"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4H5v16h7m-2-8h11m-4-4 4 4-4 4"/></svg></button>
       <button type="button" class="visit-sound hud-more" aria-expanded="false" aria-controls="hud-menu" aria-label="Menu"><i aria-hidden="true"></i></button>
@@ -1145,6 +1148,7 @@ function orderHere() {
 
 // The shared street (OhMyGame or our own room server); replaced once it loads.
 let social={tick(){},info(){return null;}};
+let emoteControl=null;
 let shopForImages=null;
 function updateHint() {
   const inside = inRoom();
@@ -1522,6 +1526,7 @@ window.addEventListener('keydown', event => {
   if (event.code === 'Space' && riding && !event.target.closest?.('button,input,select,textarea')) { event.preventDefault(); return; }
   if (event.code === 'Space' && !event.repeat && !event.target.closest?.('input,button,select,textarea')) { event.preventDefault(); requestJump(); return; }
   if (key === 'x' && !riding && !event.repeat) { toggleSeat(); return; }
+  if (emoteControl && !convo && !event.repeat && !hideSeek.active() && !event.target.closest?.('input,textarea,select,[contenteditable]') && emoteControl.key(key)) { event.preventDefault(); return; }
   if (moveKeys.has(key)) {
     if(justExitedRide&&event.repeat)return;
     justExitedRide=false;
@@ -1684,6 +1689,16 @@ async function run(profile, openVoice) {
     original.dispose();
   }
   world.setQuality(quality.settings);
+  // Emotes: your own bubble and sound play at once; the room server passes them to players nearby.
+  const emoteButton=document.querySelector('#emote-button');
+  emoteButton.disabled=false;
+  audio.preload(emoteSounds);
+  emoteControl=emotePicker({button:emoteButton,look:()=>profile?.look??0,send(id){
+    if(hideSeek.active())return;
+    const sound=showEmote(world.player,id,profile?.look??0);
+    if(sound)audio.cue(sound);
+    social.emote?.(id);
+  }});
   // Fiifi strums in time with what his speaker is playing.
   world.busker.listen(() => audio.beat('busker'));
   loader.step('Opening the shops…', .96);
@@ -1823,7 +1838,10 @@ async function run(profile, openVoice) {
   if(sharedStreet){
     peopleButton.hidden=true;
     import('./online-street.js').then(({setupOnlineStreet})=>{
-      social=setupOnlineStreet({scene,world,player,profile,boutique,rides:phone,maze,terrace,dispatch,parkEvents,hideSeek,fameWall,chairMessage,onTheme:setRoomTheme,onInvitation:showRoomInvite,onPresence:showPresence,onRoomJoin(error){
+      social=setupOnlineStreet({scene,world,player,profile,onEmote(avatar,id,look){
+        const sound=showEmote(avatar,id,look),at=avatar.group.position;
+        if(sound)audio.cueAt(sound,at.x,at.z,{reach:EMOTE_REACH});
+      },boutique,rides:phone,maze,terrace,dispatch,parkEvents,hideSeek,fameWall,chairMessage,onTheme:setRoomTheme,onInvitation:showRoomInvite,onPresence:showPresence,onRoomJoin(error){
         if(!error)return;
         if(!modalOpen())roomInviteDialog.showModal();
         showRoomInvite({error});
@@ -1938,6 +1956,7 @@ async function run(profile, openVoice) {
       accumulated -= fixedStep;
     }
     social.tick(dt,gaitSpeed);
+    tickEmotes(dt);
     if(riding!==wasRiding)quality.setRide(riding);
     world.player.group.visible=!riding&&!hideSeek.watching()&&!parkEvents.hidePlayer?.();
     world.fan.rotation.y += dt * 9;

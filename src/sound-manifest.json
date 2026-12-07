@@ -335,6 +335,42 @@
         "e1763ab4908e.mp3"
       ]
     },
+    "pet-bark": {
+      "loop": false,
+      "files": [
+        "10c8d7e03214.mp3",
+        "979da4e034a8.mp3",
+        "c127dce76b11.mp3"
+      ]
+    },
+    "pet-meow": {
+      "loop": false,
+      "files": [
+        "aebd577bb567.mp3",
+        "a6e29261abcf.mp3",
+        "13b8499d9ba5.mp3"
+      ]
+    },
+    "pet-rabbit": {
+      "loop": false,
+      "files": [
+        "11496475552e.mp3",
+        "cc1ab614de65.mp3"
+      ]
+    },
+    "pet-squirrel": {
+      "loop": false,
+      "files": [
+        "174f5305c9e0.mp3",
+        "eaae3043853d.mp3"
+      ]
+    },
+    "emote-clap": {
+      "loop": false,
+      "files": [
+        "2089bf979298.mp3"
+      ]
+    },
     "pay": {
       "loop": false,
       "files": [

@@ -67,3 +67,8 @@ export function decodeSnapshot(bytes) {
   ]);
   return players;
 }
+
+// Emotes a player can send; the room server passes them on to players nearby. 'call' is a pet's own
+// sound (bark, meow…), worked out by each game from the sender's look.
+export const EMOTES = ['wave', 'laugh', 'clap', 'heart', 'dance', 'thumbs', 'call'];
+export const EMOTE_REACH = 32, EMOTE_GAP_MS = 900;

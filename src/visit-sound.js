@@ -24,6 +24,7 @@ const LEVELS = {
   'shop-door': .5, voice: .75, 'frozy-bell': .5, 'lift-ding': .32, 'lift-doors': .55, 'lift-hum': .9, map: .7,
   'car-engine': 1.6, 'trotro-engine': 1.8, 'car-horn': .75, 'van-door': .7, 'car-door': .6,
   goat: .55, sheep: .5, rooster: .3, 'far-horn': .2, 'far-moto': .3, 'far-dog': .22,
+  'pet-bark': .6, 'pet-meow': .55, 'pet-rabbit': .5, 'pet-squirrel': .5, 'emote-clap': .5,
   'paw-pavement': .4, 'paw-tile': .36, 'door-slide': .3, 'bike-roll': 1.5, 'moto-engine': .8, 'bike-brake': .45, 'moto-brake': .5, 'bike-stand': .55,
 };
 // How busy the distant town sounds from each area.
