@@ -164,3 +164,16 @@
   .home-lobby-tile.is-hero .home-lobby-go > span { display: none; }
   .home-lobby-districts { font-size: 13px; }
 }
+
+/* The Pets tile's live pet: a small 3D view behind the words, swapping pets with a quick fade */
+.home-pet-stage { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; opacity: 0; transition: opacity .22s; pointer-events: none; }
+.home-pet-stage.is-ready { opacity: 1; }
+.home-pet-caption { display: none; }
+.home-lobby-tile.has-live-pet .home-lobby-faces { display: none; }
+.home-lobby-tile.has-live-pet .home-pet-caption { display: block; color: #ffffffd9; font: 700 12px/1.2 var(--tc-body); }
+@media (max-width: 760px) {
+  .home-pet-stage { right: auto; width: 70px; }
+  .home-lobby-tile.has-live-pet .home-pet-caption { display: none; }
+  /* Once the live pet shows, the still portrait under it steps aside. */
+  .home-lobby-tile:has(.home-pet-stage.is-ready)::before { background: radial-gradient(circle at 50% 35%, #FF3D8B55, transparent 70%), var(--tc-violet); }
+}

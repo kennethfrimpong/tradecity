@@ -448,7 +448,7 @@ function gameLobby(){
       ${lobbySpots().map(lobbyTile).join('')}
       <button type="button" class="home-lobby-tile is-pets" data-tone="violet" data-action="pets" style="--art:url('${characterPortrait(18)}')" aria-haspopup="dialog">
         <span class="home-lobby-copy"><span class="home-lobby-tag">${lobbyIcon('paw')}Pets</span><strong>Play as a pet</strong>
-          <span class="home-lobby-faces">${pets.map(look=>`<img src="${characterPortrait(look)}" alt="" decoding="async">`).join('')}</span></span>
+          <span class="home-lobby-faces">${pets.map(look=>`<img src="${characterPortrait(look)}" alt="" decoding="async">`).join('')}</span><span class="home-pet-caption" aria-hidden="true"></span></span>
         <span class="home-lobby-go"><span>Choose </span>a pet${icon('arrow')}</span>
       </button>
     </div>
@@ -460,6 +460,7 @@ function gameLobby(){
 
 const views = {lobby:gameLobby,map:livingMap,street:streetWindow,dispatch:marketDispatch,cards:cityCards,transit:nextStop,model:modelCity,night:afterHours,'street-only':streetOnly,'night-map':livingMap};
 let stage;
+let petPreview;
 let pinMode='';
 let rotation;
 function sceneImage(){
@@ -505,6 +506,11 @@ function render(){
   // The lobby sky (Milky Way; ?bg=… previews the other prototypes with a switcher).
   if(state.concept==='lobby')mountLobbyBackdrop(main.querySelector('.home-lobby'));
   else stopLobbyBackdrop();
+  // The Pets tile's live pet (its own small 3D view, loaded after the page).
+  if(state.concept==='lobby'&&liveHome)petPreview??=import('./home-pet-preview.js');
+  petPreview?.then(module=>state.concept==='lobby'&&liveHome
+    ?module.mountPetPreview(main.querySelector('.home-lobby-tile.is-pets'),{paused:()=>dialog.open||playerDialog.open})
+    :module.stopPetPreview()).catch(()=>{});
   document.title=state.concept==='lobby'?'TradeCity':liveHome?`TradeCity · ${city.label}`:`${concepts.find(item=>item.id===state.concept).name} · TradeCity`;
   scheduleRotation();
 }
