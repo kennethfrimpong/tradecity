@@ -1689,7 +1689,7 @@ async function run(profile, openVoice) {
     original.dispose();
   }
   world.setQuality(quality.settings);
-  // Emotes: your own bubble and sound play at once; the room server passes them to players nearby.
+  // Play the emote right away and relay it to players nearby.
   const emoteButton=document.querySelector('#emote-button');
   emoteButton.disabled=false;
   audio.preload(emoteSounds);

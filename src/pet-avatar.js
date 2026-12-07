@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { cityPets, createCityPet } from './city-pet-models.js';
+import { createAvatarEmotes } from './avatar-emotes.js';
 
 // A studio pet played as a street avatar: grown to adult height and driven through the same
 // animate() call the human player uses, so the street, rooms and other players need no changes.
@@ -56,6 +57,11 @@ export async function petAvatar(scene,name) {
   // Name the joints other code reads off any avatar (camera checks, debug snapshots).
   const bones=made.skin.skeleton.bones;
   bones[0].name='Hips';bones[3].name='Head';bones[16].name='LeftFoot';bones[19].name='RightFoot';
+  bones[1].name='Spine';bones[4].name='Jaw';
+  for (const [index, side] of ['Right', 'Left'].entries()) {
+    for (const [joint, name] of ['Arm', 'ForeArm', 'Hand'].entries()) bones[8 + index * 3 + joint].name = side + name;
+  }
+  const emotes = createAvatarEmotes(group, model, unit);
   made.skin.frustumCulled=false;
 
   // Stride lengths per cycle, in the model's units. The street moves people far faster than the
@@ -104,7 +110,7 @@ export async function petAvatar(scene,name) {
     riding:null,
     // For fitting a ride: the pet's proportions in its own units, and how much it is grown.
     riderFit:made.riderFit,unit,
-    model:'pet:'+name,pet:name,group,body:model,contact,dispose,turn:null,
+    model:'pet:'+name,pet:name,group,body:model,contact,dispose,turn:null,playEmote:emotes.play,
     alignPreview(){phase=0;clock=0;},
     raisePhone(raised,dt){call=damp(call,raised?1:0,10,dt);},
     // Same arguments as the human avatar's animate(); attention, pitch and carrying have no pet pose yet.
@@ -141,6 +147,7 @@ export async function petAvatar(scene,name) {
       if(avatar.treadmill)drift.set(-Math.sin(yaw),0,-Math.cos(yaw)).multiplyScalar(pace*dt);
       made.pose({time:clock,dt,phase,gait,run,speed:local*(1-seated),turnRate,pace:{...pacing,cadence},
         call,ride:ride??(seated?seat:null),crouch:Math.max(crouch,squash),tuck,drift:avatar.treadmill?drift:null,gesture:0,talk:0,wave:0});
+      emotes.tick(dt, speed, pose === 0 && !ride && !seated && call < .1);
       // Each paw lands as its step comes round; report it so the street can play a footfall.
       let footstep=null;
       if(speed>.44&&!airborne&&!seated&&!ride&&Math.floor(phase*2)!==Math.floor(before*2))

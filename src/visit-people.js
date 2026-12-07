@@ -7,6 +7,7 @@ import { dressStreetPerson } from './street-wardrobe.js';
 import { turnToward, walkVelocity } from './pedestrian-motion.js';
 import { npcWalk } from './npc-gait.js';
 import { coverBaseWardrobe } from './modest-clothing.js';
+import { createAvatarEmotes } from './avatar-emotes.js';
 
 const models = {
   agent: new URL('./assets/people/agent.glb',import.meta.url).href,
@@ -127,6 +128,7 @@ export async function actor(scene, id, idle = 'Idle', { rides = false, relaxedSt
     seat=mixer.clipAction(seatedClip).play().setEffectiveWeight(0);
   }
   const feetOnGround = playerPace ? ['Left', 'Right'].map(side => leg({ group, body }, side)) : [];
+  const emotes = playerPace ? createAvatarEmotes(group, body) : null;
   const footPoint = new THREE.Vector3();
   let jumpBlend=0, airTime=0, landing=0, airLast=false;
   const legsForJump=['Left','Right'].map(side=>['UpLeg','Leg','Arm','ForeArm'].map(j=>body.getObjectByName(side+j)));
@@ -139,7 +141,7 @@ export async function actor(scene, id, idle = 'Idle', { rides = false, relaxedSt
     });
   }
   let crouchBlend=0, sitBlend=0, cueBlend=0;
-  return {model:id,group,body,contact,dispose,turn,
+  return {model:id,group,body,contact,dispose,turn,playEmote:emotes?.play,
     alignPreview(){ phase=0; clock=0; stance.time=0; },
     gaitState: walkingStyle ? () => ({ style:gait, metres:+walkingStyle.distance.toFixed(2), phase:+phase.toFixed(3), speed:+pace.toFixed(2), hold:+hold.toFixed(2),
       facing:+group.rotation.y.toFixed(3),turnSteps:pivot.count() }) : undefined,
@@ -236,6 +238,7 @@ export async function actor(scene, id, idle = 'Idle', { rides = false, relaxedSt
       }
       spine.rotation.x+=.11*compression;
     } else if (!seatWeight) applyStanding?.(dt,rest,delta/dt,attention);
+    emotes?.tick(dt, speed, pose === 0 && !seatWeight && !carrying);
     return footstep;
   }};
 

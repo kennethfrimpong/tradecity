@@ -12,11 +12,11 @@ function aim(bone,child,target,weight){
   bone.quaternion.slerp(nextQ.premultiply(parentQ),weight);
 }
 // Solve against the character's own bone lengths in world space.
-function limb(person,upperName,lowerName,endName,pole){
+function limb(person,upperName,lowerName,endName,pole,scale=1){
   const upper=person.body.getObjectByName(upperName);
   const lower=person.body.getObjectByName(lowerName);
   const end=person.body.getObjectByName(endName);
-  const a=lower.position.length(),b=end.position.length();
+  const a=lower.position.length()*scale,b=end.position.length()*scale;
   const toward=new THREE.Vector3(),target=new THREE.Vector3();
   return (worldPoint,weight=1)=>{
     if(weight<.001)return;
@@ -34,8 +34,8 @@ function limb(person,upperName,lowerName,endName,pole){
 }
 
 // `pole` (character space) is where the elbow points; the default bends it out to the side.
-export function arm(person,side,pole) {
-  return limb(person,side+'Arm',side+'ForeArm',side+'Hand',pole??new THREE.Vector3(side==='Right'?1:-1,-.42,.12));
+export function arm(person,side,pole,scale) {
+  return limb(person,side+'Arm',side+'ForeArm',side+'Hand',pole??new THREE.Vector3(side==='Right'?1:-1,-.42,.12),scale);
 }
 
 export function leg(person,side) {

@@ -3,8 +3,7 @@ import { playerLooks } from './player-looks.js';
 import { petInfo } from './pet-avatar.js';
 import './emotes.css';
 
-// Emotes: a bubble pops up over a player's head for everyone nearby, and pets can bark, meow, squeak
-// or chatter. The room server passes them on (server/rooms.mjs, emote()); 'call' is the pet sound.
+// Emotes animate the avatar and show a bubble. The room server passes them on to players nearby.
 
 export const emotes = [
   { id:'wave', icon:'👋', label:'Wave' },
@@ -61,12 +60,13 @@ function bubbleTexture(text, emoji) {
 
 const live = new Set();
 const LIFE = 2.6;
-// Shows an emote (or a pet's call) over an avatar. Returns the sound to play for it, if any.
+// Starts the emote and its bubble. Returns the sound to play for it, if any.
 export function showEmote(avatar, id, look) {
   if (!avatar?.group) return null;
   const call = id === 'call' ? petCall(look) : null;
   const emote = emotes.find(item => item.id === id);
   if (!call && !emote) return null;
+  avatar.playEmote?.(id);
   // One bubble at a time per player: a new one replaces the last.
   for (const bubble of live) if (bubble.avatar === avatar) remove(bubble);
   const map = call ? bubbleTexture(call.word, false) : bubbleTexture(emote.icon, true);

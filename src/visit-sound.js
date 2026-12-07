@@ -16,6 +16,7 @@ const urlOf = file => urls['./assets/sound/' + file] ?? footstepUrls['./assets/f
 const clip = name => { const c = footstepClips[name] ?? manifest.clips?.[name]; return c && c.files.every(urlOf) ? c : null; };
 const PREF = 'tradecity.sound', MUSIC_PREF = 'tradecity.music';
 const STREET_CLIP_CACHE = 72;
+const FOOTSTEP_GAIN = .5;
 // Clips are normalised when made (beds by loudness, one-shots by peak); these set the balance.
 // Positional sounds are the level heard right next to the source; distance takes them down.
 const LEVELS = {
@@ -814,7 +815,7 @@ export function createVisitSound() {
     source.buffer = noise;
     source.connect(tone).connect(gain).connect(sfx);
     gain.gain.setValueAtTime(.001, now);
-    gain.gain.exponentialRampToValueAtTime(indoor ? .32 : .25, now + .014);
+    gain.gain.exponentialRampToValueAtTime((indoor ? .32 : .25) * FOOTSTEP_GAIN, now + .014);
     gain.gain.exponentialRampToValueAtTime(.001, now + .13);
     source.start(now, Math.random() * 2, .14);
   }
@@ -847,7 +848,7 @@ export function createVisitSound() {
       // Grown-up pets pad along on soft paws, with a faint click of claws on hard floors.
       if(paws){
         const pad=surface==='tile'?'paw-tile':'paw-pavement';
-        const rate=spread(1.32,1.5)*(running?1.08:1),gain=(quiet?.4:running?.85:.62)*spread(.85,1.05);
+        const rate=spread(1.32,1.5)*(running?1.08:1),gain=(quiet?.4:running?.85:.62)*spread(.85,1.05)*FOOTSTEP_GAIN;
         if(!play(pad,{pan:foot==='left'?-.08:.08,gain:gain*1.4,rate:spread(.95,1.06)})&&
           !play('footstep-'+surface,{take:Math.floor(Math.random()*6),pan:foot==='left'?-.08:.08,gain:gain*.55,rate}))synthStep();
         return;
@@ -858,8 +859,8 @@ export function createVisitSound() {
       let take=side+Math.floor(Math.random()*(previous===undefined?3:2));
       if(previous!==undefined&&take>=previous)take++;
       recentFootstep.set(key,take);
-      const options={take,pan:foot==='left'?-.095:.095,gain:quiet?.33:running?spread(.96,1.13):spread(.65,.84),rate:running?spread(.91,1.0):spread(.96,1.05)};
-      if(!play(name,options)&&!play(indoor?'step-tile':'step-pavement',{gain:.72,rate:options.rate}))synthStep();
+      const options={take,pan:foot==='left'?-.095:.095,gain:(quiet?.33:running?spread(.96,1.13):spread(.65,.84))*FOOTSTEP_GAIN,rate:running?spread(.91,1.0):spread(.96,1.05)};
+      if(!play(name,options)&&!play(indoor?'step-tile':'step-pavement',{gain:.72*FOOTSTEP_GAIN,rate:options.rate}))synthStep();
     },
     huntNoise({type,x,z,quiet}) {
       const reach=type==='shutter'?16:type==='run'?13:8;
