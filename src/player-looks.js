@@ -1,7 +1,7 @@
 import { playerAvatar } from './visit-people.js';
 import { addBoutiqueGarment, disposeBoutiqueGarment } from './boutique-garments.js';
 import { dressStreetPerson } from './street-wardrobe.js';
-import { petAvatar, petInfo, playablePets } from './pet-avatar.js';
+import { petAvatar, petInfo, petOutfits, playablePets } from './pet-avatar.js';
 
 // The array index is the outfit number sent to the room server.
 export const playerLooks = [
@@ -17,8 +17,8 @@ export const playerLooks = [
   ['customer', 'Cream jacket', { top: '#e7e1d3', bottom: '#5a4a3a', hair: 'crop', accessories: ['glasses'] }],
   ['neighbor', 'Violet wrap', { top: '#7b3fa0', bottom: '#2a2b2e', hair: 'puff' }],
   ['browser', 'Orange print', { top: '#ff7a1a', bottom: '#3b3338', print: 1, hair: 'wrap', hairColor: 0x14112b }],
-  // Animals, played at a grown-up's height in their own coats.
-  ...playablePets.map(name => ['pet:' + name, 'Natural coat', { pet: name, top: petInfo(name).color }]),
+  // Animals, played at a grown-up's height, fully dressed (see petOutfits).
+  ...playablePets.map(name => ['pet:' + name, petOutfits[name].label, { pet: name, top: petInfo(name).color }]),
 ];
 
 export const playerCharacters = [
@@ -30,7 +30,7 @@ export const playerCharacters = [
 
 export async function createDressedPlayer(scene, look, boutiqueOutfit) {
   const [character, , outfit] = playerLooks[look] ?? playerLooks[0];
-  // Boutique garments are cut for the human rigs; an animal wears its own coat.
+  // Boutique garments are cut for the human rigs; an animal wears its own pet outfit.
   if (outfit?.pet) return petAvatar(scene, outfit.pet);
   const avatar = await playerAvatar(scene, character);
   if (outfit) dressStreetPerson(avatar, boutiqueOutfit ? {

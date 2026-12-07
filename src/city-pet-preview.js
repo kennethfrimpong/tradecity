@@ -5,7 +5,7 @@ import { cityPets, createCityPet } from './city-pet-models.js';
 import { wardrobe, wardrobeLooks } from './city-pet-wardrobe.js';
 import { PET_FLOOR } from './city-pet-motion.js';
 import { createStudioRide } from './city-pet-rides.js';
-import { playablePets } from './pet-avatar.js';
+import { petOutfits, playablePets } from './pet-avatar.js';
 import { characterPortrait } from './character-portraits.js';
 import './city-pet-preview.css';
 
@@ -76,10 +76,12 @@ async function startStudio() {
   let talkStart=-20, waveStart=-20, nextLine=0, walkPhase=0, category=0, coastMode=null;
   let stored;
   try{stored=JSON.parse(localStorage.getItem(wardrobeKey));}catch{}
-  const outfits=cityPets.map((_,index)=>{
+  const outfits=cityPets.map((pet,index)=>{
     const selection={};
+    // Saved studio choices win; otherwise each pet starts in the outfit it wears on the street.
+    const chosen=stored?.[index]??petOutfits[pet.name]?.outfit;
     for(const {id,items} of wardrobe){
-      const item=items.find(item=>item.id===stored?.[index]?.[id]);
+      const item=items.find(item=>item.id===chosen?.[id]);
       if(item)selection[id]=item.id;
     }
     return selection;

@@ -47,7 +47,9 @@ export function createPetFoot(side, chain) {
     const still=gait<.025;
     const contact=still||step<pace.contact;
     const swing=clamp((step-pace.contact)/(1-pace.contact),0,1);
-    const hipX=side*(Math.abs(chain[0].x)+(cat?.008:.012));
+    // Standing, the feet sit under the hips; walking, they land close to one line, as a person's do,
+    // instead of an animal's wide track (which rocks the body side to side).
+    const hipX=side*(Math.abs(chain[0].x)+(cat?.008:.012))*lerp(1,.42,clamp(gait,0,1));
     const ankleDepth=.014, strideLength=speed*pace.contact/Math.max(pace.cadence*gait,.1);
     let groundYaw=yaw, lift=0, toePitch=0;
 
