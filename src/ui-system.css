@@ -58,6 +58,9 @@
   --ui-warn: #8A5300;
   --ui-info: #1D5FB8;
   --ui-link: #C2185B;  /* magenta that reads on white */
+  --ui-action: var(--tc-sun);
+  --ui-action-hover: #FFE173;
+  --ui-focus: var(--tc-cyan);
 
   /* Type: Unbounded for titles and numbers that matter, Manrope for everything else */
   --tc-size-xs: 11px;   /* kickers, captions */
@@ -87,17 +90,27 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --ui-scheme: dark;
-    --ui-surface: #1E1A40;
-    --ui-surface-2: #2A2552;
-    --ui-ink: #FFFFFF;
-    --ui-ink-muted: #C9C5E6;
-    --ui-keyline: #6B64AE;
-    --ui-drop: #05040C;
+    --ui-surface: #191B1E;
+    --ui-surface-2: #262A2E;
+    --ui-ink: #F5F4EF;
+    --ui-ink-muted: #B9C0C5;
+    --ui-keyline: #626B72;
+    --ui-drop: #0A0C0E;
     --ui-danger: #FF7AAE;
     --ui-good: #6BE3A4;
     --ui-warn: #FFCF87;
     --ui-info: #A6C7FF;
-    --ui-link: #FFD43B;
+    --ui-link: #F0CE80;
+    --ui-action: var(--ui-link);
+    --ui-action-hover: #F7DDA2;
+    --ui-focus: var(--ui-action);
+    --ui-stripe: var(--ui-action);
+    --home-lobby-glow: var(--ui-keyline);
+    --tc-night: var(--ui-drop);
+    --tc-wall: var(--ui-surface);
+    --tc-deep: var(--ui-surface-2);
+    --tc-ink-fixed: var(--ui-drop);
+    --tc-muted-on-dark: var(--ui-ink-muted);
     --tc-night-08: #FFFFFF14;
     --tc-night-16: #FFFFFF26;
     --tc-night-40: #FFFFFF66;
@@ -108,17 +121,27 @@
 }
 :root[data-theme="dark"] {
   --ui-scheme: dark;
-  --ui-surface: #1E1A40;
-  --ui-surface-2: #2A2552;
-  --ui-ink: #FFFFFF;
-  --ui-ink-muted: #C9C5E6;
-  --ui-keyline: #6B64AE;
-  --ui-drop: #05040C;
+  --ui-surface: #191B1E;
+  --ui-surface-2: #262A2E;
+  --ui-ink: #F5F4EF;
+  --ui-ink-muted: #B9C0C5;
+  --ui-keyline: #626B72;
+  --ui-drop: #0A0C0E;
   --ui-danger: #FF7AAE;
   --ui-good: #6BE3A4;
   --ui-warn: #FFCF87;
   --ui-info: #A6C7FF;
-  --ui-link: #FFD43B;
+  --ui-link: #F0CE80;
+  --ui-action: var(--ui-link);
+  --ui-action-hover: #F7DDA2;
+  --ui-focus: var(--ui-action);
+  --ui-stripe: var(--ui-action);
+  --home-lobby-glow: var(--ui-keyline);
+  --tc-night: var(--ui-drop);
+  --tc-wall: var(--ui-surface);
+  --tc-deep: var(--ui-surface-2);
+  --tc-ink-fixed: var(--ui-drop);
+  --tc-muted-on-dark: var(--ui-ink-muted);
   --tc-night-08: #FFFFFF14;
   --tc-night-16: #FFFFFF26;
   --tc-night-40: #FFFFFF66;
@@ -149,7 +172,7 @@
 }
 :is(#player-setup, #room-invite-dialog, #street-room, #district-atlas, #mall-lift-dialog,
 #shop-counter, #my-orders, #shop-voice-dialog, #visit-ticket, .rec-dialog)::backdrop {
-  background: #14112B99;
+  background: color-mix(in srgb, var(--tc-ink-fixed) 60%, transparent);
   backdrop-filter: none;
 }
 
@@ -228,7 +251,7 @@
   padding: 10px 18px;
   border: var(--tc-quiet-line);
   border-radius: var(--tc-radius);
-  background: var(--tc-sun);
+  background: var(--ui-action);
   color: var(--tc-ink-fixed);
   box-shadow: var(--tc-quiet-shadow);
   font: 800 var(--tc-size-md)/1.15 var(--tc-body);
@@ -241,7 +264,7 @@
 :is(.district-primary, .rec-primary, .ticket-primary):not(:disabled):hover,
 #player-setup .arrival-copy > .district-primary:not(:disabled):hover,
 #district-atlas .destination-actions .district-primary:not(:disabled):hover {
-  background: #FFE173;
+  background: var(--ui-action-hover);
   color: var(--tc-ink-fixed);
 }
 :is(#player-setup, #room-invite-dialog, #street-room, #district-atlas, #mall-lift-dialog,
@@ -306,7 +329,7 @@
 #district-atlas .atlas-filters button[aria-pressed]:not([aria-pressed="false"]), .visit #district-atlas .place[aria-pressed]:not([aria-pressed="false"]),
 #shop-counter .real-ways button[aria-pressed]:not([aria-pressed="false"]), #player-setup .controller-choices button[aria-pressed]:not([aria-pressed="false"]),
 .street-looks input:checked + span {
-  background: var(--tc-sun);
+  background: var(--ui-action);
   color: var(--tc-ink-fixed);
   box-shadow: var(--tc-quiet-shadow);
 }
@@ -334,7 +357,7 @@
 }
 :is(#player-setup, #room-invite-dialog, #street-room, #district-atlas, #shop-counter, #my-orders, #shop-voice-dialog, .rec-dialog)
 :is(button, a, input, select, textarea, summary):focus-visible {
-  outline: 3px solid var(--tc-cyan);
+  outline: 3px solid var(--ui-focus);
   outline-offset: 2px;
 }
 #shop-counter .real-form label, #shop-counter .real-hint { color: var(--tc-muted); }
@@ -401,9 +424,9 @@
 :is([data-board-game="dame"], [data-game="dame"], [data-game="seek"], #seek-dialog) { --game-accent: var(--tc-orange); }
 :is([data-board-game="mini-golf"], [data-game="mini-golf"], [data-game="maze"], [data-game="dispatch"], #dispatch-dialog) { --game-accent: var(--tc-mint); }
 #shop-counter { --game-accent: var(--tc-magenta); }
-#district-atlas { --game-accent: var(--tc-cyan); }
-#my-orders, #visit-ticket { --game-accent: var(--tc-sun); }
-#player-setup, #room-invite-dialog, #street-room { --game-accent: var(--tc-violet); }
+#district-atlas { --game-accent: var(--ui-stripe, var(--tc-cyan)); }
+#my-orders, #visit-ticket { --game-accent: var(--ui-action); }
+#player-setup, #room-invite-dialog, #street-room { --game-accent: var(--ui-stripe, var(--tc-violet)); }
 
 /* Top stripe */
 :is(.rec-dialog, #park-maze-dialog) .rec-head,
@@ -782,6 +805,18 @@
 #district-atlas .atlas-map { border: var(--tc-quiet-line); }
 /* The toolbar belongs to the painted night map, so it stays Night in both modes. */
 #district-atlas .map-toolbar { background: var(--tc-ink-fixed); color: #FFFFFF; border-bottom-color: var(--tc-ink-fixed); }
+#district-atlas .map-toolbar select { background: var(--tc-ink-fixed); color: #FFFFFF; border-color: var(--tc-muted-on-dark); }
+#district-atlas .atlas-results-scroll { scrollbar-color: var(--ui-keyline) var(--ui-surface-2); }
+#district-atlas :is(.atlas-empty, .dest-purpose) { color: var(--ui-ink-muted); }
+#district-atlas .atlas-destination { border-top: var(--tc-quiet-hair); }
+#district-atlas .dest-name { color: var(--ui-ink); }
+#district-atlas :is(.dest-distance, .floor-preview) { color: var(--ui-link); }
+#district-atlas .place[aria-pressed="true"] small { color: inherit; }
+#district-atlas .map-pin[aria-pressed="true"] :is(i, span),
+#district-atlas .local-map-controls button:not(:disabled):hover {
+  background: var(--ui-action);
+  color: var(--tc-ink-fixed);
+}
 .visit #district-atlas :is(.atlas-location, .atlas-results h2, .atlas-results h3) {
   color: var(--tc-muted);
   font: 800 var(--tc-size-xs)/1.25 var(--tc-body);
@@ -796,7 +831,7 @@
 #hud-menu .hud-menu-group h2 { color: var(--tc-muted); font: 800 var(--tc-size-xs)/1.2 var(--tc-body); letter-spacing: .1em; text-transform: uppercase; }
 #hud-menu .visit-sound b { color: var(--tc-muted); }
 #hud-menu summary::after { border-color: var(--tc-night); }
-#hud-menu :is(button, a, summary):focus-visible { outline-color: var(--tc-cyan); }
+#hud-menu :is(button, a, summary):focus-visible { outline-color: var(--ui-focus); }
 #hud-menu :is(.hud-menu-settings, .hud-menu-group + .hud-menu-group, #visit-exit) { border-color: var(--tc-night-16); }
 #hud-menu #visit-exit { color: var(--ui-danger); }
 #hud-menu .sound-level input { accent-color: var(--tc-magenta); }

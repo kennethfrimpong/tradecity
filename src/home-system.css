@@ -6,18 +6,18 @@
   --warm-border: var(--ui-keyline);
   --warm-ink: var(--ui-ink);
   --warm-panel: var(--ui-surface);
-  --focus: var(--tc-cyan);
+  --focus: var(--ui-focus);
   --home-board-line: 3px solid var(--ui-keyline);
   --home-board-shadow: 4px 4px 0 var(--ui-drop);
   font-family: var(--tc-body);
 }
-.home-live :is(button, a, summary, select, input):focus-visible { outline: 3px solid var(--tc-cyan); outline-offset: 3px; }
+.home-live :is(button, a, summary, select, input):focus-visible { outline: 3px solid var(--ui-focus); outline-offset: 3px; }
 
 /* The street shows through on the left in Night, never a warm wash. */
 .home-night-original .home-night-shade {
   background:
-    linear-gradient(90deg, #14112BE6, #14112B70 46%, transparent 78%),
-    linear-gradient(0deg, #14112BB3, transparent 34%);
+    linear-gradient(90deg, color-mix(in srgb, var(--tc-night) 90%, transparent), color-mix(in srgb, var(--tc-night) 44%, transparent) 46%, transparent 78%),
+    linear-gradient(0deg, color-mix(in srgb, var(--tc-night) 70%, transparent), transparent 34%);
 }
 
 /* Title block -------------------------------------------------------- */
@@ -42,14 +42,14 @@
 .home-live .home-night-panel > .home-primary, .home-live .home-primary {
   border: 3px solid var(--tc-ink-fixed);
   border-radius: 0;
-  background: var(--tc-sun);
+  background: var(--ui-action);
   color: var(--tc-ink-fixed) !important;
   box-shadow: 5px 5px 0 var(--tc-magenta);
   font: 800 15px/1 var(--tc-display);
   letter-spacing: 0;
   text-transform: uppercase;
 }
-.home-live .home-night-panel > .home-primary:hover, .home-live .home-primary:hover { background: #FFE173; transform: translate(-1px, -1px); box-shadow: 6px 6px 0 var(--tc-magenta); }
+.home-live .home-night-panel > .home-primary:hover, .home-live .home-primary:hover { background: var(--ui-action-hover); transform: translate(-1px, -1px); box-shadow: 6px 6px 0 var(--tc-magenta); }
 .home-live .home-primary:active { transform: translate(4px, 4px); box-shadow: 1px 1px 0 var(--tc-magenta); }
 
 /* Sundown / Night switch */
@@ -64,7 +64,7 @@
 }
 .home-night-original .home-night-toggle button { border-radius: var(--tc-radius-sm); color: var(--ui-ink); font-weight: 800; }
 .home-night-original .home-night-toggle button:hover { background: var(--ui-surface-2); color: var(--ui-ink); }
-.home-night-original .home-night-toggle button[aria-pressed="true"] { background: var(--tc-sun); color: var(--tc-ink-fixed); }
+.home-night-original .home-night-toggle button[aria-pressed="true"] { background: var(--ui-action); color: var(--tc-ink-fixed); }
 
 /* Cards: profile and map ---------------------------------------------- */
 .home-live .home-profile, .home-live .home-header .home-atlas-hud, .home-live .home-atlas-hud {
@@ -97,7 +97,7 @@
   box-shadow: 2px 2px 0 var(--ui-drop);
   backdrop-filter: none;
 }
-.home-live .home-cycle:hover, .home-live .home-cycle[aria-pressed="true"] { background: var(--tc-sun); color: var(--tc-ink-fixed); border-color: var(--tc-ink-fixed); }
+.home-live .home-cycle:hover, .home-live .home-cycle[aria-pressed="true"] { background: var(--ui-action); color: var(--tc-ink-fixed); border-color: var(--tc-ink-fixed); }
 
 /* City picker --------------------------------------------------------- */
 .home-live .home-city-slider .home-night-stops button,
@@ -114,7 +114,7 @@
 .home-live .home-slider-controls :is(button, summary):hover { background: var(--ui-surface-2); color: var(--ui-ink); }
 .home-live .home-city-slider .home-night-stops button[aria-pressed="true"] {
   border-color: var(--tc-ink-fixed);
-  background: var(--tc-sun);
+  background: var(--ui-action);
   color: var(--tc-ink-fixed);
   box-shadow: 3px 3px 0 var(--tc-magenta);
 }
@@ -130,7 +130,7 @@
 }
 .home-popover .home-popover-panel button { color: var(--ui-ink); font-weight: 700; }
 .home-popover .home-popover-panel button:is(:hover, :focus-visible) { background: var(--ui-surface-2); border-color: transparent; }
-.home-popover .home-popover-panel button[aria-current] { background: var(--tc-sun); color: var(--tc-ink-fixed); }
+.home-popover .home-popover-panel button[aria-current] { background: var(--ui-action); color: var(--tc-ink-fixed); }
 .home-popover-panel svg { color: var(--tc-magenta); }
 .home-popover .home-popover-panel button[aria-current] svg { color: var(--tc-ink-fixed); }
 .home-switch { border: 1.5px solid var(--ui-keyline); background: var(--ui-surface-2); }
@@ -138,7 +138,7 @@
 button[aria-pressed="true"] .home-switch { border-color: var(--tc-ink-fixed); background: var(--tc-mint); }
 button[aria-pressed="true"] .home-switch::after { background: var(--tc-ink-fixed); }
 .home-audio-settings .sound-level input { accent-color: var(--tc-magenta); }
-.home-audio-settings .home-mobile-light button[aria-pressed="true"] { background: var(--tc-sun); color: var(--tc-ink-fixed); }
+.home-audio-settings .home-mobile-light button[aria-pressed="true"] { background: var(--ui-action); color: var(--tc-ink-fixed); }
 
 /* What people in the preview are saying */
 .home-preview-subtitle, .home-preview-subtitle.is-anchored::after {
@@ -165,7 +165,7 @@ button[aria-pressed="true"] .home-switch::after { background: var(--tc-ink-fixed
   --tc-display: 'Unbounded', 'Arial Black', sans-serif;
   --tc-body: 'Manrope', system-ui, sans-serif;
   --panel-line: 1.5px solid var(--tc-night-16);
-  --focus: var(--tc-cyan);
+  --focus: var(--ui-focus);
   color: var(--ui-ink);
   background: var(--ui-surface);
   border: var(--tc-quiet-line);
@@ -174,8 +174,8 @@ button[aria-pressed="true"] .home-switch::after { background: var(--tc-ink-fixed
   font-family: var(--tc-body);
   color-scheme: var(--ui-scheme);
 }
-#home-player-dialog::backdrop { background: #14112B99; backdrop-filter: none; }
-#home-player-dialog header { background: var(--ui-surface); box-shadow: inset 0 6px 0 var(--tc-violet); padding-top: 19px; }
+#home-player-dialog::backdrop { background: color-mix(in srgb, var(--tc-ink-fixed) 60%, transparent); backdrop-filter: none; }
+#home-player-dialog header { background: var(--ui-surface); box-shadow: inset 0 6px 0 var(--ui-stripe, var(--tc-violet)); padding-top: 19px; }
 #home-player-dialog :is(h1, h2) { font-family: var(--tc-display); font-weight: 700; letter-spacing: -.01em; color: var(--ui-ink); }
 #home-player-dialog > p { color: var(--ui-ink-muted); }
 #home-player-dialog button:not(.player-text), #home-player-dialog select {
@@ -187,7 +187,7 @@ button[aria-pressed="true"] .home-switch::after { background: var(--tc-ink-fixed
 }
 #home-player-dialog :is(button, select):hover { border-color: var(--ui-keyline); background: var(--ui-surface-2); }
 #home-player-dialog :is(button.district-primary, footer button:last-child, .wardrobe-chip[aria-pressed="true"]) {
-  background: var(--tc-sun);
+  background: var(--ui-action);
   color: var(--tc-ink-fixed);
   border-color: var(--tc-ink-fixed);
   box-shadow: var(--tc-quiet-shadow);

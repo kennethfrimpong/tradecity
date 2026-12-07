@@ -69,12 +69,25 @@ export function createNeighborhoodMap({root,player,getLayer,onPick,onLayerChange
     invalidate();
   }
 
-  function drawPlan() {
-    return view.value==='street'?drawDistrictMap(canvas,undefined,camera):drawMallMap(canvas,Number(view.value),undefined,camera);
+  function drawPlan(paint) {
+    return view.value==='street'?drawDistrictMap(canvas,undefined,camera,paint):drawMallMap(canvas,Number(view.value),undefined,camera,paint);
   }
 
   function draw() {
-    layout=drawPlan();
+    const theme=getComputedStyle(root);
+    let paint;
+    if(theme.getPropertyValue('--ui-scheme').trim()==='dark'){
+      const raised=theme.getPropertyValue('--ui-surface-2').trim();
+      paint={
+        ground:theme.getPropertyValue('--ui-surface').trim(),
+        grid:raised,
+        block:raised,
+        pavement:raised,
+        plaza:raised,
+        outline:theme.getPropertyValue('--ui-drop').trim(),
+      };
+    }
+    layout=drawPlan(paint);
     if(!layout)return;
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(frameRoute&&route?.length){
@@ -84,7 +97,7 @@ export function createNeighborhoodMap({root,player,getLayer,onPick,onLayerChange
       const zoom=clamp(Math.min((w-110)/(maxX-minX+4),(h-91)/(maxZ-minZ+4))/base,1,view.value==='street'?3.05:1.6);
       camera=zoom>1?{x:(minX+maxX)/2,z:(minZ+maxZ)/2,zoom}:defaultCamera(view.value);
       limit();
-      layout=drawPlan();
+      layout=drawPlan(paint);
     }
     frameRoute=false;
     const {ctx,X,Z}=layout;
@@ -233,5 +246,7 @@ export function createNeighborhoodMap({root,player,getLayer,onPick,onLayerChange
   };
 
   new ResizeObserver(invalidate).observe(canvas);
+  new MutationObserver(invalidate).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change',invalidate);
   return { setLayer,setData,info:()=>({x:camera.x,z:camera.z,zoom:camera.zoom}) };
 }
