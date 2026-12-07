@@ -1,13 +1,10 @@
 import { onSoundLevels, soundLevels } from './sound-levels.js';
 import { createMusicRotation, recordings } from './recorded-music.js';
 
-const cityTracks = {
-  tradecity:['accralate','kumasi-groove-plus-flugelhorn','bassa-island-game-loop'],
-  lagos:['bassa-island-game-loop','kumasi-groove','accralate'],
-  london:['lobby-time','backbay-lounge','jazz-brunch'],
-  'new-york':['night-on-the-docks-trumpet','jazz-brunch','backbay-lounge'],
-};
-const generic = ['with-these-hands','lobby-time'];
+// TradeCity is one world with city districts, so the home screen has one soundtrack wherever you
+// browse: modern, upbeat instrumentals rather than a single city's sound. The districts keep their
+// own music in the street.
+const homeTracks = ['groove-grove','urban-theme','chill-wave'];
 const AudioOutput = window.AudioContext ?? window.webkitAudioContext;
 const preference = name => 'tradecity.home.' + name;
 
@@ -74,7 +71,7 @@ export function createHomeSoundtrack(onChange) {
     pending = true;
     trustedAttempt = gesture;
     if (!current || changeTrack) {
-      current = next((cityTracks[city] ?? generic).map(key => recordings[key]).filter(Boolean));
+      current = next(homeTracks.map(key => recordings[key]).filter(Boolean));
       if (!current) { pending = false; return; }
       audio.src = current.url;
     }
@@ -121,7 +118,10 @@ export function createHomeSoundtrack(onChange) {
     get status() { return status; },
     select(id) {
       if (city === id) return;
+      const first = city === undefined;
       city = id;
+      // Browsing another district keeps the same song going.
+      if (!first) return;
       current = null;
       pause();
       if (enabled) start(true);
