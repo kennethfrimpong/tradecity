@@ -19,7 +19,7 @@ const cameraAngles={front:0,side:Math.PI/2,rear:Math.PI,quarter:Math.PI/4};
 const wardrobeKey='tradecity-studio-wardrobe-v1';
 const calls=[
   'I’m by the park gate. I’ll save you a seat.',
-  'Meet me at the Oware table. I’m next up.',
+  'Meet me at the Mancala table. I’m next up.',
   'Where are you? I nearly ordered without you.',
   'I just left the shops. I’ll meet you by the fountain.',
 ];

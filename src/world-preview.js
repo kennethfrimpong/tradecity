@@ -4,7 +4,7 @@ import './ui-system.css';
 import './world-preview.css';
 import './ui-theme.js';
 import { recordings } from './recorded-music.js';
-import palmCourt from './assets/cities/home/palm-court.webp';
+import mallStreet from './assets/cities/home/arcade.webp';
 import night from './assets/cities/home/night.webp';
 import market from './assets/cities/home/market.webp';
 import mazeShot from './assets/world-preview/maze.jpg';
@@ -37,7 +37,7 @@ const icons = {
 
 const activities = [
   ['voice', 'Talk to anyone nearby', 'Walk up and say hi. Voice fades with distance.'],
-  ['pool', 'Pool & board games', 'Pool, chess, Ludo, Oware, dominoes.'],
+  ['pool', 'Pool & board games', 'Pool, chess, Ludo, mancala, dominoes.'],
   ['maze', 'Hedge maze runs', 'Race the clock, solo or as a team.'],
   ['bike', 'Ride across town', 'Bicycles, motorbikes, trotro rides.'],
   ['paw', 'Play as a pet', 'A beagle, a cat, a squirrel. Walks like you.'],
@@ -45,7 +45,7 @@ const activities = [
 ];
 
 const districts = [
-  { id: 'accra', name: 'Accra', image: palmCourt, state: 'open', note: 'Open now', detail: 'Palm Court · Market Lane · Accra Park', count: 214 },
+  { id: 'accra', name: 'Accra', image: mallStreet, state: 'open', note: 'Open now', detail: 'Mango Junction Mall · Market Lane · Accra Park', count: 214 },
   { id: 'lagos', name: 'Lagos', image: lagos, state: 'next', note: 'Opening next', detail: '61% of votes', votes: 61 },
   { id: 'london', name: 'London', image: london, state: 'vote', note: 'Vote to open', detail: '27% of votes', votes: 27 },
 ];
@@ -160,11 +160,11 @@ const concepts = {
         <div class="wp-actions">${primary('Play now').replace('href="#"', `href="${spawnAt('arcade')}"`)}${secondary('Join a friend')}</div>
       </div>
       <div class="wp-tiles">
-        ${tile('is-wide', 'palm-court', 'Palm Court', `<video src="${voiceDemo}" autoplay muted loop playsinline></video>`, `<span class="wp-tag">${icons.voice}Nearby voice</span><h2>Talk to whoever's around</h2><p>${people(4)} 46 conversations right now</p>`, true)}
+        ${tile('is-wide', 'arcade', 'the Mall', `<video src="${voiceDemo}" autoplay muted loop playsinline></video>`, `<span class="wp-tag">${icons.voice}Nearby voice</span><h2>Talk to whoever's around</h2><p>${people(4)} 46 conversations right now</p>`, true)}
         ${tile('', 'accra-park', 'Maze gate', '', `<span class="wp-tag">${icons.maze}Hedge maze</span><h2>This week's best: 1:06</h2>`, false, mazeShot)}
         ${tile('', 'games-terrace', 'Games Terrace', '', `<span class="wp-tag">${icons.pool}Board games</span><h2>12 tables open</h2>`, false, gamesShot)}
         ${tile('', 'market', 'Market Lane', '', `<span class="wp-tag">${icons.bag}Market</span><h2>Haggle, shop, order real food</h2>`, false, market)}
-        ${tile('is-pets', 'accra-park', 'Accra Park', '', `<span class="wp-tag">${icons.paw}Pets</span><h2>Play as a pet</h2><p>${[12, 14, 18, 19].map(i => `<img src="${face(i)}" alt="">`).join('')}</p>`)}
+        ${tile('is-pets', 'accra-park', 'Accra Park', '', `<span class="wp-tag">${icons.paw}Pets</span><h2>Play as a pet</h2><p>${[12, 14, 18, 19].map(i => `<img src="${face(i)}" alt="">`).join('')}</p>`, false, face(18))}
       </div>
       <footer class="wp-lobby-foot"><span>${icons.globe}Districts:</span>${districts.map(d => `<span class="is-${d.state}">${d.name} <small>${d.note}</small></span>`).join('')}</footer>
     </section>`,

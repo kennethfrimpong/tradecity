@@ -1,7 +1,7 @@
 import { Chess } from 'chess.js';
 import { npcLevel, rankBotMoves } from './npc-difficulty.js';
 
-export const gameNames = { chess: 'Chess', oware: 'Oware', ludo: 'Ludo' };
+export const gameNames = { chess: 'Chess', oware: 'Mancala', ludo: 'Ludo' };
 export const ludoColors = ['Red', 'Gold', 'Green', 'Blue'];
 export const tableSeats = game => game === 'ludo' ? 4 : 2;
 const chessClockMs = 600_000;

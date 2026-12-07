@@ -4,7 +4,7 @@ import { eventIds, events, supportsSolo } from './recreation-layout.js';
 
 export const fameGames = [
   {id:'chess',name:'Chess',modes:['multiplayer']},
-  {id:'oware',name:'Oware',modes:['multiplayer']},
+  {id:'oware',name:'Mancala',modes:['multiplayer']},
   {id:'ludo',name:'Ludo',modes:['multiplayer']},
   ...eventIds.map(id=>({id,name:events[id].name,modes:[
     'multiplayer',...npcLevels.map(level=>npcRankingMode('npc',level)),...(supportsSolo(id)?['solo']:[]),

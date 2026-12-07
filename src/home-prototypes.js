@@ -33,7 +33,7 @@ const concepts = [
 const isNight = concept => ['night','street-only','night-map'].includes(concept);
 const isMap = concept => concept==='map'||concept==='night-map';
 const defaultStop = concept => ({
-  night:'palm-court', 'street-only':'palm-court', 'night-map':'palm-court', cards:'garden', transit:'arcade',
+  night:'arcade', 'street-only':'arcade', 'night-map':'arcade', cards:'garden', transit:'arcade',
 })[concept] ?? 'market';
 const stops = cities[0].arrivals;
 const requestedConcept = new URLSearchParams(location.search).get('home');
@@ -59,7 +59,7 @@ const assets = import.meta.glob('./assets/cities/home/*.webp',{eager:true,query:
 const image = id => assets['./assets/cities/home/'+id+'.webp'];
 const selected = () => find(state.city);
 const stop = () => stops.find(item=>item.id===state.stop);
-const state = { concept:'night',city:'tradecity',region:'All',stop:'palm-court',centered:false,night:true,paused:reducedMotion.matches };
+const state = { concept:'night',city:'tradecity',region:'All',stop:'arcade',centered:false,night:true,paused:reducedMotion.matches };
 const svgPaths = {
   atlas:'<path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16"/>',
   grid:'<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>',

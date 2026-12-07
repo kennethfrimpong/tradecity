@@ -129,9 +129,9 @@ export const wallOfFameArrival={
 };
 export const parkGameSections=[
   {id:'chess',name:'Chess',z:115.4,color:'#415575',seats:2},
-  {id:'oware',name:'Oware',z:120.3,color:'#79583c',seats:2},
+  {id:'oware',name:'Mancala',z:120.3,color:'#79583c',seats:2},
   {id:'ludo',name:'Ludo',z:124.5,color:'#436b60',seats:4},
-  {id:'dame',name:'Dame',z:128.7,color:'#675468',seats:2},
+  {id:'dame',name:'Checkers',z:128.7,color:'#675468',seats:2},
   {id:'dominoes',name:'Dominoes',z:132.7,color:'#76534c',seats:4},
 ];
 export const parkPavilionGames=[
@@ -175,7 +175,7 @@ export function nearestParkTable(x,z,y,radius=2.12,match=()=>true){
 export function nearParkTable(id,x,z,y,radius=2.12){
   return Boolean(nearestParkTable(x,z,y,radius,table=>table.id===id||table.tableId===id));
 }
-export const terraceArrival = { id:'games-terrace', name:'Games Terrace', description:'Chess, Oware, Ludo, Dame and Dominoes',
+export const terraceArrival = { id:'games-terrace', name:'Games Terrace', description:'Chess, Mancala, Ludo, Checkers and Dominoes',
   x:62.9,z:120.3,yaw:Math.PI/2,pitch:.15 };
 export const parkTableArrivalId=tableId=>'terrace-'+tableId;
 export const parkTableArrivals=parkGameTables.map(table=>{

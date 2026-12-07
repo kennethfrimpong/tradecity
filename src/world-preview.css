@@ -172,13 +172,18 @@ h1 span { color: var(--tc-sun); }
   .wp-feed li:nth-child(n+3) { display: none; }
   .wp-pin.is-vote { display: none; }
   .wp-world-districts .wp-districts { grid-template-columns: 1fr; }
-  .wp-tiles { grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(160px, auto); gap: 12px; }
-  .wp-tile.is-wide { grid-row: auto; grid-column: 1 / -1; min-height: 230px; }
-  .wp-tile > div { padding: 12px; }
-  .wp-tile h2 { font-size: 15px; }
-  .wp-spawn { padding: 5px 8px; font-size: 11px; white-space: nowrap; }
-  .wp-spawn > span { display: none; }
-  .wp-tile.is-pets p img { width: 30px; height: 30px; }
+  /* C on a phone: a plain list of places, one tap to spawn. */
+  .wp-tiles { grid-template-columns: 1fr; grid-auto-rows: auto; gap: 10px; }
+  .wp-tile, .wp-tile.is-wide, .wp-tile.is-pets { grid-column: auto; grid-row: auto; min-height: 72px; align-items: center; padding-left: 84px;
+    background: var(--tc-deep); box-shadow: 3px 3px 0 var(--tile, var(--tc-cyan)); border-radius: var(--tc-radius); }
+  .wp-tile::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 72px; z-index: -1; background: var(--bg, var(--tc-violet)) center / cover; border-right: 2px solid var(--tc-ink-fixed); }
+  .wp-tile video { width: 72px; }
+  .wp-tile.is-wide::after, .wp-tile p { display: none; }
+  .wp-tile > div { flex: 1; min-width: 0; padding: 10px 58px 10px 0; }
+  .wp-tile h2, .wp-tile.is-wide h2 { margin-top: 4px; font-size: 14px; }
+  .wp-tag { padding: 0; border: 0; background: none; }
+  .wp-spawn { position: absolute; right: 12px; top: 50%; margin: 0; padding: 7px; transform: translateY(-50%); font-size: 0; }
+  .wp-spawn svg { width: 16px; height: 16px; }
   .wp-tag { white-space: nowrap; font-size: 10px; padding: 4px 8px; }
   .wp-lobby .wp-top nav .wp-live { display: none; }
 }

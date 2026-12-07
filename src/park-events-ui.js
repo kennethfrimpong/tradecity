@@ -35,7 +35,7 @@ export function damePanel(view,seat,selected,move,choose,animate){
     legal.filter(m=>m.from===path[0]&&path.slice(1).every((value,i)=>m.path[i]===value)).map(m=>m.path[path.length-1]):
     legal.map(m=>m.from));
   const order=Array.from({length:100},(_,i)=>seat===1?99-i:i);
-  return h('section.dame-grid',{'aria-label':'Dame board'},order.map(index=>{
+  return h('section.dame-grid',{'aria-label':'Checkers board'},order.map(index=>{
     const row=Math.floor(index/10), dark=(row+index%10)%2, piece=board[index];
     const enabled=available.has(index)||path[0]===index;
     const token=piece?h('span.dame-piece',{dataset:{side:piece>0?'light':'dark',king:Math.abs(piece)===2}},h('i',{'aria-hidden':'true'})):null;

@@ -16,7 +16,7 @@ export const events = {
     keywords:'pool billiards cue snooker 8-ball eight ball'},
   'mini-golf':{name:'Mini Golf',venue:'Lakeside Putting Garden',point:[13.5,160.15],look:[14,162.9],
     summary:'Take on three holes with bank shots, a gate and a sloped green.',keywords:'mini golf minigolf putt putting course'},
-  dame:{name:'Dame',venue:'Games Terrace',point:[62.95,128.7],look:[64.6,128.7],
+  dame:{name:'Checkers',venue:'Games Terrace',point:[62.95,128.7],look:[64.6,128.7],
     summary:'Plan a capture, challenge an NPC, or sit across from a friend.'},
   dominoes:{name:'Dominoes',venue:'Games Terrace',point:[62.95,132.7],look:[64.6,132.7],
     summary:'Match pips, read the open ends, and empty your hand.'},

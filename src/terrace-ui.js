@@ -121,7 +121,7 @@ export function owareBoard(round, seat, playing, move, animate) {
         h('b',count));
     }));
   }
-  return h('div.oware-board',{'aria-label':'Oware board'},
+  return h('div.oware-board',{'aria-label':'Mancala board'},
     h('div.oware-store',{'aria-label':`Opponent banked ${round.score[upper]} seeds`},round.score[upper]),
     h('div.oware-pits',row(upper,seat===0),row(seat,seat!==0)),
     h('div.oware-store',{'aria-label':`You banked ${round.score[seat]} seeds`},round.score[seat]));

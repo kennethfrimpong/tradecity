@@ -169,7 +169,7 @@ export function buildParkGameTables(b,m) {
     }
   }
 
-  const sign = wayfinding('Games Terrace', 'CHESS  /  OWARE  /  LUDO  /  DAME  /  DOMINOES', '#ba905a', 1230, 242);
+  const sign = wayfinding('Games Terrace', 'CHESS / MANCALA / LUDO / CHECKERS / DOMINOES', '#ba905a', 1230, 242);
   const entranceX=59.25,entranceZ=112.5;
   for(const offset of [-1.37,1.37]){
     box(entranceX+offset,1.27,entranceZ,.11,2.54,.11,frame);
