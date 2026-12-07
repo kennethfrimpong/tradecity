@@ -401,9 +401,24 @@ function spawnHref(arrival){
   url.searchParams.set('arrival',arrival);
   return url.href;
 }
-const lobbySpots = () => [
+// Visitors in Ghana land at the mall crossing in Accra. Everyone else starts with the games and the
+// social side: the big live tile and "Play now" go to the Games Terrace. ?visitor=ghana|world previews either.
+const ghanaVisitor=(()=>{
+  const asked=new URLSearchParams(location.search).get('visitor');
+  if(asked)return asked==='ghana';
+  try{if(Intl.DateTimeFormat().resolvedOptions().timeZone==='Africa/Accra')return true;}catch{}
+  return (navigator.languages??[navigator.language]).some(language=>/-GH$/i.test(language??''));
+})();
+const lobbyHero=ghanaVisitor
+  ?{ arrival:'arcade', tone:'magenta', tag:`${dot}Mango Junction Mall`, title:'Cross into the mall', place:'the mall crossing', photo:'' }
+  :{ arrival:'games-terrace', tone:'sun', tag:`${lobbyIcon('board')}Games Terrace`, title:'Pull up a chair and play', place:'the Games Terrace', photo:gamesPhoto };
+const lobbySpots = () => ghanaVisitor?[
   { arrival:'accra-park', icon:'maze', tag:'Hedge maze', title:'Race the hedge maze', place:'Maze gate', photo:mazePhoto, tone:'mint' },
   { arrival:'games-terrace', icon:'board', tag:'Board games', title:'Chess, mancala, ludo and checkers', place:'Games Terrace', photo:gamesPhoto, tone:'sun' },
+  { arrival:'market', icon:'bag', tag:'Market', title:'Haggle at the stalls', place:'Market Lane', photo:image('market'), tone:'orange' },
+]:[
+  { arrival:'accra-park', icon:'maze', tag:'Hedge maze', title:'Race the hedge maze', place:'Maze gate', photo:mazePhoto, tone:'mint' },
+  { arrival:'arcade', icon:'bag', tag:'Mango Junction Mall', title:'Cross into the mall', place:'Mall crossing', photo:image('arcade'), tone:'magenta' },
   { arrival:'market', icon:'bag', tag:'Market', title:'Haggle at the stalls', place:'Market Lane', photo:image('market'), tone:'orange' },
 ];
 const lobbyTile = ({ arrival, icon:symbol, tag, title, place, photo:art, tone }) =>
@@ -418,15 +433,15 @@ function gameLobby(){
     <div class="home-lobby-head">
       <h1>Pick a spot.<br><span>Drop in.</span></h1>
       <div class="home-lobby-actions">
-        <a class="home-primary" href="${spawnHref('arcade')}">Play now${icon('arrow')}</a>
+        <a class="home-primary" href="${spawnHref(lobbyHero.arrival)}">Play now${icon('arrow')}</a>
         <button type="button" class="home-lobby-secondary" data-action="visit-shop" aria-haspopup="dialog">${lobbyIcon('bag')}Visit shop</button>
         <button type="button" class="home-lobby-secondary" data-action="join-room" aria-haspopup="dialog">${lobbyIcon('friends')}Join a friend</button>
       </div>
     </div>
     <div class="home-lobby-tiles">
       <figure class="home-lobby-hero">${sceneSlot()}
-        <a class="home-lobby-tile is-hero" data-tone="magenta" href="${spawnHref('arcade')}" aria-label="Cross into the mall. Spawn at the mall crossing">
-          <span class="home-lobby-copy"><span class="home-lobby-tag">${dot}Mango Junction Mall</span><strong>Cross into the mall</strong></span>
+        <a class="home-lobby-tile is-hero" data-tone="${lobbyHero.tone}" href="${spawnHref(lobbyHero.arrival)}" aria-label="${lobbyHero.title}. Spawn at ${lobbyHero.place}">
+          <span class="home-lobby-copy"><span class="home-lobby-tag">${lobbyHero.tag}</span><strong>${lobbyHero.title}</strong></span>
           <span class="home-lobby-go">Spawn here${icon('arrow')}</span>
         </a>
       </figure>
@@ -497,10 +512,10 @@ function render(){
 function updateStageBackground() {
   const city=selected();
   if(state.concept==='lobby'){
-    stageBack.style.backgroundImage=`url('${image('arcade')}')`;
+    stageBack.style.backgroundImage=`url('${lobbyHero.photo||image('arcade')}')`;
     host.classList.remove('is-future');
     host.tabIndex=-1;
-    host.setAttribute('aria-label','Your character at the mall crossing');
+    host.setAttribute('aria-label',`Your character at ${lobbyHero.place}`);
     return;
   }
   const fallback=liveHome&&city.upcoming&&!isFeatured(city.id)?'none':`url('${image(sceneImage())??marketPhoto}')`;
@@ -514,7 +529,7 @@ function updateStageBackground() {
 function updateStage() {
   stage?.update({
     city:state.city, mode:state.concept==='lobby'?'lobby':isMap(state.concept)?'map':state.concept==='model'?'model':'street', stop:state.stop, concept:state.concept,
-    look:()=>savedPlayerProfile()?.look??0,
+    look:()=>savedPlayerProfile()?.look??0, hero:lobbyHero.arrival,
     centered:state.centered, night:isNight(state.concept)&&state.night, originalNight:state.concept==='night',
     sundown:isNight(state.concept)&&!state.night, live:liveHome, hasPreview:isFeatured(state.city),
     paused:state.paused, dialogOpen:()=>dialog.open||playerDialog.open,

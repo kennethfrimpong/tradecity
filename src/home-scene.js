@@ -20,9 +20,13 @@ const streetShots = {
   'lantern-row':{ from:[76.6,2.76,82.0], to:[55.8,1.52,83.2] },
 };
 const marketDispatchShot = { from:[24.6,2.48,27.5], to:[24.7,1.35,35.3] };
-// The lobby homepage: your own character on the kerb outside Waakye Wura, about to cross into the mall.
-// Matches the game's main spawn (the 'arcade' arrival in cities.js).
-const lobbyShot = { from:[.66,2.02,1.7], to:[.02,1.5,21], spot:[.22,0,5.6], facing:Math.PI+.02 };
+// The lobby homepage: your own character where "Play now" drops you. Visitors in Ghana stand on the
+// kerb outside Waakye Wura, about to cross into the mall (the 'arcade' arrival in cities.js); everyone
+// else at the top of the Games Terrace, looking down the row of tables ('games-terrace').
+const lobbyShots = {
+  arcade:{ from:[.66,2.02,1.7], to:[.02,1.5,21], spot:[.22,0,5.6], facing:Math.PI+.02 },
+  'games-terrace':{ from:[66.8,2.02,120.74], to:[47.5,1.5,120.1], spot:[62.9,0,120.3], facing:Math.PI/2 },
+};
 export function createHomeScene(canvas, onPins, onReady, onPreviewCue, onSpeakerPosition) {
   let renderer;
   try { renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power',preserveDrawingBuffer:false}); }
@@ -52,14 +56,15 @@ export function createHomeScene(canvas, onPins, onReady, onPreviewCue, onSpeaker
   const streetGuest={x:24,y:0,z:26,facing:0};
   let previewClock=0, previewNext, lastCue='', lastShot;
   let guest=null, guestLook, guestLoading=false;
+  const lobbyShot=()=>lobbyShots[view?.hero]??lobbyShots.arcade;
   function dressGuest(look){
     if(guestLoading||guestLook===look)return;
     guestLoading=true;
     import('./player-looks.js').then(({createDressedPlayer})=>createDressedPlayer(worldScene,look)).then(avatar=>{
       guest?.dispose();
       guest=avatar;guestLook=look;
-      guest.group.position.set(...lobbyShot.spot);
-      guest.group.rotation.y=-lobbyShot.facing;
+      guest.group.position.set(...lobbyShot().spot);
+      guest.group.rotation.y=-lobbyShot().facing;
     }).catch(()=>{guestLook=look;}).finally(()=>{guestLoading=false;});
   }
 
@@ -145,8 +150,9 @@ export function createHomeScene(canvas, onPins, onReady, onPreviewCue, onSpeaker
     }
     if(mode==='lobby'){
       const sway=reducedMotion.matches?0:Math.sin(clock*.32);
-      eye.set(lobbyShot.from[0]+sway*.28,lobbyShot.from[1]+sway*.04,lobbyShot.from[2]);
-      target.set(...lobbyShot.to);
+      const shot=lobbyShot();
+      eye.set(shot.from[0]+sway*.28,shot.from[1]+sway*.04,shot.from[2]);
+      target.set(...shot.to);
       // On a narrow tile look a little lower, so the character stands clear of the caption.
       if(width<620)target.y-=3.2;
       return {scene:worldScene,fov:mobile?58:width<620?54:48,mode};
@@ -223,7 +229,7 @@ export function createHomeScene(canvas, onPins, onReady, onPreviewCue, onSpeaker
         guest.group.visible=mode==='lobby';
         if(mode==='lobby')guest.animate(dt,0,0,0,0,false,0);
       }
-      const [x,,z]=mode==='lobby'?lobbyShot.spot:mapSpots[view.stop]??mapSpots.market;
+      const [x,,z]=mode==='lobby'?lobbyShot().spot:mapSpots[view.stop]??mapSpots.market;
       world.trackLight(x,z,0);
       nightFill.intensity=view.night&&!view.originalNight?(mode==='map'?.58:.29):0;
       windowLight.intensity=view.night&&!view.originalNight&&mode==='street'?17:0;
@@ -268,7 +274,7 @@ export function createHomeScene(canvas, onPins, onReady, onPreviewCue, onSpeaker
       loadWorld();
       const [x,,z]=mapSpots[view.stop]??mapSpots.market;
       // In the lobby the hidden guest stands where your character does, so passers-by walk around it.
-      if(variant()==='lobby'){streetGuest.x=lobbyShot.spot[0];streetGuest.z=lobbyShot.spot[2];}
+      if(variant()==='lobby'){streetGuest.x=lobbyShot().spot[0];streetGuest.z=lobbyShot().spot[2];}
       else{streetGuest.x=x-10;streetGuest.z=z+11;}
       if(nightChanged&&world)world.setHour(hour());
     }
