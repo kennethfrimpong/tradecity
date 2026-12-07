@@ -194,8 +194,9 @@ export function buildArcade(b,m,scene,paintedSign) {
   box(0,3.27,21.22,24.3,.15,1.92,teal);
   box(0,3.26,20.27,24.3,.115,.072,bronze);
   for(let i=-20;i<=20;i++)box(i*.57,3.171,21.22,.022,.093,1.82,m.oak,flat);
-  box(0,6.74,21.82,10.45,1.28,.19,teal);
-  wayfinding([mallName.toUpperCase(),'SHOPS  ·  FOOD COURT'],0,6.74,21.703,10.23,1.16,Math.PI);
+  // The name board hangs in front of the facade posts (their faces reach z 21.44), or they cut through the letters.
+  box(0,6.74,21.34,10.45,1.28,.19,teal);
+  wayfinding([mallName.toUpperCase(),'SHOPS  ·  FOOD COURT'],0,6.74,21.223,10.23,1.16,Math.PI);
   for (const [x, brand, note] of [[-5.8,sipsAndMunchies,'DRINKS BAR  ·  GROUND FLOOR'],[5.8,nkutoHaven,'SHEA SKINCARE  ·  GROUND FLOOR']]) {
     const frame=finish(brand.accent);
     box(x,2.47,21.82,4.86,.96,.17,frame,flat);

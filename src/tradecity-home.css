@@ -28,7 +28,7 @@
 .home-profile-copy .home-outfit { color:#e0cac1;font-size:11px; }
 .home-profile-actions { display:flex;align-items:stretch;padding:0 5px 4px;gap:2px; }
 .home-live .home-profile-actions button {
-  flex:1;justify-content:center;gap:5px;min-width:0;min-height:38px;padding:0 6px;
+  display:flex;align-items:center;flex:1;justify-content:center;gap:5px;min-width:0;min-height:38px;padding:0 6px;
   border-radius:6px;font-size:11px;background:transparent;border-color:transparent;backdrop-filter:none;
 }
 .home-live .home-profile-actions button:hover,.home-live .home-profile-actions button:focus-visible { background:#f5c29a24;border-color:#f5c29a34; }
