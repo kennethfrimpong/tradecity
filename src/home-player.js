@@ -80,7 +80,7 @@ export function mountHomePlayer(dock, dialog, enterWithVoice) {
       choice('Audience', 'audience', 'nearby', [['all', 'Anyone nearby'], ['friends', 'Friends only']]),
       choice('Microphone', 'mode', 'mic', [['hold', 'Hold to talk'], ['open', 'Open mic'], ['tap', 'Tap to toggle'], ['off', 'Listen only']]),
       h('label', h('span.home-voice-label',uiIcon('volume'),'Voice volume'), h('input', { name: 'volume', type: 'range', min: 0, max: 100, value: preferences.volume })),
-      h('footer', button([uiIcon('waves'),'Enter Accra with voice'], () => {
+      h('footer', button([uiIcon('waves'),'Enter with voice'], () => {
         save();
         enterWithVoice();
       }), h('button', { type: 'submit' }, uiIcon('check'), 'Save settings')));

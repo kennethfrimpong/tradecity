@@ -452,8 +452,8 @@ function gameLobby(){
         <span class="home-lobby-go"><span>Choose </span>a pet${icon('arrow')}</span>
       </button>
     </div>
-    <footer class="home-lobby-districts"><span>${lobbyIcon('globe')}Districts</span>
-      <span class="is-open">Accra <small>Open now</small></span><span>Lagos <small>Coming soon</small></span><span>London <small>Coming soon</small></span>
+    <footer class="home-lobby-districts"><span>${lobbyIcon('globe')}Global</span>
+      <span class="is-open">One shared world <small>Open now</small></span>
     </footer>
   </section>`;
 }
@@ -652,8 +652,8 @@ function positionSubtitle(point) {
 function showVoiceDemo() {
   playerDialog.className='home-voice-demo-sheet';
   playerDialog.setAttribute('aria-labelledby','home-voice-demo-title');
-  playerDialog.innerHTML=`<header><h2 id="home-voice-demo-title">Nearby voice in Accra</h2><button type="button">Close</button></header>
-    <video controls playsinline preload="metadata" aria-label="Two TradeCity test players talking in Accra"><source src="${voiceDemo}" type="video/mp4"><track kind="captions" label="English" srclang="en" src="${voiceDemoCaptions}" default></video>
+  playerDialog.innerHTML=`<header><h2 id="home-voice-demo-title">Nearby voice</h2><button type="button">Close</button></header>
+    <video controls playsinline preload="metadata" aria-label="Two TradeCity test players talking in TradeCity"><source src="${voiceDemo}" type="video/mp4"><track kind="captions" label="English" srclang="en" src="${voiceDemoCaptions}" default></video>
     <p>Captured in a shared room with two connected test players and recorded TradeCity voices.</p>`;
   const video=playerDialog.querySelector('video');
   playerDialog.querySelector('button').onclick=()=>playerDialog.close();
