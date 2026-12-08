@@ -85,6 +85,15 @@ function primary() {
   const invitations = new Map();
   const roomCodes = new Map();
   const hostClaims = new Map(), hostedRooms = new Map();
+  const paidRoomWorkers = new Map();
+  async function loadPaidCity(code) {
+    const url=new URL('/api/internal/cities/'+code,FEATURES_URL);
+    const response=await fetch(url,{headers:{'x-tradecity-room-key':boutiqueKey},signal:AbortSignal.timeout(2500)});
+    if (response.status===404) return null;
+    if (!response.ok) throw Error('City lookup failed');
+    const city=await response.json();
+    return city.code===code && Date.parse(city.expiresAt)>Date.now() ? city : null;
+  }
   const mazeBoard=createMazeBoard(process.env.MAZE_SCORES_PATH);
   const recreation=createRecreationBoard(process.env.RECREATION_SCORES_PATH);
   const fameBoard=createFameBoard(recreation,mazeBoard);
@@ -153,6 +162,10 @@ function primary() {
         if(proc.isConnected())proc.send({t:'maze-board-result',recipients:message.recipients,board:mazeBoard.board(time),placement:saved?mazeBoard.placement(time,message.score):null,saved});
       }
       if (message?.t === 'hosted-room-closed' && hostedRooms.get(message.key) === proc.id) hostedRooms.delete(message.key);
+      if (message?.t === 'paid-room-closed') {
+        const routing=paidRoomWorkers.get(message.code);
+        if (routing?.worker===proc.id && routing.revision===message.revision) paidRoomWorkers.delete(message.code);
+      }
       if (message?.t === 'room-code-open') roomCodes.set(message.code, { worker: proc.id, room: message.room });
       if (message?.t === 'room-code-close' && roomCodes.get(message.code)?.worker === proc.id) roomCodes.delete(message.code);
       if (message?.t === 'room-invitation') invitations.set(message.ticket, { worker: proc.id, expires: message.expires });
@@ -172,6 +185,7 @@ function primary() {
     workers.delete(proc.id);
     for (const [code, claim] of roomCodes) if (claim.worker === proc.id) roomCodes.delete(code);
     for (const [key, worker] of hostedRooms) if (worker === proc.id) hostedRooms.delete(key);
+    for (const [code, routing] of paidRoomWorkers) if (routing.worker === proc.id) paidRoomWorkers.delete(code);
     for (const [ticket, claim] of invitations) if (claim.worker === proc.id) invitations.delete(ticket);
     for (const transfer of transfers.values()) if ([transfer.source.proc.id, transfer.target.proc.id].includes(proc.id)) {
       transfer.done({ error: 'A room worker disconnected during the move.' });
@@ -209,7 +223,7 @@ function primary() {
       response.end(JSON.stringify(health ?? { ok: false }));
     } else { response.writeHead(404); response.end(); }
   });
-  server.on('upgrade', (request, socket, head) => {
+  server.on('upgrade', async (request, socket, head) => {
     if (!access.multiplayer.enabled) { socket.end('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Length: 0\r\n\r\n'); return; }
     let url;
     try { url = new URL(request.url, 'http://localhost'); } catch { socket.destroy(); return; }
@@ -217,6 +231,26 @@ function primary() {
     const ticket = url.searchParams.get('transfer');
     const invitedBy = url.searchParams.get('invite');
     const joinCode = url.searchParams.get('code');
+    const cityCode = url.searchParams.get('privateCity');
+    const headers = { 'sec-websocket-key': request.headers['sec-websocket-key'], 'sec-websocket-version': request.headers['sec-websocket-version'],
+      upgrade: request.headers.upgrade, 'x-tradecity-country': request.headers['x-tradecity-country'] };
+    if (cityCode !== null) {
+      if (!FEATURES_URL || !boutiqueKey || !/^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{10}$/.test(cityCode) ||
+          !/^[A-Za-z0-9+/]{22}==$/.test(headers['sec-websocket-key'] ?? '') ||
+          ticket || invitedBy || joinCode !== null || url.searchParams.has('host')) { socket.destroy(); return; }
+      socket.pause();
+      socket.on('error', () => socket.destroy());
+      try {
+        const city=await loadPaidCity(cityCode);
+        if (!city || socket.destroyed) { socket.destroy(); return; }
+        const worker=workers.get(paidRoomWorkers.get(cityCode)?.worker) ?? pick();
+        if (!worker?.proc.isConnected()) { socket.destroy(); return; }
+        const revision=randomUUID();
+        paidRoomWorkers.set(cityCode,{worker:worker.proc.id,revision});
+        worker.proc.send({t:'upgrade',city,revision,headers,head:head.toString('base64')},socket,error=>{if(error)socket.destroy();});
+      } catch { socket.destroy(); }
+      return;
+    }
     const codeRoom = joinCode && roomCodes.get(normalizeRoomCode(joinCode));
     if (joinCode !== null && (!codeRoom || ticket || invitedBy || url.searchParams.has('host'))) {
       socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\nContent-Length: 0\r\n\r\n'); return;
@@ -241,12 +275,23 @@ function primary() {
       w.players++;
     }
     socket.pause();
-    const headers = { 'sec-websocket-key': request.headers['sec-websocket-key'], 'sec-websocket-version': request.headers['sec-websocket-version'],
-      upgrade: request.headers.upgrade, 'x-tradecity-country': request.headers['x-tradecity-country'] };
     w.proc.send({ t: 'upgrade', headers, head: head.toString('base64'),
       ticket: transfer ? ticket : null, invite: claim ? invitedBy : null, codeRoom: codeRoom?.room, host: host ? { key: hostKey, theme: host.theme } : null, moved: transfer?.player }, socket, error => { if (error) socket.destroy(); });
   });
   server.listen(PORT, () => console.log(`tradecity rooms on :${PORT}, ${WORKERS} workers, ${AUTO_CAPACITY} automatic, ${CAPACITY} total per room`));
+  let checkingPaidRooms=false;
+  setInterval(async ()=>{
+    if (checkingPaidRooms || !paidRoomWorkers.size) return;
+    checkingPaidRooms=true;
+    try {
+      await Promise.allSettled([...paidRoomWorkers].map(async ([code,routing])=>{
+        const city=await loadPaidCity(code), worker=workers.get(routing.worker);
+        if (paidRoomWorkers.get(code)===routing && worker?.proc.isConnected()) {
+          worker.proc.send({t:'paid-room-update',code,city});
+        }
+      }));
+    } finally { checkingPaidRooms=false; }
+  },5000).unref();
 
   function workerFor(room) { return [...workers.values()].find(w => w.rooms.some(entry => entry.id === room)); }
   function askWorker(worker, command, event) {
@@ -368,7 +413,7 @@ async function worker() {
     record(score, players){process.send({t:'maze-board-write',score:{...score,looks:players.map(p=>p.look)},recipients:recipients(players)});},
   });
   let nextPlayer = 1, nextRoom = 1, access = defaultAccess;
-  const canUseVoice = () => voiceEnabled && access.nearbyVoice.enabled;
+  const canUseVoice = () => voiceEnabled && Boolean(boutiqueKey && FEATURES_URL) && access.nearbyVoice.enabled;
   const prefix = `w${cluster.worker.id}r`;
   const stats = { joined: 0, dropped: 0, tickMs: 0, lagMs: 0 };
   const voice = voiceWorker(send, (player, target, name, reason, targetAccount, details) => process.send({
@@ -378,12 +423,12 @@ async function worker() {
 
   const clean = name => String(name ?? '').replace(/[^\p{L}\p{N} '._-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16) || 'Visitor';
   function roomFor() {
-    for (const room of rooms.values()) if (!room.host && room.players.size + room.held.size < AUTO_CAPACITY) return room;
+    for (const room of rooms.values()) if (!room.host && !room.city && room.players.size + room.held.size < AUTO_CAPACITY) return room;
     return newRoom();
   }
-  function newRoom(host) {
-    const code = host ? null : Array.from(randomBytes(8), byte => roomCodeAlphabet[byte & 31]).join('');
-    const room = { host, code, id: prefix + nextRoom++, createdAt: Date.now(), players: new Map(), held: new Map(), dirty: false };
+  function newRoom(host,city) {
+    const code = host || city ? null : Array.from(randomBytes(8), byte => roomCodeAlphabet[byte & 31]).join('');
+    const room = { host, city, code, id: prefix + nextRoom++, createdAt: Date.now(), players: new Map(), held: new Map(), dirty: false };
     rooms.set(room.id, room);
     if (code) process.send({ t: 'room-code-open', code, room: room.id });
     return room;
@@ -392,6 +437,7 @@ async function worker() {
     if (room.players.size || room.held.size || !rooms.delete(room.id)) return false;
     if (room.code) process.send({ t: 'room-code-close', code: room.code });
     if (room.host) process.send({ t: 'hosted-room-closed', key: room.host.key });
+    if (room.city) process.send({ t: 'paid-room-closed', code: room.city.code, revision:room.cityRevision });
     return true;
   }
   function send(socket, message) {
@@ -416,7 +462,7 @@ async function worker() {
   }
   function load(includeRooms = false) {
     let players = 0, seats = 0;
-    for (const room of rooms.values()) { players += room.players.size; if (!room.host) seats += Math.max(0, AUTO_CAPACITY - room.players.size - room.held.size); }
+    for (const room of rooms.values()) { players += room.players.size; if (!room.host && !room.city) seats += Math.max(0, AUTO_CAPACITY - room.players.size - room.held.size); }
     const roomList = includeRooms && OPS_KEY ? [...rooms.values()].map(room => ({
       id: room.id, name: roomName(room.id), worker: cluster.worker.id, createdAt: room.createdAt, theme: room.host?.theme, reserved: room.held.size,
       players: [...room.players.values()].map(p => ({ id: p.connection, name: p.name, joinedAt: p.joinedAt, country: p.country,
@@ -432,7 +478,7 @@ async function worker() {
     if (moved) Object.assign(player, moved);
     room.players.set(player.id, player);
     stats.joined++;
-    send(socket, { t: 'welcome', id: player.id, room: room.id, roomName: roomName(room.id), code: room.code, resume: player.resume, cap: CAPACITY, autoCap: AUTO_CAPACITY, theme: room.host?.theme, voice: canUseVoice(), maze:true, terrace:true, chairs:true, parkEvents:true, hideSeek:true, dispatch:true, fame:true, voiceAccount: Boolean(boutiqueKey && FEATURES_URL) });
+    send(socket, { t: 'welcome', id: player.id, room: room.id, roomName: roomName(room.id), code: room.code, city:room.city, resume: player.resume, cap: room.city ? 24 : CAPACITY, autoCap: room.city ? 24 : AUTO_CAPACITY, theme: room.host?.theme, voice: canUseVoice(), maze:true, terrace:true, chairs:true, parkEvents:true, hideSeek:true, dispatch:true, fame:true, voiceAccount: Boolean(boutiqueKey && FEATURES_URL) });
     if (player.name) roster(room);
     load();
     return player;
@@ -649,7 +695,17 @@ async function worker() {
     stats.tickMs = performance.now() - begun;
   }, TICK);
   // Budgets refill once a second; the hard limit counter resets with them.
-  setInterval(() => { for (const room of rooms.values()) for (const p of room.players.values()) { p.budget = BUDGET; p.heard = 0; } }, 1000);
+  function endPaidRoom(room) {
+    for (const player of room.players.values()) player.socket.close(4006,'This private city has ended.');
+    for (const ticket of room.held.keys()) closeInvitation(room,ticket);
+    removeEmptyRoom(room);
+  }
+  setInterval(() => {
+    for (const room of rooms.values()) {
+      if (room.city && Date.parse(room.city.expiresAt)<=Date.now()) endPaidRoom(room);
+      for (const p of room.players.values()) { p.budget = BUDGET; p.heard = 0; }
+    }
+  },1000);
   setInterval(() => {
     const now=Date.now();
     for(const room of rooms.values()){
@@ -659,6 +715,27 @@ async function worker() {
     load(true);
   }, 1000);
   if (voiceEnabled) setInterval(() => { for (const room of rooms.values()) voice.refresh(room); }, 300);
+  if (voiceEnabled && FEATURES_URL && boutiqueKey) {
+    let loadingFriends=false;
+    async function refreshVoiceFriends() {
+      if (loadingFriends) return;
+      const accounts=new Set();
+      for (const room of rooms.values()) for (const player of room.players.values()) {
+        if (player.voice?.account) accounts.add(Number(player.voice.account));
+      }
+      if (accounts.size<2) return;
+      loadingFriends=true;
+      try {
+        const url=new URL('/api/internal/voice/friends',FEATURES_URL);
+        const response=await fetch(url,{method:'POST',headers:{origin:url.origin,'content-type':'application/json',
+          'x-tradecity-room-key':boutiqueKey},body:JSON.stringify({accounts:[...accounts]}),signal:AbortSignal.timeout(2000)});
+        if (response.ok) voice.relationships(accounts,await response.json());
+      } catch {
+        // The room stops pairing voice when its last relationship snapshot expires.
+      } finally { loadingFriends=false; }
+    }
+    setInterval(refreshVoiceFriends,3000);
+  }
 
   const wss = new WebSocketServer({ noServer: true, path: '/rooms', maxPayload: voiceEnabled ? 8192 : 1024, perMessageDeflate: false });
   function attach(socket, player) {
@@ -678,9 +755,13 @@ async function worker() {
   process.on('message', (message, socket) => {
     if (message?.t === 'upgrade' && socket) {
       const reserved = message.ticket || message.invite;
-      const target = reserved ? [...rooms.values()].find(room => room.held.has(reserved)) : message.host ?
+      const target = message.city
+        ? [...rooms.values()].find(room=>room.city?.code===message.city.code) ?? newRoom(null,message.city)
+        : reserved ? [...rooms.values()].find(room => room.held.has(reserved)) : message.host ?
         [...rooms.values()].find(room => room.host?.key === message.host.key) ?? newRoom(message.host) : message.codeRoom ? rooms.get(message.codeRoom) : undefined;
-      if ((message.host || message.codeRoom) && (!target || target.players.size + target.held.size >= CAPACITY)) { socket.destroy(); return; }
+      if (message.city) { target.city=message.city; target.cityRevision=message.revision; }
+      if ((message.host || message.codeRoom || message.city) &&
+          (!target || target.players.size + target.held.size >= (message.city ? 24 : CAPACITY))) { socket.destroy(); return; }
       if (reserved && !target) { socket.destroy(); return; }
       const request = new http.IncomingMessage(socket);
       Object.assign(request, { method: 'GET', url: '/rooms', headers: message.headers });
@@ -691,6 +772,14 @@ async function worker() {
         if (message.ticket) process.send({ t: 'arrived', ticket: message.ticket });
         socket.resume();
       });
+    } else if (message?.t === 'paid-room-update') {
+      const room=[...rooms.values()].find(entry=>entry.city?.code===message.code);
+      if (room && !message.city) endPaidRoom(room);
+      else if (room) {
+        const changed=JSON.stringify(room.city)!==JSON.stringify(message.city);
+        room.city=message.city;
+        if (changed) for (const player of room.players.values()) send(player.socket,{t:'paid-city-settings',city:room.city});
+      }
     } else if (message?.t === 'fame-result') {
       const [room,id]=message.recipient;
       const player=rooms.get(room)?.players.get(id);

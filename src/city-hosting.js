@@ -1,0 +1,110 @@
+import { api, h, signInCard } from './business/kit.js';
+import { cities } from './cities.js';
+
+export const meetingSpots = {
+  'mall-crossing':'arcade',
+  'games-terrace':'games-terrace',
+  'maze-gate':'accra-park',
+  'garden-pavilion':'garden',
+  'palm-court':'palm-court',
+};
+export function cityInviteLink(code) {
+  const url=new URL('.',location.href);
+  url.search=new URLSearchParams({city:'tradecity',enter:'1',online:'1'});
+  url.hash=new URLSearchParams({privateCity:code});
+  return url.href;
+}
+
+const titleFor=kind=>kind==='clubhouse'?'Clubhouse':'Private City';
+const button=(label,onclick)=>h('button.player-secondary',{type:'button',onclick},label);
+const arrivals=cities[0].arrivals;
+const option=(value,label,selected)=>h('option',{value,selected},label);
+
+export function showCityHosting(dialog, reference) {
+  const status=h('p',{role:'status'},'Loading…');
+  const main=h('div.friends-content');
+  dialog.replaceChildren(h('header.player-panel-header',h('h2',{id:'hosting-title'},'Host a private city'),
+    button('Close',()=>dialog.close())),status,main);
+  dialog.setAttribute('aria-labelledby','hosting-title');
+  dialog.classList.add('friends-dialog');
+  if (!dialog.open) dialog.showModal();
+  const current=()=>dialog.open&&dialog.contains(main);
+
+  function checkout(kind, sandbox) {
+    const country=h('input',{required:true,minLength:2,maxLength:2,pattern:'[A-Za-z]{2}',autocapitalize:'characters',placeholder:'GH',
+      value:new Intl.Locale(navigator.language).region ?? ''});
+    const adult=h('input',{type:'checkbox',required:true});
+    const submit=h('button.district-primary',{type:'submit'},sandbox ? 'Continue to test checkout' : 'Continue to payment');
+    main.replaceChildren(h('h3',titleFor(kind)),
+      ...(sandbox ? [h('p','Xsolla sandbox checkout uses test payments.')] : []),
+      h('form.friends-form',{async onsubmit(event){
+        event.preventDefault();submit.disabled=true;status.textContent='Opening Xsolla…';
+        try {
+          const result=await api('/xsolla/checkout',{method:'POST',body:{product:kind,country:country.value,adult:adult.checked}});
+          if (current()) location.assign(result.url);
+        } catch(error){status.textContent=error.message;submit.disabled=false;}
+      }},h('label','Billing country code',country),
+      h('label.friends-checkbox',adult,'I am 18 or older'),submit,button('Back',()=>load())));
+  }
+
+  function setup(kind,pass,previous) {
+    const currentSettings=previous?.settings;
+    const hour=h('select',[ [8,'Morning'],[14,'Afternoon'],[18,'Sunset'],[21.5,'Night'] ].map(([value,label])=>
+      option(value,label,value===(currentSettings?.hour ?? 14))));
+    const meetingSpot=h('select',Object.entries(meetingSpots).map(([value,id])=>
+      option(value,arrivals.find(spot=>spot.id===id)?.name ?? value,value===(currentSettings?.meetingSpot ?? 'mall-crossing'))));
+    const submit=h('button.district-primary',{type:'submit'},previous?'Save and open':`Open ${titleFor(kind)}`);
+    main.replaceChildren(h('h3',titleFor(kind)),h('form.friends-form',{async onsubmit(event){
+      event.preventDefault();submit.disabled=true;
+      try {
+        const city=await api('/cities',{method:'POST',body:{kind,pass,settings:{hour:Number(hour.value),meetingSpot:meetingSpot.value}}});
+        if (current()) location.assign(cityInviteLink(city.code));
+      } catch(error){status.textContent=error.message;submit.disabled=false;}
+    }},h('label','Time of day',hour),h('label','Meeting spot',meetingSpot),submit,button('Back',()=>load())));
+  }
+
+  function render(state) {
+    const privateRooms=state.cities.filter(city=>city.kind==='private-city');
+    const club=state.cities.find(city=>city.kind==='clubhouse');
+    const cityRow=city=>h('li',h('span.friends-person',h('strong',titleFor(city.kind)),
+      city.expiresAt ? h('small',`Until ${new Date(city.expiresAt).toLocaleString()}`) : null),
+      h('div.friends-actions',h('a.player-secondary',{href:cityInviteLink(city.code)},'Join'),
+        button('Copy invite',async event=>{
+          const control=event.currentTarget;
+          try {await navigator.clipboard.writeText(cityInviteLink(city.code));control.textContent='Copied';}
+          catch {status.textContent=cityInviteLink(city.code);}
+        }),button(city.kind==='clubhouse'?'Close room':'End event',async()=>{
+          if (!window.confirm(`Close this ${titleFor(city.kind)} for all players?`)) return;
+          try {await api('/cities/'+city.id+'/end',{method:'POST'});await load();}
+          catch(error){status.textContent=error.message;}
+        })));
+    main.replaceChildren(
+      h('section',h('h3','Private City'),h('p','$3.99 per event · 24 hours from opening · up to 24 players'),
+        state.passes.length ? button(`Open with a pass (${state.passes.length})`,()=>setup('private-city',state.passes[0].id)) : null,
+        button('Buy a pass',()=>checkout('private-city',state.sandbox)),
+        privateRooms.length ? h('ul.friends-list',privateRooms.map(cityRow)) : null),
+      h('section',h('h3','Clubhouse'),h('p','$9.99 per month · reusable invite link · up to 24 players'),
+        state.clubhouse.active ? h('div',button(club?'Edit setup':'Set up your Clubhouse',()=>setup('clubhouse',undefined,club)),
+          state.clubhouse.canceled ? h('p',`Access until ${new Date(state.clubhouse.through).toLocaleDateString()}`) : null,
+          club&&!club.endedAt ? h('ul.friends-list',cityRow(club)) : null) : button('Get Clubhouse',()=>checkout('clubhouse',state.sandbox))),
+      state.checkout==='pending' ? button('Check payment again',()=>load()) : null);
+  }
+
+  async function load() {
+    if (!current()) return;
+    try {
+      const state=await api('/cities/me'+(reference?'?checkout='+encodeURIComponent(reference):''));
+      if (!current()) return;
+      const payment=state.sandbox?'test payment':'payment';
+      status.textContent=state.checkout==='paid'?(state.sandbox?'Test payment confirmed.':'Payment confirmed.'):
+        state.checkout==='refunded'?`This ${payment} was refunded.`:
+        state.checkout==='pending'?`Waiting for Xsolla to confirm the ${payment}.`:state.sandbox?'Sandbox · test payments only':'';
+      render(state);
+    } catch(error) {
+      if (!current()) return;
+      status.textContent=error.status===401?'':error.message;
+      if (error.status===401) signInCard(main,{title:'Sign in to host',intro:'Use your TradeCity email to buy a pass or manage your room.',onSignedIn:load});
+    }
+  }
+  void load();
+}

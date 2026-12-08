@@ -13,6 +13,7 @@ import { mountManagedAdBoards } from './managed-ad-boards.js';
 import { createEngagement } from './engagement.js';
 import * as THREE from 'three';
 import { homeUrl,selectedCity,arrival as spawn } from './cities.js';
+import { cityInviteLink,meetingSpots } from './city-hosting.js';
 import './game-ui.css';
 import './visit.css';
 import './district.css';
@@ -39,6 +40,7 @@ import { isNkutoShop } from './nkuto-dialogue.js';
 import { createMyOrders, SHOPPER_STATUS } from './real-shop.js';
 import { progress } from './progress.js';
 import { api, h } from './business/kit.js';
+import { openFriends } from './friends.js';
 import { feature, onFeaturesChanged, watchFeatures } from './platform-features.js';
 import { buildVisitWorld, counter } from './visit-world.js';
 import { createVisitOrder } from './visit-order.js';
@@ -121,6 +123,7 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
           <h2>Explore</h2>
           <button class="visit-sound" id="people-button" type="button" disabled>People</button>
           <button type="button" id="room-invite-button" class="visit-sound" hidden>Rooms</button>
+          <button type="button" id="friends-button" class="visit-sound" aria-haspopup="dialog" aria-controls="friends-dialog">Friends</button>
           <button type="button" id="assistant-map" class="visit-sound" hidden>Ask assistant for directions</button>
         </section>
         <section class="hud-menu-group" aria-label="Shopping">
@@ -185,6 +188,7 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
   <button type="button" class="voice-talk-hold" id="voice-talk" aria-label="Hold to talk" aria-pressed="false" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 10.5v1a6.5 6.5 0 0 0 13 0v-1M12 18v3.5m-3 0h6"/></svg></button>
   <dialog id="wall-fame-dialog" class="rec-dialog" data-board-game="fame" aria-labelledby="wall-fame-title"></dialog>
   <dialog id="nearby-voice-dialog" aria-label="Nearby voice"></dialog>
+  <dialog id="friends-dialog" class="friends-dialog"></dialog>
   <button type="button" id="shop-voice-prompt" class="voice-service-button voice-service-primary voice-service-hud" aria-haspopup="dialog" hidden></button>
   <dialog id="shop-voice-dialog" class="voice-service-dialog" aria-labelledby="shop-voice-title"></dialog>
   <div id="ride-strip" hidden></div>
@@ -280,6 +284,7 @@ function showPresence(state) {
 }
 const roomInviteDialog = document.querySelector('#room-invite-dialog');
 const voiceDialog = document.querySelector('#nearby-voice-dialog');
+const friendsDialog = document.querySelector('#friends-dialog');
 const shopVoiceDialog=document.querySelector('#shop-voice-dialog');
 const phoneDialog=document.querySelector('#street-phone');
 const handsetQuick=document.querySelector('#handset-quick');
@@ -290,7 +295,7 @@ const sitButton = document.querySelector('#visit-sit');
 const moveTools = document.querySelector('.visit-move-tools');
 let liftControl,phone,dispatch, riding=false, justExitedRide=false;
 let assistant;
-const openPanel = () => [dialog, mapDialog, shopDialog, ordersDialog, setupDialog, peopleDialog, roomInviteDialog, voiceDialog, shopVoiceDialog, phoneDialog, liftDialog, mazeDialog, terraceDialog, watchDialog, dispatchDialog, parkEventDialog, seekDialog, fameDialog].find(panel => panel.open);
+const openPanel = () => [dialog, mapDialog, shopDialog, ordersDialog, setupDialog, peopleDialog, roomInviteDialog, friendsDialog, voiceDialog, shopVoiceDialog, phoneDialog, liftDialog, mazeDialog, terraceDialog, watchDialog, dispatchDialog, parkEventDialog, seekDialog, fameDialog].find(panel => panel.open);
 const modalOpen = () => Boolean(openPanel());
 peopleButton.onclick = () => {
   if(liftControl?.busy())return;
@@ -300,6 +305,14 @@ peopleButton.onclick = () => {
 };
 peopleDialog.addEventListener('close', resumeWalk);
 roomInviteDialog.addEventListener('close', resumeWalk);
+friendsDialog.addEventListener('close', resumeWalk);
+document.querySelector('#friends-button').onclick = () => {
+  if (modalOpen() || liftControl?.busy()) return;
+  setHudMenu(false);
+  atlas?.manual();
+  resetInputs();
+  openFriends(friendsDialog, { room:() => social.room?.() });
+};
 phoneDialog.addEventListener('close', resumeWalk);
 function showRoomInvite(message) {
   if (!roomInviteDialog.open) {
@@ -309,6 +322,17 @@ function showRoomInvite(message) {
   const close = h('button.player-secondary', { onclick: () => roomInviteDialog.close() }, 'Close');
   const room = social.room?.();
   const header = h('header.player-panel-header', h('h1', { id: 'room-invite-title' }, room?.name || 'Join a room'), close);
+  if (room?.city) {
+    const link=cityInviteLink(room.city.code);
+    const input=h('input',{type:'url',readOnly:true,value:link,'aria-label':'Private city invite link'});
+    const copy=h('button.district-primary',{type:'button',async onclick(){
+      try {await navigator.clipboard.writeText(link);copy.textContent='Copied';}
+      catch {input.focus();input.select();}
+    }},'Copy invite');
+    roomInviteDialog.replaceChildren(header,h('label.wardrobe-field','Private city invite link',input),
+      h('div.player-actions',copy,h('a.player-secondary',{href:new URL('.',location.href).href},'Return to lobby')));
+    return;
+  }
   const expiry = message?.expires ? new Date(message.expires).toLocaleTimeString('en-GB', { timeZone: selectedCity.timeZone, hour: '2-digit', minute: '2-digit' }) : '';
   const content = h('p', { role: 'status', hidden: !message }, message?.error || (expiry ? `One seat reserved until ${expiry} local time.` : 'Reserving a seat…'));
   const form=roomCodeForm((code, status, submit)=>{
@@ -1709,7 +1733,7 @@ async function run(profile, openVoice) {
       z<doorway.z-.09&&x>-5.14&&x<5.61});
   await world.start(physics,player);
   physics.step();
-  let party, pavilion, roomTheme;
+  let party, pavilion, roomTheme, hostedCity;
   let lastMinute=-1,wasHunt=false;
   if (boutique?.equipped?.pet || boutique?.equipped?.escort) {
     import('./boutique-party.js').then(async ({ createBoutiqueParty })=>{
@@ -1730,6 +1754,24 @@ async function run(profile, openVoice) {
       const {hostedPavilion}=await import('./boutique-models.js');
       if(roomTheme===theme)pavilion=hostedPavilion(scene,theme);
     }
+  }
+  function setHostedCity(city) {
+    const left=Boolean(hostedCity && !city);
+    const entered=city?.code!==hostedCity?.code;
+    hostedCity=city;
+    lastMinute=-1;
+    if (left && !roomTheme) {
+      hostedLabel.textContent='';
+      hostedLabel.hidden=true;
+    }
+    if (!city || !entered) return;
+    hostedLabel.textContent=city.kind==='clubhouse'?'Clubhouse':'Private City';
+    hostedLabel.hidden=false;
+    const spot=selectedCity.arrivals.find(spot=>spot.id===meetingSpots[city.settings.meetingSpot]);
+    if (!spot) return;
+    const y=spot.y ?? 0;
+    Object.assign(player,{x:spot.x,y,z:spot.z,yaw:spot.yaw,pitch:spot.pitch,facing:spot.yaw,vx:0,vz:0});
+    capsule.place(spot.x,y,spot.z);
   }
   // Recorded street talk where there is a take of the line, a murmur where there isn't yet.
   // The bubble stays up as long as the recording runs.
@@ -1841,7 +1883,7 @@ async function run(profile, openVoice) {
       social=setupOnlineStreet({scene,world,player,profile,onEmote(avatar,id,look){
         const sound=showEmote(avatar,id,look),at=avatar.group.position;
         if(sound)audio.cueAt(sound,at.x,at.z,{reach:EMOTE_REACH});
-      },boutique,rides:phone,maze,terrace,dispatch,parkEvents,hideSeek,fameWall,chairMessage,onTheme:setRoomTheme,onInvitation:showRoomInvite,onPresence:showPresence,onRoomJoin(error){
+      },boutique,rides:phone,maze,terrace,dispatch,parkEvents,hideSeek,fameWall,chairMessage,onTheme:setRoomTheme,onCity:setHostedCity,onInvitation:showRoomInvite,onPresence:showPresence,onRoomJoin(error){
         if(!error)return;
         if(!modalOpen())roomInviteDialog.showModal();
         showRoomInvite({error});
@@ -1916,7 +1958,7 @@ async function run(profile, openVoice) {
       const value=pinned!==null&&!isNaN(+pinned)?`${String(Math.floor(+pinned)%24).padStart(2,'0')}:${String(Math.round((+pinned%1)*60)).padStart(2,'0')}`:clock.format(new Date());
       localTime.textContent = value;
       const [hr,min]=value.split(':').map(Number);
-      const hour=hunting?20.27:roomTheme==='palm-after-dark'?19.8:hr+min/60;
+      const hour=hunting?20.27:hostedCity ? hostedCity.settings.hour : roomTheme==='palm-after-dark'?19.8:hr+min/60;
       world.setHour(hour);
       gameHour=hour;
       nightAmount=hour>=19.5||hour<5.5?1:hour>=18.5?hour-18.5:hour<6.5?6.5-hour:0;

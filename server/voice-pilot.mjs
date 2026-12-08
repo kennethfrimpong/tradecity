@@ -36,6 +36,8 @@ function area([x, y, z]) {
 export function voiceWorker(send, report, accountFor) {
   const restricted = new Map();
   let accountRestrictions=new Map();
+  let socialAccounts=new Set(), friendPairs=new Set(), blockPairs=new Set(), socialUntil=0;
+  const pairKey=(a,b)=>`${Math.min(a,b)}:${Math.max(a,b)}`;
   const restrictedAccount=account=>(accountRestrictions.get(account)??0)>Date.now();
   const knows=(list,voice)=>list.has(voice.id) || (voice.legacyId && list.has(voice.legacyId));
   const blocked=(id,legacyId)=>Math.max(restricted.get(id)??0,restricted.get(legacyId)??0)>Date.now();
@@ -43,8 +45,14 @@ export function voiceWorker(send, report, accountFor) {
   const inReach = (a, b) => a && b && a !== b && eligible(a) && eligible(b) && a.voice.id !== b.voice.id && huntVoicePair(a,b) &&
     a.at && b.at && Math.abs(a.at[1] - b.at[1]) < 1.6 && Math.hypot(a.at[0] - b.at[0], a.at[2] - b.at[2]) < 16 &&
     area(a.at) === area(b.at) && !knows(a.voice.blocks,b.voice) && !knows(b.voice.blocks,a.voice);
-  const friends = (a,b) => knows(a.voice.contacts,b.voice) && knows(b.voice.contacts,a.voice);
-  const pair = (a,b) => inReach(a,b) && (!(a.voice.friendsOnly || b.voice.friendsOnly) || friends(a,b));
+  const pair = (a,b) => {
+    if (!inReach(a,b) || Date.now()>=socialUntil) return false;
+    const first=Number(a.voice.account), second=Number(b.voice.account);
+    if (!socialAccounts.has(first) || !socialAccounts.has(second) || first===second) return false;
+    const key=pairKey(first,second);
+    return !blockPairs.has(key) && (friendPairs.has(key) ||
+      (!a.voice.friendsOnly && !b.voice.friendsOnly && a.voice.adult && b.voice.adult));
+  };
   function refresh(room) {
     for (const p of room.players.values()) {
       if (!p.voice) continue;
@@ -54,14 +62,14 @@ export function voiceWorker(send, report, accountFor) {
         continue;
       }
       for (const [id, record] of p.voice.recent) if (Date.now() - record.at > 120_000) p.voice.recent.delete(id);
-      const reachable = [...room.players.values()].filter(other => inReach(p, other));
-      const contacts = reachable.map(other => [other.id, other.name, other.voice.id, Boolean(knows(other.voice.contacts,p.voice)),other.voice.legacyId]);
+      const reachable = [...room.players.values()].filter(other => pair(p, other));
+      const contacts = reachable.slice().sort((a,b) => a.id-b.id).map(other => [other.id, other.name, other.voice.id]);
       const key = JSON.stringify(contacts);
       if (key !== p.voice.roster) {
         p.voice.roster = key;
         send(p.socket, {t:'voice-people', people:contacts});
       }
-      const nearby = reachable.filter(other => pair(p, other))
+      const nearby = reachable
         .sort((a, b) => Math.hypot(a.at[0] - p.at[0], a.at[2] - p.at[2]) - Math.hypot(b.at[0] - p.at[0], b.at[2] - p.at[2]))
         .slice(0, 6).sort((a, b) => a.id - b.id);
       for (const other of nearby) p.voice.recent.set(other.voice.id, { at: Date.now(), name: other.name, account:other.voice.account });
@@ -80,25 +88,23 @@ export function voiceWorker(send, report, accountFor) {
       }
       const existing = verify(m.pass, 'player');
       const identity=accountFor?.(m.identity);
-      if(accountFor && (!identity || !/^\d+$/.test(identity.account) || !uuid(identity.id))){
+      if(!identity || !/^\d+$/.test(identity.account) || !uuid(identity.id)){
         send(p.socket,{t:'voice-error',error:'Sign in to use nearby voice.'});
         return;
       }
-      if(restrictedAccount(identity?.account)){
+      if(restrictedAccount(identity.account)){
         send(p.socket,{t:'voice-error',error:'Your voice access is restricted. Open Voice safety to appeal.'});
         return;
       }
-      const id=identity?.id ?? p.voiceIdentity ?? existing?.id ?? randomUUID();
-      const legacyId=identity ? existing?.id : undefined;
-      p.voiceIdentity = id;
+      const id=identity.id, legacyId=existing?.id;
       if (blocked(id,legacyId)) {
         send(p.socket, { t: 'voice-error', error: 'A moderator has temporarily restricted this voice session.' }); return;
       }
-      const expires = Date.now() + 3600_000;
-      p.voice = { id, legacyId, expires, account:identity?.account, friendsOnly: m.audience === 'friends' || m.audience === 'invite', contacts: new Set(Array.isArray(m.contacts) ? m.contacts.filter(uuid).slice(0,128) : []), peers: [], blocks: new Set(Array.isArray(m.blocks) ? m.blocks.slice(0, 32).filter(uuid) : []),
+      const expires = Math.min(Date.now() + 3600_000, identity.expires);
+      p.voice = { id, legacyId, expires, account:identity.account, adult:identity.adult===true, friendsOnly: m.audience !== 'all', peers: [], blocks: new Set(Array.isArray(m.blocks) ? m.blocks.slice(0, 32).filter(uuid) : []),
         recent: new Map(), nextReport: 0 };
       const username = `${Math.floor(expires / 1000)}:${id}`;
-      send(p.socket, { t: 'voice-ready', ...(identity ? {} : {pass:issue('player', id, expires + 180*lifetime)}),
+      send(p.socket, { t: 'voice-ready', authenticated:true, adult:p.voice.adult,
         ice: { urls: [turn + '?transport=udp', turn + '?transport=tcp'], username,
           credential: createHmac('sha1', turnSecret).update(username).digest('base64') } });
       return;
@@ -107,16 +113,6 @@ export function voiceWorker(send, report, accountFor) {
     if (!eligible(p)) return;
     if (m.t === 'voice-audience' && ['friends', 'invite', 'all'].includes(m.audience)) {
       p.voice.friendsOnly = m.audience !== 'all';
-      refresh(p.room);
-    } else if (m.t === 'voice-contact' && uuid(m.user)) {
-      const other=[...p.room.players.values()].find(other=>other.voice?.id===m.user);
-      if (m.add === false) {
-        p.voice.contacts.delete(m.user);
-        if(other?.voice.legacyId)p.voice.contacts.delete(other.voice.legacyId);
-      } else if (m.add === true && inReach(p,other)) {
-        if(other.voice.legacyId)p.voice.contacts.delete(other.voice.legacyId);
-        if(p.voice.contacts.size<128)p.voice.contacts.add(m.user);
-      }
       refresh(p.room);
     } else if (m.t === 'voice-block' && uuid(m.user) && p.voice.blocks.size < 32) {
       p.voice.blocks.add(m.user);
@@ -140,6 +136,12 @@ export function voiceWorker(send, report, accountFor) {
     }
   }
   return { refresh,receive,restrict(id,until){restricted.set(id,until);},
+    relationships(accounts,{ friends, blocks }) {
+      socialAccounts=new Set(accounts);
+      friendPairs=new Set(friends.map(([a,b])=>pairKey(a,b)));
+      blockPairs=new Set(blocks.map(([a,b])=>pairKey(a,b)));
+      socialUntil=Date.now()+10_000;
+    },
     accountPolicy(rows){accountRestrictions=new Map(rows.map(row=>[row.account,Date.parse(row.until)]));} };
 }
 

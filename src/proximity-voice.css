@@ -48,7 +48,7 @@
 }
 .proximity-voice button:hover{background:#2c483b;}
 .proximity-voice button:disabled{opacity:.55;cursor:default;}
-.proximity-voice :is(.voice-close,.voice-leave,.voice-person-action){width:44px;min-width:44px;padding:0;}
+.proximity-voice :is(.voice-close,.voice-person-action){width:44px;min-width:44px;padding:0;}
 .proximity-voice .voice-close{border-color:transparent;background:transparent;}
 .proximity-voice .voice-close:hover{background:#294638;}
 .voice-message{margin:0;padding:8px 13px;background:#2c3c32;color:#e4ecdf;font-size:12px;}

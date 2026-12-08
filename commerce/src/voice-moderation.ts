@@ -4,6 +4,7 @@ import type { Route } from './app.ts';
 import type { Sql } from './db.ts';
 import { limit, requireAdmin, requireUser } from './auth.ts';
 import { conflict, forbidden, HttpError } from './lib/errors.ts';
+import { voiceAgeAvailable } from './voice-age.ts';
 
 const key = () => process.env.BOUTIQUE_ROOM_KEY;
 const minute = 60_000;
@@ -42,10 +43,13 @@ export const voiceModerationRoutes:Route=(app,deps)=>{
     const blocked=await restriction(sql,user.id,now());
     if(blocked)return c.json({restriction:blocked});
     const accountId=String(user.id);
+    const [check]=await sql`select 1 from voice_age_checks where user_id=${user.id}`;
+    const adult=Boolean(check);
     const identity=createHmac('sha256',secret).update('voice identity:'+accountId).digest('hex');
     const id=[identity.slice(0,8),identity.slice(8,12),identity.slice(12,16),identity.slice(16,20),identity.slice(20,32)].join('-');
-    const body=Buffer.from(JSON.stringify({kind:'voice-account',account:accountId,id,expires:now().getTime()+60*minute})).toString('base64url');
-    return c.json({token:body+'.'+createHmac('sha256',secret).update(body).digest('base64url')});
+    const body=Buffer.from(JSON.stringify({kind:'voice-account',account:accountId,id,adult,expires:now().getTime()+60*minute})).toString('base64url');
+    return c.json({adult,ageCheck:voiceAgeAvailable(deps.config.preview),
+      token:body+'.'+createHmac('sha256',secret).update(body).digest('base64url')});
   });
   app.get('/voice/cases',async c=>{
     const user=requireUser(c);

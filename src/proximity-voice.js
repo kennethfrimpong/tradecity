@@ -25,20 +25,19 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
   }
   const blocks = new Set(readSaved(blockKey, []));
   const muted = new Set(), peers = new Map();
-  const contacts = new Map(readSaved('tradecity.voice.contacts', []));
   let people=[];
   const preferences = readVoicePreferences();
   let { audience, mode } = preferences;
   let volume = preferences.volume / 100;
   let capable = false, myId, ice, context, mic, pendingMic, micRevision=0;
   let speaking=false, wanted=preferences.enabled, joinTimer, nearby=[];
-  let restoreMic=wanted, restoreNotice=wanted, welcomeRevision=0, lastMeter=0;
+  let welcomeRevision=0, lastMeter=0;
   let audibleTalkers = new Set();
   let openMic=false, padHeld=false, localSource, localMeter, localUntil=0;
   const localSamples=new Float32Array(256);
   const toggleMode=()=>mode==='tap'||mode==='open';
   let openedFromActivation=false, speakerKey='';
-  let accountRequired=false, identity, checkingAccount=false, signInBlock;
+  let accountRequired=false, identity, authenticated=false, adult=false, checkingAccount=false, signInBlock;
   let note = '', reportTarget;
 
   const element = (tag, label, className) => {
@@ -69,7 +68,7 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
   const peopleCount=element('span','','voice-people-count');
   const nearbySection=h('details.voice-nearby',h('summary',uiIcon('nearby'),h('span','Nearby players'),peopleCount,uiIcon('chevron')),list);
   const audienceOptions=options('audience','Audience',[
-    ['all','Anyone nearby','nearby'],['friends','Friends only','friends'],
+    ['all','Verified adults nearby','nearby'],['friends','Friends only','friends'],
   ],audience);
   const modeOptions=options('microphone','Microphone',[
     ['hold','Hold','push-to-talk','Hold to talk'],['open','Open mic','mic'],
@@ -83,12 +82,13 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
   const primary=action('Join voice', () => primary.dataset.action==='close'?dialog.close():activate(), 'voice-primary', 'power');
   const primaryLabel=primary.querySelector('span');
   const leave=action('Turn off voice', ()=>{
-    wanted=false;restoreNotice=false;restoreMic=false;openedFromActivation=false;
+    wanted=false;openedFromActivation=false;checkingAccount=false;++welcomeRevision;
+    signInBlock.replaceChildren();
     saveVoicePreferences({ enabled: false });
     send({t:'voice-leave'});
     reset();
     render();
-  }, 'voice-leave', 'power', true);
+  }, 'voice-leave', 'power');
   function options(name,label,values,selected){
     const choices=values.map(([value,text,icon,accessible=text])=>h('label.voice-option',
       h('input',{type:'radio',name,value,checked:value===selected,'aria-label':accessible}),
@@ -122,45 +122,79 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
     context.resume().catch(renderControls);
     for(const peer of peers.values())startPlayback(peer);
   }
+  function showAgeCheck(account) {
+    const friends=action('Use Friends only',()=>{
+      audienceOptions.querySelector('[value="friends"]').checked=true;
+      void activate();
+    });
+    if (!account.ageCheck) {
+      signInBlock.replaceChildren(h('p','Adult verification is unavailable.'),friends);
+      return;
+    }
+    const region=new Intl.DisplayNames(['en'],{type:'region',fallback:'none'});
+    const localeRegion=new Intl.Locale(navigator.language).region;
+    const regions=[];
+    for (const a of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') for (const b of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') {
+      const code=a+b, name=region.of(code);
+      if (name && code!=='ZZ') regions.push({code,name});
+    }
+    regions.sort((a,b)=>a.name.localeCompare(b.name));
+    const country=h('select',{required:true,'aria-label':'Country or region'},h('option',{value:''},'Choose a country or region'),
+      regions.map(({code,name})=>h('option',{value:code,selected:code===localeRegion},name)));
+    const submit=h('button',{type:'submit'},'Send verification email');
+    const status=h('p',{role:'status'});
+    const refresh=action('I’ve verified',()=>activate());
+    signInBlock.replaceChildren(h('p','Verify that you’re 18 or older to use voice with people outside your Friends list.'),
+      h('form',{onsubmit:async event=>{
+        event.preventDefault();submit.disabled=true;
+        try {
+          const result=await api('/voice/age-check',{method:'POST',body:{country:country.value}});
+          if(result.verified && country.isConnected && dialog.open)await activate();
+          else status.textContent='Check your email for the verification link. Come back here when you’re done.';
+        } catch(error){status.textContent=error.message;}
+        finally{submit.disabled=false;}
+      }},country,submit,status),refresh,friends);
+  }
   async function activate() {
-    note='';
+    if(checkingAccount || !capable || !accountRequired)return;
     unlockAudio();
-    audience=selection(audienceOptions);
-    const previousMode=mode;
-    talk(false);
-    mode=selection(modeOptions);
-    openMic=mode==='open'&&(previousMode!=='open'||!ice||openMic);
-    saveVoicePreferences({ audience, mode, enabled:true });
-    restoreMic=false;restoreNotice=false;
-    if(ice) {
-      if(audience==='friends'){
-        acceptNearby(nearby.filter(([, , user])=>contacts.has(user) && people.some(p=>p[2]===user && p[3])));
+    const revision=++welcomeRevision;
+    const nextAudience=selection(audienceOptions), nextMode=selection(modeOptions);
+    note='';checkingAccount=true;stopMic();renderControls();
+    let account;
+    try {
+      const user=await voiceAccount(signInBlock,()=>{note='Signed in. Choose Join voice.';renderControls();});
+      if(revision!==welcomeRevision)return;
+      if(!user){note='Sign in to join voice.';return;}
+      account=await api('/voice/account');
+      if(revision!==welcomeRevision)return;
+      if(account.restriction){
+        if(ice)send({t:'voice-leave'});
+        reset(); wanted=false; note='Voice restricted. Open Voice safety for the reason and to appeal.';
+        safety.open=true;return;
       }
-      send({t:'voice-audience',audience});
+      if(nextAudience==='all'&&!account.adult){showAgeCheck(account);return;}
+    }catch(error){if(revision===welcomeRevision)note=error.message;return;}
+    finally{if(revision===welcomeRevision){checkingAccount=false;renderControls();}}
+    if(revision!==welcomeRevision || !dialog.open)return;
+    signInBlock.replaceChildren();
+    const reconnect=!ice || !authenticated || adult!==account.adult || audience!==nextAudience;
+    if(reconnect){
+      if(ice)send({t:'voice-leave'});
+      reset();
     }
-    if(mode==='off')stopMic();
-    wanted=true;
+    identity=account.token;
+    audience=nextAudience;mode=nextMode;wanted=true;
+    saveVoicePreferences({ audience, mode, enabled:true });
     openedFromActivation=true;
-    if(mode!=='off'&&!mic)void enableMic();
-    if(!ice && accountRequired) {
-      checkingAccount=true;
-      renderControls();
-      try{
-        if(!await voiceAccount(signInBlock,()=>{note='Signed in. Choose Join voice.';renderControls();})){
-          wanted=false;stopMic();note='Sign in to join voice.';return;
-        }
-        const account=await api('/voice/account');
-        if(account.restriction){
-          wanted=false;stopMic();note='Voice restricted. Open Voice safety for the reason and to appeal.';
-          safety.open=true;return;
-        }
-        identity=account.token;
-      }catch(error){wanted=false;stopMic();note=error.message;return;}
-      finally{checkingAccount=false;renderControls();}
-    }
-    if(!ice)join();
-    else finishActivation();
+    if(reconnect)join();
+    else startActivation();
     renderControls();
+  }
+  function startActivation() {
+    if(!openedFromActivation || !dialog.open || !authenticated || (audience==='all'&&!adult))return;
+    if(mode!=='off'&&!mic){void enableMic();return;}
+    finishActivation();
   }
   function finishActivation() {
     if(!ice || pendingMic || !openedFromActivation)return;
@@ -169,9 +203,9 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
     if(openMic)talk(true);
   }
   function join() {
-    if (!capable || !myId || !wanted || ice || joinTimer || !feature('nearbyVoice').enabled || (accountRequired && !identity)) return;
+    if (!capable || !myId || !wanted || ice || joinTimer || !feature('nearbyVoice').enabled || !identity) return;
     note='';
-    send({ t:'voice-join', contacts:[...contacts.keys()], pass:localStorage.getItem(playerKey), identity, blocks:[...blocks], audience });
+    send({ t:'voice-join', pass:localStorage.getItem(playerKey), identity, blocks:[...blocks], audience });
     joinTimer=setTimeout(()=>{
       joinTimer=undefined;
       if(!ice){wanted=false;stopMic();note='No response from the voice service. Try activating again.';render();}
@@ -207,7 +241,7 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
   function renderControls() {
     const active=Boolean(ice), enabled=feature('nearbyVoice');
     button.hidden=false;
-    const starting=wanted&&(!myId||capable)&&enabled.enabled;
+    const starting=Boolean(joinTimer || checkingAccount);
     const state=active?'on':starting?'starting':'off';
     iconButton(button,'waves',active?'Nearby voice settings · On':starting?'Nearby voice settings · Connecting':'Nearby voice settings · Off');
     button.dataset.voiceState=state;
@@ -227,7 +261,7 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
     if(message.textContent!==status)message.textContent=status;
     const micMode=selection(modeOptions);
     const help=micMode==='off'?'Mic off. You can still hear others.':
-      micMode==='open'?'Hands-free. Rejoining starts muted.':
+      micMode==='open'?'Enable the microphone, then tap to speak hands-free.':
       micMode==='tap'?'Tap to mute or unmute.':'Hold to speak.';
     const hotkey=!touch.matches&&(micMode==='tap'||micMode==='hold')?'V':'';
     const hintKey=hotkey+help;
@@ -238,7 +272,7 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
     if(peopleCount.textContent!==String(people.length))peopleCount.textContent=people.length;
     const needsApply=active&&(audience!==selection(audienceOptions)||mode!==micMode||mode!=='off'&&!mic);
     primary.dataset.action=active&&!needsApply?'close':'activate';
-    const nextLabel=active?(needsApply?'Apply changes':'Done'):joinTimer||checkingAccount?'Joining…':'Join voice';
+    const nextLabel=joinTimer||checkingAccount?'Joining…':micMode!=='off'&&!mic?'Enable microphone':active?(needsApply?'Apply changes':'Done'):'Join voice';
     if(primaryLabel.textContent!==nextLabel){
       primaryLabel.textContent=nextLabel;
       primary.firstElementChild.replaceWith(uiIcon(active?'check':'power'));
@@ -276,20 +310,11 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
       return;
     }
     if (!people.length) list.append(element('p', 'Nobody nearby yet.'));
-    for (const [id, name, user, requested] of people) {
+    for (const [id, name, user] of people) {
       const row = element('div', '', 'voice-row');
       row.dataset.player=id;
-      const added=contacts.has(user), connected=nearby.some(peer=>peer[0]===id);
       const label = element('strong', name);
-      const contactLabel=added?(requested?'Remove friend':'Cancel request'):(requested?'Accept friend':'Add friend');
-      const contact=action(contactLabel+' · '+name,()=>{
-        if (!added && contacts.size>=128) {note='Your contacts list is full.';render();return;}
-        if(added) contacts.delete(user); else contacts.set(user,name);
-        localStorage.setItem('tradecity.voice.contacts',JSON.stringify([...contacts]));
-        send({t:'voice-contact',user,add:!added}); render();
-      },'voice-person-action',added?'friends':'add',true);
-      row.append(label,contact);
-      if (!connected) { list.append(row); continue; }
+      row.append(label);
       const indicator=h('small.voice-speaking',{'aria-label':'Speaking',hidden:!audibleTalkers.has(id)||muted.has(user)},uiIcon('waves'));
       indicator.dataset.voiceSpeaking = id;
       label.append(indicator);
@@ -398,11 +423,11 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
     peer.playback=undefined;
     peer.playbackBlocked=false;
   }
-  function reset(releaseMic=true) {
-    if(releaseMic)stopMic();else muteOpenMic();
+  function reset() {
+    stopMic();
     clearTimeout(joinTimer);joinTimer=undefined;
     for (const id of peers.keys()) removePeer(id);
-    ice = null;
+    ice = null; authenticated=false; adult=false; openedFromActivation=false;
     nearby = []; people=[];
     audibleTalkers.clear();
     showSpeakers();
@@ -530,46 +555,31 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
     render();
   }
 
-  async function recoverMic(fromGesture = false) {
-    if(!wanted || !restoreMic || mic || pendingMic || mode==='off' || !capable) return;
-    let permission;
-    try { permission=(await navigator.permissions?.query({name:'microphone'}))?.state; } catch {}
-    if(!wanted || !restoreMic || pendingMic) return;
-    if(permission==='granted' || (!permission && fromGesture)){
-      restoreMic=false;
-      void enableMic();
-    }
-  }
-
   async function restoreSession(revision) {
-    if(!wanted || !capable) return;
-    unlockAudio();
-    if(accountRequired && !identity) {
-      checkingAccount=true;
-      renderControls();
-      try {
-        const account=await api('/voice/account');
-        if(revision!==welcomeRevision || !wanted) return;
-        if(account.restriction) throw new Error('Voice is restricted. Open Voice safety to view the decision.');
-        identity=account.token;
-      } catch(error) {
-        if(revision!==welcomeRevision || !wanted) return;
-        wanted=false;restoreNotice=false;stopMic();
-        note=error.status===401?'Open Nearby voice to sign in and resume.':error.message;
-        return;
-      } finally {
-        if(revision===welcomeRevision){checkingAccount=false;renderControls();}
+    if(!wanted || !capable || !accountRequired || ice) return;
+    checkingAccount=true;
+    renderControls();
+    try {
+      const account=await api('/voice/account');
+      if(revision!==welcomeRevision || !wanted) return;
+      if(account.restriction) throw new Error('Voice is restricted. Open Voice safety to view the decision.');
+      identity=account.token;
+      if(audience==='all'&&!account.adult){
+        audience='friends';
+        audienceOptions.querySelector('[value="friends"]').checked=true;
       }
+      join();
+    } catch(error) {
+      if(revision!==welcomeRevision || !wanted) return;
+      note=error.status===401?'Sign in to listen or speak with friends.':error.message;
+    } finally {
+      if(revision===welcomeRevision){checkingAccount=false;renderControls();}
     }
-    if(revision!==welcomeRevision || !wanted)return;
-    void recoverMic();
-    join();
   }
 
   function restoreAudioOnInput() {
     if(!wanted)return;
     if(context?.state!=='running')unlockAudio();
-    if(restoreMic)void recoverMic(true);
   }
   window.addEventListener('pointerdown', restoreAudioOnInput, true);
   window.addEventListener('keydown', restoreAudioOnInput, true);
@@ -630,33 +640,24 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
     mute:muteOpenMic,
     bindTalk,
     welcome(message) {
-      reset(!wanted || !message.voice);
+      reset();checkingAccount=false;
       capable=Boolean(message.voice && window.RTCPeerConnection && AudioOutput);
       myId=message.id;accountRequired=Boolean(message.voiceAccount);
       render();
       const revision=++welcomeRevision;
       if (capable) void restoreSession(revision);
     },
-    disconnect() { ++welcomeRevision;checkingAccount=false;reset(!wanted); myId=null;capable=false;render(); },
+    disconnect() { ++welcomeRevision;checkingAccount=false;reset(); myId=null;capable=false;render(); },
     receive(message) {
       switch (message.t) {
         case 'voice-ready':
           if(!wanted){send({t:'voice-leave'});break;}
           clearTimeout(joinTimer);joinTimer=undefined;
           ice=message.ice;
-          if(restoreNotice && mode!=='off' && !mic)note='Apply changes to enable your mic.';
-          restoreNotice=false;
-          if(message.pass)localStorage.setItem(playerKey,message.pass);
-          finishActivation();render();break;
+          authenticated=message.authenticated===true;adult=message.adult===true;
+          startActivation();render();break;
         case 'voice-people': if(ice){
           people=message.people;
-          let migrated=false;
-          for(const [,name,user,,legacyId] of people){
-            if(legacyId && legacyId!==user && contacts.has(legacyId)){
-              contacts.delete(legacyId);contacts.set(user,name);send({t:'voice-contact',user,add:true});migrated=true;
-            }
-          }
-          if(migrated)localStorage.setItem('tradecity.voice.contacts',JSON.stringify([...contacts]));
           render();
         } break;
         case 'voice-near': if (ice) acceptNearby(message.peers); break;
@@ -671,7 +672,7 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
         }
         case 'voice-policy':
           capable = Boolean(message.enabled && window.RTCPeerConnection && AudioOutput);
-          if (!capable) { reset(); restoreMic=wanted; }
+          if (!capable) { ++welcomeRevision;checkingAccount=false;reset(); }
           else if(wanted)void restoreSession(++welcomeRevision);
           note = capable ? '' : message.message || 'Nearby voice is paused.';
           render(); break;

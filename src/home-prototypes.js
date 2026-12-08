@@ -1,5 +1,5 @@
 import { roomCodeForm, roomCodeLink } from './room-code.js';
-import { h } from './business/kit.js';
+import { api, h } from './business/kit.js';
 import { connectSoundSliders, soundSliders } from './sound-levels.js';
 import '@fontsource-variable/manrope';
 import './home-prototypes.css';
@@ -12,6 +12,8 @@ import { createHomeSoundtrack, homeAudioPreference, saveHomeAudioPreference } fr
 import { createHomePreviewVoice } from './home-preview-voice.js';
 import { mountHomePlayer } from './home-player.js';
 import { showShopPicker } from './home-shop-picker.js';
+import { openFriends } from './friends.js';
+import { showCityHosting } from './city-hosting.js';
 import { cities, futureCities } from './cities.js';
 import { modelCities } from './home-diorama.js';
 import { createHomeScene } from './home-scene.js';
@@ -97,11 +99,12 @@ const icon = name => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" st
 const dot = '<i class="home-dot" aria-hidden="true"></i>';
 const brand = `<div class="home-brand"><span class="home-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>TradeCity</div>`;
 const root=document.querySelector('#app');
-root.innerHTML=`<main class="home-root" id="home-root"></main><dialog class="home-dialog" aria-labelledby="home-dialog-title"></dialog><dialog id="home-player-dialog"></dialog>`;
+root.innerHTML=`<main class="home-root" id="home-root"></main><dialog class="home-dialog" aria-labelledby="home-dialog-title"></dialog><dialog id="home-player-dialog"></dialog><dialog id="friends-dialog" class="friends-dialog"></dialog>`;
 const main=root.querySelector('main');
 connectSoundSliders(main);
 const dialog=root.querySelector('.home-dialog');
 const playerDialog=root.querySelector('#home-player-dialog');
+const friendsDialog=root.querySelector('#friends-dialog');
 const host=document.createElement('div');
 host.className='home-stage';
 host.setAttribute('role','region');
@@ -454,10 +457,12 @@ function gameLobby(){
     </div>
     <footer class="home-lobby-districts"><span>${lobbyIcon('globe')}Global</span>
       <span class="is-open">One shared world <small>Open now</small></span>
+      <button type="button" class="home-lobby-secondary home-friends-button" data-action="friends" aria-haspopup="dialog">${lobbyIcon('friends')}Friends</button>
     </footer>
   </section>`;
 }
 
+let paidHosting=false;
 const views = {lobby:gameLobby,map:livingMap,street:streetWindow,dispatch:marketDispatch,cards:cityCards,transit:nextStop,model:modelCity,night:afterHours,'street-only':streetOnly,'night-map':livingMap};
 let stage;
 let petPreview;
@@ -472,6 +477,9 @@ function sceneImage(){
 
 function render(){
   main.innerHTML=views[state.concept]();
+  if(paidHosting)main.querySelector('.home-lobby-districts')?.append(h('button.home-lobby-secondary',{
+    type:'button',dataset:{action:'host-city'},'aria-haspopup':'dialog',
+  },'Host a private city'));
   subtitle=main.querySelector('.home-preview-subtitle');
   updateHomeClock();
   main.querySelector('.home-stage-slot').append(host);
@@ -509,7 +517,7 @@ function render(){
   // The Pets tile's live pet (its own small 3D view, loaded after the page).
   if(state.concept==='lobby'&&liveHome)petPreview??=import('./home-pet-preview.js');
   petPreview?.then(module=>state.concept==='lobby'&&liveHome
-    ?module.mountPetPreview(main.querySelector('.home-lobby-tile.is-pets'),{paused:()=>dialog.open||playerDialog.open})
+    ?module.mountPetPreview(main.querySelector('.home-lobby-tile.is-pets'),{paused:()=>dialog.open||playerDialog.open||friendsDialog.open})
     :module.stopPetPreview()).catch(()=>{});
   document.title=state.concept==='lobby'?'TradeCity':liveHome?`TradeCity · ${city.label}`:`${concepts.find(item=>item.id===state.concept).name} · TradeCity`;
   scheduleRotation();
@@ -538,7 +546,7 @@ function updateStage() {
     look:()=>savedPlayerProfile()?.look??0, hero:lobbyHero.arrival,
     centered:state.centered, night:isNight(state.concept)&&state.night, originalNight:state.concept==='night',
     sundown:isNight(state.concept)&&!state.night, live:liveHome, hasPreview:isFeatured(state.city),
-    paused:state.paused, dialogOpen:()=>dialog.open||playerDialog.open,
+    paused:state.paused, dialogOpen:()=>dialog.open||playerDialog.open||friendsDialog.open,
   });
 }
 
@@ -546,7 +554,7 @@ function scheduleRotation() {
   clearTimeout(rotation);
   if(!liveHome||state.concept==='lobby'||state.paused||state.city!=='tradecity'||document.hidden||host.classList.contains('is-loading'))return;
   rotation=setTimeout(()=>{
-    if(!dialog.open&&!playerDialog.open&&!pointers.size){
+    if(!dialog.open&&!playerDialog.open&&!friendsDialog.open&&!pointers.size){
       state.stop=adjacentStop(1).id;
       main.querySelector('.home-current-area').textContent=stop().name;
       main.querySelector('.home-primary').href=visitHref();
@@ -668,13 +676,13 @@ function showVoiceDemo() {
 }
 
 function speakPreviewCue(cue) {
-  if(!previewAudio||!cue||state.paused||dialog.open||playerDialog.open||document.hidden)return;
+  if(!previewAudio||!cue||state.paused||dialog.open||playerDialog.open||friendsDialog.open||document.hidden)return;
   if(!audioGesture&&soundtrack.status==='blocked')return;
   previewVoice.speak(cue);
 }
 
 function unlockHomeAudio(event) {
-  if(!event.isTrusted||event.repeat||dialog.open||playerDialog.open)return;
+  if(!event.isTrusted||event.repeat||dialog.open||playerDialog.open||friendsDialog.open)return;
   audioGesture=true;
   soundtrack.unlock();
   previewVoice.unlock();
@@ -786,6 +794,10 @@ function click(event){
     main.querySelector('.home-continent-picker summary')?.focus({preventScroll:true});
   }else if(action==='join-room'){
     showJoinRoom();
+  }else if(action==='friends'){
+    openFriends(friendsDialog);
+  }else if(action==='host-city'){
+    showCityHosting(friendsDialog);
   }else if(action==='visit-shop'){
     showShopPicker(playerDialog,spawnHref);
   }else if(action==='pets'){
@@ -902,3 +914,9 @@ render();
 window.addEventListener('popstate',()=>{readLocation();render();});
 window.addEventListener('pageshow',event=>{if(event.persisted&&liveHome)render();});
 if(new URLSearchParams(location.search).get('home')==='gallery')showDialog('concepts');
+if(liveHome)api('/cities/status').then(result=>{
+  if(!result?.enabled && !result?.sandbox)return;
+  paidHosting=true;render();
+  const params=new URLSearchParams(location.search);
+  if(params.get('hosting')==='1')showCityHosting(friendsDialog,params.get('checkout'));
+}).catch(()=>{});
