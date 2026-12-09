@@ -6,7 +6,7 @@ import './real-shop.css';
 import { kioskShelf, kioskState, productGroup, warmKiosk } from './store-kiosk.js';
 import { uploadedThumbnail } from './store-photos.js';
 import { shopHeading } from './shop-identity.js';
-import { shopReachBadge } from './shop-reach.js';
+import { shopReachBadge, shopServiceArea } from './shop-reach.js';
 import { feature } from './platform-features.js';
 import { api, cedis, clear, h, STATUS } from './business/kit.js';
 
@@ -277,7 +277,7 @@ export function createRealCounter(dialog, viewOrder, shopHelp) {
   return {
     prepare(shop) { warmKiosk(realShelf(shop)); },
     open(shop, items, branding) {
-      store=shop.real;shelf=realShelf(shop);catalog=kioskState();identity=branding;
+      store={...shop.real,serviceArea:shopServiceArea(shop)};shelf=realShelf(shop);catalog=kioskState();identity=branding;
       dialog.classList.add('real-counter','store-kiosk');
       const attempt = active();
       if(items && !attempt) {

@@ -1,5 +1,14 @@
 import { h } from './business/kit.js';
+import { accraBrands } from './accra-brand-catalog.js';
 import './shop-reach.css';
+
+export function shopServiceArea(shop) {
+  const configured=shop.serviceArea??shop.real?.serviceArea;
+  if(configured)return configured;
+  const brand=accraBrands[shop.id];
+  if(brand?.serviceArea && (!shop.real || shop.real.name.trim().toLowerCase()===brand.name.toLowerCase()))return brand.serviceArea;
+  return null;
+}
 
 export function shopReach(area) {
   if(area?.scope==='global')return { scope:'global', label:'Global', detail:'International shipping', color:'#15554d' };

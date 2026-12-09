@@ -2,7 +2,7 @@ import { commentatorLines } from './recreation-sound.js';
 import { MathUtils, Vector3 } from 'three';
 import { accraPark, parkBenchSeat, parkBenches } from './accra-park-layout.js';
 import { arm } from './character-poses.js';
-import { CHATS } from './chatter.js';
+import { PARK_CHATS } from './chatter.js';
 import { PITCHES, talker, voiceOf } from './district-talk.js';
 import { gazeAt, turnToward, walkVelocity } from './pedestrian-motion.js';
 import { dressStreetPerson } from './street-wardrobe.js';
@@ -76,7 +76,6 @@ const seated=[
   {name:'Mawuli',model:'neighbor',top:'#5b767e',bottom:'#57463e',hair:'crop',seat:parkBenchSeat(parkBenches[4],-1)},
   {name:'Akweley',model:'customer',top:'#9a586d',bottom:'#54564e',hair:'wrap',seat:parkBenchSeat(parkBenches[7],-1)},
 ];
-const parkChats=CHATS.filter(lines=>['Chale, how far?','Ei! Long time!','Did you watch the match yesterday?','Are you coming for the wedding on Saturday?'].includes(lines[0]));
 const nearPark=({x,z})=>(z>62&&z<92&&x>-23&&x<13)||z>accraPark.front-19&&z<accraPark.back+7&&x>accraPark.left-4&&x<accraPark.right+6;
 const distance=(p,[x,z])=>Math.hypot(x-p.x,z-p.z);
 
@@ -221,7 +220,7 @@ export function parkPeople(scene,speech){
     for(const a of nearby){
       const b=nearby.find(other=>other!==a&&other.person.group.position.distanceTo(a.person.group.position)<2.8);
       if(!b)continue;
-      const pair=[a,b],lines=speech.pick(parkChats);
+      const pair=[a,b],lines=speech.pick(PARK_CHATS);
       nextChat=clock+27+speech.random()*17;
       const say=i=>{
         const npc=pair[i%2];

@@ -25,8 +25,7 @@ export function roomsUrl() {
 }
 
 export function setupOnlineStreet({ scene, world, player, profile, voiceControls, awayRest, onInvitation, onRoomJoin, onPresence, onTheme, onCity, onEmote, boutique, rides, maze, terrace, dispatch, parkEvents, hideSeek, fameWall, chairMessage }) {
-  const asked = new URLSearchParams(location.search).get('online')?.trim();
-  let name = profile?.name ?? (asked?.slice(0, 16) || localStorage.getItem('tradecity.name') || 'Visitor');
+  let name = profile?.name ?? 'Guest', profileToken=profile?.token ?? null;
   const storedLook = Number(localStorage.getItem('tradecity.look'));
   let look = profile?.look ?? (playerLooks[storedLook] ? storedLook : 0);
   let outfitRevision = 0;
@@ -81,16 +80,26 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
   function roster(list) {
     const present = new Set(list.map(([id]) => id));
     for (const id of others.keys()) if (!present.has(id)) forget(id);
-    for (const [id, who, look, premium, away] of list) {
-      if (id === me) continue;
+    for (const [id, who, look, premium, away, plate] of list) {
+      if (id === me) {name=who;continue;}
       const known = others.get(id);
-      if (known && known.look === look && known.premium === premium) { known.away=away; continue; }
+      if (known && known.look === look && known.premium === premium) {
+        known.away=away;
+        if(known.name!==who||known.plate!==plate){
+          known.name=who;known.plate=plate;
+          if(known.tag){
+            known.tag.userData.dispose();known.tag.removeFromParent();
+            known.tag=nameTag(who,plate);known.avatar.group.add(known.tag);
+          }
+        }
+        continue;
+      }
       if (known) forget(id);
-      const other = { name: who, look, premium, away, avatar: null, tag: null, frames: [], yaw: 0 };
+      const other = { name: who, plate, look, premium, away, avatar: null, tag: null, frames: [], yaw: 0 };
       others.set(id, other);
       createDressedPlayer(scene, look, premium).then(avatar => {
         if (others.get(id) !== other) { avatar.dispose(); return; }
-        other.avatar = avatar; other.tag = nameTag(who);
+        other.avatar = avatar; other.tag = nameTag(other.name,other.plate);
         avatar.group.add(other.tag); avatar.group.visible = false;
       });
     }
@@ -164,7 +173,7 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
     else { status = 'connecting'; socket = candidate; }
     candidate.onopen = () => {
       retry = 1000;
-      if (!ticket) candidate.send(JSON.stringify({ t: 'hi', name, look, wardrobe: wardrobeToken, recreationId, zone: Intl.DateTimeFormat().resolvedOptions().timeZone }));
+      if (!ticket) candidate.send(JSON.stringify({ t: 'hi', name, look, profile:profileToken, wardrobe: wardrobeToken, recreationId, zone: Intl.DateTimeFormat().resolvedOptions().timeZone }));
       lastSent = '';
     };
     candidate.onmessage = ({ data }) => {
@@ -312,15 +321,11 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
       return (frame?.[6] >> 1) === 1 && Math.hypot(frame[1] - seat.x, frame[2] - seat.y, frame[3] - seat.z) < .32;
     }),
     changeProfile(profile) {
-      if (name === profile.name && look === profile.look) return;
       if (look !== profile.look) wear(profile.look);
       name = profile.name;
       look = profile.look;
-      if (status === 'removed') return;
-      disconnect();
-      me = room = null;
-      for (const id of [...others.keys()]) forget(id);
-      connect();
+      profileToken=profile.token??null;
+      if (status==='connected' && socket?.readyState===WebSocket.OPEN) socket.send(JSON.stringify({t:'player-profile',look,profile:profileToken}));
     },
     tick(dt, speed) {
       if(hideSeek?.blocksVoice())voice.talk(false);

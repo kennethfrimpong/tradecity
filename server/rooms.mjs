@@ -20,7 +20,7 @@ import { boardReaction, boardSound } from '../src/recreation-sound.js';
 //                   binary snapshot, every TICK ms        see protocol.mjs
 import cluster from 'node:cluster';
 import http from 'node:http';
-import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import { WebSocketServer } from 'ws';
 import { activity, movementCounts, presence, RECONNECT_WINDOW } from './room-presence.mjs';
 import { normalizeRoomCode, roomCodeAlphabet, roomName } from './room-names.mjs';
@@ -421,7 +421,18 @@ async function worker() {
     report: { reporter:player.voice.id, reporterAccount:player.voice.account, reporterName:player.name, target,targetAccount,name,reason,details,room:player.room.id },
   }), boutiqueKey && FEATURES_URL ? token=>checkBoutique(token,'voice-account') : null);
 
-  const clean = name => String(name ?? '').replace(/[^\p{L}\p{N} '._-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16) || 'Visitor';
+  const clean = name => String(name ?? '').replace(/[^\p{L}\p{M}\p{N} '._-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16) || 'Visitor';
+  function applyPlayerProfile(player, message) {
+    const profile=checkBoutique(message.profile,'player-profile');
+    if(profile && typeof profile.name==='string' && ['regular','gold','lagoon','plum'].includes(profile.plate)) {
+      player.name=clean(profile.name);
+      player.plate=profile.plate;
+    } else if(!player.name) {
+      player.name=typeof message.name==='string' && /^Guest \d{4}$/.test(message.name) ? message.name : 'Guest '+randomInt(1000,10000);
+      player.plate='guest';
+    }
+    if (Number.isInteger(message.look)) player.look=Math.abs(message.look)%LOOKS;
+  }
   function roomFor() {
     for (const room of rooms.values()) if (!room.host && !room.city && room.players.size + room.held.size < AUTO_CAPACITY) return room;
     return newRoom();
@@ -457,7 +468,7 @@ async function worker() {
   }
   function roster(room) {
     room.dirty = true;   // a newcomer needs everyone's position, even people standing still
-    const message = JSON.stringify({ t: 'roster', players: [...room.players.values()].filter(p => p.name).map(p => [p.id, p.name, p.look, p.outfit ?? null, p.away]) });
+    const message = JSON.stringify({ t: 'roster', players: [...room.players.values()].filter(p => p.name).map(p => [p.id, p.name, p.look, p.outfit ?? null, p.away, p.plate]) });
     for (const p of room.players.values()) send(p.socket, message);
   }
   function load(includeRooms = false) {
@@ -499,8 +510,8 @@ async function worker() {
     if (command === 'capture') {
       if (player.transfer) return { error: 'Another move is already underway.' };
       player.transfer = ticket;
-      const { connection, name, look, outfit, at, country, zone, joinedAt } = player;
-      return { player: { connection, name, look, outfit, at, country, zone, joinedAt } };
+      const { connection, name, plate, look, outfit, at, country, zone, joinedAt } = player;
+      return { player: { connection, name, plate, look, outfit, at, country, zone, joinedAt } };
     }
     if (command === 'handoff' || command === 'cancel' || command === 'finish') {
       if (player.transfer !== ticket) return { error: 'This transfer expired.' };
@@ -630,13 +641,15 @@ async function worker() {
     let message;
     try { message = JSON.parse(data); } catch { return; }
     if (message?.t === 'hi' && !player.name) {
-      player.name = clean(message.name);
+      applyPlayerProfile(player,message);
       if(typeof message.recreationId==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(message.recreationId))
         player.recreationId=message.recreationId;
-      player.look = Number.isInteger(message.look) ? Math.abs(message.look) % LOOKS : 0;
       player.outfit = wardrobe(message.wardrobe);
       const zone = message.zone;
       player.zone = typeof zone === 'string' && zone.length <= 64 && /^(?:UTC|[A-Za-z_]+(?:\/[A-Za-z0-9_+\-]+)+)$/.test(zone) ? zone : null;
+      roster(player.room);
+    } else if (message?.t === 'player-profile' && player.name) {
+      applyPlayerProfile(player,message);
       roster(player.room);
     } else if (message?.t === 'wardrobe' && player.name) {
       const outfit = wardrobe(message.token);

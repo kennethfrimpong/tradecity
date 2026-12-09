@@ -189,7 +189,7 @@ export async function mallPeople(scene,speech){
 
   // At the till the customer asks for something from the shop and the clerk answers; browsing
   // now and then gets a comment. Only when you're close enough to hear it.
-  let seen=null, nkutoClerkEngaged=false, lastNkutoExchange=-1;
+  let seen=null, nkutoClerkEngaged=false;
   const hearing=npc=>seen&&Math.abs(npc.person.group.position.y-seen.y)<1.2&&
     Math.hypot(npc.person.group.position.x-seen.x,npc.person.group.position.z-seen.z)<15;
   function speak(npc){
@@ -201,9 +201,7 @@ export async function mallPeople(scene,speech){
       const shop=npc.layout.shop;
       if(isNkutoShop(shop)){
         if(!clerk||nkutoClerkEngaged)return;
-        const offset=1+Math.floor(speech.random()*(nkutoCounterExchanges.length-1));
-        lastNkutoExchange=(lastNkutoExchange+offset)%nkutoCounterExchanges.length;
-        const [question,answer]=nkutoCounterExchanges[lastNkutoExchange];
+        const [question,answer]=speech.pick(nkutoCounterExchanges);
         npc.counterReplyPending=true;
         function reply(){
           if(npc.mode!=='checkout'||nkutoClerkEngaged||!hearing(npc)){

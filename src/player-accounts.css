@@ -1,0 +1,8 @@
+.player-account-body { padding:0 4px 8px; }
+.player-account-form, .player-account-body .stack { display:grid; gap:10px; }
+.player-account-form p { margin:0; }
+.player-account-form input, .player-account-body input { width:100%; padding:8px 12px; font-size:16px; }
+.player-plate-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.player-plate-choice { display:grid; gap:6px; justify-items:center; padding:9px; border:var(--tc-quiet-line); border-radius:var(--tc-radius); }
+.player-plate-choice[aria-pressed=true] { outline:2px solid var(--ui-focus); outline-offset:-2px; }
+.player-plate-sample { display:block; max-width:100%; padding:5px 10px; border:2px solid var(--plate-edge); border-radius:20px; background:var(--plate-fill); color:var(--plate-ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

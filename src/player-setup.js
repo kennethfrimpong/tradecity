@@ -2,28 +2,30 @@ import { uiIcon } from './ui-icons.js';
 import { readVoicePreferences } from './voice-preferences.js';
 import * as THREE from 'three';
 import marketScreenshot from './assets/cities/accra-market-welcome.webp';
-import { api, clear, h } from './business/kit.js';
+import { clear, h } from './business/kit.js';
 import { createDressedPlayer, playerCharacters, playerLooks } from './player-looks.js';
 import { characterPortrait } from './character-portraits.js';
 import './player-setup.css';
 import './ui-theme.js'; // light, dark or Auto: a player preference, applied before panels open
 import { controllerPanel, watchControllerMenu } from './controller-setup.js';
+import { showPlayerAccount } from './player-accounts.js';
 
 const profileKey = 'tradecity.profile';
-const cleanName = value => value.normalize('NFC').replace(/[^\p{L}\p{N} '._-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16);
+const guestName = () => 'Guest '+(1000+Math.floor(Math.random()*9000));
 
 export function savedPlayerProfile() {
   try {
     const profile = JSON.parse(localStorage.getItem(profileKey));
-    if (typeof profile?.name === 'string' && cleanName(profile.name) && Number.isInteger(profile.look) && playerLooks[profile.look]) {
-      return { name: cleanName(profile.name), look: profile.look };
+    if (Number.isInteger(profile?.look) && playerLooks[profile.look]) {
+      return { name: /^Guest \d{4}$/.test(profile.name??'')?profile.name:guestName(), look:profile.look, plate:'guest' };
     }
   } catch {}
   return null;
 }
 
 export function savePlayerProfile(profile) {
-  try { localStorage.setItem(profileKey, JSON.stringify(profile)); } catch {}
+  const name=profile.plate==='guest'?profile.name:savedPlayerProfile()?.name??guestName();
+  try { localStorage.setItem(profileKey, JSON.stringify({name,look:profile.look})); } catch {}
 }
 
 const title = value => h('h1', { id: 'player-setup-title', tabIndex: -1 }, value);
@@ -49,15 +51,14 @@ export function playerOutfit(profile) {
   return playerLooks[profile?.look]?.[1] ?? '';
 }
 
-export function guestPlayerProfile(name = '') {
+export function guestPlayerProfile() {
   // Guests start in a random human look, so a room of newcomers isn't a row of identical twins.
   const humans = playerLooks.flatMap(([model], id) => model.startsWith('pet:') ? [] : [id]);
-  return { name: cleanName(name) || `Guest ${Math.floor(100 + Math.random() * 900)}`, look: humans[Math.floor(Math.random() * humans.length)] ?? 0 };
+  return { name:guestName(),look:humans[Math.floor(Math.random() * humans.length)]??0,plate:'guest' };
 }
 
-export function showArrival(dialog, enter, { returning, signOut } = {}) {
-  const requested = cleanName(new URLSearchParams(location.search).get('online') ?? '');
-  const guest = guestPlayerProfile(requested);
+export function showArrival(dialog, enter, { returning, account } = {}) {
+  const guest = returning??guestPlayerProfile();
   const finish = profile => {
     stopWatching();
     dialog.removeEventListener('cancel', cancel);
@@ -65,7 +66,7 @@ export function showArrival(dialog, enter, { returning, signOut } = {}) {
   };
   const explore = (openVoice = false) => {
     stopWatching();
-    const player = returning ?? guest;
+    const player = guest;
     savePlayerProfile(player);
     dialog.close();
     dialog.removeEventListener('cancel', cancel);
@@ -89,15 +90,15 @@ export function showArrival(dialog, enter, { returning, signOut } = {}) {
       h('div.arrival-copy', h('small.arrival-kicker', returning ? 'Welcome back' : 'TradeCity Accra'),
         title(returning ? returning.name : 'Mango Junction'),
         returning ? h('p', [playerCharacters.find(([id]) => id === look?.[0])?.[1], look?.[1]].filter(Boolean).join(' · ') || 'Your saved TradeCity profile') : null,
-        button('district-primary', returning ? 'Continue as ' + returning.name : 'Explore as guest', explore),
-        h('div.player-actions', button('player-secondary', returning ? 'Change outfit' : 'Customize character', () => {
-          showWardrobe(dialog, { profile: returning ?? { ...guest, name: requested }, finish, back: arrival, first: !returning });
+        button('district-primary','Continue as guest',explore),
+        button('player-secondary','Create account / Sign in',()=>showPlayerAccount(dialog,{look:guest.look,finish:player=>{dialog.close();finish(player);},back:arrival,account})),
+        h('div.player-actions', button('player-text','Change outfit',()=>{
+          showWardrobe(dialog,{profile:guest,finish,back:arrival,first:true});
         }), button('player-text', 'How to play', () => showPlayGuide(dialog, { online: true, start: explore, back: arrival }))),
         voiceEntry,
         h('details.arrival-options', h('summary', 'More options'),
           h('div.player-actions', button('player-text', 'Controller', () => showControllerSetup(dialog, { back: arrival, enter: explore })),
-            h('a.player-text', { href: '?city=tradecity&boutique=1' }, 'Boutique'),
-            returning && signOut ? button('player-text', 'Sign out', signOut) : null))));
+            h('a.player-text', { href: '?city=tradecity&boutique=1' }, 'Boutique')))));
   };
   arrival();
   const stopWatching=watchControllerMenu(dialog,()=>{
@@ -191,14 +192,12 @@ export function showWardrobe(dialog, { profile, finish, back, first = false }) {
   });
   let selected = options.find(option => option.looks.some(look => look.id === profile.look)) ?? options[0];
   let look = selected.looks.some(option => option.id === profile.look) ? profile.look : selected.looks[0].id;
-  const name = h('input', { value: profile.name, maxLength: 16, required: true, autocomplete: 'nickname', placeholder: 'What should friends call you?' });
   const canvas = h('canvas', { 'aria-label': 'Your selected character and outfit' });
   const status = h('span.wardrobe-status', { role: 'status' }, 'Loading outfit…');
   const preview = avatarPreview(canvas, status);
   const stage = h('div.wardrobe-stage', canvas, status);
   const characters = h('div.wardrobe-choices', { role: 'group', 'aria-label': 'Character' });
   const outfits = h('div.wardrobe-choices', { role: 'group', 'aria-label': 'Outfit' });
-  const message = h('p.setup-error', { role: 'alert' });
   let walking = false;
   const walk = button('player-preview-toggle', 'Preview walk', () => {
     walking = !walking;
@@ -244,82 +243,21 @@ export function showWardrobe(dialog, { profile, finish, back, first = false }) {
     preview.dispose();
   }
   const cancel = () => { dispose(); (back ?? close(dialog))(); };
-  function readProfile() {
-    const value = cleanName(name.value);
-    if (!value) { message.textContent = 'Enter a display name.'; name.focus(); return null; }
-    return { name: value, look };
-  }
   function usePlayer(player) {
     savePlayerProfile(player);
     dialog.close();
     finish(player);
   }
-  const account = button('player-text', 'Sign in with phone', () => {
-    const player = readProfile();
-    if (!player) return;
-    dispose();
-    showPlayerAccount(dialog, player, usePlayer, () => showWardrobe(dialog, { profile: player, finish, back, first }));
-  });
   const form = h('form.wardrobe-controls', { onsubmit: event => {
     event.preventDefault();
-    const player = readProfile();
-    if (!player) return;
     dispose();
-    usePlayer(player);
+    usePlayer({ ...(profile.name?profile:guestPlayerProfile()),look });
   } },
   h('div.wardrobe-field', h('h2', 'Character'), characters),
   h('div.wardrobe-field', h('h2', 'Outfit'), outfits),
-  h('label.wardrobe-field', 'Display name', name), message,
-  h('div.player-actions', h('button.district-primary', { type: 'submit' }, first ? 'Enter the street' : 'Save character'), account));
+  h('div.player-actions', h('button.district-primary', { type: 'submit' }, first ? 'Enter the street' : 'Save character')));
   show(dialog, 'wardrobe-panel', h('header.player-panel-header', title('Make it yours'), button('player-secondary', back ? 'Back' : 'Close', cancel)),
     h('div.wardrobe-layout', stage, form));
   dialog.addEventListener('close', dispose);
   drawChoices();
-}
-
-async function showPlayerAccount(dialog, profile, finish, back) {
-  const header = () => h('header.player-panel-header', title('Phone sign-in'), button('player-secondary', 'Back', back));
-  show(dialog, 'account-panel', header(), h('p', 'Checking sign-in…'));
-  let session;
-  try { session = await api('/auth/me'); }
-  catch (error) {
-    if (dialog.open && dialog.classList.contains('account-panel')) clear(dialog, header(), h('p.setup-error', { role: 'alert' }, error.message));
-    return;
-  }
-  if (!dialog.open || !dialog.classList.contains('account-panel')) return;
-  const preview = session.preview === true;
-  const phone = h('input', { type: 'tel', required: true, maxLength: 24, value: preview ? '020 000 0000' : session.user?.phone ?? '',
-    autocomplete: preview ? 'off' : 'tel' });
-  const code = h('input', { inputMode: 'numeric', autocomplete: 'one-time-code', pattern: '\\d{6}', maxLength: 6, required: true });
-  const problem = h('p.setup-error', { role: 'alert' });
-  const submit = h('button.district-primary', { type: 'submit' }, preview ? 'Continue with sample number' : 'Send SMS code');
-  const fields = h('div.account-fields', h('label.wardrobe-field', 'Ghana phone number', phone), preview ? h('p', 'The preview uses a demo account and skips SMS.') : null);
-  let address, verified = false;
-  const form = h('form.account-form', { onsubmit: async event => {
-    event.preventDefault();
-    problem.textContent = '';
-    submit.disabled = true;
-    try {
-      if (preview && !verified) {
-        if (!session.user || session.vendors?.length) await api('/auth/guest', { method: 'POST' });
-        verified = true;
-      } else if (!preview && !address) {
-        const number = phone.value.trim();
-        if (!/^(?:0|\+?233)?[235]\d{8}$/.test(number.replace(/[ .()-]/g, ''))) throw new Error('Enter a Ghana phone number.');
-        const { sentTo } = await api('/auth/code', { method: 'POST', body: { address: number } });
-        address = number;
-        clear(fields, h('p', `Code sent to ${sentTo}`), h('label.wardrobe-field', 'SMS code', code));
-        submit.textContent = 'Verify and continue';
-        code.focus();
-        return;
-      } else if (!verified) {
-        await api('/auth/verify', { method: 'POST', body: { address, code: code.value } });
-        verified = true;
-      }
-      await api('/auth/me', { method: 'PATCH', body: { name: profile.name } });
-      if (dialog.open && dialog.contains(form)) finish(profile);
-    } catch (error) { problem.textContent = error.message; }
-    finally { submit.disabled = false; }
-  } }, fields, problem, submit);
-  clear(dialog, header(), form);
 }

@@ -41,6 +41,7 @@ import { createMyOrders, SHOPPER_STATUS } from './real-shop.js';
 import { progress } from './progress.js';
 import { api, h } from './business/kit.js';
 import { openFriends } from './friends.js';
+import { accountLook, playerAccount, showPlayerAccount } from './player-accounts.js';
 import { feature, onFeaturesChanged, watchFeatures } from './platform-features.js';
 import { buildVisitWorld, counter } from './visit-world.js';
 import { createVisitOrder } from './visit-order.js';
@@ -1856,8 +1857,15 @@ async function run(profile, openVoice) {
   }
   // Recorded street talk where there is a take of the line, a murmur where there isn't yet.
   // The bubble stays up as long as the recording runs.
+  const heardNearby=new Map();
   world.speech.onSay(line => {
     const p = line.person.group.position;
+    if(convo?.who.person!==line.person){
+      const at=world.speech.now();
+      if(Math.hypot(p.x-player.x,p.y-player.y,p.z-player.z)>16 || at-(heardNearby.get(line.text)??-Infinity)<32)return;
+      heardNearby.delete(line.text);heardNearby.set(line.text,at);
+      if(heardNearby.size>96)heardNearby.delete(heardNearby.keys().next().value);
+    }
     if(line.cast==='nkuto')audio.interruptSpeech(p);
     audio.talk(line.recording??talkId(line.text, line.voice, line.cast), p.x, p.z, line.rate, {
       position:p, blocked:speechBlocked,
@@ -1991,7 +1999,9 @@ async function run(profile, openVoice) {
         api('/auth/me').then(me => { if (!me?.user?.phone && !me?.user?.email) leave.textContent = 'Start over as someone new'; })
           .catch(() => { leave.textContent = 'Start over as someone new'; });
         setupDialog.replaceChildren(title, h('div.player-actions',
-          h('button.player-secondary', { onclick: () => showWardrobe(setupDialog, { profile, finish(next) { profile = next; social.changeProfile(next); } }) }, 'Change look or name'),
+          h('button.player-secondary', { onclick: () => showWardrobe(setupDialog, { profile, finish(next) { profile = next; social.changeProfile(next); } }) }, 'Change outfit'),
+          h('button.player-secondary',{onclick:()=>showPlayerAccount(setupDialog,{look:profile.look,
+            finish(next){profile=next;social.changeProfile(next);setupDialog.close();}})},'Account & nameplate'),
           leave,
           h('button.player-text', { onclick: () => setupDialog.close() }, 'Back to the street')));
         setupDialog.showModal();
@@ -2166,18 +2176,22 @@ async function signOutOfPreview() {
   }
 }
 
-function startVisit() {
+async function startVisit() {
   const enter = (profile, openVoice) => run(profile, openVoice).catch(error => {
     console.error('TradeCity could not open the 3D visit:', error);
     hint.textContent = 'The 3D scene could not load. Reload the preview to try again.';
   });
   const profile = savedPlayerProfile();
-  if (visitParams.get('enter') === '1') {
-    const playerProfile = profile ?? guestPlayerProfile();
-    if (!profile) savePlayerProfile(playerProfile);
-    enter(playerProfile, visitParams.get('voice') === '1');
-  } else if (sharedStreet) showArrival(setupDialog, enter, { returning: profile, signOut: signOutOfPreview });
-  else enter(profile);
+  const account = sharedStreet ? await playerAccount().catch(()=>null) : null;
+  const openVoice=visitParams.get('voice')==='1';
+  if(account?.profile?.name){enter(accountLook(account.profile,profile?.look??0),openVoice);return;}
+  if(sharedStreet && (visitParams.get('choose-account')==='1' || visitParams.get('enter')!=='1')){
+    showArrival(setupDialog,enter,{returning:profile,account});
+  }else if(visitParams.get('enter')==='1'){
+    const guest=profile??guestPlayerProfile();
+    savePlayerProfile(guest);
+    enter(guest,openVoice);
+  }else enter(profile);
 }
 const orderCode = new URLSearchParams(location.search).get('order');
 if (/^TC-[2-9A-HJ-NP-Z]{6}$/.test(orderCode ?? '')) {

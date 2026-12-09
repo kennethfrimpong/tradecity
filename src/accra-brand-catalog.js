@@ -14,6 +14,7 @@ const nkutoGalleries = {
 };
 export const nkutoHaven = {
   name: 'Nkuto Haven', category: 'Ghanaian shea skincare', color: '#71502e',
+  serviceArea: { scope: 'global' },
   accent: '#f4c557', logo: 'nkuto-logo-light', logoWide: true, source: nkutoOrigin + '/shop/',
   catalog: [
     ['big-jar-500g', 'Big Jar 500g', 'Shea butter · 500 g', 130],
@@ -34,6 +35,7 @@ export const nkutoHaven = {
 
 export const waakyeWura = {
   name: 'Waakye Wura', category: 'Waakye & rice meals', color: '#c81025',
+  serviceArea: { scope: 'city', name: 'Accra' },
   accent: '#ffffff', logo: 'waakye-wura-logo', source: 'https://food.bolt.eu/en/137-accra/p/89280-waakye-wura-westland/',
   catalog: [
     ['Waakye Custom Pack', 'Choose a protein on the source menu', 20, 'da79a54d', true],

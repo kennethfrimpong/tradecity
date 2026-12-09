@@ -5,9 +5,10 @@
 export class ApiError extends Error {
   constructor(status, body) { super(body?.message || `Request failed (${status})`); this.status = status; this.code = body?.error; this.field = body?.field; }
 }
-export async function api(path, { method = 'GET', body, form } = {}) {
+export async function api(path, { method = 'GET', body, form, signal } = {}) {
   const res = await fetch('/api' + path, {
     method, credentials: 'same-origin',
+    signal,
     headers: body !== undefined ? { 'content-type': 'application/json' } : {},
     body: form ?? (body !== undefined ? JSON.stringify(body) : undefined),
   });
@@ -107,8 +108,8 @@ export const field = (label, input, hint) => h('label.field', h('span', label), 
 export const toggle = (label, checked, onchange) => h('label.toggle', h('input', { type: 'checkbox', checked, onchange }), h('span', label));
 
 // ── Sign-in ────────────────────────────────────────────────────────────────────────────────
-export function signInCard(root, { title, intro, onSignedIn }) {
-  const address = h('input', { type: 'text', autocomplete: 'tel email', inputMode: 'email', placeholder: '024 123 4567 or you@example.com', required: true });
+export function signInCard(root, { title, intro, onSignedIn, emailOnly = false }) {
+  const address = h('input', { type: emailOnly?'email':'text', autocomplete: emailOnly?'email':'tel email', inputMode: 'email', placeholder: emailOnly?'you@example.com':'024 123 4567 or you@example.com', required: true });
   const code = h('input', { type: 'text', inputMode: 'numeric', autocomplete: 'one-time-code', maxLength: 6, pattern: '\\d{6}', placeholder: '6-digit code', required: true });
   const note = h('p.muted');
   const send = h('button.primary', { type: 'submit' }, 'Send me a code');
@@ -124,7 +125,7 @@ export function signInCard(root, { title, intro, onSignedIn }) {
       note.textContent = `We sent a code to ${r.sentTo}.`;
       step1.hidden = true; step2.hidden = false; code.focus();
     });
-  } }, field('Phone number or email', address, 'Ghana numbers get an SMS; anyone else, an email.'), send);
+  } }, field(emailOnly?'Email address':'Phone number or email',address,emailOnly?null:'Use email if you don’t have a Ghana phone number.'),send);
   clear(root, h('section.signin.board', h('p.kicker', 'TRADECITY'), h('h1', title), h('p', intro), step1, note, step2));
   address.focus();
 }

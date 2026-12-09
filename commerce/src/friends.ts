@@ -33,14 +33,16 @@ export const friendRoutes: Route = (app, deps) => {
     const [profile] = await sql`select handle, allow_requests as "allowRequests" from friend_profiles where user_id=${id}`;
     if (!profile) return c.json({ profile:null, connections:[], blocked:[], invites:[] });
     const [connections, blocked, invites] = await Promise.all([
-      sql`select f.handle, coalesce(u.name, f.handle) as name,
+      sql`select f.handle, coalesce(p.display_name, u.name, f.handle) as name,
         case when r.accepted_at is not null then 'friend' when r.requested_by=${id} then 'outgoing' else 'incoming' end as state
         from friendships r join friend_profiles f on f.user_id=case when r.first_id=${id} then r.second_id else r.first_id end
-        join users u on u.id=f.user_id where ${id} in (r.first_id, r.second_id) order by f.handle`,
+        join users u on u.id=f.user_id left join player_profiles p on p.user_id=u.id
+        where ${id} in (r.first_id, r.second_id) order by f.handle`,
       sql`select f.handle from friend_blocks b join friend_profiles f on f.user_id=b.target_id
         where b.owner_id=${id} order by f.handle`,
-      sql`select f.handle, coalesce(u.name, f.handle) as name, i.room_code as "roomCode", i.expires_at as "expiresAt"
+      sql`select f.handle, coalesce(p.display_name, u.name, f.handle) as name, i.room_code as "roomCode", i.expires_at as "expiresAt"
         from friend_room_invites i join friend_profiles f on f.user_id=i.sender_id join users u on u.id=i.sender_id
+        left join player_profiles p on p.user_id=u.id
         where i.recipient_id=${id} and i.expires_at>${now()} order by i.expires_at desc`,
     ]);
     return c.json({ profile, connections, blocked, invites });

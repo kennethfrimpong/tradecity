@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { shopArrivals } from './shop-arrivals.js';
-import { shopReach } from './shop-reach.js';
+import { shopReach, shopServiceArea } from './shop-reach.js';
 
 export function mountShopReachSigns(scene) {
   const textures=new Map();
   for(const {shop,x,y,z,yaw} of shopArrivals){
-    const reach=shopReach(shop.serviceArea);
+    const reach=shopReach(shopServiceArea(shop));
     if(!reach)continue;
     const key=reach.scope+':'+reach.label;
     let map=textures.get(key);

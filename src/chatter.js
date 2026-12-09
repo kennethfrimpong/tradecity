@@ -30,6 +30,18 @@ export const CHATS = [
   ['Have you seen the new phones at Kasa?', 'Too expensive for me.', 'Save small, buy next month.'],
   ['Sweet Bread’s meat pie is hot now.', 'Don’t tempt me oo.', 'Just one. Come.'],
   ['I’m tired, chale.', 'It’s Friday tomorrow.', 'Thank God for Friday.'],
+  ['My cousin’s visiting from Nairobi next week.', 'Will you bring her to the market?', 'Yes. First stop is breakfast at Waakye Wura.'],
+  ['I learned a new way to say thank you today.', 'What was it?', 'Medaase. Now you know it too.'],
+  ['Do you take the same route home every day?', 'Usually. Today I want to see what’s down Lantern Row.', 'I’ll walk with you.'],
+  ['I’m sending my sister a photo of the market.', 'Where is she these days?', 'Toronto. She says she misses the colour here.'],
+  ['I thought the crossing was further down.', 'It’s right by the waakye shop.', 'Good. I’ve been carrying this bag long enough.'],
+  ['Do you have time to sit for a minute?', 'If we can find some shade.', 'There’s a free bench in Palm Court.'],
+  ['That print is beautiful. Where did you find it?', 'Across from the produce mats.', 'I’ll have a look on the way back.'],
+  ['What song is Fiifi playing?', 'I couldn’t tell you the name.', 'Let’s ask him after the next verse.'],
+  ['My friend wants to play chess, but I’ve never played.', 'You can watch a round at the terrace.', 'Then I’ll ask for a short game.'],
+  ['I started out looking for a gift.', 'What did you end up buying?', 'A mug for myself. I still need a gift.'],
+  ['Have you tried sobolo yet?', 'The one with hibiscus?', 'Yes. I like it with ginger.'],
+  ['My brother says it’s snowing where he is.', 'Meanwhile I’m looking for shade.', 'Take a picture under the palms and send it to him.'],
 ];
 // How a chat ends, said by whoever has the last word.
 export const PARTINGS = ['Okay, see you later.', 'Extend my greetings to the house.', 'Bye bye!', 'Let me go. Later!', 'Okay, we’ll talk.'];
@@ -45,6 +57,10 @@ export const CALLS = [
   ['Ei, my battery is dying.', 'I’ll call you when I reach.', 'Bye, bye.'],
   ['Did you buy the tomatoes?', 'And pepper, don’t forget.', 'Okay, see you at home.'],
   ['Boss, I’m on my way.', 'Traffic, small.', 'Ten minutes, I promise.'],
+  ['I’m at the crossing by the mall.', 'No, I’ll wait on this side.', 'Wave when you see me.'],
+  ['I picked up the print you liked.', 'The blue one, yes.', 'I’ll bring it round tomorrow.'],
+  ['Meet me at the terrace.', 'Bring the board if you have it.', 'I’ll save you a seat.'],
+  ['I’ve got the cloth with me.', 'Yes, I checked it in daylight.', 'You’ll like this colour.'],
 ];
 
 // Waiting in line.
@@ -73,6 +89,29 @@ export const COURT_CHATS = [
   ['Kofi fixed my screen in ten minutes.', 'Ten minutes? Ei, that man is good.', 'And cheap too.'],
   ['Abla is taking in my kaba for Saturday.', 'Is it ready?', 'She said come at four.'],
   ['Naa’s red red is finished already.', 'Before one o’clock? Ei!', 'Next time we come early.'],
+  ['Have you met the new tailor?', 'Not yet. Where is the shop?', 'Next to the barber in Palm Court.'],
+  ['Let’s get something cold before we go.', 'Sobolo or juice?', 'Sobolo for me. I’m still thinking about lunch.'],
+  ['Did your friend make it here from Lagos?', 'Yes. We’re meeting at the mall later.', 'Invite them to sit with us first.'],
+  ['I nearly walked past the barber again.', 'Look for the striped sign next time.', 'I’ll remember now.'],
+  ['We should take a picture together.', 'After we eat. My hands are full.', 'Fair enough. I’ll find a spot with better light.'],
+  ['That smells like lunch.', 'Kojo has the grill going.', 'Can you hold our table while I ask?'],
+];
+
+export const PARK_CHATS = [
+  ...CHATS.filter(([opening]) => [
+    'Chale, how far?', 'Ei! Long time!', 'Ete sen?', 'Good afternoon, Auntie.',
+    'Did you watch the match yesterday?', 'Who do you support this season?',
+    'This heat eh, by two o’clock I’m finished.', 'Are you coming for the wedding on Saturday?',
+    'Your braids are nice!', 'Have you eaten?', 'Did you get the job?', 'How is school?',
+  ].includes(opening)),
+  ['Shall we play one more?', 'One short game. I need to head home soon.', 'Ludo, then. You can have the first roll.'],
+  ['Did you find the middle of the maze?', 'I found the same hedge three times.', 'Try taking the left turn after the first bend.'],
+  ['Let’s meet at the Games Terrace next time.', 'Even if we get here at different times?', 'Yes. I’ll be near the board-game tables.'],
+  ['You’re early today.', 'I wanted to walk before the park got busy.', 'Good call. It’s quiet near the pond.'],
+  ['I came to watch a game.', 'Which table are you looking for?', 'Anything with an open seat. I’m still learning.'],
+  ['Do you play mancala where you’re from?', 'We play a similar game with shells.', 'Come show me how you start.'],
+  ['My auntie taught me to play Oware.', 'Did she let you win at first?', 'Never. I had to earn it.'],
+  ['There’s a breeze by the pond today.', 'Let’s take the long way back.', 'As long as we pass the benches.'],
 ];
 // Market Lane traders calling out to passers-by.
 export const TRADER_CALLS = {
@@ -153,7 +192,7 @@ export const orderFor = (shop, pick) => pick(ordersFor(shop));
 // alternate two voices of each kind so a conversation never sounds like one person; partings
 // fall to the second speaker.
 export function talkScript(shops) {
-  const chats = [...CHATS, ...COURT_CHATS];
+  const chats = [...CHATS, ...COURT_CHATS, ...PARK_CHATS];
   const lead = chats.flatMap(c => c.filter((_, i) => i % 2 === 0)), reply = chats.flatMap(c => c.filter((_, i) => i % 2));
   return {
     crowd1: [...lead, ...CALLS.flat(), ...QUEUE, ...BUMPS, ...Object.values(HELLOS).flat(), ...Object.values(REMARKS).flat(), ...Object.values(TRADER_CALLS).flat(),
@@ -167,15 +206,21 @@ export const DELIVERY = new Map([...BUMPS.map(t => [t, '[startled] ']), ...QUEUE
 // The speech bus: anyone can say something; the game draws the bubbles and plays the murmur.
 // Lines are timed on the game clock so they keep pace with the simulation.
 export function createSpeech() {
-  const active = [], recent = [], later = [];
-  let clock = 0, listener = null, seed = 9157;
+  const active = [], recent = new Map(), later = [];
+  let clock = 0, listener = null, seed = Math.floor(Math.random()*4294967296), selection=0;
   const random = () => { seed = (Math.imul(1664525, seed) + 1013904223) >>> 0; return seed / 4294967296; };
   // Pick from a list, avoiding the lines heard most recently.
   function pick(list) {
-    const fresh = list.filter(item => !recent.includes(item));
-    const choice = (fresh.length ? fresh : list)[Math.floor(random() * (fresh.length || list.length))];
-    if (typeof choice === 'string') { recent.push(choice); if (recent.length > 60) recent.shift(); }
-    return choice;
+    if(!list.length)return undefined;
+    const variants=list.map(item=>{
+      const key=typeof item==='string'?'line:'+item:Array.isArray(item)&&item.every(line=>typeof line==='string')?'script:'+JSON.stringify(item):null;
+      return {item,key,used:recent.get(key)??0};
+    });
+    const oldest=Math.min(...variants.map(item=>item.used));
+    const choices=variants.filter(item=>item.used===oldest);
+    const {item,key}=choices[Math.floor(random()*choices.length)];
+    if(key){recent.delete(key);recent.set(key,++selection);if(recent.size>512)recent.delete(recent.keys().next().value);}
+    return item;
   }
   // voice: 'f' or 'm'; cast: which recorded voice ('crowd1', 'crowd2' or 'staff'); rate: the
   // speaker's own pitch. The listener may lengthen the line to fit its recording.

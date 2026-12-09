@@ -1,0 +1,23 @@
+.home-world-ticker {
+  display:flex; align-items:center; gap:10px; min-height:42px; padding:4px 10px;
+  border:1px solid #bcb3ff5c; border-radius:8px; background:#221d40; color:#f6f2ff; cursor:pointer;
+  text-align:left; font:750 13px/1.2 var(--tc-body);
+}
+.home-world-ticker:focus-visible { outline:2px solid var(--ui-focus); outline-offset:2px; }
+.world-ticker-label { color:#75e4cb; white-space:nowrap; }
+.world-ticker-slot { display:grid; min-width:10rem; align-items:center; }
+.world-ticker-item { grid-area:1/1; display:flex; align-items:center; gap:6px; }
+.world-ticker-item b { font:inherit; }
+.world-ticker-item small { margin:0; white-space:nowrap; color:#bfb4dc; font-variant-numeric:tabular-nums; }
+.world-ticker-item.is-in { animation:world-ticker-in .45s ease both; }
+.world-ticker-item.is-out { animation:world-ticker-out .45s ease both; }
+@keyframes world-ticker-in { from { opacity:0; } to { opacity:1; } }
+@keyframes world-ticker-out { from { opacity:1; } to { opacity:0; } }
+.world-vote-list { display:grid; gap:7px; margin:0; padding:0; list-style:none; }
+.world-vote-list li { display:grid; grid-template-columns:auto minmax(0,1fr) minmax(38px,22%) 3ch; gap:8px; align-items:center; }
+.world-vote-list meter { width:100%; accent-color:var(--ui-action); }
+.world-vote-list b { text-align:right; font-variant-numeric:tabular-nums; }
+.world-vote-form { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; }
+.world-vote-form select { min-width:0; padding:8px; font-size:16px; }
+@media(max-width:540px) { .home-world-ticker { order:2; flex-basis:100%; } }
+@media(prefers-reduced-motion:reduce) { .world-ticker-item { animation:none!important; } }

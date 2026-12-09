@@ -239,6 +239,7 @@ export function createVisitSound() {
     f: ['abena-hello', 'abena-advance', 'abena-lunch', 'akosua-hello', 'ama-hello', 'adwoa-order', 'esi-order', 'naa-thanks', 'maame-thanks', 'shopF-1', 'shopF-2', 'shopF-food'],
     m: ['yaw-hello', 'yaw-call', 'kwame-order', 'kofi-thanks', 'shopM-1', 'shopM-2', 'shopM-food'],
   };
+  const lastMurmur=new Map();
   const voiceDistance = p => Math.hypot(p.x - ear.x, p.y - ear.y, p.z - ear.z);
   function sleepAt(position, blocked) {
     if(!enabled || context?.state!=='running' || voiceDistance(position)>=6 || blocked(ear,position))return;
@@ -341,7 +342,11 @@ export function createVisitSound() {
     for (const name of names) if (!buffers.has(name)) load(name);
     const loaded = names.filter(name => ready.get(name)?.length);
     if (!loaded.length || voiceDistance(position) >= 16 || seconds < .22) return false;
-    const buffer = ready.get(loaded[Math.floor(Math.random() * loaded.length)])[0];
+    const oldest=Math.min(...loaded.map(clip=>lastMurmur.get(clip)??0));
+    const choices=loaded.filter(clip=>(lastMurmur.get(clip)??0)===oldest);
+    const clip=choices[Math.floor(Math.random()*choices.length)];
+    lastMurmur.set(clip,performance.now());
+    const buffer = ready.get(clip)[0];
     const rate = spread(.93, 1.07), length = Math.min(seconds, buffer.duration / rate - .1);
     const offset = Math.random() * Math.max(0, buffer.duration - length * rate);
     const {source,filter} = speechSource('murmur', buffer, rate, position, blocked, .46, 700);

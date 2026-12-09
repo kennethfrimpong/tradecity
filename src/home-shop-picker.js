@@ -1,7 +1,7 @@
 import { h } from './business/kit.js';
 import { shopArrivals } from './shop-arrivals.js';
 import { shopIdentity } from './shop-identity.js';
-import { shopReach, shopReachBadge } from './shop-reach.js';
+import { shopReach, shopReachBadge, shopServiceArea } from './shop-reach.js';
 
 // "Visit a shop": a search box over a plain list of shops. Each row is a link that spawns you outside the
 // shop, with a small button to copy that link. Rows wrap long names instead of clipping them, and a list
@@ -52,7 +52,7 @@ export function showShopPicker(dialog, spawnHref) {
     return h('li',
       h('a.home-shop-row', { href:spawnHref(shop.id) },
         badge(shop),
-        h('span.home-shop-name', h('strong', shop.name), shop.category && h('small', shop.category), shopReachBadge(shop.shop.serviceArea))),
+        h('span.home-shop-name', h('strong', shop.name), shop.category && h('small', shop.category), shopReachBadge(shopServiceArea(shop.shop)))),
       h('button.home-shop-copy', { type:'button', 'aria-label':`Copy link to ${shop.name}`, title:'Copy link', onclick:() => copyLink(shop), innerHTML:linkIcon }));
   }
 
@@ -60,7 +60,7 @@ export function showShopPicker(dialog, spawnHref) {
   function renderShops() {
     const query = searchText(search.value.trim()).split(/\s+/);
     matches = shopArrivals.filter(shop => {
-      const reach = shopReach(shop.shop.serviceArea);
+      const reach = shopReach(shopServiceArea(shop.shop));
       const description = searchText(`${shop.name} ${shop.category} ${shop.location} ${reach?.label??''} ${reach?.detail??''}`);
       return query.every(word => description.includes(word));
     });

@@ -1,4 +1,5 @@
 import { roomCodeForm, roomCodeLink } from './room-code.js';
+import { mountWorldTicker, showWorldVote } from './world-votes.js';
 import { api, h } from './business/kit.js';
 import { connectSoundSliders, soundSliders } from './sound-levels.js';
 import '@fontsource-variable/manrope';
@@ -405,6 +406,11 @@ function spawnHref(arrival){
   url.searchParams.set('arrival',arrival);
   return url.href;
 }
+function playHref(){
+  const url=new URL(spawnHref('games-terrace'));
+  url.searchParams.set('choose-account','1');
+  return url.href;
+}
 // The featured spot can vary by visitor. Play now always starts at the same meeting spot.
 const ghanaVisitor=(()=>{
   const asked=new URLSearchParams(location.search).get('visitor');
@@ -436,7 +442,7 @@ function gameLobby(){
     <div class="home-lobby-head">
       <h1>Pick a spot.<br><span>Drop in.</span></h1>
       <div class="home-lobby-actions">
-        <a class="home-primary" href="${spawnHref('games-terrace')}">Play now${icon('arrow')}</a>
+        <a class="home-primary" href="${playHref()}">Play now${icon('arrow')}</a>
         <button type="button" class="home-lobby-secondary" data-action="visit-shop" aria-haspopup="dialog">${lobbyIcon('bag')}Visit shop</button>
         <button type="button" class="home-lobby-secondary" data-action="join-room" aria-haspopup="dialog">${lobbyIcon('friends')}Join a friend</button>
         <button type="button" class="home-lobby-pricing" data-action="host-city" aria-haspopup="dialog">Pricing &amp; upgrades</button>
@@ -457,7 +463,9 @@ function gameLobby(){
       </button>
     </div>
     <footer class="home-lobby-districts"><span>${lobbyIcon('globe')}Global</span>
-      <span class="is-open">One shared world <small>Open now</small></span>
+      <button type="button" class="home-world-ticker" data-action="world-vote" aria-label="Vote for a country world" aria-haspopup="dialog">
+        <span class="world-ticker-label">New worlds</span><span class="world-ticker-slot">Vote</span>
+      </button>
       <button type="button" class="home-lobby-secondary home-friends-button" data-action="friends" aria-haspopup="dialog">${lobbyIcon('friends')}Friends</button>
     </footer>
   </section>`;
@@ -477,6 +485,7 @@ function sceneImage(){
 
 function render(){
   main.innerHTML=views[state.concept]();
+  mountWorldTicker(main.querySelector('.home-world-ticker'));
   subtitle=main.querySelector('.home-preview-subtitle');
   updateHomeClock();
   main.querySelector('.home-stage-slot').append(host);
@@ -793,6 +802,8 @@ function click(event){
     showJoinRoom();
   }else if(action==='friends'){
     openFriends(friendsDialog);
+  }else if(action==='world-vote'){
+    showWorldVote(friendsDialog);
   }else if(action==='host-city'){
     showCityHosting(friendsDialog);
   }else if(action==='visit-shop'){

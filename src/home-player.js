@@ -4,6 +4,7 @@ import { setSoundLevel } from './sound-levels.js';
 import { api, h } from './business/kit.js';
 import { clearPlayerProfile, playerOutfit, savedPlayerProfile, showWardrobe } from './player-setup.js';
 import { readVoicePreferences, saveVoicePreferences } from './voice-preferences.js';
+import { showPlayerAccount } from './player-accounts.js';
 
 const button = (label, onclick, attributes = {}) => h('button', { type: 'button', onclick, ...attributes }, label);
 function playerIcon(symbol) {
@@ -49,6 +50,7 @@ export function mountHomePlayer(dock, dialog, enterWithVoice) {
           profile?h('small.home-outfit',playerOutfit(profile)):null)),
       h('div.home-profile-sheet-actions',
         action('wardrobe',profile?'Wardrobe':'Create character',wardrobe),
+        button('Account & nameplate',()=>showPlayerAccount(dialog,{look:profile?.look??0,finish:()=>{dialog.close();refresh();},back:showProfile})),
         action('voice','Nearby voice',showVoice),
         profile?button('Sign out',signOut):null));
   }

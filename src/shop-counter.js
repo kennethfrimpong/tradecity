@@ -8,6 +8,7 @@ import { catalogImage, catalogThumbnail } from './accra-brand-media.js';
 import { kioskShelf,kioskState,productGroup,warmKiosk } from './store-kiosk.js';
 import { warmShopImages } from './store-photos.js';
 import { applyShopIdentity, shopHeading, shopIdentity } from './shop-identity.js';
+import { shopReachBadge, shopServiceArea } from './shop-reach.js';
 
 function brandShelf(shop) {
   return {products:accraBrands[shop.id].catalog,group:p=>productGroup(p,shop.id),
@@ -54,7 +55,7 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp) {
     };
     const shelf=kioskShelf({...shelfOptions,products,photo,state:catalog,card});
     clear(dialog,
-      h('header.atlas-head',shopHeading(identity,h('small',shop.category),title),closeButton()),
+      h('header.atlas-head',shopHeading(identity,h('small',shop.category),title,shopReachBadge(shopServiceArea(shop))),closeButton()),
       h('p.brand-catalog-note','Catalog preview. In-app ordering opens when this merchant is ready.'),
       shelf,practice ? h('footer.atlas-foot.brand-catalog-actions',h('button',{type:'button','data-plating':''},'Build a practice plate')):null);
     title.focus();

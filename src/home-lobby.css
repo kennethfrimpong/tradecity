@@ -131,7 +131,6 @@
 .home-lobby-districts > span:first-child { display: inline-flex; align-items: center; gap: 6px; color: var(--tc-muted-on-dark); }
 .home-lobby-districts svg { width: 16px; height: 16px; }
 .home-lobby-districts small { margin-left: 4px; color: var(--tc-muted-on-dark); font-weight: 700; font-size: 12px; }
-.home-lobby-districts .is-open small { color: var(--tc-mint); }
 
 @media (prefers-reduced-motion: reduce) { .home-lobby-tile { transition: none; } }
 
