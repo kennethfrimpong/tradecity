@@ -25,8 +25,14 @@ const logos=[
   {id:'dice-quarter',label:'Dice Quarter',paper:'#211f42',text:'#eee9ff',word:'spaced',mark:`
     <path fill="#947be3" d="M48 12 82 29v40L48 86 14 69V29z"/>
     <path fill="#bdabfe" d="M48 12 82 29 48 45 14 29z"/><path fill="#5c46aa" d="M82 29v40L48 86V45z"/>
-    <g fill="#211f42"><ellipse cx="48" cy="29" rx="5" ry="3"/><ellipse cx="35" cy="29" rx="4" ry="2.6"/><ellipse cx="61" cy="29" rx="4" ry="2.6"/>
-    <path d="M21 44l7 4v9l-7-4zm10 5 8 4v15l-8-4zM57 50l7-3v21l-7 4zm10 0 7-4v12l-7 4z"/></g>`},
+    <g fill="#211f42"><ellipse cx="48" cy="29" rx="5" ry="3"/><ellipse cx="35" cy="29" rx="4" ry="2.6"/><ellipse cx="61" cy="29" rx="4" ry="2.6"/></g>
+    <g transform="matrix(.85 .4 0 1 14 29)" stroke="#211f42" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+      <path d="M6 10h5l5 16h15l4-11H13m3 11-2 5h17"/>
+      <circle cx="17" cy="34.5" r="2" fill="#211f42" stroke="none"/><circle cx="29" cy="34.5" r="2" fill="#211f42" stroke="none"/>
+    </g>
+    <g transform="matrix(.85 -.4 0 1 48 45)" fill="none" stroke="#eee9ff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M28 13H18a4.5 4.5 0 0 0 0 9h5a4.5 4.5 0 0 1 0 9H12m8-23v28"/>
+    </g>`},
   {id:'checkout-lane',label:'Checkout Lane',paper:'#edf0d8',text:'#243f21',word:'tight',mark:`
     <path fill="#243f21" d="M11 26h14l7 10h51L69 63H40l-4 6h36v7H24l9-16-14-26h-8z"/>
     <path fill="#dcea85" d="M37 42h36L63 57H44z"/>
