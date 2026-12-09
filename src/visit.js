@@ -45,6 +45,7 @@ import { feature, onFeaturesChanged, watchFeatures } from './platform-features.j
 import { buildVisitWorld, counter } from './visit-world.js';
 import { createVisitOrder } from './visit-order.js';
 import { createVisitPhysics, fixedStep } from './visit-physics.js';
+import { spreadArrival } from './visit-arrival.js';
 import { createVisitSound } from './visit-sound.js';
 import { line, talkId } from './voice-lines.js';
 import { conversation } from './conversations.js';
@@ -70,7 +71,8 @@ import './recreation-mobile.css';
 const storesReady = loadRealStores();
 const boutiqueReady = api('/boutique').catch(() => null);
 const visitParams = new URLSearchParams(location.search);
-const sharedStreet = import.meta.env.VITE_PREVIEW_MULTIPLAYER === '1' || visitParams.has('online') || visitParams.get('enter') === '1';
+const entryPreview = visitParams.get('entry-preview') === '1';
+const sharedStreet = !entryPreview && (import.meta.env.VITE_PREVIEW_MULTIPLAYER === '1' || visitParams.has('online') || visitParams.get('enter') === '1');
 
 const initialVoice = sharedStreet && readVoicePreferences().enabled;
 
@@ -102,19 +104,22 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
   <header class="visit-hud">
     <div class="visit-location">
       <div class="visit-place-line"><span id="visit-area" class="visit-area game-display">Mango Junction</span><time class="visit-clock" aria-label="Local time"></time></div>
+      <button type="button" id="visit-room" class="visit-room" aria-haspopup="dialog" aria-controls="room-invite-dialog" hidden>
+        <span class="visit-room-name"></span><span class="visit-room-code" hidden><span class="visit-room-code-label">Room</span><strong></strong></span>
+      </button>
       <button type="button" class="visit-order-status" hidden aria-haspopup="dialog" aria-controls="my-orders"></button>
       <span class="visit-service-note" role="status" hidden></span>
       <span class="visit-online-count" id="hosted-theme" hidden></span>
       <span id="visit-connection" class="visit-online-count" hidden></span>
-      <button type="button" id="visit-room" class="visit-room" aria-haspopup="dialog" aria-controls="room-invite-dialog" hidden></button>
+      <span id="visit-fps" class="visit-online-count visit-fps" hidden></span>
     </div>
     <div class="hud-actions">
       <div class="hud-action-row">
-      <button type="button" id="handset-quick" class="handset-quick" aria-label="Open phone" title="Phone · P" aria-haspopup="dialog" aria-controls="street-phone" hidden><i class="handset-outline" aria-hidden="true"></i></button>
+      <button type="button" id="handset-quick" class="handset-quick" aria-label="Open phone" title="Phone · P" aria-haspopup="dialog" aria-controls="street-phone" hidden><i class="handset-outline" aria-hidden="true"></i><span class="hud-action-label">Phone</span></button>
       <button type="button" id="nearby-voice" class="visit-sound hud-voice" aria-label="Nearby voice" aria-haspopup="dialog" aria-controls="nearby-voice-dialog" hidden>Voice</button>
-      <button type="button" id="emote-button" class="visit-sound hud-direct" aria-label="Emotes" title="Emotes · G" aria-haspopup="menu" disabled><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/></svg></button>
-      <button type="button" id="atlas-button" class="visit-sound hud-direct" aria-label="Neighborhood map" title="Map · M" aria-haspopup="dialog" aria-controls="district-atlas" disabled><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2V5Zm6-2v16m6-14v16"/></svg></button>
-      <button type="button" id="visit-exit" class="visit-sound hud-direct" aria-label="Leave street" title="Leave street"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4H5v16h7m-2-8h11m-4-4 4 4-4 4"/></svg></button>
+      <button type="button" id="emote-button" class="visit-sound hud-direct" aria-label="Emotes" title="Emotes · G" aria-haspopup="menu" disabled><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/></svg><span class="hud-action-label">Emotes</span></button>
+      <button type="button" id="atlas-button" class="visit-sound hud-direct" aria-label="Neighborhood map" title="Map · M" aria-haspopup="dialog" aria-controls="district-atlas" disabled><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2V5Zm6-2v16m6-14v16"/></svg><span class="hud-action-label">Map</span></button>
+      <button type="button" id="visit-exit" class="visit-sound hud-direct" aria-label="Leave street" title="Leave street"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4H5v16h7m-2-8h11m-4-4 4 4-4 4"/></svg><span class="hud-action-label">Leave street</span></button>
       <button type="button" class="visit-sound hud-more" aria-expanded="false" aria-controls="hud-menu" aria-label="Menu"><i aria-hidden="true"></i></button>
       </div>
       <div id="handset-shortcuts" class="handset-shortcuts" role="group" aria-label="Recent and suggested apps" hidden></div>
@@ -122,6 +127,7 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
       <nav class="hud-menu" id="hud-menu" aria-label="Street menu" hidden>
         <section class="hud-menu-group" aria-label="Explore">
           <h2>Explore</h2>
+          <div class="hud-mobile-actions"></div>
           <button class="visit-sound" id="people-button" type="button" disabled>People</button>
           <button type="button" id="room-invite-button" class="visit-sound" hidden>Rooms</button>
           <button type="button" id="friends-button" class="visit-sound" aria-haspopup="dialog" aria-controls="friends-dialog">Friends</button>
@@ -146,6 +152,7 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
             <button type="button" id="visit-music" class="visit-sound" aria-label="Music" aria-pressed="true">Music <b>On</b></button>
             <button type="button" id="visit-speech-bubbles" class="visit-sound" aria-label="NPC speech bubbles" aria-pressed="true">NPC speech bubbles <b>On</b></button>
             <button type="button" id="visit-quality" class="visit-sound" aria-label="Graphics quality">Graphics quality <b></b></button>
+            <button type="button" id="visit-fps-toggle" class="visit-sound" aria-pressed="false">FPS counter <b>Off</b></button>
             <a class="visit-sound" href="./credits.txt" target="_blank" rel="noopener">Credits</a>
           </div>
         </details>
@@ -268,10 +275,14 @@ const mazeDialog = document.querySelector('#park-maze-dialog');
 const liftButton = document.querySelector('#visit-lift');
 const liftDialog = document.querySelector('#mall-lift-dialog');
 const mapButton = document.querySelector('#atlas-button');
+const emoteButton = document.querySelector('#emote-button');
 const peopleDialog = document.querySelector('#street-room');
 const peopleButton = document.querySelector('#people-button');
 const roomInviteButton = document.querySelector('#room-invite-button');
 const roomButton=document.querySelector('#visit-room');
+const roomNameLabel=roomButton.querySelector('.visit-room-name');
+const roomCodeBadge=roomButton.querySelector('.visit-room-code');
+const roomCodeLabel=roomCodeBadge.querySelector('strong');
 const presenceNotice=document.querySelector('.visit-presence');
 function showPresence(state) {
   roomButton.classList.toggle('is-away', state==='away' || state==='warning');
@@ -361,7 +372,7 @@ function showRoomInvite(message) {
   }},'Reserve an invite link') : h('button.player-secondary',{type:'button',onclick:()=>{
     roomInviteDialog.close(); social.joinPublic();
   }},'Join the public street');
-  roomInviteDialog.replaceChildren(header,shareCurrent,form,h('div.player-actions',reserve),content);
+  roomInviteDialog.replaceChildren(header,...(shareCurrent ? [shareCurrent] : []),form,h('div.player-actions',reserve),content);
   if (!message?.ticket) return;
   const link = new URL(location.href);
   link.searchParams.delete('ohmygamePlaytest');
@@ -411,6 +422,39 @@ exitButton.onclick = () => {
 const orderStatus = document.querySelector('.visit-order-status');
 const localTime = document.querySelector('.visit-clock');
 const serviceNote = document.querySelector('.visit-service-note');
+const fpsToggle = document.querySelector('#visit-fps-toggle');
+const fpsCounter = document.querySelector('#visit-fps');
+const fpsPreference = 'tradecity.show-fps';
+let fpsStarted, fpsFrames = 0;
+function resetFpsCounter() {
+  fpsStarted = undefined;
+  fpsFrames = 0;
+  fpsCounter.textContent = '— FPS';
+}
+function setFpsCounter(show) {
+  fpsToggle.setAttribute('aria-pressed', String(show));
+  fpsToggle.querySelector('b').textContent = show ? 'On' : 'Off';
+  fpsCounter.hidden = !show;
+  resetFpsCounter();
+}
+try { setFpsCounter(localStorage.getItem(fpsPreference) === '1'); } catch {}
+fpsToggle.onclick = () => {
+  const show = fpsCounter.hidden;
+  setFpsCounter(show);
+  try { localStorage.setItem(fpsPreference, show ? '1' : '0'); } catch {}
+};
+document.addEventListener('visibilitychange',resetFpsCounter);
+function countDrawnFrame(timestamp) {
+  if (fpsCounter.hidden) return;
+  fpsStarted ??= timestamp;
+  const elapsed = timestamp - fpsStarted;
+  if (elapsed >= 500) {
+    fpsCounter.textContent = Math.round(fpsFrames * 1000 / elapsed) + ' FPS';
+    fpsStarted = timestamp;
+    fpsFrames = 0;
+  }
+  fpsFrames++;
+}
 let activeOrder, refreshingOrders = false;
 async function updateActiveOrders() {
   if (document.hidden || refreshingOrders) return;
@@ -507,9 +551,21 @@ const locationLabel = document.querySelector('#visit-area');
 const onlineLabel = document.querySelector('#visit-connection');
 const controls = document.querySelector('#visit-controls');
 const soundButton = document.querySelector('#visit-sound');
-// Keep controls together behind one menu on all screen sizes.
 const hudActions=document.querySelector('.hud-actions'), hudMore=document.querySelector('.hud-more');
 const hudMenu=document.querySelector('#hud-menu');
+const hudRow=hudActions.querySelector('.hud-action-row');
+const mobileActions=hudMenu.querySelector('.hud-mobile-actions');
+const compactHud=matchMedia('(max-width: 700px), (pointer: coarse) and (max-height: 500px)');
+function layoutHud() {
+  hudActions.closest('.visit-hud').toggleAttribute('data-compact',compactHud.matches);
+  if (compactHud.matches) mobileActions.append(mapButton,handsetQuick,emoteButton,exitButton);
+  else {
+    hudRow.prepend(handsetQuick);
+    hudMore.before(emoteButton,mapButton,exitButton);
+  }
+}
+layoutHud();
+compactHud.addEventListener('change',layoutHud);
 function setHudMenu(open) {
   hudMenu.hidden=!open;
   hudActions.classList.toggle('menu-open',open);
@@ -517,6 +573,7 @@ function setHudMenu(open) {
   if(open)resetInputs();
 }
 hudMore.addEventListener('click',()=>setHudMenu(hudMenu.hidden));
+emoteButton.addEventListener('click',()=>{if(compactHud.matches)setHudMenu(false);});
 hudMenu.addEventListener('click',e=>{if(e.target.closest('#people-button,#atlas-button'))setHudMenu(false);});
 addEventListener('pointerdown',e=>{if(!e.target.closest?.('.hud-actions'))setHudMenu(false);},true);
 hudActions.addEventListener('keydown', event => {
@@ -1251,8 +1308,11 @@ function updateHint() {
   const room = social.room?.();
   roomButton.hidden=!room;
   if(room){
-    const label=room.name + (room.code ? ' · ' + formatRoomCode(room.code) : '');
-    if(roomButton.textContent!==label)roomButton.textContent=label;
+    const code=formatRoomCode(room.code);
+    if(roomNameLabel.textContent!==room.name)roomNameLabel.textContent=room.name;
+    if(roomCodeLabel.textContent!==code)roomCodeLabel.textContent=code;
+    roomCodeBadge.hidden=!code;
+    const label=code ? `${room.name}, room code ${code}` : room.name;
     const title=`${label}, ${room.players} of ${room.capacity} players. Room options`;
     if(roomButton.title!==title){roomButton.title=title;roomButton.setAttribute('aria-label',title);}
   }
@@ -1715,7 +1775,6 @@ async function run(profile, openVoice) {
   }
   world.setQuality(quality.settings);
   // Play the emote right away and relay it to players nearby.
-  const emoteButton=document.querySelector('#emote-button');
   emoteButton.disabled=false;
   audio.preload(emoteSounds);
   emoteControl=emotePicker({button:emoteButton,look:()=>profile?.look??0,send(id){
@@ -1728,6 +1787,10 @@ async function run(profile, openVoice) {
   world.busker.listen(() => audio.beat('busker'));
   loader.step('Opening the shops…', .96);
   physics = await createVisitPhysics(world.obstacles,world.slabs,world.slopes);
+  if (sharedStreet) {
+    physics.step();
+    Object.assign(player,spreadArrival(spawn,physics));
+  }
   capsule = physics.character(player.x,player.z,player.y+.035);
   bikes = createStreetBikes(scene,{player,capsule,physics,bump:()=>gamepad.bump(),
     indoors:(x,z,y)=>insideMall(x,z)||Boolean(businessAt(x,z))||Boolean(currentShop(x,z,y))||inExchange(x,z)||
@@ -1770,9 +1833,9 @@ async function run(profile, openVoice) {
     hostedLabel.hidden=false;
     const spot=selectedCity.arrivals.find(spot=>spot.id===meetingSpots[city.settings.meetingSpot]);
     if (!spot) return;
-    const y=spot.y ?? 0;
-    Object.assign(player,{x:spot.x,y,z:spot.z,yaw:spot.yaw,pitch:spot.pitch,facing:spot.yaw,vx:0,vz:0});
-    capsule.place(spot.x,y,spot.z);
+    const point=spreadArrival(spot,physics);
+    Object.assign(player,point,{yaw:spot.yaw,pitch:spot.pitch,facing:spot.yaw,vx:0,vz:0});
+    capsule.place(point.x,point.y,point.z);
   }
   // Recorded street talk where there is a take of the line, a murmur where there isn't yet.
   // The bubble stays up as long as the recording runs.
@@ -1918,13 +1981,14 @@ async function run(profile, openVoice) {
       };
       if (openVoice) voiceButton.click();
     });
-  }else import('./street-room.js').then(({setupStreetRoom})=>{
+  }else if(!entryPreview) import('./street-room.js').then(({setupStreetRoom})=>{
     social=setupStreetRoom({scene,world,dialog:peopleDialog,button:peopleButton,player});
     peopleButton.disabled=false;
   });
   mapButton.disabled=false;
   controls.hidden = false;
   moveTools.hidden = false;
+  const entryEffects = entryPreview ? (await import('./entry-preview.js')).mountEntryPreview({ scene, player, effect:visitParams.get('effect') }) : null;
   loader.done();
   progress.subscribe(news => { for (const { kind } of news) if (kind === 'paid' || kind === 'cash') audio.cue(kind === 'paid' ? 'pay' : 'cash'); });
   updateActiveOrders();
@@ -2026,7 +2090,9 @@ async function run(profile, openVoice) {
     audio.update(dt,{x:player.x,y:player.y,z:player.z,fx:listenDirection.x,fz:listenDirection.z,hour:hunting?20.45:gameHour,lift:liftPhase==='ride'||liftPhase==='call',...streetSound,hunting,
     music:hunting||phone.radioPlaying()?[]:[...musicAround({x:player.x,z:player.z,y:player.y,kitchen:inRoom()},gameHour),...world.music()]});
     if(!sayLayer.hidden)drawBubbles(camera);
+    entryEffects?.tick(timestamp);
     renderer.render(scene, camera);
+    countDrawnFrame(timestamp);
   });
 
   if (import.meta.env.DEV) globalThis.__TC_DEBUG__ = { renderer, scene, camera, player, audio, physics, world,
