@@ -1,11 +1,16 @@
-// Lobby backgrounds. The Milky Way is the default (chosen 2026-12-07). The other skies stay as prototypes:
-// ?bg=<id> picks one and shows a small switcher to flip between them in place. Stars are drawn on one canvas
-// behind the lobby; the rest is CSS layers.
+// The lobby uses one inexpensive animated layer. Older starfield previews remain available by URL.
 
 import './home-backdrops.css';
 
-export const defaultBackdrop = 'milky';
+export const defaultBackdrop = 'platform';
+export const lobbyBackdrops=[
+  {id:'platform',name:'Night Platform'},
+  {id:'afterglow',name:'Afterglow'},
+  {id:'tidal',name:'Tidal'},
+  {id:'neon-rain',name:'Neon Rain'},
+];
 export const backdrops = [
+  ...lobbyBackdrops,
   { id:'current', name:'Plain' },
   { id:'space', name:'Deep space' },
   { id:'milky', name:'Milky Way' },
@@ -24,6 +29,7 @@ const skies = {
 };
 
 const layers = {
+  ...Object.fromEntries(lobbyBackdrops.map(({id})=>[id,'<div class="bd-lobby-glow"></div><div class="bd-lobby-texture"></div>'])),
   space: '<div class="bd-nebula"></div><div class="bd-planet"><i></i></div>',
   milky: '<div class="bd-band"></div>',
   aurora: '<div class="bd-aurora"><i></i><i></i><i></i></div>',
@@ -42,7 +48,7 @@ export function requestedBackdrop() {
   return backdrops.some(item => item.id === id) ? id : 'current';
 }
 
-export function mountLobbyBackdrop(section, id = requestedBackdrop() ?? defaultBackdrop, withSwitcher = requestedBackdrop() !== null, animated = withSwitcher) {
+export function mountLobbyBackdrop(section, id = requestedBackdrop() ?? defaultBackdrop, withSwitcher = requestedBackdrop() !== null, animated = true) {
   stop();
   section.querySelector('.home-backdrop')?.remove();
   section.querySelector('.home-backdrop-switch')?.remove();
@@ -53,9 +59,9 @@ export function mountLobbyBackdrop(section, id = requestedBackdrop() ?? defaultB
   const layer = document.createElement('div');
   layer.className = 'home-backdrop';
   layer.setAttribute('aria-hidden', 'true');
-  layer.innerHTML = `<canvas></canvas>${layers[id]}`;
+  layer.innerHTML = `${skies[id]?'<canvas></canvas>':''}${layers[id]}`;
   section.prepend(layer);
-  stop = starfield(layer.querySelector('canvas'), skies[id], section, animated);
+  if(skies[id])stop = starfield(layer.querySelector('canvas'), skies[id], section, animated);
 }
 
 function switcher(section, current) {

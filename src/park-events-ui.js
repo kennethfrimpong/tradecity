@@ -3,6 +3,7 @@ import { calibrateNpcMatch, npcDifficultyPicker, npcMatchNote, npcMatchSettings 
 import { ballPanel, dotsPanel, kiteCalabashPanel, newGameStats } from './park-new-game-ui.js';
 import { createPoolPlay } from './park-pool-play.js';
 import { createPiloloVisuals } from './pilolo-visuals.js';
+import { matchFeedback } from './game-sound-cues.js';
 import { createPool3D,poolRest,poolWalkStep } from './park-pool-3d.js';
 import { golfHoles } from './park-golf-rules.js';
 import { nearestParkTable } from './accra-park-layout.js';
@@ -88,7 +89,7 @@ export function dominoPanel(view,seat,move,selected,choose,animate){
     canMove&&!view.legal.length&&view.mode!=='solo'?action(view.bag?'Draw one':'Pass turn',()=>move({kind:view.bag?'draw':'pass'}),'primary'):null,
     canMove&&view.mode==='solo'?action('Next layout',()=>move({kind:'next'})):null);
 }
-export function createParkEventUI({button,dialog,strip,collect,player,send,room,onOpen,onClose,canOpen,controls,localSeat,say,stand,localAudio,resultMusic,gameCue,poolSound,poolRoll,poolStance,poolNpc,piloloSound}){
+export function createParkEventUI({button,dialog,strip,collect,player,send,room,onOpen,onClose,canOpen,controls,localSeat,say,stand,localAudio,resultMusic,gameCue,poolSound,poolRoll,poolStance,poolNpc,piloloSound,cue}){
   // 8-ball plays on its own full-screen layer (2D table or the 3D table in the park).
   let pool3d=null;
   const pool=createPoolPlay({audio:{pool:poolSound,roll:poolRoll},scene3d:{pick:(...a)=>pool3d?.pick(...a),render:o=>pool3d?.render(o)},onMode:()=>draw()});
@@ -103,6 +104,7 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
   let strokeRevision=0,nextStroke=0,strokeTimer;
   const aim={angle:0,power:56,pocket:null,cue:null};
   const result=resultPresenter(resultMusic);
+  const feedback=matchFeedback(cue);
   let selectDame=[],selectDomino=null,offset=0,botAt=0,offlineView,drawnRevision=0;
   let worldScene,findRoute,piloloVisuals,rivalActor,rivalLoading=false,rivalRoute=null,rivalStarted=null;
   const target=new THREE.Vector3();
@@ -212,6 +214,7 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
     if(selected==='eight-ball'&&(playing||pool.busy())&&tab==='play'){
       drawnRevision=view.revision;
       pool.update(view,{seat:active?.seat??0,move,names:names(),settled:()=>draw()});
+      if(!pool.busy())feedback.update(offline??active?.roundKey,view,seat);
       return pool.element;
     }
     if(modernEventGames.includes(selected)&&view.last&&view.revision!==cueRevision&&selected!=='eight-ball'){
@@ -225,6 +228,7 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
       clearTimeout(strokeTimer);strokeTimer=setTimeout(draw,shotPace(selected));
     }
     const inMotion=Date.now()<nextStroke;
+    if(!inMotion&&selected!=='pilolo')feedback.update(offline??active?.roundKey,view,seat);
     drawnRevision=view.revision;
     const isHunt=selected==='pilolo';
     const solo=view.mode==='solo';

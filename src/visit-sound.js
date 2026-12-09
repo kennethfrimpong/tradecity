@@ -3,7 +3,7 @@ import manifest from './sound-manifest.json';
 import { LINES } from './voice-lines.js';
 import { nearbyVoiceGain } from './voice-distance.js';
 import { playEntrySound } from './entry-sound.js';
-import { playPiloloSound,playResultSound,selectedResultSound } from './game-sound-cues.js';
+import { playFeedbackSound,playPiloloSound,playResultSound,selectedResultSound } from './game-sound-cues.js';
 import { createMusicRotation, fieldPlaylist, radioPlaylists, recordings } from './recorded-music.js';
 
 // TradeCity's mix: looping ambience beds that crossfade with where you are and the time of
@@ -331,7 +331,9 @@ export function createVisitSound() {
       source.connect(filter);
       source.start();
       recent.push(name); if (recent.length > 24) recent.shift();
-      onPlay(source.buffer.duration / rate);
+      const duration=source.buffer.duration/rate;
+      if(voiceDistance(position)<7&&!blocked(ear,position))duckAmbience(Math.min(duration,4));
+      onPlay(duration);
     };
     const cached = ready.get(name);
     if (cached) start(cached);
@@ -589,26 +591,29 @@ export function createVisitSound() {
     v.panner.pan.setTargetAtTime(pan,now,.1);
   }
 
+  let duckUntil=0;
+  function duckAmbience(seconds) {
+    const now=context.currentTime;
+    duckUntil=Math.max(duckUntil,now+seconds);
+    beds.gain.cancelScheduledValues(now);
+    beds.gain.setTargetAtTime(.68,now,.065);
+    beds.gain.setTargetAtTime(1,duckUntil,.16);
+  }
+  function rememberCue(cue) {
+    recent.push(cue);
+    if(recent.length>24)recent.shift();
+  }
   function resultMusic(tone) {
     if (!enabled || context?.state !== 'running') return;
-    const set=selectedResultSound();
-    if(set){playResultSound(context,sfx,set,tone);return;}
-    if (!musicOn) return;
-    const notes = tone==='win'||tone==='complete' ? [60,64,67,72,76,79,76,72] :
-      tone==='draw' ? [57,60,64,69] : [64,60,57,60];
-    const start=context.currentTime+.04;
-    for(const [index,note] of notes.entries()){
-      const beat=start+index*.18, oscillator=context.createOscillator(), gain=context.createGain();
-      oscillator.type='sine';oscillator.frequency.value=440*2**((note-69)/12);
-      gain.gain.setValueAtTime(.001,beat);
-      gain.gain.exponentialRampToValueAtTime(.58,beat+.045);
-      gain.gain.exponentialRampToValueAtTime(.001,beat+(index===notes.length-1?1.35:.52));
-      oscillator.connect(gain).connect(musicBus);
-      oscillator.start(beat);oscillator.stop(beat+1.4);
-      oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};
-    }
-    recent.push('result-'+tone);
-    if(recent.length>12)recent.shift();
+    duckAmbience(.75);
+    playResultSound(context,sfx,selectedResultSound(),tone);
+    rememberCue('result-'+tone);
+  }
+  function feedback(cue) {
+    if (!enabled || context?.state !== 'running') return;
+    if(cue!=='countdown')duckAmbience(.36);
+    playFeedbackSound(context,sfx,cue);
+    rememberCue('feedback-'+cue);
   }
   // Made songs are kept for a while; the ones nobody has played for longest go first.
   function tidy() {
@@ -865,7 +870,7 @@ export function createVisitSound() {
     toggle: () => setEnabled(!enabled),
     get enabled() { return enabled; },
     interruptSpeech,
-    resultMusic,
+    resultMusic,feedback,
     gameCue,
     pool: poolSound,
     poolRoll,

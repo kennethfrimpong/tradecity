@@ -185,3 +185,24 @@
   /* Once the live pet shows, the still portrait under it steps aside. */
   .home-lobby-tile:has(.home-pet-stage.is-ready)::before { background: radial-gradient(circle at 50% 35%, #FF3D8B55, transparent 70%), var(--tc-violet); }
 }
+
+.home-lobby-hero[data-live-preview=false] .home-stage-back{
+  animation:home-hero-pan 22s ease-in-out infinite alternate;
+  will-change:transform;
+}
+.home-lobby-hero[data-live-preview=false] .home-stage-slot::after{
+  content:'';position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(ellipse at 16% 18%,#ffce7c44,transparent 60%);
+  animation:home-hero-light 13s ease-in-out infinite alternate;
+}
+@keyframes home-hero-pan{
+  from{transform:translate3d(0,0,0) scale(1.035)}
+  to{transform:translate3d(-1.3%,1%,0) scale(1.10)}
+}
+@keyframes home-hero-light{
+  from{opacity:.2;transform:translate3d(-5%,0,0)}
+  to{opacity:.65;transform:translate3d(7%,2%,0)}
+}
+@media(prefers-reduced-motion:reduce){
+  .home-lobby-hero[data-live-preview=false] .home-stage-back,.home-lobby-hero[data-live-preview=false] .home-stage-slot::after{animation:none;will-change:auto}
+}

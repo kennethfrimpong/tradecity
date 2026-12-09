@@ -24,7 +24,7 @@ export function roomsUrl() {
   return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/rooms`;
 }
 
-export function setupOnlineStreet({ scene, world, player, profile, voiceControls, awayRest, onInvitation, onRoomJoin, onPresence, onTheme, onCity, onEmote, boutique, rides, maze, terrace, dispatch, parkEvents, hideSeek, fameWall, chairMessage }) {
+export function setupOnlineStreet({ scene, world, player, profile, voiceControls, awayRest, onInvitation, onRoomJoin, onRoomReady, onPresence, onTheme, onCity, onEmote, boutique, rides, maze, terrace, dispatch, parkEvents, hideSeek, fameWall, chairMessage }) {
   let name = profile?.name ?? 'Guest', profileToken=profile?.token ?? null;
   const storedLook = Number(localStorage.getItem('tradecity.look'));
   let look = profile?.look ?? (playerLooks[storedLook] ? storedLook : 0);
@@ -208,6 +208,7 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
         parkEvents?.connection(message.parkEvents===true);
         hideSeek?.connection(message.hideSeek===true);
         fameWall?.connection(message.fame===true);
+        if(joiningCode||joiningCity||(joiningInvite&&!recovering))onRoomReady?.();
         if(joiningCode) (onResult ?? onRoomJoin)?.(null);
       }
       else if (candidate === socket && message.t==='paid-city-settings' && joinedCity && message.city?.code===joinedCity.code) {

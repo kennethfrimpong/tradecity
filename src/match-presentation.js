@@ -46,11 +46,7 @@ export function resultPresenter(playMusic) {
   return (key,{tone,title,detail,stats=[],rank,ranked,board,rankLabel='Accra weekly rank',actions=[],note})=>{
     const reveal=shown!==key;
     if(reveal){shown=key;playMusic?.(tone);}
-    const celebrate=reveal&&(tone==='win'||tone==='complete');
-    const particles=celebrate?h('div.match-confetti',{'aria-hidden':'true'},Array.from({length:28},(_,i)=>
-      h('i',{style:`--x:${(i*37)%100}%;--lag:${(i%7)*59}ms;--spin:${i*47}deg;--drift:${(i%9-4)*13}px;--paper:${['#FF3D8B','#FFD43B','#2DD4E8','#3DDC84','#6B5FD6'][i%5]}`}))):null;
-    if(reveal)hero=h('div.match-result-hero',h('span.match-result-icon',{'aria-hidden':'true'}, {win:'✦',complete:'✦',loss:'↗',draw:'='}[tone]),
-      h('h2',title),detail?h('p',detail):null,particles);
+    if(reveal)hero=matchReveal(tone,title,detail);
     const standing= rank?.rank ? [`#${rank.rank}`,rankLabel] : !ranked ? ['Practice','Leaderboard'] :
       board?.saved===false ? ['Unavailable',rankLabel] : board?.saved===true ? ['Outside ranked places',rankLabel] :
       board ? ['—',rankLabel] : ['Updating…',rankLabel];
@@ -61,6 +57,19 @@ export function resultPresenter(playMusic) {
         note?h('aside.match-result-note',uiIcon('spark'),h('div',h('strong',note.title),h('span',note.detail))):null,
         h('div.match-result-actions',actions),gameSponsor('park-game-results')));
   };
+}
+
+export function matchReveal(tone,title,detail) {
+  const motion=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const win=tone==='win'||tone==='complete';
+  const colors=['#FF62A1','#FFD65E','#6FF0EB','#A3F19D','#B9A4FF'];
+  const effect=motion?h('div.match-finale',{'aria-hidden':'true',dataset:{effect:win?'confetti':tone}},
+    win?Array.from({length:38},(_,i)=>h('i',{style:
+      `--x:${(i*37)%100}%;--lag:${(i%8)*45}ms;--spin:${i*47}deg;--drift:${(i%9-4)*17}px;--paper:${colors[i%colors.length]}`})):
+      [h('i'),h('i')]):null;
+  if(effect)setTimeout(()=>effect.remove(),2500);
+  return h('div.match-result-hero',effect,h('span.match-result-icon',{'aria-hidden':'true'},
+    {win:'✦',complete:'✦',loss:'↓',draw:'='}[tone]),h('h2',title),detail?h('p',detail):null);
 }
 
 const gameMarks={'kite-calabash':'✦',dots:'▦','eight-ball':'❽','mini-golf':'⚑',chess:'♞',oware:'● ● ●',ludo:'⚄',dame:'●',dominoes:'⚂',pilolo:'✦',maze:'▥',seek:'◒',dispatch:'⇥'};

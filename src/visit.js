@@ -46,6 +46,7 @@ import { feature, onFeaturesChanged, watchFeatures } from './platform-features.j
 import { buildVisitWorld, counter } from './visit-world.js';
 import { createVisitOrder } from './visit-order.js';
 import { createVisitPhysics, fixedStep } from './visit-physics.js';
+import { angleBetween,easePlayerVelocity,settleBlockedVelocity,turnPlayer } from './player-motion.js';
 import { spreadArrival } from './visit-arrival.js';
 import { createEntryEffect, nextEntryEffect } from './entry-effects.js';
 import { createAwayRest } from './away-rest.js';
@@ -358,6 +359,7 @@ function showRoomInvite(message) {
     status.textContent='Joining…';
     social.joinRoom(code, error=>{
       if(!error){roomInviteDialog.close();return;}
+      audio.feedback('connection-error');
       status.textContent=error;
       submit.disabled=false;
     });
@@ -467,6 +469,8 @@ async function updateActiveOrders() {
   refreshingOrders = true;
   try {
     const { orders } = await api('/orders/active');
+    if(activeOrder?.code&&activeOrder.code===orders[0]?.code&&activeOrder.status!==orders[0].status&&
+      ['ready','out_for_delivery'].includes(orders[0].status))audio.feedback('order-ready');
     activeOrder = orders[0];
     orderStatus.hidden = !activeOrder;
     if (activeOrder) orderStatus.textContent = activeOrder.count > 1 ? `${activeOrder.count} active orders` : SHOPPER_STATUS[activeOrder.status];
@@ -491,7 +495,7 @@ const shopHelp=shopVoice(shopVoiceDialog,document.querySelector('#shop-voice-pro
     else if(state!=='offered'&&state!=='active')assistant?.stop();
   },
 });
-const retail = createShopCounter(shopDialog,resumeWalk,openOrders,shopHelp);
+const retail = createShopCounter(shopDialog,resumeWalk,openOrders,shopHelp,cue=>audio.feedback(cue));
 const myOrders = createMyOrders(ordersDialog, resumeWalk);
 function openOrders(code, fromPayment = false) {
   if (modalOpen() || liftControl?.busy()) return;
@@ -1141,7 +1145,7 @@ const tableWatch=createTableWatchUI({dialog:watchDialog,controls:boardControls,o
   send:message=>social.chairAction?.(message)});
 watchButton.onclick=()=>{if(watchTarget&&!modalOpen())tableWatch.open(watchTarget.tableId);};
 const terrace=createTerraceUI({button:terraceButton,dialog:terraceDialog,player,send:message=>social.sendActivity?.(message),
-  room:()=>social.room?.(),onOpen:openRecreation,onClose:resumeWalk,controls:boardControls,practice,resultMusic:audio.resultMusic,stand:()=>standUp(false),say:tableCue,localAudio:(...args)=>gamesAudio?.local(...args)});
+  room:()=>social.room?.(),onOpen:openRecreation,onClose:resumeWalk,controls:boardControls,practice,resultMusic:audio.resultMusic,cue:audio.feedback,stand:()=>standUp(false),say:tableCue,localAudio:(...args)=>gamesAudio?.local(...args)});
 const parkEvents=createParkEventUI({
   button:parkEventButton,dialog:parkEventDialog,strip:document.querySelector('#park-event-strip'),collect:piloloStickButton,
   player,send:message=>social.sendActivity?.(message),room:()=>social.room?.(),onOpen:openRecreation,onClose:resumeWalk,canOpen:()=>!modalOpen(),controls:boardControls,resultMusic:audio.resultMusic,gameCue:audio.gameCue,say:tableCue,localAudio:(...args)=>gamesAudio?.local(...args),stand:()=>standUp(false),
@@ -1152,6 +1156,7 @@ const parkEvents=createParkEventUI({
   poolSound:(...args)=>audio.pool?.(...args),
   poolRoll:(...args)=>audio.poolRoll?.(...args),
   piloloSound:audio.pilolo,
+  cue:audio.feedback,
 });
 const hideSeek=createHideSeekUI({
   button:seekButton,dialog:seekDialog,hud:document.querySelector('#seek-hud'),blind:document.querySelector('#seek-blind'),
@@ -1201,6 +1206,7 @@ const inRoom = () => player.z < doorway.z - .09 && player.x > -5.14 && player.x 
 
 function resetInputs() {
   keys.clear();
+  player.vx=player.vz=0;
   lastInputAngle = null;
   stick.x = 0;
   stick.y = 0;
@@ -1339,7 +1345,7 @@ const desiredMovement = new THREE.Vector2();
 let inputHeading = 0;
 let lastInputAngle = null;
 let freeLookUntil = 0;
-const angleDelta = (to, from) => Math.atan2(Math.sin(to-from), Math.cos(to-from));
+const angleDelta = angleBetween;
 
 // At the pool table the player walks round to the cue ball and bends over the shot.
 let poolStanding=false;
@@ -1391,7 +1397,7 @@ function move(dt) {
     jumpRequested=false;
     return bikes.step(dt,{throttle:held?0:clamp(vertical,-1,1),turn:held?0:clamp(steering,-1,1)});
   }
-  if (modalOpen()||hideSeek.locked()) return 0;
+  if (isPaused||hideSeek.locked()) { player.vx=player.vz=0; return 0; }
   const horizontal = Number(keys.has('d')) - Number(keys.has('a')) + stick.x + pad.x;
   const turn = Number(keys.has('arrowright')) - Number(keys.has('arrowleft')) + pad.lookX;
   player.yaw += turn * dt * 1.55;
@@ -1424,6 +1430,7 @@ function move(dt) {
   const cosYaw = Math.cos(inputHeading);
   desiredMovement.set(horizontal * cosYaw + vertical * sinYaw, horizontal * sinYaw - vertical * cosYaw);
   if (desiredMovement.lengthSq() > 1) desiredMovement.normalize();
+  if (!hasInput) desiredMovement.set(0,0);
   const target=atlas?.target();
   if(target){
     desiredMovement.set(target[0]-player.x,target[1]-player.z);
@@ -1436,21 +1443,19 @@ function move(dt) {
   }
   const moving=desiredMovement.lengthSq()>.005;
   const direction = Math.atan2(desiredMovement.x,-desiredMovement.y);
-  if(moving) player.facing+=clamp(angleDelta(direction,player.facing),-5.6*dt,5.6*dt);
+  if(moving) player.facing=turnPlayer(player.facing,direction,dt,true);
+  else if(turn&&!drag) player.facing=turnPlayer(player.facing,player.yaw,dt,false);
   if(hasInput && !target && !turn && !drag && performance.now()>freeLookUntil){
     player.yaw+=angleDelta(direction,player.yaw)*(1-Math.exp(-dt*2.7));
   }
-  const pivotScale = moving ? .19+.81*Math.max(0,Math.cos(angleDelta(direction,player.facing))) : 1;
   const focus=atlas?.look();
   if(!moving && focus && !drag && !turn && performance.now()>freeLookUntil){
     const toward=Math.atan2(focus[0]-player.x,player.z-focus[1]);
     player.yaw+=angleDelta(toward,player.yaw)*(1-Math.exp(-dt*4));
-    player.facing+=angleDelta(toward,player.facing)*(1-Math.exp(-dt*5));
+    player.facing=turnPlayer(player.facing,toward,dt,false);
   }
-  const speed = (player.crouched?1.48:keys.has('shift') || stick.sprint || pad.sprint ? sprintSpeed : walkSpeed)*pivotScale;
-  const ease = 1 - Math.exp(-dt * (player.grounded === false ? 1.45 : desiredMovement.lengthSq() ? 7 : 10));
-  player.vx = lerp(player.vx, desiredMovement.x * speed, ease);
-  player.vz = lerp(player.vz, desiredMovement.y * speed, ease);
+  const speed = player.crouched?1.48:keys.has('shift') || stick.sprint || pad.sprint ? sprintSpeed : walkSpeed;
+  easePlayerVelocity(player,desiredMovement.x,desiredMovement.y,speed,dt);
 
   const oldX = player.x;
   const oldZ = player.z;
@@ -1462,8 +1467,9 @@ function move(dt) {
   player.jumpVelocity = motion.verticalSpeed;
   player.grounded = motion.grounded;
   player.pose = player.crouched ? crouchPose : motion.grounded ? 0 : 3;
-  const distance = Math.hypot(player.x - oldX, player.z - oldZ);
-  return distance;
+  const dx=player.x-oldX,dz=player.z-oldZ;
+  settleBlockedVelocity(player,dx,dz,dt);
+  return Math.hypot(dx,dz);
 }
 
 const camera = new THREE.PerspectiveCamera(58, 1, .075, 128);
@@ -1975,8 +1981,13 @@ async function run(profile, openVoice) {
       social=setupOnlineStreet({scene,world,player,profile,onEmote(avatar,id,look){
         const sound=showEmote(avatar,id,look),at=avatar.group.position;
         if(sound)audio.cueAt(sound,at.x,at.z,{reach:EMOTE_REACH});
-      },boutique,awayRest,rides:phone,maze,terrace,dispatch,parkEvents,hideSeek,fameWall,chairMessage,onTheme:setRoomTheme,onCity:setHostedCity,onInvitation:showRoomInvite,onPresence:showPresence,onRoomJoin(error){
+      },boutique,awayRest,rides:phone,maze,terrace,dispatch,parkEvents,hideSeek,fameWall,chairMessage,onTheme:setRoomTheme,onCity:setHostedCity,onInvitation(message){
+        if(message.ticket)audio.feedback('invite');
+        else if(message.error)audio.feedback('connection-error');
+        showRoomInvite(message);
+      },onRoomReady:()=>audio.feedback('joined'),onPresence:showPresence,onRoomJoin(error){
         if(!error)return;
+        audio.feedback('connection-error');
         if(!modalOpen())roomInviteDialog.showModal();
         showRoomInvite({error});
       },voiceControls: {

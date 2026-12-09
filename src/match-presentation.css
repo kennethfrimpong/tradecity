@@ -10,9 +10,10 @@
 .match-player[data-reaction="true"] .match-face{animation:match-reaction .64s ease-out}
 @keyframes match-reaction{30%{transform:translateY(-4px) rotate(-6deg);box-shadow:0 0 0 3px #a87237}}
 .match-result{margin:10px 14px 16px;border:1px solid #7a6749;border-radius:13px;overflow:hidden;background:#fff6e5;color:#24271e}
-.match-result-hero{position:relative;isolation:isolate;overflow:hidden;display:grid;justify-items:center;gap:7px;padding:21px 16px 23px;text-align:center;color:#ffedc7;background:radial-gradient(ellipse at top,#526e50,#18312b 77%)}
-.match-result[data-tone="loss"] .match-result-hero{background:radial-gradient(ellipse at top,#596176,#252c3d 78%)}
-.match-result[data-tone="draw"] .match-result-hero{background:radial-gradient(ellipse at top,#796a57,#3d362f 78%)}
+.match-result-hero{position:relative;isolation:isolate;overflow:hidden;display:grid;justify-items:center;gap:8px;padding:25px 16px 27px;text-align:center;color:#fff4db;background:radial-gradient(ellipse at 50% 12%,#465277,#25264a 62%,#17152e)}
+.match-result[data-tone="loss"] .match-result-hero{background:radial-gradient(ellipse at top,#654657,#2e263c 78%);color:#ffe9ee}
+.match-result[data-tone="draw"] .match-result-hero{background:radial-gradient(ellipse at top,#335e67,#1c303d 78%);color:#e8ffff}
+.match-result-hero>:not(.match-finale){position:relative;z-index:1}
 .match-result-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;border:1px solid #eed69b;color:#ffe3a1;font:700 1.22rem/1 system-ui}
 .match-result h2{margin:0;font:650 clamp(2rem,5.6vw,3.5rem)/1.05 "Fraunces Variable",Georgia,serif;letter-spacing:-.045em}
 .match-result p{margin:0;line-height:1.35}
@@ -25,14 +26,21 @@
 .match-result-actions button{flex:1 1 105px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:7px 10px}
 .match-result-body > .game-sponsor{margin:0}
 .rec-dialog > .rec-footer:has(> span:empty):not(:has(button)){padding-bottom:0}
-.match-confetti{position:absolute;inset:0;pointer-events:none}
-.match-confetti i{position:absolute;top:-13px;left:var(--x);width:5px;height:10px;border-radius:1px;background:var(--paper);animation:match-paper 1.7s var(--lag) ease-in both}
-@keyframes match-paper{from{transform:rotate(var(--spin))}60%{opacity:.88}to{transform:translate(var(--drift),230px) rotate(calc(var(--spin) + 280deg));opacity:0}}
+.match-finale{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.match-finale i{position:absolute;display:block}
+.match-finale[data-effect=confetti] i{top:-15px;left:var(--x);width:6px;height:11px;border-radius:1px;background:var(--paper);animation:match-paper 1.65s var(--lag) cubic-bezier(.19,.64,.42,1) both}
+.match-finale[data-effect=confetti] i:nth-child(3n+1){border-radius:50%;width:7px;height:7px}
+.match-finale[data-effect=loss] i,.match-finale[data-effect=draw] i{inset:-25% 20%;border:1px solid #d4b1d8a8;border-radius:50%;animation:match-loss 1s ease-out both}
+.match-finale[data-effect=draw] i{border-color:#a3e4f4c4;animation-name:match-draw}
+.match-finale i:nth-child(2){animation-delay:.18s}
+@keyframes match-paper{from{transform:rotate(var(--spin));opacity:0}16%,63%{opacity:.88}to{transform:translate(var(--drift),229px) rotate(calc(var(--spin) + 280deg));opacity:0}}
+@keyframes match-loss{from{transform:scale(1.55);opacity:0}30%{opacity:.64}to{transform:scale(.4);opacity:0}}
+@keyframes match-draw{from{transform:scale(.38);opacity:0}24%{opacity:.52}to{transform:scale(1.5);opacity:0}}
 .rec-dialog[data-table-view="true"]{position:fixed;margin:auto 12px auto auto;width:min(510px,46vw);max-height:calc(100dvh - 28px)}
 .rec-dialog[data-table-view="true"]::backdrop{background:#10141237}
 .rec-dialog[data-table-view="true"] .rec-content{padding-block:8px;gap:7px}
 .rec-dialog[data-table-view="true"] .dame-grid,.rec-dialog[data-table-view="true"] .chess-board,.rec-dialog[data-table-view="true"] .ludo-board{width:min(100%,51dvh);margin-inline:auto}
-@media(prefers-reduced-motion:reduce){.match-confetti{display:none}.match-player[data-reaction="true"] .match-face{animation:none}}
+@media(prefers-reduced-motion:reduce){.match-finale{display:none}.match-player[data-reaction="true"] .match-face{animation:none}}
 .ludo-tray{display:grid;position:relative;place-items:center;padding:5px;min-height:64px;border:2px solid #80674c;border-radius:8px;background:repeating-linear-gradient(45deg,#304e42,#304e42 3px,#315146 3px,#315146 6px);perspective:260px}
 .ludo-flick{touch-action:none;background:#f8e8c4;border:1px solid #ded0a9;border-radius:7px;padding:7px 11px;min-height:35px;color:#24352f;font:inherit}
 .ludo-flick:disabled{background:transparent;border-color:transparent;color:#fff0ce}

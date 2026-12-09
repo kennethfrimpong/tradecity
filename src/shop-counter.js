@@ -19,9 +19,9 @@ function brandShelf(shop) {
     price:p=>p.price,available:p=>p.price!==null&&!p.unavailable&&!p.sourceOnly};
 }
 
-export function createShopCounter(dialog,onClose,viewOrder,shopHelp) {
+export function createShopCounter(dialog,onClose,viewOrder,shopHelp,cue) {
   // Shops a real vendor has taken over sell for real money (src/real-shop.js).
-  const real=createRealCounter(dialog,viewOrder,shopHelp);
+  const real=createRealCounter(dialog,viewOrder,shopHelp,cue);
   const baskets=new Map();
   // Prices agreed by bargaining at a Market Lane stall: shop id → {item index: price}.
   const deals=new Map();

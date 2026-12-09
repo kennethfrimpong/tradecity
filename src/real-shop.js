@@ -40,7 +40,7 @@ function paystackPopup() {
   return paystackScript.then(() => new window.PaystackPop());
 }
 
-export function createRealCounter(dialog, viewOrder, shopHelp) {
+export function createRealCounter(dialog, viewOrder, shopHelp, cue = () => {}) {
   const pending = new Map();
   let store,view,shelf,catalog,identity;
   const active = () => pending.get(store?.vendorId);
@@ -181,7 +181,7 @@ export function createRealCounter(dialog, viewOrder, shopHelp) {
         } });
         attempt.code = r.code;
         await startPaying(attempt, r);
-      } catch (err) { attempt.error = err.message; }
+      } catch (err) { attempt.error = err.message; if(active()===attempt&&dialog.open)cue('order-failed'); }
       finally { attempt.busy = false; redraw(attempt); }
     } }, h('h2', 'Pickup or delivery'), choice, where, h('label', preview ? 'Sample contact phone' : 'Contact phone', phone),
       service ? h('label', 'When would you like it?', note)
@@ -214,18 +214,23 @@ export function createRealCounter(dialog, viewOrder, shopHelp) {
     popup.resumeTransaction(r.accessCode, {
       onSuccess: () => verify(attempt),
       onCancel: () => verify(attempt),
-      onError: e => verify(attempt, e?.message ?? 'Payment failed.'),
+      onError: e => verify(attempt, e?.message ?? 'Payment failed.', true),
     });
   }
 
-  async function verify(attempt, pendingMessage = 'Payment is still pending.') {
+  async function verify(attempt, pendingMessage = 'Payment is still pending.', declined = false) {
     if (pending.get(attempt.vendorId) !== attempt || attempt.checking) return;
     attempt.checking = true;
     try {
       const { order } = await api(`/orders/${attempt.code}/verify`, { method: 'POST' });
       if (pending.get(attempt.vendorId) !== attempt) return;
+      const wasPaid=Boolean(attempt.order?.paidAt);
       attempt.order = order;
       if (order.paidAt) baskets.delete(attempt.vendorId);
+      if(active()===attempt&&dialog.open){
+        if(order.paidAt&&!wasPaid)cue('order-paid');
+        else if(!order.paidAt&&declined)cue('order-failed');
+      }
       attempt.error = pendingMessage;
     } catch (err) { attempt.error = err.message; }
     finally { attempt.checking = false; redraw(attempt); }

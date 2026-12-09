@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { arm, fitBasin, leg, pivotSteps, standingPose } from './character-poses.js';
+import { arm, fitBasin, leg, pivotSteps, standingPose, walkingContacts } from './character-poses.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -113,7 +113,7 @@ export async function actor(scene, id, idle = 'Idle', { rides = false, relaxedSt
     stance.time=0;
     mixer.update(0);
     if(relaxedStanding)applyStanding=standingPose({group,body});
-    if(walkingStyle)pivot=pivotSteps({group,body});
+    if(walkingStyle||playerPace)pivot=pivotSteps({group,body});
     stance.time=start;
   }
   const basePose=[...new Set(layeredBones.filter(Boolean))].map(bone=>({bone,position:bone.position.clone(),rotation:bone.quaternion.clone()}));
@@ -128,6 +128,8 @@ export async function actor(scene, id, idle = 'Idle', { rides = false, relaxedSt
     seat=mixer.clipAction(seatedClip).play().setEffectiveWeight(0);
   }
   const feetOnGround = playerPace ? ['Left', 'Right'].map(side => leg({ group, body }, side)) : [];
+  const plantWalk=playerPace ? walkingContacts({group,body}) : null;
+  const playerTurn=playerPace ? {look:0,present:false} : null;
   const emotes = playerPace ? createAvatarEmotes(group, body) : null;
   const footPoint = new THREE.Vector3();
   let jumpBlend=0, airTime=0, landing=0, airLast=false;
@@ -151,7 +153,7 @@ export async function actor(scene, id, idle = 'Idle', { rides = false, relaxedSt
     const seatingLean = pose!==2 ? Math.sin(seatWeight*Math.PI)**2*.24 : 0;
     const previous=pace;
     let footstep=null;
-    pace=THREE.MathUtils.damp(pace,speed,13,dt);
+    pace=THREE.MathUtils.damp(pace,speed,playerPace?(speed<.095?23:18):13,dt);
     const airborne=pose===3;
     if(airLast&&!airborne)landing=.19;
     airLast=airborne;
@@ -164,7 +166,8 @@ export async function actor(scene, id, idle = 'Idle', { rides = false, relaxedSt
     if(walk&&jog){
       const walkDistance=playerStride?.walk ?? (walkingStyle ? walkingStyle.distance*group.scale.x : 1.25*walk.getClip().duration);
       const stride=THREE.MathUtils.lerp(walkDistance,playerStride?.jog ?? 2.60*jog.getClip().duration,running);
-      const next=(phase+dt*pace/stride);
+      // Advance the player's gait by distance covered, including when a wall cuts a step short.
+      const next=(phase+dt*(playerPace&&pose===0&&!seatWeight?speed:pace)/stride);
       // The gait cycles place a heel at phases .34 and .84 after jog phase alignment.
       const priorStep=Math.floor((phase+.16)*2), nextStep=Math.floor((next+.16)*2);
       if(playerPace && speed>.44 && !airborne && !seatWeight && nextStep!==priorStep)footstep=nextStep%2?'left':'right';
@@ -238,6 +241,13 @@ export async function actor(scene, id, idle = 'Idle', { rides = false, relaxedSt
       }
       spine.rotation.x+=.11*compression;
     } else if (!seatWeight) applyStanding?.(dt,rest,delta/dt,attention);
+    const groundWalk=pose===0&&!seatWeight&&!windup&&!landing&&jumpBlend<.08&&crouchBlend<.02;
+    if(playerTurn&&groundWalk){
+      playerTurn.look=delta/dt;
+      playerTurn.present=Math.abs(delta/dt)>.42;
+      if(speed<.48)pivot.apply(dt,speed,delta/dt,playerTurn);
+    }
+    plantWalk?.(dt,phase,moving,groundWalk&&speed>.085);
     emotes?.tick(dt, speed, pose === 0 && !seatWeight && !carrying);
     return footstep;
   }};

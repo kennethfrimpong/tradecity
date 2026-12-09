@@ -4,6 +4,7 @@ import { gameSponsor } from './game-advertising.js';
 import { diceFlick,diceToss } from './ludo-dice-physics.js';
 import { flickTray } from './ludo-dice-ui.js';
 import { gameLobby,matchLineup, matchOutcome, resultAction, resultPresenter } from './match-presentation.js';
+import { matchFeedback } from './game-sound-cues.js';
 import { h } from './business/kit.js';
 import { uiIcon } from './ui-icons.js';
 import { roomCodeLink } from './room-code.js';
@@ -168,10 +169,11 @@ export function ludoDie(value,animate){
     value?diceFaces[value].map(pip=>h('i',{style:`grid-area:${Math.floor(pip/3)+1}/${pip%3+1}`})):h('span','–'));
 }
 
-export function createTerraceUI({button, dialog, player, room, send, onOpen,onClose, controls, practice, stand, say, localAudio, resultMusic}) {
+export function createTerraceUI({button, dialog, player, room, send, onOpen,onClose, controls, practice, stand, say, localAudio, resultMusic,cue}) {
   let connected=false, tables=[], selected='oware', online=null, solo=null, timer, notice='', rules=false, ranking=false, board=null;
   let tableId=null,chessFrom=null,promotions=[],clockOffset=0,drawnRevision=0;
   const result=resultPresenter(resultMusic);
+  const feedback=matchFeedback(cue);
   let difficulty, recommendation;
   function finishPractice(round){
     recommendation=calibrateNpcMatch(selected,round,difficulty)??recommendation;
@@ -297,6 +299,7 @@ export function createTerraceUI({button, dialog, player, room, send, onOpen,onCl
   }
   function draw(){
     if(!dialog.open)return;
+    feedback.update(solo??online?.roundKey,solo?.round??online?.round,solo?0:online?.seat);
     dialog.dataset.boardGame=selected;
     dialog.dataset.tableView=String(!rules&&!ranking&&(solo?solo.round.winner===null:online?.phase==='playing'));
     const focused=document.activeElement;
@@ -353,6 +356,7 @@ export function createTerraceUI({button, dialog, player, room, send, onOpen,onCl
       const round=online?.round;
       if(!dialog.open||!round?.clock||round.winner!==null||rules||ranking)return;
       const time=Date.now()+clockOffset;
+      if(round.turn===online.seat)feedback.countdown(Math.ceil((round.clock.remaining[online.seat]-(time-round.clock.since))/1000));
       for(const clock of dialog.querySelectorAll('[data-clock]')){
         const seat=Number(clock.dataset.clock);
         const next=displayClock(round.clock.remaining[seat]-(round.turn===seat?time-round.clock.since:0));

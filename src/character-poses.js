@@ -42,6 +42,40 @@ export function leg(person,side) {
   return limb(person,side+'UpLeg',side+'Leg',side+'Foot',new THREE.Vector3(side==='Right'?.14:-.14,0,-1));
 }
 
+export function walkingContacts(person) {
+  const {damp,smoothstep}=THREE.MathUtils;
+  const feet=['Left','Right'].map(side=>({
+    foot:person.body.getObjectByName(side+'Foot'), plant:leg(person,side),
+    anchor:new THREE.Vector3(), planted:false, weight:0,
+  }));
+  const current=new THREE.Vector3(), target=new THREE.Vector3();
+  let lastHeight;
+  return (dt,phase,moving,active)=>{
+    const height=person.group.position.y;
+    for(const [index,limb] of feet.entries()){
+      const stance=(phase+index*.5)%1;
+      const planted=active&&moving>.15&&stance>=.34&&stance<.70;
+      limb.foot.getWorldPosition(current);
+      const changedFloor=lastHeight!==undefined&&Math.abs(height-lastHeight)>.18;
+      const outOfReach=Math.hypot(current.x-limb.anchor.x,current.z-limb.anchor.z)>.37;
+      if(changedFloor||!active){limb.planted=false;limb.weight=0;continue;}
+      if(planted&&(!limb.planted||outOfReach)){
+        limb.anchor.copy(current);
+        limb.weight=outOfReach?0:limb.weight;
+      }
+      limb.planted=planted;
+      const unlocked=1-smoothstep(stance,.62,.70);
+      limb.weight=damp(limb.weight,planted?unlocked*Math.min(1,moving*1.45):0,planted?63:27,dt);
+      if(limb.weight<.015||outOfReach&&!planted)continue;
+      target.copy(limb.anchor);
+      target.y=Math.max(target.y,height+.042);
+      const reach=Math.hypot(current.x-target.x,current.z-target.z);
+      limb.plant(target,limb.weight*(1-smoothstep(reach,.235,.37)));
+    }
+    lastHeight=height;
+  };
+}
+
 export function pivotSteps(person) {
   const {group,body}=person;
   const {damp,clamp,smoothstep}=THREE.MathUtils;

@@ -23,6 +23,17 @@ const huntSounds = {
   whistle:[[0,82,.23,.1,'sine',87],[.12,89,.32,.085,'sine',86],[.13,101,.24,.025,'sine',98]],
   collect:[[0,72,.18,.08,'triangle'],[.08,79,.27,.07,'sine'],[.16,84,.33,.045,'sine']],
 };
+const feedbackSounds = {
+  turn:[[0,72,.14,.065,'triangle'],[.09,79,.24,.045]],
+  foul:[[0,59,.18,.068,'triangle',54],[.1,52,.20,.052,'triangle']],
+  countdown:[[0,76,.12,.045,'triangle']],
+  joined:[[0,67,.2,.068],[.11,74,.24,.063],[.23,79,.3,.04]],
+  invite:[[0,76,.18,.063,'triangle'],[.12,81,.23,.042]],
+  'connection-error':[[0,64,.19,.065,'triangle',56],[.15,50,.28,.045]],
+  'order-paid':[[0,72,.20,.064],[.10,76,.25,.066,'triangle'],[.22,84,.38,.05]],
+  'order-failed':[[0,60,.22,.055,'triangle'],[.17,55,.30,.046]],
+  'order-ready':[[0,67,.2,.06,'triangle'],[.16,72,.27,.055],[.30,76,.31,.042]],
+};
 
 const preference = 'tradecity.result-sound';
 const frequency = note => 440 * 2 ** ((note - 69) / 12);
@@ -30,8 +41,8 @@ const frequency = note => 440 * 2 ** ((note - 69) / 12);
 export function selectedResultSound() {
   try {
     const key = localStorage.getItem(preference);
-    return Object.hasOwn(resultSoundSets,key) ? key : null;
-  } catch { return null; }
+    return Object.hasOwn(resultSoundSets,key) ? key : 'arcade';
+  } catch { return 'arcade'; }
 }
 
 export function saveResultSound(key) {
@@ -80,4 +91,28 @@ export function playResultSound(context,bus,setId,outcome) {
 
 export function playPiloloSound(context,bus,cue) {
   return playNotes(context,bus,huntSounds[cue],'sine',cue==='whistle'?.03:.045);
+}
+
+export function playFeedbackSound(context,bus,cue) {
+  return playNotes(context,bus,feedbackSounds[cue],'sine',.025);
+}
+
+export function matchFeedback(cue = () => {}) {
+  let roundKey, turn, foul, seconds;
+  return {
+    update(key,state,seat){
+      if(!state)return;
+      if(key!==roundKey){roundKey=key;turn=undefined;foul=undefined;seconds=undefined;}
+      if(state.winner!==null)return;
+      const fault=state.last?.foul?state.revision:null;
+      if(fault!==null&&fault!==foul&&state.turn===seat)cue('foul');
+      else if(state.turn===seat&&turn!==seat)cue('turn');
+      if(state.turn!==turn)seconds=undefined;
+      turn=state.turn;foul=fault;
+    },
+    countdown(remaining){
+      if(remaining>=1&&remaining<=3&&remaining!==seconds)cue('countdown');
+      seconds=remaining;
+    },
+  };
 }

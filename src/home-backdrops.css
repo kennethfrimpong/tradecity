@@ -89,3 +89,20 @@
 .home-backdrop-switch button[aria-pressed="true"] { background: var(--ui-action, #FFD23F); color: #14112B; }
 .home-backdrop-switch button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
 @media (max-width: 760px) { .home-backdrop-switch { top: auto; bottom: 10px; left: 10px; right: 10px; transform: none; } .home-backdrop-switch > span { display: none; } }
+
+.home-lobby[data-backdrop=platform]{--bd-sky:linear-gradient(145deg,#101821,#17232d 60%,#141a24)}
+.home-lobby[data-backdrop=afterglow]{--bd-sky:linear-gradient(135deg,#241920,#351e25 50%,#34251e)}
+.home-lobby[data-backdrop=tidal]{--bd-sky:linear-gradient(150deg,#101e1e,#102832 63%,#102030)}
+.home-lobby[data-backdrop=neon-rain]{--bd-sky:linear-gradient(135deg,#171625,#211a36 50%,#141d33)}
+.bd-lobby-glow{inset:-18%;opacity:.76;animation:bd-lobby-drift 23s ease-in-out infinite alternate;will-change:transform}
+[data-backdrop=platform] .bd-lobby-glow{background:radial-gradient(ellipse at 13% 64%,#25525a94,transparent 40%),radial-gradient(ellipse at 84% 17%,#b47d4142,transparent 35%)}
+[data-backdrop=afterglow] .bd-lobby-glow{background:radial-gradient(ellipse at 67% 79%,#bd774b88,transparent 40%),radial-gradient(ellipse at 14% 12%,#ad486d70,transparent 37%)}
+[data-backdrop=tidal] .bd-lobby-glow{background:radial-gradient(ellipse at 32% 12%,#247a638a,transparent 46%),radial-gradient(ellipse at 72% 90%,#326fa285,transparent 40%)}
+[data-backdrop=neon-rain] .bd-lobby-glow{background:radial-gradient(ellipse at 18% 65%,#5c368b9d,transparent 44%),radial-gradient(ellipse at 83% 26%,#33779791,transparent 37%)}
+.bd-lobby-texture{inset:0;opacity:.22;mask-image:linear-gradient(#000,transparent 85%)}
+[data-backdrop=platform] .bd-lobby-texture{background:repeating-linear-gradient(0deg,transparent 0 39px,#aaceef36 40px),repeating-linear-gradient(90deg,transparent 0 39px,#aaceef36 40px)}
+[data-backdrop=afterglow] .bd-lobby-texture{background:repeating-linear-gradient(150deg,transparent 0 77px,#f0c0993d 78px,transparent 79px)}
+[data-backdrop=tidal] .bd-lobby-texture{background:repeating-radial-gradient(ellipse at 92% 100%,transparent 0 24px,#95e2e239 25px,transparent 27px)}
+[data-backdrop=neon-rain] .bd-lobby-texture{background:repeating-linear-gradient(115deg,transparent 0 31px,#bcb8ff66 32px,transparent 34px)}
+@keyframes bd-lobby-drift{from{transform:translate3d(-3%,-1%,0) scale(1)}to{transform:translate3d(4%,3%,0) scale(1.11)}}
+@media(prefers-reduced-motion:reduce){.bd-lobby-glow{animation:none;will-change:auto}}

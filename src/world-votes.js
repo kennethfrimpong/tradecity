@@ -14,32 +14,55 @@ function results(refresh=false){
   return pending;
 }
 
-export function mountWorldTicker(button){
+export const worldLayouts=[
+  {id:'flagline',label:'Flagline'},
+  {id:'spotlight',label:'Spotlight'},
+  {id:'arrival-board',label:'Arrival Board'},
+];
+const sampleLeaders=[{country:'GH',votes:142},{country:'NG',votes:96},{country:'GB',votes:63}];
+const countryFlag=country=>h('span.world-flag',{'aria-hidden':'true'},flag(country));
+
+export function mountWorldPicker(button,layout) {
   clearInterval(timer);
-  if(!button)return;
+  if(!button||!layout)return;
   const slot=button.querySelector('.world-ticker-slot');
+  if(!slot)return;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  let index=0, previous;
-  function next(){
-    if(!snapshot?.countries.length || document.hidden || !button.isConnected)return;
-    const ranked=snapshot.countries.filter(country=>country.votes>0);
-    const choices=ranked.length?ranked:snapshot.countries;
-    const item=choices[index++%choices.length];
-    button.setAttribute('aria-label',`Vote for a country world. ${name(item.country)} has ${item.votes} ${item.votes===1?'vote':'votes'}.`);
-    const label=h('span.world-ticker-item',h('span',{'aria-hidden':'true'},flag(item.country)),h('b',name(item.country)),h('small',item.votes+(item.votes===1?' vote':' votes')));
-    if(previous && !reduced.matches){
-      previous.classList.add('is-out');
-      label.classList.add('is-in');
-      slot.replaceChildren(previous,label);
-    }else slot.replaceChildren(label);
-    previous=label;
+  let next=0,previous;
+  function spotlight(){
+    if(!button.isConnected||document.hidden)return;
+    const rank=next++%sampleLeaders.length, item=sampleLeaders[rank];
+    const card=h('span.world-spotlight-card',countryFlag(item.country),
+      h('strong',name(item.country)),h('small',item.votes+' votes'),h('span.world-rank','#'+(rank+1)));
+    if(previous&&!reduced.matches){
+      previous.classList.remove('is-in');previous.classList.add('is-out');card.classList.add('is-in');
+      slot.replaceChildren(previous,card);
+    }else slot.replaceChildren(card);
+    previous=card;
   }
-  results().then(next).catch(()=>{});
-  timer=setInterval(()=>{
-    if(!button.isConnected){clearInterval(timer);return;}
-    if(!reduced.matches)next();
-    if(!document.hidden&&Date.now()-requestedAt>=30000)results().then(()=>{if(reduced.matches)next();}).catch(()=>{});
-  },4300);
+  if(layout==='spotlight'){
+    spotlight();
+    if(!reduced.matches)timer=setInterval(spotlight,3600);
+  }else if(layout==='flagline'){
+    slot.replaceChildren(...sampleLeaders.map(({country,votes})=>
+      h('span.world-flag-card',countryFlag(country),h('strong',name(country)),h('small',votes))));
+  }else{
+    slot.replaceChildren(...sampleLeaders.slice(0,2).map(({country,votes},index)=>
+      h('span.world-score-row',h('span.world-rank',index+1),countryFlag(country),
+        h('strong',name(country)),h('i.world-score-bar',{style:'--score:'+(votes/sampleLeaders[0].votes*100)+'%'}),h('small',votes))));
+  }
+}
+
+export function showGlobalServer(dialog) {
+  dialog.className='friends-dialog global-server-dialog';
+  dialog.setAttribute('aria-labelledby','global-server-title');
+  dialog.replaceChildren(h('header.player-panel-header',h('h2',{id:'global-server-title'},'Global server'),
+    h('button.player-secondary',{type:'button',onclick:()=>dialog.close()},'Close')),
+    h('div.friends-content',
+      h('p','You’re on TradeCity’s shared Global server. Players from anywhere can join the same world.'),
+      h('p','Country worlds are coming soon. See the leaderboard and help choose what opens next.'),
+      h('button.district-primary',{type:'button',onclick:()=>showWorldVote(dialog)},'Explore new worlds')));
+  if(!dialog.open)dialog.showModal();
 }
 
 export function showWorldVote(dialog){
