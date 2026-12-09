@@ -40,3 +40,12 @@
 !server/hide-seek.mjs
 !src/hide-seek-layout.js
 !src/palm-court-layout.js
+!server/wall-of-fame.mjs
+!src/wall-of-fame-data.js
+!src/npc-difficulty.js
+!src/park-ball-physics.js
+!src/park-pool-rules.js
+!src/park-golf-rules.js
+!src/kite-calabash-rules.js
+!src/dots-rules.js
+!src/ludo-dice-physics.js
