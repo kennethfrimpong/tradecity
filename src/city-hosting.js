@@ -19,16 +19,29 @@ const titleFor=kind=>kind==='clubhouse'?'Clubhouse':'Private City';
 const button=(label,onclick)=>h('button.player-secondary',{type:'button',onclick},label);
 const arrivals=cities[0].arrivals;
 const option=(value,label,selected)=>h('option',{value,selected},label);
+const privateCityPrice='$3.99 per event';
+const clubhousePrice='$9.99 per month';
 
 export function showCityHosting(dialog, reference) {
-  const status=h('p',{role:'status'},'Loading…');
+  const status=h('p.friends-status',{role:'status'});
   const main=h('div.friends-content');
-  dialog.replaceChildren(h('header.player-panel-header',h('h2',{id:'hosting-title'},'Host a private city'),
+  dialog.replaceChildren(h('header.player-panel-header',h('h2',{id:'hosting-title'},'Pricing & upgrades'),
     button('Close',()=>dialog.close())),status,main);
   dialog.setAttribute('aria-labelledby','hosting-title');
   dialog.classList.add('friends-dialog');
   if (!dialog.open) dialog.showModal();
   const current=()=>dialog.open&&dialog.contains(main);
+
+  function showPlans(access) {
+    status.textContent=access?.sandbox?'Sandbox · test payments only':access?.enabled?'':access?'Paid upgrades are coming soon.':'';
+    const card=(name,price,details)=>h('section',h('h3',name),h('strong',price),h('p',details));
+    main.replaceChildren(h('div.city-plan-grid',
+      card('Free','$0','Play in the public city, join friends, and visit shops.'),
+      card('Private City',privateCityPrice,'An invite-only city for up to 24 players, open for 24 hours.'),
+      card('Clubhouse',clubhousePrice,'A private city for up to 24 players with a reusable invite and saved settings.'),
+      card('Creators & businesses','Custom pricing','Branded venues and sponsored events.')));
+    if (access?.enabled) main.append(h('button.district-primary',{type:'button',onclick:load},'Upgrade or manage rooms'));
+  }
 
   function checkout(kind, sandbox) {
     const country=h('input',{required:true,minLength:2,maxLength:2,pattern:'[A-Za-z]{2}',autocapitalize:'characters',placeholder:'GH',
@@ -79,11 +92,11 @@ export function showCityHosting(dialog, reference) {
           catch(error){status.textContent=error.message;}
         })));
     main.replaceChildren(
-      h('section',h('h3','Private City'),h('p','$3.99 per event · 24 hours from opening · up to 24 players'),
+      h('section',h('h3','Private City'),h('p',`${privateCityPrice} · 24 hours from opening · up to 24 players`),
         state.passes.length ? button(`Open with a pass (${state.passes.length})`,()=>setup('private-city',state.passes[0].id)) : null,
         button('Buy a pass',()=>checkout('private-city',state.sandbox)),
         privateRooms.length ? h('ul.friends-list',privateRooms.map(cityRow)) : null),
-      h('section',h('h3','Clubhouse'),h('p','$9.99 per month · reusable invite link · up to 24 players'),
+      h('section',h('h3','Clubhouse'),h('p',`${clubhousePrice} · reusable invite link · up to 24 players`),
         state.clubhouse.active ? h('div',button(club?'Edit setup':'Set up your Clubhouse',()=>setup('clubhouse',undefined,club)),
           state.clubhouse.canceled ? h('p',`Access until ${new Date(state.clubhouse.through).toLocaleDateString()}`) : null,
           club&&!club.endedAt ? h('ul.friends-list',cityRow(club)) : null) : button('Get Clubhouse',()=>checkout('clubhouse',state.sandbox))),
@@ -92,6 +105,7 @@ export function showCityHosting(dialog, reference) {
 
   async function load() {
     if (!current()) return;
+    status.textContent='Loading…';
     try {
       const state=await api('/cities/me'+(reference?'?checkout='+encodeURIComponent(reference):''));
       if (!current()) return;
@@ -106,5 +120,13 @@ export function showCityHosting(dialog, reference) {
       if (error.status===401) signInCard(main,{title:'Sign in to host',intro:'Use your TradeCity email to buy a pass or manage your room.',onSignedIn:load});
     }
   }
-  void load();
+  showPlans();
+  api('/cities/status').then(access=>{
+    if (!current()) return;
+    const enabled=access.enabled ?? access.sandbox;
+    showPlans({...access,enabled});
+    if (enabled && reference !== undefined) void load();
+  }).catch(()=>{
+    if (current()) status.textContent='Checkout is temporarily unavailable.';
+  });
 }

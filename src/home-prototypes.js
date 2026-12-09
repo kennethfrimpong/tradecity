@@ -154,6 +154,7 @@ function visitHref(withVoice=false){
   if(liveHome){
     url.searchParams.delete('home');
     url.searchParams.set('enter','1');
+    if(!url.searchParams.has('online'))url.searchParams.set('online','1');
     if(withVoice)url.searchParams.set('voice','1');
   }else url.searchParams.set('home',state.concept);
   url.searchParams.set('city','tradecity');
@@ -404,8 +405,7 @@ function spawnHref(arrival){
   url.searchParams.set('arrival',arrival);
   return url.href;
 }
-// Visitors in Ghana land at the mall crossing in Accra. Everyone else starts with the games and the
-// social side: the big live tile and "Play now" go to the Games Terrace. ?visitor=ghana|world previews either.
+// The featured spot can vary by visitor. Play now always starts at the same meeting spot.
 const ghanaVisitor=(()=>{
   const asked=new URLSearchParams(location.search).get('visitor');
   if(asked)return asked==='ghana';
@@ -436,9 +436,10 @@ function gameLobby(){
     <div class="home-lobby-head">
       <h1>Pick a spot.<br><span>Drop in.</span></h1>
       <div class="home-lobby-actions">
-        <a class="home-primary" href="${spawnHref(lobbyHero.arrival)}">Play now${icon('arrow')}</a>
+        <a class="home-primary" href="${spawnHref('games-terrace')}">Play now${icon('arrow')}</a>
         <button type="button" class="home-lobby-secondary" data-action="visit-shop" aria-haspopup="dialog">${lobbyIcon('bag')}Visit shop</button>
         <button type="button" class="home-lobby-secondary" data-action="join-room" aria-haspopup="dialog">${lobbyIcon('friends')}Join a friend</button>
+        <button type="button" class="home-lobby-pricing" data-action="host-city" aria-haspopup="dialog">Pricing &amp; upgrades</button>
       </div>
     </div>
     <div class="home-lobby-tiles">
@@ -462,7 +463,6 @@ function gameLobby(){
   </section>`;
 }
 
-let paidHosting=false;
 const views = {lobby:gameLobby,map:livingMap,street:streetWindow,dispatch:marketDispatch,cards:cityCards,transit:nextStop,model:modelCity,night:afterHours,'street-only':streetOnly,'night-map':livingMap};
 let stage;
 let petPreview;
@@ -477,9 +477,6 @@ function sceneImage(){
 
 function render(){
   main.innerHTML=views[state.concept]();
-  if(paidHosting)main.querySelector('.home-lobby-districts')?.append(h('button.home-lobby-secondary',{
-    type:'button',dataset:{action:'host-city'},'aria-haspopup':'dialog',
-  },'Host a private city'));
   subtitle=main.querySelector('.home-preview-subtitle');
   updateHomeClock();
   main.querySelector('.home-stage-slot').append(host);
@@ -914,9 +911,7 @@ render();
 window.addEventListener('popstate',()=>{readLocation();render();});
 window.addEventListener('pageshow',event=>{if(event.persisted&&liveHome)render();});
 if(new URLSearchParams(location.search).get('home')==='gallery')showDialog('concepts');
-if(liveHome)api('/cities/status').then(result=>{
-  if(!result?.enabled && !result?.sandbox)return;
-  paidHosting=true;render();
+if(liveHome){
   const params=new URLSearchParams(location.search);
-  if(params.get('hosting')==='1')showCityHosting(friendsDialog,params.get('checkout'));
-}).catch(()=>{});
+  if(params.get('hosting')==='1')showCityHosting(friendsDialog,params.get('checkout') ?? '');
+}

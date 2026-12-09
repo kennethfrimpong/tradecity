@@ -29,7 +29,7 @@
   text-shadow: 5px 5px 0 var(--tc-magenta);
 }
 .home-lobby-head h1 span { color: var(--ui-action); }
-.home-lobby-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.home-lobby-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .home-lobby .home-lobby-actions .home-primary { min-height: 52px; padding: 0 22px; font-size: 17px; }
 .home-lobby-secondary {
   display: inline-flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 18px;
@@ -37,6 +37,11 @@
   box-shadow: 4px 4px 0 var(--ui-stripe, var(--tc-violet)); font: 800 15px/1 var(--tc-body);
 }
 .home-lobby-secondary:hover { background: var(--ui-surface-2); }
+.home-lobby-pricing {
+  display: inline-flex; align-items: center; min-height: 44px; padding-inline: 8px;
+  border: 0; background: none; color: var(--ui-action); font: 800 14px/1 var(--tc-body);
+  text-decoration: underline; text-underline-offset: 4px; cursor: pointer;
+}
 
 /* "Visit a shop": search, then a scrolling list of shops (rows wrap long names) */
 #home-player-dialog.home-shop-picker { width: min(540px, calc(100vw - 26px)); display: flex; flex-direction: column; overflow: hidden; }
@@ -141,6 +146,7 @@
   .home-lobby-actions { width: 100%; }
   .home-lobby-actions > * { flex: 1 1 100%; justify-content: center; }
   .home-lobby-actions > .home-lobby-secondary { flex-basis: calc(50% - 6px); padding-inline: 10px; }
+  .home-lobby-actions > .home-lobby-pricing { flex: 0 1 auto; }
   .home-lobby-tiles { grid-template-columns: 1fr; grid-auto-rows: auto; gap: 10px; }
   .home-lobby-hero { grid-column: auto; grid-row: auto; aspect-ratio: 4 / 3; margin-bottom: 6px; }
   .home-lobby-tile:not(.is-hero) {

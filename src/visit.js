@@ -69,7 +69,8 @@ import './recreation-mobile.css';
 // Real stores replace demo shops before the street is built; started now so it overlaps loading.
 const storesReady = loadRealStores();
 const boutiqueReady = api('/boutique').catch(() => null);
-const sharedStreet = import.meta.env.VITE_PREVIEW_MULTIPLAYER === '1' || new URLSearchParams(location.search).has('online');
+const visitParams = new URLSearchParams(location.search);
+const sharedStreet = import.meta.env.VITE_PREVIEW_MULTIPLAYER === '1' || visitParams.has('online') || visitParams.get('enter') === '1';
 
 const initialVoice = sharedStreet && readVoicePreferences().enabled;
 
@@ -2084,11 +2085,10 @@ function startVisit() {
     hint.textContent = 'The 3D scene could not load. Reload the preview to try again.';
   });
   const profile = savedPlayerProfile();
-  const request = new URLSearchParams(location.search);
-  if (request.get('enter') === '1') {
+  if (visitParams.get('enter') === '1') {
     const playerProfile = profile ?? guestPlayerProfile();
     if (!profile) savePlayerProfile(playerProfile);
-    enter(playerProfile, request.get('voice') === '1');
+    enter(playerProfile, visitParams.get('voice') === '1');
   } else if (sharedStreet) showArrival(setupDialog, enter, { returning: profile, signOut: signOutOfPreview });
   else enter(profile);
 }
