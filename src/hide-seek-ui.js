@@ -55,7 +55,7 @@ function marketProps(scene,world,physics){
   };
 }
 
-export function createHideSeekUI({button,dialog,hud,blind,player,send,room,onOpen,onClose,canOpen,place,transition,noise,crouch,resultMusic}){
+export function createHideSeekUI({button,dialog,hud,blind,player,send,room,onOpen,onClose,canOpen,place,transition,noise,crouch,resultMusic,cue}){
   const result=resultPresenter(resultMusic);
   const placements=new Map();
   let state=null,lobby=null,connected=false,tagReady=false,offset=0,message='',tab='play',rankRole='seeker',board=null,boardTimer;
@@ -96,7 +96,7 @@ export function createHideSeekUI({button,dialog,hud,blind,player,send,room,onOpe
         'The hiders held out.':state.result?.reason||'Round ended.';
       const won=state.result?.winner===(state.role==='seeker'?'seeker':'hiders');
       const finish=placements.get(state.role);
-      return result(state,{tone:state.result?.winner?(won?'win':'loss'):'draw',
+      return result(state,{game:state.result?.winner?'hide_and_seek':null,tone:state.result?.winner?(won?'win':'loss'):'draw',
         title:state.result?.winner?(won?'Victory':'Defeat'):'Round ended',detail:copy,ranked:Boolean(state.result?.winner),
         stats:state.result?.winner?[[`${state.result.tagged}/${state.result.hunted}`,'Hiders tagged'],[label[state.role],'Your role']]:[],
         board:finish,rank:finish?.placement,actions:[
@@ -180,6 +180,10 @@ export function createHideSeekUI({button,dialog,hud,blind,player,send,room,onOpe
       }
       if(event.t==='seek-state'){
         const previous=active();
+        if(state?.phase==='seeking'&&event.phase==='seeking'){
+          if(state.role==='hider'&&event.role==='watching')cue?.('tagged');
+          if(state.role==='seeker'&&event.remaining<state.remaining)cue?.('tag-hit');
+        }
         if(event.phase!=='seeking')tagReady=false;
         if(event.phase==='hiding'&&!previous)placements.clear();
         state=event.phase==='idle'?null:event;

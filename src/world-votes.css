@@ -4,28 +4,28 @@
   font:780 13px/1.2 var(--tc-body,system-ui);
 }
 .home-global-button:hover{background:#293447}
-.home-world-marquee{display:flex;align-items:center;flex:1 1 100%;gap:13px;min-width:0}
+.home-world-marquee{display:flex;align-items:center;flex:1 1 0;gap:9px;min-width:0}
 .home-world-link,.world-marquee-toggle{
   padding:0;border:0;background:none;color:#f6efff;min-height:32px;cursor:pointer;
   font:760 12px/1.2 var(--tc-body,system-ui);
 }
 .home-world-link{flex:none;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#b9b3cd}
 .home-world-link:hover{color:#ffdf94}
-.world-marquee-toggle{width:30px;flex:none;color:#c8c2d9}
+.world-marquee-toggle{width:24px;flex:none;color:#c8c2d9}
 .home-world-marquee button:focus-visible,.home-global-button:focus-visible{outline:2px solid #fed76d;outline-offset:3px}
-.world-marquee-viewport{flex:1;min-width:0;overflow:hidden;container-type:inline-size;mask-image:linear-gradient(90deg,transparent,#000 10px,#000 calc(100% - 10px),transparent)}
-.world-marquee-track{display:flex;width:max-content;animation:countries-ltr 23s linear infinite}
-.world-marquee-group{box-sizing:border-box;display:flex;justify-content:space-around;align-items:center;gap:23px;min-width:100cqi;flex:none;padding-inline:12px 16px}
+.world-marquee-viewport{flex:1;min-width:0;max-width:290px;overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 10px,#000 calc(100% - 10px),transparent)}
+.world-marquee-track{display:flex;width:max-content;animation:countries-ltr 19s linear infinite}
+.world-marquee-group{box-sizing:border-box;display:flex;justify-content:flex-start;align-items:center;gap:15px;flex:none;padding-right:15px}
 .world-marquee-country{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;color:#e5e2f1;font:690 13px/1.2 var(--tc-body,system-ui)}
 .world-marquee-country>span{font-size:16px}
-.home-lobby-districts .world-marquee-country small{margin:0;color:#c4bcd6;font-size:11px}
+.home-lobby-districts .world-marquee-country small{margin:0;color:#ffe099;font-size:12px;font-variant-numeric:tabular-nums}
 .world-marquee-summary{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .home-world-marquee[data-paused=true] .world-marquee-track,.world-marquee-viewport:hover .world-marquee-track{animation-play-state:paused}
 @keyframes countries-ltr{from{transform:translateX(-50%)}to{transform:translateX(0)}}
 @media(prefers-reduced-motion:reduce){
-  .world-marquee-viewport{mask-image:none;container-type:normal}
-  .world-marquee-track{width:auto;animation:none}
-  .world-marquee-group{min-width:0;flex:1;flex-wrap:wrap;justify-content:flex-start;gap:5px 16px;padding:0}
+  .world-marquee-viewport{mask-image:none;overflow-x:auto}
+  .world-marquee-track{animation:none}
+  .world-marquee-group{gap:12px;padding:0}
   .world-marquee-group:nth-child(2),.world-marquee-toggle{display:none}
 }
 .global-server-dialog .friends-content p{margin:.15rem 0 .65rem}
@@ -35,3 +35,12 @@
 .world-vote-list b { text-align:right; font-variant-numeric:tabular-nums; }
 .world-vote-form { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; }
 .world-vote-form select { min-width:0; padding:8px; font-size:16px; }
+
+.home-lobby-districts:has(.home-world-marquee){flex-wrap:nowrap;gap:8px}
+.home-lobby-districts .home-friends-button{flex:none}
+.world-marquee-viewport:focus-within .world-marquee-track{animation-play-state:paused}
+@media(max-width:450px){
+  .home-world-marquee{gap:5px}
+  .home-world-link{max-width:42px;text-align:left;line-height:1.05;white-space:normal}
+  .world-marquee-toggle{width:18px}
+}

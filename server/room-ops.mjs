@@ -2,6 +2,7 @@ import http from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
 import { appendFileSync, closeSync, fstatSync, openSync, readFileSync, readSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
+import { roomAnalytics } from './room-analytics.mjs';
 
 const read = path => { try { return readFileSync(`/sys/fs/cgroup/${path}`, 'utf8').trim(); } catch { return ''; } };
 const numeric = value => value && /^\d+$/.test(value) ? Number(value) : null;
@@ -49,11 +50,13 @@ function projection(history, current) {
   return Math.max(current, Math.ceil(meanY + slope * ((Date.now() - anchor) / 60_000 + 30 - meanX)));
 }
 
-export function startRoomOperations({ key, port, auditPath, capacity, snapshot, moderate, voice }) {
+export function startRoomOperations({ key, port, auditPath, analyticsPath, capacity, snapshot, moderate, voice }) {
   const secret = Buffer.from(`Bearer ${key}`);
   const history = [];
+  const analytics = roomAnalytics(analyticsPath);
   let lastSample = 0;
-  function record(health) {
+  function record(health, counters = []) {
+    analytics.observe(health,counters);
     if (!health.ok || health.at - lastSample < 60_000) return;
     lastSample = health.at;
     history.push({ at: health.at, players: health.players, rooms: health.rooms });
@@ -71,7 +74,7 @@ export function startRoomOperations({ key, port, auditPath, capacity, snapshot, 
       if (!health) return json(503, { error: 'Room workers are starting.' });
       return json(200, { ...health, roomList: rooms, capacity, openSeats: rooms.reduce((sum, room) => room.theme ? sum : sum + capacity - room.players.length - (room.reserved ?? 0), 0),
         observedPeak: Math.max(health.players, ...history.map(point => point.players)), projectedPeak: projection(history, health.players),
-        samples: history.length, since: history[0]?.at ?? health.at, resources, actions: recentActions(auditPath) });
+        traffic: analytics.history(), activity: history, samples: history.length, since: history[0]?.at ?? health.at, resources, actions: recentActions(auditPath) });
     }
     if (req.method === 'GET' && req.url === '/voice-reports') return json(200, { enabled: Boolean(voice), reports: voice?.list() ?? [] });
     if (req.method !== 'POST' || !['/moderate', '/voice-invite', '/voice-review'].includes(req.url)) return json(404, { error: 'Not found.' });
@@ -110,5 +113,5 @@ export function startRoomOperations({ key, port, auditPath, capacity, snapshot, 
   });
   server.requestTimeout = 5000;
   server.listen(port, () => console.log(`TradeCity room operations on :${port}`));
-  return { record, close: () => server.close() };
+  return { record, close: () => { analytics.save(); server.close(); } };
 }

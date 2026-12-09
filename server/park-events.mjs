@@ -1,10 +1,10 @@
 import { npcRankingMode } from '../src/npc-difficulty.js';
 import { randomInt } from 'node:crypto';
-import { atEvent, eventCapacity, eventIds, isParkTableEvent, onPuttingCourse, parkEventTable, shotPace, supportsSolo } from '../src/recreation-layout.js';
+import { atEvent, eventCapacity, eventIds, isParkTableEvent, onPuttingCourse, parkEventTable, piloloScope, piloloScopes, shotPace, supportsSolo } from '../src/recreation-layout.js';
 import { insidePark, mazeWalls, pondBands } from '../src/accra-park-layout.js';
 import { eventSnapshot, finishHunt, npcAction, parkOpponent, playEvent, startEvent, takeStick } from '../src/park-event-rules.js';
 
-const lobbyLife=5*60_000, roundLife=35*60_000, huntLife=5*60_000;
+const lobbyLife=5*60_000, roundLife=35*60_000;
 const huntObstacles=[...mazeWalls,...pondBands.map(band=>({...band,w:Math.max(0,band.w-.8),d:band.d+.04}))
   .filter(band=>Math.abs(band.z-163.4)>1.16)];
 const boardModes=['solo','npc','multiplayer'];
@@ -39,7 +39,7 @@ export function createParkEvents({send,record,requestBoard,boardAudio,audience,n
   function publish(session,time=now()){
     for(const [seat,p] of session.people.entries())push(p,{t:'park-state',game:session.game,table:session.table,mode:session.mode,
       phase:!session.state?'lobby':session.state.winner===null?'playing':'finished',
-      seat,roundKey:session.state?.started,looks:session.people.map(p=>p.look),challenge:Boolean(session.physicalSeats),names:names(session),host:seat===0,state:session.state&&eventSnapshot(session.state,seat,time)});
+      seat,searchArea:session.searchArea,roundKey:session.state?.started,looks:session.people.map(p=>p.look),challenge:Boolean(session.physicalSeats),names:names(session),host:seat===0,state:session.state&&eventSnapshot(session.state,seat,time)});
     if(session.table&&session.state)audience?.changed(session);
   }
   function remove(session,reason){
@@ -73,9 +73,9 @@ export function createParkEvents({send,record,requestBoard,boardAudio,audience,n
   }
   function begin(session,time){
     const seats=session.mode==='npc'?2:session.mode==='solo'&&session.game!=='mini-golf'?2:session.people.length;
-    session.state=startEvent(session.game,session.mode,time,random,seats,session.difficulty);
+    session.state=startEvent(session.game,session.mode,time,random,seats,session.difficulty,session.searchArea);
     session.shotAt=time;
-    session.expires=session.state.started+(session.game==='pilolo'?huntLife:roundLife);
+    session.expires=session.state.started+(session.game==='pilolo'?piloloScopes[session.state.area].minutes*60_000:roundLife);
     session.botAt=time+680;
     if(session.table&&session.mode!=='npc')boardAudio?.(session.room,session.table,session.game);
     if(session.game==='pilolo')session.progress=new Map(session.people.map(p=>[p,{position:p.at,time,credit:1.4}]));
@@ -87,6 +87,7 @@ export function createParkEvents({send,record,requestBoard,boardAudio,audience,n
     const entry=(members,points)=>({members:members.map(rankingKey),names:members.map(p=>p.name),points,ms});
     let results;
     if(game==='mini-golf')results=people.map((p,i)=>entry([p],100-state.score[i]));
+    else if(game==='pilolo'&&state.area!=='lawn')return;
     else if(game==='pilolo')results=[entry(people,state.winner===0?4:3)];
     else if(mode==='solo')results=[entry(people,state.score[0])];
     else results=people.map((p,i)=>entry([p],state.winner===i?3:state.winner===-1?1:0));
@@ -126,11 +127,11 @@ export function createParkEvents({send,record,requestBoard,boardAudio,audience,n
         const open=[...sessions(room)].find(session=>session.game===game&&session.table===table&&session.mode===mode);
         if(open?.people.length>=eventCapacity(game)||open?.state)return note(player,table?'This table is in use.':'A match is already running in this room.');
         if(open?.people.some(p=>rankingKey(p)===rankingKey(player)))return note(player,'Use a separate player profile to join this match.');
-        const session=open??{room,game,table,mode,people:[],expires:time+lobbyLife,state:null};
+        const session=open??{room,game,table,mode,people:[],expires:time+lobbyLife,state:null,searchArea:piloloScope(message.searchArea)};
         session.people.push(player);player.parkEvent=session;sessions(room).add(session);
         publish(session,time);announce(room);
       } else {
-        const session={room,game,table,mode,people:[player],difficulty:message.difficulty};
+        const session={room,game,table,mode,people:[player],difficulty:message.difficulty,searchArea:piloloScope(message.searchArea)};
         player.parkEvent=session;sessions(room).add(session);begin(session,time);
       }
       return;
@@ -139,6 +140,7 @@ export function createParkEvents({send,record,requestBoard,boardAudio,audience,n
     if(t==='park-start'&&!current.state&&current.people[0]===player){
       if(current.people.length<2)return note(player,'Wait for your friend to join.');
       if(current.people.some(p=>!nearby(p,current.game,current.table)))return note(player,'Meet by the activity marker before starting.');
+      if(current.game==='pilolo')current.searchArea=piloloScope(message.searchArea??current.searchArea);
       begin(current,time);announce(room);return;
     }
     const state=current.state;
@@ -168,8 +170,9 @@ export function createParkEvents({send,record,requestBoard,boardAudio,audience,n
     const time=now(),[x,y,z]=pose;
     const distance=Math.hypot(x-progress.position[0],z-progress.position[2]);
     const credit=Math.min(1.5,progress.credit+Math.min(4,(time-progress.time)/1000)*5.55);
-    if(!insidePark(x,z)||Math.abs(y)>1.4||distance>credit+.07||!clearSegment(progress.position,pose)){
-      remove(session,'The hunt ended when a player left the park route.');return;
+    const area=session.state.area;
+    if(area==='lawn'&&!insidePark(x,z)||Math.abs(y)>1.4||distance>credit+.07||!clearSegment(progress.position,pose)){
+      remove(session,'The hunt ended when a player left the search route.');return;
     }
     progress.credit=Math.max(0,credit-distance);
     progress.position=pose;progress.time=time;

@@ -27,7 +27,6 @@ import { normalizeRoomCode, roomCodeAlphabet, roomName } from './room-names.mjs'
 import { decodePosition, encodeSnapshot, EMOTES, EMOTE_GAP_MS, EMOTE_REACH } from './protocol.mjs';
 import { resourceSampler, startRoomOperations } from './room-ops.mjs';
 import { voiceEnabled, voiceOperator, voiceWorker } from './voice-pilot.mjs';
-import { createStreetRides } from './street-rides.mjs';
 import { createHideSeek, huntActive, huntCanSend } from './hide-seek.mjs';
 import { createParkEvents, rankingKey } from './park-events.mjs';
 import { createRecreationBoard } from './recreation-board.mjs';
@@ -332,6 +331,7 @@ function primary() {
   }
   const operations = OPS_KEY?.length >= 32 ? startRoomOperations({
     key: OPS_KEY, port: Number(process.env.ROOMS_OPS_PORT) || 2568, auditPath: process.env.ROOMS_AUDIT_PATH || './room-audit.jsonl', capacity: CAPACITY,
+    analyticsPath: process.env.ROOMS_ANALYTICS_PATH || process.env.ROOMS_AUDIT_PATH && process.env.ROOMS_AUDIT_PATH+'.traffic.json' || './room-traffic.json',
     snapshot: () => ({ health, resources, rooms: [...workers.values()].flatMap(worker => worker.rooms) }),
     moderate, voice,
   }) : null;
@@ -350,7 +350,7 @@ function primary() {
     };
     for (const [ticket, claim] of invitations) if (claim.expires <= Date.now()) invitations.delete(ticket);
     for (const [claim, expires] of hostClaims) if (expires <= Date.now()) hostClaims.delete(claim);
-    if (operations) { resources = sampleResources(); operations.record(health); }
+    if (operations) { resources = sampleResources(); operations.record(health,all.map(w=>[w.proc.id,w.stats])); }
   }, 1000);
 
   for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => {
@@ -365,7 +365,6 @@ function primary() {
 async function worker() {
   await warmLudoDice();
   const rooms = new Map();        // room id → { id, players: Map<id, player>, dirty }
-  const rides = createStreetRides(send, markActive);
   const recipients=players=>players.map(p=>[p.room.id,p.id,rankingKey(p)]);
   const activeKeys=room=>[...room.players.values()].filter(p=>p.name).map(rankingKey);
   function readRank(player,game,mode,keys=activeKeys(player.room)){
@@ -415,7 +414,7 @@ async function worker() {
   let nextPlayer = 1, nextRoom = 1, access = defaultAccess;
   const canUseVoice = () => voiceEnabled && Boolean(boutiqueKey && FEATURES_URL) && access.nearbyVoice.enabled;
   const prefix = `w${cluster.worker.id}r`;
-  const stats = { joined: 0, dropped: 0, tickMs: 0, lagMs: 0 };
+  const stats = { joined: 0, dropped: 0, tickMs: 0, lagMs: 0, roomStarts:0, countryJoins:{} };
   const voice = voiceWorker(send, (player, target, name, reason, targetAccount, details) => process.send({
     t: 'voice-report', returnTo: { room: player.room.id, player: player.id },
     report: { reporter:player.voice.id, reporterAccount:player.voice.account, reporterName:player.name, target,targetAccount,name,reason,details,room:player.room.id },
@@ -441,6 +440,7 @@ async function worker() {
     const code = host || city ? null : Array.from(randomBytes(8), byte => roomCodeAlphabet[byte & 31]).join('');
     const room = { host, city, code, id: prefix + nextRoom++, createdAt: Date.now(), players: new Map(), held: new Map(), dirty: false };
     rooms.set(room.id, room);
+    stats.roomStarts++;
     if (code) process.send({ t: 'room-code-open', code, room: room.id });
     return room;
   }
@@ -475,7 +475,7 @@ async function worker() {
     let players = 0, seats = 0;
     for (const room of rooms.values()) { players += room.players.size; if (!room.host && !room.city) seats += Math.max(0, AUTO_CAPACITY - room.players.size - room.held.size); }
     const roomList = includeRooms && OPS_KEY ? [...rooms.values()].map(room => ({
-      id: room.id, name: roomName(room.id), worker: cluster.worker.id, createdAt: room.createdAt, theme: room.host?.theme, reserved: room.held.size,
+      id: room.id, name: roomName(room.id), worker: cluster.worker.id, createdAt: room.createdAt, theme: room.host?.theme, kind: room.city?.kind, reserved: room.held.size,
       players: [...room.players.values()].map(p => ({ id: p.connection, name: p.name, joinedAt: p.joinedAt, country: p.country,
         zone: p.zone, rttMs: p.rttMs, away: p.away })),
     })) : undefined;
@@ -489,6 +489,10 @@ async function worker() {
     if (moved) Object.assign(player, moved);
     room.players.set(player.id, player);
     stats.joined++;
+    if(!moved){
+      const region=player.country??'ZZ';
+      stats.countryJoins[region]=(stats.countryJoins[region]??0)+1;
+    }
     send(socket, { t: 'welcome', id: player.id, room: room.id, roomName: roomName(room.id), code: room.code, city:room.city, resume: player.resume, cap: room.city ? 24 : CAPACITY, autoCap: room.city ? 24 : AUTO_CAPACITY, theme: room.host?.theme, voice: canUseVoice(), maze:true, terrace:true, chairs:true, parkEvents:true, hideSeek:true, dispatch:true, fame:true, voiceAccount: Boolean(boutiqueKey && FEATURES_URL) });
     if (player.name) roster(room);
     load();
@@ -555,7 +559,6 @@ async function worker() {
     terrace.leave(player);
     recreation.leave(player);
     hunt.leave(player);
-    rides.leave(player);
     maze.leave(player);
     if (!room.players.delete(player.id)) return;
     player.voice = null;
@@ -665,7 +668,6 @@ async function worker() {
       }
     }
     else if(typeof message?.t==='string'&&message.t.startsWith('seek-')&&player.name){markActive(player);hunt.receive(player,message);}
-    else if (typeof message?.t === 'string' && message.t.startsWith('ride-') && player.name && !huntActive(player) && !player.dispatchCrew && !player.parkEvent) rides.receive(player, message);
     else if ((message?.t==='chair-watch'||message?.t==='chair-unwatch')&&player.name){markActive(player);audience.receive(player,message);}
     else if (typeof message?.t === 'string' && message.t.startsWith('chair-') && player.name && !huntActive(player)) { markActive(player); chairs.receive(player,message); }
     else if (typeof message?.t === 'string' && message.t.startsWith('table-') && player.name && !huntActive(player) && !player.parkEvent) { markActive(player); terrace.receive(player,message); }
@@ -685,7 +687,6 @@ async function worker() {
     expected = begun + TICK;
     for (const room of rooms.values()) {
       const time=Date.now();
-      rides.tick(room, time, TICK / 1000);
       terrace.tick(room,time);
       recreation.tick(room,time);
       audience.tick(room);

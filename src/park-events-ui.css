@@ -49,11 +49,20 @@ button.dame-square[data-selected="true"]{background:#a77842}
 .domino-tile[data-fresh="true"]{animation:domino-settle .23s ease-out}
 @keyframes domino-settle{from{transform:translateY(-8px);opacity:.42}to{transform:none;opacity:1}}
 @media(prefers-reduced-motion:reduce){.domino-tile{animation:none!important}}
-.park-event-strip{position:absolute;left:50%;bottom:clamp(72px,10vh,110px);transform:translateX(-50%);z-index:5;
-  display:flex;align-items:center;gap:8px;max-width:calc(100vw - 20px);background:#243b30f5;color:#fff0cc;
+.park-event-strip{display:flex;align-items:center;justify-content:center;gap:8px;flex:none;min-height:40px;
+  pointer-events:auto;background:#243b30f5;color:#fff0cc;
   border:1px solid #b79d6b;border-radius:7px;padding:8px 10px;font:720 .79rem/1.2 system-ui;white-space:nowrap}
 .park-event-strip time{font-variant-numeric:tabular-nums;padding-right:7px;border-right:1px solid #b79d6b73;color:#f4c985}
 .pilolo-marks{display:flex;align-items:center;gap:5px;margin-left:2px}
 .pilolo-marks i{width:4px;height:15px;border-radius:2px;border:1px solid #d6b882;transform:rotate(21deg)}
 .pilolo-marks i[data-found="true"]{background:#f4cd86;box-shadow:0 0 4px #fdd58c6e}
 @media(max-width:490px){.park-event-tabs{padding-inline:12px}.dame-grid{border-width:3px}.park-event-actions{gap:4px}}
+
+@media(max-width:720px){
+  .visit-hud:has(.park-event-strip:not([hidden])){flex-wrap:wrap}
+  .park-event-strip{order:1;flex-basis:100%;min-height:34px}
+  .visit:has(.park-event-strip:not([hidden])) #nav-guide{top:calc(max(var(--hud-pad),env(safe-area-inset-top)) + 130px)}
+}
+
+.pilolo-area{display:grid;gap:4px;font-size:.82rem;font-weight:700}
+.pilolo-area select{min-height:42px;padding:5px 8px;border:1px solid #b79d6b;border-radius:6px;background:var(--ui-surface,#fff6df);color:var(--ui-text,#25372c);font:inherit}

@@ -275,7 +275,7 @@ export function createTerraceUI({button, dialog, player, room, send, onOpen,onCl
         `${round.tokens[index].filter(value=>value===56).length}/4`]);
     if(!playing){
       const outcome=matchOutcome(round.winner,seat,players);
-      return result(solo??online.roundKey??`${tableId}:${online.time}`,{...outcome,
+      return result(solo??online.roundKey??`${tableId}:${online.time}`,{...outcome,game:selected,
         detail:round.result??outcome.detail,stats:players.map((label,index)=>[isChess&&round.clock?displayClock(round.clock.remaining[index]):values[index],name(index)]),
         ranked:!solo&&!online.practice,board,rank:solo||online?.practice?null:board?.placement,
         note:npcMatchNote(round,recommendation),

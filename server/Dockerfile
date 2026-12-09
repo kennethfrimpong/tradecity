@@ -2,7 +2,7 @@ FROM node:22-alpine
 WORKDIR /app
 COPY server/package.json server/package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
-COPY server/rooms.mjs server/room-names.mjs server/room-presence.mjs server/room-ops.mjs server/voice-pilot.mjs server/protocol.mjs server/loadtest.mjs server/walker.mjs ./
+COPY server/rooms.mjs server/room-names.mjs server/room-presence.mjs server/room-ops.mjs server/room-analytics.mjs server/voice-pilot.mjs server/protocol.mjs server/loadtest.mjs server/walker.mjs ./
 COPY server/street-rides.mjs server/ride-stops.mjs ./
 COPY server/park-maze.mjs server/park-maze-board.mjs server/terrace-games.mjs server/table-chairs.mjs server/table-audience.mjs server/trotro-dispatch.mjs server/park-events.mjs server/recreation-board.mjs server/wall-of-fame.mjs server/hide-seek.mjs ./
 COPY src/accra-brand-catalog.js src/east-business-catalog.js src/east-junction-layout.js src/high-street.js src/mall-layout.js src/mall-wing-layout.js src/garden-layout.js /src/

@@ -26,7 +26,7 @@ export function encodePosition(x, y, z, yaw, speed, pose = 0) {
   out.setInt16(5, Math.round(clamp(z, BOUNDS.z) * CM), true);
   out.setInt16(7, Math.round(wrap(yaw) * ANGLE), true);
   out.setUint8(9, Math.round(clamp(speed, [0, MAX_GAIT_SPEED]) * SPEED));
-  if (pose) out.setUint8(10, pose & 7);
+  if (pose) out.setUint8(10, pose & 15);
   return out.buffer;
 }
 // Returns [x, y, z, yaw, speed], already inside the bounds, or null if it isn't a position.
@@ -36,7 +36,7 @@ export function decodePosition(bytes) {
   return [
     clamp(v.getInt16(1, true) / CM, BOUNDS.x), clamp(v.getInt16(3, true) / CM, BOUNDS.y), clamp(v.getInt16(5, true) / CM, BOUNDS.z),
     wrap(v.getInt16(7, true) / ANGLE), clamp(v.getUint8(9) / SPEED, [0, MAX_GAIT_SPEED]),
-    ...(v.byteLength === 11 ? [v.getUint8(10) & 7] : []),
+    ...(v.byteLength === 11 ? [v.getUint8(10) & 15] : []),
   ];
 }
 

@@ -3,15 +3,15 @@ import { legalMarketCards, marketBot, kiteCalabash, moveMarket } from './kite-ca
 import { dotsBoard, dotsBot, moveDots } from './dots-rules.js';
 import { movePool, poolBot, poolRack } from './park-pool-rules.js';
 import { golfBot, golfRound, moveGolf } from './park-golf-rules.js';
-import { dailyHides, parkDay, piloloCountdown } from './recreation-layout.js';
+import { pickPiloloSticks, piloloCountdown, piloloScope } from './recreation-layout.js';
 import { dameLegal, dominoMoves, dots as dominoTiles, initDame, initDominoes, moveDame, moveDomino } from './park-table-rules.js';
 
-const totalPilolo=4;
+export const piloloComplete=state=>state.found===(1<<state.sticks.length)-1;
 export const parkOpponent={dame:'Nana Kofi',dominoes:'Auntie Esi',pilolo:'Akua',
   'kite-calabash':'Auntie Esi',dots:'Nana Kofi','eight-ball':'Nana Kofi','mini-golf':'Akua'};
 export const modernEventGames=['kite-calabash','dots','eight-ball','mini-golf'];
 
-export function startEvent(game,mode,time,random=Math.random,seats=mode==='solo'&&game==='mini-golf'?1:2,difficulty=defaultNpcLevel) {
+export function startEvent(game,mode,time,random=Math.random,seats=mode==='solo'&&game==='mini-golf'?1:2,difficulty=defaultNpcLevel, searchArea) {
   let round;
   if(game==='dame')round=initDame(mode);
   else if(game==='dominoes')round=initDominoes(mode,random);
@@ -19,7 +19,10 @@ export function startEvent(game,mode,time,random=Math.random,seats=mode==='solo'
   else if(game==='dots')round=dotsBoard();
   else if(game==='eight-ball')round=poolRack(random);
   else if(game==='mini-golf')round=golfRound(seats);
-  else if(game==='pilolo')round={sticks:dailyHides(parkDay(time)),found:0,day:parkDay(time),started:time+piloloCountdown};
+  else if(game==='pilolo'){
+    const area=mode==='npc'?'lawn':piloloScope(searchArea);
+    round={sticks:pickPiloloSticks(area,random),found:0,area,started:time+piloloCountdown};
+  }
   else throw new RangeError('Unknown park game: '+game);
   return {mode,turn:0,score:Array(seats).fill(0),winner:null,started:time, ...round,game,revision:0,
     ...(mode==='npc'?{difficulty:npcLevel(difficulty)}:{})};
@@ -40,7 +43,7 @@ export function playEvent(state,seat,move,random=Math.random){
   return ok;
 }
 export function takeStick(state,index,time) {
-  if(state.game!=='pilolo'||state.winner!==null||time<state.started||index<0||index>=totalPilolo||state.found&(1<<index))return false;
+  if(state.game!=='pilolo'||state.winner!==null||time<state.started||index<0||index>=state.sticks.length||state.found&(1<<index))return false;
   state.found|=1<<index;
   state.score[0]++;
   state.last={index,time};
@@ -51,14 +54,14 @@ const huntPace = {easy:[23_000,17_000],medium:[18_000,14_000],advanced:[14_000,1
 export const piloloPace = state => huntPace[npcLevel(state.difficulty)];
 
 export function rivalSticks(state,time){
-  return Math.min(totalPilolo,Math.floor(Math.max(0,time-state.started)/piloloPace(state)[0]));
+  return Math.min(state.sticks.length,Math.floor(Math.max(0,time-state.started)/piloloPace(state)[0]));
 }
 export function finishHunt(state,time){
-  if(state.winner!==null||state.found!==15||time<state.started)return false;
+  if(state.winner!==null||!piloloComplete(state)||time<state.started)return false;
   state.score[1]=state.mode==='npc'?rivalSticks(state,time):0;
   state.ended=time;
   const [leg, back] = piloloPace(state);
-  state.winner=state.mode==='npc'&&time-state.started>totalPilolo*leg+back?1:0;
+  state.winner=state.mode==='npc'&&time-state.started>state.sticks.length*leg+back?1:0;
   state.revision++;
   return true;
 }

@@ -20,6 +20,7 @@ export interface Config {
   uploadsDir: string;
   vendorApplications: boolean;
   orderExpiryMinutes: number;
+  h5AdsPublisher: string | null;
 }
 
 function devSecret(dataDir: string): Buffer {
@@ -54,7 +55,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     }
     adminAccess = { host, issuer, audience };
   }
+  const publisher = env.GOOGLE_H5_PUBLISHER_ID?.trim();
   return {
+    h5AdsPublisher: env.GOOGLE_H5_ADS === 'on' && publisher && /^ca-pub-\d{16}$/.test(publisher) ? publisher : null,
     port: Number(env.PORT) || 8787,
     production,
     preview,

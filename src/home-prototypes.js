@@ -418,9 +418,6 @@ const ghanaVisitor=(()=>{
   try{if(Intl.DateTimeFormat().resolvedOptions().timeZone==='Africa/Accra')return true;}catch{}
   return (navigator.languages??[navigator.language]).some(language=>/-GH$/i.test(language??''));
 })();
-const lobbyHero=ghanaVisitor
-  ?{ arrival:'arcade', tone:'magenta', tag:`${dot}Mango Junction Mall`, title:'Cross into the mall', place:'the mall crossing', photo:image('hero-mall-crossing')||image('arcade') }
-  :{ arrival:'games-terrace', tone:'sun', tag:`${lobbyIcon('board')}Games Terrace`, title:'Pull up a chair and play', place:'the Games Terrace', photo:image('hero-games-terrace')||gamesPhoto };
 const heroPhotoChoices=[
   {id:'mall-crossing',label:'Mall crossing',arrival:'arcade',title:'Cross into the mall',tag:'Mango Junction Mall',tone:'magenta'},
   {id:'mall-twilight',label:'Mall at dusk',arrival:'arcade',title:'Cross into the mall',tag:'Mango Junction Mall',tone:'magenta'},
@@ -429,8 +426,9 @@ const heroPhotoChoices=[
   {id:'market-lane',label:'Market approach',arrival:'market',title:'Haggle at the stalls',tag:'Market Lane',tone:'orange'},
   {id:'games-terrace',label:'Games Terrace',arrival:'games-terrace',title:'Pull up a chair and play',tag:'Games Terrace',tone:'sun'},
 ];
+const lobbyHero={...heroPhotoChoices[3],place:'Junction Road',tag:dot+'Junction Road',photo:image('hero-junction-road')};
 const heroPreview=lobbyQuery.get('hero-preview')==='1'||lobbyQuery.get('lobby-preview')==='1';
-let selectedHero=heroPhotoChoices.find(photo=>photo.id===lobbyQuery.get('hero'))??heroPhotoChoices[0];
+let selectedHero=heroPhotoChoices.find(photo=>photo.id===lobbyQuery.get('hero'))??heroPhotoChoices[3];
 const activeHero=()=>heroPreview&&!lobbyMotion
   ?{...selectedHero,place:selectedHero.label,photo:image('hero-'+selectedHero.id),tag:dot+selectedHero.tag}
   :lobbyHero;
@@ -464,13 +462,13 @@ const lobbyTile = ({ arrival, icon:symbol, tag, title, place, photo:art, tone })
 function lobbyFooter(){
   return `<footer class="home-lobby-districts">
     <button type="button" class="home-global-button" data-action="global-server" aria-haspopup="dialog">${lobbyIcon('globe')}Global</button>
-    <button type="button" class="home-lobby-secondary home-friends-button" data-action="friends" aria-haspopup="dialog">${lobbyIcon('friends')}Friends</button>
     <div class="home-world-marquee">
       <button type="button" class="home-world-link" data-action="world-vote" aria-haspopup="dialog" aria-describedby="world-marquee-summary">New Worlds</button>
       <span class="world-marquee-viewport" aria-hidden="true"><span class="world-marquee-track"></span></span>
       <button type="button" class="world-marquee-toggle" aria-label="Pause country marquee"></button>
       <span id="world-marquee-summary" class="world-marquee-summary"></span>
     </div>
+    <button type="button" class="home-lobby-secondary home-friends-button" data-action="friends" aria-haspopup="dialog">${lobbyIcon('friends')}Friends</button>
   </footer>`;
 }
 function gameLobby(){

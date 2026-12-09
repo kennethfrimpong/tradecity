@@ -332,6 +332,9 @@ export function createAtlas({dialog,player,findRoute,resetInputs,onClose,liftCon
   function routeTo(id){
     const place=destinations.find(place=>place.id===id);
     if(!place)return false;
+    return routeToPoint(place);
+  }
+  function routeToPoint(place){
     selected=place;preview=stageFor(place);
     if(!preview?.path.length)return false;
     active=place;arrivalUntil=0;following=false;
@@ -339,7 +342,7 @@ export function createAtlas({dialog,player,findRoute,resetInputs,onClose,liftCon
     return true;
   }
 
-  return {open,update,routeTo,cancel:stop,manual(){following=false;lookPoint=null;},look:()=>lookPoint,
+  return {open,update,routeTo,routeToPoint,cancel:stop,manual(){following=false;lookPoint=null;},look:()=>lookPoint,
     radarRoute:()=>({points:path,stop:routeStop,waitingAtLift}),
     target:()=>following&&!waitingAtLift?path[1]:null,
     info:()=>({destination:active?.id??null,distance:Math.round(distance),following,

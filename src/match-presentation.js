@@ -3,6 +3,7 @@ import { uiIcon } from './ui-icons.js';
 import { gameSponsor } from './game-advertising.js';
 import { h } from './business/kit.js';
 import './match-presentation.css';
+import { markAdBreak, prepareGameAd } from './h5-game-ads.js';
 
 export { characterPortrait as matchPortrait } from './character-portraits.js';
 const playerLook=()=>{
@@ -42,20 +43,25 @@ export function resultAction(label, icon, onclick, primary=false, disabled=false
 }
 
 export function resultPresenter(playMusic) {
-  let shown, hero;
-  return (key,{tone,title,detail,stats=[],rank,ranked,board,rankLabel='Accra weekly rank',actions=[],note})=>{
+  let shown, hero, round;
+  return (key,{tone,title,detail,stats=[],rank,ranked,board,rankLabel='Accra weekly rank',actions=[],note,game})=>{
     const reveal=shown!==key;
-    if(reveal){shown=key;playMusic?.(tone);}
+    if(reveal){
+      shown=key;
+      round={};
+      if(game)prepareGameAd(round);
+      playMusic?.(tone);
+    }
     if(reveal)hero=matchReveal(tone,title,detail);
     const standing= rank?.rank ? [`#${rank.rank}`,rankLabel] : !ranked ? ['Practice','Leaderboard'] :
       board?.saved===false ? ['Unavailable',rankLabel] : board?.saved===true ? ['Outside ranked places',rankLabel] :
       board ? ['—',rankLabel] : ['Updating…',rankLabel];
-    return h('section.match-result',{dataset:{tone},'aria-label':title},
+    return markAdBreak(h('section.match-result',{dataset:{tone},'aria-label':title},
       hero,
       h('div.match-result-body',
         h('dl.match-result-stats',[...stats,standing].map(([value,label])=>h('div',h('dt',label),h('dd',value)))),
         note?h('aside.match-result-note',uiIcon('spark'),h('div',h('strong',note.title),h('span',note.detail))):null,
-        h('div.match-result-actions',actions),gameSponsor('park-game-results')));
+        h('div.match-result-actions',actions),gameSponsor('park-game-results'))),round,game);
   };
 }
 

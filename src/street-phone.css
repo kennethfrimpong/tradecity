@@ -24,3 +24,5 @@
 .handset-rides .phone-buttons { display:grid; grid-template-columns:1fr; }
 .ride-confirm { display:grid; gap:6px; }
 .handset-rides .phone-field select { color:#173d33; background:#f1f6ee; min-height:38px; }
+.garage-map{display:block;width:100%;height:auto;background:#211c3d;border-radius:8px}
+.phone-screen .handset-action[aria-pressed=true]{box-shadow:inset 0 0 0 2px #f1bf58}

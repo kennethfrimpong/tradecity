@@ -1,5 +1,5 @@
 import {
-  atMazeFinish, atMazeStart, inMazeCourse, mazeCheckpointCount, mazeCourse, mazeMarkerAt, mazeWalls,
+  atMazeFinish, atMazeStart, inMazeCourse, mazeCheckpointCount, mazeCourse, mazeMarkerAt, mazeWalls, mazeWaymarks,
 } from '../src/accra-park-layout.js';
 import { MAX_GAIT_SPEED } from './protocol.mjs';
 
@@ -40,12 +40,12 @@ export function createParkMaze({send, requestBoard, record, now=Date.now}) {
   function state(run,phase='running') {
     const ms=phase==='finished'?run.ended-run.started:Math.max(0,now()-run.started);
     for(const player of run.players.keys()){
-      notify(player,{phase,mode:run.mode,ms,collected:count(run.mask),finishers:run.finishers.size,size:run.players.size});
+      notify(player,{phase,mode:run.mode,ms,marks:run.marks,mask:run.mask,collected:count(run.mask),finishers:run.finishers.size,size:run.players.size});
     }
   }
   function start(players,mode) {
     const started=now();
-    const run={started,mode,mask:0,finishers:new Set(),players:new Map()};
+    const run={started,mode,marks:mazeWaymarks(started),mask:0,finishers:new Set(),players:new Map()};
     for(const p of players){
       leaveLobby(p);
       run.players.set(p,{last:p.at,time:started,credit:1.05});
@@ -110,7 +110,7 @@ export function createParkMaze({send, requestBoard, record, now=Date.now}) {
     }
     progress.last=pose;progress.time=time;progress.credit=Math.max(0,allowance-jump);
     if(!onGround(pose))return;
-    const index=mazeMarkerAt(x,z);
+    const index=mazeMarkerAt(x,z,run.marks);
     if(index>=0 && !(run.mask & (1<<index))){
       run.mask |= 1<<index;state(run);
     }

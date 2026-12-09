@@ -38,6 +38,7 @@ export const boutiqueRoutes: Route = (app, deps) => {
     const user = requireUser(c);
     const id = key.parse((await c.req.json()).item);
     const item = itemFor(id);
+    if(item?.kind==='vehicle'&&!user.email&&!user.phone)throw new HttpError(403,'account_required','Sign in to keep your vehicle.');
     if (!item) throw notFound('This item is unavailable.');
     await limit(sql, deps, `boutique-checkout:${user.id}`, 30, 3_600_000);
     const origin = new URL(c.req.header('origin') ?? deps.config.publicOrigin);
@@ -91,6 +92,33 @@ export const boutiqueRoutes: Route = (app, deps) => {
         on conflict (user_id,kind) do update set item=excluded.item`;
     }
     return c.json(await state(user.id));
+  });
+  app.get('/boutique/garage', async c => {
+    const user = c.get('user');
+    if (!user) return c.json({ vehicles: [], signedIn: false, preview: deps.config.preview });
+    const owned = await sql`select r.item, p.x, p.y, p.z, p.facing, p.parked_at
+      from boutique_receipts r left join vehicle_parking p on p.user_id=r.user_id and p.item=r.item
+      where r.user_id=${user.id} and r.paid_at is not null
+      order by r.paid_at`;
+    return c.json({ vehicles: owned.filter(row=>itemFor(row.item)?.kind==='vehicle'),
+      signedIn: Boolean(user.email || user.phone), preview: deps.config.preview });
+  });
+  app.put('/boutique/garage/:item', async c => {
+    const user = requireUser(c), item = key.parse(c.req.param('item'));
+    if (itemFor(item)?.kind !== 'vehicle') throw notFound('Vehicle is unavailable.');
+    const point = z.object({
+      x:z.number().min(-75).max(85), y:z.number().min(-2).max(1),
+      z:z.number().min(-65).max(180), facing:z.number().min(-Math.PI).max(Math.PI),
+    }).parse(await c.req.json());
+    await limit(sql,deps,`park-vehicle:${user.id}`,50,60_000);
+    const [parked] = await sql`insert into vehicle_parking (user_id,item,x,y,z,facing,parked_at)
+      select user_id,item,${point.x},${point.y},${point.z},${point.facing},${now()}
+      from boutique_receipts where user_id=${user.id} and item=${item} and paid_at is not null
+      on conflict (user_id,item) do update set x=excluded.x,y=excluded.y,z=excluded.z,
+        facing=excluded.facing,parked_at=excluded.parked_at
+      returning item`;
+    if (!parked) throw notFound('This vehicle is not in your garage.');
+    return c.json({ parked: true });
   });
   app.post('/boutique/host', async c => {
     const user = requireUser(c);

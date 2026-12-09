@@ -1,5 +1,17 @@
 import * as THREE from 'three';
+import { buildRide } from './city-pet-rides.js';
 import { boutiquePerson, boutiquePet, hostedPavilion } from './boutique-models.js';
+
+function vehiclePreview(item) {
+  const ride=buildRide(item.type,{stature:1.55,arm:.55,shoulderHeight:.47,shoulderWidth:.19},{scale:1.18});
+  return {
+    group:ride.group,animate(){},
+    dispose(){
+      ride.group.removeFromParent();
+      ride.group.traverse(node=>{if(node.isMesh){node.geometry.dispose();node.material.dispose();}});
+    },
+  };
+}
 
 export function startShowcase(canvas, unavailable) {
   let renderer;
@@ -41,9 +53,9 @@ export function startShowcase(canvas, unavailable) {
     const dt=previous?Math.min(.055,(now-previous)/1000):.016;
     previous=now;clock+=dt;
     for(const actor of actors)actor.animate(dt,walking ? 1.05 : 0,0.001);
-    const pet=item?.kind==='pet', pavilion=item?.kind==='room', dog=item?.id==='koko-beagle', pair=item?.id==='vip-detail';
+    const pet=item?.kind==='pet', vehicle=item?.kind==='vehicle', pavilion=item?.kind==='room', dog=item?.id==='koko-beagle', pair=item?.id==='vip-detail';
     const smallPet=item?.height;
-    const fullHeight=pavilion?1.10:pet?(smallPet?smallPet*.54:dog?.245:.176):.91;
+    const fullHeight=pavilion?1.10:vehicle?.48:pet?(smallPet?smallPet*.54:dog?.245:.176):.91;
     const viewportAspect=canvas.clientWidth/Math.max(canvas.clientHeight,1);
     const fullDistance=pavilion?(viewportAspect<1?8.5:7.5):pet?(smallPet?Math.max(smallPet*3.4,item.length*2.4):dog?1.38:1.04):pair&&viewportAspect<.9?4.82:3.79;
     const portraitDistance=pet?(smallPet?Math.max(.21,smallPet*1.7):dog?.68:.51):pair?(viewportAspect<1?3.25:2.58):1.53;
@@ -85,6 +97,7 @@ export function startShowcase(canvas, unavailable) {
       const builds=editions ? editions.map(edition=>boutiquePerson(stage,next.id,undefined,edition)) :
         next.kind==='room' ? [hostedPavilion(stage,next.id,true)] :
         next.kind==='pet' ? [boutiquePet(stage,next.id)] :
+        next.kind==='vehicle' ? [vehiclePreview(next)] :
         next.id==='vip-detail' ? [boutiquePerson(stage,next.id),boutiquePerson(stage,'vip-trailing')] : [boutiquePerson(stage,next.id,undefined,selectedEdition)];
       const results=await Promise.allSettled(builds);
       const models=results.filter(result=>result.status==='fulfilled').map(result=>result.value);

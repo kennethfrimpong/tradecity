@@ -10,7 +10,7 @@ import './handset.css';
 import wallpaper from './assets/cities/home/lantern-row.webp';
 
 const apps={
-  rides:{name:'GoJunction',color:'#294da5',ink:'#fff'},
+  rides:{name:'Garage',color:'#294da5',ink:'#fff'},
   radio:{name:'Sideband',color:'#ae392a',ink:'#fff7ed'},
   maps:{name:'Streetline',color:'#246751',ink:'#f3fcf5'},
   orders:{name:'Counter',color:'#efd05f',ink:'#2a2414'},
@@ -157,7 +157,7 @@ export function createHandset({dialog,shortcuts,openApp,rides,status,renderRides
     if(page!==null)return;
     const keep=content.contains(document.activeElement)?document.activeElement.dataset.appTile:null;
     const now=latestRadio;
-    clear(live,rideAlert?h('button.handset-banner',{type:'button',onclick:()=>go('rides')},mark('rides'),h('span',h('small','GOJUNCTION'),h('strong',rideAlert))):
+    clear(live,rideAlert?h('button.handset-banner',{type:'button',onclick:()=>go('rides')},mark('rides'),h('span',h('small','GARAGE'),h('strong',rideAlert))):
       now.playing?h('button.handset-banner',{type:'button',onclick:()=>go('radio')},mark('radio'),h('span',h('small',now.station.name),h('strong',now.track?.title??now.show?.title??'Tuning in…'))):null);
     const top=[...new Set([...(rideAlert?['rides']:[]),...(now.playing?['radio']:[]),...recent])].slice(0,3);
     clear(dock,top.length?h('h2.handset-section-label','Recent'):null,top.length?h('div.handset-grid',top.map(tile)):null);
@@ -241,7 +241,7 @@ export function createHandset({dialog,shortcuts,openApp,rides,status,renderRides
     mapCanvas=h('canvas.handset-map',{'aria-label':'Map of Mango Junction showing your location'});
     const list=h('div.handset-list');
     const query=h('input.handset-search',{type:'search',placeholder:'Search places', 'aria-label':'Search places',oninput:results});
-    const favorites=['market-lane','stop','lantern-row','garden','ride-market','ride-east'];
+    const favorites=['market-lane','stop','lantern-row','garden','park-parking'];
     function results(){
       const needle=query.value.trim().toLowerCase();
       const picks=needle?destinations.filter(item=>[item.name,item.category,item.location].some(text=>text?.toLowerCase().includes(needle))):favorites.map(id=>destinations.find(place=>place.id===id)).filter(Boolean);

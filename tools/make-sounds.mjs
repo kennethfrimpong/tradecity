@@ -38,6 +38,10 @@ const NO_MUSIC = ' No music, no speech in a recognisable language.';
 // Ambience beds loop seamlessly and crossfade by area; one-shots play on game events.
 const SOUNDS = {
   ...gameEffects,
+  'pilolo-camera-lift': ['Cinematic strategy game camera pulls up fast from ground level. One dark soft bass swell with a rising air sweep, clean transient and no melody, speech or percussion.', .78],
+  'pilolo-area-reveal': ['A soft low cinematic hit with a brief shimmering airy tail as a park search boundary lights up on an overhead map. Suspenseful but friendly. No music or voices.', 1.12],
+  'pilolo-wood-pickup': ['Close single dry wooden stick lifted quickly off dust, a short wood clack and tiny hand cloth brush. Crisp and clean. No footsteps, music or voices.', .50],
+  'rest-mat-unroll': ['Close soft woven straw mat unrolling over a flat terrace. Gentle straw rustle, two soft cloth taps as the mat settles. No other sounds.', .95],
   // Ambience beds
   'amb-street-day': ['Busy daytime street in a West African town: steady traffic and minibus engines idling, occasional distant car horns, people chatting as they pass, footsteps on dusty pavement, a hawker calling far away.' + NO_MUSIC, 22, { loop: true }],
   'amb-street-night': ['Warm tropical town street at night: crickets and frogs, a car passing slowly in the distance, faint chatter and pots from a roadside kitchen, a dog barking far away.' + NO_MUSIC, 22, { loop: true }],

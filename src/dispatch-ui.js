@@ -11,7 +11,7 @@ const control = (label,onclick,primary=false,disabled=false) =>
 const roles=['driver','mate'];
 const controlName={driver:'Driver',mate:'Mate'};
 
-export function createDispatchUI({button,dialog,hud,player,scene,physics,send,room,onOpen,onClose,position,resultMusic}) {
+export function createDispatchUI({button,dialog,hud,player,scene,physics,send,room,onOpen,onClose,position,resultMusic,cue}) {
   let state=null, role=null, bus=null, connected=false, model, collider, lastInput=0, lastSend=0, held=0;
   let notice='', result=null, ranking=false, board=null, old, latest, applied=false, cast=[], castLoading=false, lastPose=null;
   const present=resultPresenter(resultMusic);
@@ -25,7 +25,7 @@ export function createDispatchUI({button,dialog,hud,player,scene,physics,send,ro
     let content;
     if(ranking)content=connected?weeklyScoreRows(board,'No crews have completed a ranked shift this week.'):h('div.rec-content',h('p','Connect to see the weekly standings.'));
     else if(result){
-      content=present(result,{tone:'complete',title:'Route complete',ranked:true,board,rank:board?.placement,rankLabel:'Accra weekly crew rank',
+      content=present(result,{tone:'complete',game:'trotro_dispatch',title:'Route complete',ranked:true,board,rank:board?.placement,rankLabel:'Accra weekly crew rank',
         stats:[[result.boarded,'Passengers'],[cedis(result.fares),'Demo fares'],[result.hardBrakes,'Hard brakes']],
         actions:[resultAction('Back to the street','back',()=>{result=null;dialog.close();},true),resultAction('Rankings','ranks',()=>{
           ranking=true;if(connected)send({t:'dispatch-board'});draw();
@@ -207,6 +207,10 @@ export function createDispatchUI({button,dialog,hud,player,scene,physics,send,ro
     receive(message){
       if(message.t==='dispatch-state'){
         const aboard=active();
+        if(aboard&&message.state&&message.role===role){
+          if(message.state.fares>state.fares)cue?.('fare');
+          if(state.phase==='driving'&&message.state.phase==='stop')cue?.('stop');
+        }
         state=message.state;role=message.role;
         if(!aboard&&active()&&dialog.open)dialog.close();
         draw();drawHud();updateHudTelemetry();

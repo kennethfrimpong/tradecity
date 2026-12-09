@@ -34,9 +34,9 @@ export function mountWorldMarquee(container) {
     const featured=highlightedCountries(countries);
     const row=()=>h('span.world-marquee-group',featured.map(({country,votes})=>
       h('span.world-marquee-country',h('span',flag(country)),name(country),
-        votes>0?h('small',votes+' '+(votes===1?'vote':'votes')):null)));
+        h('small',String(votes)))));
     track.replaceChildren(row(),row());
-    summary.textContent=featured.map(({country,votes})=>name(country)+(votes>0?', '+votes+' '+(votes===1?'vote':'votes'):'')).join('. ');
+    summary.textContent=featured.map(({country,votes})=>name(country)+', '+votes+' '+(votes===1?'vote':'votes')).join('. ');
   }
   function toggle(paused) {
     container.dataset.paused=String(paused);

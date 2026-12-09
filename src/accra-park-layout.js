@@ -38,6 +38,11 @@ const near = (a,b,distance) => Math.hypot(a[0]-b[0],a[1]-b[1])<=distance;
 export const mazeFinish = [center(finish)[0],front+depth*size+2.3];
 export const mazeCheckpoints = [18, 43, 82].map(center);
 export const mazeCheckpointCount=mazeCheckpoints.length;
+export function mazeWaymarks(at=Date.now()) {
+  const week=Math.floor((at+3*86_400_000)/(7*86_400_000));
+  const pools=[[10,14,18,20,24,30],[34,41,43,47,50,53],[61,66,71,76,82,86]];
+  return pools.map((cells,index)=>center(cells[(week*(index+1)+index)%cells.length]));
+}
 export const mazeBounds = { left:left-1.3, right:left+width*size+1.3, front:110.4, back:160.7 };
 export const hedgeHeight = 2.45;
 export const hedgeThickness = .52;
@@ -76,7 +81,7 @@ export const insidePark = (x,z) => x>accraPark.left && x<accraPark.right && z>=a
 export const atMazeStart = (x,z) => near([x,z],mazeStart,2.55);
 export const atMazeFinish = (x,z) => near([x,z],mazeFinish,1.45);
 export const inMazeCourse = (x,z) => x>mazeBounds.left && x<mazeBounds.right && z>mazeBounds.front && z<mazeBounds.back;
-export const mazeMarkerAt = (x,z) => mazeCheckpoints.findIndex(point=>near([x,z],point,1.13));
+export const mazeMarkerAt = (x,z,points=mazeCheckpoints) => points.findIndex(point=>near([x,z],point,1.13));
 
 export const parkPlace = {id:parkArrival.id,name:parkArrival.name,category:'Park & recreation',point:mazeStart,look:[26,131],
   keywords:'park hedge maze friends solo race leaderboard landscape lawn pond palm gardens exchange'};

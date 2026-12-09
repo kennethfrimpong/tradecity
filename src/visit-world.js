@@ -953,7 +953,7 @@ export async function buildVisitWorld(scene, anisotropy) {
   };
   // The follow camera's position each frame, and the one figure never hidden for being close (the player).
   function cameraAt(position,keep){eye.copy(position);eyeSet=true;keepDrawn=keep??null;}
-  return { ...collision, ...people, fan, cameraAt, findRoute, fameWall:parkFeatures.fameWall, mallLift, setHour, speech, talkers, setQuality, trackLight, ambientCount:mallCast.ambientCount,
+  return { ...collision, ...people, fan, cameraAt, findRoute, fameWall:parkFeatures.fameWall,setMazeMarks:parkFeatures.setMazeMarks, mallLift, setHour, speech, talkers, setQuality, trackLight, ambientCount:mallCast.ambientCount,
     soundState:()=>({...life.sound(),doors:highStreet.doorNoises()}), parkAudience:park.audience, parkAudienceSize:park.audienceSize, parkReaction:park.reaction, parkAudienceCaption:park.audienceCaption, busker, music:busker.music, parkSeatTaken:park.seatTaken,
     streetState:()=>({...life.state(),crowd:crowd.state(),companions:companions.state(),shoppers:shoppers.state(),mall:mallCast.state(),park:park.state()}),
     start(physics,player){vendors.start(physics);people.start(physics);life.start(physics);crowd.start(physics,findRoute);companions.start(physics);mallCast.start(physics,findRoute);shoppers.start(physics,findRoute,highStreet.isOpen);highStreet.start(physics);busker.start(physics);return park.start(physics,findRoute,player);},

@@ -165,20 +165,31 @@ export function buildAccraPark(builder, m, scene, paintedSign) {
   };
   gate([26,115.7],'HEDGE MAZE','FIND THREE WAYMARKS',amber,Math.PI);
   gate([38,156.21],'FINISH','THREE WAYMARKS TO COMPLETE',blue,Math.PI);
-  for(const [i,[x,z]] of mazeCheckpoints.entries()){
-    cylinder(x,.071,z,.66,.68,.11,plinth,flat);
-    cylinder(x,.39,z,.19,.30,.56,stone,flat,12);
-    cylinder(x,.68,z,.245,.245,.055,bronze,flat,12);
-    box(x,.93,z,.355,.445,.355,bronze);
-    const plate=paintedSign([
-      {text:String(i+1),y:55,size:124,color:'#f6deb2',family:'"Barlow Condensed"',weight:800},
-    ],'#3d561f',180,180);
-    const plaque=new THREE.PlaneGeometry(.29,.325);
-    for(let side=0;side<4;side++){
-      const heading=side*Math.PI/2;
-      mesh(plaque.clone(),plate,x+Math.sin(heading)*.181,.934,z+Math.cos(heading)*.181,{rotation:[0,heading,0],shadow:false});
-    }
-    cylinder(x,1.185,z,.108,.225,.095,i===1?blue:amber,flat,12);
+  const waymarkMeshes=mazeCheckpoints.map(([x,z],index)=>{
+    const group=new THREE.Group();
+    const add=(geometry,material,y)=>{
+      const mesh=new THREE.Mesh(geometry,material);
+      mesh.position.y=y;mesh.castShadow=true;group.add(mesh);return mesh;
+    };
+    add(new THREE.CylinderGeometry(.61,.67,.13,16),plinth,.075);
+    add(new THREE.CylinderGeometry(.20,.31,.58,16),stone,.40);
+    add(new THREE.BoxGeometry(.36,.40,.36),bronze,.91);
+    const glow=(index===1?blue:amber).clone();
+    glow.emissive.set(index===1?'#28cdee':'#ecaf43');glow.emissiveIntensity=.95;
+    add(new THREE.CylinderGeometry(.12,.23,.13,12),glow,1.19);
+    group.position.set(x,0,z);
+    scene.add(group);
+    return group;
+  });
+  let previousMarks, previousMask;
+  function setMazeMarks(points,mask) {
+    points??=mazeCheckpoints;
+    if(points===previousMarks&&mask===previousMask)return;
+    previousMarks=points;previousMask=mask;
+    waymarkMeshes.forEach((mesh,index)=>{
+      mesh.position.set(points[index][0],0,points[index][1]);
+      mesh.visible=!(mask&(1<<index));
+    });
   }
 
   for(const [i,[x,z]] of parkLamps.entries()){
@@ -296,10 +307,10 @@ export function buildAccraPark(builder, m, scene, paintedSign) {
   }
   buildParkEventSites(builder,m,paintedSign);
 
-  const litPoints=[[-11.65,80],[-2,75.6],...parkLamps.filter((_,index)=>index%2===0),[26,115.4],[38,156.1],[63.2,124.8],[55.15,123],[71.1,117.5],[71.5,129.25],[11.3,104.8],[38.5,105.5],[23.2,164.1],...mazeCheckpoints];
+  const litPoints=[[-11.65,80],[-2,75.6],...parkLamps.filter((_,index)=>index%2===0),[26,115.4],[38,156.1],[63.2,124.8],[55.15,123],[71.1,117.5],[71.5,129.25],[11.3,104.8],[38.5,105.5],[23.2,164.1]];
   const lights=litPoints.map(([x,z])=>{
     const light=new THREE.PointLight('#ffd39b',0,13,1.85);
     light.position.set(x,3.0,z);scene.add(light);return light;
   });
-  return {fameWall,setLight(strength){for(const light of lights)light.intensity=strength*31;}};
+  return {fameWall,setMazeMarks,setLight(strength){for(const light of lights)light.intensity=strength*31;}};
 }

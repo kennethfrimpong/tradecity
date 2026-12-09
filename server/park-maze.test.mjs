@@ -3,11 +3,12 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { mazeCheckpoints, mazeFinish, mazeStart, mazeWalls } from '../src/accra-park-layout.js';
+import { mazeWaymarks, mazeFinish, mazeStart, mazeWalls } from '../src/accra-park-layout.js';
 import { createParkMaze } from './park-maze.mjs';
 import { createMazeBoard } from './park-maze-board.mjs';
 
 const monday=Date.parse('2026-11-30T12:00:00Z');
+const mazeCheckpoints=mazeWaymarks(monday);
 const between=point=>mazeWalls.some(w=>Math.abs(point[0]-w.x)<w.w/2 && Math.abs(point[1]-w.z)<w.d/2);
 function route(start,end){
   const key=point=>point.join(',');

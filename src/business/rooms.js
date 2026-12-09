@@ -1,5 +1,6 @@
 import { busy, clear, clock, field, h, sheet, toast } from './kit.js';
 import { rowLink, section, table } from './operations.js';
+import './room-analytics.css';
 
 const regions = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' });
 const count = value => value?.toLocaleString('en-GB') ?? '—';
@@ -13,6 +14,49 @@ const roomFetch = async (path, body) => {
 
 const stat = (label, value) => h('div.ops-system-stat', h('small', label), h('strong', value));
 const mb = value => value == null ? '—' : `${count(Math.round(value / 1_048_576))} MB`;
+
+function trafficPanel(data) {
+  const span=h('select',{'aria-label':'Traffic period'},[7,30,90].map(days=>h('option',{value:days},days+' days')));
+  const content=h('div.ops-room-history');
+  function render() {
+    const days=(data.traffic??[]).slice(-Number(span.value));
+    const totals=new Map(), live=new Map();
+    for(const day of days)for(const [country,joins] of Object.entries(day.countries)){
+      totals.set(country,(totals.get(country)??0)+joins);
+    }
+    for(const room of data.roomList)for(const player of room.players){
+      const country=player.country??'ZZ';
+      if(!live.has(country))live.set(country,{players:0,latencies:[]});
+      const row=live.get(country);
+      row.players++;
+      if(Number.isFinite(player.rttMs))row.latencies.push(player.rttMs);
+    }
+    const countries=[...new Set([...totals.keys(),...live.keys()])].sort((a,b)=>(totals.get(b)??0)-(totals.get(a)??0));
+    const top=Math.max(1,...days.map(day=>Math.max(day.peakPlayers,day.peakRooms)));
+    const total=(key)=>days.reduce((value,day)=>value+day[key],0);
+    const charts=days.length?h('div.ops-traffic-chart',{'role':'img','aria-label':'Daily peak players and rooms'},days.map(day=>
+      h('div.ops-traffic-day',{title:`${day.date} · ${day.peakPlayers} players · ${day.peakRooms} rooms`},
+        h('i',{style:`--height:${day.peakPlayers/top*100}%`}),
+        h('i',{style:`--height:${day.peakRooms/top*100}%`})))):
+      h('p.muted','Traffic history starts when the room server begins collecting it.');
+    const samples=days.map(day=>[day.date,count(day.peakPlayers),count(day.peakRooms),count(day.roomsOpened),count(day.joins)]);
+    clear(content,h('div.ops-system-grid',stat('Players online',count(data.players)),stat('Rooms open',count(data.rooms)),
+      stat('Room openings',count(total('roomsOpened'))),stat('Player connections',count(total('joins')))),
+    charts,days.length?h('div.ops-traffic-legend',h('span','Peak players'),h('span','Peak rooms'),h('small',days[0].date+' to '+days.at(-1).date)):null,
+    days.length?h('details',h('summary','View daily totals'),
+      table('Daily room activity',['UTC day','Peak players','Peak rooms','Opened','Connections'],samples.reverse(),'No activity recorded.')):null,
+    h('h3','Player countries'),
+    table('Player countries',['Country','Connections','Online now','Average current ping'],countries.map(country=>{
+      const row=live.get(country), pings=row?.latencies??[];
+      const ping=pings.length?Math.round(pings.reduce((a,b)=>a+b,0)/pings.length)+' ms':'—';
+      return [country==='ZZ'?'Unknown':(regions.of(country)??country),count(totals.get(country)??0),count(row?.players??0),ping];
+    }),'Country data will appear as players connect.'),
+    h('small.muted','Connections include returning players. Ping is measured from the current room server.'));
+  }
+  span.addEventListener('change',render);
+  render();
+  return section('Player traffic',span,content);
+}
 
 function capacityPanel(data) {
   const automatic = data.autoCapacity ?? data.capacity;
@@ -122,9 +166,9 @@ function reviewReport(entry, refresh) {
 export async function rooms(target) {
   const [data, voice] = await Promise.all([roomFetch('snapshot'), roomFetch('voice-reports').catch(() => null)]);
   const refresh = () => rooms(target).catch(error => toast(error.message, 'error'));
-  clear(target, section('Active rooms', h('small.muted', `${count(data.players)} connected · ${clock(data.at)}`),
+  clear(target, trafficPanel(data), section('Active rooms', h('small.muted', `${count(data.players)} connected · ${clock(data.at)}`),
     table('Active rooms', ['Room', 'Occupied seats', 'Worker', 'Opened'], data.roomList.map(room => [
-      rowLink((room.name || room.id) + (room.theme ? ' · Private' : ''), () => openRoom(room.id, refresh, room.name)), `${room.players.length} / ${data.capacity}`, room.worker, clock(room.createdAt),
+      rowLink((room.name || room.id) + (room.kind==='clubhouse'?' · Clubhouse':room.kind||room.theme?' · Private':''), () => openRoom(room.id, refresh, room.name)), `${room.players.length} / ${data.capacity}`, room.worker, clock(room.createdAt),
     ]), 'No rooms are active. Rooms open when players connect.')),
   h('div.ops-system-layout', capacityPanel(data), hardwarePanel(data)),
   benchmarkPanel(),

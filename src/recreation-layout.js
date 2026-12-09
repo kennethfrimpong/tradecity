@@ -21,7 +21,7 @@ export const events = {
   dominoes:{name:'Dominoes',venue:'Games Terrace',point:[62.95,132.7],look:[64.6,132.7],
     summary:'Match pips, read the open ends, and empty your hand.'},
   pilolo:{name:'Pilolo',venue:'Great Lawn',point:[51.6,118.8],look:[58,123],
-    summary:'Find four hidden sticks around Accra Park and return to the start.'},
+    summary:'Find glowing sticks across the chosen search area, then return to the sign.'},
 };
 export const eventIds=Object.keys(events);
 export const eventModes=['solo','npc','multiplayer'];
@@ -57,20 +57,32 @@ const hides=[
   [68.8,136.5,'Fountain walk'], [46.9,157.3,'Maze exit path'], [48.3,165.94,'West boardwalk'],
   [60.2,170.9,'Pond overlook'],[75,159.7,'East boardwalk'],[51.6,133,'Lawn path'],
 ];
-export const piloloCountdown = 3200;
-export const piloloArea = {
-  left:Math.min(...hides.map(([x])=>x))-3, right:Math.max(...hides.map(([x])=>x))+3,
-  top:Math.min(...hides.map(([,z])=>z))-3, bottom:Math.max(...hides.map(([,z])=>z))+3,
+const northHides=[
+  [25.8,102.2,'Park gate'], [23.1,95.5,'Garden path'], [36.5,100.8,'East gate'],
+  [47.7,110.6,'Lawn approach'], [52.2,125.8,'Great Lawn'], [70.4,113.8,'Park promenade'],
+  [76.2,143.4,'East park path'], [60.4,171.2,'Pond path'],
+];
+const cityHides=[
+  [.22,5.6,'Mall crossing'], [24.2,31.4,'Market Lane'], [25.8,53.6,'Palm Court'],
+  [50.4,20.65,'East Junction'], [72.85,78.9,'Lantern Row'], [25.8,111,'Park entrance'],
+  [28.42,80.05,'Garden Exchange'], [47.7,110.6,'Lawn approach'], ...hides,
+];
+export const piloloCountdown = 3800;
+export const piloloScopes = {
+  lawn:{label:'Great Lawn',count:4,minutes:5,spots:hides.filter(([,z])=>z<158)},
+  park:{label:'Park & Gardens',count:6,minutes:8,spots:[...hides,...northHides]},
+  city:{label:'Entire city',count:8,minutes:12,spots:cityHides},
 };
-const dayMs=86_400_000;
-export const parkDay=now=>Math.floor(now/dayMs);
-export function dailyHides(day) {
-  let seed=(day^0x387b8f21)>>>0;
-  const order=[...hides];
-  for(let i=order.length-1;i>0;i--){
-    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
-    const swap=Math.floor(seed/4294967296*(i+1));
-    [order[i],order[swap]]=[order[swap],order[i]];
-  }
-  return order.slice(0,4);
+export const piloloScope = key => Object.hasOwn(piloloScopes,key) ? key : 'lawn';
+export const piloloMaxSticks = Math.max(...Object.values(piloloScopes).map(scope=>scope.count));
+export function piloloBounds(key) {
+  const {spots}=piloloScopes[piloloScope(key)];
+  return {
+    left:Math.min(...spots.map(([x])=>x))-5, right:Math.max(...spots.map(([x])=>x))+5,
+    top:Math.min(...spots.map(([,z])=>z))-5, bottom:Math.max(...spots.map(([,z])=>z))+5,
+  };
+}
+export function pickPiloloSticks(key, random=Math.random) {
+  const {count,spots}=piloloScopes[piloloScope(key)], pool=[...spots];
+  return Array.from({length:count},()=>pool.splice(Math.floor(random()*pool.length),1)[0]);
 }

@@ -152,6 +152,30 @@
         "421d3ca77fdd.mp3"
       ]
     },
+    "pilolo-camera-lift": {
+      "loop": false,
+      "files": [
+        "36754fc1c719.mp3"
+      ]
+    },
+    "pilolo-area-reveal": {
+      "loop": false,
+      "files": [
+        "c42f485baf62.mp3"
+      ]
+    },
+    "pilolo-wood-pickup": {
+      "loop": false,
+      "files": [
+        "ea735f076984.mp3"
+      ]
+    },
+    "rest-mat-unroll": {
+      "loop": false,
+      "files": [
+        "b9d576896a3b.mp3"
+      ]
+    },
     "amb-street-day": {
       "loop": true,
       "files": [

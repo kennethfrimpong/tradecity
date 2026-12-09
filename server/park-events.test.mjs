@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { createParkEvents } from './park-events.mjs';
 import { createRecreationBoard } from './recreation-board.mjs';
-import { dailyHides, eventIds, eventModes, events, piloloCountdown } from '../src/recreation-layout.js';
+import { eventIds, eventModes, events, piloloCountdown } from '../src/recreation-layout.js';
 import { dameLegal, dominoMoves } from '../src/park-table-rules.js';
 import { eventSnapshot, npcAction, playEvent, startEvent, takeStick } from '../src/park-event-rules.js';
 
@@ -116,16 +116,16 @@ test('Pilolo gives each player the same timed opening before sticks can be colle
   assert.equal(takeStick(a.parkEvent.state,0,started),true);
 });
 
-test('Pilolo rejects out-of-range pickup and teleports and shares the daily course with the team',()=>{
+test('Pilolo rejects out-of-range pickup and teleports and shares the round’s sticks with the team',()=>{
   const {a,b,records,events:activity,advance}=roomFixture();
   const eventsPosition=()=>events.pilolo.point;
-  // Use a date with the same deterministic four spots for both clients.
   const [x,z]=eventsPosition();
   function pose(p,nx,nz){p.at=[nx,0,nz];activity.track(p,p.at);}
   for(const p of [a,b])pose(p,x,z);
   activity.receive(a,{t:'park-play',game:'pilolo',mode:'solo'});
   const state=last(a,'park-state').state;
-  assert.deepEqual(state.sticks,dailyHides(state.day));
+  assert.equal(state.sticks.length,4);
+  assert.equal(new Set(state.sticks.map(stick=>stick.join(','))).size,4);
   activity.receive(a,{t:'park-stick',index:0});
   assert.equal(last(a,'park-state').state.found,0);
   pose(a,x+2.5,z);
@@ -152,7 +152,21 @@ test('Pilolo rejects out-of-range pickup and teleports and shares the daily cour
     }
   }
   assert.ok(records.length===0);
-  assert.equal(last(b,'park-state').state.day,hunt.day);
+  assert.deepEqual(last(b,'park-state').state.sticks,hunt.sticks);
+});
+
+test('The Pilolo host can start an eight-stick city round',()=>{
+  const {a,b,events:activity}=roomFixture();
+  const [x,z]=events.pilolo.point;
+  for(const player of [a,b]){
+    player.at=[x,0,z];
+    activity.receive(player,{t:'park-play',game:'pilolo',mode:'multiplayer'});
+  }
+  activity.receive(a,{t:'park-start',searchArea:'city'});
+  const state=last(a,'park-state').state;
+  assert.equal(state.area,'city');
+  assert.equal(state.sticks.length,8);
+  assert.deepEqual(last(b,'park-state').state.sticks,state.sticks);
 });
 
 test('The retained park activities support the three modes and reject activity requests far from their venues',()=>{

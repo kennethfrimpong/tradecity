@@ -1,7 +1,6 @@
 import { terraceShopAt, terraceShops } from './terrace-shops.js';
 import { courtyard, inCourtyard } from './palm-court-layout.js';
 export { courtyard,courtyardBounds,courtyardName,inCourtyard } from './palm-court-layout.js';
-import { rideStops } from '../server/ride-stops.mjs';
 import { pavementTraders } from './pavement-layout.js';
 import { exchange, exchangeShop, exchangeShops, garden, inExchange } from './garden-layout.js';
 import { floorShop, insideMall, mallEntrances, mallShops } from './mall-layout.js';
@@ -29,13 +28,9 @@ export const places = [
   {id:'momo',name:"Abena's Cash Point",category:'Street services',point:[-7.4,5.5],keywords:'agent mobile money cash'},
   {id:'fanmilk',name:'Frozy ice-cream cart',category:'Ice cream cart',point:[7.75,6.65],keywords:'ice cream cold snacks vendor'},
   ...[...stalls,...pavementTraders].map(s=>({...s,keywords:'market lane stall trader '+s.products.flat().join(' ')})),
-  {id:'taxi-rank',name:'Market Lane taxi rank',category:'Transport',point:[23.52,20.24],keywords:'taxi pickup cab transport market lane'},
   {id:'stop',name:'Mall trotro stop',category:'Transport',point:[-8.15,19.95],keywords:'bus tro tro station transport'},
-  ...Object.entries(rideStops).map(([id,stop])=>({
-    id:'ride-'+id,name:stop.name+' taxi pickup',category:'Transport',location:districtRoad,
-    point:[stop.x,stop.walkZ],look:[stop.x,stop.z],arrival:'Wait on the pavement, then board when your taxi arrives.',
-    keywords:'gojunction taxi pickup ride',
-  })),
+  {id:'vehicles-mall',name:'Mall vehicle stand',category:'Transport',point:[-5.15,19.55],keywords:'bike scooter hoverboard garage'},
+  {id:'vehicles-park',name:'Park vehicle stand',category:'Transport',point:[64.1,109.4],keywords:'bike scooter hoverboard garage'},
   exchange,garden,...exchangeShops,
   ...businesses.map(shop=>({...shop,keywords:`${shop.location ?? 'Junction Road'} high street ${shop.tagline} ${shop.category} ${shop.products.flat().join(' ')}`})),
   ...courtyard.map(store=>({...store,look:[store.x+store.side*2.2,store.z],keywords:'Palm Court '+store.tagline+' '+store.products.flat().join(' ')})),

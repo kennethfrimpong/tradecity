@@ -7,6 +7,7 @@
 !server/room-names.mjs
 !server/room-presence.mjs
 !server/room-ops.mjs
+!server/room-analytics.mjs
 !server/voice-pilot.mjs
 !server/protocol.mjs
 !server/loadtest.mjs

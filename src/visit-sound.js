@@ -46,13 +46,14 @@ const BEDS = {
 
 // How each kind of music source sounds: [low cut, high cut] in Hz. A shop radio is small and
 // thin, the busker's speaker has bass, the mall plays through ceiling speakers.
+const PILOLO_RECORDINGS={lift:'pilolo-camera-lift',reveal:'pilolo-area-reveal',collect:'pilolo-wood-pickup','all-sticks':'pilolo-wood-pickup'};
 const TONES = { radio: [280, 3000], speaker: [90, 8000], pa: [110, 5200], shop: [140, 4600], performance: [55, 12000] };
 
 export function createVisitSound() {
   let context, output, beds, sfx, world, muffle, noise, fallback, musicBus;
   let environment = soundLevels().environment / 100;
   onSoundLevels(levels => { environment = levels.environment / 100; mix(); });
-  let enabled = false, indoor = false, zone = 'street', night = 0, started = false;
+  let enabled = false, indoor = false, zone = 'street', night = 0, started = false, adMuted = false;
   const buffers = new Map(), ready = new Map();
   const streetCache = new Set(), recentFootstep=new Map();
   const bedGains = new Map();
@@ -111,7 +112,7 @@ export function createVisitSound() {
   function mix() {
     if (!context) return;
     const now = context.currentTime;
-    output.gain.setTargetAtTime(enabled ? .9 * environment : 0, now, .05);
+    output.gain.setTargetAtTime(enabled && !adMuted ? .9 * environment : 0, now, .05);
     const levels = targetLevels();
     for (const [name, gain] of bedGains) gain.gain.setTargetAtTime((levels[name] ?? 0) * LEVELS.bed, now, .8);
     // Walls take the top off traffic and the town outside.
@@ -196,7 +197,10 @@ export function createVisitSound() {
     if (!prepare()) return false;
     enabled = value;
     try { localStorage.setItem(PREF, enabled ? 'on' : 'off'); } catch {}
-    if (enabled) { context.resume().catch(() => {}); startBeds(); }
+    if (enabled) {
+      context.resume().catch(() => {}); startBeds();
+      for(const name of ['pilolo-camera-lift','pilolo-area-reveal','pilolo-wood-pickup','rest-mat-unroll'])void load(name);
+    }
     mix();
     return enabled;
   }
@@ -824,7 +828,7 @@ export function createVisitSound() {
       // The stand kicks up as you set off and drops as you leave the ride.
       if (!play('bike-stand', { rate: spread(.95, 1.05) })) play('tick', { gain: .9, rate: .55 });
       if (rideVoice) { stopRide(rideVoice); rideVoice = null; }
-      for (const key of ['ride-bicycle', 'ride-motorbike']) loops.get(key)?.gain.gain.setTargetAtTime(0, context.currentTime, .12);
+      if(rideType)loops.get('ride-'+rideType)?.gain.gain.setTargetAtTime(0,context.currentTime,.12);
       rideType = type; rideSpeed = 0;
     }
     if (!type) return;
@@ -837,7 +841,7 @@ export function createVisitSound() {
     }
     rideSpeed = speed;
     const recorded = type === 'motorbike' ? 'moto-engine' : 'bike-roll';
-    if (clip(recorded)) {
+    if (type!=='hoverboard' && clip(recorded)) {
       steer('ride-' + type, recorded, type === 'motorbike' ? .45 + .55 * effort : Math.min(1, speed / 1.2) * (.4 + .6 * effort),
         { bus: sfx, rate: .82 + .4 * effort });
       return;
@@ -870,6 +874,7 @@ export function createVisitSound() {
     toggle: () => setEnabled(!enabled),
     get enabled() { return enabled; },
     interruptSpeech,
+    setAdMuted(muted) { adMuted=muted; mix(); },
     resultMusic,feedback,
     gameCue,
     pool: poolSound,
@@ -923,8 +928,13 @@ export function createVisitSound() {
     entry(id) {
       if (enabled && context?.state === 'running') playEntrySound(context,sfx,id);
     },
-    pilolo(cue) {
-      if (enabled && context?.state === 'running') playPiloloSound(context,sfx,cue);
+    pilolo(cue,count) {
+      if (!enabled || context?.state !== 'running') return;
+      duckAmbience(cue==='lift'||cue==='reveal'?.95:.42);
+      const recording=PILOLO_RECORDINGS[cue];
+      const recorded=recording&&play(recording,{gain:cue==='collect'||cue==='all-sticks'?.60:.62});
+      if(!recorded||cue==='collect'||cue==='all-sticks')playPiloloSound(context,sfx,cue,count);
+      rememberCue('pilolo-'+cue);
     },
     sleepAt,
     ride,

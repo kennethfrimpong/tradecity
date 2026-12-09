@@ -8,14 +8,18 @@ import { arm, leg } from './character-poses.js';
 
 const {clamp,damp,lerp,smoothstep}=THREE.MathUtils;
 // Sent as the avatar pose to other players. 0-4 are walking, sitting, kneeling, jumping, crouching.
-export const BIKE_POSE={bicycle:5,motorbike:6};
-export const bikeType=pose=>pose===5?'bicycle':pose===6?'motorbike':null;
+export const BIKE_POSE={bicycle:5,motorbike:6,scooter:8,hoverboard:9};
+const rideTypes=Object.fromEntries(Object.entries(BIKE_POSE).map(([kind,pose])=>[pose,kind]));
+export const bikeType=pose=>rideTypes[pose]??null;
+export const standingTransport = type=>type==='scooter'||type==='hoverboard';
 // Speeds in metres a second. Running is about 4.8, so both rides are clearly quicker:
 // the bicycle settles near 6.5 and the motorbike near 10.4. Other players see the ride
 // from its positions, so these aren't limited by the speed byte the room protocol carries.
 // drag and aero always act; coast is the extra slowing (freewheel, engine braking) off the throttle.
 const HANDLING={
   bicycle:{top:7,reverse:.85,push:2.6,brake:6.0,drag:.45,aero:.006,coast:.55,steer:.62},
+  scooter:{top:8.5,reverse:.85,push:3.35,brake:7,drag:.35,aero:.006,coast:.66,steer:.60},
+  hoverboard:{top:9.1,reverse:.90,push:3.15,brake:7,drag:.30,aero:.006,coast:.75,steer:.55},
   motorbike:{top:11,reverse:1.0,push:4.2,brake:8.0,drag:.32,aero:.005,coast:1.1,steer:.55},
 };
 // A stall this long (seconds) against something solid is a crash. The controller can return
@@ -132,6 +136,15 @@ export function mountRider(scene,avatar,type){
       // The rider leans with the frame. Their own forward is -z, so the roll turns the other way.
       group.rotation.z=-lean*mount;
       group.updateMatrixWorld(true);
+      if(ride.standing){
+        if(spine)spine.rotation.x+=ride.riderLean*mount;
+        for(let i=0;i<feet.length;i++){
+          const foot=ride.contacts.feet[1-i], grip=ride.contacts.hands[1-i];
+          poseContact(feet[i],foot.getWorldPosition(v),foot.getWorldQuaternion(contactTurn),mount);
+          poseContact(hands[i],grip.getWorldPosition(v),grip.getWorldQuaternion(contactTurn),mount*(type==='hoverboard'?.65:1));
+        }
+        return;
+      }
       // Slide forward off the high part of the saddle to reach the road at a stop.
       v.copy(seatLocal);
       v.z+=(ride.motor?.04:.15)*grounded;
@@ -181,17 +194,24 @@ const TO_ROAD=-Math.PI/4;
 const STANDS=[
   // Mall crossing, a few steps left of the arrival point.
   {type:'bicycle',x:-3.45,z:19.55,facing:TO_ROAD},
-  {type:'bicycle',x:-5.15,z:19.55,facing:TO_ROAD},
+  {type:'scooter',x:-5.15,z:19.55,facing:TO_ROAD},
+  {type:'hoverboard',x:-7,z:19.55,facing:TO_ROAD},
   {type:'motorbike',x:-8.35,z:19.55,facing:TO_ROAD},
   // Market Lane corner.
   {type:'bicycle',x:46.1,z:19.55,facing:TO_ROAD},
-  {type:'motorbike',x:47.9,z:19.55,facing:TO_ROAD},
+  {type:'scooter',x:47.9,z:19.55,facing:TO_ROAD},
+  {type:'hoverboard',x:31.3,z:80.8,facing:TO_ROAD},
+  {type:'bicycle',x:62.7,z:109.4,facing:0},
+  {type:'scooter',x:64.1,z:109.4,facing:0},
+  {type:'hoverboard',x:65.6,z:109.4,facing:0},
+  {type:'motorbike',x:65.1,z:86.2,facing:Math.PI/2},
 ];
 const PARKED_FIT={stature:1.55,arm:.55,shoulderHeight:.47,shoulderWidth:.19};
 
 // indoors(x,z,y): true where rides may not go (shops, the mall, rooms); the ride stops at the door.
-export function createStreetBikes(scene,{player,capsule,physics=null,bump=()=>{},indoors=()=>false}){
+export function createStreetBikes(scene,{player,capsule,physics=null,bump=()=>{},indoors=()=>false,onPark=()=>{}}){
   const parked=[];
+  let mountedItem=null;
   // A parked bike is solid to the player (not to the scripted townspeople). The boxes are reused:
   // one leaves with a bike that is ridden away and comes back wherever a bike is left.
   const spare=[];
@@ -202,16 +222,14 @@ export function createStreetBikes(scene,{player,capsule,physics=null,bump=()=>{}
     return block;
   };
   const release=bike=>{if(bike.block){bike.block(1e4+spare.length*3,1e4,true);spare.push(bike.block);}};
-  function park(type,x,y,z,facing,group=null){
-    const ride=group?null:buildRide(type,PARKED_FIT,{scale:PARKED_FIT.stature/1.23,saddle:type==='bicycle'?.16:.07});
-    const model=group??ride.group;
-    if(ride){
-      // On its stand: tipped a little onto the kickstand, front wheel turned.
-      ride.roll(0,.32,-.11,false);
-      scene.add(model);
-    }
+  function park(type,x,y,z,facing,item=null){
+    const ride=buildRide(type,PARKED_FIT,{scale:PARKED_FIT.stature/1.23,saddle:type==='bicycle'?.16:.07});
+    const model=ride.group;
+    // On its stand: tipped a little onto the kickstand, front wheel turned.
+    ride.roll(0,.32,ride.standing?0:-.11,false);
+    scene.add(model);
     model.position.set(x,y,z);model.rotation.y=Math.PI-facing;
-    parked.push({type,x,y,z,facing,group:model,block:solid(x,z)});
+    parked.push({type,item,x,y,z,facing,group:model,block:solid(x,z)});
   }
   for(const {type,x,z,facing} of STANDS)park(type,x,0,z,facing);
 
@@ -225,7 +243,8 @@ export function createStreetBikes(scene,{player,capsule,physics=null,bump=()=>{}
     return found;
   }
   function mount(avatar,bike){
-    if(rider)return;
+    if(rider||!bike.item)return;
+    mountedItem=bike.item;
     parked.splice(parked.indexOf(bike),1);
     release(bike);
     disposeGroup(bike.group);
@@ -246,7 +265,10 @@ export function createStreetBikes(scene,{player,capsule,physics=null,bump=()=>{}
     rider.dispose({keep:true});
     const side=player.facing-Math.PI/2;
     const stepX=player.x+Math.sin(side)*.78,stepZ=player.z-Math.cos(side)*.78;
-    parked.push({type,x:player.x,y:player.y??0,z:player.z,facing:player.facing,group:ride.group,block:solid(player.x,player.z)});
+    const spot={type,item:mountedItem,x:player.x,y:player.y??0,z:player.z,facing:player.facing,group:ride.group,block:solid(player.x,player.z)};
+    parked.push(spot);
+    onPark(spot);
+    mountedItem=null;
     capsule.place(stepX,player.y??0,stepZ);
     player.x=stepX;player.z=stepZ;
     rider=null;mode=null;speed=0;
@@ -257,6 +279,16 @@ export function createStreetBikes(scene,{player,capsule,physics=null,bump=()=>{}
     type:()=>rider?.type??null,
     near:()=>rider?null:nearest(),
     mount,dismount,
+    mountedItem:()=>mountedItem,
+    owned:()=>parked.filter(spot=>spot.item),
+    addOwned(type,item,spot){
+      if(item===mountedItem||parked.some(bike=>bike.item===item))return;
+      if(spot?.x!=null){park(type,spot.x,spot.y,spot.z,spot.facing,item);return;}
+      const station=STANDS.filter(stand=>stand.type===type)
+        .sort((a,b)=>Math.hypot(a.x-player.x,a.z-player.z)-Math.hypot(b.x-player.x,b.z-player.z))[0];
+      park(type,station.x+.94,0,station.z+.58,station.facing,item);
+      onPark(parked.at(-1));
+    },
     // Ends a ride at once (a taxi, a lift or hide-and-seek takes over).
     forceOff(){if(rider)finish();},
     // throttle: +1 forward, -1 brake, then reverse. turn: +1 right.

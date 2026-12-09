@@ -1,5 +1,5 @@
 import catalog from '../commerce/src/boutique-catalog.json';
-import { api, cedis, clear, h } from './business/kit.js';
+import { api, cedis, clear, h, signInCard } from './business/kit.js';
 import { fabricEditions } from './boutique-fabrics.js';
 import { startShowcase } from './boutique-showcase.js';
 import './boutique.css';
@@ -9,7 +9,7 @@ import './ui-theme.js';
 
 const thumbnails = import.meta.glob('./assets/boutique-thumbs/*.webp', { eager:true, query:'?url', import:'default' });
 
-const filters = { outfit:'Outfits', pet:'Pets', escort:'Escorts', room:'Private rooms' };
+const filters = { outfit:'Outfits', pet:'Pets', escort:'Escorts', room:'Private rooms', vehicle:'Vehicles' };
 const params = new URLSearchParams(location.search);
 const defaultId = catalog.find(item=>item.id===params.get('item'))?.id ?? catalog[0].id;
 let selected = catalog.find(item=>item.id===defaultId), category = selected.kind, showOwned=false, revision=0, busy=false, walk=false, fabric=0;
@@ -67,7 +67,7 @@ function drawShelf() {
   }));
 }
 function drawPreviewTools(item) {
-  stageTools.hidden=item.kind==='room';
+  stageTools.hidden=item.kind==='room'||item.kind==='vehicle';
   previewToggle.hidden=item.kind==='pet';
   previewToggle.setAttribute('aria-pressed',String(walk));
   const options = item.kind==='pet'
@@ -87,6 +87,7 @@ function drawDetails() {
   const primary=(text,action)=>button(text,action,{className:'boutique-primary',disabled:busy||!ready});
   let actions;
   if(!owned) actions=account.preview ? primary('Test checkout',()=>purchase(item)) : h('small','Checkout is available in the friends preview.');
+  else if(item.kind==='vehicle') actions=h('a.boutique-primary',{href:'?city=tradecity&garage=1'},'Open garage');
   else if(item.kind==='room') actions=primary('Host private room',()=>host(item));
   else actions=primary(worn?'Remove from player':'Equip',()=>equip(item,worn));
   const compare=fabricEditions[item.id] ? button(comparison?'Single outfit':'Compare fabrics',()=>{
@@ -145,6 +146,14 @@ async function action(work) {
 function purchase(item){
   return action(async()=>{
     const session=await api('/auth/me');
+    if(item.kind==='vehicle'&&!session.user?.email&&!session.user?.phone){
+      const dialog=h('dialog.boutique-signin');
+      signInCard(dialog,{title:'Save your vehicle',intro:'Create an account or sign in to keep your purchase and parking spot.',
+        onSignedIn:()=>{dialog.close();void purchase(item);}});
+      dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+      document.body.append(dialog);dialog.showModal();
+      return;
+    }
     if(!session.user)await api('/auth/guest',{method:'POST'});
     const result=await api('/boutique/checkout',{method:'POST',body:{item:item.id}});
     const checkout=new URL(result.authorizationUrl);

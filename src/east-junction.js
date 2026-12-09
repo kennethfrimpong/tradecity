@@ -110,7 +110,10 @@ export function buildEastJunction(b, m, sign, scene) {
     const h = (aboveShop ? eastShopHeight + .19 : 3.25) + (stories - 1) * 2.47;
     const balcony = style === 'balcony';
     box(x, (h + base) / 2, z, w, h - base, d, wall);
-    if (!aboveShop) box(x, .25, z, w + .04, .50, d + .04, brick);
+    if (!aboveShop) {
+      box(x, .25, z, w + .04, .50, d + .04, brick);
+      block(x,z,w,d,0,h,true);
+    }
     box(x, h + .05, z, w + .26, .15, d + .25, trim);
     for (const dx of [-1, 1]) box(x + dx * (w / 2 - .14), h + .26, z, .25, .32, d, wall);
     box(x, h + .26, z - face * (d / 2 - .14), w, .32, .25, wall);
@@ -172,7 +175,7 @@ export function buildEastJunction(b, m, sign, scene) {
     [89, -.2, 8.7, 9, 3, 1, '#ac9e86', 'veranda'], [98, -.9, 8.1, 8.5, 4, 1, '#bdac9b', 'studio'],
     [109, -1.6, 12.2, 11.5, 4, 1, '#8a9c9d', 'studio'], [91, 28.4, 10.2, 12, 3, -1, '#b78c71', 'balcony'],
     [102, 30.1, 10.5, 13, 5, -1, '#a4978a', 'studio'], [98, 56, 12.4, 10, 4, -1, '#968d83', 'balcony'],
-    [77, 104, 12, 9.5, 3, -1, '#b7ac91', 'veranda'], [59.5, 104.5, 13.4, 10, 3, -1, '#b98b73', 'studio'],
+    [96, 104, 12, 9.5, 3, -1, '#b7ac91', 'veranda'], [112, 108.5, 13.4, 10, 3, -1, '#b98b73', 'studio'],
     [121.5, 4.5, 11.7, 10.4, 4, 1, '#a5927c', 'balcony'], [126.3, 19.4, 8.4, 11.7, 6, -1, '#9caaa2', 'studio'],
     [95.5, 73.7, 9.8, 8, 4, -1, '#bbc3b5', 'studio'], [109.4, 69, 14, 9.5, 3, -1, '#917d69', 'veranda'],
   ];

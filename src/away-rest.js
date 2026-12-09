@@ -6,6 +6,8 @@ const rollStart = .68, lieStart = 1.36, asleepAt = 2.2;
 const matGeometry = new THREE.PlaneGeometry(.88,2.12).rotateX(-Math.PI/2);
 const rollGeometry = new THREE.CylinderGeometry(.072,.072,.88,18).rotateZ(Math.PI/2);
 const rollMaterial = new THREE.MeshStandardMaterial({color:0x3c9687,roughness:.9});
+const pillowGeometry = new THREE.SphereGeometry(1,20,10).scale(.24,.08,.16);
+const pillowMaterial = new THREE.MeshStandardMaterial({color:0xc5a36c,roughness:1});
 let matMaterial, zTexture;
 
 function texture(width,height,draw) {
@@ -32,13 +34,15 @@ function restProps(group) {
     ctx.fillStyle='#fff2b9';ctx.fillText('Z',32,31);
   });
   const mat=new THREE.Mesh(matGeometry,matMaterial), roll=new THREE.Mesh(rollGeometry,rollMaterial);
+  const pillow=new THREE.Mesh(pillowGeometry,pillowMaterial);
+  pillow.position.set(.02,.08,.74);
   mat.receiveShadow=true;
   const zs=Array.from({length:3},()=>new THREE.Sprite(new THREE.SpriteMaterial({map:zTexture,transparent:true,depthWrite:false})));
-  group.add(mat,roll,...zs);
-  return {mat,roll,zs,dispose(){group.remove(mat,roll,...zs);for(const z of zs)z.material.dispose();}};
+  group.add(mat,roll,pillow,...zs);
+  return {mat,roll,pillow,zs,dispose(){group.remove(mat,roll,pillow,...zs);for(const z of zs)z.material.dispose();}};
 }
 
-export function createAwayRest(avatar, {clearance, sound}) {
+export function createAwayRest(avatar, {clearance, sound, unrollSound}) {
   const {group,body,pet}=avatar;
   const hips=body.getObjectByName('Hips'), spine=body.getObjectByName('Spine1')??body.getObjectByName('Spine'), head=body.getObjectByName('Head');
   const sides=['Left','Right'];
@@ -46,7 +50,8 @@ export function createAwayRest(avatar, {clearance, sound}) {
   const saved=joints.filter(Boolean).map(bone=>({bone,position:new THREE.Vector3(),rotation:new THREE.Quaternion(),scale:new THREE.Vector3()}));
   const arms=pet?[]:sides.map(side=>arm(avatar,side)), legs=pet?[]:sides.map(side=>leg(avatar,side));
   const target=new THREE.Vector3(), hipPivot=new THREE.Vector3(), headPoint=new THREE.Vector3(), tilt=new THREE.Quaternion();
-  const axis=new THREE.Vector3(1,0,0), reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const axis=new THREE.Vector3(1,0,0), up=new THREE.Vector3(0,1,0), roll=new THREE.Quaternion();
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   let time=0, checked, props, savedPose=false, nextBreath=0, stopBreath;
 
   function restore(){
@@ -57,7 +62,7 @@ export function createAwayRest(avatar, {clearance, sound}) {
   function stopSound(){stopBreath?.();stopBreath=undefined;}
   function hide(){
     if(!props)return;
-    props.mat.visible=props.roll.visible=false;
+    props.mat.visible=props.roll.visible=props.pillow.visible=false;
     for(const z of props.zs)z.visible=false;
   }
   function cancel(){restore();time=0;checked=undefined;hide();stopSound();}
@@ -75,6 +80,7 @@ export function createAwayRest(avatar, {clearance, sound}) {
       time=away&&checked?(reduced?asleepAt:Math.min(asleepAt,time+dt)):(reduced?0:Math.max(0,time-dt*3.5));
       if(!time){if(before)hide();return;}
       props??=restProps(group);
+      if(before<rollStart&&time>=rollStart)unrollSound?.(group.getWorldPosition(target));
       for(const {bone,position,rotation,scale} of saved){position.copy(bone.position);rotation.copy(bone.quaternion);scale.copy(bone.scale);}
       savedPose=true;
 
@@ -92,14 +98,25 @@ export function createAwayRest(avatar, {clearance, sound}) {
       if(lie>0){
         group.worldToLocal(hips.getWorldPosition(hipPivot));
         tilt.setFromAxisAngle(axis,lie * Math.PI/2);
+        if(!pet)tilt.multiply(roll.setFromAxisAngle(up,lie * 1.42));
         body.quaternion.premultiply(tilt);
         body.position.sub(hipPivot).applyQuaternion(tilt).add(hipPivot);
-        body.position.y+=lie*(.165-hipPivot.y);
-        head.rotation.x-=lie*.09;
-        if(!reduced)spine.rotation.z+=lie*.019*Math.sin(performance.now()/780);
+        const now=performance.now();
+        const breath=reduced?0:Math.sin(now/650)+.18*Math.sin(now/2200);
+        const shift=reduced?0:Math.pow(Math.max(0,Math.sin(now/3800)),12);
+        body.position.y+=lie*((pet?.165:.28)-hipPivot.y);
+        head.rotation.x-=lie*(.10+.025*shift);
+        spine.rotation.z+=lie*(.032*breath+.065*shift);
+        if(!pet){
+          legs[0](group.localToWorld(target.set(-.16,.18,-.57)),lie*.9);
+          legs[1](group.localToWorld(target.set(-.23,.32+shift*.045,-.51)),lie*.9);
+          arms[0](group.localToWorld(target.set(-.22,.15,.64)),lie);
+          arms[1](group.localToWorld(target.set(-.32,.28+breath*.009,.44)),lie);
+        }
       }
 
       props.mat.visible=unroll>.015;
+      props.pillow.visible=!pet&&lie>.45;
       props.mat.scale.z=Math.max(.01,unroll);
       props.mat.position.set(0,.032,-.98+unroll*1.06);
       props.roll.visible=time>=rollStart&&unroll<.99;

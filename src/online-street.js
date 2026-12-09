@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { createDressedPlayer, playerLooks } from './player-looks.js';
 import { nameTag } from './player-name-tag.js';
-import { bikeType, mountRider } from './street-bikes.js';
+import { bikeType, mountRider, standingTransport } from './street-bikes.js';
 import { setupProximityVoice } from './proximity-voice.js';
 import { createAwayRest } from './away-rest.js';
 import { normalizeRoomCode, roomName as friendlyRoomName } from '../server/room-names.mjs';
@@ -24,7 +24,7 @@ export function roomsUrl() {
   return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/rooms`;
 }
 
-export function setupOnlineStreet({ scene, world, player, profile, voiceControls, awayRest, onInvitation, onRoomJoin, onRoomReady, onPresence, onTheme, onCity, onEmote, boutique, rides, maze, terrace, dispatch, parkEvents, hideSeek, fameWall, chairMessage }) {
+export function setupOnlineStreet({ scene, world, player, profile, voiceControls, awayRest, onInvitation, onRoomJoin, onRoomReady, onPresence, onTheme, onCity, onEmote, boutique, maze, terrace, dispatch, parkEvents, hideSeek, fameWall, chairMessage }) {
   let name = profile?.name ?? 'Guest', profileToken=profile?.token ?? null;
   const storedLook = Number(localStorage.getItem('tradecity.look'));
   let look = profile?.look ?? (playerLooks[storedLook] ? storedLook : 0);
@@ -201,7 +201,6 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
         setPresence('active');
         publishPosition(0);
         voice.welcome(message);
-        rides?.welcome(message.id);
         maze?.connection(message.maze===true);
         terrace?.connection(message.terrace===true);
         dispatch?.connection(message.dispatch===true);
@@ -215,7 +214,6 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
         joinedCity=message.city;onCity?.(joinedCity);
       }
       else if (candidate === socket && message.t?.startsWith('voice-')) voice.receive(message);
-      else if (candidate === socket && message.t?.startsWith('ride-')) rides?.receive(message);
       else if (candidate === socket && message.t?.startsWith('chair-')) chairMessage?.(message,me);
       else if (candidate === socket && message.t?.startsWith('table-')) terrace?.receive(message);
       else if (candidate === socket && message.t?.startsWith('seek-')) hideSeek?.receive(message);
@@ -234,7 +232,6 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
     };
     candidate.onclose = event => {
       clearTimeout(codeTimeout);
-      if(candidate===socket)rides?.welcome(null);
       if (candidate===socket && (event.code===4006 || (joiningCity && !welcomed))) {
         voice.disconnect();status='code-error';me=room=null;
         for (const id of [...others.keys()]) forget(id);
@@ -347,7 +344,7 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
         const span = b[0] - a[0], k = span > 0 && !(b[6] & 1) ? THREE.MathUtils.clamp((at - a[0]) / span, 0, 1) : 1;
         const x = a[1] + (b[1] - a[1]) * k, y = a[2] + (b[2] - a[2]) * k, z = a[3] + (b[3] - a[3]) * k;
         const yaw = a[4] + turnBy(a[4], b[4]) * k, gait = a[5] + (b[5] - a[5]) * k;
-        avatar.group.visible = !rides?.inCar(id) && !dispatch?.inCar(id);
+        avatar.group.visible = !dispatch?.inCar(id);
         if(!avatar.group.visible){other.rest?.cancel();other.tag.visible=false;continue;}
         avatar.group.position.set(x, y, z);
         other.yaw += turnBy(other.yaw, yaw) * Math.min(1, dt * 12);
@@ -367,7 +364,8 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
           const lean = THREE.MathUtils.clamp(Math.atan2(speed * yawRate, 9.81), -.5, .5) - (Math.abs(speed) < .3 ? .07 : 0);
           other.ridden = { x, z, facing };
           other.bike.place({ x, y, z, facing, speed, steer, lean, distance, pedalling: speed > .1, mount: 1 });
-          avatar.animate(dt, 0, 0, 1, 0, false, 1);
+          const riderPose=Number(!standingTransport(type));
+          avatar.animate(dt, 0, 0, riderPose, 0, false, riderPose);
           other.bike.pose();
         } else avatar.animate(dt, gait, 0, Number(pose === 1 || pose === 2), 0, false, pose);
         const talking = voice.isSpeaking(id);

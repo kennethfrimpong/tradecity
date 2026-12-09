@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { piloloArea,piloloCountdown } from './recreation-layout.js';
+import { piloloBounds,piloloCountdown,piloloMaxSticks } from './recreation-layout.js';
 
 const {clamp,smoothstep}=THREE.MathUtils;
 
@@ -11,7 +11,7 @@ export function createPiloloVisuals(scene,sound) {
   const wood=new THREE.MeshStandardMaterial({color:'#ca9247',roughness:.55,emissive:'#a65317',emissiveIntensity:.66});
   const wrapping=new THREE.MeshBasicMaterial({color:'#ffe590',toneMapped:false});
   const halo=new THREE.MeshBasicMaterial({color:'#ffd672',transparent:true,opacity:.48,depthWrite:false});
-  const sticks=Array.from({length:4},()=>{
+  const sticks=Array.from({length:piloloMaxSticks},()=>{
     const handle=new THREE.Group(), group=new THREE.Group();
     handle.add(new THREE.Mesh(shaft,wood));
     for (const y of [-.21,.18,.24]) {
@@ -28,25 +28,39 @@ export function createPiloloVisuals(scene,sound) {
   });
 
   const bounds=new THREE.Group();
-  const {left,right,top,bottom}=piloloArea;
-  const target=new THREE.Vector3((left+right)/2,.12,(top+bottom)/2);
+  const target=new THREE.Vector3();
   const edge=new THREE.MeshBasicMaterial({color:'#ffdb76',transparent:true,depthWrite:false,toneMapped:false});
-  const marks=new THREE.PlaneGeometry(4,.36).rotateX(-Math.PI/2);
-  for(const [x,z,dx,dz] of [[left,top,1,1],[right,top,-1,1],[left,bottom,1,-1],[right,bottom,-1,-1]]){
+  const marks=new THREE.PlaneGeometry(1,.36).rotateX(-Math.PI/2);
+  const corners=Array.from({length:4},()=>{
     const horizontal=new THREE.Mesh(marks,edge), vertical=new THREE.Mesh(marks,edge);
-    horizontal.position.set(x+dx*2,.17,z);
-    vertical.position.set(x,.17,z+dz*2);vertical.rotation.y=Math.PI/2;
+    vertical.rotation.y=Math.PI/2;
     bounds.add(horizontal,vertical);
-  }
-  const area=new THREE.Mesh(new THREE.PlaneGeometry(right-left,bottom-top).rotateX(-Math.PI/2),
+    return [horizontal,vertical];
+  });
+  const area=new THREE.Mesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),
     new THREE.MeshBasicMaterial({color:'#ffd56b',transparent:true,opacity:0,depthWrite:false}));
-  area.position.copy(target);
   bounds.add(area);
+  let span=0;
+  function setSearchArea(key) {
+    const {left,right,top,bottom}=piloloBounds(key);
+    span=Math.max(right-left,bottom-top);
+    const marker=Math.min(12,span*.09);
+    target.set((left+right)/2,.12,(top+bottom)/2);
+    area.position.copy(target);
+    area.scale.set(right-left,1,bottom-top);
+    const positions=[[left,top,1,1],[right,top,-1,1],[left,bottom,1,-1],[right,bottom,-1,-1]];
+    corners.forEach(([horizontal,vertical],index)=>{
+      const [x,z,dx,dz]=positions[index];
+      horizontal.scale.x=vertical.scale.x=marker;
+      horizontal.position.set(x+dx*marker/2,.26,z);
+      vertical.position.set(x,.26,z+dz*marker/2);
+    });
+  }
   bounds.visible=false;
   scene.add(bounds);
 
   const eye=new THREE.Vector3(), gaze=new THREE.Vector3();
-  let start, elapsed=Infinity, stage=-1, found=0;
+  let start, elapsed=Infinity, stage=-1;
 
   function update(view,time) {
     const active=view?.game==='pilolo'&&view.winner===null;
@@ -54,24 +68,23 @@ export function createPiloloVisuals(scene,sound) {
     if(!active){start=undefined;elapsed=Infinity;bounds.visible=false;}
     else{
       if(start!==view.started){
-        start=view.started;stage=-1;found=view.found;
+        start=view.started;stage=-1;setSearchArea(view.area);
       }
       elapsed=time-start+piloloCountdown;
-      const nextStage=elapsed<piloloCountdown?(elapsed<570?0:elapsed<1850?1:2):3;
+      const nextStage=elapsed<piloloCountdown?(elapsed<650?0:elapsed<2350?1:2):3;
       if(nextStage!==stage){
         if(elapsed>=0&&elapsed<piloloCountdown+1000&&(nextStage===3||animate))
           sound(['lift','reveal','return','whistle'][nextStage]);
         stage=nextStage;
       }
-      if(view.found!==found){found=view.found;sound('collect');}
     }
-    bounds.visible=active&&animate&&elapsed>=720&&elapsed<2550;
+    bounds.visible=active&&animate&&elapsed>=790&&elapsed<3100;
     if(bounds.visible){
-      const opacity=smoothstep(elapsed,720,1250)*(1-smoothstep(elapsed,1970,2550));
+      const opacity=smoothstep(elapsed,790,1450)*(1-smoothstep(elapsed,2420,3100));
       edge.opacity=.95*opacity;area.material.opacity=.135*opacity;
     }
     sticks.forEach(({group,handle,foot},i)=>{
-      group.visible=active&&elapsed>=piloloCountdown&&!(view.found&(1<<i));
+      group.visible=active&&i<view.sticks.length&&elapsed>=piloloCountdown&&!(view.found&(1<<i));
       if(!group.visible)return;
       const [x,z]=view.sticks[i], phase=(time-view.started)*.0028+i*1.9;
       group.position.set(x,0,z);
@@ -83,13 +96,13 @@ export function createPiloloVisuals(scene,sound) {
 
   function frame(camera,look) {
     if(motion.matches||elapsed<0||elapsed>=piloloCountdown)return;
-    const pull=smoothstep(elapsed,0,560);
-    const widen=smoothstep(elapsed,570,1330);
-    const returnToPlayer=smoothstep(elapsed,1850,piloloCountdown);
+    const pull=smoothstep(elapsed,0,610);
+    const widen=smoothstep(elapsed,650,1620);
+    const returnToPlayer=smoothstep(elapsed,2350,piloloCountdown);
     const strength=pull*(1-returnToPlayer);
-    const height=clamp(43/Math.min(camera.aspect,.72),62,101);
+    const height=clamp(span*.85/Math.min(camera.aspect,1),52,260);
     eye.copy(camera.position).lerp(
-      gaze.set(look.x+(target.x-look.x)*widen,18+(height-18)*widen,look.z+6+(target.z+25-look.z-6)*widen),strength);
+      gaze.set(look.x+(target.x-look.x)*widen,18+(height-18)*widen,look.z+6+(target.z+span*.38-look.z-6)*widen),strength);
     gaze.copy(look).lerp(target,strength*widen);
     camera.position.copy(eye);
     camera.lookAt(gaze);

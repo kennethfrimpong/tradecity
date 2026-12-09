@@ -1,7 +1,7 @@
 import { gameLobby,resultAction, resultPresenter } from './match-presentation.js';
 import { h } from './business/kit.js';
 import { roomCodeLink } from './room-code.js';
-import { atMazeFinish, atMazeStart, inMazeCourse, mazeCheckpointCount, mazeMarkerAt } from './accra-park-layout.js';
+import { atMazeFinish, atMazeStart, inMazeCourse, mazeCheckpointCount, mazeMarkerAt, mazeWaymarks } from './accra-park-layout.js';
 import './park-maze-ui.css';
 
 const ready={phase:'idle'};
@@ -11,8 +11,9 @@ const format=ms=>{
   return `${Math.floor(centiseconds/6000)}:${String(Math.floor(centiseconds/100)%60).padStart(2,'0')}.${String(centiseconds%100).padStart(2,'0')}`;
 };
 
-export function createMazeUI({button,dialog,strip,player,send,room,onOpen,onClose,canOpen,resultMusic}) {
+export function createMazeUI({button,dialog,strip,player,send,room,onOpen,onClose,canOpen,resultMusic,cue}) {
   let state=ready, board=null, connected=false, selected='solo', tab='play', notice='', practice=null, finishBoard=null;
+  let markers;
   const result=resultPresenter(resultMusic);
   const close=()=>dialog.close();
   const elapsed=()=>state.ms+(state.phase==='running'?performance.now()-state.at:0);
@@ -48,7 +49,7 @@ export function createMazeUI({button,dialog,strip,player,send,room,onOpen,onClos
   function playView() {
     const run=currentState();
     if(run.phase==='finished'){
-      return result(run,{tone:'complete',title:'Maze complete',stats:[[format(run.ms),'Finish time'],[`${run.collected}/${mazeCheckpointCount}`,'Waymarks']],
+      return result(run,{tone:'complete',game:'hedge_maze',title:'Maze complete',stats:[[format(run.ms),'Finish time'],[`${run.collected}/${mazeCheckpointCount}`,'Waymarks']],
         ranked:!practice,board:finishBoard,rank:finishBoard?.placement,
         actions:[resultAction('Another run','replay',()=>{practice=null;state=ready;draw();},true),resultAction('Leaderboard','ranks',()=>switchTab('board'))]});
     }
@@ -67,7 +68,7 @@ export function createMazeUI({button,dialog,strip,player,send,room,onOpen,onClos
       connected,board,mode:'Weekly solo times',
       primary:control(connected?'Start solo':'Start solo practice',()=>{
         if(connected)action('solo');
-        else {practice={start:performance.now(),mask:0,state:{phase:'running',mode:'solo',collected:0}};close();}
+        else {practice={start:performance.now(),mask:0,state:{phase:'running',mode:'solo',collected:0,marks:mazeWaymarks()}};close();}
       },true,!near),secondary:[control('Play with friends',()=>action('team'),false,!near||!connected)],
       invite:connected&&near?inviteControls():null,rankings:control('Full standings',()=>switchTab('board'))});
   }
@@ -112,6 +113,7 @@ export function createMazeUI({button,dialog,strip,player,send,room,onOpen,onClos
       notice=message.reason;draw();
     }else if(message.t==='maze-state'){
       const previous=state.phase;
+      if(previous==='running'&&message.collected>state.collected)cue?.('waymark');
       state={...message,at:performance.now()};
       notice='';
       // The HUD loop pauses while a dialog is open, and the results dialog opens right now,
@@ -127,8 +129,11 @@ export function createMazeUI({button,dialog,strip,player,send,room,onOpen,onClos
     if(practice?.state.phase==='running'){
       if(!inMazeCourse(x,z)||now-practice.start>480000)practice=null;
       else{
-        const mark=Math.abs(y)<.55?mazeMarkerAt(x,z):-1;
-        if(mark>=0)practice.mask|=1<<mark;
+        const mark=Math.abs(y)<.55?mazeMarkerAt(x,z,practice.state.marks):-1;
+        if(mark>=0&&!(practice.mask&(1<<mark))){
+          practice.mask|=1<<mark;
+          cue?.('waymark');
+        }
         practice.state.collected=practice.mask.toString(2).replaceAll('0','').length;
         if(practice.mask===totalMask&&atMazeFinish(x,z)){
           practice.state.phase='finished';practice.state.ms=now-practice.start;
@@ -138,6 +143,7 @@ export function createMazeUI({button,dialog,strip,player,send,room,onOpen,onClos
     }
     const run=currentState(), near=atMazeStart(x,z), finish=atMazeFinish(x,z);
     button.hidden=!((near||finish)&&Math.abs(y)<.55);
+    markers?.(run.phase==='running'?run.marks:null,practice?.mask??run.mask??0);
     const label=finish?'Maze results':'Hedge maze';
     if(button.lastElementChild.textContent!==label)button.lastElementChild.textContent=label;
     strip.hidden=run.phase!=='running';
@@ -155,5 +161,5 @@ export function createMazeUI({button,dialog,strip,player,send,room,onOpen,onClos
     connected=active;
     if(!active){board=null;if(state.phase==='running'||state.phase==='lobby')state={phase:'stopped',reason:'The room connection ended.'};}
     draw();
-  },info:()=>({...currentState(),connected,board})};
+  },setMarkers:update=>{markers=update;},info:()=>({...currentState(),connected,board})};
 }

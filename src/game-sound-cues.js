@@ -17,11 +17,12 @@ export const resultSoundSets = {
 };
 
 const huntSounds = {
-  lift:[[0,46,.26,.09,'sine',57],[.04,58,.25,.054,'triangle',62]],
-  reveal:[[0,53,.27,.077,'sine',64],[.06,69,.45,.055,'triangle',73],[.14,76,.41,.035,'sine']],
+  lift:[[0,34,.61,.16,'sine',44],[.06,47,.49,.08,'triangle',56],[.27,54,.37,.065,'sine',66]],
+  reveal:[[0,37,.72,.155,'sine',34],[0,61,.60,.095,'triangle',66],[.20,73,.78,.071,'sine'],[.42,78,.83,.057,'sine']],
   return:[[0,71,.28,.054,'triangle',60],[.09,60,.25,.06,'sine',50]],
   whistle:[[0,82,.23,.1,'sine',87],[.12,89,.32,.085,'sine',86],[.13,101,.24,.025,'sine',98]],
-  collect:[[0,72,.18,.08,'triangle'],[.08,79,.27,.07,'sine'],[.16,84,.33,.045,'sine']],
+  collect:[[0,55,.11,.19,'triangle',45],[.025,80,.18,.15,'triangle'],[.10,87,.28,.10,'sine']],
+  'all-sticks':[[0,67,.15,.16,'triangle'],[.08,74,.17,.14,'triangle'],[.15,79,.21,.13],[.22,86,.35,.11],[.22,74,.32,.08]],
 };
 const feedbackSounds = {
   turn:[[0,72,.14,.065,'triangle'],[.09,79,.24,.045]],
@@ -29,6 +30,13 @@ const feedbackSounds = {
   countdown:[[0,76,.12,.045,'triangle']],
   joined:[[0,67,.2,.068],[.11,74,.24,.063],[.23,79,.3,.04]],
   invite:[[0,76,.18,.063,'triangle'],[.12,81,.23,.042]],
+  capture:[[0,63,.14,.13,'triangle',57],[.076,76,.24,.08,'triangle']],
+  promotion:[[0,69,.15,.09,'triangle'],[.09,76,.19,.08],[.18,84,.27,.07]],
+  waymark:[[0,71,.16,.12,'triangle'],[.082,78,.25,.085,'sine']],
+  tagged:[[0,77,.20,.10,'triangle',65],[.13,54,.32,.085]],
+  'tag-hit':[[0,71,.12,.12,'triangle'],[.078,83,.24,.095,'triangle']],
+  fare:[[0,83,.13,.10,'triangle'],[.055,90,.24,.085,'sine']],
+  stop:[[0,61,.28,.11,'sine'],[.16,69,.28,.08,'sine']],
   'connection-error':[[0,64,.19,.065,'triangle',56],[.15,50,.28,.045]],
   'order-paid':[[0,72,.20,.064],[.10,76,.25,.066,'triangle'],[.22,84,.38,.05]],
   'order-failed':[[0,60,.22,.055,'triangle'],[.17,55,.30,.046]],
@@ -89,8 +97,12 @@ export function playResultSound(context,bus,setId,outcome) {
   return playNotes(context,bus,set.outcomes[outcome==='complete'?'win':outcome],set.wave,setId==='brass'?.095:.019);
 }
 
-export function playPiloloSound(context,bus,cue) {
-  return playNotes(context,bus,huntSounds[cue],'sine',cue==='whistle'?.03:.045);
+export function playPiloloSound(context,bus,cue,count=1) {
+  const notes=huntSounds[cue];
+  const pickup=cue==='collect';
+  return playNotes(context,bus,pickup?notes.map(([at,note,hold,gain,wave,end])=>
+    [at,note+(count-1)*2,hold,gain,wave,end==null?undefined:end+(count-1)*2]):notes,
+  'sine',pickup?.009:cue==='whistle'?.03:.045);
 }
 
 export function playFeedbackSound(context,bus,cue) {
@@ -98,17 +110,21 @@ export function playFeedbackSound(context,bus,cue) {
 }
 
 export function matchFeedback(cue = () => {}) {
-  let roundKey, turn, foul, seconds;
+  let roundKey, turn, foul, seconds, revision;
   return {
     update(key,state,seat){
       if(!state)return;
-      if(key!==roundKey){roundKey=key;turn=undefined;foul=undefined;seconds=undefined;}
+      if(key!==roundKey){roundKey=key;turn=undefined;foul=undefined;seconds=undefined;revision=undefined;}
       if(state.winner!==null)return;
       const fault=state.last?.foul?state.revision:null;
+      const step=revision!==undefined&&revision!==state.revision?state.last:null;
+      const special=step?.seat===seat&&(step.promotes||step.promotion||step.home?'promotion':
+        step.captured||step.captures||step.taken?.length?'capture':null);
       if(fault!==null&&fault!==foul&&state.turn===seat)cue('foul');
+      else if(special)cue(special);
       else if(state.turn===seat&&turn!==seat)cue('turn');
       if(state.turn!==turn)seconds=undefined;
-      turn=state.turn;foul=fault;
+      turn=state.turn;foul=fault;revision=state.revision;
     },
     countdown(remaining){
       if(remaining>=1&&remaining<=3&&remaining!==seconds)cue('countdown');

@@ -36,9 +36,57 @@ function wheel(radius,motor,rubber,alloy,dark){
   return group;
 }
 
+function standingRide(type,fit,scale) {
+  const scooter=type==='scooter';
+  const group=new THREE.Group(), visual=new THREE.Group(), fork=new THREE.Group();
+  group.add(visual);visual.add(fork);visual.scale.setScalar(scale);
+  const paint=new THREE.MeshStandardMaterial({color:scooter?'#e18848':'#7652a4',roughness:.45,metalness:.38});
+  const rubber=new THREE.MeshStandardMaterial({color:'#24252a',roughness:.9});
+  const alloy=new THREE.MeshStandardMaterial({color:'#d8dcde',roughness:.36,metalness:.55});
+  const light=new THREE.MeshStandardMaterial({color:'#a8efff',emissive:'#5478af',emissiveIntensity:1.4});
+  const radius=.105, wheelbase=.83, deckHeight=scooter?.13:.21;
+  solid(visual,new THREE.BoxGeometry(scooter?.28:.41,.076,scooter?.75:.84),paint,0,deckHeight,0);
+  solid(visual,new THREE.BoxGeometry(scooter?.24:.37,.013,.66),rubber,0,deckHeight+.044,0);
+  const wheels=[];
+  if(scooter){
+    const front=wheel(radius,false,rubber,alloy,paint), rear=wheel(radius,false,rubber,alloy,paint);
+    wheels.push(front,rear);
+    front.position.set(0,radius,.45);rear.position.set(0,radius,-.38);fork.add(front);visual.add(rear);
+    bar(fork,v(0,.17,.43),v(0,.98,.29),.026,alloy);
+    bar(fork,v(-.185,.98,.29),v(.185,.98,.29),.022,rubber);
+    solid(fork,new THREE.BoxGeometry(.075,.05,.05),light,0,.91,.34);
+  }else{
+    for(const side of [-1,1]){
+      solid(visual,new THREE.BoxGeometry(.026,.025,.72),light,side*.206,.199,0);
+      solid(visual,new THREE.BoxGeometry(.075,.067,.16),paint,side*.15,.204,-.34);
+    }
+  }
+  const handleParents=scooter?fork:visual;
+  const hands=[-1,1].map(side=>{
+    const grip=new THREE.Object3D();
+    grip.position.set(side*(scooter?.158:.29),scooter?.98:fit.stature*.47,scooter?.29:.07);
+    handleParents.add(grip);return grip;
+  });
+  const feet=[-1,1].map(side=>{
+    const foot=new THREE.Object3D();
+    foot.position.set(side*.085,deckHeight+.085,side*.118);visual.add(foot);return foot;
+  });
+  let spin=0;
+  function roll(distance,steer,lean){
+    visual.rotation.z=lean;fork.rotation.y=steer;
+    spin+=distance/(radius*scale);
+    for(const wheel of wheels)wheel.rotation.x=spin;
+  }
+  mergeLeafMeshes(group);
+  return {group,visual,scale,standing:true,wheelbase,radius,contacts:{hands,feet},seatPosition:deckHeight+.72,seatDepth:0,
+    riderLean:.10,roll,maximum:scooter?2.2:2.3};
+}
+
 // A bicycle or motorbike sized to its rider. Lengths are in the rider's units (metres for a person,
 // model units for a pet before it is grown to street size). `saddle` raises the seat for long legs.
-export function buildRide(type,{stature,arm,shoulderHeight,shoulderWidth},{scale:fixedScale,saddle:raise=0}={}){
+export function buildRide(type,fit,{scale:fixedScale,saddle:raise=0}={}){
+  const {stature,arm,shoulderHeight,shoulderWidth}=fit;
+  if(type==='scooter'||type==='hoverboard')return standingRide(type,fit,fixedScale??1);
   const motor=type==='motorbike';
   const scale=fixedScale??clamp(stature/1.23,.69,1.12);
   const radius=motor?.239:.254;
