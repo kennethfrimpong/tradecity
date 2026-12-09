@@ -5,6 +5,7 @@ import type { Context, Hono } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { z } from 'zod';
 import type { AppEnv, Deps, Route, User } from './app.ts';
+import { adminAccessVerifier } from './admin-access.ts';
 import type { Sql, Tx } from './db.ts';
 import { badRequest, forbidden, tooMany, unauthorized } from './lib/errors.ts';
 import { sameText, sha256, sixDigits, token } from './lib/secrets.ts';
@@ -102,11 +103,31 @@ export async function requireMember(c: Context<AppEnv>, vendorId: number, owner 
 
 export const authRoutes: Route = (app: Hono<AppEnv>, deps: Deps) => {
   const sessionCookie = { httpOnly: true, sameSite: 'Lax' as const, secure: deps.config.production || deps.config.publicOrigin.startsWith('https://'), path: '/', maxAge: SESSION_DAYS * 86_400 };
+  const access = deps.config.adminAccess;
+  const verifyAccess = access && adminAccessVerifier(access);
   // Loads the session for every route registered after this one.
   app.use(async (c, next) => {
+    if (access && verifyAccess && c.req.header('host') === access.host) {
+      const email = await verifyAccess(c.req.header('cf-access-jwt-assertion'));
+      if (!email) throw unauthorized();
+      const [admin] = await deps.sql<UserRow[]>`select * from users where email = ${email} and is_admin`;
+      if (!admin) throw forbidden();
+      c.set('user', toUser(admin));
+      return next();
+    }
     const found = await sessionUser(deps, getCookie(c, COOKIE));
-    if (found) { c.set('user', found.user); c.set('sessionHash', found.hash); }
+    if (found) {
+      c.set('user', access && found.user.isAdmin ? { ...found.user, isAdmin: false } : found.user);
+      c.set('sessionHash', found.hash);
+    }
     await next();
+  });
+
+  app.get('/auth/admin-access', c => {
+    if (!access || c.req.header('host') !== access.host) throw forbidden();
+    const user = requireAdmin(c);
+    c.header('X-TradeCity-Operator', String(user.id));
+    return c.body(null, 204);
   });
 
   app.post('/auth/code', async c => {
@@ -153,7 +174,8 @@ export const authRoutes: Route = (app: Hono<AppEnv>, deps: Deps) => {
     });
     if ('error' in result) throw result.error;
     setCookie(c, COOKIE, result.raw!, sessionCookie);
-    return c.json({ user: result.user });
+    const user = access && result.user?.isAdmin ? { ...result.user, isAdmin: false } : result.user;
+    return c.json({ user });
   });
 
   async function previewSignIn(c: Context<AppEnv>, role: 'shopper' | 'vendor') {
@@ -186,7 +208,10 @@ export const authRoutes: Route = (app: Hono<AppEnv>, deps: Deps) => {
 
   app.get('/auth/me', async c => {
     const user = c.get('user');
-    const mode = deps.config.preview ? { preview: true } : {};
+    const mode = {
+      ...(deps.config.preview ? { preview: true } : {}),
+      ...(access && c.req.header('host') === access.host ? { cloudflareAccess: true } : {}),
+    };
     if (!user) return c.json({ user: null, vendors: [], ...mode });
     const vendors = await deps.sql`
       select v.id, v.display_name as name, v.status, m.role from vendor_members m join vendors v on v.id = m.vendor_id

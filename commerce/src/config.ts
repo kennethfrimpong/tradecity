@@ -9,6 +9,7 @@ export interface Config {
   production: boolean;
   preview: boolean;
   publicOrigin: string;          // where the game and the dashboards are served from
+  adminAccess?: { host: string; issuer: string; audience: string };
   databaseUrl: string | null;    // null → embedded PGlite in dataDir
   dataDir: string;
   keyEncryptionKey: Buffer;      // 32 bytes, for vendors' own Paystack keys
@@ -45,10 +46,19 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (preview && (production || env.PAYSTACK_BASE_URL !== 'http://standin:8788' || env.PAYSTACK_SECRET_KEY !== 'sk_test_tradecity_preview')) {
     throw new Error('The friends preview requires the isolated payment stand-in');
   }
+  const { ADMIN_ACCESS_HOST: host, ADMIN_ACCESS_ISSUER: issuer, ADMIN_ACCESS_AUDIENCE: audience } = env;
+  let adminAccess: Config['adminAccess'];
+  if (host || issuer || audience) {
+    if (!host || !/^[a-z0-9.-]+$/.test(host) || !issuer || !/^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com$/.test(issuer) || !audience || !/^[a-f0-9]{64}$/.test(audience)) {
+      throw new Error('Configure all Cloudflare Access settings together');
+    }
+    adminAccess = { host, issuer, audience };
+  }
   return {
     port: Number(env.PORT) || 8787,
     production,
     preview,
+    adminAccess,
     publicOrigin: (env.PUBLIC_ORIGIN || 'http://localhost:5173').replace(/\/$/, ''),
     databaseUrl: env.DATABASE_URL || null,
     dataDir,

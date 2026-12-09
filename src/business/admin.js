@@ -73,7 +73,11 @@ async function start() {
   window.addEventListener('hashchange', () => { if (location.hash !== '#ops-main') show(sectionFromLocation()); });
   show(sectionFromLocation());
 }
-async function signOut() { await api('/auth/signout', { method: 'POST' }); location.reload(); }
+async function signOut() {
+  if (me.cloudflareAccess) { location.assign('/cdn-cgi/access/logout'); return; }
+  await api('/auth/signout', { method: 'POST' });
+  location.reload();
+}
 function sectionFromLocation() {
   const page = location.hash.slice(1);
   return page === 'vendors' ? 'stores' : Object.hasOwn(pages, page) ? page : 'overview';
