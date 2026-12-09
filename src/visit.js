@@ -47,6 +47,7 @@ import { buildVisitWorld, counter } from './visit-world.js';
 import { createVisitOrder } from './visit-order.js';
 import { createVisitPhysics, fixedStep } from './visit-physics.js';
 import { spreadArrival } from './visit-arrival.js';
+import { createEntryEffect, nextEntryEffect } from './entry-effects.js';
 import { createAwayRest } from './away-rest.js';
 import { mountShopReachSigns } from './shop-reach-signs.js';
 import { createVisitSound } from './visit-sound.js';
@@ -2015,7 +2016,13 @@ async function run(profile, openVoice) {
   mapButton.disabled=false;
   controls.hidden = false;
   moveTools.hidden = false;
-  const entryEffects = entryPreview ? (await import('./entry-preview.js')).mountEntryPreview({ scene, player, effect:visitParams.get('effect') }) : null;
+  const entry = createEntryEffect({scene,player,sound:audio.entry});
+  if (entryPreview) {
+    const {mountEntryPreview} = await import('./entry-preview.js');
+    mountEntryPreview({ effects:entry, effect:visitParams.get('effect') });
+  } else {
+    entry.play(nextEntryEffect(),{ delay:420, motion:!matchMedia('(prefers-reduced-motion: reduce)').matches });
+  }
   loader.done();
   progress.subscribe(news => { for (const { kind } of news) if (kind === 'paid' || kind === 'cash') audio.cue(kind === 'paid' ? 'pay' : 'cash'); });
   updateActiveOrders();
@@ -2121,7 +2128,7 @@ async function run(profile, openVoice) {
     audio.update(dt,{x:player.x,y:player.y,z:player.z,fx:listenDirection.x,fz:listenDirection.z,hour:hunting?20.45:gameHour,lift:liftPhase==='ride'||liftPhase==='call',...streetSound,hunting,
     music:hunting||phone.radioPlaying()?[]:[...musicAround({x:player.x,z:player.z,y:player.y,kitchen:inRoom()},gameHour),...world.music()]});
     if(!sayLayer.hidden)drawBubbles(camera);
-    entryEffects?.tick(timestamp);
+    entry.tick(timestamp);
     renderer.render(scene, camera);
     countDrawnFrame(timestamp);
   });

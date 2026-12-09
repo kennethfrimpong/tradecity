@@ -2,6 +2,7 @@ import { onSoundLevels, soundLevels } from './sound-levels.js';
 import manifest from './sound-manifest.json';
 import { LINES } from './voice-lines.js';
 import { nearbyVoiceGain } from './voice-distance.js';
+import { playEntrySound } from './entry-sound.js';
 import { createMusicRotation, fieldPlaylist, radioPlaylists, recordings } from './recorded-music.js';
 
 // TradeCity's mix: looping ambience beds that crossfade with where you are and the time of
@@ -910,6 +911,9 @@ export function createVisitSound() {
       });
     },
     cue(name, options) { if (name === 'errand') stinger(); return play(name, options); },
+    entry(id) {
+      if (enabled && context?.state === 'running') playEntrySound(context,sfx,id);
+    },
     sleepAt,
     ride,
     // A line of dialogue (src/voice-lines.js), close by and centred.
