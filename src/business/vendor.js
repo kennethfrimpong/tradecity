@@ -237,6 +237,29 @@ async function storeTab() {
   const s = info.store, owner = info.role === 'owner' || info.role === 'admin';
   const settings = body => api(`/vendor/${vendorId}/settings`, { method: 'PATCH', body });
 
+  const scope = h('select', { onchange: updateArea },
+    [['','Unspecified'],['global','Global · international shipping'],['country','One country'],['city','One city']]
+      .map(([value,label])=>h('option',{value,selected:value===(s.serviceArea?.scope??'')},label)));
+  const areaName = h('input',{type:'text',value:s.serviceArea?.name??'',maxLength:64});
+  const areaLabel = h('span');
+  const areaField = h('label.field',areaLabel,areaName);
+  function updateArea(){
+    const local=scope.value==='country'||scope.value==='city';
+    areaField.hidden=!local;
+    areaName.required=local;
+    areaLabel.textContent=scope.value==='country'?'Country name':'City name';
+  }
+  updateArea();
+  const coverage=h('form.board.stack',{async onsubmit(event){
+    event.preventDefault();
+    const value=scope.value;
+    const serviceArea=!value?null:value==='global'?{scope:value}:{scope:value,name:areaName.value.trim()};
+    if(serviceArea?.name==='')return toast('Enter the area you serve.','error');
+    await busy(event.submitter,async()=>{await settings({serviceArea});toast('Store reach saved.');});
+  }},field('Where you serve',scope),areaField,
+    h('p.muted','This label appears on your storefront. Configure checkout delivery areas and fees below.'),
+    h('div',h('button.secondary',{type:'submit'},'Save store reach')));
+
   const accepting = toggle('Taking orders now', s.acceptingOrders, async e => {
     await busy(null, async () => { await settings({ acceptingOrders: e.target.checked }); toast(e.target.checked ? 'You’re taking orders.' : 'Orders paused. Shoppers see you’re not taking orders.'); });
   });
@@ -277,6 +300,7 @@ async function storeTab() {
     h('section.board.stack', h('h2', 'Orders'), accepting, h('p.muted', s.open ? 'Open now by your hours.' : 'Closed now by your hours — shoppers can browse but not order.')),
     h('h2.section-head', 'Opening hours'),
     h('section.board.stack', h('div.hours', rows.map(r => r.el)), h('small.muted', 'Untick a day you’re closed. Times are Ghana time.'), h('div', saveHours)),
+    h('h2.section-head', 'Store reach'),coverage,
     h('h2.section-head', 'Pickup and delivery'),
     h('section.board.stack',
       h('label.toggle', pickupOn, h('span', 'Shoppers can collect from the store')), field('Pickup address', pickupAddress), field('Pickup note', pickupNotes),

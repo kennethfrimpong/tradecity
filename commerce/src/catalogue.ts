@@ -1,6 +1,13 @@
 // Stores as the game and checkout see them: a live vendor, its settings, delivery zones and the
 // products on sale. Shared by the public store list and by checkout, so both agree on prices.
 import type { Sql, Tx } from './db.ts';
+import { z } from 'zod';
+
+export const serviceAreaInput = z.discriminatedUnion('scope', [
+  z.object({ scope: z.literal('global') }),
+  z.object({ scope: z.literal('country'), name: z.string().trim().min(1).max(64) }),
+  z.object({ scope: z.literal('city'), name: z.string().trim().min(1).max(64) }),
+]).nullable();
 
 export type Hours = Partial<Record<'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun', [string, string][]>>;
 const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
@@ -25,6 +32,7 @@ export interface StoreView {
   open: boolean;
   acceptingOrders: boolean;
   hours: Hours;
+  serviceArea: z.infer<typeof serviceAreaInput>;
   pickup: { enabled: boolean; address: string | null; notes: string | null };
   delivery: { enabled: boolean; zones: { id: number; name: string; fee: number; eta: string | null }[] };
   minOrder: number;
@@ -48,6 +56,7 @@ export async function storeViews(sql: Sql | Tx, now: Date, where: { live?: boole
     vendorId: v.id, slot: v.slot_id, status: v.status, name: v.display_name, tagline: v.tagline, category: v.category,
     payoutMode: v.payout_mode,
     open: openNow(v.hours ?? {}, now), acceptingOrders: v.accepting_orders, hours: v.hours ?? {},
+    serviceArea: v.service_area ?? null,
     pickup: { enabled: v.pickup_enabled, address: v.pickup_address, notes: v.pickup_notes },
     delivery: { enabled: v.delivery_enabled, zones: zones.filter(z => z.vendor_id === v.id).map(z => ({ id: z.id, name: z.name, fee: z.fee_pesewas, eta: z.eta })) },
     minOrder: v.min_order_pesewas,

@@ -133,6 +133,19 @@ describe('onboarding and stores', () => {
     assert.equal(stores[0].payoutMode, undefined);
   });
 
+  it('publishes only a store’s explicitly declared service area', async () => {
+    const path = `/api/vendor/${afiaId}/settings`;
+    const publicStore = async () => (await t.person().get('/api/stores')).body.stores[0];
+    assert.equal((await publicStore()).serviceArea, null);
+    assert.equal((await efe.patch(path, { serviceArea: { scope: 'global' } })).status, 403);
+    assert.equal((await afia.patch(path, { serviceArea: { scope: 'city', name: ' ' } })).status, 400);
+    for (const serviceArea of [{ scope: 'global' }, { scope: 'country', name: 'Ghana' }, { scope: 'city', name: 'Accra' }, null]) {
+      assert.equal((await afia.patch(path, { serviceArea })).status, 200);
+      assert.deepEqual((await publicStore()).serviceArea, serviceArea);
+    }
+    assert.deepEqual((await publicStore()).delivery.zones.map((zone: { name: string }) => zone.name), ['Osu']);
+  });
+
   it('sets up split payouts through a Paystack subaccount', async () => {
     const banks = await admin.get('/api/admin/paystack/banks?type=mobile_money');
     assert.ok(banks.body.banks.some((b: any) => b.code === 'MTN'));

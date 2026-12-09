@@ -1,0 +1,13 @@
+.shop-reach {
+  display:inline-block;
+  justify-self:start;
+  max-width:100%;
+  padding:3px 7px;
+  border:1px solid #b7aed7;
+  border-radius:5px;
+  background:#323055;
+  color:#fff;
+  font:800 11px/1.25 var(--tc-body,system-ui);
+  overflow-wrap:anywhere;
+}
+.shop-reach[data-scope=global] { border-color:#8cd9c6; background:#15554d; }

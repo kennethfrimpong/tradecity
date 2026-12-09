@@ -8,6 +8,7 @@ import { createDressedPlayer, playerLooks } from './player-looks.js';
 import { nameTag } from './player-name-tag.js';
 import { bikeType, mountRider } from './street-bikes.js';
 import { setupProximityVoice } from './proximity-voice.js';
+import { createAwayRest } from './away-rest.js';
 import { normalizeRoomCode, roomName as friendlyRoomName } from '../server/room-names.mjs';
 import { decodeSnapshot, encodePosition } from '../server/protocol.mjs';
 
@@ -23,7 +24,7 @@ export function roomsUrl() {
   return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/rooms`;
 }
 
-export function setupOnlineStreet({ scene, world, player, profile, voiceControls, onInvitation, onRoomJoin, onPresence, onTheme, onCity, onEmote, boutique, rides, maze, terrace, dispatch, parkEvents, hideSeek, fameWall, chairMessage }) {
+export function setupOnlineStreet({ scene, world, player, profile, voiceControls, awayRest, onInvitation, onRoomJoin, onPresence, onTheme, onCity, onEmote, boutique, rides, maze, terrace, dispatch, parkEvents, hideSeek, fameWall, chairMessage }) {
   const asked = new URLSearchParams(location.search).get('online')?.trim();
   let name = profile?.name ?? (asked?.slice(0, 16) || localStorage.getItem('tradecity.name') || 'Visitor');
   const storedLook = Number(localStorage.getItem('tradecity.look'));
@@ -72,6 +73,7 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
   function forget(id) {
     const other = others.get(id); if (!other) return;
     if (other.tag) { other.tag.userData.dispose(); }
+    other.rest?.dispose();
     other.bike?.dispose();
     other.avatar?.dispose();
     others.delete(id);
@@ -97,6 +99,7 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
     const visible=new Set(list.map(([id])=>id));
     for(const [id,person] of others)if(!visible.has(id)){
       person.frames.length=0;
+      person.rest?.cancel();
       if(person.avatar)person.avatar.group.visible=false;
     }
     const now = performance.now();
@@ -330,6 +333,7 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
       for (const [id, other] of others) {
         const { avatar, frames } = other;
         if (!avatar || !frames.length) continue;
+        other.rest?.restore();
         // Find the two snapshots either side of the moment being shown and blend between them.
         let i = frames.length - 1;
         while (i > 0 && frames[i - 1][0] > at) i--;
@@ -338,7 +342,7 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
         const x = a[1] + (b[1] - a[1]) * k, y = a[2] + (b[2] - a[2]) * k, z = a[3] + (b[3] - a[3]) * k;
         const yaw = a[4] + turnBy(a[4], b[4]) * k, gait = a[5] + (b[5] - a[5]) * k;
         avatar.group.visible = !rides?.inCar(id) && !dispatch?.inCar(id);
-        if(!avatar.group.visible){other.tag.visible=false;continue;}
+        if(!avatar.group.visible){other.rest?.cancel();other.tag.visible=false;continue;}
         avatar.group.position.set(x, y, z);
         other.yaw += turnBy(other.yaw, yaw) * Math.min(1, dt * 12);
         avatar.group.rotation.y = other.yaw;
@@ -361,7 +365,9 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
           other.bike.pose();
         } else avatar.animate(dt, gait, 0, Number(pose === 1 || pose === 2), 0, false, pose);
         const talking = voice.isSpeaking(id);
-        other.tag.position.y=pose===1||pose===2?1.53:2.05;
+        if(other.away && !other.rest)other.rest=createAwayRest(avatar,awayRest);
+        other.rest?.update(dt,Boolean(other.away),pose===0&&gait<.2&&!talking&&!hideSeek?.active());
+        other.tag.position.y=other.rest?.tagHeight??(pose===1||pose===2?1.53:2.05);
         other.tag.userData.state(talking?'speaking':other.away?'away':'active');
         const near = !hideSeek?.active() && (talking || Math.hypot(x - player.x, z - player.z, y - (player.y ?? 0)) < TAG_NEAR);
         other.tag.material.opacity += ((near ? 1 : 0) - other.tag.material.opacity) * Math.min(1, dt * 6);
@@ -392,6 +398,6 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
       return false;
     },
     room: () => status === 'connected' ? { name: roomName, code, city:joinedCity, players: others.size + 1, capacity } : null,
-    info: () => ({ status, me, room, roomName, code, capacity, autoCapacity, name, look, voice: voice.info(), others: [...others.values()].map(o => ({ name: o.name, look: o.look, at: o.avatar?.group.position.toArray().map(round) })) }),
+    info: () => ({ status, me, room, roomName, code, capacity, autoCapacity, name, look, voice: voice.info(), others: [...others.values()].map(o => ({ name: o.name, look: o.look, at: o.avatar?.group.position.toArray().map(round), away: Boolean(o.away), sleeping: Boolean(o.rest?.sleeping) })) }),
   };
 }

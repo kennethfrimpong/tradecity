@@ -6,6 +6,7 @@ import './real-shop.css';
 import { kioskShelf, kioskState, productGroup, warmKiosk } from './store-kiosk.js';
 import { uploadedThumbnail } from './store-photos.js';
 import { shopHeading } from './shop-identity.js';
+import { shopReachBadge } from './shop-reach.js';
 import { feature } from './platform-features.js';
 import { api, cedis, clear, h, STATUS } from './business/kit.js';
 
@@ -50,7 +51,7 @@ export function createRealCounter(dialog, viewOrder, shopHelp) {
   const canOrder = () => feature('ordering').enabled && store.open && store.acceptingOrders;
 
   const head = (kicker, title, badge = false) => h('header.atlas-head', shopHeading(identity,
-    h('div.real-kicker', badge ? h('span.merchant-mark', store.preview ? 'Demo orders' : 'Real shop') : null, h('small', kicker)),
+    h('div.real-kicker', badge ? h('span.merchant-mark', store.preview ? 'Demo orders' : 'Real shop') : null, h('small', kicker), shopReachBadge(store.serviceArea)),
     h('h1', { tabIndex: -1 }, title)),
     h('button.district-close', { 'data-close': '', 'aria-label': 'Close shop' }, '×'));
   const content = (...children) => h('div.real-body', children);

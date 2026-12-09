@@ -240,6 +240,34 @@ export function createVisitSound() {
     m: ['yaw-hello', 'yaw-call', 'kwame-order', 'kofi-thanks', 'shopM-1', 'shopM-2', 'shopM-food'],
   };
   const voiceDistance = p => Math.hypot(p.x - ear.x, p.y - ear.y, p.z - ear.z);
+  function sleepAt(position, blocked) {
+    if(!enabled || context?.state!=='running' || voiceDistance(position)>=6 || blocked(ear,position))return;
+    const where=placement(position.x,position.z,6), now=context.currentTime;
+    const breath=context.createBufferSource(), filter=context.createBiquadFilter(), tone=context.createOscillator();
+    const level=context.createGain(), panner=context.createStereoPanner();
+    breath.buffer=whiteNoise();
+    filter.type='bandpass';filter.frequency.value=290;filter.Q.value=.8;
+    tone.type='triangle';tone.frequency.setValueAtTime(69,now);tone.frequency.linearRampToValueAtTime(49,now+.75);
+    const gain=where.gain*.039;
+    level.gain.setValueAtTime(0,now);
+    level.gain.linearRampToValueAtTime(gain,now+.21);
+    level.gain.linearRampToValueAtTime(gain*.27,now+.48);
+    level.gain.linearRampToValueAtTime(gain*.5,now+.58);
+    level.gain.linearRampToValueAtTime(0,now+.88);
+    panner.pan.value=where.pan;
+    tone.connect(level);breath.connect(filter).connect(level);level.connect(panner).connect(world);
+    breath.start(now,Math.random());breath.stop(now+.90);tone.start(now);tone.stop(now+.90);
+    let live=true;
+    tone.onended=()=>{live=false;breath.disconnect();filter.disconnect();tone.disconnect();level.disconnect();panner.disconnect();};
+    return ()=>{
+      if(!live)return;
+      const time=context.currentTime;
+      if(level.gain.cancelAndHoldAtTime)level.gain.cancelAndHoldAtTime(time);
+      else {const current=level.gain.value;level.gain.cancelScheduledValues(time);level.gain.setValueAtTime(current,time);}
+      level.gain.linearRampToValueAtTime(0,time+.045);
+      breath.stop(time+.055);tone.stop(time+.055);
+    };
+  }
   function mixSpeech(voice, now, first = false) {
     const p = voice.position;
     const distance = voiceDistance(p);
@@ -877,6 +905,7 @@ export function createVisitSound() {
       });
     },
     cue(name, options) { if (name === 'errand') stinger(); return play(name, options); },
+    sleepAt,
     ride,
     // A line of dialogue (src/voice-lines.js), close by and centred.
     say: name => play(name, { solo: true }),

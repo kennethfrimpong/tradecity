@@ -46,6 +46,8 @@ import { buildVisitWorld, counter } from './visit-world.js';
 import { createVisitOrder } from './visit-order.js';
 import { createVisitPhysics, fixedStep } from './visit-physics.js';
 import { spreadArrival } from './visit-arrival.js';
+import { createAwayRest } from './away-rest.js';
+import { mountShopReachSigns } from './shop-reach-signs.js';
 import { createVisitSound } from './visit-sound.js';
 import { line, talkId } from './voice-lines.js';
 import { conversation } from './conversations.js';
@@ -284,8 +286,10 @@ const roomNameLabel=roomButton.querySelector('.visit-room-name');
 const roomCodeBadge=roomButton.querySelector('.visit-room-code');
 const roomCodeLabel=roomCodeBadge.querySelector('strong');
 const presenceNotice=document.querySelector('.visit-presence');
+let localAway=false;
 function showPresence(state) {
-  roomButton.classList.toggle('is-away', state==='away' || state==='warning');
+  localAway=state==='away'||state==='warning';
+  roomButton.classList.toggle('is-away',localAway);
   presenceNotice.hidden=state!=='warning' && state!=='released';
   const rejoin=state==='released';
   if(presenceNotice.hidden)return;
@@ -1766,6 +1770,7 @@ async function run(profile, openVoice) {
   await storesReady;
   loader.destination(spawn.name);
   world = await buildVisitWorld(scene, Math.min(renderer.capabilities.getMaxAnisotropy(), 6));
+  mountShopReachSigns(scene);
   assistant=shopAssistant(scene,world,player);
   const boutique = await boutiqueReady;
   if (profile?.look || boutique?.equipped?.outfit) {
@@ -1792,6 +1797,18 @@ async function run(profile, openVoice) {
     Object.assign(player,spreadArrival(spawn,physics));
   }
   capsule = physics.character(player.x,player.z,player.y+.035);
+  const awayRest={
+    clearance(group){
+      const yaw=group.rotation.y,{x,y,z}=group.position,c=Math.cos(yaw),s=Math.sin(yaw);
+      const origin=physics.followerSpawn({x,y,z},.38,.42);
+      return Boolean(origin && [-.78,.87].every(offset=>{
+        const point=physics.followerSpawn({x:x+offset*s,y:origin.y,z:z+offset*c},.41,.42);
+        return point && Math.abs(point.y-origin.y)<.12 && physics.clearFollowerPath(origin,point,.40,.42);
+      }));
+    },
+    sound:position=>audio.sleepAt(position,speechBlocked),
+  };
+  let restingPlayer;
   bikes = createStreetBikes(scene,{player,capsule,physics,bump:()=>gamepad.bump(),
     indoors:(x,z,y)=>insideMall(x,z)||Boolean(businessAt(x,z))||Boolean(currentShop(x,z,y))||inExchange(x,z)||
       z<doorway.z-.09&&x>-5.14&&x<5.61});
@@ -1947,7 +1964,7 @@ async function run(profile, openVoice) {
       social=setupOnlineStreet({scene,world,player,profile,onEmote(avatar,id,look){
         const sound=showEmote(avatar,id,look),at=avatar.group.position;
         if(sound)audio.cueAt(sound,at.x,at.z,{reach:EMOTE_REACH});
-      },boutique,rides:phone,maze,terrace,dispatch,parkEvents,hideSeek,fameWall,chairMessage,onTheme:setRoomTheme,onCity:setHostedCity,onInvitation:showRoomInvite,onPresence:showPresence,onRoomJoin(error){
+      },boutique,awayRest,rides:phone,maze,terrace,dispatch,parkEvents,hideSeek,fameWall,chairMessage,onTheme:setRoomTheme,onCity:setHostedCity,onInvitation:showRoomInvite,onPresence:showPresence,onRoomJoin(error){
         if(!error)return;
         if(!modalOpen())roomInviteDialog.showModal();
         showRoomInvite({error});
@@ -2012,6 +2029,7 @@ async function run(profile, openVoice) {
     const dt = previous ? Math.min(.12, (timestamp - previous) / 1000) : fixedStep;
     previous = timestamp;
     if (document.hidden) return;
+    restingPlayer?.restore();
     quality.sample(timestamp,dt);
     gamepad.tick();
     const minute=Math.floor(Date.now()/60000);
@@ -2066,6 +2084,9 @@ async function run(profile, openVoice) {
     tickEmotes(dt);
     if(riding!==wasRiding)quality.setRide(riding);
     world.player.group.visible=!riding&&!hideSeek.watching()&&!parkEvents.hidePlayer?.();
+    if(restingPlayer && restingPlayer.avatar!==world.player){restingPlayer.dispose();restingPlayer=null;}
+    if(localAway && !restingPlayer)restingPlayer=createAwayRest(world.player,{clearance:awayRest.clearance});
+    restingPlayer?.update(dt,localAway,world.player.group.visible&&player.grounded&&player.pose===0&&gaitSpeed<.2&&!seated&&!transitionSeat&&!hunting&&!liftControl.busy());
     world.fan.rotation.y += dt * 9;
     updateCamera(dt);
     world.cameraAt?.(camera.position,world.player?.group);

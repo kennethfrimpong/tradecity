@@ -7,7 +7,7 @@ import sharp from 'sharp';
 import { z } from 'zod';
 import type { Deps, Route } from './app.ts';
 import { parseAddress, requireMember, requireUser, userFor } from './auth.ts';
-import { storeViews } from './catalogue.ts';
+import { serviceAreaInput, storeViews } from './catalogue.ts';
 import { badRequest, conflict, forbidden, notFound } from './lib/errors.ts';
 import { token } from './lib/secrets.ts';
 
@@ -55,7 +55,7 @@ const optionalText = (max: number) => z.string().trim().max(max).nullable().opti
 
 const settingsInput = z.object({
   acceptingOrders: z.boolean(), pickupEnabled: z.boolean(), pickupAddress: optionalText(300), pickupNotes: optionalText(300),
-  deliveryEnabled: z.boolean(), minOrder: pesewas, notifyPhone: optionalText(30), hours,
+  deliveryEnabled: z.boolean(), minOrder: pesewas, notifyPhone: optionalText(30), hours, serviceArea: serviceAreaInput,
 }).partial();
 const profileInput = z.object({ tagline: optionalText(80), category: optionalText(60) }).partial();
 const zoneInput = z.object({ name: z.string().trim().min(1).max(60), fee: pesewas, eta: optionalText(40), active: z.boolean().optional(), sort: z.number().int().optional() });
@@ -75,7 +75,7 @@ function columns(patch: Record<string, unknown>, names: Record<string, string>):
 }
 const PRODUCT_COLUMNS = { name: 'name', unit: 'unit', description: 'description', price: 'price_pesewas', stock: 'stock', photo: 'photo', kind: 'kind', active: 'active', sort: 'sort' };
 const SETTINGS_COLUMNS = { acceptingOrders: 'accepting_orders', pickupEnabled: 'pickup_enabled', pickupAddress: 'pickup_address', pickupNotes: 'pickup_notes',
-  deliveryEnabled: 'delivery_enabled', minOrder: 'min_order_pesewas', notifyPhone: 'notify_phone', hours: 'hours' };
+  deliveryEnabled: 'delivery_enabled', minOrder: 'min_order_pesewas', notifyPhone: 'notify_phone', hours: 'hours', serviceArea: 'service_area' };
 const ZONE_COLUMNS = { name: 'name', fee: 'fee_pesewas', eta: 'eta', active: 'active', sort: 'sort' };
 
 export const storeRoutes: Route = (app, deps: Deps) => {
@@ -134,6 +134,7 @@ export const storeRoutes: Route = (app, deps: Deps) => {
     if (s.notifyPhone) s.notifyPhone = (() => { const a = parseAddress(s.notifyPhone!); if (a.channel !== 'sms') throw badRequest('bad_phone', 'Order alerts go to a Ghana phone number.'); return a.phone; })();
     const update = columns(s, SETTINGS_COLUMNS);
     if (update.hours) update.hours = sql.json(update.hours as never);
+    if (s.serviceArea) update.service_area = sql.json(s.serviceArea);
     if (Object.keys(update).length) await sql`update store_settings set ${sql(update)} where vendor_id = ${vendorId}`;
     return c.json({ ok: true });
   });
