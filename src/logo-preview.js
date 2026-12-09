@@ -1,6 +1,7 @@
 import { h } from './business/kit.js';
 import '@fontsource-variable/manrope';
 import './logo-preview.css';
+import { diceQuarterLogos } from './dice-quarter-logos.js';
 
 const logos=[
   {id:'exchange-district',label:'Exchange District',paper:'#172923',text:'#eff2d6',word:'heavy',mark:`
@@ -80,9 +81,11 @@ async function squarePng(logo) {
   return new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
 }
 
+const dice=new URLSearchParams(location.search).get('logo-preview')==='dice-quarter';
+const concepts=dice?[logos.find(logo=>logo.id==='dice-quarter'),...diceQuarterLogos]:logos;
 const status=h('p.logo-preview-status',{role:'status'});
 const iconFor=(logo,mini=false)=>h(mini?'img.logo-mini':'img.logo-mark',{src:vectorUrl(artwork(logo,mini)),alt:'',width:mini?24:88,height:mini?24:88});
-const grid=h('div.logo-preview-grid',logos.map(logo=>{
+const grid=h('div.logo-preview-grid',concepts.map(logo=>{
   const download=h('button.logo-download',{type:'button',async onclick(){
     download.disabled=true;
     try {
@@ -102,7 +105,9 @@ const grid=h('div.logo-preview-grid',logos.map(logo=>{
     h('div.logo-card-foot',h('div.logo-card-name',iconFor(logo,true),h('h2',logo.label)),download));
 }));
 
-document.title='Logo concepts · TradeCity';
+const title=dice?'Dice Quarter':'Logo concepts';
+document.title=title+' · TradeCity';
 document.querySelector('#app').replaceChildren(h('main.logo-preview',
-  h('header.logo-preview-head',h('a',{href:'/'},'‹ TradeCity'),h('h1','Logo concepts')),
+  h('header.logo-preview-head',h('a',{href:dice?'?logo-preview=1':'/'},dice?'‹ All concepts':'‹ TradeCity'),h('h1',title),
+  !dice?h('a.logo-series',{href:'?logo-preview=dice-quarter'},'See Dice Quarter variants →'):null),
   grid,status));

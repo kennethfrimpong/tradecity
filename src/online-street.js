@@ -10,6 +10,7 @@ import { bikeType, mountRider, standingTransport } from './street-bikes.js';
 import { setupProximityVoice } from './proximity-voice.js';
 import { createAwayRest } from './away-rest.js';
 import { normalizeRoomCode, roomName as friendlyRoomName } from '../server/room-names.mjs';
+import { api } from './business/kit.js';
 import { decodeSnapshot, encodePosition } from '../server/protocol.mjs';
 
 const DELAY = 150;        // ms behind the newest snapshot, so motion stays smooth through jitter
@@ -58,6 +59,8 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
   }, positionOf: id => others.get(id)?.frames.at(-1)?.slice(1, 4) });
   const fragment = new URLSearchParams(location.hash.slice(1));
+  let studioRoom=fragment.get('studioRoom'), studioSocket;
+  if(!/^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{14}$/.test(studioRoom??''))studioRoom=null;
   let privateCity=fragment.get('privateCity');
   if (!/^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{10}$/.test(privateCity ?? '')) privateCity=null;
   let invitation = fragment.get('roomInvite'), host = fragment.get('host'), initialCode = normalizeRoomCode(fragment.get('roomCode'));
@@ -153,10 +156,29 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
       retry=Math.min(15000,retry*2);
     }
   }
-  function connect(ticket, requestedCode, onResult, recovering) {
-    const url = new URL(roomsUrl());
+  async function connect(ticket, requestedCode, onResult, recovering) {
+    const roomEntry=studioRoom&&!requestedCode;
+    if(roomEntry&&studioSocket===undefined){
+      const roomCode=studioRoom;
+      try{
+        const {socket:host}=await api('/room-directory/'+roomCode,{signal:AbortSignal.timeout(4000)});
+        if(studioRoom!==roomCode)return;
+        if(host){
+          const endpoint=new URL(host);
+          if(endpoint.protocol!=='wss:'||!endpoint.hostname.endsWith('.tradecity.app')||endpoint.pathname!=='/rooms'||
+            endpoint.username||endpoint.password||endpoint.search||endpoint.hash||endpoint.port)throw new Error('Invalid room endpoint.');
+        }
+        studioSocket=host??null;
+      }catch{
+        if(studioRoom!==roomCode)return;
+        status='code-error';
+        onRoomJoin?.('This custom room is unavailable. Check your invite link.');
+        return;
+      }
+    }
+    const url = new URL(roomEntry&&studioSocket?studioSocket:roomsUrl());
     if (ticket) url.searchParams.set('transfer', ticket);
-    const joiningCity=!ticket && !requestedCode && !recovering && privateCity;
+    const joiningCity=!ticket && !requestedCode && !recovering && (studioRoom||privateCity);
     if (joiningCity) url.searchParams.set('privateCity',joiningCity);
     const joiningCode = !ticket && !joiningCity && (requestedCode || initialCode);
     const joiningInvite = !ticket && !joiningCity && !joiningCode && (recovering || invitation);
@@ -194,8 +216,8 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
         chairsEnabled=message.chairs===true;
         me = message.id; room = message.room; roomName = message.roomName ?? friendlyRoomName(room);
         joinedCity=message.city;
-        if (joinedCity) roomName=joinedCity.kind==='clubhouse'?'Clubhouse':'Private City';
-        else if (requestedCode) privateCity=null;
+        if (joinedCity) roomName=joinedCity.name??(joinedCity.kind==='clubhouse'?'Clubhouse':'Private City');
+        else if (requestedCode||ticket) {privateCity=null;studioRoom=null;studioSocket=undefined;}
         onCity?.(joinedCity);
         code = message.code ?? ''; capacity = message.cap; autoCapacity = message.autoCap ?? capacity; status = 'connected'; lastSent = '';
         setPresence('active');
@@ -211,7 +233,10 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
         if(joiningCode) (onResult ?? onRoomJoin)?.(null);
       }
       else if (candidate === socket && message.t==='paid-city-settings' && joinedCity && message.city?.code===joinedCity.code) {
-        joinedCity=message.city;onCity?.(joinedCity);
+        joinedCity=message.city;
+        roomName=joinedCity.name??roomName;
+        capacity=joinedCity.capacity??capacity;
+        onCity?.(joinedCity);
       }
       else if (candidate === socket && message.t?.startsWith('voice-')) voice.receive(message);
       else if (candidate === socket && message.t?.startsWith('chair-')) chairMessage?.(message,me);
@@ -235,7 +260,7 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
       if (candidate===socket && (event.code===4006 || (joiningCity && !welcomed))) {
         voice.disconnect();status='code-error';me=room=null;
         for (const id of [...others.keys()]) forget(id);
-        onRoomJoin?.(event.code===4006?'This private city has ended.':'This private city is full, unavailable, or has ended.');
+        onRoomJoin?.(event.code===4006?'This room has ended.':'This room is full, unavailable, or has ended.');
         return;
       }
       if(recovering && !welcomed){
@@ -298,7 +323,7 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
       if(status!=='connected')disconnect();
       connect(null, requested, done);
     },
-    joinPublic() { disconnect(); privateCity=null; initialCode=''; resumeTicket=null; connect(); },
+    joinPublic() { disconnect(); privateCity=studioRoom=null; studioSocket=undefined; initialCode=''; resumeTicket=null; connect(); },
     markActive: () => noteActivity(true),
     pushToTalk: voice.talk,
     muteMic: voice.mute,

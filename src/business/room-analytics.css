@@ -9,3 +9,18 @@
 .ops-traffic-legend span:before{content:'';display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;background:#589cfc}
 .ops-traffic-legend span+span:before{background:#38b88a}
 .ops-traffic-legend small{margin-inline-start:auto;opacity:.72}
+.ops-room-view{display:grid;gap:16px;min-width:0}
+.ops-room-outlet{min-width:0}
+.ops-room-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.ops-room-summary .ops-system-stat{padding:12px 14px;border:var(--tc-line);border-radius:8px;background:var(--ui-surface)}
+.ops-room-tabs{display:flex;gap:6px;flex-wrap:wrap}
+.ops-room-tabs button[aria-pressed=true]{background:var(--ui-action);color:var(--ui-on-action);border-color:var(--ui-action)}
+.ops-room-load{display:grid;gap:3px;min-width:90px;font-variant-numeric:tabular-nums}
+.ops-room-load meter{width:min(100%,104px);height:7px}
+.ops-room-history{padding:14px}
+.ops-room-check{display:flex;align-items:center;gap:8px}
+.ops-room-check input{width:auto;min-height:auto}
+@media(max-width:630px){
+  .ops-room-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ops-room-summary .ops-system-stat{padding:9px 10px}
+}

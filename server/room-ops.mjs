@@ -72,7 +72,7 @@ export function startRoomOperations({ key, port, auditPath, analyticsPath, capac
     if (req.method === 'GET' && req.url === '/snapshot') {
       const { health, rooms, resources } = snapshot();
       if (!health) return json(503, { error: 'Room workers are starting.' });
-      return json(200, { ...health, roomList: rooms, capacity, openSeats: rooms.reduce((sum, room) => room.theme ? sum : sum + capacity - room.players.length - (room.reserved ?? 0), 0),
+      return json(200, { ...health, roomList: rooms, capacity, openSeats: rooms.reduce((sum, room) => room.theme||room.kind ? sum : sum + Math.max(0,(room.capacity??capacity) - room.players.length - (room.reserved ?? 0)), 0),
         observedPeak: Math.max(health.players, ...history.map(point => point.players)), projectedPeak: projection(history, health.players),
         traffic: analytics.history(), activity: history, samples: history.length, since: history[0]?.at ?? health.at, resources, actions: recentActions(auditPath) });
     }

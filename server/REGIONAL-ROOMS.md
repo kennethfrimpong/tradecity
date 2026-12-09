@@ -1,0 +1,20 @@
+# Regional rooms and voice
+
+Studio custom rooms are persistent invite-only definitions. Each room is assigned to one region for its lifetime. Opening or reconnecting via its invite URL resolves that region through Commerce. Each region runs a single room primary with one or more workers. A room is hosted on one worker. Start a second regional primary under a different region ID. A round-robin pool under one ID would split the group.
+
+## Add a region
+
+1. Build the room image from the current release. Give the node a stable ID such as `eu-west`, set `ROOMS_REGION`, then set `ROOMS_MAX_CUSTOM_CAPACITY` to the largest room tested on that node. Use 96 as the initial ceiling. The app supports settings up to 512 after testing and raising both limits. Public matchmaking uses its existing capacity.
+2. Generate a separate directory credential for the region and store it as `ROOMS_REGION_KEY` on that node. Set `ROOMS_DIRECTORY_URL` to the Commerce origin reachable over private networking. The node only needs private HTTP access to the Commerce service. Keep the database and Studio endpoints off public ingress.
+3. Publish a regional WebSocket host such as `rooms-eu.tradecity.app` via its own Cloudflare Tunnel. Route only `/rooms` to the room port and filter browser Origin to `https://tradecity.app` with `ROOMS_ALLOWED_ORIGIN`. Have the reverse proxy overwrite `X-TradeCity-Country` from Cloudflare's country header. Keep worker health and operations reachable only over the private network. The regional Studio directory does not publish operations URLs, credentials, or node addresses.
+4. Add a record to Commerce's `ROOMS_REGIONS` JSON list with fields `id`, `label`, `socket`, `capacity`, and `key`. Use a `wss:` URL ending in `/rooms` under `tradecity.app` and the directory credential for that exact region. Reload Commerce and confirm the region appears in Studio. Set `ROOMS_REGION_KEY` on Commerce and the Global room node for Studio rooms there.
+5. Put coturn in or near that region. Provision a distinct `ROOMS_VOICE_TURN_SECRET` and `ROOMS_VOICE_SECRET`. Set the node's `ROOMS_VOICE_TURN_URL` to its relay. Preserve private internal Commerce connectivity and the current trusted-fleet account validation setup described in [VOICE-PILOT.md](VOICE-PILOT.md). The account-token HMAC is an existing shared trust boundary. Keep it inside the operator-controlled fleet. TURN needs working public UDP relay ports and TCP/TLS fallback. Do not send TURN media through an HTTP-only tunnel.
+6. Verify one custom room across two devices, an invite in the assigned region, access with the room open, and the full-room response. Check at least one real voice call from outside the region. Run a single-room movement test at the expected event size, then exercise voice, games, and mobile rendering under load.
+
+The Global region uses the current public gateway for normal matchmaking. Studio-created invites can target configured regions explicitly. The operations view reads the Global worker's live rosters and history. Additional regions can be monitored through their private operations endpoint. A failed node leaves its assigned room temporarily unavailable, preserving the invite's region identity. Live match transfer across regional primaries requires shared state and is a separate feature.
+
+## Capacity signals
+
+Track 95th-percentile position update gaps, per-worker tick and event-loop delay, gateway WebSocket connections, origin cache misses, egress, and TURN allocation and packet-loss metrics. Use a warning near 1,000 concurrent players on the shared host until mixed-traffic testing establishes a better threshold. Test a limit around 1,500 concurrent connections before enabling it for a campaign. Validate that the busy experience leaves a player with a retry path.
+
+Cache immutable public game files at the edge with particular attention to GLB and WASM. Keep live room and session traffic uncached. Confirm cache hits on repeat requests and record cold-load transferred bytes and time to play from multiple regions. Run two distinct load tests for public concurrency and one crowded event room.

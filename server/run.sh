@@ -17,6 +17,9 @@ fi
 if [ -s room-boutique.env ]; then
   set -- "$@" --env-file room-boutique.env
 fi
+if [ -s room-region.env ]; then
+  set -- "$@" --env-file room-region.env
+fi
 docker build -q -t tradecity-rooms:1 -f server/Dockerfile . >/dev/null
 docker rm -f tradecity-rooms >/dev/null 2>&1 || true
 docker run -d --name tradecity-rooms --network tradecity -p 127.0.0.1:2567:2567 -p 127.0.0.1:2568:2568 \

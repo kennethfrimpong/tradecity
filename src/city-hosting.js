@@ -8,10 +8,10 @@ export const meetingSpots = {
   'garden-pavilion':'garden',
   'palm-court':'palm-court',
 };
-export function cityInviteLink(code) {
+export function cityInviteLink(code,custom=false) {
   const url=new URL('.',location.href);
   url.search=new URLSearchParams({city:'tradecity',enter:'1',online:'1'});
-  url.hash=new URLSearchParams({privateCity:code});
+  url.hash=new URLSearchParams({[custom?'studioRoom':'privateCity']:code});
   return url.href;
 }
 

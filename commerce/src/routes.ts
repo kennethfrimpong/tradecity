@@ -11,6 +11,7 @@ import { featureRoutes } from './features.ts';
 import { friendRoutes } from './friends.ts';
 import { orderRoutes } from './orders/routes.ts';
 import { operationsRoutes } from './operations.ts';
+import { studioRoomRoutes } from './studio-rooms.ts';
 import { paidCityRoutes } from './paid-cities.ts';
 import { playerProfileRoutes } from './player-profiles.ts';
 import { storeRoutes } from './stores.ts';
@@ -22,4 +23,4 @@ import { vendorVoiceRoutes } from './vendor-voice.ts';
 import { voiceModerationRoutes } from './voice-moderation.ts';
 import { voiceAgeRoutes } from './voice-age.ts';
 
-export const routes: Route[] = [authRoutes, playerProfileRoutes, worldVoteRoutes, voiceModerationRoutes, friendRoutes, voiceAgeRoutes, vendorVoiceRoutes, boutiqueRoutes, featureRoutes, adPlacementRoutes, h5AdRoutes, storeRoutes, adminRoutes, orderRoutes, operationsRoutes, engagementRoutes, webhookRoutes, xsollaRoutes, paidCityRoutes];
+export const routes: Route[] = [authRoutes, playerProfileRoutes, worldVoteRoutes, voiceModerationRoutes, friendRoutes, voiceAgeRoutes, vendorVoiceRoutes, boutiqueRoutes, featureRoutes, adPlacementRoutes, h5AdRoutes, storeRoutes, adminRoutes, orderRoutes, operationsRoutes, engagementRoutes, webhookRoutes, xsollaRoutes, paidCityRoutes, studioRoomRoutes];

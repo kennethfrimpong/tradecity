@@ -52,6 +52,16 @@ const LOOKS = 20;               // the game picks an outfit by number: 12 people
 const MAX_STEP = 2.0;           // metres per update (a sprint at 10 Hz is about .5, a motorbike about 1.1)
 const OPS_KEY = process.env.ROOMS_OPS_KEY;
 const FEATURES_URL = process.env.ROOMS_FEATURES_URL;
+const REGION = process.env.ROOMS_REGION || 'global';
+const DIRECTORY_URL = process.env.ROOMS_DIRECTORY_URL || FEATURES_URL;
+const REGION_KEY = process.env.ROOMS_REGION_KEY || '';
+const MAX_CUSTOM_CAPACITY = Math.min(512,Math.max(1,Math.floor(Number(process.env.ROOMS_MAX_CUSTOM_CAPACITY)||96)));
+const ROOM_ORIGIN = process.env.ROOMS_ALLOWED_ORIGIN;
+const studioCode = /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{14}$/;
+const paidCityCode = /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{10}$/;
+const capacityOf = room => room.city?.kind==='custom' ? room.city.capacity : room.city ? 24 : CAPACITY;
+const displayName = room => room.city?.name ?? roomName(room.id);
+
 const defaultAccess = { multiplayer: { enabled: true, message: '' }, nearbyVoice: { enabled: true, message: '' } };
 const round = v => Math.round(v * 100) / 100;
 const boutiqueKey = process.env.BOUTIQUE_ROOM_KEY;
@@ -86,12 +96,19 @@ function primary() {
   const hostClaims = new Map(), hostedRooms = new Map();
   const paidRoomWorkers = new Map();
   async function loadPaidCity(code) {
-    const url=new URL('/api/internal/cities/'+code,FEATURES_URL);
-    const response=await fetch(url,{headers:{'x-tradecity-room-key':boutiqueKey},signal:AbortSignal.timeout(2500)});
-    if (response.status===404) return null;
+    const custom=studioCode.test(code);
+    const url=new URL(custom ? '/api/internal/studio-rooms/'+REGION+'/'+code : '/api/internal/cities/'+code,custom?DIRECTORY_URL:FEATURES_URL);
+    const headers=custom?{authorization:'Bearer '+REGION_KEY}:{'x-tradecity-room-key':boutiqueKey};
+    const response=await fetch(url,{headers,redirect:'error',signal:AbortSignal.timeout(2500)});
+    if (response.status===404 || response.status===403) return null;
     if (!response.ok) throw Error('City lookup failed');
     const city=await response.json();
-    return city.code===code && Date.parse(city.expiresAt)>Date.now() ? city : null;
+    if(city.code!==code||!(Date.parse(city.expiresAt)>Date.now()))return null;
+    if(custom){
+      if(city.kind!=='custom'||city.region!==REGION||!Number.isInteger(city.capacity)||city.capacity<1)return null;
+      city.capacity=Math.min(city.capacity,MAX_CUSTOM_CAPACITY);
+    }
+    return city;
   }
   const mazeBoard=createMazeBoard(process.env.MAZE_SCORES_PATH);
   const recreation=createRecreationBoard(process.env.RECREATION_SCORES_PATH);
@@ -226,7 +243,7 @@ function primary() {
     if (!access.multiplayer.enabled) { socket.end('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Length: 0\r\n\r\n'); return; }
     let url;
     try { url = new URL(request.url, 'http://localhost'); } catch { socket.destroy(); return; }
-    if (url.pathname !== '/rooms' || head.length > 1024) { socket.destroy(); return; }
+    if (url.pathname !== '/rooms' || head.length > 1024 || (ROOM_ORIGIN && request.headers.origin!==ROOM_ORIGIN)) { socket.destroy(); return; }
     const ticket = url.searchParams.get('transfer');
     const invitedBy = url.searchParams.get('invite');
     const joinCode = url.searchParams.get('code');
@@ -234,7 +251,9 @@ function primary() {
     const headers = { 'sec-websocket-key': request.headers['sec-websocket-key'], 'sec-websocket-version': request.headers['sec-websocket-version'],
       upgrade: request.headers.upgrade, 'x-tradecity-country': request.headers['x-tradecity-country'] };
     if (cityCode !== null) {
-      if (!FEATURES_URL || !boutiqueKey || !/^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{10}$/.test(cityCode) ||
+      const allowed=studioCode.test(cityCode)?Boolean(DIRECTORY_URL&&REGION_KEY.length>=32):
+        Boolean(REGION==='global'&&FEATURES_URL&&boutiqueKey&&paidCityCode.test(cityCode));
+      if (!allowed ||
           !/^[A-Za-z0-9+/]{22}==$/.test(headers['sec-websocket-key'] ?? '') ||
           ticket || invitedBy || joinCode !== null || url.searchParams.has('host')) { socket.destroy(); return; }
       socket.pause();
@@ -242,7 +261,8 @@ function primary() {
       try {
         const city=await loadPaidCity(cityCode);
         if (!city || socket.destroyed) { socket.destroy(); return; }
-        const worker=workers.get(paidRoomWorkers.get(cityCode)?.worker) ?? pick();
+        const worker=workers.get(paidRoomWorkers.get(cityCode)?.worker) ?? [...workers.values()]
+          .filter(w=>w.proc.isConnected()).sort((a,b)=>a.players-b.players)[0];
         if (!worker?.proc.isConnected()) { socket.destroy(); return; }
         const revision=randomUUID();
         paidRoomWorkers.set(cityCode,{worker:worker.proc.id,revision});
@@ -341,7 +361,7 @@ function primary() {
     const all = [...workers.values()].filter(w => w.stats);
     const sum = key => all.reduce((n, w) => n + w.stats[key], 0);
     health = {
-      at: Date.now(), ok: all.length === WORKERS, workers: all.length, rooms: sum('rooms'), players: sum('players'),
+      region:REGION, customCapacity:MAX_CUSTOM_CAPACITY, at: Date.now(), ok: all.length === WORKERS, workers: all.length, rooms: sum('rooms'), players: sum('players'),
       capacity: CAPACITY, autoCapacity: AUTO_CAPACITY, automaticOpenSeats: all.reduce((total, worker) => total + worker.seats, 0),
       joined: sum('joined'), dropped: sum('dropped'),
       tickMs: Math.max(0, ...all.map(w => w.stats.tickMs)), lagMs: Math.max(0, ...all.map(w => w.stats.lagMs)),
@@ -403,7 +423,7 @@ async function worker() {
     },
   });
   const hunt=createHideSeek({send,requestBoard:readRank,record:rankResults,
-    onIsolation(room){if(canUseVoice())voice.refresh(room);},
+    onIsolation(room){if(canUseVoice(room))voice.refresh(room);},
   });
   const recreation=createParkEvents({send,boardAudio,audience,requestBoard:readRank,record:rankResults});
   const chairs=createTableChairs(send,terrace,recreation,Date.now,audience);
@@ -412,7 +432,7 @@ async function worker() {
     record(score, players){process.send({t:'maze-board-write',score:{...score,looks:players.map(p=>p.look)},recipients:recipients(players)});},
   });
   let nextPlayer = 1, nextRoom = 1, access = defaultAccess;
-  const canUseVoice = () => voiceEnabled && Boolean(boutiqueKey && FEATURES_URL) && access.nearbyVoice.enabled;
+  const canUseVoice = room => voiceEnabled && Boolean(boutiqueKey && FEATURES_URL) && access.nearbyVoice.enabled && room?.city?.voice!==false;
   const prefix = `w${cluster.worker.id}r`;
   const stats = { joined: 0, dropped: 0, tickMs: 0, lagMs: 0, roomStarts:0, countryJoins:{} };
   const voice = voiceWorker(send, (player, target, name, reason, targetAccount, details) => process.send({
@@ -475,11 +495,18 @@ async function worker() {
     let players = 0, seats = 0;
     for (const room of rooms.values()) { players += room.players.size; if (!room.host && !room.city) seats += Math.max(0, AUTO_CAPACITY - room.players.size - room.held.size); }
     const roomList = includeRooms && OPS_KEY ? [...rooms.values()].map(room => ({
-      id: room.id, name: roomName(room.id), worker: cluster.worker.id, createdAt: room.createdAt, theme: room.host?.theme, kind: room.city?.kind, reserved: room.held.size,
+      id: room.id, name: displayName(room), capacity:capacityOf(room), worker: cluster.worker.id, createdAt: room.createdAt, theme: room.host?.theme, kind: room.city?.kind, reserved: room.held.size,
       players: [...room.players.values()].map(p => ({ id: p.connection, name: p.name, joinedAt: p.joinedAt, country: p.country,
         zone: p.zone, rttMs: p.rttMs, away: p.away })),
     })) : undefined;
     process.send({ t: 'load', players, seats, rooms: roomList, stats: { ...stats, players, rooms: rooms.size, tickMs: round(stats.tickMs), lagMs: round(stats.lagMs), rssMb: Math.round(process.memoryUsage().rss / 1048576) } });
+  }
+
+  function welcome(player) {
+    const {room,socket}=player, cap=capacityOf(room);
+    send(socket,{ t:'welcome',id:player.id,room:room.id,roomName:displayName(room),code:room.code,city:room.city,
+      resume:player.resume,cap,autoCap:room.city?cap:AUTO_CAPACITY,theme:room.host?.theme,voice:canUseVoice(room),
+      maze:true,terrace:true,chairs:true,parkEvents:true,hideSeek:true,dispatch:true,fame:true,voiceAccount:Boolean(boutiqueKey&&FEATURES_URL) });
   }
 
   function join(socket, country, room = roomFor(), moved) {
@@ -493,7 +520,7 @@ async function worker() {
       const region=player.country??'ZZ';
       stats.countryJoins[region]=(stats.countryJoins[region]??0)+1;
     }
-    send(socket, { t: 'welcome', id: player.id, room: room.id, roomName: roomName(room.id), code: room.code, city:room.city, resume: player.resume, cap: room.city ? 24 : CAPACITY, autoCap: room.city ? 24 : AUTO_CAPACITY, theme: room.host?.theme, voice: canUseVoice(), maze:true, terrace:true, chairs:true, parkEvents:true, hideSeek:true, dispatch:true, fame:true, voiceAccount: Boolean(boutiqueKey && FEATURES_URL) });
+    welcome(player);
     if (player.name) roster(room);
     load();
     return player;
@@ -504,7 +531,7 @@ async function worker() {
     const player = source && [...source.players.values()].find(p => p.connection === connection);
     const target = rooms.get(destination);
     if (command === 'reserve') {
-      if (!target || target.players.size + target.held.size >= CAPACITY) return { error: 'The destination is full or closed.' };
+      if (!target || target.players.size + target.held.size >= capacityOf(target)) return { error: 'The destination is full or closed.' };
       target.held.set(ticket, setTimeout(() => releaseSeat(target, ticket), 12_000));
       load(true);
       return { ok: true };
@@ -532,12 +559,13 @@ async function worker() {
       return { ok: true };
     }
     const next = destination === 'new' ? newRoom() : target;
-    if (!next || next === source || next.players.size + next.held.size >= CAPACITY) return { error: 'The destination is full or unavailable.' };
+    if (!next || next === source || next.players.size + next.held.size >= capacityOf(next)) return { error: 'The destination is full or unavailable.' };
     leave(player);
     activity(player, Date.now());
     player.room = next;
     next.players.set(player.id, player);
-    send(player.socket, { t: 'welcome', id: player.id, room: next.id, roomName: roomName(next.id), code: next.code, resume: player.resume, cap: CAPACITY, autoCap: AUTO_CAPACITY, theme: next.host?.theme, voice: canUseVoice(), maze:true, terrace:true, chairs:true, parkEvents:true, hideSeek:true, dispatch:true, fame:true, voiceAccount: Boolean(boutiqueKey && FEATURES_URL) });
+    player.voice=null;
+    welcome(player);
     roster(next);
     load(true);
     return { ok: true, room: next.id };
@@ -575,10 +603,10 @@ async function worker() {
   function shareRoom(player) {
     const { room } = player;
     if (player.invitation && room.held.has(player.invitation.ticket)) {
-      send(player.socket, { t: 'room-invite-ready', ...player.invitation, roomName: roomName(room.id) });
+      send(player.socket, { t: 'room-invite-ready', ...player.invitation, roomName: displayName(room) });
       return;
     }
-    if (room.players.size + room.held.size >= CAPACITY) {
+    if (room.players.size + room.held.size >= capacityOf(room)) {
       send(player.socket, { t: 'room-invite-ready', error: 'This room is full. Try again when a seat opens.' });
       return;
     }
@@ -587,7 +615,7 @@ async function worker() {
     player.invitation = { ticket, expires };
     room.held.set(ticket, setTimeout(() => closeInvitation(room, ticket), INVITE_TTL));
     process.send({ t: 'room-invitation', ticket, expires });
-    send(player.socket, { t: 'room-invite-ready', ticket, expires, roomName: roomName(room.id) });
+    send(player.socket, { t: 'room-invite-ready', ticket, expires, roomName: displayName(room) });
     load(true);
   }
 
@@ -597,13 +625,14 @@ async function worker() {
     roster(player.room);
   }
   function measurePresence(room, now) {
-    const needsSeat=!room.host && room.players.size + room.held.size >= AUTO_CAPACITY;
+    const threshold=room.city?capacityOf(room):AUTO_CAPACITY;
+    const needsSeat=!room.host && room.players.size + room.held.size >= threshold;
     let changed=false;
     for(const player of room.players.values()){
       const state=presence(player,now,needsSeat);
       if(state==='unchanged')continue;
       if(state==='release'){
-        if(room.players.size + room.held.size < AUTO_CAPACITY)break;
+        if(room.players.size + room.held.size < threshold)break;
         player.socket.close(4005,'Seat released after inactivity');
         leave(player);
         continue;
@@ -674,7 +703,7 @@ async function worker() {
     else if (typeof message?.t === 'string' && message.t.startsWith('park-') && player.name && !huntActive(player)) {markActive(player);recreation.receive(player,message);}
     else if (typeof message?.t === 'string' && message.t.startsWith('dispatch-') && player.name && !huntActive(player) && !player.parkEvent) dispatch.receive(player,message);
     else if (typeof message?.t === 'string' && message.t.startsWith('maze-') && player.name && !huntActive(player) && !player.dispatchCrew && !player.parkEvent) {markActive(player);maze.receive(player,message);}
-    else if (typeof message?.t === 'string' && message.t.startsWith('voice-') && canUseVoice()){
+    else if (typeof message?.t === 'string' && message.t.startsWith('voice-') && canUseVoice(player.room)){
       if(message.t==='voice-talk' && message.active===true && player.voice)markActive(player);
       voice.receive(player, message);
     }
@@ -728,7 +757,7 @@ async function worker() {
     }
     load(true);
   }, 1000);
-  if (voiceEnabled) setInterval(() => { for (const room of rooms.values()) voice.refresh(room); }, 300);
+  if (voiceEnabled) setInterval(() => { for (const room of rooms.values()) if(canUseVoice(room))voice.refresh(room); }, 300);
   if (voiceEnabled && FEATURES_URL && boutiqueKey) {
     let loadingFriends=false;
     async function refreshVoiceFriends() {
@@ -775,7 +804,7 @@ async function worker() {
         [...rooms.values()].find(room => room.host?.key === message.host.key) ?? newRoom(message.host) : message.codeRoom ? rooms.get(message.codeRoom) : undefined;
       if (message.city) { target.city=message.city; target.cityRevision=message.revision; }
       if ((message.host || message.codeRoom || message.city) &&
-          (!target || target.players.size + target.held.size >= (message.city ? 24 : CAPACITY))) { socket.destroy(); return; }
+          (!target || target.players.size + target.held.size >= capacityOf(target))) { socket.destroy(); return; }
       if (reserved && !target) { socket.destroy(); return; }
       const request = new http.IncomingMessage(socket);
       Object.assign(request, { method: 'GET', url: '/rooms', headers: message.headers });
@@ -790,9 +819,19 @@ async function worker() {
       const room=[...rooms.values()].find(entry=>entry.city?.code===message.code);
       if (room && !message.city) endPaidRoom(room);
       else if (room) {
-        const changed=JSON.stringify(room.city)!==JSON.stringify(message.city);
+        const before=canUseVoice(room);
+        // Custom rooms refresh a short authorization lease regularly. Only send changes to settings.
+        const {expiresAt:_old,...previous}=room.city;
+        const {expiresAt:_new,...updated}=message.city;
+        const changed=JSON.stringify(previous)!==JSON.stringify(updated);
         room.city=message.city;
-        if (changed) for (const player of room.players.values()) send(player.socket,{t:'paid-city-settings',city:room.city});
+        if(changed)for(const player of room.players.values()){
+          send(player.socket,{t:'paid-city-settings',city:room.city});
+          if(before!==canUseVoice(room)){
+            if(!canUseVoice(room))player.voice=null;
+            send(player.socket,{t:'voice-policy',enabled:canUseVoice(room)});
+          }
+        }
       }
     } else if (message?.t === 'fame-result') {
       const [room,id]=message.recipient;
@@ -818,8 +857,8 @@ async function worker() {
         for (const peer of wss.clients) peer.close(4010, 'Shared street paused');
       } else if (oldVoice !== canUseVoice()) {
         for (const room of rooms.values()) for (const player of room.players.values()) {
-          if (!canUseVoice()) player.voice = null;
-          send(player.socket, { t: 'voice-policy', enabled: canUseVoice(), message: access.nearbyVoice.message });
+          if (!canUseVoice(room)) player.voice = null;
+          send(player.socket, { t: 'voice-policy', enabled: canUseVoice(room), message: access.nearbyVoice.message });
         }
       }
     } else if (message?.t === 'voice-account-policy') {

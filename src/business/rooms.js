@@ -1,8 +1,11 @@
-import { busy, clear, clock, field, h, sheet, toast } from './kit.js';
+import { api,busy, clear, clock, field, h, sheet, toast } from './kit.js';
 import { rowLink, section, table } from './operations.js';
 import './room-analytics.css';
+import {customRoomPanel} from './studio-rooms.js';
 
 const regions = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' });
+let sectionId='live';
+const seats=(room,data)=>room.capacity??data.capacity;
 const count = value => value?.toLocaleString('en-GB') ?? '—';
 const roomFetch = async (path, body) => {
   const response = await fetch(`/_ops/${path}`, { cache: 'no-store', signal: AbortSignal.timeout(body ? 11500 : 5000),
@@ -77,13 +80,6 @@ function capacityPanel(data) {
       h('small.muted', 'Seat estimate based on open rooms and the current room size.')));
 }
 
-function benchmarkPanel() {
-  return section('Movement load test', h('small.muted', '1 Dec 2026 · onerun rehearsal'),
-    h('div.ops-system-grid', stat('Simulated players', '480'), stat('Concurrent rooms', '20'), stat('95th percentile update interval', '107 ms'),
-      stat('Peak process RSS', '310 MB'), stat('Failed connections', '0'), stat('Workers', '3')),
-    h('div.ops-capacity', h('small.muted', 'Three 20-second stages at 120, 240 and 480 clients, with 3.5 CPU cores and 768 MB assigned. Voice and internet latency were outside this test.')));
-}
-
 function hardwarePanel(data) {
   const { resources = {} } = data;
   const usedCores = resources.usedCores == null ? '—' : `${count(resources.usedCores)} / ${count(resources.limitCores ?? resources.availableCores)} cores`;
@@ -101,12 +97,12 @@ async function openRoom(id, refreshPage, defaultName = `Room ${id}`) {
     if (!dialog.open) return;
     const room = data.roomList.find(room => room.id === id);
     if (!room) { clear(body, h('p.empty', 'This room closed after the last player left.')); return; }
-    const candidates = data.roomList.filter(other => other.id !== id && other.players.length + (other.reserved ?? 0) < data.capacity);
-    clear(body, h('div.ops-room-meta', h('span', `${room.players.length} / ${data.capacity} players · Worker ${room.worker}`),
+    const candidates = data.roomList.filter(other => other.id !== id && other.players.length + (other.reserved ?? 0) < seats(other,data));
+    clear(body, h('div.ops-room-meta', h('span', `${room.players.length} / ${seats(room,data)} players · Worker ${room.worker}`),
       h('button.secondary', { onclick: () => render().catch(error => toast(error.message, 'error')) }, 'Refresh roster')),
-    table('Room players', ['Player', 'Connection', 'Joined', 'Latency', 'Actions'], room.players.map(player => [
+    table('Room players', ['Player', 'Country', 'Joined', 'Ping', 'Actions'], room.players.map(player => [
       h('div.ops-cell-stack', player.name ?? 'Connecting…', player.away ? h('small.muted','Away') : null), h('div.ops-cell-stack', (player.country && regions.of(player.country)) || 'Country unavailable',
-        player.zone ? h('small.muted', `Device · ${player.zone}`) : null), clock(player.joinedAt), player.rttMs == null ? '—' : `${player.rttMs} ms`,
+        player.zone ? h('small.muted', player.zone) : null), clock(player.joinedAt), player.rttMs == null ? '—' : `${player.rttMs} ms`,
       h('div.ops-player-actions', h('button.secondary', { onclick: () => confirmAction('move', room, player, candidates, updated) }, 'Move'),
         h('button.danger', { onclick: () => confirmAction('kick', room, player, candidates, updated) }, 'Kick')),
     ]), 'No players are connected.'));
@@ -164,16 +160,44 @@ function reviewReport(entry, refresh) {
 }
 
 export async function rooms(target) {
-  const [data, voice] = await Promise.all([roomFetch('snapshot'), roomFetch('voice-reports').catch(() => null)]);
-  const refresh = () => rooms(target).catch(error => toast(error.message, 'error'));
-  clear(target, trafficPanel(data), section('Active rooms', h('small.muted', `${count(data.players)} connected · ${clock(data.at)}`),
-    table('Active rooms', ['Room', 'Occupied seats', 'Worker', 'Opened'], data.roomList.map(room => [
-      rowLink((room.name || room.id) + (room.kind==='clubhouse'?' · Clubhouse':room.kind||room.theme?' · Private':''), () => openRoom(room.id, refresh, room.name)), `${room.players.length} / ${data.capacity}`, room.worker, clock(room.createdAt),
-    ]), 'No rooms are active. Rooms open when players connect.')),
-  h('div.ops-system-layout', capacityPanel(data), hardwarePanel(data)),
-  benchmarkPanel(),
-  voice?.reports.length ? voicePanel(voice, refresh) : null,
-  section('Room moderation history', null, table('Room moderation history', ['Action', 'Room', 'Destination', 'Operator', 'Reason', 'Outcome', 'Time'],
-    data.actions.map(event => [event.action === 'kick' ? 'Kick' : 'Move', event.room, event.destination ?? '—', `Account #${event.operator}`,
-      event.reason, event.outcome, clock(event.at)]), 'No room moderation actions yet.')));
+  const [data,voice,custom]=await Promise.all([
+    roomFetch('snapshot').catch(()=>null),roomFetch('voice-reports').catch(()=>null),
+    api('/admin/studio-rooms').catch(()=>null),
+  ]);
+  const refresh=()=>rooms(target).catch(error=>toast(error.message,'error'));
+  const live=data?section('Active rooms',h('small.muted',`Updated ${clock(data.at)}`),
+    table('Active rooms',['Room','Occupancy','Opened','Worker'],data.roomList.map(room=>[
+      h('div.ops-cell-stack',rowLink(room.name||room.id,()=>openRoom(room.id,refresh,room.name)),
+        h('small.muted',room.kind==='custom'?'Custom':room.kind==='clubhouse'?'Clubhouse':room.kind||room.theme?'Private':'Public')),
+      h('div.ops-room-load',h('span',`${room.players.length} / ${seats(room,data)}`),
+        h('meter',{value:room.players.length,min:0,max:Math.max(room.players.length,seats(room,data)),'aria-label':'Occupied seats'}),
+        room.reserved?h('small.muted',room.reserved+' reserved'):null),
+      clock(room.createdAt),room.worker,
+    ]),'No rooms are active right now.')):
+    section('Active rooms',null,h('p.empty','The room server is unavailable. Refresh to try again.'));
+  const sections=[
+    ['live','Live rooms',h('div.ops-room-view',live,voice?.reports.length?voicePanel(voice,refresh):null)],
+    ['custom','Custom rooms',customRoomPanel(custom,refresh)],
+    ['traffic','Traffic',data?trafficPanel(data):h('p.empty','Traffic data is unavailable.')],
+    ['server','Server & history',data?h('div.ops-room-view',
+      h('div.ops-system-layout',capacityPanel(data),hardwarePanel(data)),
+      section('Moderation history',null,table('Room moderation history',
+        ['Action','Room','Destination','Operator','Reason','Outcome','Time'],data.actions.map(event=>[
+          event.action==='kick'?'Kick':'Move',event.room,event.destination??'—',`Account #${event.operator}`,
+          event.reason,event.outcome,clock(event.at),
+        ]),'No room moderation actions yet.'))):h('p.empty','Server details are unavailable.')],
+  ];
+  const current=sections.find(([key])=>key===sectionId);
+  clear(target,h('div.ops-room-view',
+    data?h('div.ops-room-summary',stat('Players online',count(data.players)),stat('Rooms open',count(data.rooms)),
+      stat('Public seats available',count(data.automaticOpenSeats??data.openSeats)),stat('Server',data.region==='global'||!data.region?'Global':data.region)):null,
+    h('nav.ops-room-tabs',{'aria-label':'Rooms views'},sections.map(([key,name])=>
+      h('button.secondary',{type:'button','aria-pressed':key===sectionId,onclick:event=>{
+        if(key===sectionId)return;
+        sectionId=key;
+        for(const child of event.currentTarget.parentElement.children)child.setAttribute('aria-pressed',String(child===event.currentTarget));
+        outlet.replaceChildren(sections.find(([id])=>id===key)[2]);
+      }},name))),
+    h('div.ops-room-outlet',current[2])));
+  const outlet=target.querySelector('.ops-room-outlet');
 }

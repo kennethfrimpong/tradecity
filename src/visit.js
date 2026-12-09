@@ -342,13 +342,13 @@ function showRoomInvite(message) {
   const room = social.room?.();
   const header = h('header.player-panel-header', h('h1', { id: 'room-invite-title' }, room?.name || 'Join a room'), close);
   if (room?.city) {
-    const link=cityInviteLink(room.city.code);
-    const input=h('input',{type:'url',readOnly:true,value:link,'aria-label':'Private city invite link'});
+    const link=cityInviteLink(room.city.code,room.city.kind==='custom');
+    const input=h('input',{type:'url',readOnly:true,value:link,'aria-label':'Room invite link'});
     const copy=h('button.district-primary',{type:'button',async onclick(){
       try {await navigator.clipboard.writeText(link);copy.textContent='Copied';}
       catch {input.focus();input.select();}
     }},'Copy invite');
-    roomInviteDialog.replaceChildren(header,h('label.wardrobe-field','Private city invite link',input),
+    roomInviteDialog.replaceChildren(header,h('label.wardrobe-field','Room invite link',input),
       h('div.player-actions',copy,h('a.player-secondary',{href:new URL('.',location.href).href},'Return to lobby')));
     return;
   }
@@ -1877,7 +1877,7 @@ async function run(profile, openVoice) {
       hostedLabel.hidden=true;
     }
     if (!city || !entered) return;
-    hostedLabel.textContent=city.kind==='clubhouse'?'Clubhouse':'Private City';
+    hostedLabel.textContent=city.name??(city.kind==='clubhouse'?'Clubhouse':'Private City');
     hostedLabel.hidden=false;
     const spot=selectedCity.arrivals.find(spot=>spot.id===meetingSpots[city.settings.meetingSpot]);
     if (!spot) return;
