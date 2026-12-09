@@ -5,6 +5,9 @@
 .home-backdrop { position: absolute !important; inset: 0; z-index: 0 !important; overflow: hidden; pointer-events: none; }
 .home-backdrop > * { position: absolute; }
 .home-backdrop canvas { inset: 0; width: 100%; height: 100%; z-index: 1; }
+.home-backdrop.bd-static-drift canvas { animation: milky-drift 26s ease-in-out infinite alternate; }
+@keyframes milky-drift { from{transform:scale(1.035) translateX(-.75%)}to{transform:scale(1.07) translateX(1.3%)} }
+@media(prefers-reduced-motion:reduce){.home-backdrop.bd-static-drift canvas{animation:none}}
 
 /* Deep space: nebula clouds and a ringed planet peeking in */
 .home-lobby[data-backdrop="space"] { --bd-sky: radial-gradient(ellipse at 50% 120%, #1a0f3d, transparent 60%), #05040f; }

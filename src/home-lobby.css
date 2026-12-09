@@ -206,3 +206,15 @@
 @media(prefers-reduced-motion:reduce){
   .home-lobby-hero[data-live-preview=false] .home-stage-back,.home-lobby-hero[data-live-preview=false] .home-stage-slot::after{animation:none;will-change:auto}
 }
+
+.home-hero-picker{padding:11px;border:1px solid #b3aed455;border-radius:10px;background:#141327c9;color:#f7f2ff}
+.home-hero-picker-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.home-hero-picker h2{margin:0;font:800 15px var(--tc-body,system-ui)}
+.home-hero-picker a{color:#f6df98;font:700 12px var(--tc-body,system-ui)}
+.home-hero-photo-options{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}
+.home-hero-photo-options button{min-width:0;overflow:hidden;display:grid;gap:4px;padding:3px;border:1px solid #a5a2c253;border-radius:6px;background:#211e38;color:#fff;font:720 12px var(--tc-body,system-ui);cursor:pointer}
+.home-hero-photo-options button img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:4px}
+.home-hero-photo-options button span{padding:2px 1px}
+.home-hero-photo-options button[aria-pressed=true]{border-color:#ffda72;background:#fce398;color:#1a1725}
+.home-hero-photo-options button:focus-visible{outline:2px solid #fce398;outline-offset:2px}
+@media(max-width:690px){.home-hero-photo-options{grid-template-columns:repeat(3,minmax(0,1fr))}}

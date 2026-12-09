@@ -2,7 +2,7 @@
 
 import './home-backdrops.css';
 
-export const defaultBackdrop = 'platform';
+export const defaultBackdrop = 'milky';
 export const lobbyBackdrops=[
   {id:'platform',name:'Night Platform'},
   {id:'afterglow',name:'Afterglow'},
@@ -58,10 +58,11 @@ export function mountLobbyBackdrop(section, id = requestedBackdrop() ?? defaultB
   section.dataset.backdrop = id;
   const layer = document.createElement('div');
   layer.className = 'home-backdrop';
+  if(id==='milky'&&animated)layer.classList.add('bd-static-drift');
   layer.setAttribute('aria-hidden', 'true');
   layer.innerHTML = `${skies[id]?'<canvas></canvas>':''}${layers[id]}`;
   section.prepend(layer);
-  if(skies[id])stop = starfield(layer.querySelector('canvas'), skies[id], section, animated);
+  if(skies[id])stop = starfield(layer.querySelector('canvas'), skies[id], section, animated&&id!=='milky');
 }
 
 function switcher(section, current) {

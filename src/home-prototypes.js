@@ -1,5 +1,5 @@
 import { roomCodeForm, roomCodeLink } from './room-code.js';
-import { mountWorldPicker, showGlobalServer, showWorldVote, worldLayouts } from './world-votes.js';
+import { mountWorldMarquee, showGlobalServer, showWorldVote } from './world-votes.js';
 import { api, h } from './business/kit.js';
 import { connectSoundSliders, soundSliders } from './sound-levels.js';
 import '@fontsource-variable/manrope';
@@ -24,7 +24,7 @@ import gamesPhoto from './assets/world-preview/games.jpg';
 import { characterPortrait } from './character-portraits.js';
 import { savedPlayerProfile } from './player-profile.js';
 import './home-lobby.css';
-import { defaultBackdrop, lobbyBackdrops, mountLobbyBackdrop, requestedBackdrop, stopLobbyBackdrop } from './home-backdrops.js';
+import { defaultBackdrop, mountLobbyBackdrop, requestedBackdrop, stopLobbyBackdrop } from './home-backdrops.js';
 
 const concepts = [
   { id:'lobby', name:'Game Lobby', summary:'Pick a spot and drop in. Your character waits at the mall crossing.' },
@@ -62,9 +62,7 @@ const soundtrack=liveHome?createHomeSoundtrack(renderAudioSettings):null;
 let previewVoice, previewVoiceLoading;
 const lobbyQuery=new URLSearchParams(location.search);
 let lobbyMotion=lobbyQuery.get('live-preview')==='1';
-const designPreview=lobbyQuery.get('lobby-preview')==='1';
-let worldLayout=worldLayouts.find(item=>item.id===lobbyQuery.get('worlds'))?.id??'flagline';
-let lobbyBackdrop=requestedBackdrop()??defaultBackdrop;
+
 const places=[...cities,...futureCities];
 const featured=modelCities.map(id=>places.find(city=>city.id===id));
 const find = id => places.find(place=>place.id===id);
@@ -421,8 +419,34 @@ const ghanaVisitor=(()=>{
   return (navigator.languages??[navigator.language]).some(language=>/-GH$/i.test(language??''));
 })();
 const lobbyHero=ghanaVisitor
-  ?{ arrival:'arcade', tone:'magenta', tag:`${dot}Mango Junction Mall`, title:'Cross into the mall', place:'the mall crossing', photo:'' }
-  :{ arrival:'games-terrace', tone:'sun', tag:`${lobbyIcon('board')}Games Terrace`, title:'Pull up a chair and play', place:'the Games Terrace', photo:gamesPhoto };
+  ?{ arrival:'arcade', tone:'magenta', tag:`${dot}Mango Junction Mall`, title:'Cross into the mall', place:'the mall crossing', photo:image('hero-mall-crossing')||image('arcade') }
+  :{ arrival:'games-terrace', tone:'sun', tag:`${lobbyIcon('board')}Games Terrace`, title:'Pull up a chair and play', place:'the Games Terrace', photo:image('hero-games-terrace')||gamesPhoto };
+const heroPhotoChoices=[
+  {id:'mall-crossing',label:'Mall crossing',arrival:'arcade',title:'Cross into the mall',tag:'Mango Junction Mall',tone:'magenta'},
+  {id:'mall-twilight',label:'Mall at dusk',arrival:'arcade',title:'Cross into the mall',tag:'Mango Junction Mall',tone:'magenta'},
+  {id:'mall-atrium',label:'Inside the mall',arrival:'arcade',title:'Explore the mall',tag:'Mango Junction Mall',tone:'magenta'},
+  {id:'junction-road',label:'Junction Road',arrival:'arcade',title:'Walk Junction Road',tag:'Junction Road',tone:'orange'},
+  {id:'market-lane',label:'Market approach',arrival:'market',title:'Haggle at the stalls',tag:'Market Lane',tone:'orange'},
+  {id:'games-terrace',label:'Games Terrace',arrival:'games-terrace',title:'Pull up a chair and play',tag:'Games Terrace',tone:'sun'},
+];
+const heroPreview=lobbyQuery.get('hero-preview')==='1'||lobbyQuery.get('lobby-preview')==='1';
+let selectedHero=heroPhotoChoices.find(photo=>photo.id===lobbyQuery.get('hero'))??heroPhotoChoices[0];
+const activeHero=()=>heroPreview&&!lobbyMotion
+  ?{...selectedHero,place:selectedHero.label,photo:image('hero-'+selectedHero.id),tag:dot+selectedHero.tag}
+  :lobbyHero;
+
+function heroPhotoPicker(){
+  if(!heroPreview)return '';
+  return `<section class="home-hero-picker" aria-label="Hero photo preview">
+    <div class="home-hero-picker-head"><h2>Hero photos</h2><a href="/">Exit preview</a></div>
+    <div class="home-hero-photo-options">
+      ${heroPhotoChoices.map(photo=>`<button type="button" data-hero-photo="${photo.id}" aria-pressed="${selectedHero===photo}">
+        <img src="${image('hero-'+photo.id)}" alt="" loading="lazy" decoding="async" width="1600" height="986">
+        <span>${photo.label}</span>
+      </button>`).join('')}
+    </div>
+  </section>`;
+}
 const lobbySpots = () => ghanaVisitor?[
   { arrival:'accra-park', icon:'maze', tag:'Hedge maze', title:'Race the hedge maze', place:'Maze gate', photo:mazePhoto, tone:'mint' },
   { arrival:'games-terrace', icon:'board', tag:'Board games', title:'Chess, mancala, ludo and checkers', place:'Games Terrace', photo:gamesPhoto, tone:'sun' },
@@ -437,38 +461,24 @@ const lobbyTile = ({ arrival, icon:symbol, tag, title, place, photo:art, tone })
     <span class="home-lobby-copy"><span class="home-lobby-tag">${lobbyIcon(symbol)}${tag}</span><strong>${title}</strong></span>
     <span class="home-lobby-go"><span>Spawn at </span>${place}${icon('arrow')}</span>
   </a>`;
-function lobbyDesignControls(){
-  if(!designPreview)return '';
-  const picker=(id,label,options,selected)=>`<label>${label}<select data-lobby-design="${id}">
-    ${options.map(item=>`<option value="${item.id}" ${selected===item.id?'selected':''}>${item.label??item.name}</option>`).join('')}
-  </select></label>`;
-  return `<aside class="lobby-preview-controls" aria-label="Lobby prototype options">
-    ${picker('background','Background',lobbyBackdrops,lobbyBackdrop)}
-    ${picker('worlds','New Worlds',worldLayouts,worldLayout)}
-    <a href="/">Exit preview</a>
-  </aside>`;
-}
-function worldsButton(){
-  const extra=designPreview?`data-world-layout="${worldLayout}" aria-describedby="world-sample"`:'';
-  return `<button type="button" class="home-world-ticker" ${extra} data-action="world-vote" aria-label="New Worlds leaderboard" aria-haspopup="dialog">
-    <span class="world-ticker-label">New Worlds <small>${designPreview?'Sample votes':'Coming soon'}</small></span>
-    ${designPreview?'<span class="world-ticker-slot" id="world-sample"></span>':''}
-    ${icon('arrow')}
-  </button>`;
-}
 function lobbyFooter(){
   return `<footer class="home-lobby-districts">
-      <button type="button" class="home-global-button" data-action="global-server" aria-haspopup="dialog">${lobbyIcon('globe')}Global</button>
-      ${worldsButton()}
-      <button type="button" class="home-lobby-secondary home-friends-button" data-action="friends" aria-haspopup="dialog">${lobbyIcon('friends')}Friends</button>
-    </footer>`;
+    <button type="button" class="home-global-button" data-action="global-server" aria-haspopup="dialog">${lobbyIcon('globe')}Global</button>
+    <button type="button" class="home-lobby-secondary home-friends-button" data-action="friends" aria-haspopup="dialog">${lobbyIcon('friends')}Friends</button>
+    <div class="home-world-marquee">
+      <button type="button" class="home-world-link" data-action="world-vote" aria-haspopup="dialog" aria-describedby="world-marquee-summary">New Worlds</button>
+      <span class="world-marquee-viewport" aria-hidden="true"><span class="world-marquee-track"></span></span>
+      <button type="button" class="world-marquee-toggle" aria-label="Pause country marquee"></button>
+      <span id="world-marquee-summary" class="world-marquee-summary"></span>
+    </div>
+  </footer>`;
 }
 function gameLobby(){
+  const hero=activeHero();
   const pets=[12,14,18,19];
   return `<section class="home-design home-live home-lobby" data-backdrop="${defaultBackdrop}">
     <header class="home-lobby-top"><div class="home-brand-row">${brand}${audioSettings()}</div><div class="home-profile"></div></header>
-    ${lobbyDesignControls()}
-    ${designPreview?lobbyFooter():''}
+    ${heroPhotoPicker()}
     <div class="home-lobby-head">
       <h1>Pick a spot.<br><span>Drop in.</span></h1>
       <div class="home-lobby-actions">
@@ -480,8 +490,8 @@ function gameLobby(){
     </div>
     <div class="home-lobby-tiles">
       <figure class="home-lobby-hero" data-live-preview="${lobbyMotion}">${sceneSlot()}
-        <a class="home-lobby-tile is-hero" data-tone="${lobbyHero.tone}" href="${spawnHref(lobbyHero.arrival)}" aria-label="${lobbyHero.title}. Spawn at ${lobbyHero.place}">
-          <span class="home-lobby-copy"><span class="home-lobby-tag">${lobbyHero.tag}</span><strong>${lobbyHero.title}</strong></span>
+        <a class="home-lobby-tile is-hero" data-tone="${hero.tone}" href="${spawnHref(hero.arrival)}" aria-label="${hero.title}. Spawn at ${hero.place}">
+          <span class="home-lobby-copy"><span class="home-lobby-tag">${hero.tag}</span><strong>${hero.title}</strong></span>
           <span class="home-lobby-go">Spawn here${icon('arrow')}</span>
         </a>
         <button type="button" class="home-stage-toggle" data-action="lobby-preview" aria-pressed="${lobbyMotion}">3D preview</button>
@@ -493,7 +503,7 @@ function gameLobby(){
         <span class="home-lobby-go"><span>Choose </span>a pet${icon('arrow')}</span>
       </button>
     </div>
-    ${designPreview?'':lobbyFooter()}
+    ${lobbyFooter()}
   </section>`;
 }
 
@@ -511,7 +521,7 @@ function sceneImage(){
 
 function render(){
   main.innerHTML=views[state.concept]();
-  mountWorldPicker(main.querySelector('.home-world-ticker'),designPreview?worldLayout:null);
+  mountWorldMarquee(main.querySelector('.home-world-marquee'));
   subtitle=main.querySelector('.home-preview-subtitle');
   updateHomeClock();
   main.querySelector('.home-stage-slot').append(host);
@@ -543,7 +553,7 @@ function render(){
   }
   updateStage();
   renderSubtitle(activeCue);
-  if(state.concept==='lobby')mountLobbyBackdrop(main.querySelector('.home-lobby'),designPreview?lobbyBackdrop:requestedBackdrop()??defaultBackdrop,!designPreview&&requestedBackdrop()!==null);
+  if(state.concept==='lobby')mountLobbyBackdrop(main.querySelector('.home-lobby'));
   else stopLobbyBackdrop();
   // The Pets tile's live pet (its own small 3D view, loaded after the page).
   if(state.concept==='lobby'&&liveHome&&lobbyMotion)petPreview??=import('./home-pet-preview.js');
@@ -557,10 +567,11 @@ function render(){
 function updateStageBackground() {
   const city=selected();
   if(state.concept==='lobby'){
-    stageBack.style.backgroundImage=`url('${lobbyHero.photo||image('arcade')}')`;
+    const hero=activeHero();
+    stageBack.style.backgroundImage=`url('${hero.photo||image('arcade')}')`;
     host.classList.remove('is-future');
     host.tabIndex=-1;
-    host.setAttribute('aria-label',`Your character at ${lobbyHero.place}`);
+    host.setAttribute('aria-label',hero.place);
     return;
   }
   const fallback=liveHome&&city.upcoming&&!isFeatured(city.id)?'none':`url('${image(sceneImage())??marketPhoto}')`;
@@ -848,6 +859,14 @@ function click(event){
   }else if(action==='pets'){
     // Pets are characters in the wardrobe, so open it rather than spawning somewhere.
     main.querySelector('.home-profile-actions button')?.click();
+  }else if(button.dataset.heroPhoto){
+    selectedHero=heroPhotoChoices.find(photo=>photo.id===button.dataset.heroPhoto)??selectedHero;
+    lobbyMotion=false;
+    const url=new URL(location.href);
+    url.searchParams.set('hero',selectedHero.id);
+    history.replaceState(history.state,'',url);
+    render();
+    main.querySelector(`[data-hero-photo="${selectedHero.id}"]`)?.focus({preventScroll:true});
   }else if(action==='lobby-preview'){
     lobbyMotion=!lobbyMotion;
     render();
@@ -897,18 +916,6 @@ dialog.addEventListener('click',event=>{
   else click(event);
 });
 main.addEventListener('change',event=>{
-  const kind=event.target.dataset.lobbyDesign;
-  if(kind){
-    const value=event.target.value;
-    if(kind==='background')lobbyBackdrop=value;
-    else worldLayout=value;
-    const url=new URL(location.href);
-    url.searchParams.set(kind==='background'?'bg':'worlds',value);
-    history.replaceState(history.state,'',url);
-    render();
-    main.querySelector(`[data-lobby-design="${kind}"]`)?.focus({preventScroll:true});
-    return;
-  }
   if(event.target.matches('.home-map-select select, .home-street-select select, .home-window-stops select')){
     change({stop:event.target.value,centered:true});
     main.querySelector('select')?.focus({preventScroll:true});

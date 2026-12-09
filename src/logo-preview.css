@@ -1,0 +1,23 @@
+body:has(.logo-preview){margin:0;background:#ece9e1;color:#22252e;font:650 14px 'Manrope Variable',system-ui,sans-serif}
+.logo-preview{max-width:1250px;margin:auto;padding:20px clamp(15px,4vw,58px) 45px}
+.logo-preview-head{padding:6px 0 19px}
+.logo-preview-head a{color:#3f4653;text-decoration:none}
+.logo-preview h1{font:800 clamp(32px,6vw,68px)/.98 'Manrope Variable',system-ui;margin:18px 0 7px;letter-spacing:-.075em}
+.logo-preview-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
+.logo-card{min-width:0;background:#fcfaf5;border:1px solid #cecbc2;border-radius:8px;overflow:hidden}
+.logo-identity{min-height:158px;display:flex;align-items:center;justify-content:center;gap:2px;padding:10px;background:var(--paper);color:var(--letter)}
+.logo-mark{width:clamp(49px,7vw,86px);height:auto;flex:none}
+.logo-identity strong{font:880 clamp(23px,3vw,43px)/1 'Manrope Variable',system-ui;letter-spacing:-.085em}
+.logo-identity[data-word=heavy] strong{font-weight:800;letter-spacing:-.073em;text-transform:uppercase;font-size:clamp(20px,2.7vw,38px)}
+.logo-identity[data-word=tight] strong{letter-spacing:-.102em}
+.logo-identity[data-word=spaced] strong{letter-spacing:-.06em;font-weight:780}
+.logo-identity[data-word=editorial] strong{font:700 clamp(25px,3.2vw,48px)/1 Georgia,serif;letter-spacing:-.08em}
+.logo-card-foot,.logo-card-name{display:flex;align-items:center;gap:7px;min-width:0}
+.logo-card-foot{padding:8px 10px;justify-content:space-between;flex-wrap:wrap}
+.logo-card-name h2{margin:0;font-size:13px;font-weight:800}
+.logo-mini{display:block;border-radius:4px}
+.logo-download{min-height:34px;border:1px solid #a8a5a0;border-radius:6px;padding:4px 8px;background:#fdfbf7;color:#242932;font:750 11px 'Manrope Variable',system-ui;cursor:pointer;white-space:nowrap}
+.logo-download:focus-visible{outline:2px solid #3356a4;outline-offset:2px}
+.logo-preview-status{margin:10px 0 0}
+@media(max-width:900px){.logo-preview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:550px){.logo-identity{min-height:120px;flex-wrap:wrap;align-content:center;gap:0}.logo-identity strong{font-size:clamp(19px,5.2vw,29px)}.logo-identity[data-word=editorial] strong{font-size:clamp(20px,5.3vw,30px)}.logo-mark{width:51px}.logo-card-foot{justify-content:flex-start}.logo-card-foot .logo-download{min-height:38px}}

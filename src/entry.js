@@ -1,7 +1,8 @@
 import { findCity,homeUrl,selectedCity } from './cities.js';
 
 const query=new URLSearchParams(location.search);
-if(query.get('sound-preview')==='1')await import('./sound-preview.js');
+if(query.get('logo-preview')==='1')await import('./logo-preview.js');
+else if(query.get('sound-preview')==='1')await import('./sound-preview.js');
 else if(query.has('atlas')){
   history.replaceState(history.state,'',homeUrl());
   await import('./home-prototypes.js');

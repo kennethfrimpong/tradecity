@@ -4,7 +4,7 @@ import './world-votes.css';
 const names = new Intl.DisplayNames(navigator.languages?.length?navigator.languages:['en'],{type:'region'});
 const name=country=>names.of(country);
 const flag=country=>String.fromCodePoint(...[...country].map(char=>127397+char.charCodeAt(0)));
-let timer, snapshot, requestedAt=0, pending;
+let snapshot, requestedAt=0, pending;
 
 function results(refresh=false){
   if(!refresh&&snapshot&&Date.now()-requestedAt<30000)return Promise.resolve(snapshot);
@@ -14,43 +14,40 @@ function results(refresh=false){
   return pending;
 }
 
-export const worldLayouts=[
-  {id:'flagline',label:'Flagline'},
-  {id:'spotlight',label:'Spotlight'},
-  {id:'arrival-board',label:'Arrival Board'},
-];
-const sampleLeaders=[{country:'GH',votes:142},{country:'NG',votes:96},{country:'GB',votes:63}];
-const countryFlag=country=>h('span.world-flag',{'aria-hidden':'true'},flag(country));
+const featuredCountries=['GH','NG','GB'];
+const featuredCount=3;
 
-export function mountWorldPicker(button,layout) {
-  clearInterval(timer);
-  if(!button||!layout)return;
-  const slot=button.querySelector('.world-ticker-slot');
-  if(!slot)return;
-  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  let next=0,previous;
-  function spotlight(){
-    if(!button.isConnected||document.hidden)return;
-    const rank=next++%sampleLeaders.length, item=sampleLeaders[rank];
-    const card=h('span.world-spotlight-card',countryFlag(item.country),
-      h('strong',name(item.country)),h('small',item.votes+' votes'),h('span.world-rank','#'+(rank+1)));
-    if(previous&&!reduced.matches){
-      previous.classList.remove('is-in');previous.classList.add('is-out');card.classList.add('is-in');
-      slot.replaceChildren(previous,card);
-    }else slot.replaceChildren(card);
-    previous=card;
+export function highlightedCountries(countries) {
+  const leaders=countries.filter(item=>item.votes>0).slice().sort((a,b)=>b.votes-a.votes||a.country.localeCompare(b.country));
+  const fillers=featuredCountries.filter(country=>!leaders.some(item=>item.country===country))
+    .map(country=>({country,votes:0}));
+  return [...leaders,...fillers].slice(0,featuredCount);
+}
+
+export function mountWorldMarquee(container) {
+  if(!container)return;
+  const track=container.querySelector('.world-marquee-track');
+  const pause=container.querySelector('.world-marquee-toggle');
+  const summary=container.querySelector('#world-marquee-summary');
+  function paint(countries) {
+    if(!container.isConnected)return;
+    const featured=highlightedCountries(countries);
+    const row=()=>h('span.world-marquee-group',featured.map(({country,votes})=>
+      h('span.world-marquee-country',h('span',flag(country)),name(country),
+        votes>0?h('small',votes+' '+(votes===1?'vote':'votes')):null)));
+    track.replaceChildren(row(),row());
+    summary.textContent=featured.map(({country,votes})=>name(country)+(votes>0?', '+votes+' '+(votes===1?'vote':'votes'):'')).join('. ');
   }
-  if(layout==='spotlight'){
-    spotlight();
-    if(!reduced.matches)timer=setInterval(spotlight,3600);
-  }else if(layout==='flagline'){
-    slot.replaceChildren(...sampleLeaders.map(({country,votes})=>
-      h('span.world-flag-card',countryFlag(country),h('strong',name(country)),h('small',votes))));
-  }else{
-    slot.replaceChildren(...sampleLeaders.slice(0,2).map(({country,votes},index)=>
-      h('span.world-score-row',h('span.world-rank',index+1),countryFlag(country),
-        h('strong',name(country)),h('i.world-score-bar',{style:'--score:'+(votes/sampleLeaders[0].votes*100)+'%'}),h('small',votes))));
+  function toggle(paused) {
+    container.dataset.paused=String(paused);
+    pause.setAttribute('aria-label',paused?'Play country marquee':'Pause country marquee');
+    pause.title=pause.getAttribute('aria-label');
+    pause.textContent=paused?'▶':'Ⅱ';
   }
+  toggle(false);
+  pause.onclick=()=>toggle(container.dataset.paused!=='true');
+  paint(snapshot?.countries??[]);
+  void results().then(state=>paint(state.countries??[])).catch(()=>{});
 }
 
 export function showGlobalServer(dialog) {
