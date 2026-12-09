@@ -57,6 +57,11 @@ const hides=[
   [68.8,136.5,'Fountain walk'], [46.9,157.3,'Maze exit path'], [48.3,165.94,'West boardwalk'],
   [60.2,170.9,'Pond overlook'],[75,159.7,'East boardwalk'],[51.6,133,'Lawn path'],
 ];
+export const piloloCountdown = 3200;
+export const piloloArea = {
+  left:Math.min(...hides.map(([x])=>x))-3, right:Math.max(...hides.map(([x])=>x))+3,
+  top:Math.min(...hides.map(([,z])=>z))-3, bottom:Math.max(...hides.map(([,z])=>z))+3,
+};
 const dayMs=86_400_000;
 export const parkDay=now=>Math.floor(now/dayMs);
 export function dailyHides(day) {

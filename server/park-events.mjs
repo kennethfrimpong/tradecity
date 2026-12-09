@@ -75,7 +75,7 @@ export function createParkEvents({send,record,requestBoard,boardAudio,audience,n
     const seats=session.mode==='npc'?2:session.mode==='solo'&&session.game!=='mini-golf'?2:session.people.length;
     session.state=startEvent(session.game,session.mode,time,random,seats,session.difficulty);
     session.shotAt=time;
-    session.expires=time+(session.game==='pilolo'?huntLife:roundLife);
+    session.expires=session.state.started+(session.game==='pilolo'?huntLife:roundLife);
     session.botAt=time+680;
     if(session.table&&session.mode!=='npc')boardAudio?.(session.room,session.table,session.game);
     if(session.game==='pilolo')session.progress=new Map(session.people.map(p=>[p,{position:p.at,time,credit:1.4}]));

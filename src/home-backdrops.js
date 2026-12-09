@@ -42,7 +42,7 @@ export function requestedBackdrop() {
   return backdrops.some(item => item.id === id) ? id : 'current';
 }
 
-export function mountLobbyBackdrop(section, id = requestedBackdrop() ?? defaultBackdrop, withSwitcher = requestedBackdrop() !== null) {
+export function mountLobbyBackdrop(section, id = requestedBackdrop() ?? defaultBackdrop, withSwitcher = requestedBackdrop() !== null, animated = withSwitcher) {
   stop();
   section.querySelector('.home-backdrop')?.remove();
   section.querySelector('.home-backdrop-switch')?.remove();
@@ -55,7 +55,7 @@ export function mountLobbyBackdrop(section, id = requestedBackdrop() ?? defaultB
   layer.setAttribute('aria-hidden', 'true');
   layer.innerHTML = `<canvas></canvas>${layers[id]}`;
   section.prepend(layer);
-  stop = starfield(layer.querySelector('canvas'), skies[id], section);
+  stop = starfield(layer.querySelector('canvas'), skies[id], section, animated);
 }
 
 function switcher(section, current) {
@@ -76,8 +76,9 @@ function switcher(section, current) {
   return bar;
 }
 
-function starfield(canvas, sky, section) {
+function starfield(canvas, sky, section, animated) {
   const context = canvas.getContext('2d');
+  if (!context) return () => {};
   let width = 0, height = 0, ratio = 1, stars = [], links = [], meteor = null, frame = 0, last = 0, pointerX = 0, pointerY = 0;
   let random = seeded(7);
 
@@ -183,10 +184,11 @@ function starfield(canvas, sky, section) {
     pointerX = event.clientX / innerWidth - .5;
     pointerY = event.clientY / innerHeight - .5;
   };
-  const resize = new ResizeObserver(() => { build(); if (still.matches) draw(0); });
+  const animate = animated && !still.matches;
+  const resize = new ResizeObserver(() => { build(); if (!animate) draw(0); });
   resize.observe(section);
   build();
-  if (still.matches) draw(0);
+  if (!animate) draw(0);
   else {
     frame = requestAnimationFrame(loop);
     if (matchMedia('(hover: hover)').matches) addEventListener('pointermove', onPointer, { passive: true });

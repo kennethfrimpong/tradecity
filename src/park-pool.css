@@ -18,6 +18,9 @@
   width:42px;min-width:42px;min-height:42px;border-radius:12px;
 }
 #park-event-dialog.rec-dialog[data-pool-view="true"] .rec-game-menu summary{background:var(--tc-violet,#6B5FD6)}
+#park-event-dialog.rec-dialog .rec-close.pool-exit{
+  width:auto;min-height:44px;padding:0 10px;font:800 .72rem/1.15 var(--tc-body,system-ui);white-space:nowrap
+}
 #park-event-dialog.rec-dialog[data-pool-view="true"] :is(.rec-close,.rec-game-menu summary):active{transform:translate(2px,2px);box-shadow:1px 1px 0 #0008}
 #park-event-dialog.rec-dialog[data-pool-view="true"] .rec-footer{position:absolute;z-index:6;left:50%;bottom:12px;transform:translateX(-50%);
   background:var(--tc-night,#14112B);border-radius:10px;padding:6px 12px;font-size:.78rem}
@@ -113,20 +116,20 @@
 .pool-hud[data-moving="true"] .pool-tool.pool-place{display:none}
 
 @media (max-width:560px){
-  .pool-bar{gap:5px;max-width:calc(100vw - 112px);left:calc(50% - 46px)}
+  .pool-bar{gap:5px;max-width:calc(100vw - 20px);top:calc(max(8px,env(safe-area-inset-top)) + 52px)}
   .pool-chip{padding:4px 7px 5px;border-radius:10px}
   .pool-chip b{font-size:.62rem;max-width:9ch}
   .pool-chip-group{font-size:.54rem}
   /* Once groups are set the coloured dots say it; keep the room for the names. */
   .pool-chip:has(.pool-chip-dots:not(:empty)) .pool-chip-group{display:none}
   .pool-chip-dots i{width:7px;height:7px}
-  .pool-status{top:calc(max(10px,env(safe-area-inset-top)) + 56px);font-size:.7rem}
+  .pool-status{top:calc(max(10px,env(safe-area-inset-top)) + 102px);font-size:.7rem}
   .pool-power-track{width:42px;height:min(34dvh,240px)}
   .pool-fine{height:min(24dvh,170px)}
   .pool-spin-ball{width:48px;height:48px}
   .pool-status{max-width:calc(100vw - 20px)}
   /* Below the status line, so a long status never runs under the buttons. */
-  .pool-tools{top:calc(max(8px,env(safe-area-inset-top)) + 92px)}
+  .pool-tools{top:calc(max(8px,env(safe-area-inset-top)) + 138px)}
 }
 @media (prefers-reduced-motion:reduce){.pool-toast,.pool-left,.pool-right{transition:none}}
 

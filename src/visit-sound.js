@@ -3,6 +3,7 @@ import manifest from './sound-manifest.json';
 import { LINES } from './voice-lines.js';
 import { nearbyVoiceGain } from './voice-distance.js';
 import { playEntrySound } from './entry-sound.js';
+import { playPiloloSound,playResultSound,selectedResultSound } from './game-sound-cues.js';
 import { createMusicRotation, fieldPlaylist, radioPlaylists, recordings } from './recorded-music.js';
 
 // TradeCity's mix: looping ambience beds that crossfade with where you are and the time of
@@ -589,7 +590,10 @@ export function createVisitSound() {
   }
 
   function resultMusic(tone) {
-    if (!musicOn || !enabled || context?.state !== 'running') return;
+    if (!enabled || context?.state !== 'running') return;
+    const set=selectedResultSound();
+    if(set){playResultSound(context,sfx,set,tone);return;}
+    if (!musicOn) return;
     const notes = tone==='win'||tone==='complete' ? [60,64,67,72,76,79,76,72] :
       tone==='draw' ? [57,60,64,69] : [64,60,57,60];
     const start=context.currentTime+.04;
@@ -913,6 +917,9 @@ export function createVisitSound() {
     cue(name, options) { if (name === 'errand') stinger(); return play(name, options); },
     entry(id) {
       if (enabled && context?.state === 'running') playEntrySound(context,sfx,id);
+    },
+    pilolo(cue) {
+      if (enabled && context?.state === 'running') playPiloloSound(context,sfx,cue);
     },
     sleepAt,
     ride,

@@ -2,9 +2,10 @@ import { characterPortrait } from './character-portraits.js';
 import { iconButton, uiIcon } from './ui-icons.js';
 import { setSoundLevel } from './sound-levels.js';
 import { api, h } from './business/kit.js';
-import { clearPlayerProfile, playerOutfit, savedPlayerProfile, showWardrobe } from './player-setup.js';
+import { clearPlayerProfile, playerOutfit, savedPlayerProfile } from './player-profile.js';
 import { readVoicePreferences, saveVoicePreferences } from './voice-preferences.js';
 import { showPlayerAccount } from './player-accounts.js';
+import './player-setup.css';
 
 const button = (label, onclick, attributes = {}) => h('button', { type: 'button', onclick, ...attributes }, label);
 function playerIcon(symbol) {
@@ -24,10 +25,10 @@ function playerIcon(symbol) {
 export function mountHomePlayer(dock, dialog, enterWithVoice) {
   const profile = savedPlayerProfile();
   const image = characterPortrait(profile?.look) ?? characterPortrait(0);
-  const wardrobe = () => showWardrobe(dialog, {
-    profile: profile ?? { name: '', look: 0 },
-    finish: refresh, back: () => dialog.close(),
-  });
+  const wardrobe = async () => {
+    const { showWardrobe } = await import('./player-setup.js');
+    showWardrobe(dialog,{profile:profile??{name:'',look:0},finish:refresh,back:()=>dialog.close()});
+  };
   const action=(icon,label,run,attributes)=>button([icon==='voice'?uiIcon('waves'):playerIcon(icon),h('span',label)],run,{'aria-haspopup':'dialog',...attributes});
   const portrait=h('div.home-portrait',{'aria-hidden':'true'},image?h('img',{src:image,alt:'',decoding:'async'}):null);
   const identity=h('div.home-profile-copy',

@@ -6,7 +6,6 @@ const profiles = {
   london: { sky:'#c0cbd5', base:'#aaa58e', plant:'#517960', water:'#5b8a9d', plaster:['#b17a61','#bb8c6d','#e5d2b5','#a67f70','#cfbfb0'], title:'LONDON', density:.84, rise:3, river:'crossing' },
   'new-york': { sky:'#a0baca', base:'#a89b8c', plant:'#40745f', water:'#416d89', plaster:['#987f6c','#778d9e','#dac5a8','#ae8475','#9faeb4'], title:'NEW YORK', density:.97, rise:18, river:'crossing' },
 };
-export const modelCities = Object.keys(profiles);
 const randomizer = seed => () => {
   seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
   return seed / 4294967296;

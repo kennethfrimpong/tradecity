@@ -3,7 +3,7 @@ import { legalMarketCards, marketBot, kiteCalabash, moveMarket } from './kite-ca
 import { dotsBoard, dotsBot, moveDots } from './dots-rules.js';
 import { movePool, poolBot, poolRack } from './park-pool-rules.js';
 import { golfBot, golfRound, moveGolf } from './park-golf-rules.js';
-import { dailyHides, parkDay } from './recreation-layout.js';
+import { dailyHides, parkDay, piloloCountdown } from './recreation-layout.js';
 import { dameLegal, dominoMoves, dots as dominoTiles, initDame, initDominoes, moveDame, moveDomino } from './park-table-rules.js';
 
 const totalPilolo=4;
@@ -19,7 +19,7 @@ export function startEvent(game,mode,time,random=Math.random,seats=mode==='solo'
   else if(game==='dots')round=dotsBoard();
   else if(game==='eight-ball')round=poolRack(random);
   else if(game==='mini-golf')round=golfRound(seats);
-  else if(game==='pilolo')round={sticks:dailyHides(parkDay(time)),found:0,day:parkDay(time)};
+  else if(game==='pilolo')round={sticks:dailyHides(parkDay(time)),found:0,day:parkDay(time),started:time+piloloCountdown};
   else throw new RangeError('Unknown park game: '+game);
   return {mode,turn:0,score:Array(seats).fill(0),winner:null,started:time, ...round,game,revision:0,
     ...(mode==='npc'?{difficulty:npcLevel(difficulty)}:{})};
@@ -40,7 +40,7 @@ export function playEvent(state,seat,move,random=Math.random){
   return ok;
 }
 export function takeStick(state,index,time) {
-  if(state.game!=='pilolo'||state.winner!==null||index<0||index>=totalPilolo||state.found&(1<<index))return false;
+  if(state.game!=='pilolo'||state.winner!==null||time<state.started||index<0||index>=totalPilolo||state.found&(1<<index))return false;
   state.found|=1<<index;
   state.score[0]++;
   state.last={index,time};
@@ -54,7 +54,7 @@ export function rivalSticks(state,time){
   return Math.min(totalPilolo,Math.floor(Math.max(0,time-state.started)/piloloPace(state)[0]));
 }
 export function finishHunt(state,time){
-  if(state.winner!==null||state.found!==15)return false;
+  if(state.winner!==null||state.found!==15||time<state.started)return false;
   state.score[1]=state.mode==='npc'?rivalSticks(state,time):0;
   state.ended=time;
   const [leg, back] = piloloPace(state);

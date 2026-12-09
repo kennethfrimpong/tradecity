@@ -19,12 +19,6 @@ import crate from './assets/market/plastic_crate_02.glb?url';
 import asphalt from './assets/visit/asphalt.jpg';
 import pavement from './assets/visit/pavement.jpg';
 
-export const streetPreviewNames = {
-  lagos: 'CMS Marina',
-  london: 'Queen’s Walk, Tower Bridge',
-  'new-york': 'Willoughby Avenue, Brooklyn',
-};
-
 const brickColors = ['#5c3835', '#70473b', '#916652', '#534044'];
 const stone = '#b69c86';
 const brass = '#e4ba72';

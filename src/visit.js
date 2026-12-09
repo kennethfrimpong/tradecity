@@ -1151,6 +1151,7 @@ const parkEvents=createParkEventUI({
   poolNpc:(table,spot,step)=>boardWorld?.stance(table,1,spot,step)??0,
   poolSound:(...args)=>audio.pool?.(...args),
   poolRoll:(...args)=>audio.poolRoll?.(...args),
+  piloloSound:audio.pilolo,
 });
 const hideSeek=createHideSeekUI({
   button:seekButton,dialog:seekDialog,hud:document.querySelector('#seek-hud'),blind:document.querySelector('#seek-blind'),
@@ -1363,6 +1364,7 @@ function tickPoolStance(dt){
   return step;
 }
 function move(dt) {
+  if(parkEvents.starting())return 0;
   if(liftControl?.busy())return liftControl.tick(dt);
   const poolStep=tickPoolStance(dt);
   if(poolStep!==null)return poolStep;
@@ -1553,11 +1555,11 @@ function updateCamera(dt, first = false) {
   cameraDistance = first || distance < cameraDistance ? distance : lerp(cameraDistance, distance, 1 - Math.exp(-dt * 9));
   camera.position.copy(anchor).addScaledVector(camDirection, cameraDistance);
   camera.lookAt(focusPoint);
-
+  parkEvents.frameIntro(camera,focusPoint);
 }
 
 function interact(jumpIfIdle = false) {
-  if (modalOpen() || riding || transitionSeat) return;
+  if (modalOpen() || riding || transitionSeat || parkEvents.starting()) return;
   if (bikes?.active()) { bikes.dismount(); return; }
   if(hideSeek.active()){hideSeek.tag();return;}
   const action=boardAction();
@@ -1949,7 +1951,7 @@ async function run(profile, openVoice) {
       return (live||boardWorld.hasPractice(layout.tableId))&&!(live?.nearby??humanAudience(layout.x,layout.z));
     }));
     gamesAudio.tick(boardWorld.active);
-    gamesAudio.activities({maze:maze.info(),pilolo:parkEvents.info(),seek:hideSeek.info(),dispatch:dispatch.info()});
+    gamesAudio.activities({maze:maze.info(),seek:hideSeek.info(),dispatch:dispatch.info()});
   },480);
   window.addEventListener('pagehide',()=>gamesAudio.cancel(),{once:true});
   hideSeek.mount(scene,world,physics);

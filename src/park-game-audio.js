@@ -61,17 +61,11 @@ export function createParkGameAudio(audio, listener, spectators, rivals, localCo
   return {
     board,
     local(table,game,round){board(table,boardSound(game,round),boardReaction(game,round));},
-    activities({maze,pilolo,seek,dispatch}){
+    activities({maze,seek,dispatch}){
       if(!audio.enabled)return;
       highlight('maze',maze.phase,[listener.x,listener.z]);
       highlight('seek',seek.state?.phase,[listener.x,listener.z]);
       highlight('dispatch',dispatch.result?'finished':dispatch.state?.phase,[listener.x,listener.z]);
-      const found=pilolo.selected==='pilolo'?pilolo.state?.sticks?.filter(stick=>stick.found).length??pilolo.state?.score?.[0]:undefined;
-      const previous=tracked.get('sticks');
-      if(found!==previous){
-        tracked.set('sticks',found);
-        if(found>previous){cue('game-activity-found',listener.x,listener.z,.72,5);if(found===4)reaction('pilolo',listener.x,listener.z,'cheer','pilolo');}
-      }
     },
     cancel(){
       for(const id of timers)clearTimeout(id);

@@ -2,10 +2,12 @@ import { npcLevelLabel, npcLevels, npcRankingMode } from './npc-difficulty.js';
 import { calibrateNpcMatch, npcDifficultyPicker, npcMatchNote, npcMatchSettings } from './npc-difficulty-ui.js';
 import { ballPanel, dotsPanel, kiteCalabashPanel, newGameStats } from './park-new-game-ui.js';
 import { createPoolPlay } from './park-pool-play.js';
+import { createPiloloVisuals } from './pilolo-visuals.js';
 import { createPool3D,poolRest,poolWalkStep } from './park-pool-3d.js';
 import { golfHoles } from './park-golf-rules.js';
 import { nearestParkTable } from './accra-park-layout.js';
 import { gameLobby,matchLineup, matchOutcome, resultAction, resultPresenter } from './match-presentation.js';
+import { uiIcon } from './ui-icons.js';
 import * as THREE from 'three';
 import { h } from './business/kit.js';
 import { atEvent,eventCapacity,eventModes,eventScoreLabel,events,isParkTableEvent,modeLabel,onPuttingCourse,parkEventTable,shotPace,supportsSolo } from './recreation-layout.js';
@@ -86,7 +88,7 @@ export function dominoPanel(view,seat,move,selected,choose,animate){
     canMove&&!view.legal.length&&view.mode!=='solo'?action(view.bag?'Draw one':'Pass turn',()=>move({kind:view.bag?'draw':'pass'}),'primary'):null,
     canMove&&view.mode==='solo'?action('Next layout',()=>move({kind:'next'})):null);
 }
-export function createParkEventUI({button,dialog,strip,collect,player,send,room,onOpen,onClose,canOpen,controls,localSeat,say,stand,localAudio,resultMusic,gameCue,poolSound,poolRoll,poolStance,poolNpc}){
+export function createParkEventUI({button,dialog,strip,collect,player,send,room,onOpen,onClose,canOpen,controls,localSeat,say,stand,localAudio,resultMusic,gameCue,poolSound,poolRoll,poolStance,poolNpc,piloloSound}){
   // 8-ball plays on its own full-screen layer (2D table or the 3D table in the park).
   let pool3d=null;
   const pool=createPoolPlay({audio:{pool:poolSound,roll:poolRoll},scene3d:{pick:(...a)=>pool3d?.pick(...a),render:o=>pool3d?.render(o)},onMode:()=>draw()});
@@ -101,8 +103,8 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
   let strokeRevision=0,nextStroke=0,strokeTimer;
   const aim={angle:0,power:56,pocket:null,cue:null};
   const result=resultPresenter(resultMusic);
-  let selectDame=[],selectDomino=null,offset=0,botAt=0,sticks=[],offlineView,drawnRevision=0;
-  let worldScene,findRoute,rivalActor,rivalLoading=false,rivalRoute=null,rivalStarted=null;
+  let selectDame=[],selectDomino=null,offset=0,botAt=0,offlineView,drawnRevision=0;
+  let worldScene,findRoute,piloloVisuals,rivalActor,rivalLoading=false,rivalRoute=null,rivalStarted=null;
   const target=new THREE.Vector3();
   const huntClock=h('time'),huntStatus=h('span'),huntMarks=Array.from({length:4},()=>h('i'));
   strip.replaceChildren(huntClock,huntStatus,h('span.pilolo-marks',{'aria-hidden':'true'},huntMarks));
@@ -115,12 +117,20 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
   const eventNow=()=>Date.now()+offset;
   const request=(t,fields={})=>send({t:'park-'+t,...fields});
   // Resigning takes a second tap within three seconds, so a stray tap can't throw a match.
-  let confirmUntil=0;
+  let confirmUntil=0, leavingRound;
   const quitLabel=()=>offline?'End practice':resigns()?(Date.now()<confirmUntil?'Tap again to resign':'Resign'):'Leave game';
+  const leaveRound=()=>{
+    if(active&&active.phase!=='finished'){
+      leavingRound=active.roundKey;
+      request('leave',{resign:resigns()});
+    }
+    fresh();
+    stand();
+  };
   const quit=()=>{
-    if(offline){fresh();stand();draw();return;}
     if(resigns()&&Date.now()>=confirmUntil){confirmUntil=Date.now()+3000;draw();setTimeout(draw,3050);return;}
-    confirmUntil=0;request('leave',{resign:resigns()});
+    leaveRound();
+    dialog.close();
   };
   // Leaving a live ranked head-to-head match concedes it, so the button says so.
   const resigns=()=>Boolean(!offline&&active?.phase==='playing'&&active.mode==='multiplayer'&&active.names?.length===2&&
@@ -128,6 +138,8 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
   const tableAt=id=>parkEventTable(id,player.x,player.z,player.y)?.tableId;
   const fresh=()=>{
     clearTimeout(strokeTimer);strokeRevision=nextStroke=cueRevision=0;
+    confirmUntil=0;pool.reset();npcPlan=null;
+    if(selected==='eight-ball'&&offline)poolStance?.(null,false);
     Object.assign(aim,{angle:0,power:selected==='mini-golf'?73:selected==='eight-ball'?88:56,pocket:null,cue:null});board=null;active=null;offline=null;offlineView=null;difficulty=null;recommendation=null;notice='';selectDame=[];selectDomino=null;drawnRevision=0;};
   const missed=()=>{notice='The round is waiting for a room connection.';draw();};
   const names=()=>active?.names??(offline?.mode==='npc'?['You',parkOpponent[selected]]:['You']);
@@ -192,7 +204,7 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
       h('p.rec-muted',`${active.names.length}/${eventCapacity(selected)} players`),
       activityInvite(room(),tableId?parkTableArrivalId(tableId):'park-'+selected,'Park game room invite'),
       active.host?action('Start match',()=>request('start'),'primary',active.names.length<2):null,
-      action('Leave lobby',()=>request('leave')));
+      action('Leave lobby',quit));
   }
   function match(){
     const view=playState(), seat=active?.seat??0, playing=view.winner===null;
@@ -265,7 +277,7 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
     const handScroll=hand?.scrollLeft??0;
     const matchOptions=dialog.dataset.tableView==='true'||dialog.dataset.poolView==='true'?[
       ['Rules','book',()=>changeTab('rules')],['Rankings','ranks',()=>changeTab('board')],
-      [quitLabel(),'exit',quit],
+      ...(selected==='eight-ball'?[]:[[quitLabel(),'exit',quit]]),
     ]:[];
     const venue=tableId?`${events[selected].venue} · Table ${tableId.at(-1).toUpperCase()}`:events[selected].venue;
     drawRecreation(dialog,venue,events[selected].name,'park-event-title',(tableId||selected==='mini-golf')&&controls?.(),matchOptions,
@@ -274,6 +286,18 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
       tab==='board'?leaderboard():tab==='rules'?h('div.rec-content',h('p',instructions[selected])):
         active?.phase==='lobby'?lobby():playState()?match():menu(),
       h('footer.rec-footer',h('span',{role:'status'},notice)));
+    const close=dialog.querySelector('.rec-close');
+    const poolExit=selected==='eight-ball'&&(offline||active)&&active?.phase!=='finished'&&
+      (playState()?.winner==null||pool.busy());
+    close.classList.toggle('pool-exit',Boolean(poolExit));
+    if(poolExit){
+      const label=resigns()?quitLabel():'Leave 8-ball';
+      close.textContent=label;close.setAttribute('aria-label',label);close.title=label;close.onclick=quit;
+    }else if(!close.firstElementChild){
+      close.replaceChildren(uiIcon('close'));
+      close.setAttribute('aria-label','Close '+events[selected].name);
+      close.title='Close';close.onclick=()=>dialog.close();
+    }
     if(focus)Array.from(dialog.querySelectorAll('[data-event-key]')).find(el=>el.dataset.eventKey===focus&&!el.disabled)?.focus({preventScroll:true});
     const nextHand=dialog.querySelector('.market-hand .market-cards,.domino-hand');
     if(nextHand&&handScroll)nextHand.scrollLeft=handScroll;
@@ -284,7 +308,7 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
       ['mini-golf','pilolo'].find(id=>atEvent(id,x,z,y));
   }
   function open(){
-    if(dialog.open||!canOpen())return;
+    if(dialog.open||!canOpen()||piloloVisuals?.starting())return;
     const closeGame=nearby();
     if(!closeGame&&!offline&&!active)return;
     const nextTable=tableAt(closeGame);
@@ -296,7 +320,7 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
   }
   function collectOrFinish(){
     const state=playState();
-    if(!state||selected!=='pilolo'||state.winner!==null)return;
+    if(!state||selected!=='pilolo'||state.winner!==null||piloloVisuals?.starting())return;
     if(state.found===15&&atEvent('pilolo',player.x,player.z,player.y)){
       if(offline){if(finishHunt(offline,Date.now()))finishPractice(offline);open();}else request('hunt-end');
       return;
@@ -308,7 +332,17 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
   const stickNear=state=>Math.abs(player.y)<.55?state.sticks.findIndex(([x,z],i)=>!(state.found&(1<<i))&&
     Math.hypot(x-player.x,z-player.z)<1.32):-1;
   button.onclick=open;strip.onclick=open;collect.onclick=collectOrFinish;
-  dialog.addEventListener('close',onClose);
+  dialog.addEventListener('cancel',event=>{
+    if(selected==='eight-ball'&&(active||offline)){event.preventDefault();quit();}
+  });
+  dialog.addEventListener('close',()=>{
+    if(selected==='eight-ball'&&(active||offline)){
+      // A browser or another screen can close the dialog without using its button.
+      if(active&&active.phase!=='finished')request('leave');
+      fresh();stand();
+    }
+    onClose();
+  });
   function mount(place,route,camera){
     worldScene=place;findRoute=route;
     pool3d=createPool3D(place);pool3d.setCamera(camera);
@@ -317,25 +351,11 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
       const mesh=new THREE.Mesh(ball,new THREE.MeshStandardMaterial({color,roughness:.36}));
       mesh.visible=false;place.add(mesh);return mesh;
     });
-    const shaft=new THREE.CylinderGeometry(.024,.035,.48,9);
-    const band=new THREE.CylinderGeometry(.032,.032,.04,9);
-    const wood=new THREE.MeshStandardMaterial({color:'#b28755',roughness:.7});
-    const cloth=new THREE.MeshStandardMaterial({color:'#eeb661',roughness:.84});
-    const darkThread=new THREE.MeshStandardMaterial({color:'#5b382c',roughness:.94});
-    sticks=Array.from({length:4},(_,index)=>{
-      const group=new THREE.Group(), handle=new THREE.Group(), pole=new THREE.Mesh(shaft,wood);
-      pole.position.y=.24;handle.add(pole);
-      for(let i=0;i<3;i++){
-        const wrap=new THREE.Mesh(band,i===1?darkThread:cloth);
-        wrap.position.y=.352+i*.038;handle.add(wrap);
-      }
-      handle.position.y=.035;handle.rotation.set(.25,0,1.17);group.rotation.y=index*2.02;
-      group.add(handle);group.visible=false;place.add(group);return group;
-    });
+    piloloVisuals=createPiloloVisuals(place,piloloSound);
   }
   function animateRival(view,time){
     const dt=Math.min(.07,Math.max(0,(time-rivalTime)/1000));rivalTime=time;
-    if(view?.game!=='pilolo'||view.mode!=='npc'||view.winner!==null){
+    if(view?.game!=='pilolo'||view.mode!=='npc'||view.winner!==null||time<view.started){
       if(rivalActor)rivalActor.group.visible=false;
       return;
     }
@@ -406,16 +426,14 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
         ball.position.set(x+coordinate[0],.15,z+coordinate[1]);
       }
     }
-    if(sticks.length)for(const [i,node] of sticks.entries()){
-      node.visible=Boolean(hunt&&!(view.found&(1<<i)));
-      if(node.visible){const [x,z]=view.sticks[i];node.position.set(x,0,z);}
-    }
+    piloloVisuals?.update(view,time);
+    const starting=hunt&&time<view.started;
     strip.hidden=!hunt;
-    collect.hidden=!hunt||!(stickNear(view)>=0||view.found===15&&atEvent('pilolo',player.x,player.z,player.y));
+    collect.hidden=!hunt||starting||!(stickNear(view)>=0||view.found===15&&atEvent('pilolo',player.x,player.z,player.y));
     if(hunt){
       const count=view.score[0],rival=view.mode==='npc'?rivalSticks(view,time):null;
-      const label=count===4?'Return to the Pilolo sign':`Pilolo${rival===null?'':' · Rival '+rival+'/4'}`;
-      const clock=formatTime(Math.max(0,time-view.started));
+      const label=starting?'Search area':time-view.started<700?'Go!':count===4?'Return to the Pilolo sign':`Pilolo${rival===null?'':' · Rival '+rival+'/4'}`;
+      const clock=starting?String(Math.ceil((view.started-time)/1000)):formatTime(Math.max(0,time-view.started));
       if(huntStatus.textContent!==label)huntStatus.textContent=label;
       if(huntClock.textContent!==clock)huntClock.textContent=clock;
       huntMarks.forEach((mark,index)=>{mark.dataset.found=String(index<count);});
@@ -460,6 +478,8 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
   function npcWalk(spot){return spot&&tableId?poolNpc?.(tableId,spot,(from,to)=>poolWalkStep(tableId,from,to))??0:0;}
   return {
     mount,tick(){tickGames();poolFrame();},
+    starting:()=>Boolean(piloloVisuals?.starting()),
+    frameIntro:(camera,look)=>piloloVisuals?.frame(camera,look),
     /** Camera pose while the 3D pool table is in play, or null. */
     camera(dt){
       if(dialog.dataset.poolView!=='true'||!dialog.open||pool.mode!=='3d')return null;
@@ -476,7 +496,7 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
       return {...spot,next:poolWalkStep(tableId,[x,z],[spot.x,spot.z])};
     },
     hidePlayer:()=>dialog.open&&dialog.dataset.poolView==='true'&&pool.mode==='3d'&&!pool.topView&&Boolean(pool.renderState()?.canShoot),
-    gamepad:(pad,buttons,previous)=>dialog.open&&dialog.dataset.poolView==='true'&&pool.gamepad(pad,buttons,previous,()=>dialog.close()),
+    gamepad:(pad,buttons,previous)=>dialog.open&&dialog.dataset.poolView==='true'&&pool.gamepad(pad,buttons,previous,quit),
     leaveTable(reason=''){
       if(!tableId||(!offline&&!active))return;
       if(active&&active.phase!=='finished')request('leave');
@@ -506,7 +526,11 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
         if(message.saved===false)notice='The ranking could not be saved.';
         if(Date.now()<nextStroke)return;
       }else if(message.t==='park-state'){
-        if(message.phase==='idle'){const wasTable=Boolean(active?.table);active=null;notice=message.reason??'';if(wasTable)stand();}
+        if(message.phase==='finished'&&leavingRound!=null&&message.roundKey===leavingRound)return;
+        if(message.phase==='idle')leavingRound=undefined;
+        if(message.phase==='idle'){const wasTable=Boolean(active?.table);
+          if(!offline)fresh();
+          notice=message.reason??'';if(wasTable)stand();}
         else {
           const previous=active?.phase;
           if(message.phase==='playing'&&previous!=='playing')board=null;

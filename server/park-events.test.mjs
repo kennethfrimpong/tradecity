@@ -5,9 +5,9 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { createParkEvents } from './park-events.mjs';
 import { createRecreationBoard } from './recreation-board.mjs';
-import { dailyHides, eventIds, eventModes, events } from '../src/recreation-layout.js';
+import { dailyHides, eventIds, eventModes, events, piloloCountdown } from '../src/recreation-layout.js';
 import { dameLegal, dominoMoves } from '../src/park-table-rules.js';
-import { eventSnapshot, npcAction, playEvent, startEvent } from '../src/park-event-rules.js';
+import { eventSnapshot, npcAction, playEvent, startEvent, takeStick } from '../src/park-event-rules.js';
 
 const epoch=Date.UTC(2026,11,2,12);
 const random=()=>.2;
@@ -83,6 +83,38 @@ test('the two Dame tables in one room have independent lobbies',()=>{
   assert.deepEqual(last(d,'park-state').names,[b.name,d.name]);
 });
 const last=(p,t)=>p.socket.findLast(message=>message.t===t);
+
+test('Leaving 8-ball releases the session before joining another park game',()=>{
+  const {a,events:activity,records}=roomFixture();
+  const [x,z]=events['eight-ball'].point;
+  a.at=[x,0,z];
+  activity.receive(a,{t:'park-play',game:'eight-ball',mode:'solo'});
+  assert.equal(last(a,'park-state').phase,'playing');
+  activity.receive(a,{t:'park-leave'});
+  assert.equal(a.parkEvent,null);
+  assert.equal(last(a,'park-state').phase,'idle');
+  assert.equal(records.length,0);
+  const [nextX,nextZ]=events.dame.point;
+  a.at=[nextX,0,nextZ];
+  activity.receive(a,{t:'park-play',game:'dame',mode:'solo'});
+  assert.equal(last(a,'park-state').game,'dame');
+  assert.equal(last(a,'park-state').phase,'playing');
+});
+
+test('Pilolo gives each player the same timed opening before sticks can be collected',()=>{
+  const {a,b,events:activity}=roomFixture();
+  const [x,z]=events.pilolo.point;
+  for(const player of [a,b]){
+    player.at=[x,0,z];
+    activity.receive(player,{t:'park-play',game:'pilolo',mode:'multiplayer'});
+  }
+  activity.receive(a,{t:'park-start'});
+  const started=epoch+piloloCountdown;
+  assert.equal(last(a,'park-state').state.started,started);
+  assert.equal(last(b,'park-state').state.started,started);
+  assert.equal(takeStick(a.parkEvent.state,0,started-1),false);
+  assert.equal(takeStick(a.parkEvent.state,0,started),true);
+});
 
 test('Pilolo rejects out-of-range pickup and teleports and shares the daily course with the team',()=>{
   const {a,b,records,events:activity,advance}=roomFixture();

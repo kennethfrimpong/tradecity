@@ -113,6 +113,9 @@
 .home-lobby-hero { position: relative; grid-column: span 2; grid-row: span 2; margin: 0; border-radius: var(--tc-radius-lg); }
 .home-lobby-hero .home-stage-slot { overflow: hidden; border-radius: var(--tc-radius-lg); }
 .home-lobby-hero .home-stage-slot .home-stage { border-radius: inherit; }
+.home-stage-toggle { position:absolute; z-index:3; top:10px; right:10px; min-height:36px; padding:4px 10px;
+  border:1px solid #fff6; border-radius:8px; background:#181624e8; color:#fff; font:750 12px var(--tc-body,system-ui); cursor:pointer }
+.home-stage-toggle[aria-pressed="true"] { background:#f3d286; color:#1a1720 }
 .home-lobby-tile.is-hero {
   position: absolute; inset: 0; z-index: 2; background: linear-gradient(180deg, transparent 52%, color-mix(in srgb, var(--tc-night) 90%, transparent));
 }

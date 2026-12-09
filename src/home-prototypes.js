@@ -8,16 +8,13 @@ import './tradecity-home.css';
 import './ui-system.css';
 import './home-system.css';
 import { themeLabel } from './ui-theme.js';
-import { streetPreviewNames } from './city-street-previews.js';
+import { modelCities, streetPreviewNames } from './home-preview-cities.js';
 import { createHomeSoundtrack, homeAudioPreference, saveHomeAudioPreference } from './home-soundtrack.js';
-import { createHomePreviewVoice } from './home-preview-voice.js';
 import { mountHomePlayer } from './home-player.js';
 import { showShopPicker } from './home-shop-picker.js';
 import { openFriends } from './friends.js';
 import { showCityHosting } from './city-hosting.js';
 import { cities, futureCities } from './cities.js';
-import { modelCities } from './home-diorama.js';
-import { createHomeScene } from './home-scene.js';
 import { atlasMap } from './home-atlas.js';
 import voiceDemo from './assets/cities/home/nearby-voice-demo.mp4';
 import voiceDemoCaptions from './assets/cities/home/nearby-voice-demo.vtt?url&no-inline';
@@ -25,7 +22,7 @@ import marketPhoto from './assets/cities/accra-market-welcome.webp';
 import mazePhoto from './assets/world-preview/maze.jpg';
 import gamesPhoto from './assets/world-preview/games.jpg';
 import { characterPortrait } from './character-portraits.js';
-import { savedPlayerProfile } from './player-setup.js';
+import { savedPlayerProfile } from './player-profile.js';
 import './home-lobby.css';
 import { defaultBackdrop, mountLobbyBackdrop, stopLobbyBackdrop } from './home-backdrops.js';
 
@@ -62,7 +59,8 @@ const isFeatured = id => modelCities.includes(id);
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let previewAudio=homeAudioPreference('dialogue'), activeCue=null, audioGesture=false, subtitle;
 const soundtrack=liveHome?createHomeSoundtrack(renderAudioSettings):null;
-const previewVoice=liveHome?createHomePreviewVoice(renderAudioSettings):null;
+let previewVoice, previewVoiceLoading;
+let lobbyMotion=new URLSearchParams(location.search).get('live-preview')==='1';
 const places=[...cities,...futureCities];
 const featured=modelCities.map(id=>places.find(city=>city.id===id));
 const find = id => places.find(place=>place.id===id);
@@ -197,7 +195,7 @@ const audioSettings = () => `<details class="home-popover home-audio-settings">
   <div class="home-popover-panel">
     <div class="home-volume-controls">${soundSliders()}</div>
     <button type="button" data-action="home-music" aria-pressed="false"><span>Music</span><span class="home-switch" aria-hidden="true"></span></button>
-    ${previewVoice?.supported&&state.concept!=='lobby'?`<button type="button" data-action="preview-audio" aria-pressed="true"><span>Preview dialogue</span><span class="home-switch" aria-hidden="true"></span></button>`:''}
+    ${streetPreviewNames[state.city]&&state.concept!=='lobby'?`<button type="button" data-action="preview-audio" aria-pressed="true"><span>Preview dialogue</span><span class="home-switch" aria-hidden="true"></span></button>`:''}
     <p class="home-audio-state" hidden>Tap or press a key to start sound.</p>
     <a class="home-track-credit" hidden target="_blank" rel="noopener"></a>
     ${state.city==='tradecity'&&state.concept!=='lobby'?'<div class="home-mobile-light"><span>Lighting</span><button type="button" data-action="day" aria-pressed="'+!state.night+'">Sundown</button><button type="button" data-action="night" aria-pressed="'+state.night+'">Night</button></div>':''}
@@ -454,6 +452,7 @@ function gameLobby(){
           <span class="home-lobby-copy"><span class="home-lobby-tag">${lobbyHero.tag}</span><strong>${lobbyHero.title}</strong></span>
           <span class="home-lobby-go">Spawn here${icon('arrow')}</span>
         </a>
+        <button type="button" class="home-stage-toggle" data-action="lobby-preview" aria-pressed="${lobbyMotion}">3D preview</button>
       </figure>
       ${lobbySpots().map(lobbyTile).join('')}
       <button type="button" class="home-lobby-tile is-pets" data-tone="violet" data-action="pets" style="--art:url('${characterPortrait(18)}')" aria-haspopup="dialog">
@@ -472,7 +471,7 @@ function gameLobby(){
 }
 
 const views = {lobby:gameLobby,map:livingMap,street:streetWindow,dispatch:marketDispatch,cards:cityCards,transit:nextStop,model:modelCity,night:afterHours,'street-only':streetOnly,'night-map':livingMap};
-let stage;
+let stage, stageLoading;
 let petPreview;
 let pinMode='';
 let rotation;
@@ -518,11 +517,11 @@ function render(){
   updateStage();
   renderSubtitle(activeCue);
   // The lobby sky (Milky Way; ?bg=… previews the other prototypes with a switcher).
-  if(state.concept==='lobby')mountLobbyBackdrop(main.querySelector('.home-lobby'));
+  if(state.concept==='lobby')mountLobbyBackdrop(main.querySelector('.home-lobby'),undefined,undefined,lobbyMotion);
   else stopLobbyBackdrop();
   // The Pets tile's live pet (its own small 3D view, loaded after the page).
-  if(state.concept==='lobby'&&liveHome)petPreview??=import('./home-pet-preview.js');
-  petPreview?.then(module=>state.concept==='lobby'&&liveHome
+  if(state.concept==='lobby'&&liveHome&&lobbyMotion)petPreview??=import('./home-pet-preview.js');
+  petPreview?.then(module=>state.concept==='lobby'&&liveHome&&lobbyMotion
     ?module.mountPetPreview(main.querySelector('.home-lobby-tile.is-pets'),{paused:()=>dialog.open||playerDialog.open||friendsDialog.open})
     :module.stopPetPreview()).catch(()=>{});
   document.title=state.concept==='lobby'?'TradeCity':liveHome?`TradeCity · ${city.label}`:`${concepts.find(item=>item.id===state.concept).name} · TradeCity`;
@@ -547,7 +546,17 @@ function updateStageBackground() {
 }
 
 function updateStage() {
-  stage?.update({
+  if(state.concept==='lobby'&&!lobbyMotion){
+    stage?.update({city:'tradecity',mode:'still'});
+    return;
+  }
+  if(liveHome&&streetPreviewNames[state.city]&&!previewVoice)previewVoiceLoading??=import('./home-preview-voice.js').then(({createHomePreviewVoice})=>{
+    previewVoice=createHomePreviewVoice(renderAudioSettings);
+    if(audioGesture)previewVoice.unlock();
+    speakPreviewCue(activeCue);
+  }).catch(()=>{});
+  if(!stage){stageLoading??=createStage();return;}
+  stage.update({
     city:state.city, mode:state.concept==='lobby'?'lobby':isMap(state.concept)?'map':state.concept==='model'?'model':'street', stop:state.stop, concept:state.concept,
     look:()=>savedPlayerProfile()?.look??0, hero:lobbyHero.arrival,
     centered:state.centered, night:isNight(state.concept)&&state.night, originalNight:state.concept==='night',
@@ -596,7 +605,7 @@ if(liveHome)document.addEventListener('toggle',event=>{
 function renderAudioSettings() {
   const settings=main.querySelector('.home-audio-settings');
   if(!settings)return;
-  const blocked=soundtrack.status==='blocked'||(previewAudio&&previewVoice.blocked);
+  const blocked=soundtrack.status==='blocked'||(previewAudio&&previewVoice?.blocked);
   settings.querySelector('.home-audio-state').hidden=!blocked;
   if(musicHint==='waiting'&&soundtrack.status==='playing'&&soundtrack.enabled){
     musicHint=musicHintsLeft()?'soon':'done';
@@ -684,14 +693,14 @@ function showVoiceDemo() {
 function speakPreviewCue(cue) {
   if(!previewAudio||!cue||state.paused||dialog.open||playerDialog.open||friendsDialog.open||document.hidden)return;
   if(!audioGesture&&soundtrack.status==='blocked')return;
-  previewVoice.speak(cue);
+  previewVoice?.speak(cue);
 }
 
 function unlockHomeAudio(event) {
   if(!event.isTrusted||event.repeat||dialog.open||playerDialog.open||friendsDialog.open)return;
   audioGesture=true;
   soundtrack.unlock();
-  previewVoice.unlock();
+  previewVoice?.unlock();
   speakPreviewCue(activeCue);
 }
 if(liveHome){
@@ -811,6 +820,10 @@ function click(event){
   }else if(action==='pets'){
     // Pets are characters in the wardrobe, so open it rather than spawning somewhere.
     main.querySelector('.home-profile-actions button')?.click();
+  }else if(action==='lobby-preview'){
+    lobbyMotion=!lobbyMotion;
+    render();
+    main.querySelector('[data-action=lobby-preview]')?.focus({preventScroll:true});
   }else if(action==='home-music'){
     soundtrack.toggle();
   }else if(action==='preview-audio'){
@@ -818,13 +831,13 @@ function click(event){
     saveHomeAudioPreference('dialogue',previewAudio);
     soundtrack.duck(Boolean(previewAudio&&activeCue));
     renderAudioSettings();
-    if(previewAudio){previewVoice.unlock();speakPreviewCue(activeCue);}
-    else previewVoice.stop();
+    if(previewAudio){previewVoice?.unlock();speakPreviewCue(activeCue);}
+    else previewVoice?.stop();
   }else if(action==='voice-demo'){
     showVoiceDemo();
   }else if(action==='preview-next'){
     previewVoice?.stop();
-    stage.nextPreviewScene?.();
+    stage?.nextPreviewScene?.();
   }else if(action==='cycle'){
     if(!state.paused)previewVoice?.stop();
     change({paused:!state.paused},button);
@@ -839,8 +852,8 @@ function click(event){
     main.querySelector('.home-primary')?.focus({preventScroll:true});
   }
   else if(action==='day'||action==='night')change({night:action==='night'},button);
-  else if(action==='reset'){ stage.reset(); if(state.centered)change({centered:false},button); }
-  else if(action==='zoom-in'||action==='zoom-out')stage.zoom(action==='zoom-in'?1.22:1/1.22);
+  else if(action==='reset'){ stage?.reset(); if(state.centered)change({centered:false},button); }
+  else if(action==='zoom-in'||action==='zoom-out')stage?.zoom(action==='zoom-in'?1.22:1/1.22);
 }
 main.addEventListener('click',click);
 dialog.addEventListener('change',({target})=>{
@@ -876,48 +889,54 @@ canvas.addEventListener('pointermove',event=>{
     const other=Array.from(pointers.values()).find(point=>point!==pointer);
     const before=Math.hypot(pointer.x-other.x,pointer.y-other.y);
     const after=Math.hypot(event.clientX-other.x,event.clientY-other.y);
-    if(before>10&&after>10)stage.zoom(after/before);
-    stage.pan(dx*.5,dy*.5);
-  }else if(event.shiftKey)stage.pan(dx,dy);
-  else stage.rotate(dx,dy);
+    if(before>10&&after>10)stage?.zoom(after/before);
+    stage?.pan(dx*.5,dy*.5);
+  }else if(event.shiftKey)stage?.pan(dx,dy);
+  else stage?.rotate(dx,dy);
   pointer.x=event.clientX;pointer.y=event.clientY;
 });
 canvas.addEventListener('lostpointercapture',event=>pointers.delete(event.pointerId));
 canvas.addEventListener('wheel',event=>{
   if(!isMap(state.concept)&&state.concept!=='model')return;
-  stage.zoom(Math.exp(-Math.max(-145,Math.min(145,event.deltaY))*.0014));
+  stage?.zoom(Math.exp(-Math.max(-145,Math.min(145,event.deltaY))*.0014));
   event.preventDefault();
 },{passive:false});
 host.addEventListener('keydown',event=>{
   if(event.target!==host||(liveHome&&selected().upcoming))return;
   const arrows={ArrowLeft:[-16,0],ArrowRight:[16,0],ArrowUp:[0,-13],ArrowDown:[0,13]};
-  if(arrows[event.key])stage.rotate(...arrows[event.key]);
-  else if(event.key==='+'||event.key==='=')stage.zoom(1.2);
-  else if(event.key==='-')stage.zoom(1/1.2);
-  else if(event.key==='Home')stage.reset();
+  if(arrows[event.key])stage?.rotate(...arrows[event.key]);
+  else if(event.key==='+'||event.key==='=')stage?.zoom(1.2);
+  else if(event.key==='-')stage?.zoom(1/1.2);
+  else if(event.key==='Home')stage?.reset();
   else return;
   event.preventDefault();
 });
 
+async function createStage(){
+  try {
+    const {createHomeScene}=await import('./home-scene.js');
+    stage=createHomeScene(canvas,pins=>{
+      const rightEdge=host.clientWidth-118;
+      for(const {id,x,y,visible} of pins){
+        const button=pinElements.get(id);
+        if(!button)continue;
+        const active=id===state.stop;
+        button.hidden=!visible;
+        button.setAttribute('aria-pressed',String(active));
+        button.classList.toggle('home-pin-left',x>rightEdge);
+        button.style.transform=`translate(${x}px,${y}px)`;
+      }
+    },status=>{
+      host.classList.toggle('is-live',status==='ready');
+      host.classList.toggle('is-loading',status==='loading');
+      if(status==='ready'||status==='fallback')scheduleRotation();
+      stageNote.textContent=status==='loading'?'Loading city preview…':status==='fallback'?'Still preview': '';
+    },previewCue,positionSubtitle);
+    updateStage();
+  }catch{host.classList.remove('is-loading');}
+}
+
 readLocation();
-render();
-stage=createHomeScene(canvas,pins=>{
-  const rightEdge=host.clientWidth-118;
-  for(const {id,x,y,visible} of pins){
-    const button=pinElements.get(id);
-    if(!button)continue;
-    const active=id===state.stop;
-    button.hidden=!visible;
-    button.setAttribute('aria-pressed',String(active));
-    button.classList.toggle('home-pin-left',x>rightEdge);
-    button.style.transform=`translate(${x}px,${y}px)`;
-  }
-},status=>{
-  host.classList.toggle('is-live',status==='ready');
-  host.classList.toggle('is-loading',status==='loading');
-  if(status==='ready'||status==='fallback')scheduleRotation();
-  stageNote.textContent=status==='loading'?'Loading city preview…':status==='fallback'?'Still preview': '';
-},previewCue,positionSubtitle);
 render();
 window.addEventListener('popstate',()=>{readLocation();render();});
 window.addEventListener('pageshow',event=>{if(event.persisted&&liveHome)render();});
