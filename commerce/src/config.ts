@@ -8,6 +8,7 @@ export interface Config {
   port: number;
   production: boolean;
   preview: boolean;
+  previewEmailAccounts: boolean;
   publicOrigin: string;          // where the game and the dashboards are served from
   adminAccess?: { host: string; issuer: string; audience: string };
   databaseUrl: string | null;    // null → embedded PGlite in dataDir
@@ -40,8 +41,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (!key || key.length !== 32) throw new Error('KEY_ENCRYPTION_KEY must be 32 bytes, base64 (openssl rand -base64 32)');
   const sms = (env.SMS_DRIVER || 'console') as Config['sms']['driver'];
   const email = (env.EMAIL_DRIVER || 'console') as Config['email']['driver'];
+  const previewEmailAccounts = preview && env.TRADECITY_PREVIEW_EMAIL_ACCOUNTS === 'on';
   if (!['console', 'arkesel'].includes(sms)) throw new Error(`Unknown SMS_DRIVER ${sms}`);
   if (!['console', 'smtp'].includes(email)) throw new Error(`Unknown EMAIL_DRIVER ${email}`);
+  if (previewEmailAccounts && (email !== 'smtp' || !env.SMTP_URL || !env.PUBLIC_ORIGIN?.startsWith('https://'))) {
+    throw new Error('Preview email accounts require SMTP and an HTTPS public origin');
+  }
   if (production && (sms === 'console' || email === 'console')) throw new Error('Production needs real SMS and email drivers');
   if (production && env.PAYSTACK_BASE_URL && env.PAYSTACK_BASE_URL !== 'https://api.paystack.co') throw new Error('Production talks to the real Paystack only');
   if (preview && (production || env.PAYSTACK_BASE_URL !== 'http://standin:8788' || env.PAYSTACK_SECRET_KEY !== 'sk_test_tradecity_preview')) {
@@ -61,6 +66,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     port: Number(env.PORT) || 8787,
     production,
     preview,
+    previewEmailAccounts,
     adminAccess,
     publicOrigin: (env.PUBLIC_ORIGIN || 'http://localhost:5173').replace(/\/$/, ''),
     databaseUrl: env.DATABASE_URL || null,

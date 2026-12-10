@@ -15,6 +15,7 @@ export interface Deps {
   config: Config;
   sms: Sms;
   mail: Mailer;
+  loginMail: Mailer;
   paystack: PaystackFactory;
   now: () => Date;
   log: (message: string, detail?: Record<string, unknown>) => void;

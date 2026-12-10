@@ -13,10 +13,13 @@ const config = loadConfig();
 const db = await openDatabase(config);
 await migrate(db.sql, console.log);
 const log = (message: string, detail?: Record<string, unknown>) => console.log(JSON.stringify({ at: new Date().toISOString(), message, ...detail }));
+const mutedMail = { async send() {} };
+const loginMail = config.preview && !config.previewEmailAccounts ? mutedMail : mailDriver(config.email);
 const deps: Deps = {
   sql: db.sql, config, log, now: () => new Date(),
   sms: config.preview ? { async send() {} } : smsDriver(config.sms),
-  mail: config.preview ? { async send() {} } : mailDriver(config.email),
+  mail: config.preview ? mutedMail : loginMail,
+  loginMail,
   paystack: paystackClient(config.paystackBaseUrl),
 };
 const app = createApp(deps, routes);

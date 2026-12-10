@@ -119,3 +119,39 @@ it('issues a preview shopper session without accepting a requested vendor role o
     await app.close();
   }
 });
+
+it('enables verified email accounts without enabling live payments or turning demo shoppers into accounts', async () => {
+  const app = await testApp({
+    TRADECITY_PREVIEW: 'on',
+    TRADECITY_PREVIEW_EMAIL_ACCOUNTS: 'on',
+    PUBLIC_ORIGIN: 'https://tradecity.app',
+    PAYSTACK_BASE_URL: 'http://standin:8788',
+    PAYSTACK_SECRET_KEY: 'sk_test_tradecity_preview',
+    EMAIL_DRIVER: 'smtp',
+    SMTP_URL: 'smtp://example.test',
+  });
+  try {
+    const guest = app.person();
+    await guest.post('/api/auth/guest');
+    assert.deepEqual((await guest.get('/api/player/profile')).body, { available: true, profile: null });
+    assert.equal((await guest.put('/api/player/profile', { name: 'Ama', plate: 'regular' })).status, 403);
+    assert.equal((await guest.put('/api/world-votes', { country: 'GH' })).status, 403);
+    for (const address of ['0241234567', 'preview-vendor@example.test']) {
+      assert.equal((await guest.post('/api/auth/code', { address })).status, 403);
+      assert.equal((await guest.post('/api/auth/verify', { address, code: '123456' })).status, 403);
+    }
+    assert.equal(app.sent.sms.length + app.sent.mail.length, 0);
+
+    const player = await app.signIn('player@example.com');
+    const { body } = await player.get('/api/auth/me');
+    assert.equal(body.preview, true);
+    assert.equal(body.emailSignIn, true);
+    assert.equal(body.user.email, 'player@example.com');
+    assert.equal((await player.put('/api/player/profile', { name: 'Ama', plate: 'regular' })).status, 200);
+    assert.equal((await player.put('/api/world-votes', { country: 'GH' })).status, 200);
+    assert.deepEqual((await player.get('/api/cities/status')).body, { enabled: false, sandbox: false });
+    assert.equal(app.sent.mail.length, 1);
+  } finally {
+    await app.close();
+  }
+});

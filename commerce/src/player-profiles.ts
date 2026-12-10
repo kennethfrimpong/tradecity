@@ -2,7 +2,7 @@ import { createHmac } from 'node:crypto';
 import { z } from 'zod';
 import type { Route } from './app.ts';
 import type { Config } from './config.ts';
-import { requireUser } from './auth.ts';
+import { accountEmail, requireUser } from './auth.ts';
 import { conflict, forbidden } from './lib/errors.ts';
 
 const month = 30 * 86_400_000;
@@ -12,7 +12,8 @@ const displayName = z.string().trim().normalize('NFC').min(2).max(16)
   .refine(value=>!/^guest(?:\b|[_-])/iu.test(value),'Guest names are reserved.');
 
 type Profile = { display_name: string|null; name_changed_at: Date|null; nameplate: string; premium_nameplate: boolean };
-export const accountSignInAvailable = (config:Config) => !config.preview && config.email.driver==='smtp' && Boolean(config.email.smtpUrl);
+export const accountSignInAvailable = (config:Config) =>
+  (!config.preview || config.previewEmailAccounts) && config.email.driver==='smtp' && Boolean(config.email.smtpUrl);
 
 export const playerProfileRoutes: Route = (app,{sql,config,now}) => {
   const available=accountSignInAvailable(config);
@@ -32,14 +33,15 @@ export const playerProfileRoutes: Route = (app,{sql,config,now}) => {
 
   app.get('/player/profile',async c=>{
     const user=c.get('user');
-    if(!user||config.preview)return c.json({available,profile:null});
+    if(!user||(config.preview&&!accountEmail(config,user)))return c.json({available,profile:null});
     const [profile]=await sql<Profile[]>`select * from player_profiles where user_id=${user.id}`;
     return c.json({available,profile:describe(user.id,profile)});
   });
 
   app.put('/player/profile',async c=>{
-    if(config.preview)throw forbidden('Player accounts are unavailable in this preview.');
-    const {id}=requireUser(c);
+    const user=requireUser(c);
+    if(config.preview&&!accountEmail(config,user))throw forbidden('Sign in with your email address to save a profile.');
+    const {id}=user;
     const input=z.object({name:displayName,plate:nameplate}).parse(await c.req.json());
     const at=now();
     const profile=await sql.begin(async tx=>{

@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { z } from 'zod';
 import type { Route } from './app.ts';
-import { limit, requireUser } from './auth.ts';
+import { accountEmail, limit, requireUser } from './auth.ts';
 import { forbidden } from './lib/errors.ts';
 import { accountSignInAvailable } from './player-profiles.ts';
 
@@ -24,7 +24,7 @@ export const worldVoteRoutes:Route=(app,deps)=>{
   };
 
   app.get('/world-votes',async c=>{
-    const user=c.get('user'), key=open&&user?.email?keyFor(user.email):null;
+    const email=accountEmail(config,c.get('user')), key=open&&email?keyFor(email):null;
     const [vote]=key?await sql<{country:string}[]>`select country from world_votes where voter_key=${key}`:[];
     return c.json({countries:await totals(),votedFor:vote?.country??null,open,canVote:Boolean(key)});
   });
@@ -32,9 +32,10 @@ export const worldVoteRoutes:Route=(app,deps)=>{
   app.put('/world-votes',async c=>{
     if(!open)throw forbidden('Voting opens with verified accounts.');
     const user=requireUser(c);
-    if(!user.email)throw forbidden('Verify an email address to vote.');
+    const email=accountEmail(config,user);
+    if(!email)throw forbidden('Verify an email address to vote.');
     const {country}=z.object({country:choice}).parse(await c.req.json());
-    const key=keyFor(user.email);
+    const key=keyFor(email);
     await sql.begin(async tx=>{
       const [vote]=await tx`select country from world_votes where voter_key=${key} for update`;
       if(vote?.country===country)return;

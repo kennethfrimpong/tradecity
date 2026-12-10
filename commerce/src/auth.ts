@@ -5,6 +5,7 @@ import type { Context, Hono } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { z } from 'zod';
 import type { AppEnv, Deps, Route, User } from './app.ts';
+import type { Config } from './config.ts';
 import { adminAccessVerifier } from './admin-access.ts';
 import type { Sql, Tx } from './db.ts';
 import { badRequest, forbidden, tooMany, unauthorized } from './lib/errors.ts';
@@ -34,6 +35,12 @@ export function parseAddress(input: string): Address {
 }
 const addressOf = (a: Address) => a.channel === 'sms' ? a.phone : a.email;
 const masked = (a: Address) => a.channel === 'sms' ? a.phone.slice(0, 4) + ' ••• ••' + a.phone.slice(-3) : a.email.replace(/^(.).*?(.)?@/, (_, x, y) => `${x}•••${y ?? ''}@`);
+const demoEmail = (email: string) => email.endsWith('@example.test');
+
+export function accountEmail(config: Config, user: User | null) {
+  const email = user?.email;
+  return email && (!config.preview || (config.previewEmailAccounts && !demoEmail(email))) ? email : null;
+}
 
 export function clientIp(c: Context): string {
   return c.req.header('cf-connecting-ip') || c.req.header('x-forwarded-for')?.split(',')[0].trim() || 'local';
@@ -105,6 +112,11 @@ export const authRoutes: Route = (app: Hono<AppEnv>, deps: Deps) => {
   const sessionCookie = { httpOnly: true, sameSite: 'Lax' as const, secure: deps.config.production || deps.config.publicOrigin.startsWith('https://'), path: '/', maxAge: SESSION_DAYS * 86_400 };
   const access = deps.config.adminAccess;
   const verifyAccess = access && adminAccessVerifier(access);
+  function checkSignIn(address: Address) {
+    if (!deps.config.preview) return;
+    if (!deps.config.previewEmailAccounts) throw forbidden('Use a demo sign-in in this preview.');
+    if (address.channel !== 'email' || demoEmail(address.email)) throw forbidden('Use your email address to sign in.');
+  }
   // Loads the session for every route registered after this one.
   app.use(async (c, next) => {
     if (access && verifyAccess && c.req.header('host') === access.host) {
@@ -131,9 +143,9 @@ export const authRoutes: Route = (app: Hono<AppEnv>, deps: Deps) => {
   });
 
   app.post('/auth/code', async c => {
-    if (deps.config.preview) throw forbidden('Use a demo sign-in in this preview.');
     const body = z.object({ address: z.string().min(3).max(200) }).parse(await c.req.json());
     const address = parseAddress(body.address), key = addressOf(address);
+    checkSignIn(address);
     await limit(deps.sql, deps, `ip:${clientIp(c)}`, 20, 3_600_000);
     await limit(deps.sql, deps, `code:${key}`, 3, 10 * 60_000);
     await limit(deps.sql, deps, `code-day:${key}`, 10, 24 * 3_600_000);
@@ -143,7 +155,7 @@ export const authRoutes: Route = (app: Hono<AppEnv>, deps: Deps) => {
     const text = `Your TradeCity code is ${code}. It expires in ${CODE_MINUTES} minutes. Don't share it with anyone.`;
     try {
       if (address.channel === 'sms') await deps.sms.send(address.phone, text);
-      else await deps.mail.send(address.email, `${code} is your TradeCity code`, text);
+      else await deps.loginMail.send(address.email, `${code} is your TradeCity code`, text);
     } catch (error) {
       deps.log('code delivery failed', { channel: address.channel, error: String(error) });
       throw badRequest('delivery_failed', `We couldn’t send the code just now. Please try again${address.channel === 'sms' ? ', or use your email' : ''}.`);
@@ -152,9 +164,9 @@ export const authRoutes: Route = (app: Hono<AppEnv>, deps: Deps) => {
   });
 
   app.post('/auth/verify', async c => {
-    if (deps.config.preview) throw forbidden('Use a demo sign-in in this preview.');
     const body = z.object({ address: z.string().min(3).max(200), code: z.string().regex(/^\d{6}$/, 'Enter the 6-digit code') }).parse(await c.req.json());
     const address = parseAddress(body.address), key = addressOf(address), now = deps.now();
+    checkSignIn(address);
     await limit(deps.sql, deps, `verify-ip:${clientIp(c)}`, 60, 3_600_000);
     const result = await deps.sql.begin(async tx => {
       const [row] = await tx<{ id: number; code_hash: string; attempts: number }[]>`
@@ -210,6 +222,7 @@ export const authRoutes: Route = (app: Hono<AppEnv>, deps: Deps) => {
     const user = c.get('user');
     const mode = {
       ...(deps.config.preview ? { preview: true } : {}),
+      ...(deps.config.previewEmailAccounts ? { emailSignIn: true } : {}),
       ...(access && c.req.header('host') === access.host ? { cloudflareAccess: true } : {}),
     };
     if (!user) return c.json({ user: null, vendors: [], ...mode });

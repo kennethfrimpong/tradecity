@@ -107,11 +107,11 @@ export function openFriends(dialog, { room = () => null, username = '' } = {}) {
       if (!dialog.open || !dialog.contains(body)) return;
       if (error.status !== 401) { status.textContent = error.message; return; }
       status.textContent = '';
-      const { preview } = await api('/auth/me').catch(() => ({}));
+      const { preview, emailSignIn } = await api('/auth/me').catch(() => ({}));
       if (!dialog.open || !dialog.contains(body)) return;
-      if (preview) body.replaceChildren(h('p','Use a demo account to try Friends in the preview.'),
+      if (preview && !emailSignIn) body.replaceChildren(h('p','Use a demo account to try Friends in the preview.'),
         action('Continue with a demo account', () => change('/auth/guest','POST',{},'Signed in.')));
-      else signInCard(body, { title:'Sign in to use Friends', intro:'Send requests and keep your friends across devices.', onSignedIn:() => refresh() });
+      else signInCard(body, { emailOnly:Boolean(emailSignIn), title:'Sign in to use Friends', intro:'Send requests and keep your friends across devices.', onSignedIn:() => refresh() });
     }
   }
 

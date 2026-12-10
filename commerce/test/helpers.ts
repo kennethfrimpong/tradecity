@@ -20,7 +20,7 @@ export async function testApp(env: Record<string, string> = {}) {
   });
   const logs: { message: string; detail?: Record<string, unknown> }[] = [];
   const deps: Deps = {
-    sql: db.sql, config, sms: sent.smsDriver, mail: sent.mailDriver, paystack: paystack.factory,
+    sql: db.sql, config, sms: sent.smsDriver, mail: sent.mailDriver, loginMail: sent.mailDriver, paystack: paystack.factory,
     now: () => new Date(clock), log: (message, detail) => { logs.push({ message, detail }); },
   };
   const app = createApp(deps, routes);
