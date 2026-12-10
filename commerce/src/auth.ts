@@ -8,6 +8,7 @@ import type { AppEnv, Deps, Route, User } from './app.ts';
 import type { Config } from './config.ts';
 import { adminAccessVerifier } from './admin-access.ts';
 import type { Sql, Tx } from './db.ts';
+import { cityPostcardImage, cityPostcardPath, signInEmail } from './sign-in-email.ts';
 import { badRequest, forbidden, tooMany, unauthorized } from './lib/errors.ts';
 import { sameText, sha256, sixDigits, token } from './lib/secrets.ts';
 
@@ -117,6 +118,10 @@ export const authRoutes: Route = (app: Hono<AppEnv>, deps: Deps) => {
     if (!deps.config.previewEmailAccounts) throw forbidden('Use a demo sign-in in this preview.');
     if (address.channel !== 'email' || demoEmail(address.email)) throw forbidden('Use your email address to sign in.');
   }
+  // Mail clients fetch the same public image for every recipient, without a session.
+  app.get(cityPostcardPath, () => new Response(cityPostcardImage, {
+    headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=86400' },
+  }));
   // Loads the session for every route registered after this one.
   app.use(async (c, next) => {
     if (access && verifyAccess && c.req.header('host') === access.host) {
@@ -155,7 +160,7 @@ export const authRoutes: Route = (app: Hono<AppEnv>, deps: Deps) => {
     const text = `Your TradeCity code is ${code}. It expires in ${CODE_MINUTES} minutes. Don't share it with anyone.`;
     try {
       if (address.channel === 'sms') await deps.sms.send(address.phone, text);
-      else await deps.loginMail.send(address.email, `${code} is your TradeCity code`, text);
+      else await deps.loginMail.send(address.email, `${code} is your TradeCity code`, text, signInEmail(deps.config.publicOrigin, code, CODE_MINUTES));
     } catch (error) {
       deps.log('code delivery failed', { channel: address.channel, error: String(error) });
       throw badRequest('delivery_failed', `We couldn’t send the code just now. Please try again${address.channel === 'sms' ? ', or use your email' : ''}.`);

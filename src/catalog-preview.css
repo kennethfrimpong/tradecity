@@ -77,8 +77,8 @@ h3 { font-size: 1.06rem; line-height: 1.2; }
   background: var(--bar);
   --ring:#ffc96c;
 }
-.preview-identity { display: flex; gap: .75rem; align-items: baseline; white-space: nowrap; }
-.preview-identity a { font-weight: 850; letter-spacing: -.04em; text-decoration: none; font-size: 1.15rem; }
+.preview-identity { display: flex; gap: .75rem; align-items: center; white-space: nowrap; }
+.preview-identity a { display: inline-flex; align-items: center; gap: .4rem; font-weight: 850; letter-spacing: -.04em; text-decoration: none; font-size: 1.15rem; }
 .preview-identity span { font-size: .8rem; color: #dbcec0; }
 .layout-switch { display: flex; gap: .25rem; }
 .layout-switch button {

@@ -1,5 +1,6 @@
 import './style.css';
 import { homeUrl } from './cities.js';
+import { tradeCityMark } from './tradecity-mark.js';
 import { deliverySteps, freshMeal, heatLevels, kitchens, mealLines, money, prototypes, sides, subtotal } from './menu.js';
 
 const files = import.meta.glob('./assets/*.{jpg,webp,png}', { eager: true, query: '?url', import: 'default' });
@@ -236,7 +237,7 @@ function trackerContents() {
 }
 
 const views = { chooser: chooserView, street: streetView, passport: mapView, meal: mealView, review: reviewView, delivery: deliveryView };
-const mark = '<span class="brand-mark" aria-hidden="true"><i></i><b></b></span>';
+const mark = `<img class="brand-mark" src="${tradeCityMark}" width="35" height="35" alt="">`;
 
 function render(moveFocus = true) {
   root.dataset.view = state.view;

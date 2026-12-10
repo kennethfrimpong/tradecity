@@ -5,7 +5,7 @@ import nodemailer from 'nodemailer';
 import type { Config } from './config.ts';
 
 export interface Sms { send(to: string, text: string): Promise<void> }
-export interface Mailer { send(to: string, subject: string, text: string): Promise<void> }
+export interface Mailer { send(to: string, subject: string, text: string, html?: string): Promise<void> }
 
 export function smsDriver(config: Config['sms'], log: (line: string) => void = console.log): Sms {
   if (config.driver === 'console') return { async send(to, text) { log(`[sms → ${to}] ${text}`); } };
@@ -29,15 +29,15 @@ export function mailDriver(config: Config['email'], log: (line: string) => void 
   if (config.driver === 'console') return { async send(to, subject, text) { log(`[email → ${to}] ${subject}\n${text}`); } };
   if (!config.smtpUrl) throw new Error('SMTP_URL is not set');
   const transport = nodemailer.createTransport(config.smtpUrl);
-  return { async send(to, subject, text) { await transport.sendMail({ from: config.from, to, subject, text }); } };
+  return { async send(to, subject, text, html) { await transport.sendMail({ from: config.from, to, subject, text, html }); } };
 }
 
 // Collects messages instead of sending them (tests).
 export function recorder() {
-  const sms: { to: string; text: string }[] = [], mail: { to: string; subject: string; text: string }[] = [];
+  const sms: { to: string; text: string }[] = [], mail: { to: string; subject: string; text: string; html?: string }[] = [];
   return {
     sms, mail,
     smsDriver: { async send(to: string, text: string) { sms.push({ to, text }); } } as Sms,
-    mailDriver: { async send(to: string, subject: string, text: string) { mail.push({ to, subject, text }); } } as Mailer,
+    mailDriver: { async send(to: string, subject: string, text: string, html?: string) { mail.push({ to, subject, text, html }); } } as Mailer,
   };
 }

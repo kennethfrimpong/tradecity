@@ -32,10 +32,7 @@ svg { width: 18px; height: 18px; flex: none; }
 .wp-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: clamp(24px, 6vh, 64px); }
 .wp-top nav { display: flex; align-items: center; gap: 10px; }
 .wp-brand { display: inline-flex; align-items: center; gap: 10px; font: 800 22px/1 var(--tc-display); text-decoration: none; }
-.wp-mark { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; width: 28px; height: 28px; }
-.wp-mark i { border-radius: 3px; border: 2px solid #fff; }
-.wp-mark i:nth-child(1) { background: var(--tc-sun); } .wp-mark i:nth-child(2) { background: var(--tc-magenta); }
-.wp-mark i:nth-child(3) { background: var(--tc-cyan); } .wp-mark i:nth-child(4) { background: var(--tc-violet); }
+.wp-mark { flex: none; }
 h1 { margin: 14px 0 14px; font: 800 clamp(38px, 7.4vw, 92px)/.92 var(--tc-display); letter-spacing: -.02em; text-transform: uppercase; text-shadow: 5px 5px 0 var(--tc-magenta); }
 h1 span { color: var(--tc-sun); }
 .wp-hero p, .wp-world-head p { max-width: 540px; margin: 0 0 22px; font-size: clamp(16px, 1.6vw, 19px); line-height: 1.5; color: #E9E6FF; }

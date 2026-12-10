@@ -16,7 +16,10 @@
   gap: 10px;
 }
 .vendor-topbar-inner button { flex: none; min-height: 40px; }
-.vendor-brand { display: grid; gap: 3px; flex: 1; min-width: 0; }
+.vendor-brand { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+.vendor-brand-mark { flex: none; }
+.vendor-brand-copy { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; min-width: 0; }
+.vendor-brand-copy select { max-width: 100%; }
 .vendor-brand .mark { color: var(--tc-sun); font: 800 .72rem var(--tc-display); letter-spacing: .08em; }
 .vendor-brand .store { font-size: clamp(15px, 3.8vw, 19px); line-height: 1.1; }
 .vendor-dashboard .tabs { justify-content: center; }

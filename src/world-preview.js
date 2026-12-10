@@ -3,6 +3,7 @@
 import './ui-system.css';
 import './world-preview.css';
 import './ui-theme.js';
+import { tradeCityMark } from './tradecity-mark.js';
 import { recordings } from './recorded-music.js';
 import mallStreet from './assets/cities/home/arcade.webp';
 import night from './assets/cities/home/night.webp';
@@ -95,7 +96,7 @@ function worldAtlas() {
       </figure>`;
 }
 
-const brand =`<a class="wp-brand" href="#" aria-label="TradeCity home"><span class="wp-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>TradeCity</a>`;
+const brand =`<a class="wp-brand" href="#" aria-label="TradeCity home"><img class="wp-mark" src="${tradeCityMark}" width="28" height="28" alt="">TradeCity</a>`;
 const people = (n = 5) => `<span class="wp-faces" aria-hidden="true">${[0, 7, 16, 4, 19, 11, 2].slice(0, n).map(i => `<img src="${face(i)}" alt="">`).join('')}</span>`;
 const live = text => `<span class="wp-live"><span class="wp-dot"></span>${text}</span>`;
 // Each lobby tile drops you straight at that spot in the world, using the game's own ?arrival= points.

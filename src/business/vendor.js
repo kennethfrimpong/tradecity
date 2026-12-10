@@ -4,9 +4,10 @@ import { vendorDesk } from './vendor-voice.js';
 import './business.css';
 import '../ui-system.css';
 import { themeLabel } from '../ui-theme.js';
+import { tradeCityMark } from '../tradecity-mark.js';
 import { uploadedThumbnail } from '../store-photos.js';
 import './vendor-dashboard.css';
-import { api, ago, ask, busy, cedis, clear, clock, field, forInput, h, sheet, STATUS, statusChip, toast, toggle, toPesewas, signInCard } from './kit.js';
+import { api, ago, ask, busy, cedis, clear, clock, field, forInput, h, sheet, STATUS, statusChip, toast, toggle, toPesewas, signInBrand, signInCard } from './kit.js';
 
 const app = document.getElementById('app');
 document.body.classList.add('vendor-dashboard');
@@ -28,14 +29,14 @@ async function start() {
       await api('/auth/preview', { method: 'POST', body: { role: 'vendor' } });
       await start();
     }).catch(() => {}) }, 'Open demo store');
-    return clear(app, h('section.signin.board', h('h1', 'Try the vendor dashboard'),
+    return clear(app, h('section.signin.board', signInBrand(), h('h1', 'Try the vendor dashboard'),
       h('p', 'This shared demo store receives orders placed in the preview. Use sample details.'), button));
   }
   if (!me.user) return signInCard(app, { title: 'Your store on TradeCity', intro: 'Sign in with the phone number or email TradeCity has for your store.', onSignedIn: start });
   const wanted = Number(new URLSearchParams(location.search).get('vendor'));
   vendorId = wanted || me.vendors[0]?.id;
   if (!vendorId) {
-    return clear(app, h('section.signin.board', h('p.kicker', 'TRADECITY'), h('h1', 'No store yet'),
+    return clear(app, h('section.signin.board', signInBrand(), h('h1', 'No store yet'),
       h('p', `You’re signed in as ${me.user.phone ?? me.user.email}, but no TradeCity store is linked to it. Ask TradeCity to add you, or sign in with another number.`),
       h('button.secondary', { onclick: signOut }, 'Sign out')));
   }
@@ -56,7 +57,8 @@ function frame() {
     [['orders', 'Orders'], ['products', 'Products'], ['store', 'Store'], ['voice', 'Voice desk'], ['sales', 'Sales']].map(([key, label]) =>
       h('button', { dataset: { tab: key }, onclick: () => show(key) }, label, key === 'orders' ? h('span.badge', { hidden: true }) : null)));
   clear(app, h('header.topbar', h('div.vendor-topbar-inner',
-    h('div.vendor-brand', h('span.mark', 'TradeCity'), switcher), chipSlot,
+    h('div.vendor-brand', h('img.vendor-brand-mark', { src: tradeCityMark, alt: '', width: 29, height: 29 }),
+      h('div.vendor-brand-copy', h('span.mark', 'TradeCity'), switcher)), chipSlot,
     h('button.theme-switch', { type: 'button', dataset: { themeCycle: '' }, 'aria-label': `Appearance: ${themeLabel()}` }, 'Appearance ', h('b', themeLabel())),
     h('button', { onclick: signOut }, 'Sign out'))), tabs, notice, main);
   paintStatus();

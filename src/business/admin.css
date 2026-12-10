@@ -26,10 +26,7 @@
 }
 .ops-brand { display: flex; align-items: center; gap: 12px; color: #FFFFFF; text-decoration: none; padding: 0 9px; font: 800 15px/1.15 var(--tc-display); letter-spacing: 0; }
 .ops-brand small { display: block; margin-top: 4px; color: var(--ops-muted); font-size: 11px; font-weight: 580; letter-spacing: .08em; text-transform: uppercase; }
-.ops-brand-mark { width: 35px; height: 35px; display: flex; gap: 3px; align-items: flex-end; padding: 9px 8px; border-radius: 9px; background: var(--ops-green); }
-.ops-brand-mark i { width: 4px; height: 8px; border-radius: 1px; background: var(--tc-ink-fixed); }
-.ops-brand-mark i:nth-child(2) { height: 13px; }
-.ops-brand-mark i:nth-child(3) { height: 17px; }
+.ops-brand-mark { flex: none; }
 .ops-nav { display: grid; align-content: start; gap: 21px; margin-top: 34px; overflow: auto; padding: 2px; }
 .ops-nav-group { display: grid; gap: 3px; }
 .ops-nav-group > span { color: var(--ops-muted); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; padding: 1px 9px 6px; }

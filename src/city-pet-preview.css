@@ -12,7 +12,7 @@ body { margin:0; }
   border-bottom:1px solid var(--line);padding:12px max(18px,calc((100% - 1090px)/2));
   color:#b1b8a9;font-size:.79rem;
 }
-.wordmark { color:#f8ead0;text-decoration:none;font-size:.97rem;font-weight:850; }
+.wordmark { display:inline-flex;align-items:center;gap:6px;color:#f8ead0;text-decoration:none;font-size:.97rem;font-weight:850; }
 .wordmark span { color:#c2bfad;font-weight:620;white-space:nowrap; }
 main { width:min(100% - 36px,1090px);margin:21px auto 28px; }
 .stage {

@@ -7,7 +7,8 @@ button { cursor:pointer; }
 button:disabled { cursor:wait; opacity:.6; }
 button:focus-visible,a:focus-visible,canvas:focus-visible { outline:3px solid #add49d; outline-offset:4px; }
 .boutique-header { display:flex; align-items:center; justify-content:space-between; gap:18px; padding:16px max(24px,calc((100vw - 1210px)/2)); border-bottom:1px solid #d8d0c2; min-height:67px; }
-.boutique-brand { display:flex; align-items:baseline; gap:11px; font-weight:850; color:inherit; text-decoration:none; }
+.boutique-brand { display:flex; align-items:center; gap:8px; font-weight:850; color:inherit; text-decoration:none; }
+.boutique-brand img { flex:none; }
 .boutique-brand span { color:#626054; font-size:.87rem; font-weight:650; }
 .boutique-back { color:#324942; font-weight:750; white-space:nowrap; }
 .boutique-content { max-width:1258px; margin:auto; padding:clamp(25px,5vw,64px) clamp(16px,4vw,40px) 54px; }
@@ -51,6 +52,9 @@ button:focus-visible,a:focus-visible,canvas:focus-visible { outline:3px solid #a
   /* Two to a row on a phone: the picture sits above the name instead of beside it. */
   .boutique-shelf button { grid-template-columns:1fr; align-content:start; padding:8px 10px 11px; }
   .boutique-shelf i { width:100%; height:auto; aspect-ratio:1; grid-row:auto; margin-bottom:5px; }
+}
+@media (max-width:380px) {
+  .boutique-brand span { display:none; }
 }
 
 .boutique-spotlight.comparing {display:flex; flex-direction:column}

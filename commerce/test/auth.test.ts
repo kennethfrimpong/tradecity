@@ -47,7 +47,18 @@ describe('sign-in', () => {
   it('signs in by email for people without a Ghana number', async () => {
     const p = await t.signIn('visitor@example.com');
     assert.equal(t.sent.mail.length, 1);
-    assert.match(t.sent.mail[0].subject, /^\d{6} is your TradeCity code$/);
+    const message = t.sent.mail[0];
+    assert.match(message.subject, /^\d{6} is your TradeCity code$/);
+    const code = message.text.match(/\d{6}/)![0];
+    assert.ok(message.html);
+    assert.ok(message.html.includes(`>${code}</p>`));
+    assert.match(message.html, /prefers-color-scheme: dark/);
+    assert.ok(message.html.includes('src="http://localhost:5173/assets/market-square.png"'));
+    const imagePath = new URL(message.html.match(/<img src="([^"]+)"/)![1]);
+    const image = await t.app.request(imagePath.href);
+    assert.equal(image.status, 200);
+    assert.equal(image.headers.get('content-type'), 'image/jpeg');
+    assert.equal(image.headers.get('cache-control'), 'public, max-age=86400');
     assert.equal((await p.get('/api/auth/me')).body.user.email, 'visitor@example.com');
   });
 

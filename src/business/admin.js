@@ -5,8 +5,9 @@ import { engagement } from './engagement.js';
 import './business.css';
 import '../ui-system.css';
 import { themeLabel } from '../ui-theme.js';
+import { tradeCityMark } from '../tradecity-mark.js';
 import './admin.css';
-import { api, ask, busy, cedis, clear, clock, field, forInput, h, sheet, STATUS, statusChip, toast, toPesewas, signInCard } from './kit.js';
+import { api, ask, busy, cedis, clear, clock, field, forInput, h, sheet, STATUS, statusChip, toast, toPesewas, signInBrand, signInCard } from './kit.js';
 import { openButton, overview, pagination, people, rowLink, search, section, select, system, table } from './operations.js';
 import { rooms } from './rooms.js';
 import { platformFeatures } from './features.js';
@@ -35,18 +36,18 @@ let peopleFilter = { page: 1 }, storeFilter = { q: '', status: '' }, orderFilter
 
 async function start() {
   me = await api('/auth/me');
-  if (!me.user && me.preview) return clear(app, h('section.signin.board', h('h1', 'Open TradeCity Studio'),
+  if (!me.user && me.preview) return clear(app, h('section.signin.board', signInBrand(), h('h1', 'Open TradeCity Studio'),
     h('p', 'Start a private admin session from this Mac to access the preview workspace.'),
     h('code.copy', 'node tools/open-preview-admin.mjs <your-email>')));
   if (!me.user) return signInCard(app, { title: 'TradeCity admin', intro: 'Sign in with your admin phone number or email.', onSignedIn: start });
-  if (!me.user.isAdmin) return clear(app, h('section.signin.board', h('h1', 'Admin access required'), h('p', 'Sign in with an administrator account.'),
+  if (!me.user.isAdmin) return clear(app, h('section.signin.board', signInBrand(), h('h1', 'Admin access required'), h('p', 'Sign in with an administrator account.'),
     h('button.secondary', { onclick: signOut }, 'Sign out')));
   const nav = key => h('a.ops-nav-link', { href: `#${key}`, dataset: { tab: key }, onclick: event => {
     event.preventDefault(); go(key);
   } }, h('span.ops-nav-icon', { 'aria-hidden': 'true' }, pages[key][1]), pages[key][0]);
   const signedIn = me.user.email ?? me.user.phone;
   const brand = h('a.ops-brand', { href: '#overview', onclick: event => { event.preventDefault(); go('overview'); } },
-    h('span.ops-brand-mark', { 'aria-hidden': 'true' }, h('i'), h('i'), h('i')), h('span', 'TradeCity', h('small', 'Studio')));
+    h('img.ops-brand-mark', { src: tradeCityMark, alt: '', width: 35, height: 35 }), h('span', 'TradeCity', h('small', 'Studio')));
   const sidebar = h('aside.ops-sidebar', h('div.ops-sidebar-head', brand,
     h('button.ops-mobile-nav', { type: 'button', 'aria-controls': 'ops-navigation', 'aria-expanded': 'false',
       onclick: event => {

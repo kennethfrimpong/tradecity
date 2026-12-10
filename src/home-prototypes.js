@@ -1,4 +1,5 @@
 import { roomCodeForm, roomCodeLink } from './room-code.js';
+import { tradeCityMark } from './tradecity-mark.js';
 import { mountWorldMarquee, showGlobalServer, showWorldVote } from './world-votes.js';
 import { api, h } from './business/kit.js';
 import { connectSoundSliders, soundSliders } from './sound-levels.js';
@@ -99,7 +100,7 @@ const svgPaths = {
 };
 const icon = name => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6">${svgPaths[name]}</svg>`;
 const dot = '<i class="home-dot" aria-hidden="true"></i>';
-const brand = `<div class="home-brand"><span class="home-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>TradeCity</div>`;
+const brand = `<div class="home-brand"><img class="home-mark" src="${tradeCityMark}" width="34" height="34" alt="">TradeCity</div>`;
 const root=document.querySelector('#app');
 root.innerHTML=`<main class="home-root" id="home-root"></main><dialog class="home-dialog" aria-labelledby="home-dialog-title"></dialog><dialog id="home-player-dialog"></dialog><dialog id="friends-dialog" class="friends-dialog"></dialog>`;
 const main=root.querySelector('main');

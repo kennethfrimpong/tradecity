@@ -2,6 +2,7 @@ import '@fontsource-variable/dm-sans';
 import '@fontsource-variable/fraunces';
 import './catalog-preview.css';
 import { h } from './business/kit.js';
+import { tradeCityMark } from './tradecity-mark.js';
 import { accraBrands } from './accra-brand-catalog.js';
 import { brandImage, catalogImage, catalogThumbnail } from './accra-brand-media.js';
 import { applyShopIdentity, shopIdentity } from './shop-identity.js';
@@ -102,7 +103,7 @@ function renderChrome() {
     store = event.target.value; resetBrowse(); updateUrl(); render();
   }}, Object.entries(accraBrands).map(([id, info]) => h('option', {value:id, selected:id===store}, info.name)));
   chrome.replaceChildren(
-    h('div.preview-identity', h('a', {href:'./'}, 'TradeCity'), h('span', 'Catalog previews')),
+    h('div.preview-identity', h('a', {href:'./'}, h('img', {src:tradeCityMark,alt:'',width:27,height:27}), 'TradeCity'), h('span', 'Catalog previews')),
     h('nav.layout-switch', {'aria-label':'Catalog layout'}, Object.entries(designs).map(([id, name]) =>
       button(name, event => {
         if (design === id) return;

@@ -1,9 +1,11 @@
 import { h } from './business/kit.js';
+import { tradeCityMark } from './tradecity-mark.js';
 import '@fontsource-variable/manrope';
 import './logo-preview.css';
 import { diceQuarterLogos } from './dice-quarter-logos.js';
 
 const logos=[
+  {id:'market-square',label:'Market Square',paper:'#fff9ef',text:'#211b2d',word:'spaced',src:tradeCityMark},
   {id:'exchange-district',label:'Exchange District',paper:'#172923',text:'#eff2d6',word:'heavy',mark:`
     <path fill="#eff2d6" d="M13 71V45h15v-9h16v35zm40 0V25h15v10h15v36z"/>
     <path fill="#172923" d="M19 54h6v6h-6zm12-9h6v6h-6zm28-10h5v6h-5zm12 9h6v6h-6z"/>
@@ -77,9 +79,11 @@ function vectorUrl(art) {
   return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(art);
 }
 
+const logoImage = (logo, withBackdrop = true) => logo.src ?? vectorUrl(artwork(logo, withBackdrop));
+
 async function squarePng(logo) {
   const source=new Image();
-  source.src=vectorUrl(artwork(logo));
+  source.src=logoImage(logo);
   await source.decode();
   const canvas=document.createElement('canvas');
   canvas.width=canvas.height=1024;
@@ -90,7 +94,7 @@ async function squarePng(logo) {
 const dice=new URLSearchParams(location.search).get('logo-preview')==='dice-quarter';
 const concepts=dice?[logos.find(logo=>logo.id==='dice-quarter'),...diceQuarterLogos]:logos;
 const status=h('p.logo-preview-status',{role:'status'});
-const iconFor=(logo,mini=false)=>h(mini?'img.logo-mini':'img.logo-mark',{src:vectorUrl(artwork(logo,mini)),alt:'',width:mini?24:88,height:mini?24:88});
+const iconFor=(logo,mini=false)=>h(mini?'img.logo-mini':'img.logo-mark',{src:logoImage(logo,mini),alt:'',width:mini?24:88,height:mini?24:88});
 const grid=h('div.logo-preview-grid',concepts.map(logo=>{
   const download=h('button.logo-download',{type:'button',async onclick(){
     download.disabled=true;

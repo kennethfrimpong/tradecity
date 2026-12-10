@@ -73,22 +73,7 @@ img { display: block; }
 .brand { display: flex; align-items: center; gap: 10px; border: 0; padding: 0; background: none; text-align: left; }
 .brand > span:last-child { font: 630 clamp(22px, 2.2vw, 31px)/1 var(--display); letter-spacing: -.065em; white-space: nowrap; }
 .brand-period { color: var(--coral); }
-.brand-mark {
-  width: 35px;
-  height: 35px;
-  flex: 0 0 35px;
-  position: relative;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  color: var(--forest);
-  background: var(--coral);
-}
-.brand-mark i, .brand-mark b { position: absolute; width: 2px; height: 19px; background: currentColor; border-radius: 3px; transform: rotate(37deg); }
-.brand-mark b { transform: rotate(-37deg); }
-.brand-mark i::before, .brand-mark b::before { position: absolute; content: ''; left: 50%; top: 0; transform: translateX(-50%); }
-.brand-mark i::before { width: 7px; height: 8px; border-radius: 2px 2px 4px 4px; background: linear-gradient(90deg, currentColor 1.5px, transparent 1.5px 2.8px, currentColor 2.8px 4.2px, transparent 4.2px 5.5px, currentColor 5.5px); border-bottom: 2px solid; }
-.brand-mark b::before { width: 6px; height: 8px; border-radius: 55%; background: currentColor; }
+.brand-mark { flex: 0 0 35px; }
 .topbar-right { display: flex; align-items: center; gap: clamp(8px, 2vw, 24px); }
 .demo-label {
   display: inline-flex;

@@ -1,5 +1,6 @@
 // Shared by the vendor dashboard and the admin console: talking to the commerce API, building
 // elements, money, times, and the sign-in card.
+import { tradeCityMark } from '../tradecity-mark.js';
 
 // ── API ────────────────────────────────────────────────────────────────────────────────────
 export class ApiError extends Error {
@@ -37,6 +38,9 @@ export function h(spec, props = {}, ...children) {
   return el;
 }
 export const clear = (el, ...children) => { el.replaceChildren(); for (const c of children.flat(Infinity)) if (c) el.append(c); return el; };
+
+export const signInBrand = () => h('p.kicker', h('img', { src: tradeCityMark, alt: '', width: 28, height: 28,
+  style: 'display:inline-block;vertical-align:middle;margin-inline-end:.5em' }), 'TRADECITY');
 
 // ── Money and time ─────────────────────────────────────────────────────────────────────────
 export function cedis(pesewas) {
@@ -126,6 +130,6 @@ export function signInCard(root, { title, intro, onSignedIn, emailOnly = false }
       step1.hidden = true; step2.hidden = false; code.focus();
     });
   } }, field(emailOnly?'Email address':'Phone number or email',address,emailOnly?null:'Use email if you don’t have a Ghana phone number.'),send);
-  clear(root, h('section.signin.board', h('p.kicker', 'TRADECITY'), h('h1', title), h('p', intro), step1, note, step2));
+  clear(root, h('section.signin.board', signInBrand(), h('h1', title), h('p', intro), step1, note, step2));
   address.focus();
 }

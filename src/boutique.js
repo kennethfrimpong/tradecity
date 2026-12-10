@@ -1,5 +1,6 @@
 import catalog from '../commerce/src/boutique-catalog.json';
 import { api, cedis, clear, h, signInCard } from './business/kit.js';
+import { tradeCityMark } from './tradecity-mark.js';
 import { fabricEditions } from './boutique-fabrics.js';
 import { startShowcase } from './boutique-showcase.js';
 import './boutique.css';
@@ -35,7 +36,8 @@ const stage=h('section.boutique-stage',canvas,noModel,legends,stageTools);
 const details=h('section.boutique-detail');
 const notice=h('p.boutique-notice',{role:'status'});
 const shelf=h('div.boutique-shelf');
-const page=h('main.boutique', h('header.boutique-header', h('a.boutique-brand',{href:openStreet.href},'TradeCity',h('span','Boutique')),
+const page=h('main.boutique', h('header.boutique-header', h('a.boutique-brand',{href:openStreet.href},
+  h('img',{src:tradeCityMark,alt:'',width:30,height:30}),'TradeCity',h('span','Boutique')),
   h('a.boutique-back',{href:openStreet.href},'Back to the street')),h('div.boutique-content',
   h('div.boutique-heading',h('h1','The Boutique')),
   lines,h('div.boutique-spotlight',stage,details),notice,shelf));
