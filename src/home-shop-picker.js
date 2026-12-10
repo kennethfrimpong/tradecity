@@ -2,6 +2,7 @@ import { h } from './business/kit.js';
 import { shopArrivals } from './shop-arrivals.js';
 import { shopIdentity } from './shop-identity.js';
 import { shopReach, shopReachBadge, shopServiceArea } from './shop-reach.js';
+import { wooSandboxEnabled, wooSandboxHref, wooSandboxName } from './woo-sandbox.js';
 
 // "Visit a shop": a search box over a plain list of shops. Each row is a link that spawns you outside the
 // shop, with a small button to copy that link. Rows wrap long names instead of clipping them, and a list
@@ -12,6 +13,10 @@ let storesReady;
 const linkIcon = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>';
 
 export function showShopPicker(dialog, spawnHref) {
+  const shops = wooSandboxEnabled ? [
+    { id:'woo-sandbox', name:wooSandboxName, category:'Test checkout', location:'Mango Junction', href:wooSandboxHref, shop:{ id:'woo-sandbox' } },
+    ...shopArrivals,
+  ] : shopArrivals;
   const search = h('input', { type:'search', autocomplete:'off', enterKeyHint:'go', placeholder:'Search shops', 'aria-label':'Search shops' });
   const count = h('p.home-shop-count', { role:'status' });
   const list = h('ul.home-shop-list', { 'aria-label':'Shops' });
@@ -25,7 +30,7 @@ export function showShopPicker(dialog, spawnHref) {
   };
 
   async function copyLink(shop) {
-    const link = shareLink(shop.id);
+    const link = shop.href ? new URL(shop.href, location.href).href : shareLink(shop.id);
     address.hidden = true;
     try {
       await navigator.clipboard.writeText(link);
@@ -50,7 +55,7 @@ export function showShopPicker(dialog, spawnHref) {
 
   function row(shop) {
     return h('li',
-      h('a.home-shop-row', { href:spawnHref(shop.id) },
+      h('a.home-shop-row', { href:shop.href ?? spawnHref(shop.id) },
         badge(shop),
         h('span.home-shop-name', h('strong', shop.name), shop.category && h('small', shop.category), shopReachBadge(shopServiceArea(shop.shop)))),
       h('button.home-shop-copy', { type:'button', 'aria-label':`Copy link to ${shop.name}`, title:'Copy link', onclick:() => copyLink(shop), innerHTML:linkIcon }));
@@ -59,7 +64,7 @@ export function showShopPicker(dialog, spawnHref) {
   let matches = [];
   function renderShops() {
     const query = searchText(search.value.trim()).split(/\s+/);
-    matches = shopArrivals.filter(shop => {
+    matches = shops.filter(shop => {
       const reach = shopReach(shopServiceArea(shop.shop));
       const description = searchText(`${shop.name} ${shop.category} ${shop.location} ${reach?.label??''} ${reach?.detail??''}`);
       return query.every(word => description.includes(word));
@@ -74,7 +79,7 @@ export function showShopPicker(dialog, spawnHref) {
   search.addEventListener('keydown', event => {
     if (event.key !== 'Enter' || event.isComposing || !matches.length) return;
     event.preventDefault();
-    location.href = spawnHref(matches[0].id);
+    location.href = matches[0].href ?? spawnHref(matches[0].id);
   });
 
   dialog.className = 'home-shop-picker';

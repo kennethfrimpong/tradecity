@@ -825,12 +825,15 @@
 }
 
 /* Street menu */
-.visit #hud-menu { background: var(--tc-white); color: var(--tc-night); }
-#hud-menu :is(.visit-sound, #visit-sound, #atlas-button, #people-button, summary) { color: var(--tc-night); background: transparent; }
-#hud-menu :is(.visit-sound, #visit-sound, #atlas-button, #people-button, summary):hover { background: var(--tc-paper); }
-#hud-menu .hud-menu-group h2 { color: var(--tc-muted); font: 800 var(--tc-size-xs)/1.2 var(--tc-body); letter-spacing: .1em; text-transform: uppercase; }
-#hud-menu .visit-sound b { color: var(--tc-muted); }
-#hud-menu summary::after { border-color: var(--tc-night); }
+.visit #hud-menu { color-scheme: var(--ui-scheme); background: var(--ui-surface); color: var(--ui-ink); border-color: var(--ui-keyline); }
+#hud-menu :is(.visit-sound, .handset-quick, #visit-sound, #atlas-button, #people-button, summary) { color: var(--ui-ink); background: transparent; }
+#hud-menu :is(.visit-sound, .handset-quick, #visit-sound, #atlas-button, #people-button, summary):hover { background: var(--ui-surface-2); }
+#hud-menu .hud-menu-group h2 { color: var(--ui-ink-muted); font: 800 var(--tc-size-xs)/1.2 var(--tc-body); letter-spacing: .1em; text-transform: uppercase; }
+#hud-menu .visit-sound b { color: var(--ui-ink-muted); }
+#hud-menu summary::after { border-color: var(--ui-ink); }
+#hud-menu .handset-outline { border-color: currentColor; }
+#hud-menu .handset-outline::after { background: currentColor; }
+#hud-menu .sound-level { color: var(--ui-ink); }
 #hud-menu :is(button, a, summary):focus-visible { outline-color: var(--ui-focus); }
 #hud-menu :is(.hud-menu-settings, .hud-menu-group + .hud-menu-group, #visit-exit) { border-color: var(--tc-night-16); }
 #hud-menu #visit-exit { color: var(--ui-danger); }

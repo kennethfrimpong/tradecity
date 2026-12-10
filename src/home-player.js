@@ -29,7 +29,7 @@ export function mountHomePlayer(dock, dialog, enterWithVoice) {
     const { showWardrobe } = await import('./player-setup.js');
     showWardrobe(dialog,{profile:profile??{name:'',look:0},finish:refresh,back:()=>dialog.close()});
   };
-  const action=(icon,label,run,attributes)=>button([icon==='voice'?uiIcon('waves'):playerIcon(icon),h('span',label)],run,{'aria-haspopup':'dialog',...attributes});
+  const action=(icon,label,run,attributes)=>button([icon==='wardrobe'?playerIcon(icon):uiIcon(icon),h('span',label)],run,{'aria-haspopup':'dialog',...attributes});
   const portrait=h('div.home-portrait',{'aria-hidden':'true'},image?h('img',{src:image,alt:'',decoding:'async'}):null);
   const identity=h('div.home-profile-copy',
     h('small.home-profile-greeting',profile?'Welcome back':'Playing as'),
@@ -37,7 +37,7 @@ export function mountHomePlayer(dock, dialog, enterWithVoice) {
     profile?h('small.home-outfit',playerOutfit(profile)):null);
   const actions=h('div.home-profile-actions',
     action('wardrobe',profile?'Wardrobe':'Character',wardrobe,profile?{}:{'aria-label':'Create character'}),
-    action('voice','Voice',showVoice));
+    action('waves','Voice',showVoice));
   dock.replaceChildren(h('button.home-profile-identity', {
     type:'button', onclick:showProfile, 'aria-haspopup':'dialog', 'aria-label':'Profile options',
   },portrait,identity,playerIcon('chevron')),actions);
@@ -51,9 +51,9 @@ export function mountHomePlayer(dock, dialog, enterWithVoice) {
           profile?h('small.home-outfit',playerOutfit(profile)):null)),
       h('div.home-profile-sheet-actions',
         action('wardrobe',profile?'Wardrobe':'Create character',wardrobe),
-        button('Account & nameplate',()=>showPlayerAccount(dialog,{look:profile?.look??0,finish:()=>{dialog.close();refresh();},back:showProfile})),
-        action('voice','Nearby voice',showVoice),
-        profile?button('Sign out',signOut):null));
+        action('profile','Account & nameplate',()=>showPlayerAccount(dialog,{look:profile?.look??0,finish:()=>{dialog.close();refresh();},back:showProfile})),
+        action('waves','Nearby voice',showVoice),
+        profile?action('exit','Sign out',signOut):null));
   }
 
   function refresh() {

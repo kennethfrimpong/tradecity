@@ -39,8 +39,15 @@
 .home-lobby-districts:has(.home-world-marquee){flex-wrap:nowrap;gap:8px}
 .home-lobby-districts .home-friends-button{flex:none}
 .world-marquee-viewport:focus-within .world-marquee-track{animation-play-state:paused}
-@media(max-width:450px){
-  .home-world-marquee{gap:5px}
-  .home-world-link{max-width:42px;text-align:left;line-height:1.05;white-space:normal}
-  .world-marquee-toggle{width:18px}
+@media(max-width:540px){
+  .home-lobby-districts:has(.home-world-marquee){
+    display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:7px 9px;
+    border-top:1px solid #d4cee43b;padding-top:9px;padding-bottom:env(safe-area-inset-bottom,0px);
+  }
+  .home-global-button{grid-area:1 / 1}
+  .home-lobby-districts .home-friends-button{grid-area:1 / 3;margin:0}
+  .home-world-marquee{display:contents}
+  .home-world-link{grid-area:1 / 2;justify-self:start;white-space:nowrap;min-height:44px}
+  .world-marquee-viewport{grid-area:2 / 1 / 3 / -2;max-width:none}
+  .world-marquee-toggle{grid-area:2 / 3;justify-self:end;width:32px;min-height:44px}
 }

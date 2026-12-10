@@ -36,35 +36,81 @@ function wheel(radius,motor,rubber,alloy,dark){
   return group;
 }
 
+function roundedDeck(width,length,thickness,radius,bevel=.008) {
+  const x=width/2,z=length/2,shape=new THREE.Shape();
+  shape.moveTo(-x+radius,-z);
+  shape.lineTo(x-radius,-z);
+  shape.quadraticCurveTo(x,-z,x,-z+radius);
+  shape.lineTo(x,z-radius);
+  shape.quadraticCurveTo(x,z,x-radius,z);
+  shape.lineTo(-x+radius,z);
+  shape.quadraticCurveTo(-x,z,-x,z-radius);
+  shape.lineTo(-x,-z+radius);
+  shape.quadraticCurveTo(-x,-z,-x+radius,-z);
+  return new THREE.ExtrudeGeometry(shape,{depth:thickness,bevelThickness:bevel,bevelSize:bevel,bevelSegments:2,curveSegments:8})
+    .rotateX(-Math.PI/2).translate(0,-thickness/2,0);
+}
+
 function standingRide(type,fit,scale) {
   const scooter=type==='scooter';
   const group=new THREE.Group(), visual=new THREE.Group(), fork=new THREE.Group();
   group.add(visual);visual.add(fork);visual.scale.setScalar(scale);
-  const paint=new THREE.MeshStandardMaterial({color:scooter?'#e18848':'#7652a4',roughness:.45,metalness:.38});
-  const rubber=new THREE.MeshStandardMaterial({color:'#24252a',roughness:.9});
+  const paint=new THREE.MeshStandardMaterial({color:scooter?'#d57a42':'#6e539f',roughness:.42,metalness:.30});
+  const rubber=new THREE.MeshStandardMaterial({color:'#272a2e',roughness:.86});
+  const gripRubber=new THREE.MeshStandardMaterial({color:'#3e4346',roughness:.96});
+  const chassis=new THREE.MeshStandardMaterial({color:'#35383b',roughness:.56,metalness:.30});
   const alloy=new THREE.MeshStandardMaterial({color:'#d8dcde',roughness:.36,metalness:.55});
   const light=new THREE.MeshStandardMaterial({color:'#a8efff',emissive:'#5478af',emissiveIntensity:1.4});
+  const rearLight=new THREE.MeshStandardMaterial({color:'#e14743',emissive:'#851914',emissiveIntensity:.7});
   const radius=.105, wheelbase=.83, deckHeight=scooter?.13:.21;
-  solid(visual,new THREE.BoxGeometry(scooter?.28:.41,.076,scooter?.75:.84),paint,0,deckHeight,0);
-  solid(visual,new THREE.BoxGeometry(scooter?.24:.37,.013,.66),rubber,0,deckHeight+.044,0);
+  const width=scooter?.25:.39,length=scooter?.70:.85;
+  solid(visual,roundedDeck(width*.93,length*.97,.060,.09),chassis,0,deckHeight-.025,0);
+  solid(visual,roundedDeck(width,length,.039,.10),paint,0,deckHeight+.017,0);
+  const gripLength=scooter?.55:.24;
+  for(const z of scooter?[0]:[-.21,.21]){
+    solid(visual,roundedDeck(width*.86,gripLength,.012,.055,.003),rubber,0,deckHeight+.046,z);
+    for(let stripe=-1;stripe<=1;stripe++)
+      solid(visual,new THREE.BoxGeometry(width*.52,.004,.008),gripRubber,0,deckHeight+.054,z+stripe*.047);
+  }
+  solid(visual,roundedDeck(.126,.043,.016,.015,.003),rearLight,0,deckHeight+.004,-length*.50);
   const wheels=[];
   if(scooter){
-    const front=wheel(radius,false,rubber,alloy,paint), rear=wheel(radius,false,rubber,alloy,paint);
+    const front=wheel(radius,true,rubber,alloy,chassis), rear=wheel(radius,true,rubber,alloy,chassis);
     wheels.push(front,rear);
-    front.position.set(0,radius,.45);rear.position.set(0,radius,-.38);fork.add(front);visual.add(rear);
-    bar(fork,v(0,.17,.43),v(0,.98,.29),.026,alloy);
-    bar(fork,v(-.185,.98,.29),v(.185,.98,.29),.022,rubber);
-    solid(fork,new THREE.BoxGeometry(.075,.05,.05),light,0,.91,.34);
+    fork.position.set(0,radius,.45);
+    rear.position.set(0,radius,-.38);fork.add(front);visual.add(rear);
+    for(const side of [-1,1]){
+      bar(fork,v(side*.033,0,0),v(side*.036,.16,-.04),.014,chassis);
+      bar(visual,v(side*.032,radius,-.38),v(side*.049,.17,-.265),.014,chassis);
+      bar(fork,v(side*.102,.875,-.16),v(side*.18,.875,-.16),.023,rubber);
+    }
+    const fender=new THREE.CylinderGeometry(.125,.125,.072,26,1,true,-Math.PI*.43,Math.PI*.90).rotateZ(Math.PI/2);
+    solid(fork,fender,paint,0,0,0);
+    const rearFender=fender.clone().rotateX(.43);
+    solid(visual,rearFender,chassis,0,radius,-.38);
+    bar(fork,v(0,.11,-.018),v(0,.56,-.113),.032,paint);
+    bar(fork,v(0,.53,-.108),v(0,.875,-.16),.020,alloy);
+    bar(fork,v(-.145,.875,-.16),v(.145,.875,-.16),.014,chassis);
+    const console=solid(fork,roundedDeck(.086,.105,.025,.022),chassis,0,.880,-.16);
+    console.rotation.x=-.16;
+    solid(fork,roundedDeck(.054,.031,.009,.008,.002),light,0,.893,-.17);
+    solid(fork,new THREE.SphereGeometry(.034,16,10).scale(1,.67,.43),light,0,.774,-.10);
+    bar(visual,v(-.093,.102,-.15),v(-.166,.015,-.24),.009,chassis);
   }else{
     for(const side of [-1,1]){
-      solid(visual,new THREE.BoxGeometry(.026,.025,.72),light,side*.206,.199,0);
-      solid(visual,new THREE.BoxGeometry(.075,.067,.16),paint,side*.15,.204,-.34);
+      solid(visual,roundedDeck(.078,.59,.055,.033),alloy,side*.156,deckHeight-.043,0);
+      solid(visual,roundedDeck(.058,.48,.026,.023),chassis,side*.16,deckHeight-.076,0);
+      for(const z of [-.25,.25]){
+        solid(visual,roundedDeck(.043,.153,.019,.018),light,side*.168,deckHeight-.089,z);
+        solid(visual,roundedDeck(.085,.149,.031,.035),paint,side*.143,deckHeight+.008,z*1.32);
+      }
     }
+    solid(visual,roundedDeck(.126,.034,.019,.013,.003),light,0,deckHeight+.006,length*.50);
   }
   const handleParents=scooter?fork:visual;
   const hands=[-1,1].map(side=>{
     const grip=new THREE.Object3D();
-    grip.position.set(side*(scooter?.158:.29),scooter?.98:fit.stature*.47,scooter?.29:.07);
+    grip.position.set(side*(scooter?.158:.29),scooter?.875:fit.stature*.47,scooter?-.16:.07);
     handleParents.add(grip);return grip;
   });
   const feet=[-1,1].map(side=>{

@@ -16,7 +16,7 @@ function showInvite(room){
     try{await navigator.clipboard.writeText(link);copy.textContent='Copied';}
     catch{input.focus();input.select();}
   }},'Copy invite');
-  sheet(room.name,h('div.stack',field('Invite link',input),h('div.actions',
+  sheet(room.name,h('div.stack',h('p','Room code ',h('code',room.code)),field('Invite link',input),h('div.actions',
     h('a.secondary',{href:link,target:'_blank',rel:'noopener'},'Open room'),copy)));
 }
 
@@ -63,8 +63,8 @@ export function customRoomPanel(data,refresh){
   if(!data)return section('Custom rooms',null,h('p.empty','Custom room controls are temporarily unavailable.'));
   const {rooms,regions}=data, info=new Map(regions.map(server=>[server.id,server.label]));
   return section('Custom rooms',h('button.primary',{type:'button',disabled:regions.length===0,onclick:()=>editRoom(regions,null,refresh)},'Create room'),
-    table('Custom rooms',['Name','Server region','Seats','Voice','Actions'],rooms.map(room=>[
-      rowLink(room.name,()=>showInvite(room)),info.get(room.region)??room.region,format.format(room.capacity),room.voice?'On':'Off',
+    table('Custom rooms',['Name','Code','Server region','Seats','Voice','Actions'],rooms.map(room=>[
+      rowLink(room.name,()=>showInvite(room)),h('code',room.code),info.get(room.region)??room.region,format.format(room.capacity),room.voice?'On':'Off',
       h('div.ops-player-actions',h('button.secondary',{type:'button',disabled:!info.has(room.region),onclick:()=>editRoom(regions,room,refresh)},'Edit'),
         h('button.danger',{type:'button',onclick:()=>endRoom(room,refresh)},'End')),
     ]),'Create an invite-only room for an event or a group.'));

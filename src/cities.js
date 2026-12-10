@@ -56,6 +56,6 @@ const arrivalId=query.get('arrival');
 export const arrival=selectedCity.arrivals.find(a=>a.id===arrivalId)??directArrivals.find(a=>a.id===arrivalId)??selectedCity.arrivals[1]??selectedCity.arrivals[0];
 export function homeUrl(){
   const u=new URL(location.href);
-  for (const key of ['city','arrival','order','room','home','atlas','enter','voice','online','hour','entry-preview','effect','choose-account']) u.searchParams.delete(key);
+  for (const key of ['city','arrival','order','room','home','atlas','enter','voice','online','hour','entry-preview','effect','choose-account','woo-sandbox']) u.searchParams.delete(key);
   return u.href;
 }

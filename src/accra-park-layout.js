@@ -191,7 +191,8 @@ export const parkTableArrivals=parkGameTables.map(table=>{
     table.x+{A:-1.6,B:1.6,C:0,D:0}[table.station],table.z+('CD'.includes(table.station)?-1.62:0),
   ];
   return {id:parkTableArrivalId(table.tableId),name:`${table.name} · Table ${table.station}`,
-    description:table.annex?'Accra Park':'Games Terrace',x,z,yaw:Math.atan2(table.x-x,z-table.z),pitch:.15};
+    description:table.annex?'Accra Park':'Games Terrace',x,z,yaw:Math.atan2(table.x-x,z-table.z),pitch:.15,
+    ...(table.annex ? {} : { boardTable:{ tableId:table.tableId, x:table.x, z:table.z } })};
 });
 
 export const parkAccess = {

@@ -158,6 +158,7 @@ function primary() {
     proc.on('message', message => {
       const w = workers.get(proc.id);
       if (w && message?.t === 'load') { w.players = message.players; w.seats = message.seats; w.stats = message.stats; w.rooms = message.rooms ?? w.rooms; }
+      if (message?.t === 'room-ended') operations?.roomClosed(message.room, message.at);
       if (message?.t === 'moderated' && pending.get(message.request)?.worker === proc.id) pending.get(message.request).done(message.result);
       if (message?.t === 'voice-report') void saveVoiceReport(proc,message);
       if(message?.t==='fame-read' && proc.isConnected()){
@@ -370,7 +371,7 @@ function primary() {
     };
     for (const [ticket, claim] of invitations) if (claim.expires <= Date.now()) invitations.delete(ticket);
     for (const [claim, expires] of hostClaims) if (expires <= Date.now()) hostClaims.delete(claim);
-    if (operations) { resources = sampleResources(); operations.record(health,all.map(w=>[w.proc.id,w.stats])); }
+    if (operations) { resources = sampleResources(); operations.record(health,all.map(w=>[w.proc.id,w.stats]),all.flatMap(w=>w.rooms)); }
   }, 1000);
 
   for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => {
@@ -444,6 +445,12 @@ async function worker() {
   function applyPlayerProfile(player, message) {
     const profile=checkBoutique(message.profile,'player-profile');
     if(profile && typeof profile.name==='string' && ['regular','gold','lagoon','plum'].includes(profile.plate)) {
+      if (player.room.blockedAccounts.has(profile.account)) {
+        player.socket.close(4003, 'Account blocked from this room');
+        leave(player);
+        return false;
+      }
+      player.account=Number.isSafeInteger(profile.account) && profile.account > 0 ? profile.account : null;
       player.name=clean(profile.name);
       player.plate=profile.plate;
     } else if(!player.name) {
@@ -451,6 +458,7 @@ async function worker() {
       player.plate='guest';
     }
     if (Number.isInteger(message.look)) player.look=Math.abs(message.look)%LOOKS;
+    return true;
   }
   function roomFor() {
     for (const room of rooms.values()) if (!room.host && !room.city && room.players.size + room.held.size < AUTO_CAPACITY) return room;
@@ -458,7 +466,8 @@ async function worker() {
   }
   function newRoom(host,city) {
     const code = host || city ? null : Array.from(randomBytes(8), byte => roomCodeAlphabet[byte & 31]).join('');
-    const room = { host, city, code, id: prefix + nextRoom++, createdAt: Date.now(), players: new Map(), held: new Map(), dirty: false };
+    const room = { host, city, code, id: prefix + nextRoom++, createdAt: Date.now(), players: new Map(), held: new Map(),
+      blockedAccounts: new Map(), joins: 0, peak: 0, dirty: false };
     rooms.set(room.id, room);
     stats.roomStarts++;
     if (code) process.send({ t: 'room-code-open', code, room: room.id });
@@ -466,6 +475,7 @@ async function worker() {
   }
   function removeEmptyRoom(room) {
     if (room.players.size || room.held.size || !rooms.delete(room.id)) return false;
+    if (OPS_KEY) process.send({ t: 'room-ended', room: roomSummary(room), at: Date.now() });
     if (room.code) process.send({ t: 'room-code-close', code: room.code });
     if (room.host) process.send({ t: 'hosted-room-closed', key: room.host.key });
     if (room.city) process.send({ t: 'paid-room-closed', code: room.city.code, revision:room.cityRevision });
@@ -491,14 +501,25 @@ async function worker() {
     const message = JSON.stringify({ t: 'roster', players: [...room.players.values()].filter(p => p.name).map(p => [p.id, p.name, p.look, p.outfit ?? null, p.away, p.plate]) });
     for (const p of room.players.values()) send(p.socket, message);
   }
+  function roomSummary(room) {
+    return { id: room.id, name: displayName(room), capacity: capacityOf(room), worker: cluster.worker.id,
+      createdAt: room.createdAt, theme: room.host?.theme, kind: room.city?.kind, reserved: room.held.size,
+      code: room.city?.code ?? room.code, joins: room.joins, peak: room.peak, blocked: [...room.blockedAccounts.values()],
+      players: [...room.players.values()].map(p => ({ id: p.connection, name: p.name, joinedAt: p.joinedAt, country: p.country,
+        zone: p.zone, rttMs: p.rttMs, away: p.away, account: Boolean(p.account) })),
+    };
+  }
+
+  function recordJoin(room, player) {
+    room.players.set(player.id, player);
+    room.joins++;
+    room.peak = Math.max(room.peak, room.players.size);
+  }
+
   function load(includeRooms = false) {
     let players = 0, seats = 0;
     for (const room of rooms.values()) { players += room.players.size; if (!room.host && !room.city) seats += Math.max(0, AUTO_CAPACITY - room.players.size - room.held.size); }
-    const roomList = includeRooms && OPS_KEY ? [...rooms.values()].map(room => ({
-      id: room.id, name: displayName(room), capacity:capacityOf(room), worker: cluster.worker.id, createdAt: room.createdAt, theme: room.host?.theme, kind: room.city?.kind, reserved: room.held.size,
-      players: [...room.players.values()].map(p => ({ id: p.connection, name: p.name, joinedAt: p.joinedAt, country: p.country,
-        zone: p.zone, rttMs: p.rttMs, away: p.away })),
-    })) : undefined;
+    const roomList = includeRooms && OPS_KEY ? [...rooms.values()].map(roomSummary) : undefined;
     process.send({ t: 'load', players, seats, rooms: roomList, stats: { ...stats, players, rooms: rooms.size, tickMs: round(stats.tickMs), lagMs: round(stats.lagMs), rssMb: Math.round(process.memoryUsage().rss / 1048576) } });
   }
 
@@ -514,7 +535,7 @@ async function worker() {
       country: typeof country === 'string' && /^[A-Z]{2}$/.test(country) && country !== 'XX' ? country : null,
       zone: null, joinedAt: Date.now(), pingAt: null, rttMs: null, heard: 0, budget: BUDGET, alive: true };
     if (moved) Object.assign(player, moved);
-    room.players.set(player.id, player);
+    recordJoin(room, player);
     stats.joined++;
     if(!moved){
       const region=player.country??'ZZ';
@@ -537,12 +558,21 @@ async function worker() {
       return { ok: true };
     }
     if (command === 'release') { if (target) releaseSeat(target, ticket); return { ok: true }; }
+    if (action === 'unblock') {
+      for (const [account, block] of source?.blockedAccounts ?? []) {
+        if (block.id !== connection) continue;
+        source.blockedAccounts.delete(account);
+        load(true);
+        return { ok: true };
+      }
+      return { error: 'This account is no longer blocked.' };
+    }
     if (!player || player.socket.readyState !== 1) return { error: 'This player has already left the room.' };
     if (command === 'capture') {
       if (player.transfer) return { error: 'Another move is already underway.' };
       player.transfer = ticket;
-      const { connection, name, plate, look, outfit, at, country, zone, joinedAt } = player;
-      return { player: { connection, name, plate, look, outfit, at, country, zone, joinedAt } };
+      const { connection, name, plate, look, outfit, at, country, zone, joinedAt, account } = player;
+      return { player: { connection, name, plate, look, outfit, at, country, zone, joinedAt, account } };
     }
     if (command === 'handoff' || command === 'cancel' || command === 'finish') {
       if (player.transfer !== ticket) return { error: 'This transfer expired.' };
@@ -552,18 +582,26 @@ async function worker() {
       return { ok: true };
     }
     if (player.transfer) return { error: 'A move is already underway.' };
-    if (action === 'kick') {
-      player.socket.close(4003, 'Removed by moderator');
-      leave(player);
+    if (action === 'kick' || action === 'block') {
+      if (action === 'block') {
+        if (!player.account) return { error: 'Guest connections can only be kicked.' };
+        source.blockedAccounts.set(player.account, { id: connection, name: player.name, at: Date.now() });
+      }
+      for (const peer of source.players.values()) {
+        if (peer !== player && !(action === 'block' && peer.account === player.account)) continue;
+        peer.socket.close(4003, action === 'block' ? 'Account blocked from this room' : 'Removed by moderator');
+        leave(peer);
+      }
       load(true);
       return { ok: true };
     }
     const next = destination === 'new' ? newRoom() : target;
     if (!next || next === source || next.players.size + next.held.size >= capacityOf(next)) return { error: 'The destination is full or unavailable.' };
+    if (next.blockedAccounts.has(player.account)) return { error: 'The account is blocked in that destination room.' };
     leave(player);
     activity(player, Date.now());
     player.room = next;
-    next.players.set(player.id, player);
+    recordJoin(next, player);
     player.voice=null;
     welcome(player);
     roster(next);
@@ -673,7 +711,7 @@ async function worker() {
     let message;
     try { message = JSON.parse(data); } catch { return; }
     if (message?.t === 'hi' && !player.name) {
-      applyPlayerProfile(player,message);
+      if (!applyPlayerProfile(player,message)) return;
       if(typeof message.recreationId==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(message.recreationId))
         player.recreationId=message.recreationId;
       player.outfit = wardrobe(message.wardrobe);
@@ -681,7 +719,7 @@ async function worker() {
       player.zone = typeof zone === 'string' && zone.length <= 64 && /^(?:UTC|[A-Za-z_]+(?:\/[A-Za-z0-9_+\-]+)+)$/.test(zone) ? zone : null;
       roster(player.room);
     } else if (message?.t === 'player-profile' && player.name) {
-      applyPlayerProfile(player,message);
+      if (!applyPlayerProfile(player,message)) return;
       roster(player.room);
     } else if (message?.t === 'wardrobe' && player.name) {
       const outfit = wardrobe(message.token);
@@ -806,6 +844,7 @@ async function worker() {
       if ((message.host || message.codeRoom || message.city) &&
           (!target || target.players.size + target.held.size >= capacityOf(target))) { socket.destroy(); return; }
       if (reserved && !target) { socket.destroy(); return; }
+      if (target?.blockedAccounts.has(message.moved?.account)) { socket.destroy(); return; }
       const request = new http.IncomingMessage(socket);
       Object.assign(request, { method: 'GET', url: '/rooms', headers: message.headers });
       wss.handleUpgrade(request, socket, Buffer.from(message.head, 'base64'), webSocket => {

@@ -37,6 +37,7 @@ import { accraBrands } from './accra-brand-catalog.js';
 import { catalogThumbnail } from './accra-brand-media.js';
 import { createGardenWalk } from './garden-walk.js';
 import { createShopCounter } from './shop-counter.js';
+import { createWooSandbox, wooSandboxEnabled, wooSandboxName } from './woo-sandbox.js';
 import { isNkutoShop } from './nkuto-dialogue.js';
 import { createMyOrders, SHOPPER_STATUS } from './real-shop.js';
 import { progress } from './progress.js';
@@ -78,7 +79,8 @@ const storesReady = loadRealStores();
 const boutiqueReady = api('/boutique').catch(() => null);
 const visitParams = new URLSearchParams(location.search);
 const entryPreview = visitParams.get('entry-preview') === '1';
-const sharedStreet = !entryPreview && (import.meta.env.VITE_PREVIEW_MULTIPLAYER === '1' || visitParams.has('online') || visitParams.get('enter') === '1');
+const sandboxArrival = wooSandboxEnabled && visitParams.get('woo-sandbox') === '1';
+const sharedStreet = !entryPreview && !sandboxArrival && (import.meta.env.VITE_PREVIEW_MULTIPLAYER === '1' || visitParams.has('online') || visitParams.get('enter') === '1');
 
 const initialVoice = sharedStreet && readVoicePreferences().enabled;
 
@@ -142,6 +144,7 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
         </section>
         <section class="hud-menu-group" aria-label="Shopping">
           <h2>Shopping</h2>
+          ${wooSandboxEnabled ? '<button type="button" id="woo-sandbox-button" class="visit-sound" aria-haspopup="dialog" aria-controls="shop-counter" disabled>' + wooSandboxName + '</button>' : ''}
           <button type="button" id="my-orders-button" class="visit-sound" aria-haspopup="dialog" aria-controls="my-orders" disabled>My orders</button>
           <a href="?city=tradecity&boutique=1" class="visit-sound">Boutique</a>
         </section>
@@ -496,6 +499,19 @@ const shopHelp=shopVoice(shopVoiceDialog,document.querySelector('#shop-voice-pro
   },
 });
 const retail = createShopCounter(shopDialog,resumeWalk,openOrders,shopHelp,cue=>audio.feedback(cue));
+const wooCounter = wooSandboxEnabled ? createWooSandbox(shopDialog,cue=>audio.feedback(cue)) : null;
+const wooButton = document.querySelector('#woo-sandbox-button');
+function openWooSandbox() {
+  if (modalOpen() || liftControl?.busy()) return;
+  setHudMenu(false);
+  atlas.manual();
+  resetInputs();
+  wooCounter.open();
+}
+if (wooButton) {
+  wooButton.onclick = openWooSandbox;
+  shopDialog.addEventListener('close', wooCounter.close);
+}
 const myOrders = createMyOrders(ordersDialog, resumeWalk);
 function openOrders(code, fromPayment = false) {
   if (modalOpen() || liftControl?.busy()) return;
@@ -2081,6 +2097,8 @@ async function run(profile, openVoice) {
   setInterval(updateActiveOrders, 15_000);
   window.addEventListener('focus', updateActiveOrders);
   playing = true;
+  if (wooButton) wooButton.disabled = false;
+  if (sandboxArrival) openWooSandbox();
   ordersButton.disabled = false;
   guideButton.disabled = false;
   lastHint = null; locationLabel.textContent = '';

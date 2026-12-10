@@ -2,11 +2,14 @@ import { api,busy, clear, clock, field, h, sheet, toast } from './kit.js';
 import { rowLink, section, table } from './operations.js';
 import './room-analytics.css';
 import {customRoomPanel} from './studio-rooms.js';
+import { formatRoomCode } from '../../server/room-names.mjs';
 
 const regions = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' });
 let sectionId='live';
 const seats=(room,data)=>room.capacity??data.capacity;
 const count = value => value?.toLocaleString('en-GB') ?? '—';
+const actionLabel = { kick:'Kick', move:'Move', block:'Block account', unblock:'Unblock account' };
+const showCode = room => formatRoomCode(room.code) || room.code;
 const roomFetch = async (path, body) => {
   const response = await fetch(`/_ops/${path}`, { cache: 'no-store', signal: AbortSignal.timeout(body ? 11500 : 5000),
     ...(body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) });
@@ -89,23 +92,47 @@ function hardwarePanel(data) {
     stat('Latest peak tick', `${count(data.tickMs)} ms`), stat('Workers reporting', count(data.workers)), stat('Rate-limit removals', count(data.dropped))));
 }
 
-async function openRoom(id, refreshPage, defaultName = `Room ${id}`) {
+function historyPanel(room) {
+  return section('Room activity', room.closedAt ? h('small.muted', 'Closed ' + clock(room.closedAt)) : null,
+    h('div.ops-system-grid', stat('Opened', clock(room.createdAt)), stat('Peak occupancy', count(room.peak)), stat('Connections', count(room.joins))),
+    table('Recent occupancy changes', ['Time', 'Players online', 'Connections so far'],
+      [...(room.activity ?? [])].reverse().map(point => [clock(point.at), count(point.players), count(point.joins)]),
+      'Activity will appear as players connect.'));
+}
+
+async function openRoom(id, openedAt, refreshPage, defaultName = `Room ${id}`) {
   const body = h('div', h('p.muted', 'Loading room…'));
   const dialog = sheet(defaultName, body);
   async function render() {
     const data = await roomFetch('snapshot');
     if (!dialog.open) return;
-    const room = data.roomList.find(room => room.id === id);
-    if (!room) { clear(body, h('p.empty', 'This room closed after the last player left.')); return; }
+    const matchesRoom = room => room.id === id && room.createdAt === openedAt;
+    const room = data.roomList.find(matchesRoom);
+    if (!room) {
+      const past = data.roomHistory?.find(matchesRoom);
+      clear(body, past ? historyPanel(past) : h('p.empty', 'This room closed after the last player left.'));
+      return;
+    }
     const candidates = data.roomList.filter(other => other.id !== id && other.players.length + (other.reserved ?? 0) < seats(other,data));
-    clear(body, h('div.ops-room-meta', h('span', `${room.players.length} / ${seats(room,data)} players · Worker ${room.worker}`),
+    const code = showCode(room);
+    clear(body, h('div.ops-room-meta',
+      h('div.ops-cell-stack', h('span', `${room.players.length} / ${seats(room,data)} players · Worker ${room.worker}`),
+        code && h('span', 'Room code ', h('code', code), ' ', h('button.secondary', { type:'button',
+          onclick: () => navigator.clipboard.writeText(code).then(() => toast('Room code copied.')).catch(() => toast('Select the code to copy it.', 'error')),
+        }, 'Copy'))),
       h('button.secondary', { onclick: () => render().catch(error => toast(error.message, 'error')) }, 'Refresh roster')),
     table('Room players', ['Player', 'Country', 'Joined', 'Ping', 'Actions'], room.players.map(player => [
-      h('div.ops-cell-stack', player.name ?? 'Connecting…', player.away ? h('small.muted','Away') : null), h('div.ops-cell-stack', (player.country && regions.of(player.country)) || 'Country unavailable',
+      h('div.ops-cell-stack', player.name ?? 'Connecting…', h('small.muted', [player.account ? 'Account' : 'Guest', player.away && 'Away'].filter(Boolean).join(' · '))), h('div.ops-cell-stack', (player.country && regions.of(player.country)) || 'Country unavailable',
         player.zone ? h('small.muted', player.zone) : null), clock(player.joinedAt), player.rttMs == null ? '—' : `${player.rttMs} ms`,
       h('div.ops-player-actions', h('button.secondary', { onclick: () => confirmAction('move', room, player, candidates, updated) }, 'Move'),
-        h('button.danger', { onclick: () => confirmAction('kick', room, player, candidates, updated) }, 'Kick')),
-    ]), 'No players are connected.'));
+        h('button.danger', { onclick: () => confirmAction('kick', room, player, candidates, updated) }, 'Kick'),
+        player.account && h('button.danger', { onclick: () => confirmAction('block', room, player, candidates, updated) }, 'Block account')),
+    ]), 'No players are connected.'),
+    room.blocked?.length ? section('Blocked accounts', null,
+      table('Blocked accounts', ['Player', 'Blocked at', 'Action'], room.blocked.map(player => [
+        player.name, clock(player.at), h('button.secondary', { onclick: () => confirmAction('unblock', room, player, candidates, updated) }, 'Unblock'),
+      ]))) : null,
+    historyPanel(room.history ?? room));
   }
   async function updated() { await render(); refreshPage(); }
   try { await render(); } catch (error) { if (dialog.open) clear(body, h('p.empty', error.message)); }
@@ -114,19 +141,23 @@ async function openRoom(id, refreshPage, defaultName = `Room ${id}`) {
 function confirmAction(action, room, player, candidates, update) {
   const name = player.name ?? 'connecting player';
   const move = action === 'move';
+  const block = action === 'block';
+  const unblock = action === 'unblock';
   const destination = move ? h('select', h('option', { value: 'new' }, 'New room on this worker'),
-    candidates.map(other => h('option', { value: other.id }, `${other.id} · Worker ${other.worker} · ${other.players.length} players`))) : null;
+    candidates.map(other => h('option', { value: other.id }, `${other.name ?? other.id} · ${other.players.length} players`))) : null;
   const reason = h('textarea', { required: true, maxLength: 240, rows: 3 });
-  const button = h(`button.${move ? 'primary' : 'danger'}`, { type: 'submit' }, move ? 'Move player' : 'Remove from room');
-  const dialog = sheet(move ? `Move ${name}` : `Kick ${name}`, h('form.stack', { onsubmit: async event => {
+  const button = h(`button.${move || unblock ? 'primary' : 'danger'}`, { type: 'submit' }, move ? 'Move player' : actionLabel[action]);
+  const dialog = sheet(actionLabel[action] + ' · ' + name, h('form.stack', { onsubmit: async event => {
     event.preventDefault();
     await busy(button, async () => {
       const result = await roomFetch('moderate', { action, room: room.id, player: player.id, reason: reason.value.trim(), destination: destination?.value });
       dialog.close();
-      toast(move ? `${name} moved to ${result.room}.` : `${name} was removed from ${room.id}.`);
+      toast(move ? `${name} moved to ${result.room}.` : `${actionLabel[action]} completed for ${name}.`);
       await update();
     }).catch(() => {});
-  } }, destination ? field('Destination', destination, 'Rooms with an open seat.') : h('p.muted', 'This ends the current connection. The player can rejoin by reloading.'),
+  } }, destination ? field('Destination', destination, 'Rooms with an open seat.') : h('p.muted', block
+    ? 'This removes the signed-in account and blocks it until this room session closes or a moderator unblocks it.'
+    : unblock ? 'This account can rejoin the room.' : 'This ends the current connection. The player can rejoin by reloading.'),
   field('Reason for the moderation log', reason), h('div.actions', button)));
 }
 
@@ -166,9 +197,10 @@ export async function rooms(target) {
   ]);
   const refresh=()=>rooms(target).catch(error=>toast(error.message,'error'));
   const live=data?section('Active rooms',h('small.muted',`Updated ${clock(data.at)}`),
-    table('Active rooms',['Room','Occupancy','Opened','Worker'],data.roomList.map(room=>[
-      h('div.ops-cell-stack',rowLink(room.name||room.id,()=>openRoom(room.id,refresh,room.name)),
+    table('Active rooms',['Room','Code','Occupancy','Opened','Worker'],data.roomList.map(room=>[
+      h('div.ops-cell-stack',rowLink(room.name||room.id,()=>openRoom(room.id,room.createdAt,refresh,room.name)),
         h('small.muted',room.kind==='custom'?'Custom':room.kind==='clubhouse'?'Clubhouse':room.kind||room.theme?'Private':'Public')),
+      showCode(room) ? h('code', showCode(room)) : '—',
       h('div.ops-room-load',h('span',`${room.players.length} / ${seats(room,data)}`),
         h('meter',{value:room.players.length,min:0,max:Math.max(room.players.length,seats(room,data)),'aria-label':'Occupied seats'}),
         room.reserved?h('small.muted',room.reserved+' reserved'):null),
@@ -179,11 +211,15 @@ export async function rooms(target) {
     ['live','Live rooms',h('div.ops-room-view',live,voice?.reports.length?voicePanel(voice,refresh):null)],
     ['custom','Custom rooms',customRoomPanel(custom,refresh)],
     ['traffic','Traffic',data?trafficPanel(data):h('p.empty','Traffic data is unavailable.')],
-    ['server','Server & history',data?h('div.ops-room-view',
+    ['history','Room history',data?section('Recently closed rooms',null,
+      table('Closed rooms',['Room','Opened','Closed','Peak','Connections'],(data.roomHistory??[]).map(room=>[
+        rowLink(room.name||room.id,()=>sheet(room.name||room.id,historyPanel(room))),clock(room.createdAt),clock(room.closedAt),count(room.peak),count(room.joins),
+      ]),'Closed rooms will appear here as the server records them.')):h('p.empty','Room history is unavailable.')],
+    ['server','Server & moderation',data?h('div.ops-room-view',
       h('div.ops-system-layout',capacityPanel(data),hardwarePanel(data)),
       section('Moderation history',null,table('Room moderation history',
         ['Action','Room','Destination','Operator','Reason','Outcome','Time'],data.actions.map(event=>[
-          event.action==='kick'?'Kick':'Move',event.room,event.destination??'—',`Account #${event.operator}`,
+          actionLabel[event.action]??event.action,event.room,event.destination??'—',`Account #${event.operator}`,
           event.reason,event.outcome,clock(event.at),
         ]),'No room moderation actions yet.'))):h('p.empty','Server details are unavailable.')],
   ];

@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 
 import { phonePreview } from './tools/phone-preview.js';
+import { wooSandbox } from './tools/woo-sandbox.js';
 
 // Rapier's compat build carries its 3 MB WebAssembly as a base64 string inside the JavaScript.
 // For builds, swap that string for the real .wasm file (see visit-physics.js), so it downloads as
@@ -20,7 +21,7 @@ function rapierWasmFile() {
 }
 
 export default defineConfig({
-  plugins:[phonePreview(),rapierWasmFile()],
+  plugins:[phonePreview(),rapierWasmFile(),wooSandbox()],
   base: './',
   build: { rollupOptions: { input: { main: 'index.html', vendor: 'vendor.html', admin: 'admin.html', homePreview: 'home-preview.html', catalogPreview: 'catalog-preview.html', petPreview: 'pet-preview.html' } } },
   server: {

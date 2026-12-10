@@ -3,6 +3,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { appendFileSync, closeSync, fstatSync, openSync, readFileSync, readSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { roomAnalytics } from './room-analytics.mjs';
+import { roomHistory } from './room-history.mjs';
 
 const read = path => { try { return readFileSync(`/sys/fs/cgroup/${path}`, 'utf8').trim(); } catch { return ''; } };
 const numeric = value => value && /^\d+$/.test(value) ? Number(value) : null;
@@ -54,6 +55,7 @@ export function startRoomOperations({ key, port, auditPath, analyticsPath, capac
   const secret = Buffer.from(`Bearer ${key}`);
   const history = [];
   const analytics = roomAnalytics(analyticsPath);
+  const archive = roomHistory(auditPath + '.rooms.json');
   let lastSample = 0;
   function record(health, counters = []) {
     analytics.observe(health,counters);
@@ -72,7 +74,7 @@ export function startRoomOperations({ key, port, auditPath, analyticsPath, capac
     if (req.method === 'GET' && req.url === '/snapshot') {
       const { health, rooms, resources } = snapshot();
       if (!health) return json(503, { error: 'Room workers are starting.' });
-      return json(200, { ...health, roomList: rooms, capacity, openSeats: rooms.reduce((sum, room) => room.theme||room.kind ? sum : sum + Math.max(0,(room.capacity??capacity) - room.players.length - (room.reserved ?? 0)), 0),
+      return json(200, { ...health, roomList: rooms.map(room => ({ ...room, history: archive.forRoom(room) })), roomHistory: archive.archived(), capacity, openSeats: rooms.reduce((sum, room) => room.theme||room.kind ? sum : sum + Math.max(0,(room.capacity??capacity) - room.players.length - (room.reserved ?? 0)), 0),
         observedPeak: Math.max(health.players, ...history.map(point => point.players)), projectedPeak: projection(history, health.players),
         traffic: analytics.history(), activity: history, samples: history.length, since: history[0]?.at ?? health.at, resources, actions: recentActions(auditPath) });
     }
@@ -98,7 +100,7 @@ export function startRoomOperations({ key, port, auditPath, analyticsPath, capac
       } catch { return json(503, { error: 'The voice review log is unavailable.' }); }
     }
     const validRoom = value => typeof value === 'string' && /^w\d+r\d+$/.test(value);
-    if (!['kick', 'move'].includes(action) || !validRoom(room) || typeof player !== 'string' || !/^[a-f0-9-]{36}$/.test(player)
+    if (!['kick', 'move', 'block', 'unblock'].includes(action) || !validRoom(room) || typeof player !== 'string' || !/^[a-f0-9-]{36}$/.test(player)
       || (action === 'move' && destination !== 'new' && !validRoom(destination))
       || typeof reason !== 'string' || !reason.trim() || reason.length > 240 || typeof operator !== 'string' || !operator) {
       return json(400, { error: 'Choose a player and enter a reason.' });
@@ -113,5 +115,12 @@ export function startRoomOperations({ key, port, auditPath, analyticsPath, capac
   });
   server.requestTimeout = 5000;
   server.listen(port, () => console.log(`TradeCity room operations on :${port}`));
-  return { record, close: () => { analytics.save(); server.close(); } };
+  return {
+    record(health, counters, rooms = []) {
+      record(health, counters);
+      if (health.ok) archive.observe(rooms, health.at);
+    },
+    roomClosed: (room, at) => archive.close(room, at),
+    close: () => { analytics.save(); archive.save(); server.close(); },
+  };
 }

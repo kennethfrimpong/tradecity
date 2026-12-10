@@ -38,8 +38,8 @@ export function arm(person,side,pole,scale) {
   return limb(person,side+'Arm',side+'ForeArm',side+'Hand',pole??new THREE.Vector3(side==='Right'?1:-1,-.42,.12),scale);
 }
 
-export function leg(person,side) {
-  return limb(person,side+'UpLeg',side+'Leg',side+'Foot',new THREE.Vector3(side==='Right'?.14:-.14,0,-1));
+export function leg(person,side,pole) {
+  return limb(person,side+'UpLeg',side+'Leg',side+'Foot',pole??new THREE.Vector3(side==='Right'?.14:-.14,0,-1));
 }
 
 export function walkingContacts(person) {

@@ -39,6 +39,21 @@
 .real-form label { display: grid; gap: 5px; font-weight: 700; font-size: 13px; color: var(--tc-night); }
 .real-form input, .real-form select, .real-form textarea { font: inherit; font-size: 16px; line-height: 1.3; min-width: 0; padding: 10px; border: 2px solid var(--tc-night); border-radius: var(--tc-radius, 6px); background: var(--tc-white); color: var(--tc-night); min-height: 44px; }
 .real-form button.district-primary { min-height: 48px; }
+.woo-sandbox-counter .woo-sandbox-variant { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 13px; }
+.woo-sandbox-counter .woo-sandbox-variant select { min-height: 44px; padding: 0 8px; border: 1.5px solid var(--tc-night); border-radius: var(--tc-radius-sm); background: var(--tc-white); color: var(--tc-night); font: inherit; }
+.woo-sandbox-counter .woo-sandbox-item { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 8px 12px; }
+.woo-sandbox-item .quantity { grid-column: 2; }
+.woo-sandbox-copy { grid-column: 2; min-width: 0; }
+.woo-sandbox-counter .woo-sandbox-photo, .woo-sandbox-counter .woo-sandbox-item-name { padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+.woo-sandbox-item-name { font: inherit; font-weight: 800; text-align: start; }
+.woo-sandbox-photo img { display: block; width: clamp(64px, 18vw, 104px); aspect-ratio: 1; object-fit: cover; border-radius: var(--tc-radius-sm); }
+.woo-sandbox-counter .woo-sandbox-price { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+.woo-sandbox-gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.woo-sandbox-gallery:empty { display: none; }
+.woo-sandbox-gallery img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--tc-radius-sm); }
+.woo-sandbox-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; font-size: 13px; }
+.woo-sandbox-facts dt { font-weight: 800; }
+.woo-sandbox-facts dd { margin: 0; overflow-wrap: anywhere; }
 .real-ways { display: grid; grid-template-columns: 1fr 1fr; border: 2px solid var(--tc-night); }
 .real-ways button { min-height: 44px; border: 0; background: var(--tc-white); color: var(--tc-night); font: 750 15px var(--tc-body); }
 .real-ways button + button { border-left: 2px solid var(--tc-night); }
