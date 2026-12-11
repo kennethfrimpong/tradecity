@@ -1,10 +1,6 @@
 import { h } from './business/kit.js';
 
-export const adPalettes = {
-  forest:['#1e3932','#f4dfad'],
-  indigo:['#293751','#e5e4ff'],
-  clay:['#603427','#ffdbac'],
-};
+import { adPalettes, artworkUrl, hasCreative } from './ad-artwork.js';
 
 let rows=new Map(), refreshAt=0, loading;
 const subscribers=new Set();
@@ -31,9 +27,13 @@ export function refreshCreatives() {
 
 export function gameSponsor(id) {
   const creative=creativeFor(id);
-  if(!creative?.enabled||!creative.headline)return null;
+  if(!creative?.enabled||!hasCreative(creative))return null;
   const [base,ink]=adPalettes[creative.palette]??adPalettes.forest;
   const element=h('div.game-sponsor',{dataset:{placement:id},style:`--sponsor-base:${base};--sponsor-ink:${ink}`},
     h('small','Sponsored'),h('strong',creative.headline),creative.byline?h('span',creative.byline):null);
+  if(creative.hasImage){
+    const image=h('img',{alt:creative.headline||'Sponsor artwork',src:artworkUrl(creative)});
+    image.onload=()=>{element.classList.add('with-art');element.replaceChildren(h('small','Sponsored'),image);};
+  }
   return element;
 }

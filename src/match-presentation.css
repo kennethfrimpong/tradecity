@@ -86,3 +86,9 @@
 .match-result-note > .ui-icon{color:#825e28;margin-top:2px}
 .match-result-note div{display:grid;gap:3px}
 @media(max-width:430px){.match-result-body{gap:10px;padding:10px}.match-result-actions button{gap:6px}}
+.game-sponsor.with-art{position:relative;display:grid;place-items:center;padding:0;overflow:hidden}
+.game-sponsor.with-art img{display:block;max-height:76px;width:100%;object-fit:contain;aspect-ratio:5}
+.game-sponsor.with-art small{position:absolute;left:0;bottom:0;background:#14151bcc;color:#fff;padding:2px 5px;font-size:9px}
+.ludo-yard .game-sponsor.with-art{display:block;pointer-events:none;max-height:24%}
+.ludo-yard .game-sponsor.with-art img{aspect-ratio:4;max-height:34px}
+.ludo-yard .game-sponsor.with-art small{font-size:7px;padding:1px 2px}

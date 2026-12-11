@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createTerraceGames } from './terrace-games.mjs';
-import { createTrotroDispatch } from './trotro-dispatch.mjs';
 import { ludoCell, ludoTrack, newTableGame, npcTableMove, owareMoves, tableMove } from '../src/terrace-rules.js';
 import { parkGameTables } from '../src/accra-park-layout.js';
-import { dispatchArrival, dispatchStops } from '../src/dispatch-route.js';
 
 test('Oware sows counterclockwise, feeds an empty opponent and skips a grand slam', () => {
   const state=newTableGame('oware',2);
@@ -104,55 +102,6 @@ test('two Chess tables in one room start independent clocks and rank a checkmate
   time+=600_000;games.tick(room,time);
   assert.equal(last(c,'table-state').round.result,'Time expired');
   assert.equal(last(d,'table-state').round.winner,1);
-});
-
-test('driver and mate complete three stops and collect each fare once', () => {
-  let time=1;
-  const {x,z}=dispatchArrival;
-  const {room,players:[a,b],send}=fixture([[x,0,z],[x,0,z]]);
-  const dispatch=createTrotroDispatch(send,()=>{},{now:()=>time});
-  const action=(player,action)=>dispatch.receive(player,{t:'dispatch-action',action});
-  dispatch.receive(a,{t:'dispatch-claim',role:'driver'});
-  dispatch.receive(b,{t:'dispatch-claim',role:'mate'});
-  dispatch.receive(a,{t:'dispatch-start'});
-  assert.equal(a.dispatchCrew,true);
-  action(a,'floor');
-  assert.equal(last(b,'dispatch-state').state.open,false);
-  const tick=(input=0)=>{
-    dispatch.receive(a,{t:'dispatch-control',input});
-    time+=100;
-    dispatch.tick(room,time,.1);
-  };
-  for(let stop=0;stop<3;stop++){
-    if(stop===2){
-      action(b,'floor');
-      action(b,'alight');
-      action(b,'floor');
-      action(b,'ready');
-      break;
-    }
-    if(stop===1){
-      action(b,'floor');
-      action(b,'alight');
-    }
-    for(const command of stop===0?['call','floor','board','floor']:['call','board','floor'])action(b,command);
-    action(b,'fares');
-    action(b,'fares');
-    action(b,'ready');
-    for(let i=0;i<250;i++){
-      tick(1);
-      if(i===1){
-        tick(-1);
-        action(b,'signal');
-      }
-      if(last(a,'dispatch-bus').bus.phase==='stop')break;
-    }
-    assert.ok(Math.abs(last(a,'dispatch-bus').bus.x-dispatchStops[stop+1].x)<1);
-  }
-  assert.equal(a.dispatchCrew,false);
-  assert.equal(last(a,'dispatch-exit').summary.boarded,8);
-  assert.equal(last(b,'dispatch-exit').summary.fares,2000);
-  assert.equal(last(b,'dispatch-exit').summary.count,0);
 });
 
 test('choosing to leave a live Chess match resigns it, while a dropped connection records nothing', () => {

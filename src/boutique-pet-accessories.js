@@ -75,7 +75,7 @@ function fitEyes(mesh, scale) {
 
 export function dressBoutiquePet(group,id){
   const dog=id==='koko-beagle', cat=id==='miso-calico';
-  const {metal,cloth,engraving}=surfaces(dog);
+  const {metal,cloth,engraving}=dog||cat?surfaces(dog):{};
   const neck=group.getObjectByName('Neck2');
   const materials=new Set(), geometries=[];
   group.traverse(node=>{
@@ -83,13 +83,15 @@ export function dressBoutiquePet(group,id){
     node.castShadow=true;node.frustumCulled=false;
     const original=node.material;
     if(original.name.startsWith('Eye_')){
-      geometries.push(fitEyes(node,cat?.78:dog?.95:.82));
-      const eye=original.clone();eye.roughness=.34;
+      geometries.push(fitEyes(node,cat?.72:dog?.95:id==='lop-eared-rabbit'?.61:.68));
+      const eye=original.clone();eye.roughness=.23;
       node.material=eye;materials.add(eye);
     }
     if(original.name==='Fur'){
       const fur=original.clone();
-      fur.normalScale.multiplyScalar(.55);
+      fur.normalScale.multiplyScalar(.38);
+      fur.color.multiplyScalar(.94);
+      if(fur.map)fur.map.anisotropy=4;
       fur.roughness=.88;node.material=fur;materials.add(fur);
     }
     if(original.name==='Whisker'){

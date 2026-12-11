@@ -1,0 +1,39 @@
+.game-discovery {
+  padding: 4px clamp(18px, 5vw, 52px);
+  background: #14112b;
+  color: #f7f1ff;
+  font: 500 15px/1.5 system-ui, sans-serif;
+}
+.game-discovery a { display: inline-flex; align-items: center; min-height: 44px; color: #e4d8f3; text-underline-offset: .18em; }
+.game-guide {
+  color-scheme: light dark;
+  margin: 0;
+  background: light-dark(#f9f4e9, #191b1e);
+  color: light-dark(#251e30, #f7f1ff);
+  font: 500 17px/1.6 system-ui, sans-serif;
+}
+.game-guide a { color: inherit; }
+.game-guide :is(header, main) { width: min(100% - 36px, 1024px); margin-inline: auto; }
+.game-guide header { padding: 22px 0; }
+.game-guide-brand { display: inline-flex; align-items: center; gap: 9px; font-weight: 850; text-decoration: none; }
+.game-guide-brand img { flex: none; }
+.game-guide-hero { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: center; }
+.game-guide h1 { margin: 0; font-size: clamp(38px, 6vw, 70px); line-height: 1.02; letter-spacing: -.05em; }
+.game-guide h2 { margin: 0 0 8px; font-size: 24px; }
+.game-guide p { margin: 13px 0; }
+.game-guide-hero figure { margin: 0; }
+.game-guide-hero figure img { display: block; width: 100%; height: auto; border-radius: 10px; }
+.game-guide-hero figcaption { font-size: 13px; margin-top: 6px; }
+.game-guide-play { display: inline-block; padding: 11px 17px; border-radius: 6px; background: #ffcf57; color: #21172c !important; font-weight: 800; text-decoration: none; }
+.game-guide-rules { max-width: 68ch; padding: 30px 0; }
+.game-guide-rules ol { padding-inline-start: 24px; }
+.game-guide-rules li { margin-bottom: 6px; }
+.game-guide nav { display: flex; flex-wrap: wrap; gap: 10px 20px; padding: 16px 0 28px; border-top: 1px solid light-dark(#c6b7bf, #59515d); }
+.game-directory { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin: 32px 0; }
+.game-directory ul { margin: 0; padding: 0; list-style: none; }
+.game-directory li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; min-height: 46px; border-bottom: 1px solid light-dark(#c6b7bf, #59515d); }
+.game-directory li a { padding-block: 7px; text-underline-offset: .19em; }
+.game-directory li a:first-child { font-weight: 700; }
+.game-directory .game-rules-link { color: light-dark(#5b3e74, #dbc4ed); font-size: .88em; }
+@media (max-width: 690px) { .game-guide-hero { grid-template-columns: 1fr; gap: 18px; } }
+@media (max-width: 540px) { .game-directory { grid-template-columns: 1fr; } }

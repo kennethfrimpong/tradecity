@@ -1,10 +1,12 @@
 import { bodyLimit } from 'hono/body-limit';
+import sharp from 'sharp';
 import { z } from 'zod';
 import type { Route } from './app.ts';
 import { requireAdmin } from './auth.ts';
-import { notFound, conflict } from './lib/errors.ts';
+import { badRequest, notFound, conflict } from './lib/errors.ts';
 
 const creative = z.object({
+  removeImage: z.boolean().optional(),
   enabled: z.boolean(),
   headline: z.string().trim().max(48),
   byline: z.string().trim().max(76),
@@ -12,8 +14,23 @@ const creative = z.object({
   revision: z.number().int().min(0),
 });
 
+async function transcode(file: File) {
+  if (!file.size || file.size > 2*1024*1024) throw badRequest('image_size','Choose an image up to 2 MB.');
+  try {
+    const image=sharp(Buffer.from(await file.arrayBuffer()), {limitInputPixels:16_000_000,failOn:'warning'});
+    const meta=await image.metadata();
+    if(!['jpeg','png','webp'].includes(meta.format) || (meta.pages??1)>1) throw Error();
+    const bytes=await image.rotate().resize(1280,1280,{fit:'inside',withoutEnlargement:true})
+      .webp({quality:85}).toBuffer();
+    if(bytes.length<=524288)return bytes;
+    return await sharp(bytes).resize(768,768,{fit:'inside'}).webp({quality:76}).toBuffer();
+  } catch {
+    throw badRequest('bad_image','Choose a valid still JPEG, PNG or WebP image up to 16 megapixels.');
+  }
+}
+
 export const adPlacementRoutes: Route = (app,{sql,now})=>{
-  const read=()=>sql`select id,enabled,headline,byline,palette,revision from ad_placements order by id`;
+  const read=()=>sql`select id,enabled,headline,byline,palette,revision, artwork is not null as "hasImage" from ad_placements order by id`;
   let snapshot: Promise<Awaited<ReturnType<typeof read>>> | undefined;
   let expires=0;
   app.get('/ad-placements',async c=>{
@@ -27,13 +44,34 @@ export const adPlacementRoutes: Route = (app,{sql,now})=>{
     }
     return c.json({placements:await snapshot});
   });
-  app.put('/admin/ad-placements/:id',bodyLimit({maxSize:1600}),async c=>{
+  app.get('/ad-placements/:id/image/:revision',async c=>{
+    const revision=c.req.param('revision');
+    if(!/^\d{1,9}$/.test(revision))throw notFound();
+    const [row]=await sql`select artwork,enabled from ad_placements
+      where id=${c.req.param('id')} and revision=${Number(revision)}`;
+    if(!row?.artwork)throw notFound();
+    if(!row.enabled)requireAdmin(c);
+    return new Response(new Uint8Array(row.artwork),{headers:{
+      'Content-Type':'image/webp','X-Content-Type-Options':'nosniff',
+      'Cache-Control':row.enabled?'public, max-age=300':'private, no-store',
+    }});
+  });
+  app.put('/admin/ad-placements/:id',bodyLimit({maxSize:2*1024*1024+8192}),async c=>{
     const admin=requireAdmin(c);
     const id=c.req.param('id');
-    const data=creative.parse(await c.req.json().catch(()=>null));
+    const multipart=c.req.header('content-type')?.startsWith('multipart/form-data');
+    const form=multipart?await c.req.formData().catch(()=>null):null;
+    const data=creative.parse(multipart
+      ? await Promise.resolve().then(()=>JSON.parse(String(form?.get('creative')))).catch(()=>null)
+      : await c.req.json().catch(()=>null));
+    const file=form?.get('image');
+    if(multipart && (!(file instanceof File)||data.removeImage))throw badRequest('bad_image','Choose one image.');
+    const image=file instanceof File?await transcode(file):null;
+    if(image && image.length>524288)throw badRequest('image_size','Try a smaller image.');
     const [placement]=await sql`update ad_placements set enabled=${data.enabled}, headline=${data.headline},
+      artwork=case when ${data.removeImage??false} then null else coalesce(${image}::bytea,artwork) end,
       byline=${data.byline},palette=${data.palette},revision=revision+1,updated_by=${admin.id},updated_at=${now()}
-      where id=${id} and revision=${data.revision} returning id,enabled,headline,byline,palette,revision`;
+      where id=${id} and revision=${data.revision} returning id,enabled,headline,byline,palette,revision, artwork is not null as "hasImage"`;
     if(placement){snapshot=undefined;return c.json({placement});}
     const [existing]=await sql`select id from ad_placements where id=${id}`;
     if(!existing)throw notFound();

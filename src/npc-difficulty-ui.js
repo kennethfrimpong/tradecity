@@ -50,7 +50,7 @@ export function npcDifficultyPicker(game) {
   }}, options);
   const refresh = () => {
     hint.textContent = entry.choice === 'adaptive' && !entry.recommendation
-      ? 'Starts on Medium and adjusts after your first full match.'
+      ? 'Adjusts after your first match.'
       : '';
     hint.hidden = !hint.textContent;
   };

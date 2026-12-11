@@ -201,11 +201,11 @@ export function buildAccraPark(builder, m, scene, paintedSign) {
     cylinder(x,1.55,z,.047,.08,3.1,castIron,flat);
     cylinder(x,3.07,z,.15,.103,.26,amber,flat,8);
     cylinder(x,3.26,z,.074,.223,.14,dark,flat,8);
-    block(x,z,.13,.13,0,3.1);
+    block(x,z,.15,.15,0,3.1,true);
   }
   for(const [i,[x,z,h]] of parkTrees.entries()){
     const radius=h*.051;
-    block(x,z,radius*2,radius*2,0,h);
+    block(x,z,radius*2,radius*2,0,h,true);
     cylinder(x,.012,z,radius+.32,radius+.34,.022,m.soil,flat);
     if(i%2)continue;
     for(let n=0;n<4;n++){
@@ -303,11 +303,10 @@ export function buildAccraPark(builder, m, scene, paintedSign) {
   box(terraceBoard.x+.19,1.12,terraceBoard.z,.17,2.24,.17,castIron);
   block(terraceBoard.x+.19,terraceBoard.z,.19,.19,0,2.25);
   box(terraceAdBoard.x,terraceAdBoard.y,terraceAdBoard.z+.065,3.44,1.78,.16,dark);
+  block(terraceBoard.x+.085,terraceBoard.z,.16,3.04,terraceBoard.y-.71,terraceBoard.y+.71,true);
+  block(terraceAdBoard.x,terraceAdBoard.z+.065,3.44,.16,terraceAdBoard.y-.89,terraceAdBoard.y+.89,true);
   for(const support of [-1.24,1.24]){
-    box(terraceBoard.x+.085,terraceBoard.y,terraceBoard.z,.16,1.42,3.04,dark);
-  box(terraceBoard.x+.19,1.12,terraceBoard.z,.17,2.24,.17,castIron);
-  block(terraceBoard.x+.19,terraceBoard.z,.19,.19,0,2.25);
-  box(terraceAdBoard.x+support,.88,terraceAdBoard.z+.16,.13,1.76,.16,castIron);
+    box(terraceAdBoard.x+support,.88,terraceAdBoard.z+.16,.13,1.76,.16,castIron);
     block(terraceAdBoard.x+support,terraceAdBoard.z+.16,.16,.19,0,1.77);
   }
   buildParkEventSites(builder,m,paintedSign);

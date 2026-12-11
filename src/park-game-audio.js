@@ -27,7 +27,7 @@ export function createParkGameAudio(audio, listener, spectators, rivals, localCo
     const nearby=spectators(x,z);
     const real=rivals(x,z);
     const total=nearby+real;
-    const final=['finish','draw','maze','pilolo','seek','dispatch'].includes(comment);
+    const final=['finish','draw','maze','pilolo','seek'].includes(comment);
     if(total>0&&now-(lastReaction.get(key)??-Infinity)>(final?1800:5300)){
       lastReaction.set(key,now);
       cue('game-crowd-'+kind,x,z, Math.min(.85,.18+total*.085), 13);
@@ -61,11 +61,10 @@ export function createParkGameAudio(audio, listener, spectators, rivals, localCo
   return {
     board,
     local(table,game,round){board(table,boardSound(game,round),boardReaction(game,round));},
-    activities({maze,seek,dispatch}){
+    activities({maze,seek}){
       if(!audio.enabled)return;
       highlight('maze',maze.phase,[listener.x,listener.z]);
       highlight('seek',seek.state?.phase,[listener.x,listener.z]);
-      highlight('dispatch',dispatch.result?'finished':dispatch.state?.phase,[listener.x,listener.z]);
     },
     cancel(){
       for(const id of timers)clearTimeout(id);

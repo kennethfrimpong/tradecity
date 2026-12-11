@@ -112,24 +112,35 @@ export const field = (label, input, hint) => h('label.field', h('span', label), 
 export const toggle = (label, checked, onchange) => h('label.toggle', h('input', { type: 'checkbox', checked, onchange }), h('span', label));
 
 // ── Sign-in ────────────────────────────────────────────────────────────────────────────────
-export function signInCard(root, { title, intro, onSignedIn, emailOnly = false }) {
+export function signInCard(root, { title, intro, onSignedIn, emailOnly = false, compact = false }) {
   const address = h('input', { type: emailOnly?'email':'text', autocomplete: emailOnly?'email':'tel email', inputMode: 'email', placeholder: emailOnly?'you@example.com':'024 123 4567 or you@example.com', required: true });
   const code = h('input', { type: 'text', inputMode: 'numeric', autocomplete: 'one-time-code', maxLength: 6, pattern: '\\d{6}', placeholder: '6-digit code', required: true });
-  const note = h('p.muted');
-  const send = h('button.primary', { type: 'submit' }, 'Send me a code');
-  const verify = h('button.primary', { type: 'submit' }, 'Sign in');
+  const note = h('p.muted', { role: 'status' });
+  const send = h(compact?'button.district-primary':'button.primary', { type: 'submit' }, compact?'Send code':'Send me a code');
+  const verify = h(compact?'button.district-primary':'button.primary', { type: 'submit' }, compact?'Verify code':'Sign in');
+  async function submit(button, work) {
+    if (!compact) return busy(button, work);
+    button.disabled = true;
+    note.textContent = '';
+    try { await work(); }
+    catch (error) { note.textContent = error.message; }
+    finally { button.disabled = false; }
+  }
   const step2 = h('form.stack', { hidden: true, onsubmit: async e => {
     e.preventDefault();
-    await busy(verify, async () => { await api('/auth/verify', { method: 'POST', body: { address: address.value, code: code.value } }); onSignedIn(); });
-  } }, field('Code', code), verify, h('button.link', { type: 'button', onclick: () => { step2.hidden = true; step1.hidden = false; } }, 'Use a different number or email'));
+    await submit(verify, async () => { await api('/auth/verify', { method: 'POST', body: { address: address.value, code: code.value } }); onSignedIn(); });
+  } }, field('Code', code), verify, h(compact?'button.player-secondary':'button.link', { type: 'button', onclick: () => {
+    step2.hidden = true; step1.hidden = false; note.textContent = ''; address.focus();
+  } }, emailOnly?'Use another email':'Use a different number or email'));
   const step1 = h('form.stack', { onsubmit: async e => {
     e.preventDefault();
-    await busy(send, async () => {
+    await submit(send, async () => {
       const r = await api('/auth/code', { method: 'POST', body: { address: address.value } });
       note.textContent = `We sent a code to ${r.sentTo}.`;
       step1.hidden = true; step2.hidden = false; code.focus();
     });
   } }, field(emailOnly?'Email address':'Phone number or email',address,emailOnly?null:'Use email if you don’t have a Ghana phone number.'),send);
-  clear(root, h('section.signin.board', signInBrand(), h('h1', title), h('p', intro), step1, note, step2));
+  clear(root, h(compact?'section.world-vote-auth':'section.signin.board', compact?null:signInBrand(),
+    h(compact?'h3':'h1', title), h('p', intro), step1, note, step2));
   address.focus();
 }

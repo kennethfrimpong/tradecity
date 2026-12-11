@@ -87,7 +87,7 @@ export function createLakesideGolfView(scene,player,goTo,leave,golfer,services){
   }
   function timing(now){return (1-Math.cos((now-gaugeStart)/1100*2*Math.PI))*.5;}
   function begin(){
-    if(!ready||windup||!addressing||services.driving())return;
+    if(!ready||windup||!addressing||services.driving()||services.paused())return;
     aerial=false;
     const now=performance.now();
     if(!assisted&&gaugeStart===null){gaugeStart=now;refresh();return;}
@@ -238,6 +238,8 @@ export function createLakesideGolfView(scene,player,goTo,leave,golfer,services){
       if(!reduced.matches)art.trail(playing.hole,frames,playing.index,focus);
       dx=Math.cos(shot.angle*rad)*playing.hole.direction;dz=Math.sin(shot.angle*rad);
     }else art.clearTrail();
+    const portrait=innerWidth<innerHeight*.85;
+    cameraRig.fov=portrait&&!aerial?62:55;
     if(aerial){
       const h=activeHole;
       dest.copy(ballPoint(h,h.length*.49,0));dest.y+=Math.max(66,65*innerHeight/innerWidth);dest.z+=29;
@@ -245,10 +247,12 @@ export function createLakesideGolfView(scene,player,goTo,leave,golfer,services){
     }else if(playing||addressing&&ready||windup){
       const putting=(shot?.club??club)==='putter';
       const flight=playing&&playing.launched&&!putting;
-      const behind=flight?7:putting?3.1:5.4,side=flight?.7:1.05;
+      const behind=flight?7:putting?3.1:5.4,side=flight?.7:portrait?.54:1.05;
       dest.set(focus.x-dx*behind-dz*side,0,focus.z-dz*behind+dx*side);
       dest.y=Math.max(groundAt(dest.x,dest.z),focus.y)+(flight?3.3:putting?1.04:1.85);
-      look.set(focus.x+dx*(flight?2:5),focus.y+(flight?.25:putting?.32:1.4),focus.z+dz*(flight?2:5));
+      // Leave space below the ball for the club bag on portrait phones.
+      const lift=flight?.25:portrait?(putting?-.30:.12):putting?.32:1.4;
+      look.set(focus.x+dx*(flight?2:5),focus.y+lift,focus.z+dz*(flight?2:5));
     }else{cameraActive=false;return null;}
     if(!cameraActive){
       cameraRig.position.copy(services.camera.position);

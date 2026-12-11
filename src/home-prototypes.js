@@ -573,7 +573,9 @@ function render(){
   petPreview?.then(module=>state.concept==='lobby'&&liveHome&&lobbyMotion
     ?module.mountPetPreview(main.querySelector('.home-lobby-tile.is-pets'),{paused:()=>dialog.open||playerDialog.open||friendsDialog.open})
     :module.stopPetPreview()).catch(()=>{});
-  document.title=state.concept==='lobby'?'TradeCity':liveHome?`TradeCity · ${city.label}`:`${concepts.find(item=>item.id===state.concept).name} · TradeCity`;
+  document.title=state.concept==='lobby'
+    ? liveHome ? 'TradeCity | Free Multiplayer Browser Games' : 'TradeCity Lobby Preview'
+    : liveHome ? `TradeCity · ${city.label}` : `${concepts.find(item=>item.id===state.concept).name} · TradeCity`;
   scheduleRotation();
 }
 

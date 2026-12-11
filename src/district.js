@@ -1,3 +1,4 @@
+import { rangeCounter } from './range-market-layout.js';
 import { terraceShopAt, terraceShops } from './terrace-shops.js';
 import { courtyard, inCourtyard } from './palm-court-layout.js';
 export { courtyard,courtyardBounds,courtyardName,inCourtyard } from './palm-court-layout.js';
@@ -35,7 +36,10 @@ export const places = [
   ...businesses.map(shop=>({...shop,keywords:`${shop.location ?? 'Junction Road'} high street ${shop.tagline} ${shop.category} ${shop.products.flat().join(' ')}`})),
   ...courtyard.map(store=>({...store,look:[store.x+store.side*2.2,store.z],keywords:'Palm Court '+store.tagline+' '+store.products.flat().join(' ')})),
 ];
+export const marketMerchant=slot=>slot==='ama'?waakyeShop:mallShops.find(shop=>shop.id===slot);
 export function currentShop(x,z,height=0) {
+  const counter=rangeCounter(x,z,height);
+  if(counter)return marketMerchant(counter);
   const terrace=terraceShopAt(x,z,height);
   if(terrace)return terrace;
   if(insideMall(x,z))return floorShop(x,z,height);

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { atRangeMarket } from './range-market-layout.js';
 import { practiceRange } from './lakeside-practice.js';
 import { actor } from './visit-people.js';
 import { dressStreetPerson } from './street-wardrobe.js';
@@ -129,6 +130,7 @@ export function createCourseLife(scene, fleet, initialAudio={}){
   let cart=fleet[0],activeIndex=0,wind=null;
   const range=practiceRange(scene, (kind,strength,pan)=>golfAudio.sfx?.(kind,strength,pan));
   let physicsWorld,actors=[],loading=false,retryAt=0,clock=0;
+  let practice,practiceSwing,practiceOwner;
   let rangeTimer=2.5,rangeFlight=null,rangeFlightStart=0,rangeBall=null,rangeSwingActive=false;
   let cheerUntil=0;
 
@@ -172,7 +174,7 @@ export function createCourseLife(scene, fleet, initialAudio={}){
     let x=nx,z=nz;
     if(!cartDriveable(x,z))return null;
     const surf=cartSurface(x,z);
-    const blocked=(cx,cz)=>['water','sand','green'].includes(cartSurface(cx,cz));
+    const blocked=(cx,cz)=>atRangeMarket(cx,cz)||Math.hypot(cx+25,cz-80)<2.4||['water','sand','green'].includes(cartSurface(cx,cz));
     if(blocked(x,z)||states.some((s,i)=>i!==activeIndex&&Math.hypot(s.x-x,s.z-z)<1.65))return null;
     const radius=.78;
     for(const obj of cartObstacles){
@@ -201,6 +203,8 @@ export function createCourseLife(scene, fleet, initialAudio={}){
       // Gallery Walk spectators overlooking Green 3
       {id:'customer',name:'Gallery Spectator',x:-117.2,z:185.3,yaw:Math.PI,shirt:'#6a7e97',role:'gallery'},
       {id:'neighbor',name:'Gallery Guest',x:-114.6,z:185.3,yaw:Math.PI,shirt:'#a5724f',role:'gallery'},
+      {id:'ama',x:-19.89,z:82,yaw:Math.PI/2,shirt:'#6b4535',role:'seller'},
+      {id:'customer',x:-19.89,z:87.4,yaw:Math.PI/2,shirt:'#c81025',role:'seller'},
     ];
     const results=await Promise.allSettled(cast.map(async (spec,i)=>{
       const person=await actor(scene,spec.id,'Idle',{rides:spec.role==='golfer',playerPace:spec.role==='gallery',relaxedStanding:spec.role==='gallery'});
@@ -226,6 +230,7 @@ export function createCourseLife(scene, fleet, initialAudio={}){
       states.forEach(s=>{s.collider=physics.movingObstacle(s.x,s.z,1.24,2.19,1.45,{visitorOnly:true});
         s.collider(s.x,s.z,true,groundAt(s.x,s.z),Math.PI-s.facing);});
     },
+    practiceView:()=>practice,
     setWind(value){wind=value;},
     windTip(){return wind?'On this hole the wind blows '+['east','southeast','south','southwest','west','northwest','north','northeast'][(Math.round(wind.angle/45)+8)%8]+' at '+wind.speed+' metres per second. Aim into it on high shots.':'Welcome to Lakeside. Read the flag before you choose a club. The practice range is through the north gate.';},
     setAudio(next){if(next)golfAudio=next;},
@@ -287,8 +292,14 @@ export function createCourseLife(scene, fleet, initialAudio={}){
           a.person.group.position.y=groundAt(a.x,a.z);
         }
         const seated=a===caddie&&cartState.driving&&withCaddie;
-        a.person.animate(dt,0,0,seated?1:0,0,false,seated?1:0);
+        const glance=a.role==='seller'&&Math.abs(p.x-a.x)<6
+          ? THREE.MathUtils.clamp(Math.atan2(p.z-a.z,Math.max(.1,a.x-p.x)),-.68,.68):0;
+        a.person.animate(dt,0,glance,seated?1:0,0,false,seated?1:0);
         if(a.role==='range'&&a.swing){
+          const pos=a.person.group.position;
+          pos.z=THREE.MathUtils.damp(pos.z,rangeBusy?77.35:a.z,5,dt);
+          pos.x=THREE.MathUtils.damp(pos.x,rangeBusy?-26.7:a.x,5,dt);
+          pos.y=pos.z<78?.002:.06;
           if(rangeSwingActive&&rangeFlight){
             const t=(performance.now()-rangeFlightStart)/720;
             if(t<0){
@@ -321,7 +332,7 @@ export function createCourseLife(scene, fleet, initialAudio={}){
         const now=performance.now();
         if(now<rangeFlightStart){
           const [wx,wz]=golfWorldPoint(golfRange,...golfRange.tee);
-          rangeBall.visible=true;rangeBall.position.set(wx,ballRadius,wz);
+          rangeBall.visible=true;rangeBall.position.set(wx,.06+ballRadius,wz);
         }else{
           const frac=Math.min(1,(now-rangeFlightStart)/rangeFlight.duration);
           const frames=rangeFlight.frames,simT=frac*frames.at(-1)[3];
@@ -334,8 +345,13 @@ export function createCourseLife(scene, fleet, initialAudio={}){
       }
     },
     rider(p,available,place,dt=.016,controls={}){
-      const usingRange=range(p,available&&!cartState.driving);
-      if(usingRange&&cartState.driving)leave=true;
+      practice=range(p,available&&!cartState.driving);
+      if(practice){
+        if(!practiceSwing){place(-25,.065,80.74);p.pose=0;p.yaw=-Math.PI/2;}
+        p.facing=0;
+        return true;
+      }
+      if(practiceSwing){practiceSwing.dispose();practiceSwing=practiceOwner=null;}
       if(!cartState.driving){
         activeIndex=states.reduce((best,s,i)=>Math.hypot(p.x-s.x,p.z-s.z)<Math.hypot(p.x-states[best].x,p.z-states[best].z)?i:best,0);
         cart=fleet[activeIndex];cartState=states[activeIndex];
@@ -417,6 +433,17 @@ export function createCourseLife(scene, fleet, initialAudio={}){
       return true;
     },
     pose(playerAvatar){
+      if(practice&&playerAvatar){
+        if(practiceOwner!==playerAvatar){
+          practiceSwing?.dispose();
+          practiceOwner=playerAvatar;practiceSwing=golfSwing(playerAvatar,practice.club);
+        }
+        const t=practice.elapsed;
+        const angle=t<0?1.75*Math.sin(Math.PI*((t+650)/650)**1.55)
+          :-1.95*Math.sin(Math.min(t/200,1)*Math.PI/2)*(1-THREE.MathUtils.smoothstep(t,470,1130));
+        practiceSwing.pose(angle,{club:practice.club,follow:Math.max(0,-angle/1.95)});
+        return;
+      }
       if(!cartState.driving||!playerAvatar||playerAvatar.pet)return;
       if(playerOwner!==playerAvatar){
         playerOwner=playerAvatar;

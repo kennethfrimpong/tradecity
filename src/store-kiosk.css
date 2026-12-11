@@ -178,3 +178,11 @@
 #shop-counter.store-kiosk .kiosk-gallery-copy { display: flex; justify-content: space-between; gap: var(--tc-space-2); padding: var(--tc-space-3) clamp(12px, 3vw, 22px); }
 #shop-counter.store-kiosk .kiosk-gallery-copy p { margin: 0; }
 #shop-counter.store-kiosk .brand-gallery { padding: 0 var(--tc-space-4) var(--tc-space-4); }
+#shop-counter .brand-catalog-note a {
+  display:inline-flex; min-height:44px; align-items:center; font-weight:800;
+  text-underline-offset:3px; color:var(--tc-night);
+}
+#shop-counter .brand-catalog-actions a {
+  color:var(--tc-night); text-underline-offset:3px; font-weight:800; font-size:14px;
+  min-height:44px; display:inline-flex; align-items:center; overflow-wrap:anywhere;
+}

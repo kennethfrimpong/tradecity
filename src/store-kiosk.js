@@ -52,7 +52,7 @@ export function warmKiosk({products,group,photo,available}) {
   warmShopImages([...categories,...firstRow]);
 }
 
-export function kioskShelf({products, state, group, photo, price, available, card}) {
+export function kioskShelf({products, searchLabel='Search products', state, group, photo, price, available, card}) {
   const row=rowSize();
   const cards=items=>items.map((item,index)=>card(item,index<row?'eager':'lazy'));
   // A handful of products fits on one screen: search, sort and filters would only get in the way.
@@ -61,7 +61,7 @@ export function kioskShelf({products, state, group, photo, price, available, car
   const groups=productGroups(products,group);
   const featured=featuredProducts(products,available);
   const data=h('div.kiosk-results');
-  const input=h('input',{type:'search',placeholder:'Search the menu','aria-label':'Search the menu',value:state.query});
+  const input=h('input',{type:'search',placeholder:searchLabel,'aria-label':searchLabel,value:state.query});
   const sort=h('select',{'aria-label':'Sort products'},
     Object.entries({featured:'Featured',ascending:'Price: low to high',descending:'Price: high to low',name:'Name: A to Z'})
       .map(([id,title])=>h('option',{value:id,selected:id===state.sort},title)));

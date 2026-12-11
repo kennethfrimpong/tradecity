@@ -78,7 +78,7 @@ export function matchReveal(tone,title,detail) {
     {win:'✦',complete:'✦',loss:'↓',draw:'='}[tone]),h('h2',title),detail?h('p',detail):null);
 }
 
-const gameMarks={'kite-calabash':'✦',dots:'▦','eight-ball':'❽','mini-golf':'⚑',golf:'⚑',chess:'♞',oware:'● ● ●',ludo:'⚄',dame:'●',dominoes:'⚂',pilolo:'✦',maze:'▥',seek:'◒',dispatch:'⇥'};
+const gameMarks={'kite-calabash':'✦',dots:'▦','eight-ball':'❽','mini-golf':'⚑',chess:'♞',oware:'● ● ●',ludo:'⚄',dame:'●',dominoes:'⚂',pilolo:'✦',maze:'▥',seek:'◒',golf:'⚑'};
 export function gameLobby({game,detail,primary,secondary=[],invite,board,rankings,connected,scoreLabel=points=>points+' pts',mode='Weekly standings'}) {
   const rows=board?.city??board?.solo;
   // Every action gets an icon, and the first one you can actually use is the bright one.
@@ -97,7 +97,7 @@ export function gameLobby({game,detail,primary,secondary=[],invite,board,ranking
       h('div.game-lobby-choices',primary,secondary,invite)),
     h('aside.game-lobby-ranks',{dataset:{live:Boolean(connected)}},h('h2',mode),
       h('p',board?.placement?.rank?`You’re #${board.placement.rank} this week`:
-        !connected?'Connect to see standings.':!board?'Loading standings…':rows?.length?'Accra':'No ranked finishes yet.'),
+        !connected?'Connect to see standings.':!board?'View this week’s results':rows?.length?'Global':'No ranked finishes yet.'),
       rows?.length?h('ol',rows.slice(0,3).map((row,index)=>h('li',{value:row.rank??index+1},
         h('span',row.names.join(' + ')),row.points!=null?h('b',scoreLabel(row.points)):null))):null,
       h('div.game-lobby-rank-action',rankings)));

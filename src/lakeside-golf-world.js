@@ -77,6 +77,7 @@ export function buildLakesideGolf(b, materials, paintedSign, scene) {
     const sleeve=new THREE.CylinderGeometry(.054,.054,.13,24,1,true);
     const liner=material('#928e78');liner.side=THREE.BackSide;
     b.mesh(sleeve,liner,cx,cupY-.063,cz,flat);
+    b.block(cx,cz,.025,.025,cupY,cupY+1.98);
     b.cylinder(cx,cupY+.99,cz,.009,.011,1.98,pale,flat,8);
     const flagGeo=new THREE.PlaneGeometry(.76,.44,8,2);
     flagGeo.translate(.38,-.22,0);
@@ -133,6 +134,7 @@ export function buildLakesideGolf(b, materials, paintedSign, scene) {
   const [entranceX,entranceZ]=lakesideEntrance;
   const clubSign=paintedSign.wayfinding(['LAKESIDE GOLF','TEE 1  ·  CLUBHOUSE'],900,225);
   for(const z of [entranceZ-5.6,entranceZ-3.7])b.box(entranceX+7.6,1.06,z,.18,2.12,.18,wood);
+  b.block(entranceX+7.6,entranceZ-4.65,.10,2.8,1.64,2.34,true);
   b.mesh(new THREE.PlaneGeometry(2.8,.70),clubSign,entranceX+7.6,1.99,entranceZ-4.65,{rotation:[0,Math.PI/2,0],shadow:false});
   return {setWind(wind){if(wind){windAngle=-wind.angle*Math.PI/180;windSpeed=wind.speed;}}};
 }

@@ -1,3 +1,4 @@
+import { rangeMarket, atRangeMarket } from './range-market-layout.js';
 import { inParkCommons, parkCommons } from './park-commons.js';
 import { onParkWalk, parkLinkPlaces } from './park-link.js';
 import { hidePlace } from './hide-seek-layout.js';
@@ -5,7 +6,6 @@ import { inCourseWing, rangeBounds, wingPlaces, onLakeside } from './lakeside-go
 import { eventPlaces, isParkTableEvent } from './recreation-layout.js';
 import { inBounds, mallForecourt } from './mall-wing-layout.js';
 import { courtyard, courtyardName, inCourtyard, places, stalls } from './district.js';
-import { dispatchPlace } from './dispatch-route.js';
 import { gamesPlace, parkGameSections, insidePark, parkParkingPlace, parkPlace, wallOfFamePlace } from './accra-park-layout.js';
 import { exchange, garden, inExchange, inGarden, inGardenDistrict } from './garden-layout.js';
 import { eastLocation, eastPlaces } from './east-junction-layout.js';
@@ -57,6 +57,7 @@ const stallIds=new Set(stalls.map(place=>place.id));
 const courtyardIds=new Set(courtyard.map(place=>place.id));
 
 export function playerArea({x,z,y}) {
+  if(atRangeMarket(x,z))return rangeMarket.name;
   if(inCourseWing(x,z))return z<91&&x>=rangeBounds.left?wingPlaces[0].name:wingPlaces[1].name;
   if (onLakeside(x,z)) return 'Lakeside Golf';
   if (inBounds(x,z,mallForecourt)) return 'Mall Garden Entrance';
@@ -106,7 +107,7 @@ const boardGamePlaces = parkGameSections.filter(game => !eventPlaces.some(place 
     id:'park-' + game.id, name:game.name, category:'Park recreation', location:gamesPlace.name,
     point:[62.95,game.z], look:[64.6,game.z], keywords:'board game tabletop practice friends',
   }));
-const allPlaces = () => [...places,marketLane,palmCourt,parkPlace,gamesPlace,wallOfFamePlace,parkParkingPlace,dispatchPlace,hidePlace,...eastPlaces,...eventPlaces,...boardGamePlaces,...wingPlaces,parkCommons,...parkLinkPlaces];
+const allPlaces = () => [...places,marketLane,palmCourt,parkPlace,gamesPlace,wallOfFamePlace,parkParkingPlace,hidePlace,...eastPlaces,...eventPlaces,...boardGamePlaces,...wingPlaces,rangeMarket,parkCommons,...parkLinkPlaces];
 export const destinations = allPlaces().map(describe);
 export const landmarkPlaces = destinations.filter(place=>place.area);
 // Real stores (src/stores.js) rename shops after this module loads; the lists are rebuilt in place.

@@ -9,5 +9,8 @@ else if(query.has('atlas')){
 }
 else if(query.has('boutique'))await import('./boutique.js');
 else if(query.has('prototypes'))await import('./main.js');
-else if(findCity(query.get('city'))||query.has('room')||query.has('order'))await selectedCity.load();
+else if(findCity(query.get('city'))||query.has('room')||query.has('order')){
+  document.querySelector('.game-discovery')?.setAttribute('hidden','');
+  await selectedCity.load();
+}
 else await import('./home-prototypes.js');

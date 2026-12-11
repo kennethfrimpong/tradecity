@@ -90,7 +90,8 @@ export function buildParkGameTables(b,m) {
     for(const side of [-1,1]){
       mesh(new THREE.PlaneGeometry(1.38,.44),sign,66.66+side*.052,1.35,section.z,{rotation:[0,side*Math.PI/2,0],shadow:false});
     }
-    block(66.66,section.z,.11,.11,0,1.25);
+    block(66.66,section.z,.13,.13,0,1.14,true);
+    block(66.66,section.z,.10,1.41,1.12,1.58,true);
   }
 
   for(const table of parkGameTables.filter(table=>!table.annex)){
@@ -175,6 +176,7 @@ export function buildParkGameTables(b,m) {
     box(entranceX+offset,1.27,entranceZ,.11,2.54,.11,frame);
     block(entranceX+offset,entranceZ,.13,.13,0,2.54);
   }
+  block(entranceX,entranceZ,3.12,.10,2.01,2.57,true);
   box(entranceX,2.29,entranceZ,3.12,.56,.095,frame);
   for(const side of [-1,1]){
     mesh(new THREE.PlaneGeometry(3.08,.54),sign,entranceX,2.29,entranceZ+side*.051,{rotation:[0,side<0?Math.PI:0,0],shadow:false});

@@ -3,6 +3,7 @@ export const accraPark = { left:4, right:81, front:100.2, back:177 };
 export const parkGate = { x:25.8, width:9 };
 export const parkArrival = {id:'accra-park',name:'Accra Park',description:'Great Lawn, waterside walk and hedge maze',x:25.8,z:111,yaw:Math.PI,pitch:.15};
 export const mazeStart = [26, 113.1];
+export const mazeArrival = {id:'hedge-maze',name:'Hedge Maze',description:'Hedge maze entrance',x:mazeStart[0],z:mazeStart[1]-1,yaw:Math.PI,pitch:.15};
 export const mazeCourse = 'accra-hedge-1';
 const left=8, front=116, size=4, width=9, depth=10;
 const count=width*depth;

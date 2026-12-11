@@ -29,6 +29,23 @@
   .world-marquee-group:nth-child(2),.world-marquee-toggle{display:none}
 }
 .global-server-dialog .friends-content p{margin:.15rem 0 .65rem}
+.friends-dialog.world-vote-dialog { width:min(450px,calc(100% - 24px)); }
+.world-vote-dialog > header.player-panel-header {
+  background:var(--ui-surface); color:var(--ui-ink); box-shadow:none;
+}
+.world-vote-dialog .friends-status:empty,.world-vote-auth > .muted:empty { display:none; }
+.world-vote-auth { display:grid; gap:12px; }
+.world-vote-dialog .world-vote-auth h3 { font-size:20px; line-height:1.25; }
+.world-vote-auth form { display:grid; gap:9px; }
+.world-vote-auth form[hidden] { display:none; }
+.world-vote-auth .field { display:grid; gap:6px; }
+.world-vote-auth .field > span { font-weight:700; }
+.world-vote-auth form button { min-height:44px; padding:8px 14px; }
+.world-vote-dialog button.district-primary { background:var(--ui-action); color:var(--tc-ink-fixed); }
+.world-vote-dialog .friends-content > button { justify-self:start; }
+.world-vote-dialog .friends-content > .world-vote-back {
+  min-height:44px; border:0; padding-inline:0; text-decoration:underline; text-underline-offset:3px;
+}
 .world-vote-list { display:grid; gap:7px; margin:0; padding:0; list-style:none; }
 .world-vote-list li { display:grid; grid-template-columns:auto minmax(0,1fr) minmax(38px,22%) 3ch; gap:8px; align-items:center; }
 .world-vote-list meter { width:100%; accent-color:var(--ui-action); }

@@ -106,3 +106,7 @@ button:focus-visible,a:focus-visible,canvas:focus-visible { outline:3px solid #a
 @media(max-width: 540px) {
   .comparing .boutique-stage { height: 325px; }
 }
+@media(max-width:440px){
+  .boutique-stage-tools{inset:auto 7px 7px;gap:5px}
+  .boutique-stage-tools button{padding-inline:7px;font-size:12px}
+}

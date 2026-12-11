@@ -3,6 +3,7 @@
 // so two test windows need different origins, e.g. localhost and 127.0.0.1). Other players walk the street as
 // townspeople, a small name tag shows only when you're close, and the caption under the place
 // name says how many people are on your copy of the street. Nothing else on screen.
+import { crouchHeight, crouchPose } from './hide-seek-layout.js';
 import * as THREE from 'three';
 import { createDressedPlayer, playerLooks } from './player-looks.js';
 import { nameTag } from './player-name-tag.js';
@@ -25,7 +26,7 @@ export function roomsUrl() {
   return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/rooms`;
 }
 
-export function setupOnlineStreet({ scene, world, player, profile, voiceControls, awayRest, onInvitation, onRoomJoin, onRoomReady, onPresence, onTheme, onCity, onEmote, boutique, maze, terrace, dispatch, parkEvents, hideSeek, fameWall, chairMessage }) {
+export function setupOnlineStreet({ scene, world, physics, player, watchingTable, profile, voiceControls, awayRest, onInvitation, onRoomJoin, onRoomReady, onPresence, onTheme, onCity, onEmote, boutique, maze, terrace, parkEvents, hideSeek, fameWall, chairMessage }) {
   let name = profile?.name ?? 'Guest', profileToken=profile?.token ?? null;
   const storedLook = Number(localStorage.getItem('tradecity.look'));
   let look = profile?.look ?? (playerLooks[storedLook] ? storedLook : 0);
@@ -72,12 +73,24 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
     if (!/^[\w-]{32}$/.test(invitation)) invitation = null;
     if (!/^[\w-]+\.[\w-]{43}$/.test(host)) host = null;
   }
+  // Only an actual position in the recipient's snapshot grants visibility.
+  // The roster also contains players concealed by Hide & Seek.
+  function conceal(id, other) {
+    other.frames.length=0;
+    if(other.avatar) other.avatar.group.visible=false;
+    other.rest?.cancel();
+    other.contact?.dispose();
+    other.contact=null;
+    other.bike?.dispose();
+    other.bike=null;
+    if(other.golfCart)world.courseLife.remoteSeat(id,-1);
+    other.golfCart=false;
+  }
   function forget(id) {
     const other = others.get(id); if (!other) return;
     if (other.tag) { other.tag.userData.dispose(); }
-    if(other.golfCart)world.courseLife.remoteSeat(id,-1);
+    conceal(id,other);
     other.rest?.dispose();
-    other.bike?.dispose();
     other.avatar?.dispose();
     others.delete(id);
   }
@@ -101,19 +114,20 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
       if (known) forget(id);
       const other = { name: who, plate, look, premium, away, avatar: null, tag: null, frames: [], yaw: 0 };
       others.set(id, other);
-      createDressedPlayer(scene, look, premium).then(avatar => {
+      createDressedPlayer(scene, look, premium).catch(error => {
+        console.warn('Using default outfit for remote player',error);
+        return createDressedPlayer(scene,0);
+      }).then(avatar => {
         if (others.get(id) !== other) { avatar.dispose(); return; }
         other.avatar = avatar; other.tag = nameTag(other.name,other.plate);
         avatar.group.add(other.tag); avatar.group.visible = false;
-      });
+      }).catch(error=>console.error('Unable to load remote player',error));
     }
   }
   function snapshot(list) {
     const visible=new Set(list.map(([id])=>id));
     for(const [id,person] of others)if(!visible.has(id)){
-      person.frames.length=0;
-      person.rest?.cancel();
-      if(person.avatar)person.avatar.group.visible=false;
+      if(person.frames.length)conceal(id,person);
     }
     const now = performance.now();
     for (const [id, x, y, z, yaw, speed, jump] of list) {
@@ -140,7 +154,6 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
     voice.disconnect();
     maze?.connection(false);
     terrace?.connection(false);
-    dispatch?.connection(false);
     parkEvents?.connection(false);
     hideSeek?.connection(false);
     fameWall?.connection(false);
@@ -226,7 +239,6 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
         voice.welcome(message);
         maze?.connection(message.maze===true);
         terrace?.connection(message.terrace===true);
-        dispatch?.connection(message.dispatch===true);
         parkEvents?.connection(message.parkEvents===true);
         hideSeek?.connection(message.hideSeek===true);
         fameWall?.connection(message.fame===true);
@@ -245,7 +257,6 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
       else if (candidate === socket && message.t?.startsWith('seek-')) hideSeek?.receive(message);
       else if (candidate === socket && message.t === 'fame-board') fameWall?.receive(message);
       else if (candidate === socket && message.t?.startsWith('park-')) parkEvents?.receive(message);
-      else if (candidate === socket && message.t?.startsWith('dispatch-')) dispatch?.receive(message);
       else if (candidate === socket && message.t?.startsWith('maze-')) maze?.receive(message);
       else if (candidate === socket && message.t === 'room-invite-ready') onInvitation?.({ ...message, roomName: message.roomName ?? roomName });
       else if (candidate === socket && message.t === 'roster') roster(message.players);
@@ -295,7 +306,6 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
     voice.disconnect();
     maze?.connection(false);
     terrace?.connection(false);
-    dispatch?.connection(false);
     parkEvents?.connection(false);
     hideSeek?.connection(false);
     fameWall?.connection(false);
@@ -370,9 +380,8 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
         const span = b[0] - a[0], k = span > 0 && !(b[6] & 1) ? THREE.MathUtils.clamp((at - a[0]) / span, 0, 1) : 1;
         const x = a[1] + (b[1] - a[1]) * k, y = a[2] + (b[2] - a[2]) * k, z = a[3] + (b[3] - a[3]) * k;
         const yaw = a[4] + turnBy(a[4], b[4]) * k, gait = a[5] + (b[5] - a[5]) * k;
-        avatar.group.visible = !dispatch?.inCar(id);
-        if(!avatar.group.visible){other.rest?.cancel();other.tag.visible=false;continue;}
         avatar.group.position.set(x, y, z);
+        avatar.group.visible = true;
         other.yaw += turnBy(other.yaw, yaw) * Math.min(1, dt * 12);
         avatar.group.rotation.y = other.yaw;
         const pose = b[6] >> 1;
@@ -400,11 +409,20 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
         const talking = voice.isSpeaking(id);
         if(other.away && !other.rest)other.rest=createAwayRest(avatar,awayRest);
         other.rest?.update(dt,Boolean(other.away),pose===0&&gait<.2&&!talking&&!hideSeek?.active());
+        const nearby=Math.hypot(x-player.x,z-player.z,y-player.y)<8;
+        if(nearby && !cart && !hideSeek?.watching()){
+          other.contact ??= physics.remoteCharacter(x,y,z);
+          const height=other.rest?.sleeping ? .46:pose===crouchPose?crouchHeight:pose===1||pose===2?1.22:1.68;
+          other.contact.place(x,y,z,height);
+        } else if(other.contact){
+          other.contact.dispose();
+          other.contact=null;
+        }
         other.tag.position.y=other.rest?.tagHeight??(cart||pose===1||pose===2?1.53:2.05);
         other.tag.userData.state(talking?'speaking':other.away?'away':'active');
         const near = !hideSeek?.active() && (talking || Math.hypot(x - player.x, z - player.z, y - (player.y ?? 0)) < TAG_NEAR);
         other.tag.material.opacity += ((near ? 1 : 0) - other.tag.material.opacity) * Math.min(1, dt * 6);
-        other.tag.visible = !hideSeek?.active() && other.tag.material.opacity > .01;
+        other.tag.visible = !watchingTable?.() && !hideSeek?.active() && other.tag.material.opacity > .01;
       }
     },
     caption: () => status === 'removed' ? 'Disconnected by a moderator' : '',
@@ -431,6 +449,6 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
       return false;
     },
     room: () => status === 'connected' ? { name: roomName, code, city:joinedCity, players: others.size + 1, capacity } : null,
-    info: () => ({ status, me, room, roomName, code, capacity, autoCapacity, name, look, voice: voice.info(), others: [...others.values()].map(o => ({ name: o.name, look: o.look, at: o.avatar?.group.position.toArray().map(round), away: Boolean(o.away), sleeping: Boolean(o.rest?.sleeping) })) }),
+    info: () => ({ status, me, room, roomName, code, capacity, autoCapacity, name, look, voice: voice.info(), others: [...others.values()].map(o => ({ name: o.name, look: o.look, visible: Boolean(o.avatar?.group.visible), at: o.avatar?.group.position.toArray().map(round), away: Boolean(o.away), sleeping: Boolean(o.rest?.sleeping) })) }),
   };
 }

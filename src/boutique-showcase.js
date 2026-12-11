@@ -55,10 +55,10 @@ export function startShowcase(canvas, unavailable) {
     for(const actor of actors)actor.animate(dt,walking ? 1.05 : 0,0.001);
     const pet=item?.kind==='pet', vehicle=item?.kind==='vehicle', pavilion=item?.kind==='room', dog=item?.id==='koko-beagle', pair=item?.id==='vip-detail';
     const smallPet=item?.height;
-    const fullHeight=pavilion?1.10:vehicle?.48:pet?(smallPet?smallPet*.54:dog?.245:.176):.91;
+    const fullHeight=pavilion?1.10:vehicle?.48:pet?(smallPet?smallPet*.51:dog?.23:.155):.91;
     const viewportAspect=canvas.clientWidth/Math.max(canvas.clientHeight,1);
-    const fullDistance=pavilion?(viewportAspect<1?8.5:7.5):pet?(smallPet?Math.max(smallPet*3.4,item.length*2.4):dog?1.38:1.04):pair&&viewportAspect<.9?4.82:3.79;
-    const portraitDistance=pet?(smallPet?Math.max(.21,smallPet*1.7):dog?.68:.51):pair?(viewportAspect<1?3.25:2.58):1.53;
+    const fullDistance=pavilion?(viewportAspect<1?8.5:7.5):pet?Math.max(smallPet?Math.max(smallPet*2.7,item.length*1.42):dog?1.32:.94,(item.length??(dog?.69:.54))*1.88/Math.max(.45,viewportAspect)):pair&&viewportAspect<.9?4.82:3.79;
+    const portraitDistance=pet?(smallPet?Math.max(.255,smallPet*1.77):dog?.68:.48)*Math.max(1,.88/viewportAspect):pair?(viewportAspect<1?3.25:2.58):1.53;
     viewBlend=reduced.matches?Number(closeView):THREE.MathUtils.damp(viewBlend,Number(closeView),7.5,dt);
     target.set(0,fullHeight,0);
     closeTarget.set(0,pair?1.18:1.24,0);
@@ -70,7 +70,7 @@ export function startShowcase(canvas, unavailable) {
     target.lerp(closeTarget,viewBlend);
     const distance=THREE.MathUtils.lerp(fullDistance,portraitDistance,viewBlend);
     const spin=angle+(reduced.matches?0:Math.sin(clock*.44)*.12);
-    const rise=THREE.MathUtils.lerp(pavilion?1.91:pet?.16:.17,pet?.045:.08,viewBlend);
+    const rise=THREE.MathUtils.lerp(pavilion?1.91:pet?distance*.19:.17,pet?distance*.08:.08,viewBlend);
     camera.position.set(target.x+Math.sin(spin)*distance,target.y+rise,target.z-Math.cos(spin)*distance);
     camera.lookAt(target);
     camOffset.copy(camera.position).sub(target);
@@ -111,18 +111,19 @@ export function startShowcase(canvas, unavailable) {
       actors=models; item=next; comparing=Boolean(editions); walking=false; closeView=false;viewBlend=0;
       key.shadow.normalBias=next.kind==='pet'?.0018:.012;
       key.shadow.bias=next.kind==='pet'?-.00004:-.00025;
-      angle=next.kind==='pet'?1.15:next.kind==='room'?.5:.14;clock=0;
-      disc.scale.setScalar(next.kind==='room'?1.6:next.kind==='pet'?.57:1);
+      angle=next.kind==='pet'?.38:next.kind==='room'?.5:.14;clock=0;
+      disc.scale.setScalar(next.kind==='room'?1.6:next.kind==='pet'?(next.length??.63)*.59:1);
+      disc.material.color.set(next.kind==='pet'?'#42534e':'#534a40');
       for(const [index,actor] of actors.entries()){
         scene.add(actor.group);actor.alignPreview?.();
-        actor.group.rotation.y=next.kind==='pet'?2.84:comparing?0:index===0?-.20:.27;
+        actor.group.rotation.y=next.kind==='pet'?Math.PI:comparing?0:index===0?-.20:.27;
         actor.group.position.x=!comparing&&actors.length>1?(index===0?-.43:.43):0;
       }
     },
     walk(on){walking=on;},
     view(view){
-      const front=item?.kind==='pet'?1.15:.14;
-      angle=view==='back'?front+Math.PI:view==='side'?front+Math.PI/2:front;
+      const front=item?.kind==='pet'?.38:.14;
+      angle=view==='back'?front+Math.PI:view==='side'?Math.PI/2:view==='detail'?.06:front;
       closeView=view==='detail';
     },
     react(){actors[0]?.react?.();},

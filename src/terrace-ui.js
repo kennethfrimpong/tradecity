@@ -150,7 +150,7 @@ export function ludoDie(value,animate){
     value?diceFaces[value].map(pip=>h('i',{style:`grid-area:${Math.floor(pip/3)+1}/${pip%3+1}`})):h('span','–'));
 }
 
-export function createTerraceUI({button, dialog, player, room, send, onOpen,onClose, controls, practice, stand, say, localAudio, seedSound, resultMusic,cue}) {
+export function createTerraceUI({watchMatch,button, dialog, player, room, send, onOpen,onClose, controls, practice, stand, say, localAudio, seedSound, resultMusic,cue}) {
   let connected=false, tables=[], selected='oware', online=null, solo=null, timer, notice='', rules=false, ranking=false, board=null;
   let tableId=null,chessFrom=null,promotions=[],clockOffset=0,drawnRevision=0;
   const result=resultPresenter(resultMusic);
@@ -222,9 +222,10 @@ export function createTerraceUI({button, dialog, player, room, send, onOpen,onCl
   function home(){
     const lobby=tables.find(table=>table.table===tableId);
     return gameLobby({game:selected,detail:summaries[selected],connected,board,
-      primary:control(lobby&&!lobby.playing?`Join table · ${lobby.occupied} waiting`:'Play with people nearby',()=>action('join',{game:selected,table:tableId}),true,
-        !connected||Boolean(lobby?.playing)),
-      secondary:[npcDifficultyPicker(selected),control('Play against NPCs',startSolo,false,Boolean(lobby?.playing))],
+      primary:lobby?.playing?control('Watch match',()=>watchMatch(dialog,tableId),true):control(lobby?`Join table · ${lobby.occupied} waiting`:'Play with people nearby',()=>action('join',{game:selected,table:tableId}),true,
+        !connected),
+      secondary:lobby?.playing?[h('span.rec-muted','This table is in use. Try another table to play.')]:
+        [npcDifficultyPicker(selected),control('Play against NPCs',startSolo)],
       invite:connected?activityInvite(room(),parkTableArrivalId(tableId),'Table invite link'):null,
       rankings:control('Full standings',()=>{ranking=true;if(connected)action('board',{game:selected});draw();})});
   }
@@ -353,7 +354,10 @@ export function createTerraceUI({button, dialog, player, room, send, onOpen,onCl
     connection(active){
       if(online && online.phase!=='finished'){online=null;notice='The room connection changed.';}
       connected=active;tables=[];
-      if(active) action('sync');
+      if(active){
+        action('sync');
+        if(dialog.open&&!solo)action('board',{game:selected});
+      }
       draw();
     },
     receive(message){

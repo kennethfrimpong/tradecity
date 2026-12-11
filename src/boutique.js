@@ -70,7 +70,7 @@ function drawShelf() {
 }
 function drawPreviewTools(item) {
   stageTools.hidden=item.kind==='room'||item.kind==='vehicle';
-  previewToggle.hidden=item.kind==='pet';
+  previewToggle.textContent=item.kind==='pet'?'Walk':'Movement';
   previewToggle.setAttribute('aria-pressed',String(walk));
   const options = item.kind==='pet'
     ? [['front','Front'],['side','Side'],['detail','Close-up']]

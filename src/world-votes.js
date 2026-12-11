@@ -65,7 +65,7 @@ export function showGlobalServer(dialog) {
 export function showWorldVote(dialog){
   const main=h('div.friends-content');
   const status=h('p.friends-status',{role:'status'});
-  dialog.className='friends-dialog';
+  dialog.className='friends-dialog world-vote-dialog';
   dialog.setAttribute('aria-labelledby','world-vote-title');
   dialog.replaceChildren(h('header.player-panel-header',h('h2',{id:'world-vote-title'},'New worlds'),
     h('button.player-secondary',{type:'button',onclick:()=>dialog.close()},'Close')),status,main);
@@ -83,7 +83,8 @@ export function showWorldVote(dialog){
     if(!state.open){main.replaceChildren(heading,chart,h('p','Voting opens with verified accounts.'));return;}
     if(!state.canVote){
       const signIn=h('button.district-primary',{type:'button',onclick:()=>{
-        signInCard(main,{emailOnly:true,title:'Verify your email',intro:'One vote per verified email address.',onSignedIn:()=>void load()});
+        signInCard(main,{emailOnly:true,compact:true,title:'Verify your email',intro:'We’ll send a code. Each verified email gets one vote.',onSignedIn:()=>void load()});
+        main.append(h('button.world-vote-back',{type:'button',onclick:()=>{render(state);main.querySelector('.district-primary')?.focus();}},'Back to leaderboard'));
       }},'Sign in to vote');
       main.replaceChildren(heading,chart,signIn);
       return;

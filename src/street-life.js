@@ -100,7 +100,7 @@ export async function loadStreetLife(scene,speech){
     for(const a of animals)a.collider=physics.movingObstacle(a.x,a.z,.58,.42,.66);
     crossing.start(physics);
   }
-  function update(dt,p,otherPositions,nearby,dispatch){
+  function update(dt,p,otherPositions,nearby){
     crossing.update(dt,p,traffic,nearby);
     updateSideLane(dt,p,nearby);
     // Drivers also stop at the line for the player waiting at, or walking over, the zebra.
@@ -118,7 +118,7 @@ export async function loadStreetLife(scene,speech){
       const crossingLimit=approachSpeed(t,crossingActive);
       t.yielding=Number.isFinite(crossingLimit);
       wanted=Math.min(wanted,crossingLimit);
-      for(const leader of dispatch?[...traffic,dispatch]:traffic){
+      for(const leader of traffic){
         if(leader===t || leader.dir!==t.dir)continue;
         const gap=(leader.x-t.x)*t.dir-(leader.length+t.length)*.5;
         if(gap<-.1)continue;

@@ -19,3 +19,37 @@ it('requires an admin and accepts only one of two edits at the same revision', a
     assert.equal(accepted.revision,1);
   }finally{await context.close();}
 });
+
+it('validates, versions, pauses and removes sponsor artwork without overwriting newer edits',async()=>{
+  const context=await testApp();
+  try{
+    const admin=await context.signIn('art@example.com',{admin:true});
+    const guest=context.person();
+    const path='/api/admin/ad-placements/east-junction-roof';
+    const edit={enabled:true,headline:'Market',byline:'',palette:'forest',revision:0};
+    const upload=(bytes:Uint8Array)=>{
+      const form=new FormData();
+      form.set('creative',JSON.stringify(edit));
+      form.set('image',new File([new Uint8Array(bytes)],'art.png',{type:'image/png'}));
+      return form;
+    };
+    const sharp=(await import('sharp')).default;
+    const png=await sharp({create:{width:1600,height:800,channels:3,background:'red'}}).png().toBuffer();
+    assert.equal((await guest.put(path,upload(png))).status,401);
+    assert.equal((await admin.put(path,upload(Buffer.from('<svg/>')))).status,400);
+    const created=await admin.put(path,upload(png));
+    assert.equal(created.status,200,JSON.stringify(created.body));
+    assert.equal(created.body.placement.hasImage,true);
+    const url='/api/ad-placements/east-junction-roof/image/';
+    const res=await context.app.request(url+'1');
+    assert.equal(res.headers.get('content-type'),'image/webp');
+    assert.equal((await sharp(Buffer.from(await res.arrayBuffer())).metadata()).width,1280);
+    assert.equal((await admin.put(path,upload(png))).status,409);
+    assert.equal((await admin.put(path,{...edit,enabled:false,revision:1})).body.placement.hasImage,true);
+    assert.equal((await guest.get(url+'1')).status,404);
+    assert.equal((await guest.get(url+'2')).status,401);
+    assert.equal((await admin.get(url+'2')).status,200);
+    assert.equal((await admin.put(path,{...edit,revision:2,removeImage:true})).body.placement.hasImage,false);
+    assert.equal((await guest.get(url+'3')).status,404);
+  }finally{await context.close();}
+});

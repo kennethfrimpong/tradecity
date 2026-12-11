@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { actor, playerAvatar } from './visit-people.js';
+import { sculptCompanion } from './boutique-pet-sculpt.js';
 import { dressBoutiquePet } from './boutique-pet-accessories.js';
 import { addBoutiqueGarment, disposeBoutiqueGarment } from './boutique-garments.js';
 
@@ -23,7 +24,11 @@ const petGaits = {
 const loader = new GLTFLoader();
 const color = (hex, metalness = 0, roughness = .68) => new THREE.MeshStandardMaterial({ color: hex, metalness, roughness });
 const sourceFor = id => {
-  if (!fetchModel.has(id)) fetchModel.set(id, loader.loadAsync(petPaths[id]).catch(error => { fetchModel.delete(id); throw error; }));
+  if (!fetchModel.has(id)) fetchModel.set(id, loader.loadAsync(petPaths[id]).then(source=>{
+    // Clones share immutable geometry. Sculpt once, before cloning.
+    source.scene.traverse(node=>{if(node.isSkinnedMesh)sculptCompanion(node,id);});
+    return source;
+  }).catch(error => { fetchModel.delete(id); throw error; }));
   return fetchModel.get(id);
 };
 

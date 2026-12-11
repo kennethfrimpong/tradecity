@@ -1,3 +1,4 @@
+import { buildRangeMarket } from './range-market.js';
 import * as THREE from 'three';
 import { courseTrees, groundAt, lakesideHoles, cartPoint, courseWings, rangeMarks } from './lakeside-golf-rules.js';
 export {courseTrees,groundAt};
@@ -213,11 +214,23 @@ export function waterAndRough(b,m,scene){
 }
 
 export function buildCourseWings(b,m,paintedSign){
-  const grass=new THREE.MeshStandardMaterial({color:'#758953',roughness:.95});
-  for(const {left,right,front,back} of courseWings)b.floor((left+right)/2,(front+back)/2,right-left,back-front,.002,grass,.18);
+  const blades=turfTexture();
+  for(const {left,right,front,back} of courseWings){
+    const map=blades.clone();
+    map.repeat.set((right-left)*.6,(back-front)*.6);
+    const grass=new THREE.MeshStandardMaterial({color:'#9fb96d',map,roughness:.95});
+    b.floor((left+right)/2,(front+back)/2,right-left,back-front,.002,grass,.18);
+  }
   // Surround the district with landscaped ground below the playable boundaries.
   const landscape=new THREE.MeshStandardMaterial({color:'#70805a',roughness:1});
   b.box(-97,-1.35,147,470,.25,410,landscape,{shadow:false});
+  // Low wooded ridgelines beyond the west fence, visible from the flight camera.
+  const ridge=[finishRidge('#607b5b'),finishRidge('#526e58'),finishRidge('#435f49')];
+  function finishRidge(color){return new THREE.MeshStandardMaterial({color,roughness:1});}
+  for(let i=0;i<14;i++){
+    const x=-211-17*Math.sin(i*2.67);
+    b.ellipsoid(x,-3,8+i*19,29,11+Math.sin(i*4.7)*5,34,ridge[i%3],{shadow:false});
+  }
   b.floor(-159,131.8,2.8,120,.035,m.paver[2],.08);
   b.floor(-78,183,161,3.1,.04,m.paver[1],.08);
   b.floor(-116,180,3.4,6,.035,m.paver[1],.08);
@@ -225,17 +238,21 @@ export function buildCourseWings(b,m,paintedSign){
   const brass=new THREE.MeshStandardMaterial({color:'#d7ac64',roughness:.55});
   const white=m.cream;
   for(const [i,d] of rangeMarks.entries()){
-    const x=-25-d,z=80;
+    const x=-25-d,z=84.25;
     const ring=new THREE.RingGeometry(2.65,3,48);ring.rotateX(-Math.PI/2);
-    b.mesh(ring,i===1?brass:white,x,.025,z,{shadow:false});
+    b.mesh(ring,i===1?brass:white,x,.025,80,{shadow:false});
     b.cylinder(x,.83,z,.028,.035,1.64,m.zinc);
+    b.block(x,z,.07,.07,0,1.65);
+    b.block(x+.09,z,.06,1.6,.13,.83,true);
     b.box(x+.31,1.46,z,.62,.29,.035,i===1?brass:m.red);
     const sign=paintedSign.wayfinding([d+' M'],320,140);
     b.mesh(new THREE.PlaneGeometry(1.6,.7),sign,x+.09,.48,z,{rotation:[0,Math.PI/2,0],shadow:false});
   }
+  buildRangeMarket(b,m);
   b.floor(-25,80,2.3,4,.06,m.darkGreen,.08);
-  for(const [x,z,title,line] of [[-23.7,84,'DRIVING RANGE','35 / 65 / 95 M'],[-118.7,180,'GALLERY WALK','CEDAR BEND · GREEN 3']]){
+  for(const [x,z,title,line] of [[-28.65,88.6,'DRIVING RANGE','DAILY TARGET  /  RANGE MARKET'],[-118.7,180,'GALLERY WALK','CEDAR BEND · GREEN 3']]){
     b.box(x,.85,z,.12,1.7,.12,m.oak);b.block(x,z,.13,.14,0,1.7,true);
+    b.block(x,z,2.4,.18,.91,1.67,true);
     const sign=paintedSign.wayfinding([title,line],620,196);
     b.mesh(new THREE.PlaneGeometry(2.4,.76),sign,x,1.29,z+.09);
     b.mesh(new THREE.PlaneGeometry(2.4,.76),sign,x,1.29,z-.09,{rotation:[0,Math.PI,0]});

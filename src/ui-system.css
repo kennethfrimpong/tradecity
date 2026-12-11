@@ -304,7 +304,8 @@
 
 /* Disabled stays readable: greyed, not faded into the background. */
 :is(#player-setup, #room-invite-dialog, #street-room, #district-atlas, #mall-lift-dialog,
-#shop-counter, #my-orders, #shop-voice-dialog, #visit-ticket, .rec-dialog) button:disabled {
+#shop-counter, #my-orders, #shop-voice-dialog, #visit-ticket) button:disabled,
+.rec-dialog :is(.rec-control,.rec-primary):disabled {
   opacity: 1;
   border-color: var(--tc-night-40);
   background: var(--tc-paper);
@@ -373,11 +374,10 @@
 
 
 /* Game lobbies --------------------------------------------------------- */
-/* One cover colour for every game; each game keeps its own drawn decoration. */
+/* Shared base for game-specific headings. */
 :is(.rec-dialog, #park-maze-dialog) { --game-banner: var(--tc-night); }
-/* A wash of the game's colour behind the title, and of violet behind the standings. */
+/* A wash of the game's colour behind the title. */
 :is(.rec-dialog, #park-maze-dialog) .rec-head { background: color-mix(in srgb, var(--game-accent) 16%, var(--ui-surface)); }
-:is(.rec-dialog, #park-maze-dialog) .game-lobby .game-lobby-ranks { background: color-mix(in srgb, var(--tc-violet) 12%, var(--ui-surface)); }
 
 :is(.rec-dialog, #park-maze-dialog) .park-filter { gap: var(--tc-space-2); }
 :is(.rec-dialog, #park-maze-dialog) .park-filter button {
@@ -397,7 +397,6 @@
 }
 :is(.rec-dialog, #park-maze-dialog) .game-lobby-cover { color: var(--tc-white); background: var(--tc-night); }
 :is(.rec-dialog, #park-maze-dialog) .game-lobby-cover span { color: var(--tc-sun); font-family: var(--tc-display); }
-:is(.rec-dialog, #park-maze-dialog) .game-lobby-cover p { color: var(--tc-muted-on-dark); font-size: var(--tc-size-sm); }
 :is(.rec-dialog, #park-maze-dialog) .game-lobby-choices button, :is(.rec-dialog, #park-maze-dialog) .game-lobby-ranks button { font-size: var(--tc-size-sm); }
 :is(.rec-dialog, #park-maze-dialog) .game-lobby-ranks h2 { font: 700 var(--tc-size-md)/1.2 var(--tc-display); }
 :is(.rec-dialog, #park-maze-dialog) .game-lobby-ranks p { color: var(--tc-muted); font-size: var(--tc-size-sm); }
@@ -422,7 +421,7 @@
 :is([data-board-game="ludo"], [data-board-game="kite-calabash"], [data-game="ludo"], [data-game="kite-calabash"]) { --game-accent: var(--tc-magenta); }
 :is([data-board-game="dominoes"], [data-board-game="eight-ball"], [data-game="dominoes"], [data-game="eight-ball"]) { --game-accent: var(--tc-cyan); }
 :is([data-board-game="dame"], [data-game="dame"], [data-game="seek"], #seek-dialog) { --game-accent: var(--tc-orange); }
-:is([data-board-game="mini-golf"], [data-game="mini-golf"], [data-game="maze"], [data-game="golf"], [data-board-game="golf"], [data-game="dispatch"], #dispatch-dialog) { --game-accent: var(--tc-mint); }
+:is([data-board-game="mini-golf"], [data-game="mini-golf"], [data-game="maze"], [data-game="golf"], [data-board-game="golf"]) { --game-accent: var(--tc-mint); }
 #shop-counter { --game-accent: var(--tc-magenta); }
 #district-atlas { --game-accent: var(--ui-stripe, var(--tc-cyan)); }
 #my-orders, #visit-ticket { --game-accent: var(--ui-action); }
@@ -436,9 +435,7 @@
   padding-top: calc(var(--tc-space-3) + 6px);
 }
 
-/* Lobby cover in the game's colour, with its mark on a white tile */
-:is(.rec-dialog, #park-maze-dialog) .game-lobby-cover { background: var(--game-accent); color: var(--game-on-accent); border-bottom: var(--tc-quiet-line); }
-:is(.rec-dialog, #park-maze-dialog) .game-lobby-cover p { color: var(--game-on-accent); font-weight: 700; }
+/* Game mark */
 :is(.rec-dialog, #park-maze-dialog) .game-lobby-cover > span {
   display: grid; place-items: center; width: 44px; height: 44px;
   border: var(--tc-quiet-line); border-radius: var(--tc-radius);
@@ -544,23 +541,49 @@
 .visit-convo .convo-close:focus-visible { outline-color: var(--tc-cyan); }
 .visit-convo .convo-product { border: var(--tc-quiet-hair); border-radius: var(--tc-radius-sm); background: var(--tc-paper); }
 
-/* Solid colour: in a lobby every action is a painted button, not an outline.
-   Sun for the one you can take first, then magenta and cyan for the others,
-   mint for the invite, violet for the standings. The tab row is a Night strip. */
-:is(.rec-dialog, #park-maze-dialog) .game-lobby-choices > button:not(.game-lobby-lead):not(:disabled),
-:is(.rec-dialog, #park-maze-dialog) .game-lobby-choices .rec-share button:not(:disabled),
-:is(.rec-dialog, #park-maze-dialog) .game-lobby-rank-action button:not(:disabled) {
-  border-color: var(--tc-ink-fixed);
-  background: var(--tc-magenta);
-  color: var(--tc-ink-fixed);
-  box-shadow: 2px 2px 0 var(--ui-drop);
-  font-weight: 800;
+/* One primary action per game. Keep explanations, secondary actions and
+   the weekly standings legible in both themes. */
+:is(.rec-dialog, #park-maze-dialog) .game-lobby-cover {
+  background:color-mix(in srgb,var(--game-accent) 9%,var(--ui-surface));
+  padding:14px;gap:12px;
 }
-:is(.rec-dialog, #park-maze-dialog) .game-lobby-choices > button:not(.game-lobby-lead):not(:disabled) ~ button:not(.game-lobby-lead):not(:disabled) { background: var(--tc-cyan); }
-:is(.rec-dialog, #park-maze-dialog) .game-lobby-choices .rec-share button:not(:disabled) { background: var(--tc-mint); }
-:is(.rec-dialog, #park-maze-dialog) .game-lobby-rank-action button:not(:disabled) { background: var(--tc-violet); color: #FFFFFF; }
-:is(.rec-dialog, #park-maze-dialog) :is(.game-lobby-choices, .game-lobby-rank-action) button:not(:disabled):hover { filter: brightness(1.08); }
-:is(.rec-dialog, #park-maze-dialog) :is(.game-lobby-choices, .game-lobby-rank-action) button:not(:disabled):active { transform: translate(2px, 2px); box-shadow: none; }
+:is(.rec-dialog, #park-maze-dialog) .game-lobby-cover p {
+  color:var(--ui-ink);font:550 14px/1.45 var(--tc-body);text-wrap:pretty;max-width:38ch;
+}
+:is(.rec-dialog, #park-maze-dialog) .game-lobby-cover > span {
+  background:var(--game-accent);color:var(--tc-ink-fixed);box-shadow:none;border:0;
+  font-family:var(--tc-body);font-size:20px;white-space:nowrap;
+}
+.game-lobby .game-lobby-decoration{display:none}
+:is(.rec-dialog, #park-maze-dialog) .game-lobby-choices { padding:12px;gap:10px; }
+:is(.rec-dialog, #park-maze-dialog) .game-lobby-choices button {
+  min-height:44px;justify-content:center;text-align:center;width:100%;box-shadow:none;
+}
+:is(.rec-dialog, #park-maze-dialog) .game-lobby-choices > button:not(.game-lobby-lead):not(:disabled),
+:is(.rec-dialog, #park-maze-dialog) .game-lobby-choices :is(.rec-share,.maze-share) button:not(:disabled),
+:is(.rec-dialog, #park-maze-dialog) .game-lobby-rank-action button:not(:disabled) {
+  border:var(--tc-quiet-hair);
+  background:var(--ui-surface-2);
+  color:var(--ui-ink);
+  box-shadow:none;
+  font-weight:700;
+}
+:is(.rec-dialog, #park-maze-dialog) .game-lobby-choices :is(.rec-share,.maze-share) button:not(:disabled) {
+  background:transparent;border-color:transparent;color:var(--ui-link);
+}
+:is(.rec-dialog, #park-maze-dialog) .game-lobby .game-lobby-ranks { background:var(--ui-surface);padding:12px; }
+:is(.rec-dialog, #park-maze-dialog) .game-lobby .game-lobby-ranks h2 { font-size:14px; }
+:is(.rec-dialog, #park-maze-dialog) .game-lobby .game-lobby-ranks p { color:var(--ui-ink-muted);font-size:12px; }
+:is(.rec-dialog, #park-maze-dialog) .game-lobby-rank-action button { min-height:44px; }
+:is(.rec-dialog, #park-maze-dialog) :is(.game-lobby-choices, .game-lobby-rank-action) button:not(:disabled):hover { filter:brightness(1.08);border-color:var(--ui-ink); }
+:is(.rec-dialog, #park-maze-dialog) :is(.game-lobby-choices, .game-lobby-rank-action) button:not(:disabled):active { transform:translateY(1px); }
+@media(max-width:520px){
+  :is(.rec-dialog, #park-maze-dialog) .game-lobby-cover{padding:10px 12px}
+  :is(.rec-dialog, #park-maze-dialog) .game-lobby-choices{padding:10px;gap:8px}
+  :is(.rec-dialog, #park-maze-dialog) .game-lobby .game-lobby-ranks{padding:10px}
+  :is(.rec-dialog, #park-maze-dialog) .game-lobby-rank-action button{padding:6px 8px;font-size:13px}
+  :is(.rec-dialog, #park-maze-dialog) .game-lobby select{font-size:16px;min-width:0}
+}
 /* Disabled actions say so with a hatch, rather than looking like a pale button. */
 :is(.rec-dialog, #park-maze-dialog) .game-lobby-choices button:disabled {
   background: repeating-linear-gradient(135deg, var(--ui-surface-2) 0 6px, var(--ui-surface) 6px 12px);
@@ -727,16 +750,6 @@
 :is(.proximity-voice, #tc-boost) .voice-range, :is(.proximity-voice, #tc-boost) input[type="range"] { accent-color: var(--tc-magenta); }
 :is(.proximity-voice, #tc-boost) .voice-volume .ui-icon { color: var(--ui-ink-muted); }
 
-/* Trotro dispatch: two role cards and the route line. */
-:is(.rec-dialog, #tc-boost) .dispatch-roles section { border: var(--tc-quiet-line); border-radius: var(--tc-radius); background: var(--ui-surface); }
-:is(.rec-dialog, #tc-boost) .dispatch-roles h2 { color: var(--ui-ink); font: 700 var(--tc-size-md)/1.2 var(--tc-display); }
-:is(.rec-dialog, #tc-boost) .dispatch-roles section button:not(:disabled) { border-color: var(--tc-ink-fixed); background: var(--tc-magenta); color: var(--tc-ink-fixed); box-shadow: 2px 2px 0 var(--ui-drop); font-weight: 800; }
-:is(.rec-dialog, #tc-boost) .dispatch-roles section + section button:not(:disabled) { background: var(--tc-cyan); }
-:is(.rec-dialog, #tc-boost) .dispatch-stops { color: var(--ui-ink-muted); font-weight: 700; }
-:is(.rec-dialog, #tc-boost) .dispatch-stops li:not(:last-child)::before { background: var(--tc-night-40); }
-:is(.rec-dialog, #tc-boost) .dispatch-stops li i { border-color: var(--ui-keyline); background: var(--ui-surface); }
-:is(.rec-dialog, #tc-boost) .dispatch-stops li[data-visited="true"] i { background: var(--tc-magenta); border-color: var(--tc-ink-fixed); }
-:is(.rec-dialog, #tc-boost) .dispatch-stops li[aria-current="step"] i { background: var(--tc-sun); border-color: var(--tc-ink-fixed); outline-color: var(--tc-sun); }
 
 /* Arrival card: the one in-game board that stays loud, on Night. -------- */
 #player-setup.arrival-panel { box-shadow: 8px 8px 0 var(--tc-magenta); }

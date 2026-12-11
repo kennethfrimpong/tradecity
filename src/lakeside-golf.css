@@ -27,12 +27,26 @@ body[data-lakeside-round] :is(.nearby-action,.visit-stage-note,.visit-move-tools
 }
 .lakeside-cart { position:fixed; right:max(16px,env(safe-area-inset-right)); bottom:max(24%,150px); z-index:23; padding:10px 16px; min-height:44px; color:#fff8df; background:#263c28; border:1px solid #d6d8a5; border-radius:7px; font:650 14px var(--tc-body); cursor:pointer; }
 
-.lakeside-range { position:fixed; z-index:23; bottom:max(15%,90px); right:16px; max-width:calc(100% - 32px); display:flex; flex-wrap:wrap; align-items:center; gap:8px; background:#203529; color:white; border-radius:8px; padding:10px; }
+body[data-range-practice] :is(#visit-controls,.minimap,.nearby-action,.visit-move-tools){visibility:hidden}
+.lakeside-range {
+  position:fixed; z-index:23; right:max(14px,env(safe-area-inset-right)); bottom:max(14px,env(safe-area-inset-bottom));
+  box-sizing:border-box; width:min(370px,calc(100% - 28px)); max-height:calc(100dvh - 95px); overflow:auto;
+  display:grid; gap:8px; background:#16291ff7; border:1px solid #b6cca673; color:#fff8ed; border-radius:14px;
+  padding:13px; box-shadow:0 6px 20px #10181052; font:650 13px/1.3 var(--tc-body);font-variant-numeric:tabular-nums;
+}
 .lakeside-range[hidden],.lakeside-cart[hidden] { display:none; }
-.lakeside-range :is(button,select) { min-height:40px; }
-.lakeside-range input { width:70px; }
-@media (max-width:680px) { .lakeside-range { bottom:max(6%,35px); width:min(315px,calc(100% - 32px)); } }
-
+.range-line { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.range-line strong { font-size:16px; }
+.range-line small { display:block; font-size:12px; color:#c8dfc5; margin-top:3px; }
+.range-clubs { display:grid; grid-template-columns:repeat(4,1fr); gap:4px; }
+.lakeside-range button { padding:4px; font:inherit; cursor:pointer; color:inherit; background:#294535; min-height:44px; border:1px solid #65846b; border-radius:7px; }
+.lakeside-range button[aria-pressed=true] { border-color:#ffe3a3; color:#ffe3a3; background:#40563a; }
+.lakeside-range .range-line button { padding:6px 10px; }
+.lakeside-range .range-line:last-child button { background:#f6d07a; color:#192719; min-width:34%; font-size:15px; font-weight:850; }
+.lakeside-range input { min-width:0; flex:1; margin:0; height:32px; accent-color:#f6d07a; }
+@media(max-height:510px) and (orientation:landscape){
+  .lakeside-range { width: min(320px,46vw); padding:8px; gap:4px; }
+}
 .golf-bag { display:grid; grid-template-columns:repeat(5,1fr); gap:4px; }
 .golf-bag button { display:grid; place-items:center; gap:1px; line-height:1.15; }
 .golf-bag small,.golf-settings small { color:#d2ddbc; font-size:11px; }
@@ -74,4 +88,21 @@ body[data-lakeside-round] :is(.nearby-action,.visit-stage-note,.visit-move-tools
   .lakeside-hole strong { grid-column:1; align-self:center; line-height:1.35; text-wrap:balance; }
   .lakeside-hole span { grid-column:1 / -1; grid-row:2; margin:0; }
   .lakeside-top .lakeside-actions { grid-column:2; grid-row:1; }
+}
+
+/* Keep the room code available while the hole header takes over the location. */
+@media(pointer:coarse),(max-width:700px){
+  body[data-lakeside-round] .visit-hud[data-compact] .visit-place-line {display:none}
+  body[data-lakeside-round] .lakeside-top{top:calc(env(safe-area-inset-top) + 69px)}
+  .lakeside-panel .golf-settings[open] > div{display:flex;gap:5px}
+  .lakeside-panel .golf-settings[open] button{flex:auto;min-width:42px}
+  .lakeside-panel:has(.golf-settings[open]){max-height:50dvh;overflow:auto}
+  .lakeside-golf .golf-settings summary{min-height:44px;padding:0}
+  .lakeside-golf .lakeside-hole span{overflow-wrap:anywhere}
+}
+@media(max-height:510px) and (orientation:landscape){
+  .lakeside-golf .lakeside-top{left:max(12px,env(safe-area-inset-left));top:auto;bottom:max(10px,env(safe-area-inset-bottom));transform:none;width:min(37vw,295px);display:grid;gap:6px}
+  .lakeside-golf .lakeside-panel{right:max(10px,env(safe-area-inset-right));left:auto;transform:none;width:min(42vw,320px);max-height:calc(100dvh - 80px);overflow:auto}
+  .lakeside-golf .lakeside-panel button{font-size:12px;padding-inline:4px}
+  body[data-golf-activity=walking] .lakeside-top,body[data-golf-activity=driving] .lakeside-top{bottom:138px}
 }

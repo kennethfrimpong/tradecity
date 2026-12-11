@@ -33,7 +33,6 @@ export const commentatorLines = {
   'game-commentator-maze': '[cheerful] They made it through the maze!',
   'game-commentator-pilolo': '[cheerful] That’s the last one. Bring the sticks back to the lawn.',
   'game-commentator-seek': '[playful] Time’s up. Let’s see who stayed hidden.',
-  'game-commentator-dispatch': '[pleased] Last stop. That route’s complete.',
 };
 
 const piece={chess:'game-chess-piece',oware:'game-oware-seeds',dame:'game-dame-piece',dominoes:'game-domino-tile'};

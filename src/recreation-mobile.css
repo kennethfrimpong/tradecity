@@ -157,9 +157,6 @@
   .stroke-inputs > button { grid-column:1/-1; }
   .ball-pocket:not(:disabled)::after { content:'';position:absolute;inset:-12px;border-radius:50%; }
   .park-event-strip { position:fixed;top:calc(env(safe-area-inset-top) + 5.25rem);bottom:auto; }
-  body:has(.dispatch-hud:not([hidden])) .minimap { visibility:hidden; }
-  .dispatch-hud .dispatch-end { min-width:44px;min-height:44px; }
-  .dispatch-hud .dispatch-controls > :is(.rec-control,.rec-primary) { flex:1;min-height:44px; }
   #park-maze-dialog { box-sizing:border-box;max-height:calc(100dvh - 14px);padding:10px 11px; }
   #park-maze-dialog .maze-nav { margin-block:8px 6px; }
   #park-maze-dialog .maze-head h1 { font-size:1.65rem; }
@@ -187,4 +184,15 @@
   .rec-dialog[data-table-view=true] .rec-match .ludo-controls { flex-wrap:wrap;align-self:start; }
   .rec-dialog[data-table-view=true] .rec-match .ludo-moves { flex-basis:100%; }
   .rec-dialog[data-table-view=true] .match-lineup[data-count="4"] { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+
+#table-watch-dialog[data-table-view=true]::backdrop{background:transparent}
+body:has(#table-watch-dialog[open][data-table-view=true]) :is(.visit-hud,.minimap,#visit-controls){visibility:hidden}
+@media(min-width:721px) and (min-height:541px){
+  #table-watch-dialog[data-table-view=true]{width:min(480px,48vw);margin-right:12px;margin-left:auto}
+}
+@media(max-width:720px) and (orientation:portrait){
+  #table-watch-dialog[data-table-view=true]{max-height:68dvh;overflow:auto}
+  #table-watch-dialog[data-table-view=true] :is(.chess-board,.dame-grid,.ludo-board){width:min(100%,calc(68dvh - 190px))}
+  #table-watch-dialog[data-table-view=true][data-board-game=ludo] .ludo-board{width:min(100%,calc(68dvh - 232px))}
 }

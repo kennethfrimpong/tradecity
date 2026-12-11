@@ -1,4 +1,5 @@
 import { Ray, Vector3 } from 'three';
+import { hasCreative } from './ad-artwork.js';
 import { creativeFor } from './game-advertising.js';
 import { measuredBoards, terraceAdBoard, terraceBoard } from './ad-board-layout.js';
 import { businessAt, currentShop } from './district.js';
@@ -85,7 +86,7 @@ export function createEngagement() {
       const shop = active?(insideMall(x,z)?mallStoreAt(x,z,floorNumber(y)):businessAt(x,z)??currentShop(x,z,y)):null;
       const observed = shop ? [['store_visit', shop.id]] : [];
       camera.updateMatrixWorld();
-      const worldBoards=[...measuredBoards,...[terraceAdBoard,terraceBoard].filter(board=>creativeFor(board.id)?.headline)];
+      const worldBoards=[...measuredBoards,...[terraceAdBoard,terraceBoard].filter(board=>hasCreative(creativeFor(board.id)))];
       if(active)for (const board of worldBoards) {
         if (creativeFor(board.id)?.enabled===false)continue;
         if (!seen.has('ad_impression:' + board.id) && visible(board, camera, walls)) observed.push(['ad_impression', board.id]);

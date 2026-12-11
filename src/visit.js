@@ -30,7 +30,6 @@ import { crouchHeight,crouchPose } from './hide-seek-layout.js';
 import { events as parkGameEvents,isParkTableEvent } from './recreation-layout.js';
 import { createParkEventUI } from './park-events-ui.js';
 import { createTerraceUI } from './terrace-ui.js';
-import { createDispatchUI } from './dispatch-ui.js';
 import { createMazeUI } from './park-maze-ui.js';
 import { insidePark, parkGamePlace, parkGameTables, parkStepSurface, wallOfFamePlace } from './accra-park-layout.js';
 import { accraBrands } from './accra-brand-catalog.js';
@@ -191,7 +190,6 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
       <button type="button" id="visit-hide-seek" class="visit-order" hidden><kbd>E</kbd><span>Hide &amp; Seek</span></button>
       <button type="button" id="visit-park-event" class="visit-order" hidden><kbd>E</kbd><span>Play park game</span></button>
       <button type="button" id="visit-pilolo-stick" class="visit-order" hidden><kbd>E</kbd><span>Pick up stick</span></button>
-      <button type="button" id="visit-dispatch" class="visit-order" hidden><kbd>E</kbd><span>Trotro Dispatch</span></button>
       <button type="button" id="visit-garden" class="visit-order" hidden><kbd>E</kbd>${icon('leaf')}<span>Start garden loop</span></button>
       <button type="button" id="visit-lift" class="visit-order" hidden><kbd>E</kbd>${icon('lift')}<span>Use the lift</span></button>
       <button type="button" id="visit-order" class="visit-order" hidden><kbd>E</kbd>${icon('bowl')}<span>Order at the counter</span></button>
@@ -211,14 +209,12 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
   <button type="button" id="shop-voice-prompt" class="voice-service-button voice-service-primary voice-service-hud" aria-haspopup="dialog" hidden></button>
   <dialog id="shop-voice-dialog" class="voice-service-dialog" aria-labelledby="shop-voice-title"></dialog>
   <button type="button" class="maze-strip" id="maze-strip" aria-label="Maze progress" hidden><time></time><span></span></button>
-  <aside id="dispatch-hud" class="dispatch-hud" aria-label="Trotro crew controls" hidden></aside>
   <div id="seek-blind" class="seek-blind" hidden><div><small>Market Lane</small><strong>Wait for the shutters</strong><span>The market opens to the seeker when the timer ends.</span></div></div>
   <aside id="seek-hud" class="seek-hud" aria-label="Hide &amp; Seek round" hidden></aside>
   <dialog id="seek-dialog" class="rec-dialog" aria-labelledby="seek-title"></dialog>
   <dialog id="park-event-dialog" class="rec-dialog" aria-labelledby="park-event-title"></dialog>
   <dialog id="table-watch-dialog" class="rec-dialog" aria-labelledby="watch-title"></dialog>
   <dialog id="terrace-dialog" class="rec-dialog" aria-labelledby="terrace-title"></dialog>
-  <dialog id="dispatch-dialog" class="rec-dialog" aria-labelledby="dispatch-title"></dialog>
   <dialog id="park-maze-dialog" aria-labelledby="maze-title"></dialog>
   <dialog id="street-phone" aria-labelledby="street-phone-title"></dialog>
   <dialog class="district-dialog" id="district-atlas" aria-label="Neighborhood map"></dialog>
@@ -277,12 +273,15 @@ const terraceButton = document.querySelector('#visit-terrace');
 const terraceDialog = document.querySelector('#terrace-dialog');
 const watchButton=document.querySelector('#visit-watch-table');
 const watchDialog=document.querySelector('#table-watch-dialog');
-const dispatchButton = document.querySelector('#visit-dispatch');
-const dispatchDialog = document.querySelector('#dispatch-dialog');
 const mazeButton = document.querySelector('#visit-maze');
 const mazeDialog = document.querySelector('#park-maze-dialog');
 const gamePageButton = visitParams.get('play') === '1' ? new Map([
-  ['terrace-oware-a', terraceButton], ['park-mini-golf', parkEventButton], ['park-golf', parkEventButton],
+  ['terrace-oware-a', terraceButton], ['terrace-ludo-a', terraceButton], ['terrace-chess-a', terraceButton],
+  ['terrace-dame-a', parkEventButton], ['terrace-dominoes-a', parkEventButton],
+  ['terrace-dots-a', parkEventButton], ['terrace-kite-calabash-a', parkEventButton],
+  ['terrace-eight-ball-a', parkEventButton], ['park-mini-golf', parkEventButton], ['park-golf', parkEventButton],
+  ['park-pilolo', parkEventButton], ['market-hide-seek', seekButton],
+  ['hedge-maze', mazeButton],
 ]).get(spawn.id) : null;
 const liftButton = document.querySelector('#visit-lift');
 const liftDialog = document.querySelector('#mall-lift-dialog');
@@ -319,9 +318,9 @@ const voiceTalkButton = document.querySelector('#voice-talk');
 const voiceSpeaker = document.querySelector('#voice-speaker');
 const sitButton = document.querySelector('#visit-sit');
 const moveTools = document.querySelector('.visit-move-tools');
-let liftControl,phone,dispatch, riding=false, justExitedRide=false;
 let assistant, gameAds;
-const openPanel = () => [dialog, mapDialog, shopDialog, ordersDialog, setupDialog, peopleDialog, roomInviteDialog, friendsDialog, voiceDialog, shopVoiceDialog, phoneDialog, liftDialog, mazeDialog, terraceDialog, watchDialog, dispatchDialog, parkEventDialog, seekDialog, fameDialog].find(panel => panel.open);
+let liftControl, phone;
+const openPanel = () => [dialog, mapDialog, shopDialog, ordersDialog, setupDialog, peopleDialog, roomInviteDialog, friendsDialog, voiceDialog, shopVoiceDialog, phoneDialog, liftDialog, mazeDialog, terraceDialog, watchDialog, parkEventDialog, seekDialog, fameDialog].find(panel => panel.open);
 const modalOpen = () => Boolean(openPanel()||gameAds?.transitioning());
 peopleButton.onclick = () => {
   if(liftControl?.busy())return;
@@ -797,7 +796,7 @@ function nearbySeat() {
   return nearest;
 }
 function startSeating(spot, kind) {
-  if(!capsule || !spot || liftControl?.busy() || riding || hideSeek.active())return false;
+  if(!capsule || !spot || liftControl?.busy() || hideSeek.active())return false;
   const current = transitionSeat?.spot ?? seated?.spot;
   if(current && transitionSeat?.phase!=='stand' && Math.hypot(current.x-spot.x,current.z-spot.z)<.02){
     if(seated)seated.kind=kind;
@@ -1046,7 +1045,7 @@ function boardAction(){
     const item=vehicleOffer(bike.type);
     return {point:bike,y:1.05,label:bike.item?'Ride '+item.name:'Buy '+item.name+' · '+item.cost,
       run:()=>{
-        if(modalOpen()||riding||transitionSeat)return;
+        if(modalOpen()||transitionSeat)return;
         if(!bike.item){location.assign('?city=tradecity&boutique=1&item='+item.id);return;}
         atlas?.manual();bikes.mount(world.player,bike);
       },source:bikePrompt};
@@ -1071,7 +1070,7 @@ function boardAction(){
 const actionPoint=new THREE.Vector3(), actionRay=new THREE.Ray(), actionHit=new THREE.Vector3();
 let anchoredAction, activeAction;
 function positionAction(){
-  const action=modalOpen()||riding||transitionSeat||hideSeek.active()||!hudMenu.hidden?null:activeAction;
+  const action=modalOpen()||transitionSeat||hideSeek.active()||!hudMenu.hidden?null:activeAction;
   let visible=false, screenY=0;
   if(action){
     actionPoint.set(action.point.x,(action.point.y??0)+action.y,action.point.z);
@@ -1175,9 +1174,13 @@ const fameWall=createFameWall({dialog:fameDialog,player,send:message=>social.sen
 const tableWatch=createTableWatchUI({seedSound:audio.oware,dialog:watchDialog,controls:boardControls,onOpen:openRecreation,onClose:resumeWalk,
   send:message=>social.chairAction?.(message)});
 watchButton.onclick=()=>{if(watchTarget&&!modalOpen())tableWatch.open(watchTarget.tableId);};
-const terrace=createTerraceUI({seedSound:audio.oware,button:terraceButton,dialog:terraceDialog,player,send:message=>social.sendActivity?.(message),
+function watchMatch(dialog,table){
+  dialog.close();
+  tableWatch.open(table);
+}
+const terrace=createTerraceUI({watchMatch,seedSound:audio.oware,button:terraceButton,dialog:terraceDialog,player,send:message=>social.sendActivity?.(message),
   room:()=>social.room?.(),onOpen:openRecreation,onClose:resumeWalk,controls:boardControls,practice,resultMusic:audio.resultMusic,cue:audio.feedback,stand:()=>standUp(false),say:tableCue,localAudio:(...args)=>gamesAudio?.local(...args)});
-const parkEvents=createParkEventUI({
+const parkEvents=createParkEventUI({watchMatch,
   button:parkEventButton,dialog:parkEventDialog,strip:document.querySelector('#park-event-strip'),collect:piloloStickButton,
   player,send:message=>social.sendActivity?.(message),room:()=>social.room?.(),onOpen:openRecreation,onClose:resumeWalk,canOpen:()=>!modalOpen(),controls:boardControls,resultMusic:audio.resultMusic,gameCue:audio.gameCue,say:tableCue,
   golfer:()=>world.player,
@@ -1316,11 +1319,11 @@ function updateHint() {
   const shop=currentShop(player.x,player.z,player.y);
   const nearbyStore = shop ?? (atCounter ? waakyeShop : null);
   const business=businessAt(player.x,player.z);
-  document.querySelector('#real-shop-indicator').hidden = riding || !nearbyStore?.real || nearbyStore.real.preview;
-  shopAssistanceIndicator.hidden=!(shop?.real&&shopHelp.online(shop.real))||riding;
+  document.querySelector('#real-shop-indicator').hidden = !nearbyStore?.real || nearbyStore.real.preview;
+  shopAssistanceIndicator.hidden=!(shop?.real&&shopHelp.online(shop.real));
   const inArcade=insideMall(player.x,player.z);
   const inLift=liftControl?.busy();
-  const nextShop=!onBike&&!riding&&!inLift ? nearbyStore ?? business ?? (inside ? waakyeShop : null) : null;
+  const nextShop=!onBike&&!inLift ? nearbyStore ?? business ?? (inside ? waakyeShop : null) : null;
   if(nextShop!==shopForImages){
     shopForImages=nextShop;
     if(nextShop)retail.prepare(nextShop);
@@ -1338,8 +1341,7 @@ function updateHint() {
   terrace.update();
   parkEvents.update();
   hideSeek.update();
-  dispatch?.update();
-  watchTarget=!seated&&!transitionSeat&&!riding&&!onBike&&!hideSeek.active()&&Math.abs(player.y)<.65
+  watchTarget=!seated&&!transitionSeat&&!onBike&&!hideSeek.active()&&Math.abs(player.y)<.65
     ? parkGameTables.find(table=>Math.hypot(player.x-table.x,player.z-table.z)<2.65&&
       liveTables.some(game=>game.table===table.tableId&&!game.positions.some(([id])=>id===localId)))
     :null;
@@ -1419,7 +1421,7 @@ function tickPoolStance(dt){
   return step;
 }
 function move(dt) {
-  if(world?.courseLife.rider(player,!riding&&!modalOpen()&&!bikes?.active()&&!seated&&!transitionSeat&&!hideSeek.active(),(x,y,z)=>{
+  if(world?.courseLife.rider(player,!modalOpen()&&!bikes?.active()&&!seated&&!transitionSeat&&!hideSeek.active(),(x,y,z)=>{
     atlas?.manual();Object.assign(player,{x,y,z,vx:0,vz:0});capsule.place(x,y,z);
   },dt,{
     throttle:clamp(Number(keys.has('w')||keys.has('arrowup'))-Number(keys.has('s')||keys.has('arrowdown'))-stick.y-gamepad.state.z,-1,1),
@@ -1445,15 +1447,6 @@ function move(dt) {
   const pad = gamepad.state;
   const vertical = Number(keys.has('w') || keys.has('arrowup')) - Number(keys.has('s') || keys.has('arrowdown')) - stick.y - pad.z;
   const isPaused=modalOpen()||!hudMenu.hidden;
-  const so=dispatch?.step(dt,vertical>.25?1:vertical<-.25?-1:0,isPaused);
-  riding=Boolean(so);
-  // When a dispatch run takes over, the bike is left where it stands.
-  if(riding)bikes?.forceOff();
-  if(so){
-    player.yaw+=pad.lookX*dt*1.55;
-    player.pitch=clamp(player.pitch-pad.lookY*dt*.9,-.22,.78);
-  }
-  if(riding)return 0;
   if(bikes?.active()){
     // Forward pedals or opens the throttle; back brakes, then walks the ride backwards. Left and right steer.
     const held=isPaused||hideSeek.locked();
@@ -1585,6 +1578,35 @@ function updateCamera(dt, first = false) {
   const playingTable=[terraceDialog,parkEventDialog].some(dialog=>dialog.open&&dialog.dataset.tableView==='true');
   const compact=window.matchMedia('(max-width: 720px)').matches;
   const width=window.innerWidth,height=window.innerHeight;
+  // Frame both seats instead of looking past the spectator's shoulder.
+  // Keep the board in the unobstructed part of the screen beside the dialog.
+  const watch=watchDialog.open&&watchDialog.dataset.tableView==='true'&&
+    parkGameTables.find(table=>table.tableId===tableWatch.table());
+  if(watch){
+    const portrait=width<=720&&height>width;
+    const landscape=height<=540&&width>height;
+    const layout='watch:'+watch.tableId+':'+width+':'+height;
+    if(layout!==cameraLayout){
+      cameraLayout=layout;
+      const pane=Math.min(480,width*.48);
+      camera.setViewOffset(width,height,portrait||landscape?0:pane/2,portrait?height*.346:0,width,height);
+    }
+    const offset=watch.id==='eight-ball'?3.9:watch.seats>2?3.3:2.86;
+    const distance=portrait?Math.max(offset,1.46*height/width):offset;
+    camera.position.set(watch.x-distance,watch.seats>2?2.75:1.95,watch.z+.48);
+    camera.lookAt(watch.x,1.04,watch.z);
+    return;
+  }
+  const rangeView=world.courseLife.practiceView();
+  if(rangeView){
+    if(cameraLayout!=='range'){camera.clearViewOffset();cameraLayout='range';}
+    const {ball,follow}=rangeView;
+    const portrait=height>width;
+    const lerp=THREE.MathUtils.lerp;
+    camera.position.set(lerp(-22.62,ball.x+5.3,follow),lerp(1.57,ball.y+3.1,follow),lerp(80.14,ball.z+.42,follow));
+    camera.lookAt(lerp(-31,ball.x-1.7,follow),lerp(portrait?-1.24:-.65,ball.y+.2,follow),lerp(80.03,ball.z,follow));
+    return;
+  }
   const layout=playingTable?`${width}:${height}:${compact}`:'walk';
   if(layout!==cameraLayout){
     cameraLayout=layout;
@@ -1596,7 +1618,7 @@ function updateCamera(dt, first = false) {
   const cos = Math.cos(seatedYaw);
   const indoors = inRoom() || insideMall(view.x,view.z) || Boolean(businessAt(view.x,view.z));
   const onBike = view===player && Boolean(bikes?.active());
-  const restDistance = riding ? 5.6 : onBike ? 4.9 : seated?.spot.tableId ? 2.2 : seated ? 1.34 : indoors ? (mobile() ? 2.6 : 2.82) : (mobile() ? 4.05 : 4.25);
+  const restDistance = onBike ? 4.9 : seated?.spot.tableId ? 2.2 : seated ? 1.34 : indoors ? (mobile() ? 2.6 : 2.82) : (mobile() ? 4.05 : 4.25);
   // Seated in a match: look down at the middle of the table from just above your shoulder, so
   // the board and the player across it sit in the clear space beside the game panel.
   const matchTable = playingTable && seated?.spot.tableId && view===player ? parkGameTables.find(table=>table.tableId===seated.spot.tableId) : null;
@@ -1644,7 +1666,7 @@ function updateCamera(dt, first = false) {
 }
 
 function interact(jumpIfIdle = false) {
-  if (modalOpen() || riding || transitionSeat || parkEvents.starting()) return;
+  if (modalOpen() || transitionSeat || parkEvents.starting()) return;
   if (bikes?.active()) { bikes.dismount(); return; }
   if(hideSeek.active()){hideSeek.tag();return;}
   const action=boardAction();
@@ -1661,7 +1683,6 @@ function interact(jumpIfIdle = false) {
   else if (!parkEventButton.hidden) parkEventButton.click();
   else if (!mazeButton.hidden) mazeButton.click();
   else if (!terraceButton.hidden) terraceButton.click();
-  else if (!dispatchButton.hidden) dispatchButton.click();
   else if (!gardenButton.hidden) gardenButton.click();
   else if (counterRange()) orderHere();
   else if (!talkButton.hidden) speak();
@@ -1702,13 +1723,10 @@ window.addEventListener('keydown', event => {
   if(key==='/'&&!event.repeat&&!event.target.closest?.('input,textarea,select,[contenteditable]')){event.preventDefault();audio.cue('map');atlas?.open(true);return;}
   if(key==='m' && !event.repeat){event.preventDefault();if(!mapDialog.open)audio.cue('map');atlas?.open();return;}
   if(event.code==='Space'&&world.courseLife.cartLocation().driving){event.preventDefault();keys.add(' ');return;}
-  if (event.code === 'Space' && riding && !event.target.closest?.('button,input,select,textarea')) { event.preventDefault(); return; }
   if (event.code === 'Space' && !event.repeat && !event.target.closest?.('input,button,select,textarea')) { event.preventDefault(); requestJump(); return; }
-  if (key === 'x' && !riding && !event.repeat) { toggleSeat(); return; }
+  if (key === 'x'  && !event.repeat) { toggleSeat(); return; }
   if (emoteControl && !convo && !event.repeat && !hideSeek.active() && !event.target.closest?.('input,textarea,select,[contenteditable]') && emoteControl.key(key)) { event.preventDefault(); return; }
   if (moveKeys.has(key)) {
-    if(justExitedRide&&event.repeat)return;
-    justExitedRide=false;
     atlas?.manual();
     event.preventDefault();
     keys.add(key);
@@ -2015,22 +2033,6 @@ async function run(profile, openVoice) {
     }finally{avatar.visible=visible;}
     return shot.toDataURL('image/jpeg',.80);
   }
-  function vehiclePosition(x,z,yaw,transition){
-      if(transition==='board'){
-        if(seated)standUp();
-        atlas.cancel();jumpRequested=false;
-        if(phoneDialog.open)phoneDialog.close();
-      }
-      if(transition==='exit'){
-        resetInputs();
-        justExitedRide=true;
-      }
-      const heading=Math.PI-yaw;
-      const look=transition==='aboard'?angleDelta(player.yaw,player.facing):0;
-      Object.assign(player,{x,y:0,z,facing:heading,yaw:heading+look,vx:0,vz:0,windup:0});
-      if(transition!=='aboard')capsule.place(x,0,z);
-  }
-
   mountManagedAdBoards(scene);
   maze.setMarkers(world.setMazeMarks);
   parkEvents.mount(scene,world.findRoute,camera);
@@ -2053,19 +2055,17 @@ async function run(profile, openVoice) {
       return (live||boardWorld.hasPractice(layout.tableId))&&!(live?.nearby??humanAudience(layout.x,layout.z));
     }));
     gamesAudio.tick(boardWorld.active);
-    gamesAudio.activities({maze:maze.info(),seek:hideSeek.info(),dispatch:dispatch.info()});
+    gamesAudio.activities({maze:maze.info(),seek:hideSeek.info()});
   },480);
   window.addEventListener('pagehide',()=>gamesAudio.cancel(),{once:true});
   hideSeek.mount(scene,world,physics);
-  dispatch=createDispatchUI({button:dispatchButton,dialog:dispatchDialog,hud:document.querySelector('#dispatch-hud'),player,scene,physics,
-    send:message=>social.sendActivity?.(message),room:()=>social.room?.(),onOpen:openRecreation,onClose:resumeWalk,position:vehiclePosition,resultMusic:audio.resultMusic,cue:audio.feedback});
   gameAds=mountGameAds({
     eligibleRoom:()=>!entryPreview&&!hostedCity&&!roomTheme,
     mayPause:()=>{
       const table=terrace.info();
       const park=parkEvents.info();
-      return !modalOpen()&&!riding&&!bikes.active()&&
-        !hideSeek.active()&&maze.info().phase!=='running'&&!dispatch.info().role&&
+      return !modalOpen()&&!bikes.active()&&
+        !hideSeek.active()&&maze.info().phase!=='running'&&
         park.active?.phase!=='lobby'&&park.state?.winner!==null&&
         table.online?.phase!=='lobby'&&table.online?.round?.winner!==null&&table.solo?.winner!==null;
     },
@@ -2091,10 +2091,10 @@ async function run(profile, openVoice) {
   if(sharedStreet){
     peopleButton.hidden=true;
     import('./online-street.js').then(({setupOnlineStreet})=>{
-      social=setupOnlineStreet({scene,world,player,profile,onEmote(avatar,id,look){
+      social=setupOnlineStreet({scene,world,physics,player,watchingTable:()=>watchDialog.open,profile,onEmote(avatar,id,look){
         const sound=showEmote(avatar,id,look),at=avatar.group.position;
         if(sound)audio.cueAt(sound,at.x,at.z,{reach:EMOTE_REACH});
-      },boutique,awayRest,maze,terrace,dispatch,parkEvents,hideSeek,fameWall,chairMessage,onTheme:setRoomTheme,onCity:setHostedCity,onInvitation(message){
+      },boutique,awayRest,maze,terrace,parkEvents,hideSeek,fameWall,chairMessage,onTheme:setRoomTheme,onCity:setHostedCity,onInvitation(message){
         if(message.ticket)audio.feedback('invite');
         else if(message.error)audio.feedback('connection-error');
         showRoomInvite(message);
@@ -2196,10 +2196,8 @@ async function run(profile, openVoice) {
     if(!modalOpen()&&!hunting)atlas.update();
     if(hunting)hideSeek.update();
     phone.render(dt,gameHour);
-    dispatch.render(dt,gameHour);
     parkEvents.tick();
     if(!hunting)fameWall.tick(Date.now());
-    const wasRiding=riding;
     accumulated += dt;
     while (accumulated >= fixedStep) {
       const moved = move(fixedStep);
@@ -2208,31 +2206,28 @@ async function run(profile, openVoice) {
       world.player.group.position.set(player.x,player.y,player.z);
       world.player.group.rotation.y = -player.facing;
       if(!hunting)party?.tick(fixedStep);
-      world.tick(fixedStep,player,[],hunting?[]:party?.leaders(),dispatch?.obstacle());
+      world.tick(fixedStep,player,[],hunting?[]:party?.leaders());
       assistant.tick(fixedStep);
       physics.step();
       const glance = angleDelta(player.facing,player.yaw) * (1-THREE.MathUtils.smoothstep(speed,.06,.76));
-      if(!riding){
-        const onBike=bikes.active();
-        if(onBike)bikes.place(world.player);
-        const seatedRide=onBike&&!standingTransport(bikes.type());
-        const foot=world.player.animate(fixedStep,onBike?0:speed,onBike?0:glance,Number(seatedRide||player.pose===1||player.pose===2||world.courseLife.cartLocation().driving),0,false,onBike?Number(seatedRide):player.pose,player.jumpVelocity,player.windup);
-        world.courseLife.pose(world.player);
-        parkEvents.golfPose?.();
-        if(onBike)bikes.pose();
-        if(foot&&player.grounded)audio.step({
-          foot,running:speed>3.55,quiet:player.crouched,paws:Boolean(world.player.pet),surface:inParkCommons(player.x,player.z)||onParkWalk(player.x,player.z)?'stone':onLakeside(player.x,player.z)?'grass':insidePark(player.x,player.z)?parkStepSurface(player.x,player.z):undefined,
-        });
-        raisePhone(fixedStep,world.player,phoneDialog.open);
-        // Animals hold their own handset; the shared one stays hidden for them.
-        world.player.raisePhone?.(phoneDialog.open,fixedStep);
-      }
+      const onBike=bikes.active();
+      if(onBike)bikes.place(world.player);
+      const seatedRide=onBike&&!standingTransport(bikes.type());
+      const foot=world.player.animate(fixedStep,onBike?0:speed,onBike?0:glance,Number(seatedRide||player.pose===1||player.pose===2||world.courseLife.cartLocation().driving),0,false,onBike?Number(seatedRide):player.pose,player.jumpVelocity,player.windup);
+      world.courseLife.pose(world.player);
+      parkEvents.golfPose?.();
+      if(onBike)bikes.pose();
+      if(foot&&player.grounded)audio.step({
+        foot,running:speed>3.55,quiet:player.crouched,paws:Boolean(world.player.pet),surface:inParkCommons(player.x,player.z)||onParkWalk(player.x,player.z)?'stone':onLakeside(player.x,player.z)?'grass':insidePark(player.x,player.z)?parkStepSurface(player.x,player.z):undefined,
+      });
+      raisePhone(fixedStep,world.player,phoneDialog.open);
+      // Animals hold their own handset; the shared one stays hidden for them.
+      world.player.raisePhone?.(phoneDialog.open,fixedStep);
       accumulated -= fixedStep;
     }
     social.tick(dt,gaitSpeed);
     tickEmotes(dt);
-    if(riding!==wasRiding)quality.setRide(riding);
-    world.player.group.visible=!riding&&!hideSeek.watching()&&!parkEvents.hidePlayer?.();
+    world.player.group.visible=!watchDialog.open&&!hideSeek.watching()&&!parkEvents.hidePlayer?.();
     if(restingPlayer && restingPlayer.avatar!==world.player){restingPlayer.dispose();restingPlayer=null;}
     if(localAway && !restingPlayer)restingPlayer=createAwayRest(world.player,{clearance:awayRest.clearance});
     restingPlayer?.update(dt,localAway,world.player.group.visible&&player.grounded&&player.pose===0&&gaitSpeed<.2&&!seated&&!transitionSeat&&!hunting&&!liftControl.busy());
@@ -2254,8 +2249,7 @@ async function run(profile, openVoice) {
     if(liftPhase!==lastLiftPhase){if(liftPhase==='open'||liftPhase==='arrive'){audio.cue('lift-ding');audio.cue('lift-doors');}lastLiftPhase=liftPhase;}
     // Traffic, animals and the town around you, heard from where the player stands and facing the camera's way.
     camera.getWorldDirection(listenDirection);
-    const streetSound=world.soundState(), dispatchSound=dispatch.sound();
-    if(dispatchSound)streetSound.traffic.push(dispatchSound);
+    const streetSound=world.soundState();
     audio.ride(bikes.active()?{type:bikes.type(),speed:bikes.speed()}:null,dt);
     audio.update(dt,{x:player.x,y:player.y,z:player.z,fx:listenDirection.x,fz:listenDirection.z,hour:hunting?20.45:gameHour,lift:liftPhase==='ride'||liftPhase==='call',...streetSound,hunting,
     music:hunting||phone.radioPlaying()?[]:[...musicAround({x:player.x,z:player.z,y:player.y,kitchen:inRoom()},gameHour),...world.music()]});
@@ -2286,7 +2280,7 @@ async function run(profile, openVoice) {
         area: currentShop(player.x,player.z,player.y)?.id ?? (insideMall(player.x,player.z)?'mall':inRoom()?'restaurant':inExchange(player.x,player.z)?exchange.id:insidePark(player.x,player.z)?'accra-park':inGarden(player.x,player.z)?garden.id:inGardenDistrict(player.x,player.z)?'garden district':inCourtyard(player.x,player.z)?'palm court':eastLocation(player.x,player.z)?.toLowerCase()??(player.x>17&&player.z>20?'market lane':'street')), navigation:atlas.info(), atCounter: counterRange(),
         mallLevel:insideMall(player.x,player.z)?floorNumber(player.y):null,lift:liftControl.info(),
         shared:social.info(), theme:roomTheme, audio:audio.info(), ambientShoppers:world.ambientCount(), ticket: dialog.open, pedestrians:world.positions(), pedestrianGaits:world.pedestrianGaits(), floorHeight:Number(player.y.toFixed(3)),
-        gardenWalk:gardenWalk.info(),maze:maze.info(),terrace:terrace.info(),boardWorld:boardWorld.info(),watch:tableWatch.info(),liveTables,chair:seated?.spot,parkEvents:parkEvents.info(),hideSeek:hideSeek.info(),dispatch:dispatch.info(),minimap:minimap.info(), viewYaw:player.yaw, facing:player.facing, streetLife:world.streetState(),
+        gardenWalk:gardenWalk.info(),maze:maze.info(),terrace:terrace.info(),boardWorld:boardWorld.info(),watch:tableWatch.info(),liveTables,chair:seated?.spot,parkEvents:parkEvents.info(),hideSeek:hideSeek.info(),minimap:minimap.info(), viewYaw:player.yaw, facing:player.facing, streetLife:world.streetState(),
         avatarPose: {
           speed: +gaitSpeed.toFixed(3),
           joints: Object.fromEntries(['Hips','LeftFoot','RightFoot','Head'].map(name => {

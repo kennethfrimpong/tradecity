@@ -2,7 +2,6 @@ import { buildStreetDirections } from './street-directions.js';
 import { buildPavementTraders, pavementVendors } from './pavement-traders.js';
 import { parkPeople } from './park-people.js';
 import { buildAccraPark } from './accra-park.js';
-import { dispatchArrival } from './dispatch-route.js';
 import { insidePark } from './accra-park-layout.js';
 import { createCourseLife } from './lakeside-course-life.js';
 import {parkedCarts} from './lakeside-golf-rules.js';
@@ -739,17 +738,6 @@ export async function buildVisitWorld(scene, anisotropy) {
   const builder = sceneBuilder(scene);
   const highStreet = buildHighStreet(builder, m, scene);
   buildStreetExtension(builder, m);
-  {
-    const x=dispatchArrival.x-2.2,z=dispatchArrival.z+.62;
-    for(const dx of [-.84,.84]) {
-      builder.box(x+dx,1,z,.075,2,.075,m.curb);
-      builder.block(x+dx,z,.11,.11,0,2);
-    }
-    builder.box(x,1.93,z,2.06,.59,.08,m.curb);
-    const stopSign=paintedSign.wayfinding(['TROTRO DISPATCH','01  ·  EAST JUNCTION'],720,205);
-    for(const side of [-1,1])builder.mesh(new THREE.PlaneGeometry(1.99,.54),stopSign,x,1.93,z+side*.045,
-      {rotation:[0,side<0?Math.PI:0,0],shadow:false});
-  }
   buildWestEnd(builder, m);
   ground(builder, m);
   const {logo:waakyeLogo}=shopIdentity(waakyeShop);
@@ -978,12 +966,12 @@ export async function buildVisitWorld(scene, anisotropy) {
     soundState:()=>({...life.sound(),doors:highStreet.doorNoises()}), parkAudience:park.audience, parkAudienceSize:park.audienceSize, parkReaction:park.reaction, parkAudienceCaption:park.audienceCaption, busker, music:busker.music, parkSeatTaken:park.seatTaken,
     streetState:()=>({...life.state(),crowd:crowd.state(),companions:companions.state(),shoppers:shoppers.state(),mall:mallCast.state(),park:park.state()}),
     start(physics,player){courseLife.start(physics);vendors.start(physics);people.start(physics);life.start(physics);crowd.start(physics,findRoute);companions.start(physics);mallCast.start(physics,findRoute);shoppers.start(physics,findRoute,highStreet.isOpen);highStreet.start(physics);busker.start(physics);return park.start(physics,findRoute,player);},
-    tick(dt,p,remote=[],escorts=[],dispatch){
+    tick(dt,p,remote=[],escorts=[]){
       courseLife.update(dt,p);
       speech.tick(dt);
       people.tick(dt,p,escorts.length?[...crossingNeighbors,...escorts]:crossingNeighbors,life.crossing.vendorGuest);
       crowd.tick(dt,p,escorts.length?[...otherPedestrians,...escorts]:otherPedestrians);
-      life.update(dt,p,remote,otherPedestrians,dispatch);
+      life.update(dt,p,remote,otherPedestrians);
       companions.update(dt,p,companionNeighbors);
       shoppers.update(dt,p,escorts.length?[...shopperNeighbors,...escorts]:shopperNeighbors);
       mallCast.tick(dt,p);

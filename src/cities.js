@@ -1,9 +1,9 @@
+import { rangeMarket } from './range-market-layout.js';
 import { commonsGate, parkCommons } from './park-commons.js';
 import { parkLinkStops, parkWalkX } from './park-link.js';
 import { hideGate } from './hide-seek-layout.js';
 import { eventArrivals } from './recreation-layout.js';
-import { dispatchArrival } from './dispatch-route.js';
-import { parkArrival, parkTableArrivals, terraceArrival, wallOfFameArrival } from './accra-park-layout.js';
+import { mazeArrival, parkArrival, parkTableArrivals, terraceArrival, wallOfFameArrival } from './accra-park-layout.js';
 import { drawDistrictMap } from './district-map.js';
 import { shopArrivals } from './shop-arrivals.js';
 
@@ -19,7 +19,8 @@ export const cities=[{
     {id:'arcade',name:'Mall crossing',description:'Shops & street services',x:.22,z:5.6,yaw:Math.PI+.02,pitch:.12},
     {id:'palm-court',name:'Palm Court',description:'Food counters, barber & repairs',x:25.8,z:53.6,yaw:.06,pitch:.17},
     {id:'garden',name:'Garden Exchange',description:'Covered shopping centre & park',x:28.42,z:80.05,yaw:Math.PI/2,pitch:.14},
-    parkArrival, terraceArrival, dispatchArrival, hideGate, ...eventArrivals,
+    parkArrival, terraceArrival, hideGate, ...eventArrivals,
+    {id:rangeMarket.id,name:rangeMarket.name,description:'Lakeside shops & daily golf target',x:-25.7,z:84.7,yaw:Math.PI/2,pitch:.14},
     {id:'east-junction',name:'East Junction',description:'Junction Road, Agoo Lane and the square',x:50.4,z:20.65,yaw:Math.PI/2,pitch:.13},
     {id:'mall-garden',name:'Mall Garden Court',description:'Garden seating, stage and upper galleries',x:-37.2,z:46.03,yaw:Math.PI,pitch:-.12},
     {id:'lantern-row',name:'Lantern Row',description:'Evening shops and the walk to Palm Gardens',x:72.85,z:78.9,yaw:Math.PI,pitch:.13},
@@ -51,9 +52,9 @@ export const findCity=id=>cities.find(city=>city.id===id||city.aliases?.includes
 export const selectedCity=findCity(query.get('city'))??cities[0];
 const parkLinkArrivals=parkLinkStops.map(({id,name,point:[x,z],yaw})=>({id,name,x,z,yaw,pitch:.13}));
 const commonsArrival={id:parkCommons.id,name:parkCommons.name,x:parkWalkX,z:(commonsGate.front+commonsGate.back)/2,yaw:-Math.PI/2,pitch:.14};
-const directArrivals=selectedCity.id==='tradecity'?[...parkTableArrivals,...parkLinkArrivals,commonsArrival,wallOfFameArrival,...shopArrivals]:[];
+const directArrivals=selectedCity.id==='tradecity'?[...parkTableArrivals,...parkLinkArrivals,commonsArrival,mazeArrival,wallOfFameArrival,...shopArrivals]:[];
 const requestedArrival=query.get('arrival');
-const arrivalId=requestedArrival==='park-mini-golf'?'park-golf':requestedArrival;
+const arrivalId=requestedArrival==='trotro-dispatch'?terraceArrival.id:requestedArrival==='park-mini-golf'?'park-golf':requestedArrival;
 export const arrival=selectedCity.arrivals.find(a=>a.id===arrivalId)??directArrivals.find(a=>a.id===arrivalId)??selectedCity.arrivals[1]??selectedCity.arrivals[0];
 export function homeUrl(){
   const u=new URL(location.href);

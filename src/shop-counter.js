@@ -37,7 +37,8 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp,cue) {
     dialog.replaceChildren(h('header.atlas-head',shopHeading(identity,h('small',shop.name),title),closeButton()),
       h('div.kiosk-gallery-copy',h('p',product.unit),h('b',money(product.price)),
         product.unavailable?h('p','Sold out'):null),gallery,h('footer.atlas-foot.brand-catalog-actions',
-        h('button',{type:'button',onclick:()=>{brandCatalog();dialog.querySelector(`[data-gallery="${opener}"]`)?.focus();}},'Back to products')));
+        h('button',{type:'button',onclick:()=>{brandCatalog();dialog.querySelector(`[data-gallery="${opener}"]`)?.focus();}},'Back to products'),
+        !product.unavailable&&product.url?.startsWith('https://')?h('a',{href:product.url,target:'_blank',rel:'noopener noreferrer'},'View on '+new URL(product.url).hostname+' ↗'):null));
     dialog.scrollTop=0;
     title.focus();
   }
@@ -53,10 +54,14 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp,cue) {
           product.price===null ? null : h('b',(product.sourceOnly?'From ':'')+money(product.price)),
           product.unavailable ? h('small.kiosk-stock',{dataset:{level:'out'}},'Sold out') : null));
     };
-    const shelf=kioskShelf({...shelfOptions,products,photo,state:catalog,card});
+    const shelf=kioskShelf({...shelfOptions,products,photo,state:catalog,card,searchLabel:shop.id==='ama'?'Search the menu':'Search products'});
+    const source=accraBrands[shop.id].source;
+    const merchant=source?.startsWith('https://')?new URL(source):null;
     clear(dialog,
       h('header.atlas-head',shopHeading(identity,h('small',shop.category),title,shopReachBadge(shopServiceArea(shop))),closeButton()),
-      h('p.brand-catalog-note','Catalog preview. In-app ordering opens when this merchant is ready.'),
+      h('p.brand-catalog-note','Catalog preview. ',merchant
+        ?h('a',{href:merchant.href,target:'_blank',rel:'noopener noreferrer'},'Shop on '+merchant.hostname+' ↗')
+        :'In-app ordering opens when this merchant is ready.'),
       shelf,practice ? h('footer.atlas-foot.brand-catalog-actions',h('button',{type:'button','data-plating':''},'Build a practice plate')):null);
     title.focus();
   }

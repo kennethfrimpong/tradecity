@@ -23,7 +23,16 @@ function rapierWasmFile() {
 export default defineConfig({
   plugins:[phonePreview(),rapierWasmFile(),wooSandbox()],
   base: './',
-  build: { rollupOptions: { input: { main: 'index.html', vendor: 'vendor.html', admin: 'admin.html', homePreview: 'home-preview.html', catalogPreview: 'catalog-preview.html', petPreview: 'pet-preview.html' } } },
+  build: { rollupOptions: { input: {
+    main: 'index.html', vendor: 'vendor.html', admin: 'admin.html', homePreview: 'home-preview.html',
+    catalogPreview: 'catalog-preview.html', petPreview: 'pet-preview.html',
+    games: 'games/index.html', oware: 'games/oware/index.html', ludo: 'games/ludo/index.html',
+    checkers: 'games/checkers/index.html', chess: 'games/chess/index.html',
+    dominoes: 'games/dominoes/index.html', dots: 'games/dots-and-boxes/index.html',
+    kite: 'games/kite-and-calabash/index.html', pool: 'games/8-ball-pool/index.html',
+    golf: 'games/mini-golf/index.html', pilolo: 'games/pilolo/index.html',
+    hideSeek: 'games/hide-and-seek/index.html', maze: 'games/hedge-maze/index.html',
+  } } },
   server: {
     host: process.env.HOST || '127.0.0.1',
     port: Number(process.env.PORT) || 5173,

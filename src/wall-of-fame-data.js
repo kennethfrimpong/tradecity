@@ -11,7 +11,6 @@ export const fameGames = [
   ]})),
   {id:'maze',name:'Hedge Maze',modes:['solo','team']},
   {id:hideGame,name:'Hide & Seek',modes:hideRoles},
-  {id:'dispatch',name:'Trotro Dispatch',modes:['multiplayer']},
 ];
 export const fameModes = {
   multiplayer:'Multiplayer', solo:'Solo', team:'Team', seeker:'Seekers', hider:'Hiders',

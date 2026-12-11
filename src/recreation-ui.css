@@ -20,7 +20,7 @@
 .rec-close {display:inline-grid;place-items:center;width:44px;min-width:44px;min-height:44px;padding:0;line-height:1}
 .rec-primary {background:#283c30;color:#fff0c9;border-color:#283c30}
 .rec-control:disabled,.rec-primary:disabled {opacity:.5;cursor:default}
-.rec-dialog button:focus-visible,.dispatch-hud button:focus-visible {outline:3px solid #00846c;outline-offset:3px}
+.rec-dialog button:focus-visible {outline:3px solid #00846c;outline-offset:3px}
 .rec-content {display:grid;gap:12px;padding:17px 22px 12px}
 .rec-lede,.rec-muted,.rec-content p {margin:0}
 .rec-muted {font-size:.85rem;color:#655741}
@@ -128,39 +128,6 @@ button.ludo-token {pointer-events:auto;cursor:pointer;outline:2px solid #49331c;
   .oware-board {padding:8px 5px;gap:4px;border-radius:18px}.oware-pits{gap:5px}
   .oware-row {gap:2px}
 }
-.dispatch-stops{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));list-style:none;margin:0;padding:10px 0 3px;gap:0;color:#514735;font-size:.77rem}
-.dispatch-stops li{position:relative;display:grid;justify-items:center;text-align:center;align-content:start;gap:6px}
-.dispatch-stops li:not(:last-child)::before{content:'';position:absolute;left:50%;top:5px;width:100%;height:2px;background:#ad8962}
-.dispatch-stops li i{display:block;position:relative;width:12px;height:12px;border:2px solid #946741;border-radius:50%;background:#f4dfb8}
-.dispatch-stops li[data-visited="true"] i{background:#ad8962}
-.dispatch-stops li[aria-current="step"] i{background:#e9bd70;border-color:#e9bd70;outline:1px solid #d1ae6e;outline-offset:2px}
-.dispatch-current-route{margin-top:3px;min-width:0}
-.dispatch-current-route .dispatch-stops{color:#e5ce9f;font-size:clamp(.55rem,2.25vw,.68rem);padding:5px 0;line-height:1.2}
-.dispatch-current-route .dispatch-stops li i{width:9px;height:9px;background:#283a2d;border-color:#b49560}
-.dispatch-current-route .dispatch-stops li[data-visited="true"] i,.dispatch-current-route .dispatch-stops li[aria-current="step"] i{background:#e5bb78}
-.dispatch-current-route .dispatch-stops li:not(:last-child)::before{top:4px;height:1px;background:#b49560}
-.dispatch-roles {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.dispatch-roles section {display:grid;align-content:start;gap:8px;background:#fffae9;border:1px solid #b8a687;border-radius:9px;padding:11px}
-.dispatch-roles h2 {margin:0;font:bold 1.26rem/1 Georgia,serif}
-.dispatch-roles p {font-size:.82rem}
-.dispatch-hud {position:fixed;z-index:12;bottom: max(18px, env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);min-width:min(90vw,280px);max-width:min(calc(100vw - 24px),420px);padding:10px 12px;border:1px solid #839082;border-radius:12px;background:#22372deF;color:#fff0cf;font:700 .89rem/1.26 Manrope,system-ui,sans-serif;box-shadow:0 6px 20px #151a13aa;pointer-events:auto}
-.dispatch-hud[hidden] {display:none}
-.dispatch-banner {display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:9px}
-.dispatch-banner small {display:block;color:#dfc68c;font-size:.68rem;text-transform:uppercase;letter-spacing:.08em}
-.dispatch-banner output {font-size:.72rem;color:#f9d792;text-align:right}
-.dispatch-detail {margin:5px 0;font-size:.75rem;color:#f3ddaa}
-.dispatch-detail span:first-child:not(:empty)::after {content:' ·'}
-.dispatch-end {font:inherit;min-width:34px;min-height:32px;border:1px solid #839082;border-radius:7px;color:inherit;background:#15251c;cursor:pointer}
-.dispatch-controls {display:flex;gap:5px;align-items:center;flex-wrap:wrap}
-.dispatch-hud .rec-control,.dispatch-hud .rec-primary {padding:7px 10px;min-height:42px;touch-action:none;font-size:.83rem}
-.dispatch-hud .rec-primary {background:#f2ca7e;color:#24271e}
-.dispatch-hud [aria-pressed="true"] {background:#bad4af;transform:translateY(1px)}
-@media(pointer:coarse) {
-  body:has(.dispatch-hud:not([hidden])) .visit-controls,
-  body:has(.dispatch-hud:not([hidden])) .visit-move-tools,
-  body:has(.dispatch-hud:not([hidden])) .visit-stage-note { display:none }
-}
-
 .rec-dialog[data-board-game]{background:#f1e4ce;border-color:#796248;box-shadow:0 22px 70px #181410a3}
 .rec-dialog[data-board-game] .rec-head{background:var(--game-banner,#30271f);padding-block:12px;color:#fff3dc}
 .rec-dialog[data-board-game] .rec-head h1{font-family:"Fraunces Variable",Georgia,serif;font-weight:625;letter-spacing:-.025em}

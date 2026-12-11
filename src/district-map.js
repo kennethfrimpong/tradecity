@@ -1,3 +1,4 @@
+import { marketStalls } from './range-market-layout.js';
 import { courseWings, rangeMarks, fairwayCenter, golfWorldPoint, lakesideBounds, lakesideHoles, lakesidePath } from './lakeside-golf-rules.js';
 import { golfHoles } from './park-golf-rules.js';
 import { terraceShops } from './terrace-shops.js';
@@ -142,6 +143,8 @@ export function drawDistrictMap(canvas, size, camera, paint = festivalMapPaint) 
   const course=lakesideBounds,path=lakesidePath;
   for(const b of courseWings)rect(b.left,b.front,b.right-b.left,b.back-b.front,'#687e57');
   stroke([[-155,183],[1,183]],'#b5a486',Math.max(1,scale*2));
+  rect(-24.6,79,6.56,11.38,'#dfc6a0');
+  for(const stall of marketStalls)rect(-21.5,stall.z-2.63,3.45,5.26,stall.color);
   for(const d of rangeMarks){ctx.beginPath();ctx.arc(X(-25-d),Z(80),3*scale,0,2*Math.PI);ctx.strokeStyle='#e7d396';ctx.stroke();}
   rect(course.left,course.front,course.right-course.left,course.back-course.front,'#355b42');
   rect(path.left,path.front,path.right-path.left,path.back-path.front,'#b5a486');

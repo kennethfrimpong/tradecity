@@ -31,9 +31,7 @@
 !server/terrace-games.mjs
 !server/table-chairs.mjs
 !server/table-audience.mjs
-!server/trotro-dispatch.mjs
 !src/terrace-rules.js
-!src/dispatch-route.js
 !server/park-events.mjs
 !server/recreation-board.mjs
 !src/recreation-layout.js

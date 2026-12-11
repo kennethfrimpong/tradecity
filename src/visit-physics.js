@@ -1,7 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 // Built games fetch Rapier's engine as a separate .wasm file (vite.config.js swaps it in).
-import rapierWasm from '../node_modules/@dimforge/rapier3d-compat/dist/rapier_wasm3d_bg.wasm?url';
-import { courtyardBounds } from './district.js';
+const rapierWasm = new URL('../node_modules/@dimforge/rapier3d-compat/dist/rapier_wasm3d_bg.wasm',import.meta.url).href;
+import { courtyardBounds } from './palm-court-layout.js';
 import { eastEntry } from './east-junction-layout.js';
 
 export const fixedStep = 1 / 60;
@@ -74,7 +74,9 @@ export async function createVisitPhysics(obstacles,slabs=[],slopes=[],terrains=[
     // Pedestrians respect the visitor's capsule. They avoid one another in
     // steering and cannot push a stationary visitor away from a counter.
     const membership=follower?8:pedestrian?4:2;
-    const movementGroups=(membership<<16)|(follower?11:pedestrian?3:1);
+    // Fixtures (1), local player (2), walkers (4), followers (8), peers (16).
+    const targets=follower?11:pedestrian?3:(1|4|16);
+    const movementGroups=(membership<<16)|targets;
     const body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(x, y + center, z));
     const shape = world.createCollider(RAPIER.ColliderDesc.capsule(center - radius, radius).setCollisionGroups((membership<<16)|0xffff), body);
     const controller = world.createCharacterController(.018);
@@ -121,18 +123,22 @@ export async function createVisitPhysics(obstacles,slabs=[],slopes=[],terrains=[
           z: zSpeed * fixedStep,
         },undefined,movementGroups);
         let translated = controller.computedMovement();
+        const onFloor=controller.computedGrounded();
         // The controller can return a short sideways step (often well under half) on flat
         // ground while it settles against the floor. Retry that step without the downward part.
         const wantX = xSpeed * fixedStep, wantZ = zSpeed * fixedStep, want = Math.hypot(wantX, wantZ);
-        if (want > 1e-4 && Math.hypot(translated.x, translated.z) < want * .6) {
+        if (!rising && onFloor && want > 1e-4 && Math.hypot(translated.x, translated.z) < want * .6) {
           controller.computeColliderMovement(shape, { x: wantX, y: 0, z: wantZ }, undefined, movementGroups);
           const retry = controller.computedMovement();
-          if (Math.hypot(retry.x, retry.z) > Math.hypot(translated.x, translated.z) + 1e-4) translated = retry;
+          if (Math.hypot(retry.x, retry.z) > Math.hypot(translated.x, translated.z) + 1e-4) {
+            // Keep a single collision-checked displacement, including step height.
+            translated = retry;
+          }
         }
         const old = body.translation();
         const next = { x: old.x + translated.x, y: old.y + translated.y, z: old.z + translated.z };
         body.setNextKinematicTranslation(next);
-        grounded = !rising && controller.computedGrounded();
+        grounded = !rising && onFloor;
         if (grounded) verticalSpeed = -.20;
         else if (rising && translated.y < verticalSpeed * fixedStep * .5) verticalSpeed = 0;
         return { x: next.x, y: next.y - center - .017, z: next.z, grounded, verticalSpeed };
@@ -168,6 +174,25 @@ export async function createVisitPhysics(obstacles,slabs=[],slopes=[],terrains=[
     return occupied ? null : { x: point.x, y, z: point.z };
   }
 
+  // Remote positions belong to the network. Only the local walker queries
+  // this capsule, so contacts never push a peer or change NPC routes.
+  function remoteCharacter(x,y,z) {
+    const radius=.26;
+    const body=world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased()
+      .setTranslation(x,y+.84,z));
+    const collider=world.createCollider(RAPIER.ColliderDesc.capsule(.84-radius,radius)
+      .setCollisionGroups((16<<16)|2),body);
+    let center=.84;
+    return {
+      place(x,y,z,height) {
+        const next=Math.max(radius,height/2);
+        if(next!==center){center=next;collider.setHalfHeight(center-radius);}
+        body.setNextKinematicTranslation({x,y:y+center,z});
+      },
+      dispose(){world.removeRigidBody(body);}
+    };
+  }
+
   function movingObstacle(x,z,length,width,height,{visitorOnly=false}={}){
     const y=height/2;
     const body=world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(x,y,z));
@@ -192,5 +217,5 @@ export async function createVisitPhysics(obstacles,slabs=[],slopes=[],terrains=[
     });
     return enabled=>{for(const collider of colliders)collider.setEnabled(enabled);};
   }
-  return { character, switchableObstacles, clearFollowerPath, followerSpawn, movingObstacle, collidersAt, step: () => world.step() };
+  return { character, remoteCharacter, switchableObstacles, clearFollowerPath, followerSpawn, movingObstacle, collidersAt, step: () => world.step() };
 }

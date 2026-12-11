@@ -91,7 +91,7 @@ export function dominoPanel(view,seat,move,selected,choose,animate){
     canMove&&!view.legal.length&&view.mode!=='solo'?action(view.bag?'Draw one':'Pass turn',()=>move({kind:view.bag?'draw':'pass'}),'primary'):null,
     canMove&&view.mode==='solo'?action('Next layout',()=>move({kind:'next'})):null);
 }
-export function createParkEventUI({button,dialog,strip,collect,player,send,room,onOpen,onClose,canOpen,controls,localSeat,say,stand,goToGolfBall,golfer,golfServices,localAudio,resultMusic,gameCue,poolSound,poolRoll,poolStance,poolNpc,piloloSound,cue}){
+export function createParkEventUI({watchMatch,button,dialog,strip,collect,player,send,room,onOpen,onClose,canOpen,controls,localSeat,say,stand,goToGolfBall,golfer,golfServices,localAudio,resultMusic,gameCue,poolSound,poolRoll,poolStance,poolNpc,piloloSound,cue}){
   // 8-ball plays on its own full-screen layer (2D table or the 3D table in the park).
   let pool3d=null, golfView;
   const pool=createPoolPlay({audio:{pool:poolSound,roll:poolRoll},scene3d:{pick:(...a)=>pool3d?.pick(...a),render:o=>pool3d?.render(o)},onMode:()=>draw()});
@@ -202,8 +202,9 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
   function menu(){
     const lobby=lobbies.find(l=>l.game===selected&&l.table===tableId);
     return gameLobby({game:selected,detail:events[selected].summary,connected,board,
-      primary:action(lobby&&!lobby.playing?`Join ${selected==='golf'?'group':'table'} · ${lobby.count} waiting`:selected==='golf'?'Play with friends':'Play with someone nearby',()=>start('multiplayer'),'primary',!connected||Boolean(lobby?.playing)),
-      secondary:[selected==='pilolo'?areaOptions():null,npcDifficultyPicker(selected),action('Play against an NPC',()=>start('npc')),supportsSolo(selected)?action(soloNames[selected],()=>start('solo')):null],
+      primary:tableId&&lobby?.playing?action('Watch match',()=>watchMatch(dialog,tableId),'primary'):action(lobby&&!lobby.playing?`Join ${selected==='golf'?'group':'table'} · ${lobby.count} waiting`:selected==='golf'?'Play with friends':'Play with someone nearby',()=>start('multiplayer'),'primary',!connected||Boolean(lobby?.playing)),
+      secondary:tableId&&lobby?.playing?[h('span.rec-muted','This table is in use. Try another table to play.')]:
+        [selected==='pilolo'?areaOptions():null,npcDifficultyPicker(selected),action('Play against an NPC',()=>start('npc')),supportsSolo(selected)?action(soloNames[selected],()=>start('solo')):null],
       invite:connected?activityInvite(room(),tableId?parkTableArrivalId(tableId):'park-'+selected,'Game invite link'):null,
       scoreLabel:points=>eventScoreLabel(selected,points),rankings:action('Full standings',()=>changeTab('board'))});
   }
@@ -292,6 +293,7 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
     }
     const animate=drawnRevision!==view.revision;
     if(animate && view.last){
+
       cueRevision=strokeRevision=view.revision;
       const pace=shotPace('golf',view);
       nextStroke=Date.now()+pace;
@@ -576,7 +578,10 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
     connection(ready){
       connected=ready;lobbies=[];
       if(active&&active.phase!=='finished'){active=null;notice='The room connection changed.';}
-      if(ready)request('sync');
+      if(ready){
+        request('sync');
+        if(dialog.open&&!active&&!offline){mode='multiplayer';boardRequest();}
+      }
       draw();
     },
     receive(message){
