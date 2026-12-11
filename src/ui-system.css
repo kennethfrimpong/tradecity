@@ -422,7 +422,7 @@
 :is([data-board-game="ludo"], [data-board-game="kite-calabash"], [data-game="ludo"], [data-game="kite-calabash"]) { --game-accent: var(--tc-magenta); }
 :is([data-board-game="dominoes"], [data-board-game="eight-ball"], [data-game="dominoes"], [data-game="eight-ball"]) { --game-accent: var(--tc-cyan); }
 :is([data-board-game="dame"], [data-game="dame"], [data-game="seek"], #seek-dialog) { --game-accent: var(--tc-orange); }
-:is([data-board-game="mini-golf"], [data-game="mini-golf"], [data-game="maze"], [data-game="dispatch"], #dispatch-dialog) { --game-accent: var(--tc-mint); }
+:is([data-board-game="mini-golf"], [data-game="mini-golf"], [data-game="maze"], [data-game="golf"], [data-board-game="golf"], [data-game="dispatch"], #dispatch-dialog) { --game-accent: var(--tc-mint); }
 #shop-counter { --game-accent: var(--tc-magenta); }
 #district-atlas { --game-accent: var(--ui-stripe, var(--tc-cyan)); }
 #my-orders, #visit-ticket { --game-accent: var(--ui-action); }

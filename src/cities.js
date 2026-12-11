@@ -52,10 +52,11 @@ export const selectedCity=findCity(query.get('city'))??cities[0];
 const parkLinkArrivals=parkLinkStops.map(({id,name,point:[x,z],yaw})=>({id,name,x,z,yaw,pitch:.13}));
 const commonsArrival={id:parkCommons.id,name:parkCommons.name,x:parkWalkX,z:(commonsGate.front+commonsGate.back)/2,yaw:-Math.PI/2,pitch:.14};
 const directArrivals=selectedCity.id==='tradecity'?[...parkTableArrivals,...parkLinkArrivals,commonsArrival,wallOfFameArrival,...shopArrivals]:[];
-const arrivalId=query.get('arrival');
+const requestedArrival=query.get('arrival');
+const arrivalId=requestedArrival==='park-mini-golf'?'park-golf':requestedArrival;
 export const arrival=selectedCity.arrivals.find(a=>a.id===arrivalId)??directArrivals.find(a=>a.id===arrivalId)??selectedCity.arrivals[1]??selectedCity.arrivals[0];
 export function homeUrl(){
   const u=new URL(location.href);
-  for (const key of ['city','arrival','order','room','home','atlas','enter','voice','online','hour','entry-preview','effect','choose-account','woo-sandbox']) u.searchParams.delete(key);
+  for (const key of ['city','arrival','order','room','home','atlas','enter','voice','online','hour','entry-preview','effect','choose-account','woo-sandbox','play']) u.searchParams.delete(key);
   return u.href;
 }

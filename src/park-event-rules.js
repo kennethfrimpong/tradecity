@@ -3,15 +3,16 @@ import { legalMarketCards, marketBot, kiteCalabash, moveMarket } from './kite-ca
 import { dotsBoard, dotsBot, moveDots } from './dots-rules.js';
 import { movePool, poolBot, poolRack } from './park-pool-rules.js';
 import { golfBot, golfRound, moveGolf } from './park-golf-rules.js';
-import { pickPiloloSticks, piloloCountdown, piloloScope } from './recreation-layout.js';
+import { lakesideBot, lakesideRound, playLakesideGolf } from './lakeside-golf-rules.js';
+import { isGolf, pickPiloloSticks, piloloCountdown, piloloScope } from './recreation-layout.js';
 import { dameLegal, dominoMoves, dots as dominoTiles, initDame, initDominoes, moveDame, moveDomino } from './park-table-rules.js';
 
 export const piloloComplete=state=>state.found===(1<<state.sticks.length)-1;
 export const parkOpponent={dame:'Nana Kofi',dominoes:'Auntie Esi',pilolo:'Akua',
-  'kite-calabash':'Auntie Esi',dots:'Nana Kofi','eight-ball':'Nana Kofi','mini-golf':'Akua'};
-export const modernEventGames=['kite-calabash','dots','eight-ball','mini-golf'];
+  'kite-calabash':'Auntie Esi',dots:'Nana Kofi','eight-ball':'Nana Kofi','mini-golf':'Akua',golf:'Akua'};
+export const modernEventGames=['kite-calabash','dots','eight-ball','mini-golf','golf'];
 
-export function startEvent(game,mode,time,random=Math.random,seats=mode==='solo'&&game==='mini-golf'?1:2,difficulty=defaultNpcLevel, searchArea) {
+export function startEvent(game,mode,time,random=Math.random,seats=mode==='solo'&&isGolf(game)?1:2,difficulty=defaultNpcLevel, searchArea) {
   let round;
   if(game==='dame')round=initDame(mode);
   else if(game==='dominoes')round=initDominoes(mode,random);
@@ -19,6 +20,7 @@ export function startEvent(game,mode,time,random=Math.random,seats=mode==='solo'
   else if(game==='dots')round=dotsBoard();
   else if(game==='eight-ball')round=poolRack(random);
   else if(game==='mini-golf')round=golfRound(seats);
+  else if(game==='golf')round=lakesideRound(seats);
   else if(game==='pilolo'){
     const area=mode==='npc'?'lawn':piloloScope(searchArea);
     round={sticks:pickPiloloSticks(area,random),found:0,area,started:time+piloloCountdown};
@@ -38,6 +40,7 @@ export function playEvent(state,seat,move,random=Math.random){
     case 'dots':ok=moveDots(state,seat,move);break;
     case 'eight-ball':ok=movePool(state,seat,move);break;
     case 'mini-golf':ok=moveGolf(state,seat,move);break;
+    case 'golf':ok=playLakesideGolf(state,seat,move);break;
   }
   if(ok)state.revision++;
   return ok;
@@ -77,6 +80,7 @@ export function npcAction(state,random=Math.random) {
   if(state.game==='dots')return dotsBot(state,random,level);
   if(state.game==='eight-ball')return poolBot(state,1,random,level);
   if(state.game==='mini-golf')return golfBot(state,1,random,level);
+  if(state.game==='golf')return lakesideBot(state,1,random,level);
   if(state.game==='dame'){
     const moves=dameLegal(state.board,1);
     const rank = move => {

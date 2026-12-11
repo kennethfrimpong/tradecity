@@ -44,7 +44,7 @@ export function createParkGameAudio(audio, listener, spectators, rivals, localCo
     const table=parkGameTables.find(entry=>entry.tableId===tableId);
     if(!table||!closeTo(table.x,table.z,17))return;
     warm();
-    if(effect&&Object.hasOwn(gameEffects,effect))cue(effect,table.x,table.z,.72,6.2);
+    if(effect&&!(effect==='game-oware-seeds'&&document.querySelector('dialog[open] .oware-board'))&&Object.hasOwn(gameEffects,effect))cue(effect,table.x,table.z,.72,6.2);
     if(Array.isArray(moment)&&['cheer','boo','laugh'].includes(moment[0]))reaction(tableId,table.x,table.z,...moment);
     if(moment==='start'&&spectators(table.x,table.z)+rivals(table.x,table.z)>=2){
       reaction(tableId,table.x,table.z,'watch','start');

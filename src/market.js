@@ -1,3 +1,4 @@
+import { courseTrees,groundAt,sideTrees } from './lakeside-grounds.js';
 import { commonsTrees } from './park-commons.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -48,6 +49,28 @@ export async function furnishMarket(scene) {
     if(!placements.has(key))placements.set(key,{id,shadows,matrices:[]});
     placements.get(key).matrices.push(transform.matrix.clone());
   }
+  const breeze={value:0};
+  const windEnabled=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function animateCanopy(part,mesh){
+    if(!windEnabled)return;
+    const mat=part.material.clone();
+    part.geometry.computeBoundingBox();
+    const box=part.geometry.boundingBox,height=Math.max(.01,box.max.y-box.min.y);
+    mat.onBeforeCompile=shader=>{
+      shader.uniforms.treeTime=breeze;
+      shader.uniforms.treeHeight={value:height};
+      shader.uniforms.treeBase={value:box.min.y};
+      shader.vertexShader='uniform float treeTime,treeHeight,treeBase;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        float crown=smoothstep(.38,1.,(position.y-treeBase)/treeHeight);
+        float phase=treeTime+dot(instanceMatrix[3].xz,vec2(.19,.23));
+        transformed.x+=treeHeight*crown*(sin(phase)*.008+sin(phase*1.57+position.z)*.003);
+        transformed.z+=treeHeight*crown*sin(phase*.79)*.004;
+      `);
+    };
+    mesh.material=mat;
+    mesh.onBeforeRender=()=>{breeze.value=performance.now()*.001;};
+  }
   function buildInstances(){
     const instance=new THREE.Matrix4();
     for(const {id,shadows,matrices} of placements.values()){
@@ -56,6 +79,7 @@ export async function furnishMarket(scene) {
       pivot.traverse(part=>{
         if(!part.isMesh)return;
         const mesh=new THREE.InstancedMesh(part.geometry,part.material,matrices.length);
+        if(id==='acacia'||id==='palm')animateCanopy(part,mesh);
         matrices.forEach((matrix,i)=>mesh.setMatrixAt(i,instance.multiplyMatrices(matrix,part.matrixWorld)));
         mesh.instanceMatrix.needsUpdate=true;
         mesh.castShadow=shadows;mesh.receiveShadow=true;
@@ -70,6 +94,13 @@ export async function furnishMarket(scene) {
     place(palm?'palm':'acacia',x,.055,z,palm?5.7+(i%3)*.44:4.1+(i%4)*.36,i*2.39,false);
   }
   for (const [i,[x,z,height,palm]] of [...parkTrees,...commonsTrees].entries())place(palm?'palm':'acacia',x,.006,z,height,i*2.39,i%12===0);
+  // Groves around the gallery, driving range and horizon frame the playable district.
+  for(const [i,[x,z,h]] of sideTrees.entries())place(i%5===0?'palm':'acacia',x,.01,z,h,i*2.4,false);
+  for(let i=0;i<42;i++){
+    const x=i<16?-172-(i%3)*3:-236+(i%26)*11,z=i<16?54+i*10:204+Math.sin(i*2.6)*4;
+    place(i%5===1?'palm':'acacia',x,-1.1,z,6+(i%6)*.8,i*1.9,false);
+  }
+  for(const [i,[x,z,height]] of courseTrees.entries())place(i%7===0?'palm':'acacia',x,groundAt(x,z),z,height,i*2.39,i%3===0);
   for(const [i,[x,z,height]] of parkBackdropTrees.entries())place(i%5===0?'palm':'acacia',x,-.13,z,height,i*1.34,false);
   for (const [i, [x, z]] of eastTrees.entries()) {
     const palm = i === 2 || i === 4;

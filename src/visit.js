@@ -48,6 +48,7 @@ import { feature, onFeaturesChanged, watchFeatures } from './platform-features.j
 import { buildVisitWorld, counter } from './visit-world.js';
 import { createVisitOrder } from './visit-order.js';
 import { createVisitPhysics, fixedStep } from './visit-physics.js';
+import { inCourseWing,onLakeside } from './lakeside-golf-rules.js';
 import { angleBetween,easePlayerVelocity,settleBlockedVelocity,turnPlayer } from './player-motion.js';
 import { spreadArrival } from './visit-arrival.js';
 import { createEntryEffect, nextEntryEffect } from './entry-effects.js';
@@ -280,6 +281,9 @@ const dispatchButton = document.querySelector('#visit-dispatch');
 const dispatchDialog = document.querySelector('#dispatch-dialog');
 const mazeButton = document.querySelector('#visit-maze');
 const mazeDialog = document.querySelector('#park-maze-dialog');
+const gamePageButton = visitParams.get('play') === '1' ? new Map([
+  ['terrace-oware-a', terraceButton], ['park-mini-golf', parkEventButton], ['park-golf', parkEventButton],
+]).get(spawn.id) : null;
 const liftButton = document.querySelector('#visit-lift');
 const liftDialog = document.querySelector('#mall-lift-dialog');
 const mapButton = document.querySelector('#atlas-button');
@@ -899,7 +903,7 @@ function tickSeat(dt) {
   return 0;
 }
 
-const boardPanel=()=>watchDialog.open||terraceDialog.open||(parkEventDialog.open&&(isParkTableEvent(parkEventDialog.dataset.boardGame)||parkEventDialog.dataset.boardGame==='mini-golf'));
+const boardPanel=()=>watchDialog.open||terraceDialog.open||(parkEventDialog.open&&(isParkTableEvent(parkEventDialog.dataset.boardGame)||['golf','mini-golf'].includes(parkEventDialog.dataset.boardGame)));
 const boardControls=()=>{
   const voice=h('button.rec-control.rec-board-voice',{type:'button',onclick:openVoicePanel,'aria-haspopup':'dialog','aria-controls':'nearby-voice-dialog'});
   iconButton(voice,'waves','Nearby voice settings');
@@ -1164,14 +1168,29 @@ const maze=createMazeUI({button:mazeButton,dialog:mazeDialog,strip:document.quer
 const openRecreation=()=>{atlas?.manual();resetInputs();endConvo(true);};
 const fameWall=createFameWall({dialog:fameDialog,player,send:message=>social.sendActivity?.(message),
   canOpen:()=>!modalOpen(),onOpen:openRecreation,onClose:resumeWalk});
-const tableWatch=createTableWatchUI({dialog:watchDialog,controls:boardControls,onOpen:openRecreation,onClose:resumeWalk,
+const tableWatch=createTableWatchUI({seedSound:audio.oware,dialog:watchDialog,controls:boardControls,onOpen:openRecreation,onClose:resumeWalk,
   send:message=>social.chairAction?.(message)});
 watchButton.onclick=()=>{if(watchTarget&&!modalOpen())tableWatch.open(watchTarget.tableId);};
-const terrace=createTerraceUI({button:terraceButton,dialog:terraceDialog,player,send:message=>social.sendActivity?.(message),
+const terrace=createTerraceUI({seedSound:audio.oware,button:terraceButton,dialog:terraceDialog,player,send:message=>social.sendActivity?.(message),
   room:()=>social.room?.(),onOpen:openRecreation,onClose:resumeWalk,controls:boardControls,practice,resultMusic:audio.resultMusic,cue:audio.feedback,stand:()=>standUp(false),say:tableCue,localAudio:(...args)=>gamesAudio?.local(...args)});
 const parkEvents=createParkEventUI({
   button:parkEventButton,dialog:parkEventDialog,strip:document.querySelector('#park-event-strip'),collect:piloloStickButton,
-  player,send:message=>social.sendActivity?.(message),room:()=>social.room?.(),onOpen:openRecreation,onClose:resumeWalk,canOpen:()=>!modalOpen(),controls:boardControls,resultMusic:audio.resultMusic,gameCue:audio.gameCue,say:tableCue,localAudio:(...args)=>gamesAudio?.local(...args),stand:()=>standUp(false),
+  player,send:message=>social.sendActivity?.(message),room:()=>social.room?.(),onOpen:openRecreation,onClose:resumeWalk,canOpen:()=>!modalOpen(),controls:boardControls,resultMusic:audio.resultMusic,gameCue:audio.gameCue,say:tableCue,
+  golfer:()=>world.player,
+  goToGolfBall(x,z,y,yaw){
+    const offsets=[[0,0],[.36,0],[-.36,0],[0,.36],[0,-.36],[.66,.45],[-.66,-.45]];
+    let spot;
+    for(const [dx,dz] of offsets){
+      spot=physics.followerSpawn({x:x+dx,y:y+.08,z:z+dz},.25,1.68);
+      if(spot)break;
+    }
+    if(!spot)return false;
+    if(world.courseLife.release())player.pose=0;
+    atlas?.cancel();resetInputs();standUp(false);
+    Object.assign(player,{x:spot.x,y:spot.y+.035,z:spot.z,yaw,facing:yaw,vx:0,vz:0});
+    capsule.place(player.x,player.y,player.z);
+    canvas.focus({preventScroll:true});return true;
+  },localAudio:(...args)=>gamesAudio?.local(...args),stand:()=>standUp(false),
   localSeat(table,npc){if(startSeating(parkGamePlace(table,0),'offline'))boardWorld?.practice(table,npc);},
   // Pool is played standing: no chair, the player steps up to the cue ball (see tickPoolStance).
   poolStance(table,npc){boardWorld?.practice(table,npc);},
@@ -1359,7 +1378,7 @@ function updateHint() {
   }
   const covered = inArcade || Boolean(business) || inExchange(player.x,player.z);
   audio.setRoom(inside || covered);
-  audio.setScene(inside || business?.food ? 'kitchen' : covered ? 'arcade' : insidePark(player.x,player.z)||inGardenDistrict(player.x,player.z)||onParkWalk(player.x,player.z)||inParkCommons(player.x,player.z) ? 'garden'
+  audio.setScene(inside || business?.food ? 'kitchen' : covered ? 'arcade' : onLakeside(player.x,player.z)||insidePark(player.x,player.z)||inGardenDistrict(player.x,player.z)||onParkWalk(player.x,player.z)||inParkCommons(player.x,player.z) ? 'garden'
     : inCourtyard(player.x,player.z)||(player.x>17&&player.z>20&&!eastLocation(player.x,player.z)) ? 'market' : 'street', nightAmount);
 }
 
@@ -1393,6 +1412,9 @@ function tickPoolStance(dt){
   return step;
 }
 function move(dt) {
+  if(world?.courseLife.rider(player,!riding&&!modalOpen()&&!bikes?.active()&&!seated&&!transitionSeat&&!hideSeek.active(),(x,y,z)=>{
+    atlas?.manual();Object.assign(player,{x,y,z,vx:0,vz:0});capsule.place(x,y,z);
+  }))return 0;
   if(parkEvents.starting())return 0;
   if(liftControl?.busy())return liftControl.tick(dt);
   const poolStep=tickPoolStance(dt);
@@ -1519,14 +1541,18 @@ let cameraLayout;
 const worldUp = new THREE.Vector3(0, 1, 0);
 function updateCamera(dt, first = false) {
   // The 3D pool table drives its own over-the-cue, top-down and follow-the-shot views.
-  const poolRig=parkEvents.camera?.(dt);
-  if(poolRig){
-    if(cameraLayout!=='pool'){cameraLayout='pool';camera.clearViewOffset();}
-    camera.position.copy(poolRig.position);camera.up.copy(poolRig.up);camera.lookAt(poolRig.target);
-    if(Math.abs(camera.fov-poolRig.fov)>.01){camera.fov=poolRig.fov;camera.updateProjectionMatrix();}
+  const rig=parkEvents.camera?.(dt);
+  const onCourse=onLakeside(player.x,player.z)||inCourseWing(player.x,player.z);
+  const far=rig?.far??(onCourse?195:52);
+  if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix();}
+  world?.setGolfView(onCourse);
+  if(rig){
+    if(cameraLayout!=='activity'){cameraLayout='activity';camera.clearViewOffset();}
+    camera.position.copy(rig.position);camera.up.copy(rig.up);camera.lookAt(rig.target);
+    if(Math.abs(camera.fov-rig.fov)>.01){camera.fov=rig.fov;camera.updateProjectionMatrix();}
     return;
   }
-  if(cameraLayout==='pool'){
+  if(cameraLayout==='activity'){
     cameraLayout=null;camera.up.copy(worldUp);
     camera.fov=window.innerWidth/window.innerHeight<.85?72:58;camera.updateProjectionMatrix();
   }
@@ -1824,10 +1850,10 @@ async function run(profile, openVoice) {
   // Fiifi strums in time with what his speaker is playing.
   world.busker.listen(() => audio.beat('busker'));
   loader.step('Opening the shops…', .96);
-  physics = await createVisitPhysics(world.obstacles,world.slabs,world.slopes);
+  physics = await createVisitPhysics(world.obstacles,world.slabs,world.slopes,world.terrains);
   if (sharedStreet) {
     physics.step();
-    Object.assign(player,spreadArrival(spawn,physics));
+    Object.assign(player,spreadArrival(spawn,physics,Math.random,Boolean(gamePageButton)));
   }
   capsule = physics.character(player.x,player.z,player.y+.035);
   const awayRest={
@@ -2104,6 +2130,7 @@ async function run(profile, openVoice) {
   lastHint = null; locationLabel.textContent = '';
   updateHint();
   updateHint();
+  if (gamePageButton && !gamePageButton.hidden && !modalOpen()) gamePageButton.click();
 
   let previous = 0;
   let accumulated = 0;
@@ -2158,9 +2185,10 @@ async function run(profile, openVoice) {
         if(onBike)bikes.place(world.player);
         const seatedRide=onBike&&!standingTransport(bikes.type());
         const foot=world.player.animate(fixedStep,onBike?0:speed,onBike?0:glance,Number(seatedRide||player.pose===1||player.pose===2),0,false,onBike?Number(seatedRide):player.pose,player.jumpVelocity,player.windup);
+        parkEvents.golfPose?.();
         if(onBike)bikes.pose();
         if(foot&&player.grounded)audio.step({
-          foot,running:speed>3.55,quiet:player.crouched,paws:Boolean(world.player.pet),surface:inParkCommons(player.x,player.z)||onParkWalk(player.x,player.z)?'stone':insidePark(player.x,player.z)?parkStepSurface(player.x,player.z):undefined,
+          foot,running:speed>3.55,quiet:player.crouched,paws:Boolean(world.player.pet),surface:inParkCommons(player.x,player.z)||onParkWalk(player.x,player.z)?'stone':onLakeside(player.x,player.z)?'grass':insidePark(player.x,player.z)?parkStepSurface(player.x,player.z):undefined,
         });
         raisePhone(fixedStep,world.player,phoneDialog.open);
         // Animals hold their own handset; the shared one stays hidden for them.

@@ -78,7 +78,7 @@ export function matchReveal(tone,title,detail) {
     {win:'✦',complete:'✦',loss:'↓',draw:'='}[tone]),h('h2',title),detail?h('p',detail):null);
 }
 
-const gameMarks={'kite-calabash':'✦',dots:'▦','eight-ball':'❽','mini-golf':'⚑',chess:'♞',oware:'● ● ●',ludo:'⚄',dame:'●',dominoes:'⚂',pilolo:'✦',maze:'▥',seek:'◒',dispatch:'⇥'};
+const gameMarks={'kite-calabash':'✦',dots:'▦','eight-ball':'❽','mini-golf':'⚑',golf:'⚑',chess:'♞',oware:'● ● ●',ludo:'⚄',dame:'●',dominoes:'⚂',pilolo:'✦',maze:'▥',seek:'◒',dispatch:'⇥'};
 export function gameLobby({game,detail,primary,secondary=[],invite,board,rankings,connected,scoreLabel=points=>points+' pts',mode='Weekly standings'}) {
   const rows=board?.city??board?.solo;
   // Every action gets an icon, and the first one you can actually use is the bright one.

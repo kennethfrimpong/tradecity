@@ -494,7 +494,7 @@ export function createVisitSound() {
   }
   const gameTimbres={
     'kite-calabash':[2920,.084,.19],dots:[1850,.095,.12],
-    'eight-ball':[1840,.055,.28],'mini-golf':[1280,.058,.22],
+    'eight-ball':[1840,.055,.28],'mini-golf':[1280,.058,.22],golf:[2200,.085,.28],
   };
   // Table-game taps (kite & calabash, dots, mini-golf) have no recorded takes: they are always
   // synthesised, from white noise that exists whether or not the recorded beds loaded.
@@ -516,6 +516,8 @@ export function createVisitSound() {
     impact(0,frequency,decay,level);
     if(game==='eight-ball'&&last.first>0)impact(last.break ? .18 : .25,frequency*1.28,.068,level*.75);
     if(game==='mini-golf'&&last.holed)impact(.83,frequency*.50,.14,level*.58);
+    if(game==='golf'&&last.holed)impact(last.duration/1000,1050,.14,.18);
+    if(game==='golf'&&last.penalty&&last.surface==='water')impact(last.duration/1000,780,.32,.3);
   }
 
   // Pool: hard ball clicks and soft kisses, the break, a cushion's dull thud, a rattle in the
@@ -523,6 +525,20 @@ export function createVisitSound() {
   // takes (game-pool-*) are used once they exist; until then each one is synthesised.
   const poolClips={ball:'game-pool-ball',kiss:'game-pool-kiss',break:'game-pool-break',rail:'game-pool-cushion',
     rattle:'game-pool-rattle',pocket:'game-pool-pocket',cue:'game-pool-cue',rack:'game-pool-rack'};
+  function oware(kind,strength){
+    if(!enabled||context?.state!=='running')return;
+    const now=context.currentTime,wood=kind==='wood'||kind==='bank',pickup=kind==='pickup';
+    const count=pickup?4:kind==='bank'?3:1;
+    for(let i=0;i<count;i++){
+      const at=now+i*.042,osc=context.createOscillator(),amp=context.createGain();
+      const hz=wood?spread(370,510):spread(1300,1860),decay=wood?.072:.032;
+      osc.type=wood?'sine':'triangle';osc.frequency.setValueAtTime(hz,at);osc.frequency.exponentialRampToValueAtTime(hz*.69,at+decay);
+      amp.gain.setValueAtTime(.001,at);amp.gain.linearRampToValueAtTime((wood?.17:.096)*strength/(1+i*.22),at+.002);
+      amp.gain.exponentialRampToValueAtTime(.0001,at+decay);
+      osc.connect(amp).connect(sfx);osc.start(at);osc.stop(at+decay+.001);
+      osc.onended=()=>{osc.disconnect();amp.disconnect();};
+    }
+  }
   function poolSound(kind,strength=.5,pan=0) {
     if (!enabled || context?.state !== 'running') return;
     const level=Math.max(.04,Math.min(1,strength));
@@ -877,6 +893,7 @@ export function createVisitSound() {
     setAdMuted(muted) { adMuted=muted; mix(); },
     resultMusic,feedback,
     gameCue,
+    oware,
     pool: poolSound,
     poolRoll,
     get music() { return musicOn; },

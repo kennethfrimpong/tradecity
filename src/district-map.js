@@ -1,3 +1,4 @@
+import { courseWings, rangeMarks, fairwayCenter, golfWorldPoint, lakesideBounds, lakesideHoles, lakesidePath } from './lakeside-golf-rules.js';
 import { golfHoles } from './park-golf-rules.js';
 import { terraceShops } from './terrace-shops.js';
 import { commonsBounds, commonsGate } from './park-commons.js';
@@ -10,7 +11,7 @@ import { atrium, bridge, lift, mall, mallLevels, mallName, mallShops, stairs } f
 import { businesses } from './high-street.js';
 import { eastBlocks, eastCrossings, eastRoads, eastSquare, eastTrees, gardenMarketGates, lanternRoads } from './east-junction-layout.js';
 
-export const districtMapView = { x: 8, z: 82, width: 161, height: 193 };
+export const districtMapView = { x: -37, z: 90, width: 258, height: 213 };
 
 const festivalMapPaint = {
   ground: '#1E1A40',
@@ -138,6 +139,26 @@ export function drawDistrictMap(canvas, size, camera, paint = festivalMapPaint) 
     ctx.beginPath();ctx.arc(X(x),Z(z),1.06*scale,0,Math.PI*2);
     ctx.fillStyle='#38A477';ctx.fill();ctx.strokeStyle=paint.outline;ctx.stroke();
   }
+  const course=lakesideBounds,path=lakesidePath;
+  for(const b of courseWings)rect(b.left,b.front,b.right-b.left,b.back-b.front,'#687e57');
+  stroke([[-155,183],[1,183]],'#b5a486',Math.max(1,scale*2));
+  for(const d of rangeMarks){ctx.beginPath();ctx.arc(X(-25-d),Z(80),3*scale,0,2*Math.PI);ctx.strokeStyle='#e7d396';ctx.stroke();}
+  rect(course.left,course.front,course.right-course.left,course.back-course.front,'#355b42');
+  rect(path.left,path.front,path.right-path.left,path.back-path.front,'#b5a486');
+  for(const hole of lakesideHoles){
+    const line=Array.from({length:11},(_,i)=>{
+      const x=7+i*(hole.length-15)/10;
+      return golfWorldPoint(hole,x,fairwayCenter(hole,x));
+    });
+    ctx.lineCap='round';
+    stroke(line,'#689555',Math.max(1,scale*17));
+    ctx.lineCap='butt';
+    for(const hazard of hole.hazards){
+      const [x,z]=golfWorldPoint(hole,hazard.x,hazard.z);
+      ctx.beginPath();ctx.ellipse(X(x),Z(z),hazard.rx*scale,hazard.rz*scale,0,0,2*Math.PI);
+      ctx.fillStyle=hazard.kind==='water'?'#4d8b9e':'#d6bd88';ctx.fill();
+    }
+  }
   rect(accraPark.left,accraPark.front,accraPark.right-accraPark.left,accraPark.back-accraPark.front,'#32544D');
   for(const {left,front,right,back} of [parkWalkBounds,parkWalkTurn])rect(left,front,right-left,back-front,'#b5a486');
   const commons=commonsBounds;
@@ -166,6 +187,7 @@ export function drawDistrictMap(canvas, size, camera, paint = festivalMapPaint) 
   }
   label(garden.name.toUpperCase(),21.7,86.1,Math.max(9,scale*1.05),'#FFFFFF');
   label(exchange.name.toUpperCase(),(e.left+e.right)/2,81.5,Math.max(9,scale*1.05),'#FFFFFF');
+  label('LAKESIDE GOLF',-77,121,Math.max(9,scale*1.07),'#FFFFFF');
   label('MARKET LANE',24.0,38.85,Math.max(9,scale*.96));
   label(courtyardName.toUpperCase(),25.8,64.2,Math.max(9,scale*.94));
   label(districtRoad.toUpperCase(),8.7,14.9,Math.max(9,scale*.96),'#FFFFFF');

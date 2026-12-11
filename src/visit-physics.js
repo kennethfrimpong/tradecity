@@ -6,7 +6,7 @@ import { eastEntry } from './east-junction-layout.js';
 
 export const fixedStep = 1 / 60;
 
-export async function createVisitPhysics(obstacles,slabs=[],slopes=[]) {
+export async function createVisitPhysics(obstacles,slabs=[],slopes=[],terrains=[]) {
   globalThis.__RAPIER_WASM__ = rapierWasm;
   await RAPIER.init();
   const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
@@ -60,6 +60,7 @@ export async function createVisitPhysics(obstacles,slabs=[],slopes=[]) {
       max.x - min.x, max.y - min.y, max.z - min.z);
   }
   for(const {x,z,w,d,y,thickness} of slabs)box(x,y-thickness/2,z,w,thickness,d);
+  for(const {vertices,indices} of terrains)world.createCollider(RAPIER.ColliderDesc.trimesh(vertices,indices));
   for(const {x0,y0,x1,y1,z,width} of slopes){
     const tilt=Math.atan((y1-y0)/(x1-x0)), thickness=.20;
     const desc=RAPIER.ColliderDesc.cuboid(Math.hypot(x1-x0,y1-y0)/2,thickness/2,width/2)
@@ -173,8 +174,9 @@ export async function createVisitPhysics(obstacles,slabs=[],slopes=[]) {
     const shape=RAPIER.ColliderDesc.cuboid(length/2,height/2,width/2);
     if(visitorOnly)shape.setCollisionGroups((1<<16)|2);
     world.createCollider(shape,body);
-    return (nextX,nextZ,wrap=false)=>{
-      const next={x:nextX,y,z:nextZ};
+    return (nextX,nextZ,wrap=false,floor=0,yaw)=>{
+      const next={x:nextX,y:y+floor,z:nextZ};
+      if(yaw!==undefined)body.setNextKinematicRotation({x:0,y:Math.sin(yaw/2),z:0,w:Math.cos(yaw/2)});
       if(wrap)body.setTranslation(next,true);
       body.setNextKinematicTranslation(next);
     };

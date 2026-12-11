@@ -1,3 +1,4 @@
+import { westWalk, inCourseWing, lakesidePath, onLakeside } from './lakeside-golf-rules.js';
 import { inParkCommons } from './park-commons.js';
 import { onParkWalk } from './park-link.js';
 import { inBounds, mallForecourt } from './mall-wing-layout.js';
@@ -9,8 +10,8 @@ import { gardenDistrict, gardenGate } from './garden-layout.js';
 import { insideMall, mallLevels, mallWalkSurface } from './mall-layout.js';
 import { eastCrossings, eastJunction, gardenMarketGates, inEastJunction } from './east-junction-layout.js';
 
-const step=.5, left=-70, top=-7.5;
-const cols=Math.ceil((eastJunction.right-left)/step)+1, rows=Math.ceil((accraPark.back-top)/step)+1;
+const step=.5, left=westWalk.left, top=-7.5;
+const cols=Math.ceil((eastJunction.right-left)/step)+1, rows=Math.ceil((Math.max(accraPark.back,westWalk.back)-top)/step)+1;
 const point=i=>[left+(i%cols)*step,top+Math.floor(i/cols)*step];
 const neighbors=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[-1,1],[1,-1]];
 const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
@@ -59,7 +60,7 @@ export function createRoutes(obstacles,level=0) {
     const parkRoad=parkRoads.some(([west,north,east,south])=>
       x>west+.35&&x<east-.35&&z>=north-.35&&z<=south+.35);
     const allowed=level||mallGround?mallWalkSurface(x,z,level):
-      inParkCommons(x,z)||onParkWalk(x,z,.30)||insidePark(x,z)||parkLink||parkRoad||inBounds(x,z,mallForecourt)||inEastJunction(x,z,.35)||approach||gardenLink||!outside&&!(x>16&&z<19)&&!(z>33.8&&x<14.5);
+      onLakeside(x,z)||inCourseWing(x,z)||inBounds(x,z,lakesidePath)||inParkCommons(x,z)||onParkWalk(x,z,.30)||insidePark(x,z)||parkLink||parkRoad||inBounds(x,z,mallForecourt)||inEastJunction(x,z,.35)||approach||gardenLink||!outside&&!(x>16&&z<19)&&!(z>33.8&&x<14.5);
     walkable[i]=allowed;
   }
   for(const {min,max} of solid){

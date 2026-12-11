@@ -70,6 +70,12 @@ function finishOware(state) {
   state.winner = state.score[0] === state.score[1] ? -1 : state.score[0] > state.score[1] ? 0 : 1;
 }
 
+export const owareTiming={pickup:450,between:320,fall:210,settle:320,bank:360};
+export function owareMoveDuration(last){
+  if(!last?.trail?.length)return 0;
+  const t=owareTiming;
+  return t.pickup+(last.trail.length-1)*t.between+t.fall+t.settle+(last.taken?.length??0)*t.bank;
+}
 function moveOware(state, move) {
   if (move.kind !== 'pit' || !owareMoves(state).includes(move.index)) return false;
   const { after, last, trail } = sow(state.pits, move.index);
@@ -84,8 +90,9 @@ function moveOware(state, move) {
   // A grand slam is a legal sow, with the opposing seeds left in play.
   const awarded = captured < remaining ? captured : 0;
   if (awarded) for (const index of capture) after[index] = 0;
+  const before=state.pits;
   state.pits = after;
-  state.last = { seat: owner, index: move.index, captured: awarded, trail, taken: awarded ? capture : [] };
+  state.last = { before,bankBefore:[...state.score],seat: owner, index: move.index, captured: awarded, trail, taken: awarded ? capture : [] };
   state.score[owner] += awarded;
   state.turn = opponent;
   if (state.score[owner] >= 25) state.winner = owner;

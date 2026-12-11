@@ -48,6 +48,7 @@
 !src/park-ball-physics.js
 !src/park-pool-rules.js
 !src/park-golf-rules.js
+!src/lakeside-golf-rules.js
 !src/kite-calabash-rules.js
 !src/dots-rules.js
 !src/ludo-dice-physics.js

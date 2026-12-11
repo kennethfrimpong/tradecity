@@ -10,7 +10,7 @@
 // flags bit 0: teleport without interpolation. Bits 1–3: standing, chair, floor seat, airborne or crouched.
 export const SNAPSHOT = 1, POSITION = 2, ENTRY = 14;
 // Generous bounds around the walkable district; also keeps every value inside an int16.
-export const BOUNDS = { x: [-75, 85], y: [-2, 30], z: [-65, 180] };
+export const BOUNDS = { x: [-164, 85], y: [-2, 30], z: [-65, 195] };
 const CM = 100, ANGLE = 10000, SPEED = 50;
 export const MAX_GAIT_SPEED = 5.1;
 const clamp = (v, [lo, hi]) => Math.min(hi, Math.max(lo, v));

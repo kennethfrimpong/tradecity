@@ -4,7 +4,7 @@ import { parkGameTables } from './accra-park-layout.js';
 import { chessBoard, ludoBoard, ludoDie, owareBoard, displayClock, recreationHeader } from './terrace-ui.js';
 import { damePanel, dominoPanel } from './park-events-ui.js';
 
-export function createTableWatchUI({dialog,send,controls,onOpen,onClose}) {
+export function createTableWatchUI({dialog,send,controls,onOpen,onClose,seedSound}) {
   let table, view, clockOffset=0;
   function draw() {
     const state=view?.state;
@@ -19,7 +19,7 @@ export function createTableWatchUI({dialog,send,controls,onOpen,onClose}) {
         names[state.turn]+(game==='chess'&&state.check?' is in check':' to play');
       const noop=()=>{};
       const board=game==='chess'?chessBoard(state,0,null,noop,animate):
-        game==='oware'?owareBoard(state,0,false,noop,animate):
+        game==='oware'?owareBoard(state,0,false,noop,animate,seedSound):
         game==='ludo'?ludoBoard(state,0,false,noop,animate):
         game==='dame'?damePanel(state,0,[],noop,noop,animate):
         game==='dominoes'?dominoPanel(state,null,noop,null,noop,animate):

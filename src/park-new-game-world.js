@@ -106,5 +106,5 @@ export function buildNewParkGames(b,m,paintedSign){
     cylinder(x+tee[0],.069,z+tee[1],.109,.109,.012,ivory,flat,18);
     board(hole.name,`HOLE ${index+1}  ·  PUTTING GARDEN`,x+1.38,z+height+.57,2.04,0,1.02);
   }
-  board('Lakeside Putting Garden','MINI GOLF  ·  THREE HOLES',15.35,159.75,3.6,Math.PI,1.53);
+  board('Putting Garden','PRACTICE GREENS',15.35,159.75,3.6,Math.PI,1.53);
 }

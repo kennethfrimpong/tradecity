@@ -1,6 +1,6 @@
 import { hideGame, hideRoles } from './hide-seek-layout.js';
 import { npcLevels, npcRankingMode } from './npc-difficulty.js';
-import { eventIds, events, supportsSolo } from './recreation-layout.js';
+import { eventIds, events, isGolf, supportsSolo } from './recreation-layout.js';
 
 export const fameGames = [
   {id:'chess',name:'Chess',modes:['multiplayer']},
@@ -18,7 +18,7 @@ export const fameModes = {
   npc:'NPC · Medium', 'npc-easy':'NPC · Easy', 'npc-advanced':'NPC · Advanced',
 };
 export function fameScore(id, row) {
-  if (id==='mini-golf') return (100-row.points)+' strokes';
+  if (isGolf(id)) return (100-row.points)+' strokes';
   if (id==='maze'||id==='pilolo') {
     const seconds=Math.floor(row.ms/1000);
     return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+'.'+Math.floor(row.ms%1000/100);

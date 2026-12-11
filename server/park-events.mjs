@@ -1,6 +1,7 @@
+import { golfHeight, golfWorldPoint, lakesideHoles, onLakeside } from '../src/lakeside-golf-rules.js';
 import { npcRankingMode } from '../src/npc-difficulty.js';
 import { randomInt } from 'node:crypto';
-import { atEvent, eventCapacity, eventIds, isParkTableEvent, onPuttingCourse, parkEventTable, piloloScope, piloloScopes, shotPace, supportsSolo } from '../src/recreation-layout.js';
+import { atEvent, eventCapacity, eventIds, isGolf, isParkTableEvent, onPuttingCourse, parkEventTable, piloloScope, piloloScopes, shotPace, supportsSolo } from '../src/recreation-layout.js';
 import { insidePark, mazeWalls, pondBands } from '../src/accra-park-layout.js';
 import { eventSnapshot, finishHunt, npcAction, parkOpponent, playEvent, startEvent, takeStick } from '../src/park-event-rules.js';
 
@@ -57,7 +58,7 @@ export function createParkEvents({send,record,requestBoard,boardAudio,audience,n
     const {state}=session;
     // Choosing to leave a ranked head-to-head match concedes it; a dropped connection does not.
     if(resign&&state&&state.winner===null&&session.mode==='multiplayer'&&session.people.length===2&&state.score.length===2&&
-      session.game!=='mini-golf'&&session.game!=='pilolo'){
+      !isGolf(session.game)&&session.game!=='pilolo'){
       state.winner=1-session.people.indexOf(p);
       state.result=`${p.name??'Your opponent'} resigned`;
       state.revision++;
@@ -72,7 +73,7 @@ export function createParkEvents({send,record,requestBoard,boardAudio,audience,n
     }
   }
   function begin(session,time){
-    const seats=session.mode==='npc'?2:session.mode==='solo'&&session.game!=='mini-golf'?2:session.people.length;
+    const seats=session.mode==='npc'?2:session.mode==='solo'&&!isGolf(session.game)?2:session.people.length;
     session.state=startEvent(session.game,session.mode,time,random,seats,session.difficulty,session.searchArea);
     session.shotAt=time;
     session.expires=session.state.started+(session.game==='pilolo'?piloloScopes[session.state.area].minutes*60_000:roundLife);
@@ -86,7 +87,7 @@ export function createParkEvents({send,record,requestBoard,boardAudio,audience,n
     const ms=Math.max(0,time-state.started);
     const entry=(members,points)=>({members:members.map(rankingKey),names:members.map(p=>p.name),points,ms});
     let results;
-    if(game==='mini-golf')results=people.map((p,i)=>entry([p],100-state.score[i]));
+    if(isGolf(game))results=people.map((p,i)=>entry([p],100-state.score[i]));
     else if(game==='pilolo'&&state.area!=='lawn')return;
     else if(game==='pilolo')results=[entry(people,state.winner===0?4:3)];
     else if(mode==='solo')results=[entry(people,state.score[0])];
@@ -154,10 +155,20 @@ export function createParkEvents({send,record,requestBoard,boardAudio,audience,n
       }
       return;
     }
-    const onCourse=current.game==='mini-golf'&&player.at&&onPuttingCourse(player.at[0],player.at[2],player.at[1]);
-    if(t!=='park-move'||!nearby(player,current.game,current.table)&&!onCourse)return;
-    if(message.revision!==state.revision||time<current.shotAt)return;
+    if(t!=='park-move'||message.revision!==state.revision||time<current.shotAt)return;
     const seat=current.people.indexOf(player);
+    if(current.game==='golf'){
+      if(seat!==state.turn||!player.at)return;
+      const [px,py,pz]=player.at;
+      const hole=lakesideHoles[state.hole],ball=state.positions[seat];
+      const [x,z]=golfWorldPoint(hole,...ball);
+      if(!onLakeside(px,pz)||Math.hypot(x-px,z-pz)>3.45||Math.abs(py-golfHeight(hole,...ball))>1.8){
+        return note(player,'Move closer to your ball before swinging.');
+      }
+    }else{
+      const onCourse=current.game==='mini-golf'&&player.at&&onPuttingCourse(player.at[0],player.at[2],player.at[1]);
+      if(!nearby(player,current.game,current.table)&&!onCourse)return;
+    }
     if(playEvent(state,seat,message,random)){
       current.shotAt=time+shotPace(current.game,state);
       current.botAt=time+Math.max(530,shotPace(current.game,state))+(current.game==='eight-ball'?2600:0);

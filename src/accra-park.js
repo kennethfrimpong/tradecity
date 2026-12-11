@@ -4,6 +4,7 @@ import { terraceAdBoard, terraceBoard } from './ad-board-layout.js';
 import { buildTerraceShops } from './terrace-shop-world.js';
 import { buildParkLink } from './park-link-world.js';
 import { parkWalkBounds } from './park-link.js';
+import { lakesidePath } from './lakeside-golf-rules.js';
 import { parkBenchSeat, parkBenches } from './accra-park-layout.js';
 import * as THREE from 'three';
 import { buildParkEventSites } from './park-event-sites.js';
@@ -96,9 +97,13 @@ export function buildAccraPark(builder, m, scene, paintedSign) {
     }
   }
   for(const x of [left+.35,right-.35]){
-    box(x,.35,(front+back)/2,.28,.7,back-front,stone);
-    box(x,.72,(front+back)/2,.48,.12,back-front,plinth);
-    block(x,(front+back)/2,.35,back-front,0,2.3,true);
+    const spans=x<parkWalkBounds.left?[[front,lakesidePath.front],[lakesidePath.back,back]]:[[front,back]];
+    for(const [start,end] of spans){
+      const center=(start+end)/2,depth=end-start;
+      box(x,.35,center,.28,.7,depth,stone);
+      box(x,.72,center,.48,.12,depth,plinth);
+      block(x,center,.35,depth,0,2.3,true);
+    }
   }
   const asphalt=m.asphalt.clone();
   asphalt.color.set('#9a968c');

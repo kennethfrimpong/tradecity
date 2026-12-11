@@ -3,7 +3,7 @@ import { nearestParkTable } from './accra-park-layout.js';
 const radius = .35;
 const height = 1.68;
 
-export function spreadArrival(spot, physics, random = Math.random) {
+export function spreadArrival(spot, physics, random = Math.random, closeToStart = false) {
   const table = spot.boardTable;
   const origin = { x: spot.x, y: spot.y ?? 0, z: spot.z };
   const start = physics.followerSpawn(origin, radius, height) ?? origin;
@@ -15,7 +15,7 @@ export function spreadArrival(spot, physics, random = Math.random) {
   };
   for (let attempt = 0; attempt < 24; attempt++) {
     const angle = rotation + attempt * Math.PI * (3 - Math.sqrt(5));
-    const distance = table ? .28 + random() * .38 : attempt < 16 ? 1.4 + random() * 2.8 : .55 + random() * .85;
+    const distance = table || closeToStart ? .28 + random() * .38 : attempt < 16 ? 1.4 + random() * 2.8 : .55 + random() * .85;
     const candidate = { x: start.x + Math.cos(angle) * distance, y: start.y, z: start.z + Math.sin(angle) * distance };
     // Neighboring tables' interaction ranges overlap.
     if (table && nearestParkTable(candidate.x, candidate.z, candidate.y)?.tableId !== table.tableId) continue;

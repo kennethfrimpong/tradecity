@@ -4,6 +4,9 @@ import { parkPeople } from './park-people.js';
 import { buildAccraPark } from './accra-park.js';
 import { dispatchArrival } from './dispatch-route.js';
 import { insidePark } from './accra-park-layout.js';
+import { createCourseLife } from './lakeside-course-life.js';
+import { cartFleet,roughBlades } from './lakeside-grounds.js';
+import { buildLakesideGolf } from './lakeside-golf-world.js';
 import { buildGardenDistrict } from './garden-district.js';
 import { exchangeShop, gardenLamps } from './garden-layout.js';
 import * as THREE from 'three';
@@ -118,7 +121,7 @@ function sceneBuilder(scene) {
   const groups = new Map();
   const walls = [];
   const obstacles = [];
-  const slabs = [], slopes = [];
+  const slabs = [], slopes = [], terrains = [];
 
   function mesh(geometry, material, x, y, z, options = {}) {
     const { rotation, shadow = true } = options;
@@ -220,6 +223,13 @@ function sceneBuilder(scene) {
     return result;
   }
 
+  function terrain(geometry, material) {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+    terrains.push({vertices:geometry.attributes.position.array,indices:new Uint32Array(geometry.index.array)});
+  }
+
   function finish() {
     for (const { material, shadow, parts } of regroup().values()) {
       const geometry = mergeGeometries(parts);
@@ -232,10 +242,10 @@ function sceneBuilder(scene) {
       }
       parts.forEach(part => part.dispose());
     }
-    return { obstacles, walls, slabs, slopes, seats };
+    return { obstacles, walls, slabs, slopes, seats, terrains };
   }
 
-  return { box, cylinder, ellipsoid, wall, block, mesh, line, floor, slope, seat, finish };
+  return { box, cylinder, ellipsoid, wall, block, mesh, line, floor, slope, seat, terrain, finish };
 }
 
 async function makeSky(scene) {
@@ -756,6 +766,11 @@ export async function buildVisitWorld(scene, anisotropy) {
   buildPalmCourt(builder,m,paintedSign);
   buildGardenDistrict(builder,m,paintedSign);
   const parkFeatures=buildAccraPark(builder,m,scene,paintedSign);
+  buildLakesideGolf(builder,m,paintedSign);roughBlades(scene);
+  const shuttle=new THREE.Group();scene.add(shuttle);
+  const cartBuilder=sceneBuilder(shuttle);
+  cartFleet(cartBuilder,m,[[0,0]]);cartBuilder.finish();
+  const courseLife=createCourseLife(scene,shuttle);
   buildStreetDirections(builder,paintedSign);
   const setEastNight = buildEastJunction(builder,m,paintedSign,scene);
   buildPavementTraders(builder, m);
@@ -953,11 +968,13 @@ export async function buildVisitWorld(scene, anisotropy) {
   };
   // The follow camera's position each frame, and the one figure never hidden for being close (the player).
   function cameraAt(position,keep){eye.copy(position);eyeSet=true;keepDrawn=keep??null;}
-  return { ...collision, ...people, fan, cameraAt, findRoute, fameWall:parkFeatures.fameWall,setMazeMarks:parkFeatures.setMazeMarks, mallLift, setHour, speech, talkers, setQuality, trackLight, ambientCount:mallCast.ambientCount,
+  return { ...collision, ...people, courseLife, fan, cameraAt, findRoute, fameWall:parkFeatures.fameWall,setMazeMarks:parkFeatures.setMazeMarks, mallLift, setHour, speech, talkers, setQuality, trackLight, ambientCount:mallCast.ambientCount,
+    setGolfView(onCourse){scene.fog.density=onCourse?.0047:.013;},
     soundState:()=>({...life.sound(),doors:highStreet.doorNoises()}), parkAudience:park.audience, parkAudienceSize:park.audienceSize, parkReaction:park.reaction, parkAudienceCaption:park.audienceCaption, busker, music:busker.music, parkSeatTaken:park.seatTaken,
     streetState:()=>({...life.state(),crowd:crowd.state(),companions:companions.state(),shoppers:shoppers.state(),mall:mallCast.state(),park:park.state()}),
-    start(physics,player){vendors.start(physics);people.start(physics);life.start(physics);crowd.start(physics,findRoute);companions.start(physics);mallCast.start(physics,findRoute);shoppers.start(physics,findRoute,highStreet.isOpen);highStreet.start(physics);busker.start(physics);return park.start(physics,findRoute,player);},
+    start(physics,player){courseLife.start(physics);vendors.start(physics);people.start(physics);life.start(physics);crowd.start(physics,findRoute);companions.start(physics);mallCast.start(physics,findRoute);shoppers.start(physics,findRoute,highStreet.isOpen);highStreet.start(physics);busker.start(physics);return park.start(physics,findRoute,player);},
     tick(dt,p,remote=[],escorts=[],dispatch){
+      courseLife.update(dt,p);
       speech.tick(dt);
       people.tick(dt,p,escorts.length?[...crossingNeighbors,...escorts]:crossingNeighbors,life.crossing.vendorGuest);
       crowd.tick(dt,p,escorts.length?[...otherPedestrians,...escorts]:otherPedestrians);

@@ -6,12 +6,13 @@ import { createPiloloVisuals } from './pilolo-visuals.js';
 import { matchFeedback } from './game-sound-cues.js';
 import { createPool3D,poolRest,poolWalkStep } from './park-pool-3d.js';
 import { golfHoles } from './park-golf-rules.js';
+import { createLakesideGolfView } from './lakeside-golf-view.js';
 import { nearestParkTable } from './accra-park-layout.js';
 import { gameLobby,matchLineup, matchOutcome, resultAction, resultPresenter } from './match-presentation.js';
 import { uiIcon } from './ui-icons.js';
 import * as THREE from 'three';
 import { h } from './business/kit.js';
-import { atEvent,eventCapacity,eventModes,eventScoreLabel,events,isParkTableEvent,modeLabel,onPuttingCourse,parkEventTable,piloloMaxSticks,piloloScopes,shotPace,supportsSolo } from './recreation-layout.js';
+import { atEvent,eventCapacity,eventModes,eventScoreLabel,events,isGolf,isParkTableEvent,modeLabel,onPuttingCourse,parkEventTable,piloloMaxSticks,piloloScopes,shotPace,supportsSolo } from './recreation-layout.js';
 import { parkTableArrivalId } from './accra-park-layout.js';
 import { eventSnapshot,finishHunt,modernEventGames,npcAction,parkOpponent,piloloPace,playEvent,piloloComplete,rivalSticks,startEvent,takeStick } from './park-event-rules.js';
 import { damePuzzleCount, dots } from './park-table-rules.js';
@@ -26,11 +27,12 @@ const instructions={
   dots:'Draw one line between two dots. If you close a box, it counts for you and you draw again. The most boxes wins.',
   'eight-ball':'Tap the cloth or use the aim slider, set power, then shoot. On an open table the first legal pot after the break assigns solids or stripes. Hit your group first. A foul gives the next player ball in hand. Clear your group, then call and sink the 8. An early 8 or a wrong-pocket 8 loses.',
   'mini-golf':'Aim and putt across three greens. Bank off the rails and go around barriers. The shaded ridge slopes toward the lower rail. Each hole is capped at seven putts. Fewest strokes wins.',
+  golf:'Choose a club, aim, and set your power. Use the driver off the tee, the iron and wedge to approach, and the putter on the green. Water and out of bounds cost a stroke and return your ball to its last spot. Lowest score after three holes wins.',
   dame:'Move diagonally. Captures are compulsory in a match. Find the longest capture chain. Men can capture backwards, and kings travel along diagonals.',
   dominoes:'Play a tile on either open end with matching pips. The first tile can be any tile. If neither end matches, draw until a tile fits or the pile is empty, then pass. Empty your hand first, or hold the fewest pips if nobody can play.',
   pilolo:'Choose a search area, find the glowing sticks, then return to this sign. Teammates share their progress.',
 };
-const soloNames={'eight-ball':'Practice a rack','mini-golf':'Play solo',dame:'Capture puzzles',dominoes:'Tile puzzles',pilolo:'Solo hunt'};
+const soloNames={'eight-ball':'Practice a rack','mini-golf':'Play solo',golf:'Play solo',dame:'Capture puzzles',dominoes:'Tile puzzles',pilolo:'Solo hunt'};
 
 export function damePanel(view,seat,selected,move,choose,animate){
   const board=view.board, legal=view.legal, path=selected;
@@ -89,9 +91,9 @@ export function dominoPanel(view,seat,move,selected,choose,animate){
     canMove&&!view.legal.length&&view.mode!=='solo'?action(view.bag?'Draw one':'Pass turn',()=>move({kind:view.bag?'draw':'pass'}),'primary'):null,
     canMove&&view.mode==='solo'?action('Next layout',()=>move({kind:'next'})):null);
 }
-export function createParkEventUI({button,dialog,strip,collect,player,send,room,onOpen,onClose,canOpen,controls,localSeat,say,stand,localAudio,resultMusic,gameCue,poolSound,poolRoll,poolStance,poolNpc,piloloSound,cue}){
+export function createParkEventUI({button,dialog,strip,collect,player,send,room,onOpen,onClose,canOpen,controls,localSeat,say,stand,goToGolfBall,golfer,localAudio,resultMusic,gameCue,poolSound,poolRoll,poolStance,poolNpc,piloloSound,cue}){
   // 8-ball plays on its own full-screen layer (2D table or the 3D table in the park).
-  let pool3d=null;
+  let pool3d=null, golfView;
   const pool=createPoolPlay({audio:{pool:poolSound,roll:poolRoll},scene3d:{pick:(...a)=>pool3d?.pick(...a),render:o=>pool3d?.render(o)},onMode:()=>draw()});
   const poolOn=()=>selected==='eight-ball'&&tab==='play'&&Boolean(tableId)&&Boolean(playState())&&active?.phase!=='lobby'&&
     (playState().winner===null||pool.busy());
@@ -138,10 +140,11 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
   };
   // Leaving a live ranked head-to-head match concedes it, so the button says so.
   const resigns=()=>Boolean(!offline&&active?.phase==='playing'&&active.mode==='multiplayer'&&active.names?.length===2&&
-    selected!=='mini-golf'&&selected!=='pilolo');
+    !isGolf(selected)&&selected!=='pilolo');
   const tableAt=id=>parkEventTable(id,player.x,player.z,player.y)?.tableId;
   const fresh=()=>{
     clearTimeout(strokeTimer);strokeRevision=nextStroke=cueRevision=0;
+    golfView?.dispose();golfView=null;
     confirmUntil=0;pool.reset();npcPlan=null;
     if(selected==='eight-ball'&&offline)poolStance?.(null,false);
     Object.assign(aim,{angle:0,power:selected==='mini-golf'?73:selected==='eight-ball'?88:56,pocket:null,cue:null});board=null;active=null;offline=null;offlineView=null;difficulty=null;recommendation=null;notice='';selectDame=[];selectDomino=null;drawnRevision=0;};
@@ -199,7 +202,7 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
   function menu(){
     const lobby=lobbies.find(l=>l.game===selected&&l.table===tableId);
     return gameLobby({game:selected,detail:events[selected].summary,connected,board,
-      primary:action(lobby&&!lobby.playing?`Join table · ${lobby.count} waiting`:'Play with someone nearby',()=>start('multiplayer'),'primary',!connected||Boolean(lobby?.playing)),
+      primary:action(lobby&&!lobby.playing?`Join ${selected==='golf'?'group':'table'} · ${lobby.count} waiting`:selected==='golf'?'Play with friends':'Play with someone nearby',()=>start('multiplayer'),'primary',!connected||Boolean(lobby?.playing)),
       secondary:[selected==='pilolo'?areaOptions():null,npcDifficultyPicker(selected),action('Play against an NPC',()=>start('npc')),supportsSolo(selected)?action(soloNames[selected],()=>start('solo')):null],
       invite:connected?activityInvite(room(),tableId?parkTableArrivalId(tableId):'park-'+selected,'Game invite link'):null,
       scoreLabel:points=>eventScoreLabel(selected,points),rankings:action('Full standings',()=>changeTab('board'))});
@@ -228,9 +231,10 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
     }
     if(shotPace(selected)&&selected!=='eight-ball'&&view.last?.start&&view.revision!==strokeRevision){
       strokeRevision=view.revision;
-      nextStroke=Date.now()+shotPace(selected);
+      const pace=shotPace(selected,view);
+      nextStroke=Date.now()+pace;
       aim.cue=null;aim.pocket=null;
-      clearTimeout(strokeTimer);strokeTimer=setTimeout(draw,shotPace(selected));
+      clearTimeout(strokeTimer);strokeTimer=setTimeout(draw,pace);
     }
     const inMotion=Date.now()<nextStroke;
     if(!inMotion&&selected!=='pilolo')feedback.update(offline??active?.roundKey,view,seat);
@@ -240,6 +244,7 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
     const opponent=names()[view.turn];
     const stats=modernEventGames.includes(selected)?newGameStats(view):view.score;
     if(!playing&&!inMotion){
+      golfView?.dispose();golfView=null;
       const outcome=matchOutcome(view.winner,seat,names(),view.winner===0&&(solo||isHunt));
       const detail=selected==='eight-ball'&&view.mode==='solo'&&view.winner===1?
         'The rack ended when the 8 dropped early, on a foul or in an uncalled pocket.':view.result??outcome.detail;
@@ -271,16 +276,54 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
       h('div.rec-match-lead',scores,h('div.rec-turn',{role:'status'},h('strong',title),puzzleFeedback?h('span',puzzleFeedback):view.last?.points&&selected==='dame'?h('span',view.last.points+' captures'):
         !inMotion&&view.last?.foul?h('span','Foul · ball in hand'):
         view.last?.effect?h('span',view.last.effect):
-        view.last?.capped?h('span','Seven-putt limit reached'):null)),h('div.rec-play-area',surface),
+        view.last?.penalty?h('span',view.last.surface==='water'?'Water · one penalty stroke':'Out of bounds · one penalty stroke'):
+        view.last?.capped?h('span','Stroke limit reached'):null)),h('div.rec-play-area',surface),
       playing&&isHunt?action('Back to the park',()=>dialog.close(),'primary'):null,
       action(quitLabel(),quit));
   }
+  function drawGolf(){
+    const view=playState();
+    if(selected!=='golf'||!view){
+      if(golfView){
+        golfView.dispose();golfView=null;
+        if(canOpen())dialog.showModal();
+      }
+      return false;
+    }
+    const animate=drawnRevision!==view.revision;
+    if(animate && view.last){
+      gameCue?.('golf',view.last);
+      cueRevision=strokeRevision=view.revision;
+      const pace=shotPace('golf',view);
+      nextStroke=Date.now()+pace;
+      clearTimeout(strokeTimer);
+      strokeTimer=setTimeout(draw,pace+30);
+    }
+    const locked=Date.now()<nextStroke;
+    if(view.winner!==null&&!locked){
+      if(golfView){
+        golfView.dispose();golfView=null;
+        if(!dialog.open&&canOpen())dialog.showModal();
+      }
+      return false;
+    }
+    if(!golfView){
+      if(dialog.open)dialog.close();
+      golfView=createLakesideGolfView(worldScene,player,goToGolfBall,()=>{
+        leaveRound();onClose();
+      },golfer);
+    }
+    drawnRevision=view.revision;
+    golfView.update(view,{seat:active?.seat??0,move,animate,locked,names:names()});
+    return true;
+  }
   function draw(){
+    if((selected==='golf'||golfView)&&drawGolf())return;
     if(!dialog.open)return;
     dialog.dataset.boardGame=selected;
     dialog.dataset.poolView=String(poolOn());
     dialog.setAttribute('closedby',poolMatch()?'none':'closerequest');
-    dialog.dataset.tableView=String(!poolOn()&&tab==='play'&&(Boolean(tableId)||selected==='mini-golf')&&(playState()?.winner===null||Date.now()<nextStroke));
+    dialog.dataset.tableView=String(!poolOn()&&tab==='play'&&(Boolean(tableId)||isGolf(selected))&&(playState()?.winner===null||Date.now()<nextStroke));
     const focused=document.activeElement;
     const focus=focused?.dataset.eventKey;
     const hand=dialog.querySelector('.market-hand .market-cards,.domino-hand');
@@ -290,7 +333,7 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
       ...(selected==='eight-ball'?[]:[[quitLabel(),'exit',quit]]),
     ]:[];
     const venue=tableId?`${events[selected].venue} · Table ${tableId.at(-1).toUpperCase()}`:events[selected].venue;
-    drawRecreation(dialog,venue,events[selected].name,'park-event-title',(tableId||selected==='mini-golf')&&controls?.(),matchOptions,
+    drawRecreation(dialog,venue,events[selected].name,'park-event-title',(tableId||isGolf(selected))&&controls?.(),matchOptions,
       h('nav.park-filter.park-event-tabs', [['play','Play'],['board','Rankings'],['rules','Rules']].map(([id,label])=>
         h('button',{type:'button','aria-pressed':tab===id,onclick:()=>changeTab(id)},label))),
       tab==='board'?leaderboard():tab==='rules'?h('div.rec-content',h('p',instructions[selected])):
@@ -315,10 +358,10 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
   function nearby(){
     const {x,z,y}=player;
     return nearestParkTable(x,z,y,2.4,table=>isParkTableEvent(table.id))?.id??
-      ['mini-golf','pilolo'].find(id=>atEvent(id,x,z,y));
+      ['golf','pilolo'].find(id=>atEvent(id,x,z,y));
   }
   function open(){
-    if(dialog.open||!canOpen()||piloloVisuals?.starting())return;
+    if(dialog.open||golfView||!canOpen()||piloloVisuals?.starting())return;
     const closeGame=nearby();
     if(!closeGame&&!offline&&!active)return;
     const nextTable=tableAt(closeGame);
@@ -425,7 +468,7 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
       if(offline.mode==='npc'&&time>=botAt){
         const command=npcPlan?.revision===offline.revision?npcPlan.command:npcAction(offline);
         if(command&&playEvent(offline,1,command)){
-          botAt=time+Math.max(620,shotPace(selected));
+          botAt=time+Math.max(620,shotPace(selected,offline));
           if(tableId)localAudio?.(tableId,selected,playState());
           if(offline.winner!==null){
             finishPractice(offline);
@@ -496,11 +539,13 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
   }
   function npcWalk(spot){return spot&&tableId?poolNpc?.(tableId,spot,(from,to)=>poolWalkStep(tableId,from,to))??0:0;}
   return {
+    golfPose(){golfView?.pose();},
     mount,tick(){tickGames();poolFrame();},
     starting:()=>Boolean(piloloVisuals?.starting()),
     frameIntro:(camera,look)=>piloloVisuals?.frame(camera,look),
     /** Camera pose while the 3D pool table is in play, or null. */
     camera(dt){
+      if(golfView)return golfView.frame();
       if(dialog.dataset.poolView!=='true'||!dialog.open||pool.mode!=='3d')return null;
       return pool3d?.rig(pool.renderState(),dt)??null;
     },
@@ -525,7 +570,7 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
     },
     update(){
       const close=(selected==='mini-golf'&&(active||offline)&&onPuttingCourse(player.x,player.z,player.y))?'mini-golf':nearby();
-      button.hidden=!close;
+      button.hidden=!close||Boolean(golfView);
       if(close)button.lastElementChild.textContent=(active?.phase==='playing'||offline&&offline.winner===null)?'Resume '+events[selected].name:'Play '+events[close].name;
     },
     connection(ready){

@@ -1,7 +1,7 @@
 import { npcLevel } from '../src/npc-difficulty.js';
 import { randomInt } from 'node:crypto';
 import { nearestParkTable } from '../src/accra-park-layout.js';
-import { expireChessClock, gameNames, newTableGame, npcTableMove, tableMove, tableSeats, tableSnapshot } from '../src/terrace-rules.js';
+import { owareMoveDuration, expireChessClock, gameNames, newTableGame, npcTableMove, tableMove, tableSeats, tableSnapshot } from '../src/terrace-rules.js';
 import { rankingKey } from './park-events.mjs';
 
 const npcNames = {chess:['Nana Kofi'],oware:['Auntie Esi'],ludo:['Kojo','Abena','Kofi']};
@@ -131,10 +131,15 @@ export function createTerraceGames(send, { now = Date.now, roll = () => randomIn
       return;
     }
     if (t !== 'table-move' || !current.round || message.revision !== current.round.revision) return;
+    if(current.game==='oware'&&now()<current.sowingUntil)return;
     if (!available(player,current)) return note(player, 'Return to your table to take your turn.');
     if(expireChessClock(current.round,now())){boardAudio?.(room,current.id,current.game,current.round);broadcast(current);finish(current);return;}
     if (tableMove(current.round,current.people.indexOf(player),message,toss(message),now())) {
       current.nextMove = now() + (current.round.last?.launch?1100:650);
+      if(current.game==='oware'){
+        current.sowingUntil=now()+owareMoveDuration(current.round.last);
+        current.nextMove=current.sowingUntil+700;
+      }
       boardAudio?.(room,current.id,current.game,current.round);
       broadcast(current);
       if (current.round.winner !== null) finish(current);
@@ -156,6 +161,10 @@ export function createTerraceGames(send, { now = Date.now, roll = () => randomIn
       }
       table.nextMove = time + 650;
       if(!tableMove(round, round.turn, npcTableMove(round), toss()))continue;
+      if(table.game==='oware'){
+        table.sowingUntil=time+owareMoveDuration(round.last);
+        table.nextMove=table.sowingUntil+700;
+      }
       boardAudio?.(room,table.id,table.game,round);
       broadcast(table);
       if (round.winner !== null) finish(table);

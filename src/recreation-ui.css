@@ -58,14 +58,14 @@
 .oware-pit[data-capture="true"]{outline:2px solid #f4bd62;outline-offset:-3px}
 .oware-pit b{position:absolute;bottom:-1px;right:-1px;background:#38261c;border:1px solid #c89960;border-radius:99px;min-width:16px;padding:1px 2px;font:780 .65rem/1.05 Manrope,system-ui;z-index:1}
 .oware-seeds{position:absolute;inset:0;overflow:hidden;border-radius:50%;pointer-events:none}
-.oware-seeds i,.oware-drop{
+.oware-seeds i,.oware-carried{
   position:absolute;left:var(--seed-x);top:var(--seed-y);width:21%;height:19%;border-radius:52% 48% 58% 42%;
   transform:rotate(var(--seed-angle,0deg));background:radial-gradient(circle at 35% 20%,#b8bd98,#7c8861 38%,#495838 77%);box-shadow:1px 2px 1px #241a14a0;
 }
 .oware-seeds i:nth-child(3n){background:radial-gradient(circle at 35% 20%,#dfcd92,#9c7c51 50%,#664c31)}
 .oware-seeds i:nth-child(3n + 1){background:radial-gradient(circle at 35% 20%,#d4caa7,#a39b76 50%,#5e6348)}
-.oware-drop{left:42%;top:39%;z-index:2;background:#e9dc9b;opacity:0;animation:oware-sow .32s var(--seed-delay) both}
-@keyframes oware-sow{0%{opacity:0;transform:translateY(-90%) scale(.8)}42%{opacity:1;transform:translateY(5%) scale(1.2)}100%{opacity:0;transform:translateY(0) scale(.8)}}
+.oware-carried{position:fixed;z-index:5;pointer-events:none}
+.oware-seeds{overflow:visible}
 .rec-color-0 {--piece:#ab352e;--tint:#f6dbcf}
 .rec-color-1 {--piece:#9a6509;--tint:#f8e0a0}
 .rec-color-2 {--piece:#28603f;--tint:#d3e6bf}

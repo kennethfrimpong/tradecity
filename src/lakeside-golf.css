@@ -1,0 +1,39 @@
+.lakeside-golf { position:fixed; inset:0; z-index:22; pointer-events:none; color:#fcf5e5; font:650 13px/1.3 var(--tc-body); }
+.lakeside-top,.lakeside-panel { position:absolute; background:#172518ed; border:1px solid #d6d8a568; border-radius:10px; box-shadow:0 6px 20px #10181052; pointer-events:auto; }
+.lakeside-top { top:16px; left:50%; padding:8px 10px; transform:translateX(-50%); display:flex; align-items:center; gap:16px; max-width:calc(100% - 24px); }
+.lakeside-hole { min-width:min(34vw,225px); }
+.lakeside-hole strong,.lakeside-hole span { display:block; }
+.lakeside-hole span { color:#d5dcbc; margin-top:2px; }
+.lakeside-panel { bottom:max(14px,env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); padding:9px; width:min(420px,calc(100% - 24px)); }
+.lakeside-controls { display:grid; grid-template-columns:minmax(85px,1fr) repeat(2,minmax(0,1.5fr)); gap:11px; align-items:end; }
+.lakeside-controls label { display:grid; min-width:0; gap:3px; }
+.lakeside-controls :is(select,input) { width:100%; min-height:33px; accent-color:#edcc76; }
+.lakeside-controls select { font-size:16px; background:#263c28; border:1px solid #a7b38983; border-radius:5px; color:inherit; }
+.lakeside-actions { display:flex; gap:6px; align-items:center; }
+.lakeside-panel .lakeside-actions { margin-top:6px; }
+.lakeside-panel .lakeside-swing { flex:1; background:#edcc76; color:#1d2619; border-color:#edcc76; font-weight:850; }
+.lakeside-golf button,.lakeside-card summary {
+  background:#263c28; color:inherit; border:1px solid #a7b38983; border-radius:6px; min-height:38px; padding:6px 9px;
+  font:inherit; cursor:pointer;
+}
+.lakeside-card summary { display:flex; align-items:center; }
+.lakeside-card ul { position:absolute; bottom:calc(100% + 7px); right:0; min-width:190px; margin:0; padding:10px; list-style:none; border-radius:8px; background:#172518f9; border:1px solid #a7b38983; }
+.lakeside-card li { display:flex; justify-content:space-between; gap:8px; }
+.lakeside-golf button:disabled { opacity:.48; cursor:default; }
+.lakeside-golf :focus-visible { outline:2px solid #efcf79; outline-offset:2px; }
+body[data-lakeside-round] :is(.nearby-action,.visit-stage-note,.visit-move-tools) { visibility:hidden; }
+@media (pointer:coarse),(max-width:680px) {
+  .lakeside-top { top:max(65px,calc(env(safe-area-inset-top) + 56px)); gap:7px; width:min(370px,calc(100% - 18px)); }
+  .lakeside-top .lakeside-actions { align-self:stretch; }
+  .lakeside-top button { min-height:44px; }
+  .lakeside-panel { bottom:max(14px,env(safe-area-inset-bottom)); right:8px; left:auto; transform:none; width:min(290px,calc(100% - 112px)); }
+  .lakeside-controls { gap:6px; }
+  .lakeside-panel button,.lakeside-card summary { min-height:42px; padding-inline:6px; }
+}
+.lakeside-cart { position:fixed; right:max(16px,env(safe-area-inset-right)); bottom:max(24%,150px); z-index:23; padding:10px 16px; min-height:44px; color:#fff8df; background:#263c28; border:1px solid #d6d8a5; border-radius:7px; font:650 14px var(--tc-body); cursor:pointer; }
+
+.lakeside-range { position:fixed; z-index:23; bottom:max(15%,90px); right:16px; max-width:calc(100% - 32px); display:flex; flex-wrap:wrap; align-items:center; gap:8px; background:#203529; color:white; border-radius:8px; padding:10px; }
+.lakeside-range[hidden],.lakeside-cart[hidden] { display:none; }
+.lakeside-range :is(button,select) { min-height:40px; }
+.lakeside-range input { width:70px; }
+@media (max-width:680px) { .lakeside-range { bottom:max(6%,35px); width:min(315px,calc(100% - 32px)); } }

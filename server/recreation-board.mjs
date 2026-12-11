@@ -1,6 +1,6 @@
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { hideGame,hideRoles } from '../src/hide-seek-layout.js';
-import { eventIds, eventModes } from '../src/recreation-layout.js';
+import { eventIds, eventModes, isGolf } from '../src/recreation-layout.js';
 
 const games=new Set([...eventIds,'chess','oware','ludo','dispatch']);
 const DAY=86_400_000;
@@ -40,7 +40,7 @@ export function createRecreationBoard(path) {
       const old=next.find(row=>row.key===key);
       if(old){
         next=next.filter(row=>row!==old);
-        if(game==='pilolo'||game==='mini-golf'||mode==='solo'){
+        if(game==='pilolo'||isGolf(game)||mode==='solo'){
           const best=order(current,old)<0?current:old;
           next.push(looks?{...best,members,names,looks}:best);
         }

@@ -13,6 +13,7 @@ export function newGameStats(state) {
     if(!group)return 'Open table';
     return state.score[index]===7?'On the 8':`${groupName[group]} · ${state.score[index]}/7`;
   });
+  if(state.game==='golf')return state.score.map((score,index)=>score+(state.done[index]?0:state.strokes[index])+' strokes');
   if(state.game==='mini-golf')return state.score.map((score,index)=>{
     const strokes=score+(state.done[index]?0:state.putts[index]);
     return strokes+(strokes===1?' stroke':' strokes');

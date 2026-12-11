@@ -6,6 +6,7 @@ import { addFaceShapes, createPetExpression, earTuckShape } from './city-pet-exp
 import { createPetFoot, createPetReach, petPace, PET_FLOOR, PET_TURN } from './city-pet-motion.js';
 import { createPetWardrobe } from './city-pet-wardrobe.js';
 import { fitStudioPhone, petGloss } from './city-pet-styles.js';
+import chihuahua from './assets/pets/chihuahua.glb?url';
 import { cityPets } from './city-pet-catalog.js';
 export { cityPets } from './city-pet-catalog.js';
 import { refineStandingSurface, studioFloatAttribute } from './city-pet-breeds.js';
@@ -275,6 +276,36 @@ function rigPetModel(pet,geometry,material,strands,sourceBones,shape) {
     for(let j=0;j<4;j++){joints.push(blend[j][0]);weights.push(blend[j][1]/weight);}
     vertices.setXYZ(i,vertices.getX(i)-hips.x,vertices.getY(i)-hips.y,vertices.getZ(i)-hips.z);
   }
+  // Elongate along each limb's own axis. The paws translate as a unit,
+  // preserving their shape, the coat UVs and the original skin weights.
+  const stretches=new Map();
+  for(const [limbs,factor] of [[fore,cat?1.21:1.34],[hind,cat?1.27:1.44]]){
+    for(const item of limbs){
+      const [a,b,c]=item.chain,axis=b.clone().sub(a),shin=c.clone().sub(b);
+      const extra=axis.clone().multiplyScalar(factor-1),lowerExtra=shin.clone().multiplyScalar(factor-1);
+      stretches.set(item.upper,{origin:a.clone().sub(hips),axis,extra,offset:new THREE.Vector3()});
+      stretches.set(item.lower,{origin:b.clone().sub(hips),axis:shin,extra:lowerExtra,offset:extra});
+      stretches.set(item.paw,{offset:extra.clone().add(lowerExtra)});
+      bones[item.lower].position.multiplyScalar(factor);
+      bones[item.paw].position.multiplyScalar(factor);
+      b.add(extra);c.add(extra).add(lowerExtra);
+      item.upperLength*=factor;item.lowerLength*=factor;
+    }
+  }
+  const point=new THREE.Vector3(),displaced=new THREE.Vector3(),relative=new THREE.Vector3();
+  for(let i=0;i<vertices.count;i++){
+    point.fromBufferAttribute(vertices,i);displaced.copy(point);
+    for(let j=0;j<4;j++){
+      const weight=weights[4*i+j],part=stretches.get(joints[4*i+j]);
+      if(!weight||!part)continue;
+      displaced.addScaledVector(part.offset,weight);
+      if(part.axis){
+        const along=clamp(relative.copy(point).sub(part.origin).dot(part.axis)/part.axis.lengthSq(),0,1);
+        displaced.addScaledVector(part.extra,weight*along);
+      }
+    }
+    vertices.setXYZ(i,displaced.x,displaced.y,displaced.z);
+  }
   geometry.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(joints,4));
   geometry.setAttribute('skinWeight',new THREE.Float32BufferAttribute(weights,4));
   geometry.setAttribute('petRest',new THREE.BufferAttribute(rest,3));
@@ -284,7 +315,7 @@ function rigPetModel(pet,geometry,material,strands,sourceBones,shape) {
   skin.add(root);
   skin.bind(new THREE.Skeleton(bones));
   model.add(skin);
-  const floor=pet.floor*pet.scale,ankleDepth=.012;
+  const floor=pet.floor*pet.scale+hind[0].chain[2].y-pet.hind[2][1]*pet.scale,ankleDepth=.012;
   const height=Math.min(...hind.map(({upper,chain,upperLength,lowerLength})=>{
     const reach=upperLength+lowerLength-.003;
     return chain[2].y-floor-bones[upper].position.y+
@@ -324,7 +355,7 @@ function rigPetModel(pet,geometry,material,strands,sourceBones,shape) {
     const step=Math.sin(stride),rock=step*gait;
     const headingLean=clamp(turnRate*.039,-.15,.15)*gait;
     const rhythm=Math.cos(stride*2+.63);
-    const lean=ride?ride.riderLean*ride.mount:walkWeight*.037+runWeight*.188+crouch*.30;
+    const lean=ride?ride.riderLean*ride.mount:walkWeight*.025+runWeight*.13+crouch*.30;
     const breath=Math.sin(time*1.86);
     const stand=chestLift+(native?.042:0)+lean+breath*(.003+restWeight*.010);
     // The pelvis turns furthest at each heel strike, the reaching leg's hip forward; the shoulders
@@ -366,7 +397,7 @@ function rigPetModel(pet,geometry,material,strands,sourceBones,shape) {
     bones[spine].quaternion.premultiply(shoulderTurn.setFromAxisAngle(verticalAxis,-hipTurn*1.85));
     bones[neck].rotation.set(neckLift-stand+lean*.42,hipTurn*.80,-headingLean*.33);
     bones[head].rotation.set(-neckLift+expression.pitch-Math.sin(stride*2)*gait*.018,
-      (pet.lookYaw??0)-(cat?.28*gait:0)+expression.yaw+gesture*.15,expression.roll-headingLean*.38);
+      (pet.lookYaw??0)+expression.yaw+gesture*.15,expression.roll-headingLean*.38);
     bones[jaw].rotation.x=(native&&pet.kind==='dog'?-.11:0)+talk*.081+expression.mouth*.09;
     if(skin.morphTargetInfluences){
       skin.morphTargetInfluences[0]=expression.blink;
