@@ -662,6 +662,10 @@ function startConvo(who = talkTarget) {
   world.talkers.engage(who.id);
   resetInputs();
   convo = { who };
+  if(who.id==='park-golf-starter'){
+    const line=world.courseLife.windTip();
+    showNode({say:line,replies:[{text:'How should I play Pond Crossing?',next:()=>({say:'Play short of the pond with an iron, or take enough club to carry the far bank. Sand plays best with a wedge.',replies:[],end:true})},{text:'Thanks, Kojo',next:()=>null}]});return;
+  }
   showNode(conversation({
     who: who.who, id: who.id, name: who.name, shop: who.shop, at: { x: who.p.x, y: who.p.y, z: who.p.z }, hour: gameHour,
     pick: world.speech.pick, lastBought: progress.lastBought,
@@ -1177,6 +1181,9 @@ const parkEvents=createParkEventUI({
   button:parkEventButton,dialog:parkEventDialog,strip:document.querySelector('#park-event-strip'),collect:piloloStickButton,
   player,send:message=>social.sendActivity?.(message),room:()=>social.room?.(),onOpen:openRecreation,onClose:resumeWalk,canOpen:()=>!modalOpen(),controls:boardControls,resultMusic:audio.resultMusic,gameCue:audio.gameCue,say:tableCue,
   golfer:()=>world.player,
+  golfServices:{canvas,get camera(){return camera;},sound:audio.golf,paused:modalOpen,
+    driving:()=>world.courseLife.cartLocation().driving,carts:()=>world.courseLife.cartPositions(),
+    setWind:wind=>world.setCourseWind(wind),celebrate:()=>world.courseLife.celebrate()},
   goToGolfBall(x,z,y,yaw){
     const offsets=[[0,0],[.36,0],[-.36,0],[0,.36],[0,-.36],[.66,.45],[-.66,-.45]];
     let spot;
@@ -1414,7 +1421,22 @@ function tickPoolStance(dt){
 function move(dt) {
   if(world?.courseLife.rider(player,!riding&&!modalOpen()&&!bikes?.active()&&!seated&&!transitionSeat&&!hideSeek.active(),(x,y,z)=>{
     atlas?.manual();Object.assign(player,{x,y,z,vx:0,vz:0});capsule.place(x,y,z);
+  },dt,{
+    throttle:clamp(Number(keys.has('w')||keys.has('arrowup'))-Number(keys.has('s')||keys.has('arrowdown'))-stick.y-gamepad.state.z,-1,1),
+    steer:clamp(Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'))+stick.x+gamepad.state.x,-1,1),brake:keys.has(' ')
   }))return 0;
+  const stance=parkEvents.golfStance();
+  if(stance&&!modalOpen()){
+    const weight=1-Math.exp(-dt*14),dx=(stance.x-player.x)*weight,dz=(stance.z-player.z)*weight;
+    const nx=player.x+dx,nz=player.z+dz;
+    const spot=physics.followerSpawn({x:nx,y:player.y+.08,z:nz},.25,1.68);
+    if(spot&&Math.hypot(spot.x-nx,spot.z-nz)<.12){
+      Object.assign(player,{x:spot.x,z:spot.z,y:spot.y+.035,vx:0,vz:0});
+      capsule.place(player.x,player.y,player.z);
+    }
+    player.facing+=angleDelta(stance.yaw,player.facing)*weight;
+    return Math.hypot(dx,dz);
+  }
   if(parkEvents.starting())return 0;
   if(liftControl?.busy())return liftControl.tick(dt);
   const poolStep=tickPoolStance(dt);
@@ -1539,6 +1561,8 @@ let seatLift = 0;
 let cameraLayout;
 
 const worldUp = new THREE.Vector3(0, 1, 0);
+const golfExitEye=new THREE.Vector3(),golfExitTurn=new THREE.Quaternion();
+let golfExitTime=Infinity;
 function updateCamera(dt, first = false) {
   // The 3D pool table drives its own over-the-cue, top-down and follow-the-shot views.
   const rig=parkEvents.camera?.(dt);
@@ -1549,6 +1573,7 @@ function updateCamera(dt, first = false) {
   if(rig){
     if(cameraLayout!=='activity'){cameraLayout='activity';camera.clearViewOffset();}
     camera.position.copy(rig.position);camera.up.copy(rig.up);camera.lookAt(rig.target);
+    if(rig.golf){golfExitEye.copy(camera.position);golfExitTurn.copy(camera.quaternion);golfExitTime=0;}
     if(Math.abs(camera.fov-rig.fov)>.01){camera.fov=rig.fov;camera.updateProjectionMatrix();}
     return;
   }
@@ -1610,6 +1635,11 @@ function updateCamera(dt, first = false) {
   cameraDistance = first || distance < cameraDistance ? distance : lerp(cameraDistance, distance, 1 - Math.exp(-dt * 9));
   camera.position.copy(anchor).addScaledVector(camDirection, cameraDistance);
   camera.lookAt(focusPoint);
+  if(golfExitTime<.8){
+    golfExitTime+=dt;
+    const mix=1-THREE.MathUtils.smoothstep(golfExitTime,0,.8);
+    camera.position.lerp(golfExitEye,mix);camera.quaternion.slerp(golfExitTurn,mix);
+  }
   parkEvents.frameIntro(camera,focusPoint);
 }
 
@@ -1671,6 +1701,7 @@ window.addEventListener('keydown', event => {
   if(key==='c'&&!event.repeat&&hideSeek.active()){event.preventDefault();toggleCrouch();return;}
   if(key==='/'&&!event.repeat&&!event.target.closest?.('input,textarea,select,[contenteditable]')){event.preventDefault();audio.cue('map');atlas?.open(true);return;}
   if(key==='m' && !event.repeat){event.preventDefault();if(!mapDialog.open)audio.cue('map');atlas?.open();return;}
+  if(event.code==='Space'&&world.courseLife.cartLocation().driving){event.preventDefault();keys.add(' ');return;}
   if (event.code === 'Space' && riding && !event.target.closest?.('button,input,select,textarea')) { event.preventDefault(); return; }
   if (event.code === 'Space' && !event.repeat && !event.target.closest?.('input,button,select,textarea')) { event.preventDefault(); requestJump(); return; }
   if (key === 'x' && !riding && !event.repeat) { toggleSeat(); return; }
@@ -1885,6 +1916,7 @@ async function run(profile, openVoice) {
     }
   });
   addEventListener('pagehide',()=>{const item=bikes.mountedItem();if(item)parkVehicle({...player,item});});
+  world.courseLife.setAudio({sfx:audio.golf,cart:audio.golfCart});
   await world.start(physics,player);
   physics.step();
   let party, pavilion, roomTheme, hostedCity;
@@ -2184,7 +2216,8 @@ async function run(profile, openVoice) {
         const onBike=bikes.active();
         if(onBike)bikes.place(world.player);
         const seatedRide=onBike&&!standingTransport(bikes.type());
-        const foot=world.player.animate(fixedStep,onBike?0:speed,onBike?0:glance,Number(seatedRide||player.pose===1||player.pose===2),0,false,onBike?Number(seatedRide):player.pose,player.jumpVelocity,player.windup);
+        const foot=world.player.animate(fixedStep,onBike?0:speed,onBike?0:glance,Number(seatedRide||player.pose===1||player.pose===2||world.courseLife.cartLocation().driving),0,false,onBike?Number(seatedRide):player.pose,player.jumpVelocity,player.windup);
+        world.courseLife.pose(world.player);
         parkEvents.golfPose?.();
         if(onBike)bikes.pose();
         if(foot&&player.grounded)audio.step({

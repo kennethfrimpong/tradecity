@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { courseTrees, groundAt, lakesideHoles, parkedCarts, cartPoint, courseWings, rangeMarks } from './lakeside-golf-rules.js';
+import { courseTrees, groundAt, lakesideHoles, cartPoint, courseWings, rangeMarks } from './lakeside-golf-rules.js';
 export {courseTrees,groundAt};
 export {sideTrees} from './lakeside-golf-rules.js';
 
@@ -77,67 +77,137 @@ export function clubhouseFurniture(b,m){
   }
 }
 
-export function cartFleet(b,m,placements=parkedCarts){
-  const green=new THREE.MeshStandardMaterial({color:'#235542',roughness:.38,metalness:.28});
+export function createDrivableCart(m){
+  const green=new THREE.MeshStandardMaterial({color:'#235542',roughness:.36,metalness:.30});
   const vinyl=new THREE.MeshStandardMaterial({color:'#d6bf91',roughness:.72});
   const rubber=new THREE.MeshStandardMaterial({color:'#272a26',roughness:.94});
-  const glass=new THREE.MeshStandardMaterial({color:'#c4e3da',roughness:.12,transparent:true,opacity:.23,depthWrite:false});
+  const glass=new THREE.MeshStandardMaterial({color:'#c4e3da',roughness:.12,transparent:true,opacity:.26,depthWrite:false});
+  const headMat=new THREE.MeshStandardMaterial({color:'#fff6da',emissive:'#ffe6a3',emissiveIntensity:.25,roughness:.3});
+  const tailMat=new THREE.MeshStandardMaterial({color:'#a42424',emissive:'#5c0e0e',emissiveIntensity:.25,roughness:.4});
   const chrome=m.zinc;
-  for(const [x,z] of placements){
-    const y=groundAt(x,z);
-    const box=(dx,dy,dz,w,h,d,mat)=>b.box(x+dx,y+dy,z+dz,w,h,d,mat);
-    const rod=(ax,ay,az,bx,by,bz,r,mat)=>b.line([x+ax,y+ay,z+az],[x+bx,y+by,z+bz],r,mat);
-    box(0,.36,0,1.17,.14,2.25,rubber);
-    box(0,.53,.79,1.25,.32,.62,green);
-    box(0,.69,.81,1.27,.085,.64,green);
-    box(0,.38,1.13,1.26,.095,.09,rubber);
-    box(0,.51,-.59,1.20,.32,.73,green);
-    box(0,.72,-.43,1.20,.13,.53,vinyl);
-    box(0,1.01,-.67,1.18,.37,.15,vinyl);
-    box(0,1.76,-.01,1.40,.12,2.40,vinyl);
-    box(0,1.79,0,1.31,.085,2.26,m.cream);
-    box(0,1.22,.58,1.12,.66,.023,glass);
-    for(const side of [-1,1]){
-      rod(side*.56,.64,.70,side*.58,1.71,.45,.03,chrome);
-      rod(side*.56,.65,-.83,side*.58,1.71,-.88,.03,chrome);
-      box(side*.43,.58,1.115,.25,.095,.027,m.cream);
-      box(side*.55,.56,-.975,.12,.07,.04,m.red);
-      for(const dz of [-.75,.79]){
-        const opts={rotation:[0,0,Math.PI/2]};
-        b.cylinder(x+side*.58,y+.26,z+dz,.255,.255,.18,rubber,opts,18);
-        b.cylinder(x+side*.68,y+.26,z+dz,.134,.134,.018,chrome,opts,12);
-      }
-    }
-    rod(-.28,.44,.47,-.28,.89,.28,.027,chrome);
-    b.mesh(new THREE.TorusGeometry(.15,.018,6,18),rubber,x-.28,y+.9,z+.28,{rotation:[-.96,0,0]});
-    for(const side of [-.32,.29]){
-      b.cylinder(x+side,y+.77,z-1.01,.13,.11,.71,green,{},12);
-      for(let i=0;i<3;i++){
-        const top=1.25+i*.07,off=(i-1)*.05;
-        rod(side+off,.98,-1.01,side+off+.04,top,-1.02,.011,chrome);
-        box(side+off+.075,top,-1.02,.10,.045,.055,chrome);
-      }
+  const group=new THREE.Group();
+  const body=new THREE.Group();
+  group.add(body);
+  const add=(geo,mat,x,y,z,rx=0,ry=0,rz=0,parent=body)=>{
+    const mesh=new THREE.Mesh(geo,mat);
+    mesh.position.set(x,y,z);
+    if(rx||ry||rz)mesh.rotation.set(rx,ry,rz);
+    mesh.castShadow=mesh.receiveShadow=true;
+    parent.add(mesh);
+    return mesh;
+  };
+  const rod=(ax,ay,az,bx,by,bz,r,mat,parent=body)=>{
+    const a=new THREE.Vector3(ax,ay,az),b=new THREE.Vector3(bx,by,bz);
+    const len=a.distanceTo(b);
+    const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,8),mat);
+    mesh.position.copy(a).add(b).multiplyScalar(.5);
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),b.sub(a).normalize());
+    mesh.castShadow=true;
+    parent.add(mesh);
+    return mesh;
+  };
+  add(new THREE.BoxGeometry(1.17,.14,2.25),rubber,0,.36,0);
+  add(new THREE.BoxGeometry(1.25,.32,.62),green,0,.53,.79);
+  add(new THREE.BoxGeometry(1.27,.085,.64),green,0,.69,.81);
+  add(new THREE.BoxGeometry(1.26,.095,.09),rubber,0,.38,1.13);
+  add(new THREE.BoxGeometry(1.20,.32,.73),green,0,.51,-.59);
+  add(new THREE.BoxGeometry(1.20,.13,.53),vinyl,0,.72,-.43);
+  add(new THREE.BoxGeometry(1.18,.37,.15),vinyl,0,1.01,-.67);
+  add(new THREE.BoxGeometry(1.40,.12,2.40),vinyl,0,1.76,-.01);
+  add(new THREE.BoxGeometry(1.31,.085,2.26),m.cream,0,1.79,0);
+  const wind=add(new THREE.BoxGeometry(1.12,.66,.023),glass,0,1.22,.58);
+  wind.castShadow=false;
+  for(const side of [-1,1]){
+    rod(side*.56,.64,.70,side*.58,1.71,.45,.03,chrome);
+    rod(side*.56,.65,-.83,side*.58,1.71,-.88,.03,chrome);
+    add(new THREE.BoxGeometry(.25,.095,.027),headMat,side*.43,.58,1.115);
+    add(new THREE.BoxGeometry(.12,.07,.04),tailMat,side*.55,.56,-.975);
+  }
+  rod(-.28,.44,.47,-.28,.89,.28,.027,chrome);
+  const steerPivot=new THREE.Group();
+  steerPivot.position.set(-.28,.90,.28);
+  steerPivot.rotation.set(-.96,0,0);
+  body.add(steerPivot);
+  const wheelRim=new THREE.Mesh(new THREE.TorusGeometry(.15,.018,6,18),rubber);
+  const wheelSpoke=new THREE.Mesh(new THREE.BoxGeometry(.27,.02,.02),chrome);
+  steerPivot.add(wheelRim,wheelSpoke);
+  // Twin golf bags strapped on the rear rack.
+  for(const side of [-.32,.29]){
+    add(new THREE.CylinderGeometry(.13,.11,.71,12),green,side,.77,-1.01);
+    for(let i=0;i<3;i++){
+      const top=1.25+i*.07,off=(i-1)*.05;
+      rod(side+off,.98,-1.01,side+off+.04,top,-1.02,.011,chrome);
+      add(new THREE.BoxGeometry(.10,.045,.055),chrome,side+off+.075,top,-1.02);
     }
   }
+  const tireGeo=new THREE.CylinderGeometry(.255,.255,.18,18);
+  tireGeo.rotateZ(Math.PI/2);
+  const hubGeo=new THREE.CylinderGeometry(.134,.134,.025,12);
+  hubGeo.rotateZ(Math.PI/2);
+  const frontPivots=[],spinners=[];
+  for(const dz of [-.75,.79]){
+    for(const side of [-1,1]){
+      const pivot=new THREE.Group();
+      pivot.position.set(side*.58,.26,dz);
+      group.add(pivot);
+      const wheel=new THREE.Group();
+      pivot.add(wheel);
+      const tire=new THREE.Mesh(tireGeo,rubber);tire.castShadow=true;
+      const hub=new THREE.Mesh(hubGeo,chrome);hub.position.x=side*.095;
+      const lug=new THREE.Mesh(new THREE.BoxGeometry(.02,.18,.03),rubber);lug.position.x=side*.105;
+      wheel.add(tire,hub,lug);
+      spinners.push(wheel);
+      if(dz>0)frontPivots.push(pivot);
+    }
+  }
+  let rollAngle=0;
+  return {
+    group,
+    roll(distance,steer,pitch=0,lean=0,braking=false,night=0){
+      rollAngle+=distance/.255;
+      for(const w of spinners)w.rotation.x=rollAngle;
+      for(const p of frontPivots)p.rotation.y=-steer*.55;
+      steerPivot.rotation.z=-steer*1.65;
+      body.rotation.x=pitch;
+      body.rotation.z=lean;
+      headMat.emissiveIntensity=.25+night*1.2;
+      tailMat.emissiveIntensity=braking?1.45:.25+night*.4;
+    },
+  };
 }
 
-export function waterAndRough(b,m){
-  const water=new THREE.MeshStandardMaterial({color:'#407f79',roughness:.22,metalness:.26});
-  const glint=new THREE.MeshStandardMaterial({color:'#92b4a1',roughness:.3});
+export function waterAndRough(b,m,scene){
+  const water=new THREE.MeshStandardMaterial({color:'#347378',roughness:.14,metalness:.32});
+  const shore=new THREE.MeshStandardMaterial({color:'#8b9166',roughness:.92});
   const reed=m.darkGreen;
+  const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
   for(const h of lakesideHoles)for(const hazard of h.hazards.filter(v=>v.kind==='water')){
     const x=h.origin[0]+h.direction*hazard.x,z=h.origin[1]+hazard.z;
+    const rim=new THREE.RingGeometry(.96,1.08,72);
+    rim.rotateX(-Math.PI/2);rim.scale(hazard.rx,1,hazard.rz);
+    b.mesh(rim,shore,x,.328,z,{shadow:false});
     const pond=new THREE.CircleGeometry(1,72);
     pond.rotateX(-Math.PI/2);pond.scale(hazard.rx,.01,hazard.rz);
-    b.mesh(pond,water,x,.342,z,{shadow:false});
-    for(let i=0;i<24;i++){
-      const a=i*2.4,r=Math.sqrt((i+.5)/24)*.92;
-      const xx=x+Math.cos(a)*r*hazard.rx,zz=z+Math.sin(a)*r*hazard.rz;
-      b.ellipsoid(xx,.348,zz,.14+(i%4)*.12,.006,.032,glint,{shadow:false});
-    }
-    for(let i=0;i<18;i++){
+    if(scene){
+      const time={value:0};
+      water.onBeforeCompile=shader=>{
+        shader.uniforms.pondTime=time;
+        shader.vertexShader='varying vec2 pondXZ;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\npondXZ=position.xz;');
+        shader.fragmentShader='uniform float pondTime; varying vec2 pondXZ;\n'+shader.fragmentShader.replace('#include <normal_fragment_maps>',`
+          #include <normal_fragment_maps>
+          float ripple=sin(pondXZ.x*2.1+pondXZ.y*.8+pondTime*1.8);
+          float crossWave=cos(pondXZ.y*3.7-pondXZ.x*.6+pondTime*1.1);
+          normal=normalize(normal+vec3(ripple*.09,crossWave*.07,0.0));
+          diffuseColor.rgb+=.055*pow(max(0.0,ripple*crossWave),5.0);
+        `);
+      };
+      const surface=new THREE.Mesh(pond,water);surface.position.set(x,.344,z);
+      if(!reducedMotion)surface.onBeforeRender=()=>{time.value=performance.now()*.001;};
+      scene.add(surface);
+    }else b.mesh(pond,water,x,.344,z,{shadow:false});
+    for(let i=0;i<22;i++){
       const a=i*2.4,xx=x+Math.cos(a)*hazard.rx*.99,zz=z+Math.sin(a)*hazard.rz*.99;
-      for(let j=0;j<4;j++)b.line([xx+.035*j,.32,zz],[xx+.06*j,.62+.11*Math.sin(i+j),zz+.07*Math.cos(j)],.014,reed,{shadow:false});
+      for(let j=0;j<4;j++)b.line([xx+.035*j,.31,zz],[xx+.06*j,.64+.13*Math.sin(i+j),zz+.07*Math.cos(j)],.014,reed,{shadow:false});
     }
   }
 }

@@ -1,9 +1,10 @@
 export const golfStrokeLimit = 10;
 export const golfClubs = {
-  driver: { name: 'Driver', carry: 180, loft: 24, roll: 22 },
-  iron: { name: '7 Iron', carry: 115, loft: 34, roll: 12 },
-  wedge: { name: 'Wedge', carry: 57, loft: 52, roll: 5 },
-  putter: { name: 'Putter', carry: 0, loft: 0, roll: 25 },
+  driver: { name: 'Driver', short: '1W', carry: 122, loft: 25, roll: 16, drag: 0.0026, lift: 0.28, spin: 0.12, kind: 'wood' },
+  wood:   { name: '3 Wood', short: '3W', carry: 102, loft: 28, roll: 13, drag: 0.0028, lift: 0.30, spin: 0.22, kind: 'wood' },
+  iron:   { name: '7 Iron', short: '7I', carry: 82, loft: 35, roll: 8, drag: 0.0030, lift: 0.36, spin: 0.56, kind: 'iron' },
+  wedge:  { name: 'Wedge', short: 'SW', carry: 48, loft: 52, roll: 3, drag: 0.0034, lift: 0.42, spin: 0.85, kind: 'wedge' },
+  putter: { name: 'Putter', short: 'PT', carry: 0, loft: 0, roll: 25, drag: 0, lift: 0, spin: 0, kind: 'putter' },
 };
 
 const sand = (x,z,rx,rz) => ({ kind:'sand', x,z,rx,rz });
@@ -37,7 +38,7 @@ export const golfLocalPoint=(h,x,z)=>[(x-h.origin[0])*h.direction,z-h.origin[1]]
 
 const clamp = (n,min,max) => Math.min(max,Math.max(min,n));
 const circle = (x,z,cx,cz,rx,rz) => ((x-cx)/rx)**2+((z-cz)/rz)**2<=1;
-export const fairwayCenter = (h,x) => h.bend*clamp(x/h.length,0,1)**1.4;
+export const fairwayCenter = (h,x) => h.bend*clamp(x/h.length,0,1)**1.4 + (h.flat?0:Math.sin(Math.PI*clamp(x/(h.length-8),0,1))*(h.name==='Cedar Bend'?6:h.name==='Pond Crossing'?-4:1.4));
 export function golfSurface(h,x,z) {
   if(x<0||x>h.length+4||Math.abs(z)>13.5)return 'out';
   const hazard=h.hazards.find(o=>circle(x,z,o.x,o.z,o.rx,o.rz));
@@ -50,14 +51,21 @@ export function golfHeight(h,x,z) {
   if(h.flat)return 0;
   const t=clamp(x/h.length,0,1);
   const side=clamp((14-Math.abs(z))/3,0,1),end=clamp(Math.min(x,h.length+4-x)/8,0,1);
-  const natural=(h.rise*Math.sin(t*Math.PI)+.22*Math.sin(x*.13)*Math.cos(z*.22))*side*end;
+  const greenDx=x-h.cup[0],greenDz=z-h.cup[1];
+  const greenDist=Math.hypot(greenDx/10,greenDz/7);
+  const greenContour=greenDist<1.15?(1-clamp(greenDist/1.15,0,1))*(.26*Math.sin(greenDx*.28+h.bend*.4)+.18*Math.cos(greenDz*.42)):0;
+  const teeRise=.22*(1-clamp((Math.hypot((x-h.tee[0])/5,(z-h.tee[1])/3.2)-.7)/.6,0,1));
+  const natural=(teeRise+h.rise*Math.sin(t*Math.PI)+.28*Math.sin(x*.11)*Math.cos(z*.20)+greenContour)*side*end;
   for(const hazard of h.hazards){
     const radius=Math.hypot((x-hazard.x)/hazard.rx,(z-hazard.z)/hazard.rz);
     if(hazard.kind==='water'&&radius<1.19){
       const blend=clamp((radius-1)/.19,0,1);
       return .32+(natural-.32)*blend*blend*(3-2*blend);
     }
-    if(hazard.kind==='sand'&&radius<1)return natural-.56*(1-radius*radius)**2;
+    if(hazard.kind==='sand'&&radius<1.13){
+      const lip=.11*Math.max(0,1-Math.abs(radius-.96)/.17)**2;
+      return natural+lip-.62*Math.max(0,1-radius*radius)**2;
+    }
   }
   return natural;
 }
@@ -77,7 +85,7 @@ export function groundAt(x,z){
 // Rounded bends, arc-length travel and a dwell at each boarding point.
 export const cartStops=[[-7,96],[-136,96],[-146,142],[-12,149.1]];
 const corners=[cartStops[0],[-70,95],cartStops[1],[-148,100],[-149,124],cartStops[2],[-80,149.1],cartStops[3],[-3,139],[-3,119],[-3,102]];
-const edges=[],station=[],stationDistance=[];
+const edges=[];
 let circuitLength=0,previous;
 function addRoutePoint(x,z){
   if(previous){
@@ -93,7 +101,6 @@ for(let i=0;i<=corners.length;i++){
   for(let j=(i===0?4:0);j<=(i===n?4:8);j++){
     const t=j/8,u=1-t;
     addRoutePoint(u*u*ax+2*u*t*x+t*t*bx,u*u*az+2*u*t*z+t*t*bz);
-    if(j===4&&cartStops.includes(corners[i%n]))stationDistance.push(circuitLength);
   }
 }
 export function cartPoint(fraction){
@@ -103,21 +110,12 @@ export function cartPoint(fraction){
   const edge=edges[lo],d=dist-edge.start;
   return {x:edge.x+edge.dx*d,z:edge.z+edge.dz*d,dx:edge.dx,dz:edge.dz};
 }
-let totalTime=0;
-for(let i=0;i<cartStops.length;i++){
-  const length=stationDistance[i+1]-stationDistance[i],travel=length/5+2;
-  station.push({start:totalTime,travel,length});
-  totalTime+=10+travel;
-}
-export function golfShuttleAt(timestamp){
-  const t=((timestamp/1000)%totalTime+totalTime)%totalTime;
-  const stop=station.findLastIndex(s=>s.start<=t),{start,travel,length}=station[stop];
-  const moving=Math.max(0,t-start-10);
-  // Two seconds of acceleration and braking at either end of each leg.
-  const d=moving<2?1.25*moving*moving:moving>travel-2?length-1.25*(travel-moving)**2:5*(moving-1);
-  return {...cartPoint((stationDistance[stop]+d)/circuitLength),stop,waiting:t-start<10};
-}
 export const parkedCarts=[[-13,98.3],[-10.9,98.3],[-141,138.8]];
+export const initialGolfCarts=()=>parkedCarts.map(([x,z])=>({x,z,dx:0,dz:1}));
+export function cartFromSeat(x,z,yaw){
+  const r=Math.PI+yaw,dx=Math.sin(r),dz=Math.cos(r);
+  return {x:x+.28*dz+.34*dx,z:z-.28*dx+.34*dz,dx,dz};
+}
 export const courseStaff=[
   {id:'neighbor',x:-17.2,z:99.65,yaw:.55,shirt:'#375447'},
   {id:'customer',x:-29,z:111.5,yaw:-.18,shirt:'#925e56'},
@@ -127,7 +125,7 @@ export const courseObjects=[];
 function solid(kind,x,z,w,d,bottom,top){
   courseObjects.push({kind,x,z,w,d,bottom,top});
 }
-for(const {x,z} of courseStaff){
+for(const {x,z} of [courseStaff[0],courseStaff[2]]){
   const y=groundAt(x,z);
   solid('golfer',x,z,.45,.34,y,y+1.7);
 }
@@ -137,12 +135,7 @@ export const sideTrees=Array.from({length:36},(_,i)=>[
 for(const [x,z,h] of [...courseTrees,...sideTrees]){
   const y=groundAt(x,z);
   solid('trunk',x,z,h*.075,h*.075,y,y+h*.68);
-}
-for(const [x,z] of parkedCarts){
-  const y=groundAt(x,z);
-  solid('cart',x,z,1.26,2.28,y+.08,y+.83);
-  solid('roof',x,z,1.39,2.42,y+1.70,y+1.82);
-  solid('seat',x,z-.42,1.18,.16,y+.83,y+1.21);
+  solid('canopy',x,z,h*.45,h*.45,y+h*.53,y+h*.96);
 }
 for(const dx of [-3.5,3.5])for(const dz of [-1.38,1.38])
   solid('post',-20+dx,98.7+dz,.16,.16,groundAt(-20,98.7),groundAt(-20,98.7)+2.93);
@@ -176,7 +169,8 @@ for(const [x,z,w,d] of courseFences){
 }
 // Sweep the ball centre through radius-expanded solids. A spatial grid keeps
 // replay, server validation and the solo opponent on the same cheap query.
-const ballRadius=.045, cellSize=8;
+export const ballRadius=.02135;
+const cellSize=8;
 const cells=new Map();
 for(const obj of courseObjects){
   for(let x=Math.floor((obj.x-obj.w/2-ballRadius)/cellSize);x<=Math.floor((obj.x+obj.w/2+ballRadius)/cellSize);x++)
@@ -202,7 +196,7 @@ function sweepBox(from,delta,obj){
   if(enter>=0&&enter<=exit)
     return {t:enter,axis,sign:-Math.sign(delta[axis]),kind:obj.kind};
 }
-export function golfContact(from,to,shuttle){
+export function golfContact(from,to,carts=[]){
   const delta=to.map((n,i)=>n-from[i]);
   let nearest=null;
   for(let ix=Math.floor(Math.min(from[0],to[0])/cellSize);ix<=Math.floor(Math.max(from[0],to[0])/cellSize);ix++)
@@ -212,12 +206,13 @@ export function golfContact(from,to,shuttle){
         if(hit&&(!nearest||hit.t<nearest.t))nearest=hit;
       }
     }
-  if(shuttle&&Math.abs(from[0]-shuttle.x)<3&&Math.abs(from[2]-shuttle.z)<3){
+  for(const shuttle of carts){
+    if(Math.abs(from[0]-shuttle.x)>4||Math.abs(from[2]-shuttle.z)>4)continue;
     const {x,z,dx,dz}=shuttle,offsetX=from[0]-x,offsetZ=from[2]-z;
     const origin=[offsetX*dz-offsetZ*dx,from[1]-groundAt(x,z),offsetX*dx+offsetZ*dz];
     const local=[delta[0]*dz-delta[2]*dx,delta[1],delta[0]*dx+delta[2]*dz];
     for(const [bottom,top] of [[.08,.83],[1.70,1.82]]){
-      const hit=sweepBox(origin,local,{kind:'shuttle',x:0,z:0,w:1.36,d:2.37,bottom,top});
+      const hit=sweepBox(origin,local,{kind:'cart',x:0,z:0,w:1.36,d:2.37,bottom,top});
       if(hit&&(!nearest||hit.t<nearest.t)){
         hit.normal=(hit.axis===0?[dz,0,-dx]:hit.axis===2?[dx,0,dz]:[0,1,0]).map(n=>n*hit.sign);
         nearest=hit;
@@ -226,82 +221,200 @@ export function golfContact(from,to,shuttle){
   }
   return nearest;
 }
+export const cupRadius = .054;
+export const cupRimRadius = cupRadius+ballRadius;
+
 export function golfShotInput(move) {
   if(move.kind!=='swing'||!Object.hasOwn(golfClubs,move.club)||!Number.isFinite(move.angle)||
       Math.abs(move.angle)>180||!Number.isInteger(move.power)||move.power<1||move.power>100)return null;
-  return {club:move.club,angle:Math.round(move.angle*10)/10,power:move.power};
+  const spin=move.spin===undefined?0:Number(move.spin);
+  const curve=move.curve===undefined?0:Number(move.curve);
+  if(!Number.isFinite(spin)||Math.abs(spin)>1||!Number.isFinite(curve)||Math.abs(curve)>1)return null;
+  return {
+    club:move.club,
+    angle:Math.round(move.angle*10)/10,
+    power:move.power,
+    ...(spin?{spin:Math.round(spin*100)/100}:{}),
+    ...(curve?{curve:Math.round(curve*100)/100}:{}),
+  };
 }
 
 // The server accepts a swing, not a position. The camera replays the same deterministic shot.
 export function simulateGolfShot(h,start,shot,record=false) {
-  const club=golfClubs[shot.club],angle=shot.angle*Math.PI/180,loft=club.loft*Math.PI/180;
+  const club=golfClubs[shot.club],angle=shot.angle*Math.PI/180;
+  const spin=clamp(shot.spin??0,-1,1),curve=clamp(shot.curve??0,-1,1);
   const power=shot.power/100, dt=1/60;
   let [x,z]=start, y=golfHeight(h,x,z),surface=golfSurface(h,x,z);
-  let airborne=!!club.carry,holed=false,penalty=false,seconds=0;
-  const grip=surface==='sand'?(shot.club==='wedge'?.79:.44):surface==='rough'?.78:1;
-  const speed=(airborne?Math.sqrt(club.carry*9.81/Math.sin(2*loft)):Math.sqrt(2*club.roll))*Math.sqrt(power)*grip;
-  let vx=speed*Math.cos(loft)*Math.cos(angle),vz=speed*Math.cos(loft)*Math.sin(angle),vy=speed*Math.sin(loft);
-  const frames=record?[[x,y,z,0]]:[],contacts=[];
-  const resistance={tee:1.5,green:.98,fairway:1.6,rough:3.4,sand:6.3};
-  const bounce={tee:.28,green:.28,fairway:.31,rough:.14,sand:.06};
-  for(let i=0;i<1200&&!holed&&!penalty;i++){
+  let airborne=!!club.carry,holed=false,penalty=false,seconds=0,pinHit=false,lipOut=false;
+  const lieSpeed=surface==='sand'?(shot.club==='wedge'?.84:.56):surface==='rough'?.82:1;
+  const lieLoft=surface==='sand'&&shot.club!=='wedge'?.72:surface==='rough'?.90:1;
+  const loftRad=clamp(club.loft*lieLoft+(airborne?spin*4.5:0),0,64)*Math.PI/180;
+  const speed=(airborne?Math.sqrt(club.carry*9.81/Math.sin(2*Math.max(.14,loftRad)))*(shot.club==='iron'?.967:.975):Math.sqrt(2*club.roll))*Math.sqrt(power)*lieSpeed;
+  let vx=speed*Math.cos(loftRad)*Math.cos(angle),vz=speed*Math.cos(loftRad)*Math.sin(angle),vy=speed*Math.sin(loftRad);
+  const carts=shot.carts??initialGolfCarts();
+  const wind=shot.wind;
+  const windX=wind?Math.cos(wind.angle*Math.PI/180)*wind.speed*h.direction:0;
+  const windZ=wind?Math.sin(wind.angle*Math.PI/180)*wind.speed:0;
+  const frames=record?[[x,y,z,0]]:[],contacts=[],events=[];
+  const resistance={tee:1.35,green:.88,fairway:1.45,rough:3.3,sand:6.5};
+  const bounce={tee:.34,green:.30,fairway:.35,rough:.18,sand:.08};
+  const pushEvent=(kind,ex,ey,ez)=>{
+    if(!record)return;
+    const [wx,wz]=golfWorldPoint(h,ex,ez);
+    events.push({t:seconds,kind,x:wx,y:ey,z:wz});
+  };
+  const cupY=golfHeight(h,...h.cup);
+  let bounces=0, relief=[...start];
+  for(let i=0;i<1500&&!holed&&!penalty;i++){
     const lastX=x,lastZ=z,lastY=y;
-    if(airborne)vy-=9.81*dt;
-    else{
+    if(airborne){
+      const rx=vx-windX,rz=vz-windZ,relSpeed=Math.hypot(rx,vy,rz);
+      const drag=club.drag*relSpeed;
+      vx-=rx*drag*dt;
+      vz-=rz*drag*dt;
+      vy-=vy*drag*dt;
+      const lift=clamp(club.lift+spin*.14,0,.55)*9.81*clamp(relSpeed/36,0,1.15);
+      vy+=(lift-9.81)*dt;
+      const hSpeed=Math.hypot(vx,vz);
+      if(curve&&hSpeed>2){
+        const lat=curve*4.6*clamp(hSpeed/34,0,1.1);
+        vx+=(-vz/hSpeed)*lat*dt;
+        vz+=(vx/hSpeed)*lat*dt;
+      }
+    }else{
       const slopeX=(golfHeight(h,x+.1,z)-golfHeight(h,x-.1,z))*5;
       const slopeZ=(golfHeight(h,x,z+.1)-golfHeight(h,x,z-.1))*5;
-      vx-=7*slopeX*dt;vz-=7*slopeZ*dt;
+      vx-=7.5*slopeX*dt;vz-=7.5*slopeZ*dt;
       const flat=Math.hypot(vx,vz),retard=(resistance[surface]??4)*dt;
-      if(flat<Math.max(.065,retard))break;
+      if(flat<Math.max(.05,retard))break;
       vx*=1-retard/flat;vz*=1-retard/flat;
     }
     x+=vx*dt;z+=vz*dt;
     y=airborne?y+vy*dt:golfHeight(h,x,z);
     const [wx,wz]=golfWorldPoint(h,lastX,lastZ),[nx,nz]=golfWorldPoint(h,x,z);
-    const shuttle=shot.startedAt?golfShuttleAt(shot.startedAt+seconds*520):null;
-    const hit=golfContact([wx,lastY+ballRadius,wz],[nx,y+ballRadius,nz],shuttle);
+    const hit=golfContact([wx,lastY+ballRadius,wz],[nx,y+ballRadius,nz],carts);
     if(hit){
       x=lastX+(x-lastX)*hit.t;z=lastZ+(z-lastZ)*hit.t;y=lastY+(y-lastY)*hit.t;
-      const e=hit.kind==='golfer'?.10:hit.kind==='trunk'?.33:.48;
-      const normal=hit.normal??[0,1,2].map(i=>i===hit.axis?hit.sign:0);
-      const nx=normal[0]*h.direction,ny=normal[1],nz=normal[2];
-      const impulse=(1+e)*(vx*nx+vy*ny+vz*nz);
-      vx-=impulse*nx;vy-=impulse*ny;vz-=impulse*nz;
-      x+=.002*nx;y+=.002*ny;z+=.002*nz;
+      const e=hit.kind==='canopy'?.06:hit.kind==='golfer'?.12:hit.kind==='trunk'?.35:.50;
+      const normal=hit.normal??[0,1,2].map(j=>j===hit.axis?hit.sign:0);
+      const hnx=normal[0]*h.direction,hny=normal[1],hnz=normal[2];
+      const impulse=(1+e)*(vx*hnx+vy*hny+vz*hnz);
+      vx-=impulse*hnx;vy-=impulse*hny;vz-=impulse*hnz;
+      if(hit.kind==='canopy'){vx*=.55;vz*=.55;vy*=.6;}
+      x+=.002*hnx;y+=.002*hny;z+=.002*hnz;
       if(record)contacts.push(hit.kind);
+      pushEvent(hit.kind,x,y,z);
     }
+    // Flagstick deflection for shots striking the pin.
+    const segX=x-lastX,segZ=z-lastZ;
+    const near=clamp(((h.cup[0]-lastX)*segX+(h.cup[1]-lastZ)*segZ)/(segX**2+segZ**2||1),0,1);
+    const rimX=lastX+segX*near-h.cup[0],rimZ=lastZ+segZ*near-h.cup[1];
+    const pinDist=Math.hypot(rimX,rimZ),pinY=lastY+(y-lastY)*near;
+    if(!pinHit&&pinDist<ballRadius+.011&&pinY>=cupY-.03&&pinY<=cupY+1.98&&(airborne||Math.hypot(vx,vz)>2.85)){
+      const sp=Math.hypot(vx,vz);
+      if(sp>1.6){
+        pinHit=true;
+        const rx=rimX/(pinDist||1),rz=rimZ/(pinDist||1);
+        vx=(-vx*.38+rx*1.1);vz=(-vz*.38+rz*1.1);vy=Math.max(vy*.4,-.6);
+        if(record)contacts.push('pin');
+        pushEvent('pin',x,y,z);
+      }
+    }
+    // Save the last playable point before crossing the shoreline, even while airborne.
+    if(h.hazards.some(o=>o.kind==='water')&&!['water','out'].includes(golfSurface(h,x,z)))relief=[x,z];
     const ground=golfHeight(h,x,z);
     seconds+=dt;
     if(y<=ground+.001){
       y=ground;surface=golfSurface(h,x,z);penalty=surface==='out'||surface==='water';
-      if(airborne){
+      if(penalty){
+        pushEvent(surface==='water'?'water':'out',x,y,z);
+      }else if(airborne){
+        const impactVy=Math.abs(vy);
         const rebound=-vy*(bounce[surface]??0);
-        const retain=surface==='sand'?.18:surface==='rough'?.32:.42;
-        vx*=retain;vz*=retain;vy=rebound;airborne=rebound>.65;
+        const spinCheck=bounces===0?clamp(club.spin+spin*.28,0,1.1)*(surface==='green'?1:surface==='fairway'?.55:.15):0;
+        const baseRetain=surface==='sand'?.22:surface==='rough'?.40:surface==='green'?.57:shot.club==='wedge'?.43:.52;
+        const retain=clamp(baseRetain*(1-spinCheck*.52),.14,.74);
+        vx*=retain;vz*=retain;
+        if(bounces===0&&surface==='green'&&spinCheck>.72&&Math.hypot(vx,vz)>1.2){
+          // High-backspin wedges check back slightly on soft greens.
+          const spd=Math.hypot(vx,vz);
+          vx-=vx/spd*clamp((spinCheck-.72)*2.8,0,.9);
+          vz-=vz/spd*clamp((spinCheck-.72)*2.8,0,.9);
+        }
+        vy=rebound;airborne=rebound>.24;bounces++;
+        if(impactVy>.75)pushEvent(surface==='sand'?'sand':'bounce',x,y,z);
       }
-      holed=!airborne&&surface==='green'&&Math.hypot(vx,vz)<4.2&&Math.hypot(x-h.cup[0],z-h.cup[1])<.30;
+      if(!penalty&&!airborne&&surface==='green'){
+        const cupDx=x-h.cup[0],cupDz=z-h.cup[1],cupDist=Math.hypot(cupDx,cupDz),rollSpeed=Math.hypot(vx,vz);
+        if(pinDist<cupRadius-ballRadius*.4&&rollSpeed<2.25){
+          holed=true;
+          pushEvent('cup',h.cup[0],cupY,h.cup[1]);
+        }else if(!lipOut&&pinDist<cupRimRadius&&rollSpeed>=2.25){
+          lipOut=true;
+          const nx=cupDx/(cupDist||1),nz=cupDz/(cupDist||1);
+          const tx=-nz,tz=nx;
+          const side=(vx*tx+vz*tz)>=0?1:-1;
+          const speedAfter=rollSpeed*.52;
+          vx=(tx*side*.82+nx*.57)*speedAfter;
+          vz=(tz*side*.82+nz*.57)*speedAfter;
+          x=h.cup[0]+nx*(cupRimRadius+.01);
+          z=h.cup[1]+nz*(cupRimRadius+.01);
+          pushEvent('lip',x,y,z);
+        }
+      }
     }
     if(record&&(i%2===0||hit||holed||penalty))frames.push([x,y,z,seconds]);
   }
   if(record&&frames.at(-1)[3]!==seconds)frames.push([x,y,z,seconds]);
-  return {position:penalty?[...start]:holed?[...h.cup]:[x,z],holed,penalty,surface,frames,contacts,
-    duration:Math.round(clamp(seconds*520,650,4900))};
+  if(holed){
+    if(record)frames.push([h.cup[0],cupY-.12,h.cup[1],seconds+.17]);
+    seconds+=.17;
+  }
+  if(surface==='water'){
+    // Take a one-metre drop back along the line of play when the bank allows it.
+    const dx=start[0]-relief[0],dz=start[1]-relief[1],dist=Math.hypot(dx,dz)||1;
+    const drop=[relief[0]+dx/dist,relief[1]+dz/dist];
+    if(!['water','out'].includes(golfSurface(h,...drop)))relief=drop;
+  }
+  return {position:penalty?(surface==='water'?relief:[...start]):holed?[...h.cup]:[x,z],holed,penalty,surface,frames,contacts,events,
+    duration:Math.max(1,Math.round(seconds*1000))};
 }
-export function lakesideRound(seats) {
+function teePosition(hole,seat){
+  const [x,z]=hole.tee;
+  return [x-(seat>=2?1.25:0),z+[0,1.35,-1.35,.65][seat]];
+}
+export function lakesideRound(seats,random=Math.random) {
+  const wind=lakesideHoles.map(()=>({
+    speed:Math.round((1.2+random()*3.4)*10)/10,
+    angle:Math.round((random()*360-180)),
+  }));
   return {hole:0,strokes:Array(seats).fill(0),cards:Array.from({length:seats},()=>[]),
-    positions:Array.from({length:seats},()=>[...lakesideHoles[0].tee]),done:Array(seats).fill(false)};
+    positions:Array.from({length:seats},(_,i)=>teePosition(lakesideHoles[0],i)),done:Array(seats).fill(false),wind};
 }
-export function playLakesideGolf(state,seat,move) {
+export function playLakesideGolf(state,seat,move,carts) {
   if(state.turn!==seat||state.done[seat])return false;
   const shot=golfShotInput(move);
   if(!shot)return false;
-  shot.startedAt=Date.now();
+
+  if(carts)shot.carts=carts.map(c=>({...c}));
+  const holeWind=state.wind?.[state.hole]??null;
+  if(holeWind)shot.wind=holeWind;
   const h=lakesideHoles[state.hole], start=state.positions[seat];
   const {position,duration,holed,penalty,surface}=simulateGolfShot(h,start,shot);
   state.positions[seat]=position;
   state.strokes[seat]=Math.min(golfStrokeLimit,state.strokes[seat]+(penalty?2:1));
   const finished=holed||state.strokes[seat]===golfStrokeLimit;
-  state.last={seat,start,hole:state.hole,...shot,duration,holed,penalty,surface,capped:finished&&!holed};
+  state.last={seat,start,hole:state.hole,...shot,duration:duration+(state.mode==='npc'&&seat===1?1000:0),holed,penalty,surface,capped:finished&&!holed};
+  if(state.mode==='npc'&&seat===1){
+    const [wx,wz]=golfWorldPoint(h,...start);
+    const from=state.npcAddress??golfWorldPoint(lakesideHoles[0],...lakesideHoles[0].tee);
+    const now=Date.now();
+    const walkMs=Math.max(0,Math.hypot(wx-from[0],wz-from[1])/3.1*1000-Math.max(0,now-(state.npcFreeAt??now)));
+    state.last.approach=Math.ceil(walkMs);
+    state.last.duration+=state.last.approach;
+    state.npcAddress=[wx,wz];
+    state.npcFreeAt=now+state.last.duration;
+  }
   if(finished){
     state.done[seat]=true;
     state.cards[seat].push(state.strokes[seat]);
@@ -314,7 +427,7 @@ export function playLakesideGolf(state,seat,move) {
     }else{
       state.hole++;
       state.strokes.fill(0); state.done.fill(false);
-      state.positions=state.positions.map(()=>[...lakesideHoles[state.hole].tee]);
+      state.positions=state.positions.map((_,i)=>teePosition(lakesideHoles[state.hole],i));
       state.turn=state.hole%state.positions.length;
     }
   }else{
@@ -323,24 +436,35 @@ export function playLakesideGolf(state,seat,move) {
   return true;
 }
 export function golfClubFor(distance) {
-  return distance>125?'driver':distance>62?'iron':distance>18?'wedge':'putter';
+  return distance>125?'driver':distance>94?'wood':distance>56?'iron':distance>18?'wedge':'putter';
 }
 export function lakesideBot(state,seat,random,level) {
   const h=lakesideHoles[state.hole],start=state.positions[seat];
   const distance=Math.hypot(h.cup[0]-start[0],h.cup[1]-start[1]);
-  const target=distance>155?[start[0]+145,fairwayCenter(h,start[0]+145)]:h.cup;
-  const angle=Math.atan2(target[1]-start[1],target[0]-start[0])*180/Math.PI;
-  const spread=level==='easy'?6:level==='advanced'?.15:1.2;
+  const holeWind=state.wind?.[state.hole]??null;
+  const aimPoint=distance>145?[start[0]+118,fairwayCenter(h,start[0]+118)]:h.cup;
+  const baseAngle=Math.atan2(aimPoint[1]-start[1],aimPoint[0]-start[0])*180/Math.PI;
   let best,score=Infinity;
   for(const [club,details] of Object.entries(golfClubs)){
-    const estimate=clamp(Math.round(distance/(details.carry+details.roll)*100),1,100);
-    for(const delta of [-14,-7,-2,0,4,10]){
-      const aim=(angle+(random()-.5)*spread+540)%360-180;
-      const shot={kind:'swing',club,angle:Math.round(aim*10)/10,power:clamp(estimate+delta,1,100)};
-      const result=simulateGolfShot(h,start,shot);
-      const cost=result.holed?-10:result.penalty?1000:Math.hypot(result.position[0]-target[0],result.position[1]-target[1]);
-      if(cost<score){best=shot;score=cost;}
+    const total=details.carry+details.roll||25;
+    const estimate=clamp(Math.round(distance/total*100),2,100);
+    for(const angleOff of (distance>25?[-12,-5,0,5,12]:[-6,0,6])){
+      for(const delta of [-14,-7,-2,0,4,10]){
+        const aim=((baseAngle+angleOff)+540)%360-180;
+        const spin=club==='wedge'&&distance>20?.5:0;
+        const shot={kind:'swing',club,angle:Math.round(aim*10)/10,power:clamp(estimate+delta,1,100),...(spin?{spin}:{})};
+        const result=simulateGolfShot(h,start,{...shot,...(holeWind?{wind:holeWind}:{})});
+        const distToPin=Math.hypot(result.position[0]-h.cup[0],result.position[1]-h.cup[1]);
+        const liePenalty=result.surface==='sand'?22:result.surface==='rough'?6:0;
+        const cost=result.holed?-25:result.penalty?1000:distToPin+liePenalty;
+        if(cost<score){best=shot;score=cost;}
+      }
     }
   }
-  return best;
+  const short=distance<14?.45:1;
+  const angleSpread=(level==='easy'?4.2:level==='advanced'?.7:1.9)*short;
+  const powerSpread=(level==='easy'?6.5:level==='advanced'?1.8:3.5)*(distance<10?.4:1);
+  const jitteredAngle=((best.angle+(random()-.5)*2*angleSpread)+540)%360-180;
+  const jitteredPower=clamp(Math.round(best.power+(random()-.5)*2*powerSpread),1,100);
+  return {...best,angle:Math.round(jitteredAngle*10)/10,power:jitteredPower};
 }

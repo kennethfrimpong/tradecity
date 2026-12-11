@@ -5,7 +5,8 @@ import { buildAccraPark } from './accra-park.js';
 import { dispatchArrival } from './dispatch-route.js';
 import { insidePark } from './accra-park-layout.js';
 import { createCourseLife } from './lakeside-course-life.js';
-import { cartFleet,roughBlades } from './lakeside-grounds.js';
+import {parkedCarts} from './lakeside-golf-rules.js';
+import { createDrivableCart,roughBlades } from './lakeside-grounds.js';
 import { buildLakesideGolf } from './lakeside-golf-world.js';
 import { buildGardenDistrict } from './garden-district.js';
 import { exchangeShop, gardenLamps } from './garden-layout.js';
@@ -766,11 +767,9 @@ export async function buildVisitWorld(scene, anisotropy) {
   buildPalmCourt(builder,m,paintedSign);
   buildGardenDistrict(builder,m,paintedSign);
   const parkFeatures=buildAccraPark(builder,m,scene,paintedSign);
-  buildLakesideGolf(builder,m,paintedSign);roughBlades(scene);
-  const shuttle=new THREE.Group();scene.add(shuttle);
-  const cartBuilder=sceneBuilder(shuttle);
-  cartFleet(cartBuilder,m,[[0,0]]);cartBuilder.finish();
-  const courseLife=createCourseLife(scene,shuttle);
+  const lakesideCourse=buildLakesideGolf(builder,m,paintedSign,scene);roughBlades(scene);
+  const fleet=parkedCarts.map(()=>{const vehicle=createDrivableCart(m);scene.add(vehicle.group);return vehicle;});
+  const courseLife=createCourseLife(scene,fleet);
   buildStreetDirections(builder,paintedSign);
   const setEastNight = buildEastJunction(builder,m,paintedSign,scene);
   buildPavementTraders(builder, m);
@@ -949,6 +948,7 @@ export async function buildVisitWorld(scene, anisotropy) {
     for (const lamp of streetLamps) lamp.intensity=62*nightStrength;
     setEastNight(nightStrength);
     parkFeatures.setLight(nightStrength);
+    courseLife.setNight?.(nightStrength);
     adverts.setNight(nightStrength);
   }
   const streetPositions=[...people.pedestrianPositions,...life.crossing.positions,...busker.positions];
@@ -958,17 +958,22 @@ export async function buildVisitWorld(scene, anisotropy) {
   const shopperNeighbors=[...companions.positions,...streetPositions];
   // People you can walk up to and talk to on Junction Road (src/conversations.js).
   // Each crowd owns the ids it hands out (shopper-*, court-*, mall-*).
-  const owner = id => id.startsWith('park-') ? park : id.startsWith('court-') ? crowd : id.startsWith('mall-') || id === 'clerk-skin-gourmet' ? mallCast : id.startsWith('shopper-') ? shoppers : id.startsWith('market-') ? life : id === 'busker' ? busker : null;
+  const golfTalker={
+    engage:id=>courseLife.engage(id),
+    release:id=>courseLife.releaseTalk(id),
+    point:(id,x,z)=>courseLife.point(id,x,z),
+  };
+  const owner = id => id === 'park-golf-starter' ? golfTalker : id.startsWith('park-') ? park : id.startsWith('court-') ? crowd : id.startsWith('mall-') || id === 'clerk-skin-gourmet' ? mallCast : id.startsWith('shopper-') ? shoppers : id.startsWith('market-') ? life : id === 'busker' ? busker : null;
   const talkers = {
     people: () => [...shoppers.people().map(n => ({ ...n, who: 'shopper' })),
       ...Object.values(speech.staff).filter(c => highStreet.isOpen(c.shop.id) && c.person.group.visible)
         .map(c => ({ id: 'clerk-' + c.shop.id, name: c.name, voice: c.voice, person: c.person, p: c.person.group.position, who: 'clerk', shop: c.shop })),
-      ...crowd.talkers(), ...mallCast.talkers(), ...life.talkers(), ...busker.talkers(), ...park.talkers()],
+      ...crowd.talkers(), ...mallCast.talkers(), ...life.talkers(), ...busker.talkers(), ...park.talkers(), ...courseLife.talkers()],
     engage: id => owner(id)?.engage(id), release: id => owner(id)?.release(id), point: (id, x, z) => owner(id)?.point(id, x, z),
   };
   // The follow camera's position each frame, and the one figure never hidden for being close (the player).
   function cameraAt(position,keep){eye.copy(position);eyeSet=true;keepDrawn=keep??null;}
-  return { ...collision, ...people, courseLife, fan, cameraAt, findRoute, fameWall:parkFeatures.fameWall,setMazeMarks:parkFeatures.setMazeMarks, mallLift, setHour, speech, talkers, setQuality, trackLight, ambientCount:mallCast.ambientCount,
+  return { ...collision, ...people, courseLife, setCourseWind(wind){lakesideCourse.setWind(wind);courseLife.setWind(wind);}, fan, cameraAt, findRoute, fameWall:parkFeatures.fameWall,setMazeMarks:parkFeatures.setMazeMarks, mallLift, setHour, speech, talkers, setQuality, trackLight, ambientCount:mallCast.ambientCount,
     setGolfView(onCourse){scene.fog.density=onCourse?.0047:.013;},
     soundState:()=>({...life.sound(),doors:highStreet.doorNoises()}), parkAudience:park.audience, parkAudienceSize:park.audienceSize, parkReaction:park.reaction, parkAudienceCaption:park.audienceCaption, busker, music:busker.music, parkSeatTaken:park.seatTaken,
     streetState:()=>({...life.state(),crowd:crowd.state(),companions:companions.state(),shoppers:shoppers.state(),mall:mallCast.state(),park:park.state()}),

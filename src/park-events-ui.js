@@ -27,7 +27,7 @@ const instructions={
   dots:'Draw one line between two dots. If you close a box, it counts for you and you draw again. The most boxes wins.',
   'eight-ball':'Tap the cloth or use the aim slider, set power, then shoot. On an open table the first legal pot after the break assigns solids or stripes. Hit your group first. A foul gives the next player ball in hand. Clear your group, then call and sink the 8. An early 8 or a wrong-pocket 8 loses.',
   'mini-golf':'Aim and putt across three greens. Bank off the rails and go around barriers. The shaded ridge slopes toward the lower rail. Each hole is capped at seven putts. Fewest strokes wins.',
-  golf:'Choose a club, aim, and set your power. Use the driver off the tee, the iron and wedge to approach, and the putter on the green. Water and out of bounds cost a stroke and return your ball to its last spot. Lowest score after three holes wins.',
+  golf:'Go to your ball and choose a club. Drag to aim and set power, then strike in the gold zone. One-tap swing is in Shot setup. Water drops on the bank. Out of bounds replays the last lie. Each costs one penalty stroke. Lowest score over three holes wins.',
   dame:'Move diagonally. Captures are compulsory in a match. Find the longest capture chain. Men can capture backwards, and kings travel along diagonals.',
   dominoes:'Play a tile on either open end with matching pips. The first tile can be any tile. If neither end matches, draw until a tile fits or the pile is empty, then pass. Empty your hand first, or hold the fewest pips if nobody can play.',
   pilolo:'Choose a search area, find the glowing sticks, then return to this sign. Teammates share their progress.',
@@ -91,7 +91,7 @@ export function dominoPanel(view,seat,move,selected,choose,animate){
     canMove&&!view.legal.length&&view.mode!=='solo'?action(view.bag?'Draw one':'Pass turn',()=>move({kind:view.bag?'draw':'pass'}),'primary'):null,
     canMove&&view.mode==='solo'?action('Next layout',()=>move({kind:'next'})):null);
 }
-export function createParkEventUI({button,dialog,strip,collect,player,send,room,onOpen,onClose,canOpen,controls,localSeat,say,stand,goToGolfBall,golfer,localAudio,resultMusic,gameCue,poolSound,poolRoll,poolStance,poolNpc,piloloSound,cue}){
+export function createParkEventUI({button,dialog,strip,collect,player,send,room,onOpen,onClose,canOpen,controls,localSeat,say,stand,goToGolfBall,golfer,golfServices,localAudio,resultMusic,gameCue,poolSound,poolRoll,poolStance,poolNpc,piloloSound,cue}){
   // 8-ball plays on its own full-screen layer (2D table or the 3D table in the park).
   let pool3d=null, golfView;
   const pool=createPoolPlay({audio:{pool:poolSound,roll:poolRoll},scene3d:{pick:(...a)=>pool3d?.pick(...a),render:o=>pool3d?.render(o)},onMode:()=>draw()});
@@ -175,8 +175,8 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
     const view=playState();
     if(!view||Date.now()<nextStroke)return;
     if(offline){
-      if(playEvent(offline,0,fields)){
-        botAt=Date.now()+Math.max(530,shotPace(selected));
+      if(playEvent(offline,0,fields,undefined,selected==='golf'?golfServices.carts():undefined)){
+        botAt=Date.now()+Math.max(530,shotPace(selected,offline))+(selected==='golf'?600:0);
         if(tableId)localAudio?.(tableId,selected,playState());
         if(offline.winner!==null)finishPractice(offline);
         draw();
@@ -292,7 +292,6 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
     }
     const animate=drawnRevision!==view.revision;
     if(animate && view.last){
-      gameCue?.('golf',view.last);
       cueRevision=strokeRevision=view.revision;
       const pace=shotPace('golf',view);
       nextStroke=Date.now()+pace;
@@ -311,7 +310,7 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
       if(dialog.open)dialog.close();
       golfView=createLakesideGolfView(worldScene,player,goToGolfBall,()=>{
         leaveRound();onClose();
-      },golfer);
+      },golfer,golfServices);
     }
     drawnRevision=view.revision;
     golfView.update(view,{seat:active?.seat??0,move,animate,locked,names:names()});
@@ -467,7 +466,7 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
       }
       if(offline.mode==='npc'&&time>=botAt){
         const command=npcPlan?.revision===offline.revision?npcPlan.command:npcAction(offline);
-        if(command&&playEvent(offline,1,command)){
+        if(command&&playEvent(offline,1,command,undefined,selected==='golf'?golfServices.carts():undefined)){
           botAt=time+Math.max(620,shotPace(selected,offline));
           if(tableId)localAudio?.(tableId,selected,playState());
           if(offline.winner!==null){
@@ -540,6 +539,7 @@ export function createParkEventUI({button,dialog,strip,collect,player,send,room,
   function npcWalk(spot){return spot&&tableId?poolNpc?.(tableId,spot,(from,to)=>poolWalkStep(tableId,from,to))??0:0;}
   return {
     golfPose(){golfView?.pose();},
+    golfStance:()=>golfView?.stance(),
     mount,tick(){tickGames();poolFrame();},
     starting:()=>Boolean(piloloVisuals?.starting()),
     frameIntro:(camera,look)=>piloloVisuals?.frame(camera,look),

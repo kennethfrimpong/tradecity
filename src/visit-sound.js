@@ -516,8 +516,100 @@ export function createVisitSound() {
     impact(0,frequency,decay,level);
     if(game==='eight-ball'&&last.first>0)impact(last.break ? .18 : .25,frequency*1.28,.068,level*.75);
     if(game==='mini-golf'&&last.holed)impact(.83,frequency*.50,.14,level*.58);
-    if(game==='golf'&&last.holed)impact(last.duration/1000,1050,.14,.18);
-    if(game==='golf'&&last.penalty&&last.surface==='water')impact(last.duration/1000,780,.32,.3);
+  }
+
+  function golfSound(kind,strength=.6,pan=0) {
+    if (!enabled || context?.state !== 'running') return;
+    const level=Math.max(.05,Math.min(1,strength));
+    const white=whiteNoise();
+    const now=context.currentTime;
+    const panner=context.createStereoPanner();panner.pan.value=Math.max(-1,Math.min(1,pan));panner.connect(sfx);
+    const burst=(delay,type,frequency,q,decay,gain)=>{
+      const source=context.createBufferSource(),filter=context.createBiquadFilter(),amp=context.createGain();
+      source.buffer=white;filter.type=type;filter.frequency.value=frequency;filter.Q.value=q;
+      amp.gain.setValueAtTime(Math.max(.0005,gain),now+delay);amp.gain.exponentialRampToValueAtTime(.0004,now+delay+decay);
+      source.connect(filter).connect(amp).connect(panner);
+      source.start(now+delay,Math.random()*2,decay+.02);
+      source.onended=()=>{source.disconnect();filter.disconnect();amp.disconnect();};
+    };
+    const tone=(delay,freqStart,freqEnd,decay,gain,type='sine')=>{
+      const osc=context.createOscillator(),amp=context.createGain();
+      osc.type=type;osc.frequency.setValueAtTime(freqStart,now+delay);
+      if(freqEnd!==freqStart)osc.frequency.exponentialRampToValueAtTime(Math.max(20,freqEnd),now+delay+decay);
+      amp.gain.setValueAtTime(Math.max(.0005,gain),now+delay);amp.gain.exponentialRampToValueAtTime(.0004,now+delay+decay);
+      osc.connect(amp).connect(panner);osc.start(now+delay);osc.stop(now+delay+decay+.02);
+      osc.onended=()=>{osc.disconnect();amp.disconnect();};
+    };
+    if(kind==='whoosh'){
+      burst(0,'bandpass',spread(520,700),.7,.16,.14*level);
+    }else if(kind==='driver'||kind==='wood'){
+      burst(0,'bandpass',spread(1650,2050),1.5,.065,.42*level);
+      tone(0,spread(255,295),92,.085,.28*level,'triangle');
+      tone(0,1180,520,.045,.11*level,'sine');
+    }else if(kind==='iron'||kind==='wedge'){
+      burst(0,'bandpass',spread(2300,2800),1.8,.055,.36*level);
+      burst(.015,'highpass',1400,.7,.085,.16*level);
+      tone(0,kind==='wedge'?640:spread(420,510),140,.06,.18*level,'triangle');
+    }else if(kind==='reverse'){
+      tone(0,720,720,.14,.12*level);
+    }else if(kind==='putter'){
+      burst(0,'bandpass',spread(820,1040),1.6,.035,.18*level);
+      tone(0,spread(240,290),155,.045,.12*level,'sine');
+    }else if(kind==='bounce'){
+      burst(0,'lowpass',spread(320,440),.8,.07,.24*level);
+      tone(0,110,65,.065,.12*level,'sine');
+    }else if(kind==='sand'){
+      burst(0,'bandpass',spread(1700,2300),.6,.22,.32*level);
+      burst(.02,'lowpass',480,.7,.14,.18*level);
+    }else if(kind==='water'){
+      tone(0,460,180,.11,.22*level,'sine');
+      tone(.06,280,520,.14,.12*level,'sine');
+      burst(.02,'bandpass',spread(900,1300),.7,.34,.36*level);
+    }else if(kind==='pin'){
+      tone(0,2560,2420,.11,.13*level,'triangle');
+      tone(.04,1890,1750,.14,.11*level,'sine');
+      burst(0,'bandpass',3200,2.5,.05,.15*level);
+    }else if(kind==='cup'){
+      tone(0,1180,960,.065,.18,'triangle');
+      tone(.055,890,710,.085,.16,'triangle');
+      tone(.09,155,105,.15,.14,'sine');
+      burst(.05,'bandpass',1350,1.9,.07,.16);
+    }else if(kind==='lip'){
+      tone(0,940,680,.05,.13,'triangle');
+      burst(0,'bandpass',1900,2.4,.04,.12);
+    }else if(kind==='trunk'){
+      tone(0,spread(185,225),98,.09,.24*level,'triangle');
+      burst(0,'lowpass',520,.9,.07,.24*level);
+    }else if(kind==='cart'||kind==='shuttle'||kind==='rail'){
+      tone(0,spread(135,165),78,.1,.2*level,'sine');
+      burst(0,'bandpass',920,1.2,.06,.22*level);
+    }else if(kind==='cheer'){
+      for(let i=0;i<14;i++){
+        burst(.04+Math.random()*.85,'bandpass',spread(1100,2500),1.3,.05,.075*level);
+      }
+    }
+    setTimeout(()=>panner.disconnect(),1200);
+  }
+
+  let golfCartVoice=null;
+  function golfCart(speed=0) {
+    if (!enabled || context?.state !== 'running') {
+      if (golfCartVoice) { golfCartVoice.gain.gain.setTargetAtTime(0, context?.currentTime??0, .06); }
+      return;
+    }
+    const mag=Math.min(1,Math.abs(speed)/9);
+    if (!golfCartVoice) {
+      if (mag<.02) return;
+      const osc=context.createOscillator(),filter=context.createBiquadFilter(),gain=context.createGain();
+      osc.type='triangle';osc.frequency.value=84;
+      filter.type='lowpass';filter.frequency.value=260;filter.Q.value=1.2;gain.gain.value=0;
+      osc.connect(filter).connect(gain).connect(sfx);osc.start();
+      golfCartVoice={osc,filter,gain};
+    }
+    const now=context.currentTime,v=golfCartVoice;
+    v.osc.frequency.setTargetAtTime(72+mag*130,now,.08);
+    v.filter.frequency.setTargetAtTime(200+mag*340,now,.1);
+    v.gain.gain.setTargetAtTime(mag>.02?.04+.06*mag:0,now,.09);
   }
 
   // Pool: hard ball clicks and soft kisses, the break, a cushion's dull thud, a rattle in the
@@ -896,6 +988,8 @@ export function createVisitSound() {
     oware,
     pool: poolSound,
     poolRoll,
+    golf: golfSound,
+    golfCart,
     get music() { return musicOn; },
     setMusic(on) {
       musicOn = on;

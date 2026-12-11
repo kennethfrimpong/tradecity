@@ -5,10 +5,6 @@
 .lakeside-hole strong,.lakeside-hole span { display:block; }
 .lakeside-hole span { color:#d5dcbc; margin-top:2px; }
 .lakeside-panel { bottom:max(14px,env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); padding:9px; width:min(420px,calc(100% - 24px)); }
-.lakeside-controls { display:grid; grid-template-columns:minmax(85px,1fr) repeat(2,minmax(0,1.5fr)); gap:11px; align-items:end; }
-.lakeside-controls label { display:grid; min-width:0; gap:3px; }
-.lakeside-controls :is(select,input) { width:100%; min-height:33px; accent-color:#edcc76; }
-.lakeside-controls select { font-size:16px; background:#263c28; border:1px solid #a7b38983; border-radius:5px; color:inherit; }
 .lakeside-actions { display:flex; gap:6px; align-items:center; }
 .lakeside-panel .lakeside-actions { margin-top:6px; }
 .lakeside-panel .lakeside-swing { flex:1; background:#edcc76; color:#1d2619; border-color:#edcc76; font-weight:850; }
@@ -27,7 +23,6 @@ body[data-lakeside-round] :is(.nearby-action,.visit-stage-note,.visit-move-tools
   .lakeside-top .lakeside-actions { align-self:stretch; }
   .lakeside-top button { min-height:44px; }
   .lakeside-panel { bottom:max(14px,env(safe-area-inset-bottom)); right:8px; left:auto; transform:none; width:min(290px,calc(100% - 112px)); }
-  .lakeside-controls { gap:6px; }
   .lakeside-panel button,.lakeside-card summary { min-height:42px; padding-inline:6px; }
 }
 .lakeside-cart { position:fixed; right:max(16px,env(safe-area-inset-right)); bottom:max(24%,150px); z-index:23; padding:10px 16px; min-height:44px; color:#fff8df; background:#263c28; border:1px solid #d6d8a5; border-radius:7px; font:650 14px var(--tc-body); cursor:pointer; }
@@ -37,3 +32,46 @@ body[data-lakeside-round] :is(.nearby-action,.visit-stage-note,.visit-move-tools
 .lakeside-range :is(button,select) { min-height:40px; }
 .lakeside-range input { width:70px; }
 @media (max-width:680px) { .lakeside-range { bottom:max(6%,35px); width:min(315px,calc(100% - 32px)); } }
+
+.golf-bag { display:grid; grid-template-columns:repeat(5,1fr); gap:4px; }
+.golf-bag button { display:grid; place-items:center; gap:1px; line-height:1.15; }
+.golf-bag small,.golf-settings small { color:#d2ddbc; font-size:11px; }
+.lakeside-golf button[aria-pressed=true] { background:#f3d588; color:#18271c; }
+.golf-bag button[aria-pressed=true] small { color:#3d4933; }
+.golf-readings { display:flex; justify-content:space-between; gap:4px; align-items:center; padding:0 2px 7px; font-variant-numeric:tabular-nums; }
+.golf-wind { color:#c2e9d5; }
+.golf-settings summary { cursor:pointer; padding:6px 0 0; }
+.golf-settings>div { display:flex; flex-wrap:wrap; gap:4px; margin:6px 0; }
+.golf-settings small { display:block; line-height:1.45; }
+.golf-meter { position:relative; margin:8px 2px; height:8px; border-radius:4px; background:#51614d; }
+.golf-meter i,.golf-meter b { position:absolute; height:100%; border-radius:3px; }
+.golf-meter i { left:68%; width:14%; background:#e9b94f; }
+.golf-meter b { width:4px; background:white; }
+@media(max-width:680px){
+  .lakeside-top { box-sizing:border-box; }
+  .lakeside-top .lakeside-hole { min-width:0; flex:1; }
+  .lakeside-panel { box-sizing:border-box; width:min(350px,calc(100% - 18px)); bottom:max(7px,env(safe-area-inset-bottom)); }
+  .lakeside-golf .golf-bag button { min-height:42px; }
+}
+
+.golf-caddie {bottom:calc(max(24%,150px) + 50px);}
+
+@media (pointer:coarse),(max-width:700px){
+  body[data-golf-activity=shot] :is(#visit-controls,.minimap) { visibility:hidden; }
+  body:is([data-golf-activity=walking],[data-golf-activity=driving]) .lakeside-panel {
+    bottom:calc(max(14px,env(safe-area-inset-bottom)) + clamp(118px,34vw,150px) + 8px);
+  }
+  body:is([data-golf-activity=walking],[data-golf-activity=driving]) .lakeside-panel :is(.golf-bag,.golf-settings,.golf-readings,.lakeside-swing) { display:none; }
+  body[data-golf-activity=driving] .lakeside-panel { display:none; }
+  .golf-settings summary { min-height:36px; display:flex; align-items:center; }
+}
+@media (pointer:fine) and (min-width:701px){
+  .lakeside-panel { left:auto; right:18px; transform:none; width:min(380px,38vw); }
+}
+@media (max-width:420px){
+  .lakeside-top { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px 9px; }
+  .lakeside-top .lakeside-hole { display:contents; }
+  .lakeside-hole strong { grid-column:1; align-self:center; line-height:1.35; text-wrap:balance; }
+  .lakeside-hole span { grid-column:1 / -1; grid-row:2; margin:0; }
+  .lakeside-top .lakeside-actions { grid-column:2; grid-row:1; }
+}

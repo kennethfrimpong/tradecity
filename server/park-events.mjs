@@ -1,4 +1,4 @@
-import { golfHeight, golfWorldPoint, lakesideHoles, onLakeside } from '../src/lakeside-golf-rules.js';
+import { cartFromSeat,initialGolfCarts,inCourseWing,golfHeight, golfWorldPoint, lakesideHoles, onLakeside } from '../src/lakeside-golf-rules.js';
 import { npcRankingMode } from '../src/npc-difficulty.js';
 import { randomInt } from 'node:crypto';
 import { atEvent, eventCapacity, eventIds, isGolf, isParkTableEvent, onPuttingCourse, parkEventTable, piloloScope, piloloScopes, shotPace, supportsSolo } from '../src/recreation-layout.js';
@@ -169,13 +169,18 @@ export function createParkEvents({send,record,requestBoard,boardAudio,audience,n
       const onCourse=current.game==='mini-golf'&&player.at&&onPuttingCourse(player.at[0],player.at[2],player.at[1]);
       if(!nearby(player,current.game,current.table)&&!onCourse)return;
     }
-    if(playEvent(state,seat,message,random)){
+    if(playEvent(state,seat,message,random,current.room.golfCarts)){
       current.shotAt=time+shotPace(current.game,state);
       current.botAt=time+Math.max(530,shotPace(current.game,state))+(current.game==='eight-ball'?2600:0);
       change(current,time);
     }
   }
   function track(p,pose){
+    const [px,,pz,yaw,,rider]=pose;
+    if(rider>=10&&rider<=12&&(onLakeside(px,pz)||inCourseWing(px,pz))){
+      p.room.golfCarts??=initialGolfCarts();
+      p.room.golfCarts[rider-10]=cartFromSeat(px,pz,yaw);
+    }
     const session=p.parkEvent, progress=session?.progress?.get(p);
     if(!progress)return;
     const time=now(),[x,y,z]=pose;
@@ -195,7 +200,7 @@ export function createParkEvents({send,record,requestBoard,boardAudio,audience,n
       if(!state)continue;
       if(session.mode!=='npc'||time<session.botAt)continue;
       const move=npcAction(state,random);
-      if(move&&playEvent(state,1,move,random)){
+      if(move&&playEvent(state,1,move,random,room.golfCarts)){
         session.shotAt=time+shotPace(session.game,state);
         // The NPC's own shot plays out (with its cue strike) before the player is up.
         session.botAt=time+Math.max(620,shotPace(session.game,state))+(session.game==='eight-ball'?2600:0);change(session,time);

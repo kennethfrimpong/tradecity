@@ -75,6 +75,7 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
   function forget(id) {
     const other = others.get(id); if (!other) return;
     if (other.tag) { other.tag.userData.dispose(); }
+    if(other.golfCart)world.courseLife.remoteSeat(id,-1);
     other.rest?.dispose();
     other.bike?.dispose();
     other.avatar?.dispose();
@@ -376,6 +377,9 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
         avatar.group.rotation.y = other.yaw;
         const pose = b[6] >> 1;
         // On a bicycle or motorbike: the ride follows them, wheels turning with the way they move.
+        const cart=pose>=10&&pose<=12;
+        if(cart||other.golfCart)world.courseLife.remoteSeat(id,cart?pose-10:-1,x,y,z,other.yaw,dt);
+        other.golfCart=cart;
         const type = bikeType(pose);
         if (other.bike && (other.bike.type !== type || other.bike.avatar !== avatar)) { other.bike.dispose(); other.bike = null; }
         if (type) {
@@ -392,11 +396,11 @@ export function setupOnlineStreet({ scene, world, player, profile, voiceControls
           const riderPose=Number(!standingTransport(type));
           avatar.animate(dt, 0, 0, riderPose, 0, false, riderPose);
           other.bike.pose();
-        } else avatar.animate(dt, gait, 0, Number(pose === 1 || pose === 2), 0, false, pose);
+        } else avatar.animate(dt, gait, 0, Number(cart || pose === 1 || pose === 2), 0, false, pose);
         const talking = voice.isSpeaking(id);
         if(other.away && !other.rest)other.rest=createAwayRest(avatar,awayRest);
         other.rest?.update(dt,Boolean(other.away),pose===0&&gait<.2&&!talking&&!hideSeek?.active());
-        other.tag.position.y=other.rest?.tagHeight??(pose===1||pose===2?1.53:2.05);
+        other.tag.position.y=other.rest?.tagHeight??(cart||pose===1||pose===2?1.53:2.05);
         other.tag.userData.state(talking?'speaking':other.away?'away':'active');
         const near = !hideSeek?.active() && (talking || Math.hypot(x - player.x, z - player.z, y - (player.y ?? 0)) < TAG_NEAR);
         other.tag.material.opacity += ((near ? 1 : 0) - other.tag.material.opacity) * Math.min(1, dt * 6);

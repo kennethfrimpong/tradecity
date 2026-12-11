@@ -7,7 +7,7 @@ import { createParkEvents } from './park-events.mjs';
 
 test('a Lakeside swing reconstructs the same flight and result for every viewer',()=>{
   const hole=lakesideHoles[0];
-  const shot={club:'driver',angle:5,power:56};
+  const shot={club:'driver',angle:5,power:68};
   const visual=simulateGolfShot(hole,hole.tee,shot,true);
   const score=simulateGolfShot(hole,hole.tee,shot);
   assert.deepEqual(visual.position,score.position);
@@ -84,8 +84,8 @@ test('the room server synchronizes a four-person golf group and rejects a stale 
 test('a fast ball hits the cart body, clears its roof and passes through the course gates',async()=>{
   const {golfContact,groundAt,parkedCarts}=await import('../src/lakeside-golf-rules.js');
   const [x,z]=parkedCarts[0],y=groundAt(x,z);
-  assert.equal(golfContact([x,y+.52,z-3],[x,y+.52,z+3])?.kind,'cart');
-  assert.equal(golfContact([x,y+2.3,z-3],[x,y+2.3,z+3]),null);
+  assert.equal(golfContact([x,y+.52,z-3],[x,y+.52,z+3],[{x,z,dx:0,dz:1}])?.kind,'cart');
+  assert.equal(golfContact([x,y+2.3,z-3],[x,y+2.3,z+3],[{x,z,dx:0,dz:1}]),null);
   assert.equal(golfContact([-26,.73,90],[-26,.73,92]),null);
   assert.equal(golfContact([-33,.73,90],[-33,.73,92])?.kind,'rail');
   assert.equal(golfContact([-116,.73,176],[-116,.73,178]),null);
@@ -105,4 +105,47 @@ test('sand checks a landing ball and the practice targets are reachable',async()
   const h=lakesideHoles[0],putt={club:'putter',power:24,angle:0};
   const fromSand=simulateGolfShot(h,[91,8],putt),fromGreen=simulateGolfShot(h,[110,3],putt);
   assert.ok(fromGreen.position[0]-110>fromSand.position[0]-91);
+});
+
+test('the bag carries its listed distances in still air and playback uses simulation time',async()=>{
+  const {golfClubs,golfRange}=await import('../src/lakeside-golf-rules.js');
+  const flat={...golfRange,length:400,cup:[390,0],origin:[1000,1000]};
+  for(const [club,spec] of Object.entries(golfClubs)){
+    const shot={club,power:100,angle:0},sim=simulateGolfShot(flat,flat.tee,shot,true);
+    assert.ok(Math.abs(sim.duration-sim.frames.at(-1)[3]*1000)<1);
+    if(!spec.carry)continue;
+    const landing=sim.events.find(e=>e.kind==='bounce');
+    assert.ok(Math.abs(1000-landing.x-7-spec.carry)<1,club);
+    const crosswind=simulateGolfShot(flat,flat.tee,{...shot,wind:{angle:90,speed:4}});
+    assert.ok(crosswind.position[1]>0);
+  }
+});
+
+test('water relief stays on the near bank and fast putts can lip out',async()=>{
+  const {golfSurface,golfRange}=await import('../src/lakeside-golf-rules.js');
+  const pond=lakesideHoles[1],wet=simulateGolfShot(pond,pond.tee,{club:'iron',angle:4,power:67},true);
+  assert.equal(wet.surface,'water');assert.ok(wet.position[0]>pond.tee[0]+20);
+  assert.ok(!['out','water'].includes(golfSurface(pond,...wet.position)));
+  assert.ok(wet.events.some(e=>e.kind==='water'));
+  const flat={...golfRange,origin:[1000,1000],cup:[30,0]};
+  const lip=simulateGolfShot(flat,[29,.061],{club:'putter',angle:0,power:55},true);
+  assert.ok(lip.events.some(e=>e.kind==='lip'));assert.equal(lip.holed,false);
+  const drop=simulateGolfShot(flat,[29.58,0],{club:'putter',angle:0,power:3},true);
+  assert.ok(drop.holed);assert.ok(drop.frames.at(-1)[1]<-.1);
+});
+
+test('each player has a separate tee position and the room supplies cart collisions for replay',async()=>{
+  const {initialGolfCarts,cartFromSeat}=await import('../src/lakeside-golf-rules.js');
+  const match=startEvent('golf','multiplayer',0,()=>.5,4);
+  assert.equal(new Set(match.positions.map(p=>p.join(','))).size,4);
+  const carts=initialGolfCarts();
+  carts[0]=cartFromSeat(-62.28,103.66,-Math.PI);
+  const fake=[{x:0,z:0,dx:0,dz:1}];
+  assert.ok(playEvent(match,0,{kind:'swing',club:'iron',power:62,angle:1,carts:fake},Math.random,carts));
+  assert.deepEqual(match.last.carts,carts);
+  carts[0].x+=7;
+  assert.notDeepEqual(match.last.carts,carts);
+  const replay=simulateGolfShot(lakesideHoles[0],match.last.start,match.last,true);
+  assert.deepEqual(replay.position,match.positions[0]);
+  assert.equal(replay.duration,match.last.duration);
 });

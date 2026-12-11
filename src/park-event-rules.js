@@ -20,7 +20,7 @@ export function startEvent(game,mode,time,random=Math.random,seats=mode==='solo'
   else if(game==='dots')round=dotsBoard();
   else if(game==='eight-ball')round=poolRack(random);
   else if(game==='mini-golf')round=golfRound(seats);
-  else if(game==='golf')round=lakesideRound(seats);
+  else if(game==='golf')round=lakesideRound(seats,random);
   else if(game==='pilolo'){
     const area=mode==='npc'?'lawn':piloloScope(searchArea);
     round={sticks:pickPiloloSticks(area,random),found:0,area,started:time+piloloCountdown};
@@ -30,7 +30,7 @@ export function startEvent(game,mode,time,random=Math.random,seats=mode==='solo'
     ...(mode==='npc'?{difficulty:npcLevel(difficulty)}:{})};
 }
 
-export function playEvent(state,seat,move,random=Math.random){
+export function playEvent(state,seat,move,random=Math.random,carts){
   if(state.winner!==null||!Number.isInteger(seat)||seat<0||seat>=(state.mode==='solo'?1:state.score.length))return false;
   let ok=false;
   switch(state.game){
@@ -40,7 +40,7 @@ export function playEvent(state,seat,move,random=Math.random){
     case 'dots':ok=moveDots(state,seat,move);break;
     case 'eight-ball':ok=movePool(state,seat,move);break;
     case 'mini-golf':ok=moveGolf(state,seat,move);break;
-    case 'golf':ok=playLakesideGolf(state,seat,move);break;
+    case 'golf':ok=playLakesideGolf(state,seat,move,carts);break;
   }
   if(ok)state.revision++;
   return ok;
