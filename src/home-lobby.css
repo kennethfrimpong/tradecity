@@ -98,7 +98,15 @@
 .home-game-picker .home-games-all { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; border-top: var(--tc-quiet-line); background: var(--ui-surface-2); text-decoration: none; color: inherit; font: 800 14px/1.3 var(--tc-body); min-height: 50px; }
 .home-game-picker svg { display: block; width: 16px; height: 16px; }
 .home-game-arrow { margin-inline-start: auto; color: var(--ui-ink-muted); }
-.home-lobby-tile[data-action="pick-game"] { cursor: pointer; }
+.home-lobby-tile[data-action] { cursor: pointer; }
+.home-lobby-tile[data-action="host-city"] {
+  background: linear-gradient(180deg, #100e2526, #100e25e8 75%), var(--art) center / cover;
+}
+.home-lobby-tile[data-action="host-city"] small { font: 750 13px/1.3 var(--tc-body); color: #fff; }
+.home-lobby-tile[data-action="host-city"] .home-lobby-go { background:var(--tc-mint); color:var(--tc-ink-fixed); }
+@media(max-width:730px) {
+  .home-lobby-tile[data-action="host-city"] small { font-size:12px; }
+}
 @media(max-width:730px){.home-games-body ul { grid-template-columns: 1fr; }}
 @media(max-width:380px){.home-game-picker .game-start img { width: 52px; height: 46px; } .home-games-body { padding-inline: 12px; }}
 

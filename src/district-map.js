@@ -14,7 +14,7 @@ import { atrium, bridge, lift, mall, mallLevels, mallName, mallShops, stairs } f
 import { businesses } from './high-street.js';
 import { eastBlocks, eastCrossings, eastRoads, eastSquare, eastTrees, gardenMarketGates, lanternRoads } from './east-junction-layout.js';
 
-export const districtMapView = { x:-13,z:203,width:315,height:446 };
+export const districtMapView = { x:22,z:203,width:390,height:446 };
 
 const festivalMapPaint = {
   ground: '#1E1A40',
@@ -149,6 +149,12 @@ export function drawDistrictMap(canvas, size, camera, paint = festivalMapPaint) 
     ctx.fillStyle='#38A477';ctx.fill();ctx.strokeStyle=paint.outline;ctx.stroke();
   }
   rect(-163,194,300,220,'#496640');
+  rect(137,276,71,138,'#486f43');
+  rect(151,301,42,86,'#84b456');
+  rect(169,292,6,13,'#ddbe99');
+  for(const n of [18,32,50,70])rect(153,305+n,38,.71,'#fffce3');
+  for(const x of [155,163,172,181,189])rect(x-1,381,2,2,'#fff');
+  label('Archery',172,345,13);
   for(const [l,t,r,b] of southRoads)rect(l,t,r-l,b-t,'#232938');
   rect(41,295,80,16,'#484556');
   for(const [l,t,r,b] of commerceRoads)if(b>194)rect(l,Math.max(194,t),r-l,b-Math.max(194,t),'#232938');

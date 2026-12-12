@@ -1,32 +1,139 @@
+import { groundAt } from '../src/lakeside-golf-rules.js';
+import { lift } from '../src/mall-layout.js';
 import { courtyard } from '../src/palm-court-layout.js';
-import { crouchPose, hideGame, hideRoles, hideTime, hiderStarts, huntCover, huntShutters, inHideArena,
+import cityCover from './city-cover.json' with {type:'json'};
+import { monsters,groundLie,isRestPose,crouchPose, hideGame, hideRoles, hideTime, hiderStarts, huntCover, huntShutters, inHideArena,
   nearHideGate, seekCapacity, seekTime, seekerStart, segmentBlocked, spectatorStart } from '../src/hide-seek-layout.js';
 import { rankingKey } from './park-events.mjs';
 
-const cover=huntCover(courtyard);
-const eye=at=>at[1]+((at[5]>>1)===crouchPose?.99:1.52);
+// Static boxes exported from the same Three.js scene builder used by Rapier.
+// Query only cells along the local sight or motion segment.
+const cells=new Map();
+function cellsFor(x,z,X,Z,fn){
+  for(let i=Math.floor(Math.min(x,X)/8);i<=Math.floor(Math.max(x,X)/8);i++)
+    for(let j=Math.floor(Math.min(z,Z)/8);j<=Math.floor(Math.max(z,Z)/8);j++)fn(i*256+j);
+}
+for(const box of [...huntCover(courtyard),...cityCover.cover,...cityCover.upper]){
+  const [x,z,w,d]=box;
+  cellsFor(x-w/2,z-d/2,x+w/2,z+d/2,k=>{
+    if(!cells.has(k))cells.set(k,[]);
+    cells.get(k).push(box);
+  });
+}
+// Walking only. Allow kerbs, slopes and the moving mall lift, not mid-air paths.
+function supported(x,y,z){
+  if(x<0&&z>90&&z<177&&Math.abs(groundAt(x,z)-y)<.42)return true;
+  if(Math.abs(y)<.32)return true;
+  if(x>=lift.left&&x<=lift.right&&z>=lift.front&&z<=lift.back&&y>=0&&y<8.58)return true;
+  if(cityCover.upper.some(([X,Z,w,d,,top])=>Math.abs(y-top)<.32&&Math.abs(x-X)<w/2+.28&&Math.abs(z-Z)<d/2+.28))return true;
+  return cityCover.slopes.some(({x0,x1,y0,y1,z:Z,width})=>{
+    const u=(x-x0)/(x1-x0);
+    return Math.abs(z-Z)<width/2+.28&&u>=-.05&&u<=1.05&&Math.abs(y-y0-u*(y1-y0))<.34;
+  });
+}
+function blockedPath(a,b,padding=0){
+  let blocked=false;
+  cellsFor(a[0],a[2],b[0],b[2],key=>{
+    if(!blocked&&cells.has(key))blocked=segmentBlocked(a,b,cells.get(key),padding);
+  });
+  return blocked;
+}
+const seekerOf=(round,p)=>round.seekers?.has(p)??p===round.seeker;
+const powering=(state,time)=>state.powerAt<=time&&state.powerUntil>time;
+const eye=at=>at[1]+(at[6]??((at[5]>>1)===groundLie?.34:isRestPose(at[5]>>1)?.84:(at[5]>>1)===crouchPose?.99:1.52));
 const distance=(a,b)=>Math.hypot(a[0]-b[0],a[2]-b[2]);
+function eyesAt(p){
+  const at=p.at,shape=p.hunt?.players.get(p)?.creature;
+  if(!seekerOf(p.hunt,p)||!at||!['crab','spider'].includes(shape))return at;
+  // Match the lower eye line of the animal in cover and tag tests.
+  return [...at.slice(0,6),shape==='crab'?1.06:.85];
+}
+// NPCs only exist inside their owner's unranked round. Re-plan around walls
+// at most once a second. A bounded local search keeps work per hunt finite.
+const clearRun=(a,b)=>[.35,1.06].every(y=>!blockedPath([a[0],y,a[2]],[b[0],y,b[2]],-.21));
+function botStep(start,goal){
+  if(clearRun(start,goal))return goal;
+  const cells=[{at:start,x:0,z:0}],seen=new Set([0]);
+  let best=distance(start,goal),step=null;
+  for(let i=0;i<cells.length&&i<340;i++){
+    const node=cells[i];
+    for(const [u,v] of [[1,0],[0,1],[-1,0],[0,-1],[1,-1],[-1,1],[1,1],[-1,-1]]){
+      const x=node.x+u,z=node.z+v,key=x*1024+z;
+      if(seen.has(key))continue;
+      const at=[start[0]+x,0,start[2]+z];
+      if(!inHideArena(at[0],at[2])||!clearRun(node.at,at))continue;
+      seen.add(key);
+      const first=node.first??at,d=distance(at,goal);
+      if(d<best){best=d;step=first;}
+      if(d<1)return first;
+      cells.push({at,x,z,first});
+    }
+  }
+  return step;
+}
+function practiceTick(round,time){
+  const owner=round.host;
+  const dt=Math.min(.16,Math.max(0,(time-round.lastStep)/1000));
+  round.lastStep=time;
+  for(const [p,state] of round.players){
+    if(!p.bot||state.tagged)continue;
+    const hunting=seekerOf(round,p);
+    if(hunting&&round.phase==='hiding')continue;
+    const a=p.at;
+    const visible=canSeeHuntPlayer(a,owner.at,17);
+    const flee=!hunting&&round.phase==='seeking'&&visible&&distance(a,owner.at)<8;
+    if(hunting){
+      if(visible||!state.goal||time>state.nextScan){
+        state.goal=owner.at.slice();state.nextScan=time+3700;if(visible&&clearRun(a,state.goal))state.step=state.goal;
+      }
+    }else if(!state.goal||flee&&time>state.nextScan){
+      state.step=null;
+      const angle=flee?Math.atan2(a[2]-owner.at[2],a[0]-owner.at[0]):p.bearing;
+      state.goal=[a[0]+Math.cos(angle)*9,0,a[2]+Math.sin(angle)*9];
+      state.nextScan=time+1700;
+    }
+    if(!hunting&&!flee&&round.phase==='seeking'){
+      if(a[4]||a[5]!==crouchPose<<1)round.room.dirty=true;
+      a[4]=0;a[5]=crouchPose<<1;continue;
+    }
+    if(!state.step||time>=state.rethink||distance(a,state.step)<.12&&distance(a,state.goal)>.12&&state.moving){
+      state.step=botStep(a,state.goal)??a.slice();state.rethink=time+1000;
+    }
+    const b=state.step,d=distance(a,b),speed=hunting?(visible?4.45:3.1):flee?3.95:2.4;
+    if(d<.12){
+      state.moving=false;
+      a[4]=0;a[5]=hunting?0:crouchPose<<1;
+      if(state.rethink<=time)state.rethink=time+1000;
+      continue;
+    }
+    state.moving=true;
+    const fraction=Math.min(1,dt*speed/d);
+    a[3]=Math.atan2(a[0]-b[0],a[2]-b[2]);a[4]=speed;a[5]=0;
+    a[0]+=(b[0]-a[0])*fraction;a[2]+=(b[2]-a[2])*fraction;
+    a[1]=groundAt(a[0],a[2]);round.room.dirty=true;
+  }
+}
 const lobbyLife=8*60_000;
 const isPlaying=round=>round?.phase==='hiding'||round?.phase==='seeking';
-const activeHiders=round=>[...round.players].filter(([p,s])=>p!==round.seeker&&!s.tagged);
+const activeHiders=round=>[...round.players].filter(([p,s])=>!seekerOf(round,p)&&!s.tagged);
 export const huntActive=player=>isPlaying(player?.hunt);
 
 export function canSeeHuntPlayer(viewer,subject,reach=23) {
   if(!viewer||!subject||distance(viewer,subject)>reach||Math.abs(viewer[1]-subject[1])>1.14)return false;
   const origin=[viewer[0],eye(viewer),viewer[2]], height=eye(subject);
-  return [height,height-.38].some(y=>!segmentBlocked(origin,[subject[0],y,subject[2]],cover));
+  return [height,height-.38].some(y=>!blockedPath(origin,[subject[0],Math.max(subject[1]+.14,y),subject[2]]));
 }
 
 export function huntScope(player) {
   const round=player?.hunt;
   if(!isPlaying(round))return null;
-  if(player===round.seeker)return 'seeker';
+  if(seekerOf(round,player))return 'seeker';
   return round.players.get(player)?.tagged?'watching':'hider';
 }
 
 export function huntVoicePair(a,b) {
   const left=huntScope(a),right=huntScope(b);
-  return !left&&!right||left!==null&&left===right&&a.hunt===b.hunt;
+  return !left&&!right||left!==null&&left!=='watching'&&left===right&&a.hunt===b.hunt;
 }
 
 export function huntCanSend(viewer,other) {
@@ -36,27 +143,32 @@ export function huntCanSend(viewer,other) {
   if(!own||!theirs||viewer.hunt!==other.hunt||theirs==='watching')return false;
   const round=viewer.hunt;
   if(round.phase==='hiding'&&(own==='seeker'||theirs==='seeker'))return false;
-  const source=own==='watching'?round.seeker:viewer;
-  return source===other||canSeeHuntPlayer(source.at,other.at);
+  if(own==='watching')return other===round.seeker;
+  return canSeeHuntPlayer(eyesAt(viewer),eyesAt(other));
 }
 
-export function createHideSeek({send,record,requestBoard,onIsolation,now=Date.now}){
-  const push=(p,m)=>send(p.socket,m);
+export function createHideSeek({send,record,requestBoard,onIsolation,now=Date.now,random=Math.random}){
+  const push=(p,m)=>{if(!p.bot)send(p.socket,m);};
   const note=(p,reason)=>push(p,{t:'seek-note',reason});
   const keys=room=>[...room.players.values()].filter(p=>p.name).map(rankingKey);
   const blocked=p=>p.inTaxi||p.dispatchCrew||p.terraceTable||p.parkEvent||p.mazeRun||p.mazeLobby;
   const atGate=p=>p.at&&!blocked(p)&&nearHideGate(p.at[0],p.at[2],p.at[1]);
+  const idleRound=room=>[...(room.hunts??[])].find(r=>!r.practice&&!isPlaying(r)&&r.players.size<seekCapacity);
   const roster=room=>{
-    const round=room.hunt;
+    const round=idleRound(room)??room.hunt;
     const info=round?{phase:round.phase,seats:round.players.size}:null;
     for(const p of room.players.values())push(p,{t:'seek-lobby',info});
   };
   function publish(round){
     const remaining=activeHiders(round).length;
     for(const p of round.players.keys()){
-      const live=isPlaying(round), role=live?huntScope(p):p===round.seeker?'seeker':'hider';
-      push(p,{t:'seek-state',phase:round.phase,role,remaining,time:now(),until:round.until,host:round.host===p,
-        round:round.number, hunter:round.seeker?.id, total:round.players.size, result:round.result,
+      const live=isPlaying(round),role=live?huntScope(p):seekerOf(round,p)?'seeker':'hider';
+      const hunters=Array.from(round.seekers??[],hunter=>{
+        const {creature,powerAt,powerUntil}=round.players.get(hunter)??{};
+        return {id:hunter.id,creature,powerAt,powerUntil};
+      });
+      push(p,{t:'seek-state',practice:!!round.practice,phase:round.phase,role,remaining,time:now(),until:round.until,host:round.host===p,
+        round:round.number, hunter:round.seeker?.id,hunters,self:p.id, total:round.players.size, result:round.result,
         names:live?undefined:[...round.players.keys()].map(player=>player.name)});
     }
   }
@@ -71,48 +183,60 @@ export function createHideSeek({send,record,requestBoard,onIsolation,now=Date.no
   function resetRound(round,time){
     const ordered=[...round.players.keys()];
     const last=ordered.indexOf(round.seeker);
-    round.seeker=ordered[(last+1)%ordered.length];
-    round.phase='hiding';round.until=time+hideTime;round.number++;
+    round.seeker=round.practice?ordered[round.practice==='hider'?1:0]:ordered[(last+1)%ordered.length];
+    round.seekers=new Set([round.seeker]);
+    if(ordered.length>=5)round.seekers.add(ordered[(last+2)%ordered.length]);
+    round.phase='hiding';round.lastStep=time;round.until=time+(round.practice?(round.practice==='seeker'?4100:18000):hideTime);round.number++;
     round.started=null;round.result=null;round.nearTag=false;
-    for(const p of ordered)round.players.set(p,{tagged:false,lastNoise:0,lastShutter:0,corrected:0});
+    // Explicit favourites take precedence. Fill free animal slots without duplicates.
+    const animals=random()<.5?['crab','spider']:['spider','crab'];
+    const reserved=new Set([...round.seekers].map(p=>round.players.get(p).choice));
+    const available=animals.filter(kind=>!reserved.has(kind));
+    for(const p of ordered){
+      const choice=round.players.get(p).choice;
+      const creature=choice&&choice!=='animal'?choice:seekerOf(round,p)?available.shift():undefined;
+      round.players.set(p,{creature,choice,tagged:false,lastNoise:0,lastShutter:0,corrected:0});
+    }
     publish(round);
     let hider=0;
-    for(const p of ordered)place(p,p===round.seeker?seekerStart:hiderStarts[hider++]);
+    for(const p of ordered)place(p,round.practice?seekerStart:p===round.seeker?seekerStart:seekerOf(round,p)?[93.2,218.25]:hiderStarts[hider++]);
     onIsolation?.(round.room);
     roster(round.room);
   }
   function closeRound(round,winner,time,save=true,reason){
     if(!isPlaying(round))return;
     const seeker=round.seeker;
-    const hunted=round.players.size-1;
+    const hunted=round.players.size-round.seekers.size;
     const tagged=[...round.players.values()].filter(s=>s.tagged).length;
     const rounds={winner,tagged,hunted,reason};
     round.result=rounds;
     round.phase='finished';round.until=time+lobbyLife;
-    if(save&&round.started!==null){
+    if(!round.practice&&save&&round.started!==null){
       const row=(p,points,ms)=>({members:[rankingKey(p)],names:[p.name],points,ms});
       const ms=Math.max(0,Math.min(seekTime,time-round.started));
-      record([seeker],hideGame,'seeker',[row(seeker,Math.round(tagged*100/Math.max(1,hunted)),ms)],keys(round.room));
-      const hiders=[...round.players].filter(([p])=>p!==seeker);
+      record([...round.seekers],hideGame,'seeker',[...round.seekers].map(p=>row(p,Math.round(tagged*100/Math.max(1,hunted)),ms)),keys(round.room));
+      const hiders=[...round.players].filter(([p])=>!seekerOf(round,p));
       record(hiders.map(([p])=>p),hideGame,'hider',hiders.map(([p,state])=>{
         const survived=state.tagged?state.taggedAt-round.started:seekTime;
         return row(p,state.tagged?Math.round(survived*70/seekTime):100,seekTime-Math.max(0,survived));
       }),keys(round.room));
     }
     publish(round);
-    for(const p of round.players.keys())place(p, [24.2+(p.id%3-1)*.7,31.3+(p.id%2)*.82]);
+    for(const p of round.players.keys())place(p, [92+(p.id%3-1)*.7,218.25+(p.id%2)*.82]);
     round.room.dirty=true;onIsolation?.(round.room);roster(round.room);
   }
-  function nearest(round){
-    const seeker=round.seeker;
+  function nearest(round,seeker){
+    const state=round.players.get(seeker);
+    const reach=powering(state,now())?monsters[state.creature].reach:1.72;
     if(!seeker?.at)return null;
-    return activeHiders(round).map(([p])=>p).filter(p=>p.at&&canSeeHuntPlayer(seeker.at,p.at,1.72)).sort((a,b)=>
+    return activeHiders(round).map(([p])=>p).filter(p=>p.at&&canSeeHuntPlayer(eyesAt(seeker),p.at,reach)).sort((a,b)=>
       distance(seeker.at,a.at)-distance(seeker.at,b.at))[0]??null;
   }
-  function setTag(round,enabled){
-    if(round.nearTag===enabled)return;
-    round.nearTag=enabled;
-    push(round.seeker,{t:'seek-tag-ready',enabled});
+  function setTag(round,seeker,enabled){
+    const state=round.players.get(seeker);
+    if(state.nearTag===enabled)return;
+    state.nearTag=enabled;
+    push(seeker,{t:'seek-tag-ready',enabled});
   }
   function leave(p){
     const round=p.hunt;
@@ -121,9 +245,14 @@ export function createHideSeek({send,record,requestBoard,onIsolation,now=Date.no
       // A departure changes the ranked field. Return the full roster to an unranked result.
       closeRound(round,null,now(),false,'A player left. This round was cancelled.');
     }
+    if(round.practice)round.players.clear();
     round.players.delete(p);p.hunt=null;p.room.dirty=true;
     if(round.host===p)round.host=round.players.keys().next().value;
-    if(!round.players.size)round.room.hunt=null;
+    round.seekers?.delete(p);
+    if(!round.players.size){
+      round.room.hunts.delete(round);
+      round.room.hunt=idleRound(round.room)??[...round.room.hunts].at(-1)??null;
+    }
     else {
       // Preserve the rotation when the last seeker leaves the lobby.
       if(round.seeker===p)round.seeker=null;
@@ -143,29 +272,50 @@ export function createHideSeek({send,record,requestBoard,onIsolation,now=Date.no
       return;
     }
     if(m.t==='seek-leave')return leave(p);
+    if(m.t==='seek-practice'&&!round&&atGate(p)&&hideRoles.includes(m.role)){
+      const practice={room,phase:'lobby',players:new Map(),host:p,number:0,practice:m.role};
+      const choice=Object.hasOwn(monsters,m.kind)?m.kind:'animal';
+      practice.players.set(p,{choice});p.hunt=practice;
+      for(let i=0;i<(m.role==='hider'?1:3);i++){
+        const bot={room,bot:true,hunt:practice,name:['Ama','Kojo','Esi'][i]+' · NPC',look:i+1,
+          id:0xfffffff0+i,bearing:Math.PI*(1.02+i*.46+random()*.23)};
+        practice.players.set(bot,{choice:'animal'});
+      }
+      (room.hunts??=new Set()).add(practice);resetRound(practice,time);
+      return;
+    }
     if(m.t==='seek-join'){
       if(round)return;
-      if(!atGate(p))return note(p,'Meet beside the Hide & Seek sign in Market Lane.');
-      const lobby=room.hunt??{room,phase:'lobby',players:new Map(),host:p,until:time+lobbyLife,number:0};
+      if(!atGate(p))return note(p,'Meet at the After Dark arch by Sunset Arena or the Market Lane sign.');
+      const lobby=idleRound(room)??{room,phase:'lobby',players:new Map(),host:p,until:time+lobbyLife,number:0};
       if(isPlaying(lobby)||lobby.players.size>=seekCapacity)return note(p,'This round is already underway or full.');
       if([...lobby.players.keys()].some(other=>rankingKey(p)===rankingKey(other)))return note(p,'Use a separate player profile for each player.');
-      room.hunt=lobby;p.hunt=lobby;lobby.players.set(p,{});publish(lobby);roster(room);
+      (room.hunts??=new Set()).add(lobby);room.hunt=lobby;p.hunt=lobby;lobby.players.set(p,{});publish(lobby);roster(room);
       return;
     }
     if(!round)return;
+    if(m.t==='seek-creature'&&!isPlaying(round)&&typeof m.kind==='string'&&(m.kind==='animal'||Object.hasOwn(monsters,m.kind))){
+      round.players.get(p).choice=m.kind;return;
+    }
+    if(m.t==='seek-power'&&round.phase==='seeking'&&seekerOf(round,p)&&time<round.until){
+      const state=round.players.get(p),spec=monsters[state.creature];
+      if(time<(state.cooldown??0))return;
+      state.powerAt=time+spec.delay;state.powerUntil=state.powerAt+spec.duration;state.cooldown=time+spec.cooldown;
+      publish(round);return;
+    }
     if(m.t==='seek-start'&&round.host===p&&!isPlaying(round)){
       if(round.players.size<2)return note(p,'Wait for at least one friend at the sign.');
-      if([...round.players.keys()].find(other=>!atGate(other)))return note(p,'Everyone needs to stand by the sign.');
+      if([...round.players.keys()].find(other=>!other.bot&&!atGate(other)))return note(p,'Everyone needs to stand by the sign.');
       resetRound(round,time);
       return;
     }
-    if(m.t!=='seek-tag'||round.phase!=='seeking'||p!==round.seeker||time>=round.until||time-(p.seekTagAt??-Infinity)<220)return;
+    if(m.t!=='seek-tag'||round.phase!=='seeking'||!seekerOf(round,p)||time>=round.until||time-(p.seekTagAt??-Infinity)<220)return;
     p.seekTagAt=time;
-    const target=nearest(round);
-    if(!target)return setTag(round,false);
+    const target=nearest(round,p);
+    if(!target)return setTag(round,p,false);
     const state=round.players.get(target);
     state.tagged=true;state.taggedAt=time;
-    setTag(round,false);
+    setTag(round,p,false);
     if(!activeHiders(round).length)closeRound(round,'seeker',time);
     else {
       publish(round);
@@ -180,55 +330,87 @@ export function createHideSeek({send,record,requestBoard,onIsolation,now=Date.no
     if(shutter)state.lastShutter=time;
     for(const viewer of p.hunt.players.keys()){
       if(viewer===p||huntScope(viewer)==='watching'||!viewer.at||distance(viewer.at,next)>(shutter?15:range))continue;
-      const behind=!canSeeHuntPlayer(viewer.at,next,20);
+      const behind=!canSeeHuntPlayer(eyesAt(viewer),next,20);
       // Sound gives a direction. Exact hidden coordinates and identities stay out of the cue.
+      const angle=Math.round(Math.atan2(next[2]-viewer.at[2],next[0]-viewer.at[0])*4/Math.PI)*Math.PI/4;
+      const radius=distance(viewer.at,next)<3?2:range*.69;
       push(viewer,{t:'seek-sound',type:shutter?'shutter':speed>3.5?'run':'step',
-        x:Math.round(next[0]*2)/2,z:Math.round(next[2]*2)/2,quiet:behind||speed<1.35});
+        x:viewer.at[0]+Math.cos(angle)*radius,z:viewer.at[2]+Math.sin(angle)*radius,quiet:behind||speed<1.35});
     }
   }
   function position(p,position,time){
     const round=p.hunt, state=round.players.get(p), old=p.at;
     const [x,y,z,yaw,speed,pose=0]=position;
-    if(state.tagged||p===round.seeker&&round.phase==='hiding')return null;
+    if(![x,y,z,yaw,speed].every(Number.isFinite)||!old||speed<0||speed>5.1||
+      ![0,3,crouchPose,13,14].includes(pose)||state.tagged||seekerOf(round,p)&&round.phase==='hiding')return null;
     if(state.placing){
-      if(!old||distance(old,position)>.95)return null;
+      if(distance(old,position)>.95){
+        if(time-state.corrected>=420){
+          state.corrected=time;
+          push(p,{t:'seek-place',x:old[0],y:old[1],z:old[2],spawn:true});
+        }
+        return null;
+      }
       state.placing=false;
     }
     const crouched=pose===crouchPose;
-    const pace=crouched?1.95:5.45;
-    const allowed=Math.min(1.7,state.credit+Math.max(0,time-state.updated)/1000*pace);
+    const rest=isRestPose(pose);
+    const pace=rest?0:crouched?1.95:seekerOf(round,p)?(powering(state,time)?monsters[state.creature].speed+.55:6.55):5.45;
+    const allowed=Math.min(rest?.015:pace>7?3:1.7,state.credit+Math.max(0,time-state.updated)/1000*pace);
     const travel=distance(old,position);
     const minHeight=Math.min(old[1]+((old[5]>>1)===crouchPose?1.01:1.44),y+(crouched?1.01:1.44));
-    const move=[x,y,z,yaw,Math.min(speed,crouched?1.65:5.1),(crouched?crouchPose:0)<<1];
-    const crosses=travel>.02&&[.23,minHeight].some(height=>
-      segmentBlocked([old[0],height,old[2]],[x,height,z],cover,.065));
-    if(!inHideArena(x,z)||Math.abs(y)>.39||travel>allowed+.09||crosses){
+    const move=[x,y,z,yaw,Math.min(speed,crouched?1.65:5.1),(rest?pose:crouched?crouchPose:0)<<1];
+    const crosses=travel>0&&travel<=allowed+.01&&[Math.max(old[1],y)+.32,minHeight].some(height=>
+      blockedPath([old[0],height,old[2]],[x,height,z],.012));
+    if(!inHideArena(x,z)||!supported(x,y,z)||Math.abs(y-old[1])>Math.min(1,.22+travel*.8)||travel>allowed+.001||crosses){
       if(time-state.corrected>420){
         state.corrected=time;
-        push(p,{t:'seek-place',x:old[0],z:old[2]});
+        push(p,{t:'seek-place',x:old[0],y:old[1],z:old[2]});
       }
       return null;
     }
     state.updated=time;state.credit=Math.max(0,allowed-travel);
-    if(round.phase==='seeking')noise(p,state,time,move[4],old,move);
+    if(round.phase==='seeking')noise(p,state,time,Math.min(6,travel/Math.max(.04,(time-(state.lastStep??time-100))/1000)),old,move);
+    state.lastStep=time;
     return move;
   }
   function tick(room,time){
-    const round=room.hunt;
-    if(!round)return;
+    for(const round of room.hunts??[])tickRound(round,time);
+  }
+  function tickRound(round,time){
+    const room=round.room;
+    if(round.practice&&isPlaying(round))practiceTick(round,time);
     if(round.phase==='hiding'&&time>=round.until){
       round.phase='seeking';round.started=time;round.until=time+seekTime;
+      // The blindfold suppressed motion packets until the start bell.
+      for(const hunter of round.seekers)round.players.get(hunter).placing=false;
       publish(round);room.dirty=true;roster(room);
     }
     if(round.phase==='seeking'){
       if(time>=round.until){closeRound(round,'hiders',time);return;}
-      setTag(round,Boolean(nearest(round)));
+      for(const seeker of round.seekers){
+        const target=nearest(round,seeker);
+        if(seeker.bot&&target){
+          const status=round.players.get(target);status.tagged=true;status.taggedAt=time;
+          closeRound(round,'seeker',time,false);return;
+        }
+        setTag(round,seeker,Boolean(target));
+      }
+      const hiders=activeHiders(round);
+      if(time>=(round.hintAt??0)&&hiders.length){
+        round.hintAt=time+6500;
+        for(const seeker of round.seekers){
+          const target=hiders.map(([p])=>p).sort((a,b)=>distance(a.at,seeker.at)-distance(b.at,seeker.at))[0];
+          const dx=target.at[0]-seeker.at[0],dz=target.at[2]-seeker.at[2];
+          push(seeker,{t:'seek-trail',bearing:Math.round(Math.atan2(dx,-dz)*4/Math.PI),near:Math.hypot(dx,dz)<25});
+        }
+      }
     }
     if(!isPlaying(round)&&time>=round.until){
       for(const p of round.players.keys()){
         p.hunt=null;push(p,{t:'seek-state',phase:'idle',reason:'This lobby expired.'});
       }
-      room.hunt=null;roster(room);
+      room.hunts.delete(round);room.hunt=idleRound(room)??[...room.hunts].at(-1)??null;roster(room);
     }
   }
   return {receive,tick,leave,position};

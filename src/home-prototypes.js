@@ -14,16 +14,16 @@ import { createHomeSoundtrack, homeAudioPreference, saveHomeAudioPreference } fr
 import { mountHomePlayer } from './home-player.js';
 import { showShopPicker } from './home-shop-picker.js';
 import { openFriends } from './friends.js';
-import { showCityHosting } from './city-hosting.js';
+import { privateCityFee, showCityHosting } from './city-hosting.js';
 import { cities, futureCities } from './cities.js';
+import {gameShelf} from './game-shelf.js';
 import {gameGroups} from './game-directory.js';
 import { atlasMap } from './home-atlas.js';
 import voiceDemo from './assets/cities/home/nearby-voice-demo.mp4';
 import voiceDemoCaptions from './assets/cities/home/nearby-voice-demo.vtt?url&no-inline';
 import marketPhoto from './assets/cities/accra-market-welcome.webp';
-import mazePhoto from './assets/world-preview/maze.jpg';
 import kartPhoto from '../games/go-kart-racing/play.jpg';
-import bowlingPhoto from '../games/bowling/play.jpg';
+
 import { characterPortrait } from './character-portraits.js';
 import { savedPlayerProfile } from './player-profile.js';
 import './home-lobby.css';
@@ -396,7 +396,7 @@ function streetOnly(){
 // The homepage: pick a spot and drop in. The big tile is your own character at the main spawn, on the
 // kerb outside Waakye Wura, about to cross into Mango Junction Mall.
 const lobbyIcons = {
-  maze:'<path d="M4 4h16v16H4zM8 4v8h4M16 8v12M8 16h4"/>',
+  private:'<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 5v2"/>',
   board:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
   chess:'<path d="M5 20h14M7 20v-4c0-3 3-4 5-6H9l-2 2-3-2 5-6V2l4 2c4 0 7 3 7 8v4h-3v4"/>',
   oware:'<rect x="2" y="6" width="20" height="12" rx="5"/><path d="M6 10h.01M12 10h.01M18 10h.01M6 14h.01M12 14h.01M18 14h.01" stroke-width="3"/>',
@@ -446,27 +446,29 @@ function heroPhotoPicker(){
   </section>`;
 }
 const lobbySpots = [
-  { arrival:'hedge-maze', icon:'maze', tag:'Hedge maze', title:'Race the hedge maze', place:'Maze gate', photo:mazePhoto, tone:'mint' },
+  { action:'host-city', icon:'private', tag:'Invite only', title:'Host a private city', detail:`${privateCityFee} · 24 hours · Up to 24 players`, photo:image('hero-mall-twilight'), tone:'mint' },
   { action:'pick-game', icon:'board', tag:'All games', title:'Go-karts, bowling & more', photo:kartPhoto, tone:'sun' },
   { arrival:'market', icon:'bag', tag:'Market', title:'Haggle at the stalls', place:'Market Lane', photo:image('market'), tone:'orange' },
 ];
-const lobbyTile = ({ arrival, action, icon:symbol, tag, title, place, photo:art, tone }) => {
+const lobbyTile = ({ arrival, action, icon:symbol, tag, title, detail, place, photo:art, tone }) => {
+  const host=action==='host-city';
+  const prompt=host?'Compare plans':action?'Choose a game':`<span>Spawn at </span>${place}`;
   const tileStyle = `class="home-lobby-tile" data-tone="${tone}" style="--art:url('${art}')"`;
   const content = `
-    <span class="home-lobby-copy"><span class="home-lobby-tag">${lobbyIcon(symbol)}${tag}</span><strong>${title}</strong></span>
-    <span class="home-lobby-go">${action?'Choose a game':`<span>Spawn at </span>${place}`}${icon('arrow')}</span>`;
+    <span class="home-lobby-copy"><span class="home-lobby-tag">${lobbyIcon(symbol)}${tag}</span><strong>${title}</strong>${detail?`<small>${detail}</small>`:''}</span>
+    <span class="home-lobby-go">${prompt}${icon('arrow')}</span>`;
   return action
-    ? `<button type="button" ${tileStyle} data-action="${action}" aria-haspopup="dialog" aria-controls="home-player-dialog">${content}</button>`
+    ? `<button type="button" ${tileStyle} data-action="${action}" aria-haspopup="dialog" aria-controls="${host?'friends-dialog':'home-player-dialog'}">${content}</button>`
     : `<a ${tileStyle} href="${spawnHref(arrival)}" aria-label="${title}. Spawn at ${place}">${content}</a>`;
 };
 
 function showGamePicker() {
-  const covers={'park-kart':kartPhoto,'park-bowling':bowlingPhoto};
+
   function row({name,arrival,guide,venue}){
     const url=new URL(spawnHref(arrival));
     url.searchParams.set('play','1');
     return h('li',h('a.game-start',{href:url.href,'aria-label':'Play '+name},
-      covers[arrival]?h('img',{src:covers[arrival],alt:''}):null,
+
       h('span',h('strong',name),venue?h('small',venue):null),
       h('span.home-game-arrow',{'aria-hidden':'true',innerHTML:icon('arrow')})),
       h('a.game-help',{href:guide,'aria-label':name+' rules'},'Rules'));
@@ -480,6 +482,7 @@ function showGamePicker() {
     h('div.home-games-body',gameGroups.map(({title,games})=>
       h('section',h('h3',title),h('ul',games.map(row))))),
     h('a.home-games-all',{href:'/games/'},'All '+count+' games and rules',h('span',{innerHTML:icon('arrow')})));
+  gameShelf(playerDialog.querySelector('.home-games-body'));
   playerDialog.showModal();
 }
 function lobbyFooter(){
@@ -491,6 +494,7 @@ function lobbyFooter(){
       <button type="button" class="world-marquee-toggle" aria-label="Pause country marquee"></button>
       <span id="world-marquee-summary" class="world-marquee-summary"></span>
     </div>
+    <a class="home-games-link" href="/games/">All games</a>
     <button type="button" class="home-lobby-secondary home-friends-button" data-action="friends" aria-haspopup="dialog">${lobbyIcon('friends')}Friends</button>
   </footer>`;
 }
@@ -501,7 +505,7 @@ function gameLobby(){
     <header class="home-lobby-top"><div class="home-brand-row">${brand}${audioSettings()}</div><div class="home-profile"></div></header>
     ${heroPhotoPicker()}
     <div class="home-lobby-head">
-      <h1>Pick a spot.<br><span>Drop in.</span></h1>
+      <div class="lobby-intro"><h1>Shop, meet<br><span>and play.</span></h1><p>Explore <a href="/shops/">real shops</a> with friends in a shared 3D city.</p></div>
       <div class="home-lobby-actions">
         <a class="home-primary" href="${playHref()}">Play now${icon('arrow')}</a>
         <button type="button" class="home-lobby-secondary" data-action="visit-shop" aria-haspopup="dialog">${lobbyIcon('bag')}Visit shop</button>
@@ -582,7 +586,7 @@ function render(){
     ?module.mountPetPreview(main.querySelector('.home-lobby-tile.is-pets'),{paused:()=>dialog.open||playerDialog.open||friendsDialog.open})
     :module.stopPetPreview()).catch(()=>{});
   document.title=state.concept==='lobby'
-    ? liveHome ? 'TradeCity | Free Multiplayer Browser Games' : 'TradeCity Lobby Preview'
+    ? liveHome ? 'TradeCity | Shop real businesses, meet friends and play together' : 'TradeCity Lobby Preview'
     : liveHome ? `TradeCity · ${city.label}` : `${concepts.find(item=>item.id===state.concept).name} · TradeCity`;
   scheduleRotation();
 }

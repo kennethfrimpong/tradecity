@@ -54,3 +54,5 @@
 !src/palm-circuit.js
 !src/sunset-lanes.js
 !src/city-roads.js
+!src/market-walk.js
+!server/city-cover.json

@@ -435,7 +435,8 @@ export function playLakesideGolf(state,seat,move,carts) {
   }
   return true;
 }
-export function golfClubFor(distance) {
+export function golfClubFor(distance,lie) {
+  if(lie==='sand'||lie==='rough'&&distance<19)return 'wedge';
   return distance>125?'driver':distance>94?'wood':distance>56?'iron':distance>18?'wedge':'putter';
 }
 export function lakesideBot(state,seat,random,level) {

@@ -7,10 +7,10 @@
 //                                         u8 1 · [u32 id · i16 x · i16 y · i16 z · i16 yaw · u8 speed · u8 flags]…
 //
 // x, y, z in centimetres, yaw in 1/10000 radian, speed in 1/50 m/s; little-endian throughout.
-// flags bit 0: teleport without interpolation. Bits 1–3: standing, chair, floor seat, airborne or crouched.
+// flags bit 0: teleport without interpolation. Bits 1–4 carry the pose, including rides and ground poses.
 export const SNAPSHOT = 1, POSITION = 2, ENTRY = 14;
 // Generous bounds around the walkable district; also keeps every value inside an int16.
-export const BOUNDS = { x: [-164, 138], y: [-2, 30], z: [-65, 415] };
+export const BOUNDS = { x: [-164, 209], y: [-2, 30], z: [-65, 415] };
 const CM = 100, ANGLE = 10000, SPEED = 50;
 export const MAX_GAIT_SPEED = 5.1;
 const clamp = (v, [lo, hi]) => Math.min(hi, Math.max(lo, v));
@@ -59,7 +59,7 @@ export function encodeSnapshot(players) {
     out.setInt16(o + 8, packZ(z), true);
     out.setInt16(o + 10, Math.round(yaw * ANGLE), true);
     out.setUint8(o + 12, Math.round(speed * SPEED));
-    out.setUint8(o + 13, flags & 15);
+    out.setUint8(o + 13, flags & 31);
     o += ENTRY;
   }
   return out.buffer;
@@ -70,7 +70,7 @@ export function decodeSnapshot(bytes) {
   const players = [];
   for (let o = 1; o < v.byteLength; o += ENTRY) players.push([
     v.getUint32(o, true), v.getInt16(o + 4, true) / CM, v.getInt16(o + 6, true) / CM, unpackZ(v.getInt16(o + 8, true)),
-    v.getInt16(o + 10, true) / ANGLE, v.getUint8(o + 12) / SPEED, v.getUint8(o + 13) & 15,
+    v.getInt16(o + 10, true) / ANGLE, v.getUint8(o + 12) / SPEED, v.getUint8(o + 13) & 31,
   ]);
   return players;
 }

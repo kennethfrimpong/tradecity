@@ -49,6 +49,10 @@ export const onPuttingCourse=(x,z,y)=>Math.abs(y)<.65&&golfHoles.some(({world:[l
 export const parkEventTable=(id,x,z,y,radius=2.4)=>isParkTableEvent(id)?nearestParkTable(x,z,y,radius,table=>table.id===id):null;
 
 export function atEvent(id,x,z,y,radius=2.4){
+  if(id==='golf'){
+    const [cx,cz]=lakesideEntrance,hole=lakesideHoles[0];
+    return Math.hypot(x-cx,z-cz)<=radius&&Math.abs(y-golfHeight(hole,...golfLocalPoint(hole,x,z)))<.65;
+  }
   if(id==='bowling')return Math.abs(y)<.68&&laneAt(x,z)!==-1;
   if(id==='kart')return Math.abs(y)<.68&&x>=-116&&x<=-74&&z>225&&z<237.8;
   if(isParkTableEvent(id))return Boolean(parkEventTable(id,x,z,y,radius));

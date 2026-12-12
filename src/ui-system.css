@@ -868,3 +868,8 @@
   :is(#player-setup, #room-invite-dialog, #street-room, #district-atlas, #mall-lift-dialog,
   #shop-counter, #my-orders, #visit-ticket, .rec-dialog) { box-shadow: 4px 4px 0 var(--ui-drop); }
 }
+#park-event-dialog .park-filter.park-event-tabs{
+ margin:clamp(10px,2vw,16px) clamp(12px,3vw,22px) 0;width:auto;align-self:stretch;
+ grid-template-columns:repeat(3,minmax(0,1fr));padding:5px;box-sizing:border-box
+}
+#park-event-dialog .park-filter.park-event-tabs button{flex:1 1 0;min-width:0;min-height:42px;padding-inline:4px}

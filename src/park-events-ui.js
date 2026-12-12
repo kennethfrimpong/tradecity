@@ -1,3 +1,4 @@
+import {teach} from './first-play.js';
 import {stationNear,playStation} from './arena-gallery.js';
 import {createSportsGround} from './sports-world.js';
 import {laneAt} from './sports-layout.js';
@@ -9,6 +10,7 @@ import { createPiloloVisuals } from './pilolo-visuals.js';
 import { matchFeedback } from './game-sound-cues.js';
 import { createPool3D,poolRest,poolWalkStep } from './park-pool-3d.js';
 import { golfHoles } from './park-golf-rules.js';
+import { playInput } from './play-input.js';
 import { createLakesideGolfView } from './lakeside-golf-view.js';
 import { nearestParkTable } from './accra-park-layout.js';
 import { gameLobby,matchLineup, matchOutcome, resultAction, resultPresenter } from './match-presentation.js';
@@ -40,7 +42,7 @@ const instructions={
   ],
   bowling:[
     'Score the most points over ten frames. You get two rolls per frame unless you clear all ten pins on the first roll.',
-    'Touch · Drag sideways to aim and flick up to roll. Flick faster for power. Curve the end of the swipe or adjust Hook before rolling.',
+    'Touch · Drag sideways to aim and flick up to roll. Flick faster for power. Curve the end of the swipe or adjust Hook before rolling. Tap Roll for standard power or hold and release for a custom speed.',
     'Keyboard · Use ← → to aim, ↑ ↓ to adjust hook and Space to roll.',
     'A strike scores ten plus your next two rolls. A spare scores ten plus your next roll. In frame ten, a strike earns two extra rolls and a spare earns one. Twelve strikes score 300.',
   ],
@@ -110,6 +112,7 @@ export function dominoPanel(view,seat,move,selected,choose,animate){
 }
 export function createParkEventUI({localPieces,watchMatch,button,dialog,strip,collect,player,send,room,onOpen,onClose,canOpen,controls,localSeat,say,stand,goToGolfBall,golfer,golfServices,localAudio,resultMusic,gameCue,poolSound,poolRoll,poolStance,poolNpc,piloloSound,cue}){
   // 8-ball plays on its own full-screen layer (2D table or the 3D table in the park).
+  let lastPad=0;
   let pool3d=null, golfView,sport,ground,gallery,laps=3;
   const lane=()=>selected==='bowling'?laneAt(player.x,player.z):undefined;
   const pool=createPoolPlay({audio:{pool:poolSound,roll:poolRoll},scene3d:{pick:(...a)=>pool3d?.pick(...a),render:o=>pool3d?.render(o)},onMode:()=>draw()});
@@ -396,8 +399,8 @@ export function createParkEventUI({localPieces,watchMatch,button,dialog,strip,co
     if(dialog.open||golfView||!canOpen()||piloloVisuals?.starting())return;
     const station=stationNear(player);
     if(station&&!active&&!offline){
-      onOpen();gallery=playStation(worldScene,dialog,station,golfServices.sportBus);
-      dialog.showModal();dialog.focus();return;
+      onOpen();gallery=playStation(worldScene,dialog,station,golfServices.sportBus,resultMusic);
+      dialog.showModal();dialog.focus();teach(station.kind);return;
     }
     const closeGame=nearby();
     if(!closeGame&&!offline&&!active)return;
@@ -406,6 +409,7 @@ export function createParkEventUI({localPieces,watchMatch,button,dialog,strip,co
     if(!offline&&!active){selected=closeGame??selected;tableId=nextTable;}
     tab='play';onOpen();dialog.showModal();draw();
     dialog.querySelector('h1')?.focus();
+    if(!active&&!offline)teach(selected);
     if(connected){request('sync');if(!active&&!offline){mode='multiplayer';boardRequest();}}
   }
   function collectOrFinish(){
@@ -600,11 +604,21 @@ export function createParkEventUI({localPieces,watchMatch,button,dialog,strip,co
       if(!spot||!Number.isFinite(spot.x))return null;
       return {...spot,next:poolWalkStep(tableId,[x,z],[spot.x,spot.z])};
     },
+    oceanView:()=>gallery?.ocean,
     racing:()=>Boolean(dialog.open&&sport&&selected==='kart'&&playState()),
     raceActors:()=>ground.raceActors,
     renderSport(camera,dt){sport?.render(camera,dt);ground?.tick(dt,camera);gallery?.render(camera,dt);},
     hidePlayer:()=>Boolean(gallery)||dialog.open&&dialog.dataset.poolView==='true'&&pool.mode==='3d'&&!pool.topView&&Boolean(pool.renderState()?.canShoot),
-    gamepad:(pad,buttons,previous)=>dialog.open&&dialog.dataset.poolView==='true'&&pool.gamepad(pad,buttons,previous,quit),
+    gamepad(pad,buttons,previous){
+      if(dialog.open&&dialog.dataset.poolView==='true')return pool.gamepad(pad,buttons,previous,quit);
+      const target=dialog.open?(gallery??sport):golfView;
+      if(!target)return false;
+      const now=performance.now(),input=playInput(pad,buttons,previous,(now-lastPad)/1000);
+      lastPad=now;
+      if(gallery&&input.back){dialog.close();return true;}
+      return target.gamepad?.(input)??false;
+    },
+    clearPad(){(gallery??sport??golfView)?.clearPad?.();},
     leaveTable(reason=''){
       if(!tableId||(!offline&&!active))return;
       if(active&&active.phase!=='finished')request('leave');

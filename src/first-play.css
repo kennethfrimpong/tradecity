@@ -1,0 +1,10 @@
+dialog.coach[open]{position:fixed;inset:0;width:100%;height:100%;max-height:none;max-width:none;margin:0;padding:0;overflow:hidden;border:none;background:transparent;box-shadow:none}
+dialog.coach::backdrop{background:transparent}
+dialog.coach i{position:absolute;border-radius:12px;box-shadow:0 0 0 3px #ffda55,0 0 0 300vmax #090e21a8;pointer-events:none}
+dialog.coach article{box-sizing:border-box;position:absolute;width:min(320px,94vw);padding:17px 18px;background:#14172a;color:white;font:550 15px/1.45 var(--tc-body,system-ui);border-radius:15px;box-shadow:0 6px 34px #0005}
+dialog.coach strong{color:#ffda55;font-weight:800}
+dialog.coach p{margin:6px 0 14px}
+dialog.coach footer{display:flex;align-items:center;justify-content:space-between;gap:9px}
+dialog.coach button{min-width:80px;min-height:44px;font:inherit;font-weight:800;border:1px solid #ffffff36;background:transparent;border-radius:9px;color:white;cursor:pointer}
+dialog.coach button+button{background:#ffda55;color:#18162b;border-color:#ffda55}
+dialog.coach button:focus-visible{outline:3px solid #7ce2fd;outline-offset:3px}

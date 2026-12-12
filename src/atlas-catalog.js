@@ -1,3 +1,4 @@
+import {marketWalk} from './market-walk.js';
 import {plazas,streetArea} from './city-roads.js';
 import { sportsLocation,sportsPlaces } from './sports-layout.js';
 import { rangeMarket, atRangeMarket } from './range-market-layout.js';
@@ -110,7 +111,7 @@ const boardGamePlaces = parkGameSections.filter(game => !eventPlaces.some(place 
     id:'park-' + game.id, name:game.name, category:'Park recreation', location:gamesPlace.name,
     point:[62.95,game.z], look:[64.6,game.z], keywords:'board game tabletop practice friends',
   }));
-const allPlaces = () => [...places,marketLane,palmCourt,parkPlace,gamesPlace,wallOfFamePlace,parkParkingPlace,hidePlace,...eastPlaces,...eventPlaces,...plazas,...sportsPlaces,...boardGamePlaces,...wingPlaces,rangeMarket,parkCommons,...parkLinkPlaces];
+const allPlaces = () => [...places,marketLane,palmCourt,parkPlace,gamesPlace,wallOfFamePlace,parkParkingPlace,hidePlace,...eastPlaces,...eventPlaces,...plazas,...marketWalk,...sportsPlaces,...boardGamePlaces,...wingPlaces,rangeMarket,parkCommons,...parkLinkPlaces];
 export const destinations = allPlaces().map(describe);
 export const landmarkPlaces = destinations.filter(place=>place.area);
 // Real stores (src/stores.js) rename shops after this module loads; the lists are rebuilt in place.

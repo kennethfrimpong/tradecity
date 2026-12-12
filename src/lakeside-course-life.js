@@ -80,10 +80,20 @@ export function golfSwing(person, initialClub='iron'){
   const rightLeg=person.body?.getObjectByName('RightUpLeg');
   const leftKnee=person.body?.getObjectByName('LeftLeg');
   const rightKnee=person.body?.getObjectByName('RightLeg');
-  const point=new THREE.Vector3();
+  const point=new THREE.Vector3(),wrist=new THREE.Vector3(),headAt=new THREE.Vector3();
+  const palms=['Left','Right'].map(side=>person.body?.getObjectByName(side+'Hand'));
 
   return {
     setClub,
+    carry(id,driving){
+      setClub(id);
+      pivot.scale.setScalar(1);
+      if(driving){pivot.position.set(.31,1.21,.32);pivot.rotation.set(-.37,0,.22);return;}
+      if(palms[1])pivot.position.copy(person.group.worldToLocal(palms[1].getWorldPosition(point)));
+      else pivot.position.set(.28,.77,0);
+      pivot.position.y+=.064;
+      pivot.rotation.set(-.91,0,.21);
+    },
     pose(angle, options={}){
       const {address=1, follow=0, club:clubId}=options;
       if(clubId)setClub(clubId);
@@ -110,12 +120,30 @@ export function golfSwing(person, initialClub='iron'){
         }
       }
       const length=isPutt?.83:activeKind==='wood'?1.02:.92;
-      const planeTilt=isPutt?.18:.42;
+      pivot.scale.setScalar(1);
+      const planeTilt=isPutt?.33:.42;
       pivot.position.set(-.05,ballRadius+length*Math.cos(planeTilt),-.74+length*Math.sin(planeTilt));
       pivot.rotation.set(planeTilt,coil*.24,angle);
+      if(options.ball){
+        const ball=person.group.worldToLocal(point.copy(options.ball));
+        pivot.position.set(ball.x-.05,ball.y+length*Math.cos(planeTilt),ball.z+length*Math.sin(planeTilt));
+      }
       if(!hands.length)return;
-      pivot.updateMatrixWorld(true);
-      hands.forEach((solve,i)=>solve(club.localToWorld(point.set(0,-.045-.095*i,0)),1));
+      pivot.updateWorldMatrix(true,true);
+      hands.forEach((solve,i)=>solve(club.localToWorld(point.set(0,-.035-.071*i,0)),1));
+      // Constrain both ends to the actual skeleton, including short avatars and sloped lies.
+      if(palms[0]&&palms[1]){
+        palms[0].getWorldPosition(wrist);wrist.lerp(palms[1].getWorldPosition(point),.5);
+        person.group.worldToLocal(wrist);
+        headAt.set(0,-length,0).applyQuaternion(pivot.quaternion).add(pivot.position);
+        const dir=point.subVectors(headAt,wrist);
+        const span=dir.length();
+        if(span>.1){
+          pivot.quaternion.setFromUnitVectors(new THREE.Vector3(0,-1,0),dir.normalize());
+          pivot.position.copy(wrist).addScaledVector(dir,-.075);
+          pivot.scale.y=(span+.075)/length;
+        }
+      }
     },
     dispose(){pivot.removeFromParent();for(const g of uniqueGeometry)g.dispose();},
   };

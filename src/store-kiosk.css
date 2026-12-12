@@ -186,3 +186,5 @@
   color:var(--tc-night); text-underline-offset:3px; font-weight:800; font-size:14px;
   min-height:44px; display:inline-flex; align-items:center; overflow-wrap:anywhere;
 }
+
+#shop-counter .nh-enter { margin:12px var(--kiosk-inset) 0; cursor:pointer; }

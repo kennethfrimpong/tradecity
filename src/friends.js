@@ -111,7 +111,7 @@ export function openFriends(dialog, { room = () => null, username = '' } = {}) {
       if (!dialog.open || !dialog.contains(body)) return;
       if (preview && !emailSignIn) body.replaceChildren(h('p','Use a demo account to try Friends in the preview.'),
         action('Continue with a demo account', () => change('/auth/guest','POST',{},'Signed in.')));
-      else signInCard(body, { emailOnly:Boolean(emailSignIn), title:'Sign in to use Friends', intro:'Send requests and keep your friends across devices.', onSignedIn:() => refresh() });
+      else signInCard(body, { emailOnly:Boolean(emailSignIn), title:'Sign in', intro:'Send requests and keep your friends across devices.', onSignedIn:() => refresh() });
     }
   }
 

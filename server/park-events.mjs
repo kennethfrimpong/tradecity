@@ -204,7 +204,18 @@ export function createParkEvents({send,record,requestBoard,boardAudio,audience,n
       return;
     }
     if(current.game==='kart'){
-      if(t==='park-drive'&&nearby(player,'kart'))drive(state,current.people.indexOf(player),message,time);
+      if(t==='park-drive'&&nearby(player,'kart')){
+        const seat=current.people.indexOf(player);
+        if(seat<0||!Number.isFinite(message.steer)||Math.abs(message.steer)>1||
+          typeof message.gas!=='boolean'||typeof message.brake!=='boolean'||message.gas&&message.brake)return;
+        current.controls??=new Map();
+        const prev=current.controls.get(player);
+        if(prev&&prev.round===state.started&&(time-prev.time<25||
+          prev.seq!=null&&(!Number.isSafeInteger(message.seq)||message.seq<=prev.seq)))return;
+        if(message.seq!=null&&(!Number.isSafeInteger(message.seq)||message.seq<0||message.round!==state.started))return;
+        current.controls.set(player,{seq:message.seq,time,round:state.started});
+        drive(state,seat,message,time);
+      }
       return;
     }
     if(t!=='park-move'||message.revision!==state.revision||time<current.shotAt)return;

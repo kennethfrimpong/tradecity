@@ -77,12 +77,13 @@ export function createAwayRest(avatar, {clearance, sound, unrollSound}) {
     dispose(){cancel();props?.dispose();},
     get sleeping(){return time>=asleepAt;},
     get tagHeight(){return time>0?lerp(2.05,1.03,smoothstep(time,0,asleepAt)):null;},
-    update(dt,away,eligible){
+    update(dt,away,eligible,manual=0){
       if(!eligible){cancel();return;}
       if(away && checked===undefined)checked=clearance(group);
       if(!away){checked=undefined;stopSound();}
       const before=time;
-      time=away&&checked?(reduced?asleepAt:Math.min(asleepAt,time+dt)):(reduced?0:Math.max(0,time-dt*3.5));
+      const targetTime=manual===13?.62:asleepAt;
+      time=away&&checked?(reduced?targetTime:Math.min(targetTime,time+dt)):(reduced?0:Math.max(0,time-dt*3.5));
       if(!time){if(before)hide();return;}
       props??=restProps(group);
       if(before<rollStart&&time>=rollStart)unrollSound?.(group.getWorldPosition(target));
@@ -130,6 +131,7 @@ export function createAwayRest(avatar, {clearance, sound, unrollSound}) {
       props.roll.position.set(0,lerp(.28,.095,unroll),.02+matLength*(unroll-.5));
       props.roll.rotation.x=unroll*12;
 
+      if(manual){hide();stopSound();return;}
       const asleep=time>=asleepAt;
       if(asleep && before<asleepAt)nextBreath=performance.now()+550;
       if(asleep){

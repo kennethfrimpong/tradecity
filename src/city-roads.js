@@ -1,3 +1,4 @@
+import {marketWalk} from './market-walk.js';
 // Shared layout for the city map, vehicle lanes and the walking graph.
 // The boulevard is the southern boundary of the older park and retail strip.
 export const commerceRoads=[
@@ -11,10 +12,10 @@ export const commerceRoads=[
 ];
 export const driveways=[[74.5,183.08,83,188.95],[94,106.7,101,113.3],[94,27,101,31.7],[-145,220,-140,226]];
 export const cityCrossings=[-76,109];
-export const southRoads=[[-163,201.5,137,210.5],[25.5,206,34.5,414],[30,283.5,137,292.5]];
+export const southRoads=[[-163,201.5,137,210.5],[25.5,206,34.5,414],[30,283.5,208,292.5]];
 // Outbound direction and width. The last section disappears into rising terrain.
 export const extensions=[
-  [-163,206,-1,0,9],[137,206,1,0,9],[30,414,0,1,9],[137,288,1,0,9],
+  [-163,206,-1,0,9],[137,206,1,0,9],[30,414,0,1,9],[208,288,1,0,9],
   [-96,13.3,-1,0,11.5],[137,13.3,1,0,11.5],[128.5,-7.5,0,-1,9],
 ];
 // Keep the straight lead-in long enough for through traffic on Junction Road.
@@ -66,5 +67,6 @@ export const roadsideBoards=[
   ['arena-parking','Sunset Arena car park',76,5.44,279.25,8,1],
   ['marina-green','Marina Green',83,5.66,318.95,7,-1],
   ['fountain-walk','Fountain Walk',108,5.52,319.45,7,1],
+  ...marketWalk.filter(k=>k.z!==317||k.x!==108).map(k=>[k.id,k.location+' · '+k.name,k.x,5.45,k.z+k.face*1.8,6.2,k.face]),
 ].map(([key,name,x,y,z,width,face],i)=>({id:'city-'+key,name,x,y,z,width,face,posterOnly:true,
   design:i%2?'weft':'copper',creative:i%2?'Weft & Palm':'Copper Pot'}));

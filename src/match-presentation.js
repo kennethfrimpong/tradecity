@@ -1,3 +1,4 @@
+import {flourish} from './finish-flourish.js';
 import { characterPortrait } from './character-portraits.js';
 import { uiIcon } from './ui-icons.js';
 import { gameSponsor } from './game-advertising.js';
@@ -52,7 +53,11 @@ export function resultPresenter(playMusic) {
       if(game)prepareGameAd(round);
       playMusic?.(tone);
     }
-    if(reveal)hero=matchReveal(tone,title,detail);
+    if(reveal){
+      hero=matchReveal(tone,title,detail);
+      const current=hero;
+      requestAnimationFrame(()=>flourish(current.closest('dialog'),tone));
+    }
     const standing= rank?.rank ? [`#${rank.rank}`,rankLabel] : !ranked ? ['Practice','Leaderboard'] :
       board?.saved===false ? ['Unavailable',rankLabel] : board?.saved===true ? ['Outside ranked places',rankLabel] :
       board ? ['—',rankLabel] : ['Updating…',rankLabel];

@@ -1,5 +1,7 @@
+import {skinHunter} from './night-cast.js';
+import {groundLie,groundSit,isRestPose} from './hide-seek-layout.js';
 import {laneCount} from './sports-layout.js';
-import {arcadeGames} from './game-directory.js';
+import {arcadeGames,outdoorGames} from './game-directory.js';
 import { createFameWall } from './wall-of-fame-ui.js';
 import { iconButton, uiIcon } from './ui-icons.js';
 import { inParkCommons } from './park-commons.js';
@@ -211,7 +213,7 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
   <button type="button" id="shop-voice-prompt" class="voice-service-button voice-service-primary voice-service-hud" aria-haspopup="dialog" hidden></button>
   <dialog id="shop-voice-dialog" class="voice-service-dialog" aria-labelledby="shop-voice-title"></dialog>
   <button type="button" class="maze-strip" id="maze-strip" aria-label="Maze progress" hidden><time></time><span></span></button>
-  <div id="seek-blind" class="seek-blind" hidden><div><small>Market Lane</small><strong>Wait for the shutters</strong><span>The market opens to the seeker when the timer ends.</span></div></div>
+  <div id="seek-blind" class="seek-blind" hidden><div><small>After Dark</small><strong>Let them scatter</strong><span>Your hunt starts when the timer runs out.</span></div></div>
   <aside id="seek-hud" class="seek-hud" aria-label="Hide &amp; Seek round" hidden></aside>
   <dialog id="seek-dialog" class="rec-dialog" aria-labelledby="seek-title"></dialog>
   <dialog id="park-event-dialog" class="rec-dialog" aria-labelledby="park-event-title"></dialog>
@@ -282,7 +284,7 @@ const gamePageButton = visitParams.get('play') === '1' ? new Map([
   ['terrace-dame-a', parkEventButton], ['terrace-dominoes-a', parkEventButton],
   ['terrace-dots-a', parkEventButton], ['terrace-kite-calabash-a', parkEventButton],
   ['terrace-eight-ball-a', parkEventButton], ['park-mini-golf', parkEventButton], ['park-golf', parkEventButton],
-  ...arcadeGames.map(({arrival})=>[arrival,parkEventButton]),
+  ...[...arcadeGames,...outdoorGames].map(({arrival})=>[arrival,parkEventButton]),
   ...Array.from({length:laneCount},(_,i)=>['park-bowling-'+(i+1),parkEventButton]),
   ['park-kart',parkEventButton], ['park-bowling',parkEventButton],
   ['park-pilolo', parkEventButton], ['market-hide-seek', seekButton],
@@ -549,11 +551,12 @@ document.querySelector('#assistant-map').onclick=()=>{
 // The item last agreed with a Market Lane trader goes straight into that stall's basket.
 const engagement = createEngagement();
 let dealItem;
-function browse(productId) {
+function browse(productId,walk=false) {
   const shop=currentShop(player.x,player.z,player.y), add=dealItem?.shop===shop?.id?dealItem.index:undefined; dealItem=undefined;
-  if(shop && !modalOpen()) { resetInputs(); atlas.manual(); if(shop.mall||shop.centre)audio.cue('shop-door'); retail.open(shop,{add,productId}); if(shop.real)shopHelp.visit(shop.real); engagement.openCounter(shop.id); greetShopper(shop); }
+  if(shop && !modalOpen()) { resetInputs(); atlas.manual(); if(shop.mall||shop.centre)audio.cue('shop-door'); retail.open(shop,{add,productId,walk}); if(shop.real)shopHelp.visit(shop.real); engagement.openCounter(shop.id); greetShopper(shop); }
 }
-shopButton.onclick=()=>browse();
+const openShop=()=>browse(undefined,shopButton.dataset.haven==='true');
+shopButton.onclick=openShop;
 mapButton.title='Map and place search';
 mapButton.setAttribute('aria-label','Map and place search');
 mapButton.onclick=()=>{if(!liftControl?.busy()){setHudMenu(false);audio.cue('map');atlas?.open(true);}};
@@ -1226,13 +1229,13 @@ const parkEvents=createParkEventUI({localPieces,watchMatch,
 const hideSeek=createHideSeekUI({
   button:seekButton,dialog:seekDialog,hud:document.querySelector('#seek-hud'),blind:document.querySelector('#seek-blind'),
   player,send:message=>social.sendActivity?.(message),room:()=>social.room?.(),onOpen:openRecreation,onClose:resumeWalk,canOpen:()=>!modalOpen(),
-  noise:event=>audio.huntNoise(event),crouch:toggleCrouch,resultMusic:audio.resultMusic,cue:audio.feedback,
-  place(x,z,spawn){
+  noise:event=>audio.huntNoise(event),crouch:toggleCrouch,pose:groundPose,resultMusic:audio.resultMusic,cue:audio.feedback,
+  place(x,z,spawn,y=0){
     if(spawn){
-      resetInputs();player.crouched=false;player.pose=0;groundCrouch(false,true);
+      resetInputs();player.manualPose=0;player.crouched=false;player.pose=0;groundCrouch(false,true);
       player.vx=player.vz=0;jumpRequested=false;seated=null;player.windup=0;
     }
-    Object.assign(player,{x,y:0,z});capsule?.place(x,0,z);
+    Object.assign(player,{x,y,z});capsule?.place(x,y,z);
   },
   transition(active){
     if(active){
@@ -1241,7 +1244,7 @@ const hideSeek=createHideSeekUI({
       for(let panel=openPanel();panel;panel=openPanel())panel.close();
       audio.interruptSpeech();
     } else {
-      groundCrouch(false,true);
+      player.manualPose=0;groundCrouch(false,true);
       resetInputs();
     }
   },
@@ -1250,9 +1253,17 @@ function groundCrouch(next,force=false){
   if(!capsule?.resize(next?crouchHeight:1.68,force))return false;
   player.crouched=next;player.pose=next?crouchPose:0;return true;
 }
+function groundPose(action){
+  if(bikes?.active()||seated||transitionSeat||hideSeek.locked()||hideSeek.hunter()||modalOpen()||!player.grounded||liftControl?.busy())return;
+  if(action==='crouch'){toggleCrouch();return;}
+  const value=action==='sit'?groundSit:groundLie;
+  if(player.crouched&&!groundCrouch(false))return;
+  player.manualPose=player.manualPose===value?0:value;
+  player.pose=player.manualPose;
+}
 function toggleCrouch(){
-  if(bikes?.active())return;
-  if(hideSeek.active()&&!hideSeek.locked()&&!modalOpen()&&player.grounded)groundCrouch(!player.crouched);
+  if(bikes?.active()||seated||transitionSeat||hideSeek.hunter())return;
+  if(!hideSeek.locked()&&!modalOpen()&&player.grounded){player.manualPose=0;groundCrouch(!player.crouched);}
 }
 let world;
 let playing = false;
@@ -1346,7 +1357,9 @@ function updateHint() {
   shopButton.hidden=!shop||inLift||onBike;
   liftButton.hidden=!nearLift||onBike;
   // Verb and shop name are set apart so a phone can put the name on its own smaller line.
-  const shopLabel=shop?.food?['Order at',shop.name]:['Browse',shop?.name];
+  const walkIn=isNkutoShop(shop)&&!shop.real;
+  if((shopButton.dataset.haven==='true')!==walkIn)shopButton.dataset.haven=String(walkIn);
+  const shopLabel=walkIn?['Walk inside',shop.name]:shop?.food?['Order at',shop.name]:['Browse',shop?.name];
   if (shop) actionLabel(shopButton,...shopLabel);
   const time=performance.now();
   const activity=gardenWalk.update(time);
@@ -1483,6 +1496,10 @@ function move(dt) {
     standUp();
     return 0;
   }
+  if(player.manualPose){
+    if(hasInput||atlas?.target()||jumpRequested||!player.grounded){player.manualPose=0;player.pose=0;}
+    else {player.vx=player.vz=0;player.pose=player.manualPose;return 0;}
+  }
   if(hideSeek.active())jumpRequested=false;
   if (jumpRequested) {
     if (player.grounded && !player.windup) player.windup = .105;
@@ -1527,7 +1544,7 @@ function move(dt) {
     player.yaw+=angleDelta(toward,player.yaw)*(1-Math.exp(-dt*4));
     player.facing=turnPlayer(player.facing,toward,dt,false);
   }
-  const speed = player.crouched?1.48:keys.has('shift') || stick.sprint || pad.sprint ? sprintSpeed : walkSpeed;
+  const speed = player.crouched?1.48:hideSeek.pace()?hideSeek.pace():keys.has('shift') || stick.sprint || pad.sprint ? sprintSpeed : walkSpeed;
   easePlayerVelocity(player,desiredMovement.x,desiredMovement.y,speed,dt);
 
   const oldX = player.x;
@@ -1693,7 +1710,7 @@ function interact(jumpIfIdle = false) {
   else if(seated&&!parkEventButton.hidden)parkEventButton.click();
   else if (seated) standUp();
   else if (!liftButton.hidden) liftButton.click();
-  else if (!shopButton.hidden) browse();
+  else if (!shopButton.hidden) openShop();
   else if (!seekButton.hidden) seekButton.click();
   else if (!piloloStickButton.hidden) piloloStickButton.click();
   else if (!parkEventButton.hidden) parkEventButton.click();
@@ -1706,12 +1723,20 @@ function interact(jumpIfIdle = false) {
   else if (jumpIfIdle) requestJump();
 }
 const gamepad = createVisitGamepad({
-  takeover: (pad, buttons, previous) => parkEvents.gamepad?.(pad, buttons, previous),
+  takeover: (pad, buttons, previous) => {
+    if(retail.showroom&&openPanel()===shopDialog){retail.showroom.gamepad(pad,buttons,previous);return true;}
+    if(!modalOpen()&&hideSeek.active()){
+      if(buttons[2]&&!previous[2])hideSeek.ability();
+      if(buttons[9]&&!previous[9])hideSeek.options();
+    }
+    return parkEvents.gamepad?.(pad,buttons,previous);
+  },
+  disconnect:()=>{parkEvents.clearPad();retail.showroom?.disconnect();},
   panel: () => openPanel() ?? (hudActions.classList.contains('menu-open') ? hudActions.querySelector('.hud-menu') : null),
   interact: () => interact(true),
   back: () => { const dialog = openPanel(); if(phoneDialog.open)phone?.back();else if (dialog) dialog.close(); else if(hudActions.classList.contains('menu-open'))setHudMenu(false);else if(hideSeek.active())toggleCrouch();else toggleSeat(); },
   phone: ()=>openPhone(),
-  talk: () => { if(!challengeButton.hidden&&!challengeButton.disabled)challengeButton.click();else if (!modalOpen() && !convo&&!hideSeek.active()) startConvo(); },
+  talk: () => { if(hideSeek.active())return;if(!challengeButton.hidden&&!challengeButton.disabled)challengeButton.click();else if (!modalOpen() && !convo&&!hideSeek.active()) startConvo(); },
   map: () => { if(hideSeek.active())return; if (mapDialog.open) mapDialog.close(); else if (!modalOpen()) mapButton.click(); },
   menu: () => { if (!modalOpen()&&!hideSeek.active()) hudMore.click(); },
   voice: active => social.gamepadMic?.(active),
@@ -1735,7 +1760,8 @@ window.addEventListener('keydown', event => {
   if (!world || modalOpen() || !hudMenu.hidden || liftControl?.busy() || event.altKey || event.metaKey || event.ctrlKey) return;
   const key = event.key.toLowerCase();
   if(hideSeek.active() && (key==='m'||key==='t'||key==='x'||key===' '))return;
-  if(key==='c'&&!event.repeat&&hideSeek.active()){event.preventDefault();toggleCrouch();return;}
+  if(hideSeek.active()&&key==='f'&&!event.repeat){event.preventDefault();hideSeek.ability();return;}
+  if(key==='c'&&!event.repeat&&!event.target.closest?.('input,textarea,select,[contenteditable]')){event.preventDefault();toggleCrouch();return;}
   if(key==='/'&&!event.repeat&&!event.target.closest?.('input,textarea,select,[contenteditable]')){event.preventDefault();audio.cue('map');atlas?.open(true);return;}
   if(key==='m' && !event.repeat){event.preventDefault();if(!mapDialog.open)audio.cue('map');atlas?.open();return;}
   if(event.code==='Space'&&world.courseLife.cartLocation().driving){event.preventDefault();keys.add(' ');return;}
@@ -1883,7 +1909,7 @@ async function run(profile, openVoice) {
     const height = canvas.clientHeight;
     if (!width || !height) return;
     const budget=quality.mode==='auto'?Math.sqrt(1800000/(width*height)):Infinity;
-    const ratio=raceView?raceView.ratio(width,height,quality.settings):Math.min(budget,quality.settings.ratio);
+    const ratio=raceView?Math.min(raceView.ratio(width,height,quality.settings),mobile()&&quality.mode==='auto'?1.06:Infinity):Math.min(budget,quality.settings.ratio);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1,ratio));
     renderer.setSize(width, height, false);
     camera.fov = width / height < .85 ? 72 : 58;
@@ -1911,6 +1937,7 @@ async function run(profile, openVoice) {
   audio.preload(emoteSounds);
   emoteControl=emotePicker({button:emoteButton,look:()=>profile?.look??0,send(id){
     if(hideSeek.active())return;
+    if(['crouch','sit','lie'].includes(id))return groundPose(id);
     const sound=showEmote(world.player,id,profile?.look??0);
     if(sound)audio.cue(sound);
     social.emote?.(id);
@@ -2165,7 +2192,7 @@ async function run(profile, openVoice) {
   if (entryPreview) {
     const {mountEntryPreview} = await import('./entry-preview.js');
     mountEntryPreview({ effects:entry, effect:visitParams.get('effect') });
-  } else {
+  } else if(!gamePageButton){
     entry.play(nextEntryEffect(),{ delay:420, motion:!matchMedia('(prefers-reduced-motion: reduce)').matches });
   }
   loader.done();
@@ -2185,11 +2212,12 @@ async function run(profile, openVoice) {
 
   let previous = 0;
   let accumulated = 0;
-  const clock=new Intl.DateTimeFormat('en-GB',{timeZone:selectedCity.timeZone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  const clock=()=>new Date().toTimeString().slice(0,5);
   let gaitSpeed = 0;
   renderer.setAnimationLoop(timestamp => {
     // Battery saver draws at most 30 frames a second.
-    const racing=parkEvents.racing();
+    const ocean=parkEvents.oceanView();
+    const racing=parkEvents.racing()||!!ocean;
     const cap=racing&&quality.mode==='auto'?0:quality.settings.fps;
     if(cap&&previous&&timestamp-previous<1000/cap-3)return;
     const dt = previous ? Math.min(.12, (timestamp - previous) / 1000) : fixedStep;
@@ -2205,13 +2233,19 @@ async function run(profile, openVoice) {
     }
     if(!racing)quality.sample(timestamp,dt);
     gamepad.tick();
+    if(retail.showroom){
+      social.tick(dt,0);
+      retail.showroom.render(renderer,dt);
+      countDrawnFrame(timestamp);
+      return;
+    }
     const minute=Math.floor(Date.now()/60000);
     const hunting=hideSeek.active();
     if(minute!==lastMinute||wasHunt!==hunting){
       wasHunt=hunting;
       // ?hour=7.5 pins the in-game clock, handy for checking light at any time of day.
       const pinned=new URLSearchParams(location.search).get('hour');
-      const value=pinned!==null&&!isNaN(+pinned)?`${String(Math.floor(+pinned)%24).padStart(2,'0')}:${String(Math.round((+pinned%1)*60)).padStart(2,'0')}`:clock.format(new Date());
+      const value=pinned!==null&&!isNaN(+pinned)?`${String(Math.floor(+pinned)%24).padStart(2,'0')}:${String(Math.round((+pinned%1)*60)).padStart(2,'0')}`:clock();
       localTime.textContent = value;
       const [hr,min]=value.split(':').map(Number);
       const hour=hunting?20.27:hostedCity ? hostedCity.settings.hour : roomTheme==='palm-after-dark'?19.8:hr+min/60;
@@ -2227,7 +2261,8 @@ async function run(profile, openVoice) {
       parkEvents.tick();
       social.tick(dt,0);
       parkEvents.renderSport(camera,dt);
-      world.renderRace(renderer,camera,parkEvents.raceActors());
+      if(ocean)renderer.render(ocean,camera);
+      else world.renderRace(renderer,camera,parkEvents.raceActors());
       countDrawnFrame(timestamp);
       return;
     }
@@ -2270,8 +2305,9 @@ async function run(profile, openVoice) {
     tickEmotes(dt);
     world.player.group.visible=!watchDialog.open&&!hideSeek.watching()&&!parkEvents.hidePlayer?.();
     if(restingPlayer && restingPlayer.avatar!==world.player){restingPlayer.dispose();restingPlayer=null;}
-    if(localAway && !restingPlayer)restingPlayer=createAwayRest(world.player,{clearance:awayRest.clearance});
-    restingPlayer?.update(dt,localAway,world.player.group.visible&&player.grounded&&player.pose===0&&gaitSpeed<.2&&!seated&&!transitionSeat&&!hunting&&!liftControl.busy());
+    skinHunter(world.player,hideSeek.hunter(),gaitSpeed);
+    if((localAway||player.manualPose) && !restingPlayer)restingPlayer=createAwayRest(world.player,{clearance:awayRest.clearance});
+    restingPlayer?.update(dt,localAway||player.manualPose,world.player.group.visible&&player.grounded&&(player.manualPose||player.pose===0&&!hunting)&&gaitSpeed<.2&&!seated&&!transitionSeat&&!liftControl.busy(),player.manualPose);
     world.fan.rotation.y += dt * 9;
     updateCamera(dt);
     world.cameraAt?.(camera.position,world.player?.group);

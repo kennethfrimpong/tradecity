@@ -1,3 +1,6 @@
+import { Line2 } from 'three/addons/lines/Line2.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import * as THREE from 'three';
 import {ballRadius,golfHeight,golfSurface,golfWorldPoint} from './lakeside-golf-rules.js';
 
@@ -10,21 +13,34 @@ function line(color,opacity,segments=false){
   const material=new THREE.LineBasicMaterial({color,transparent:true,opacity,depthWrite:false});
   return segments?new THREE.LineSegments(new THREE.BufferGeometry(),material):new THREE.Line(new THREE.BufferGeometry(),material);
 }
+function ribbon(color,width){
+  const mesh=new Line2(new LineGeometry(),new LineMaterial({color,linewidth:width,transparent:true,opacity:.96,depthWrite:false}));
+  mesh.frustumCulled=false;
+  return mesh;
+}
 function points(mesh,values){
+  if(mesh.isLine2){
+    mesh.visible=values.length>1;
+    if(mesh.visible){
+      mesh.geometry.dispose();
+      mesh.geometry=new LineGeometry().setPositions(values.flatMap(p=>p.toArray()));
+    }
+    return;
+  }
   mesh.geometry.dispose();
   mesh.geometry=new THREE.BufferGeometry().setFromPoints(values);
   mesh.visible=values.length>1;
 }
 
 export function shotArt(parent){
-  const preview=new THREE.Group(),arc=line(0xffedac,.86),roll=line(0x9bf5cf,.83),contour=line(0xa7e0d1,.48,true);
+  const preview=new THREE.Group(),arc=ribbon(0xffea98,4.5),roll=ribbon(0x66ffd0,4),contour=line(0xa7e0d1,.48,true);
   const tracer=line(0xfff4ce,.87);
   const history=new THREE.Float32BufferAttribute(new Float32Array(13*3),3);
   history.setUsage(THREE.DynamicDrawUsage);tracer.geometry.setAttribute('position',history);
   tracer.geometry.setDrawRange(0,0);tracer.frustumCulled=false;
-  const ring=(r,color)=>new THREE.Mesh(new THREE.RingGeometry(r-.04,r,48).rotateX(-Math.PI/2),
+  const ring=(r,color)=>new THREE.Mesh(new THREE.RingGeometry(r-.11,r,56).rotateX(-Math.PI/2),
     new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide,transparent:true,opacity:.9,depthWrite:false}));
-  const landing=ring(.65,0xffdf83),finish=ring(.39,0x99f5ce);
+  const landing=ring(.96,0xffdf83),finish=ring(.57,0x99f5ce);
   preview.add(arc,roll,contour,landing,finish);parent.add(preview,tracer);
   const particles=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.035,0),new THREE.MeshBasicMaterial(),20);
   parent.add(particles);particles.count=0;particles.frustumCulled=false;

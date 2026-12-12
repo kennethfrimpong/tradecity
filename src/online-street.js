@@ -1,3 +1,5 @@
+import {skinHunter} from './night-cast.js';
+import {isRestPose} from './hide-seek-layout.js';
 // The shared street on TradeCity's own room server (server/rooms.mjs). Turned on by `?online` in
 // the link, optionally with a name for a new guest: `?online=Kwasi` (a saved profile's name wins,
 // so two test windows need different origins, e.g. localhost and 127.0.0.1). Other players walk the street as
@@ -91,6 +93,7 @@ export function setupOnlineStreet({ scene, world, physics, player, tablePose, wa
     if (other.tag) { other.tag.userData.dispose(); }
     conceal(id,other);
     other.rest?.dispose();
+    if(other.avatar)skinHunter(other.avatar,null,0);
     other.avatar?.dispose();
     others.delete(id);
   }
@@ -408,8 +411,9 @@ export function setupOnlineStreet({ scene, world, physics, player, tablePose, wa
         } else avatar.animate(dt, gait, 0, Number(cart || pose === 1 || pose === 2), 0, false, pose);
         if(!type&&(pose===1||pose===2))tablePose?.(avatar);
         const talking = voice.isSpeaking(id);
-        if(other.away && !other.rest)other.rest=createAwayRest(avatar,awayRest);
-        other.rest?.update(dt,Boolean(other.away),pose===0&&gait<.2&&!talking&&!hideSeek?.active());
+        skinHunter(avatar,hideSeek?.hunter?.(id),gait);
+        if((other.away||isRestPose(pose)) && !other.rest)other.rest=createAwayRest(avatar,awayRest);
+        other.rest?.update(dt,other.away||isRestPose(pose),gait<.2&&(isRestPose(pose)||pose===0&&!talking&&!hideSeek?.active()),isRestPose(pose)?pose:0);
         const nearby=Math.hypot(x-player.x,z-player.z,y-player.y)<8;
         if(nearby && !cart && !hideSeek?.watching()){
           other.contact ??= physics.remoteCharacter(x,y,z);
@@ -421,9 +425,10 @@ export function setupOnlineStreet({ scene, world, physics, player, tablePose, wa
         }
         other.tag.position.y=other.rest?.tagHeight??(cart||pose===1||pose===2?1.53:2.05);
         other.tag.userData.state(talking?'speaking':other.away?'away':'active');
-        const near = !hideSeek?.active() && (talking || Math.hypot(x - player.x, z - player.z, y - (player.y ?? 0)) < TAG_NEAR);
+        const teammate = !hideSeek?.active() || hideSeek.teammate(id);
+        const near = teammate && (talking || Math.hypot(x - player.x, z - player.z, y - (player.y ?? 0)) < TAG_NEAR);
         other.tag.material.opacity += ((near ? 1 : 0) - other.tag.material.opacity) * Math.min(1, dt * 6);
-        other.tag.visible = !watchingTable?.() && !hideSeek?.active() && other.tag.material.opacity > .01;
+        other.tag.visible = !watchingTable?.() && teammate && other.tag.material.opacity > .01;
       }
     },
     caption: () => status === 'removed' ? 'Disconnected by a moderator' : '',

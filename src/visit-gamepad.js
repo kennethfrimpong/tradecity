@@ -8,7 +8,7 @@ export function createVisitGamepad(actions) {
   function tick() {
     const pad = activePad();
     if (!pad) {
-      if (active) actions.voice(false);
+      if (active){actions.voice(false);actions.disconnect?.();}
       active = null;
       previous = [];
       Object.assign(state, { x: 0, z: 0, lookX: 0, lookY: 0, sprint: false });
@@ -17,8 +17,15 @@ export function createVisitGamepad(actions) {
     if (active?.index !== pad.index) previous = [];
     active = pad;
     const buttons = pad.buttons.map(button => button.pressed);
-    // A game screen that reads the controller itself (the pool table) gets it whole.
+    const coach=document.querySelector('.coach[open]');
+    if(coach){
+      controllerMenuInput(coach,buttons,previous,()=>coach.close());
+      previous=buttons;actions.voice(false);
+      Object.assign(state,{x:0,z:0,lookX:0,lookY:0,sprint:false});
+      return;
+    }
     if (actions.takeover?.(pad, buttons, previous)) {
+      if(previous[4])actions.voice(false);
       previous = buttons;
       Object.assign(state, { x: 0, z: 0, lookX: 0, lookY: 0, sprint: false });
       return;

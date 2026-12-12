@@ -116,3 +116,15 @@ body[data-range-practice] :is(#visit-controls,.minimap,.nearby-action,.visit-mov
 .golf-forecast[data-warning=true]{color:#ffaf93}
 .lakeside-golf .golf-readings button{padding:3px 8px;min-height:34px}
 @media(max-height:540px){.lakeside-golf .golf-trims:not([hidden]){grid-template-columns:36px 36px 1fr 36px 36px}.lakeside-golf .golf-trims button{min-height:35px}}
+
+.lakeside-golf .golf-nav,.golf-zoom:not([hidden]){display:flex;gap:6px;margin-bottom:8px;align-items:center}
+.golf-nav button{flex:1;min-height:42px}
+.lakeside-golf .golf-map{background:#a6e6e1;color:#143339;border-color:#d4fffa}
+.lakeside-golf .golf-return.is-away{background:#cdee94;color:#132918;border-color:#daf7ab}
+.golf-zoom button{min-width:44px;flex:1}
+.golf-zoom output{min-width:50px;text-align:center}
+.golf-shortcuts{display:block;color:#ccdec8;margin-top:7px}
+.lakeside-top{box-sizing:border-box;top:max(14px,env(safe-area-inset-top));width:max-content}
+@media(max-width:700px){.lakeside-top{width:calc(100% - 18px)}.lakeside-panel .golf-shortcuts{display:none}}
+@media(max-height:580px){.lakeside-panel .golf-shortcuts{display:none}.golf-nav button,.golf-zoom button{min-height:34px}.lakeside-panel .golf-nav{margin-bottom:4px}}
+@media(max-height:510px) and (orientation:landscape){.lakeside-golf .lakeside-panel{max-height:calc(100dvh - 18px)}}

@@ -138,7 +138,7 @@ export function buildRoads(b,m){
       if(j%3===0)strip(-.1,offset,1.04,.16,.15,.16,m.lamp);
     }
   }
-  for(const [x,z,dx,dz] of [[143,23,0,1],[143,224,0,1],[-169,221,0,1],[-120,422,1,0],[-53,-15,1,0]]){
+  for(const [x,z,dx,dz] of [[143,23,0,1],[214,224,0,1],[-169,221,0,1],[-120,422,1,0],[-53,-15,1,0]]){
     for(let i=0;i<49;i++){
       if(i%12===0)continue;
       const X=x+i*3.65*dx,Z=z+i*3.65*dz;

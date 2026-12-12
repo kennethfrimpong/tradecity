@@ -417,7 +417,7 @@ async function worker() {
     },
   });
   const hunt=createHideSeek({send,requestBoard:readRank,record:rankResults,
-    onIsolation(room){if(canUseVoice(room))voice.refresh(room);},
+    onIsolation(room){roster(room);if(canUseVoice(room))voice.refresh(room);},
   });
   const recreation=createParkEvents({send,boardAudio,audience,requestBoard:readRank,record:rankResults});
   const chairs=createTableChairs(send,terrace,recreation,Date.now,audience);
@@ -492,7 +492,11 @@ async function worker() {
   function roster(room) {
     room.dirty = true;   // a newcomer needs everyone's position, even people standing still
     const message = JSON.stringify({ t: 'roster', players: [...room.players.values()].filter(p => p.name).map(p => [p.id, p.name, p.look, p.outfit ?? null, p.away, p.plate]) });
-    for (const p of room.players.values()) send(p.socket, message);
+    for (const p of room.players.values()) {
+      if(!p.hunt?.practice||!huntActive(p)){send(p.socket,message);continue;}
+      const players=[...p.hunt.players.keys()].map(a=>[a.id,a.name,a.look,a.outfit??null,false,a.plate]);
+      send(p.socket,{t:'roster',players});
+    }
   }
   function roomSummary(room) {
     return { id: room.id, name: displayName(room), capacity: capacityOf(room), worker: cluster.worker.id,
@@ -750,13 +754,39 @@ async function worker() {
       audience.tick(room);
       chairs.tick(room);
       hunt.tick(room,time);
-      if (!room.dirty) continue;
+      if (!room.dirty) {
+        // Release the last delayed frame even if everyone stops moving.
+        for(const round of room.hunts??[])if(round.phase==='seeking'){
+          for(const [viewer,state] of round.players){
+            if(state.frames?.[0]?.at<=time-4000){
+              let frame=state.frames.shift();
+              while(state.frames[0]?.at<=time-4000)frame=state.frames.shift();
+              send(viewer.socket,encodeSnapshot(frame.list));
+            }
+          }
+        }
+        continue;
+      }
       room.dirty = false;
       const placed=[...room.players.values()].filter(player=>player.at);
       if(placed.some(huntActive)){
         for(const viewer of room.players.values()){
-          const list=placed.filter(other=>huntCanSend(viewer,other)).map(player=>[player.id,...player.at]);
-          send(viewer.socket,encodeSnapshot(list));
+          const candidates=viewer.hunt?.practice&&huntActive(viewer)?[...viewer.hunt.players.keys()]:placed;
+          const list=candidates.filter(other=>huntCanSend(viewer,other)).map(player=>[player.id,...player.at]);
+          if(huntActive(viewer)&&viewer.hunt.players.get(viewer)?.tagged){
+            // Never transmit a live rival position to an eliminated client.
+            const queue=viewer.hunt.players.get(viewer).frames??=[];
+            queue.push({at:time,list});
+            if(queue.length===1&&!viewer.hunt.players.get(viewer).watchReady){
+              viewer.hunt.players.get(viewer).watchReady=true;
+              send(viewer.socket,encodeSnapshot([]));
+            }
+            if(queue[0].at<=time-4000){
+              let frame=queue.shift();
+              while(queue[0]?.at<=time-4000)frame=queue.shift();
+              send(viewer.socket,encodeSnapshot(frame.list));
+            }
+          }else send(viewer.socket,encodeSnapshot(list));
         }
       } else {
         const snapshot=encodeSnapshot(placed.map(player=>[player.id,...player.at]));

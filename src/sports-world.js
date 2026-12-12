@@ -1,4 +1,7 @@
-import { raceMotion } from './palm-circuit.js';
+import { Line2 } from 'three/addons/lines/Line2.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
+import { kartPresenter } from './palm-circuit.js';
 import { makeKart } from './racing-kart.js';
 import * as T from 'three';
 
@@ -115,10 +118,19 @@ function driveKarts(models,players,view,dt,board){
   const {state:s,seat,names,camera}=view;
   const staged=Math.max(0,(s.elapsed+7000)/1000+view.age);
   const taken=new Set();
-  const cars=camera?raceMotion(s,seat,view.command,view.age):s.cars;
+  const cars=camera?(models.presenter??=kartPresenter())(s,seat,view.command,view.now,dt):s.cars;
   cars.forEach((c,i)=>{
     const model=models[c.slot],{g,wheels}=model;
     taken.add(c.slot);
+    // Keep rolling after the official flag, even when the server freezes the final snapshot.
+    if(c.finish!=null){
+      model.rollout=model.start===s.started?Math.min(3.2,(model.rollout||0)+dt):0;
+      const u=model.rollout/3.2,distance=c.v*3.2*(u-u*u*.5);
+      const path=trackAt(c.s+distance,c.lane*(1-.35*u));
+      const tangent=Math.atan2(path.dz,path.dx),diff=tangent-c.yaw;
+      c={...c,x:path.x,z:path.z,yaw:c.yaw+Math.atan2(Math.sin(diff),Math.cos(diff))*Math.min(1,u*5),
+        s:c.s+distance,v:c.v*(1-u),lock:c.lock*(1-u),side:c.side*(1-u)};
+    }else model.rollout=0;
     const startX=-77-c.slot*5;
     const blend=smooth(staged,1,4.3),mounted=smooth(staged,.12,1);
     const fromPit=staged<4.3;
@@ -132,7 +144,9 @@ function driveKarts(models,players,view,dt,board){
     model.start=s.started;
     const turn=-angle-Math.PI/2;
     g.rotation.y+=Math.atan2(Math.sin(turn-g.rotation.y),Math.cos(turn-g.rotation.y))*(1-Math.exp(-dt*19));
-    g.rotation.z=-c.lock*.033;
+    const load=c.lock*c.v/24;
+    g.rotation.z+=(-load*.066+(c.side||0)*.008-g.rotation.z)*(1-Math.exp(-dt*12));
+    g.rotation.x+=((c.brake?.026:c.gas?-.009:0)*(c.v/20)-g.rotation.x)*(1-Math.exp(-dt*8));
     for(const wheel of wheels){
       wheel.rotation.order='YXZ';wheel.rotation.x-=c.v*dt/.15;
       if(wheel.position.z<0)wheel.rotation.y=-c.lock*.39;
@@ -202,16 +216,16 @@ function deliveryPose(person,lane,ball,t,dt,rolling){
   const bend=smooth(t,1.68,2.48)*(1-.72*follow);
   const distance=3.93*(1-step)+.39;
   const swing=t<1.62?lerp(.47,-.58,smooth(t,.52,1.62)):lerp(-.58,.72,smooth(t,1.62,2.97));
-  const height=1.05-.37*smooth(t,.5,1.4)+.39*smooth(t,1.2,1.8)-.73*smooth(t,1.8,2.5)+1.13*follow;
+  const height=1.14-.09*smooth(t,0,.4)-.37*smooth(t,.5,1.4)+.39*smooth(t,1.2,1.8)-.73*smooth(t,1.8,2.5)+1.13*follow;
   const desired=vec(0,height,distance-swing);
   ball.position.copy(desired);
   if(!person)return;
   const g=person.group;g.visible=true;
   g.position.copy(lane.localToWorld(vec(-.31,.001,distance)));
-  g.rotation.y=Math.PI;person.animate(dt,t>0&&t<2.2?1.73:0);
+  g.rotation.y=Math.PI-.12+step*.12;person.animate(dt,t>0&&t<2.2?1.73:0);
   const r=rig(person);if(!r)return;
   r.hips.position.y-=.25*bend;
-  r.spine.rotateX(.52*bend);
+  r.spine.rotateX(.09+.34*bend);
   const target=v=>lane.localToWorld(v);
   const plant=smooth(t,1.96,2.43);
   r.plant(target(vec(-.45,.082,.24)),plant);
@@ -250,9 +264,9 @@ function playLane(model,players,view,dt){
   ball.visible=true;ball.quaternion.identity();
   players.forEach((p,i)=>{
     if(!p||i===who)return;
-    p.group.visible=true;p.group.rotation.y=Math.PI;
-    p.group.position.copy(lane.localToWorld(vec((i-1.5)*.55,-.068,8.54)));
-    p.animate(dt,0,0,1,0,false,1);
+    p.group.visible=true;p.group.rotation.y=Math.PI+(i%2?.36:-.36);
+    p.group.position.copy(lane.localToWorld(vec(i%2?.98:-.98,-.068,6.33+Math.floor(i/2)*.9)));
+    p.animate(dt,0,Math.sin(performance.now()*.001+i)*.27,0,0,false,0);
   });
   deliveryPose(players[who],lane,ball,t,dt,rolling);
   if(rolling){
@@ -267,18 +281,49 @@ function playLane(model,players,view,dt){
     o.position.set(pinSpots[i][0],0,pinSpots[i][1]);o.quaternion.identity();apply(o,i+1);
     if(sweepT&&roll.standing&(1<<i))o.position.y+=.4*Math.sin(Math.min(1,sweepT/.86)*Math.PI);
   });
-  if(camera&&!dots.length)for(let i=0;i<21;i++)dots.push(oval(lane,lit(0xffd275),0,.01,-i*.87,.018,.009,.038));
-  dots.forEach((o,i)=>{
-    o.visible=!!camera&&!busy&&who===seat;
-    if(o.visible)o.position.x=lineX(aim,i/21);
-  });
+  // A screen-space ribbon stays wide enough to read all the way to the pins.
+  if(camera&&!dots.length){
+    const stroke=new Line2(new LineGeometry(),new LineMaterial({linewidth:7,color:0x79ffea,transparent:true,opacity:.89,depthTest:false,depthWrite:false}));
+    stroke.renderOrder=8;stroke.frustumCulled=false;
+    const end=new T.Mesh(new T.RingGeometry(.16,.255,36),new T.MeshBasicMaterial({color:0xffcd3f,side:T.DoubleSide,depthTest:false,depthWrite:false,transparent:true}));
+    end.renderOrder=9;end.rotation.x=-Math.PI/2;
+    const casing=new Line2(stroke.geometry,new LineMaterial({linewidth:11,color:0x052b34,transparent:true,opacity:.78,depthTest:false,depthWrite:false}));
+    casing.renderOrder=7;casing.frustumCulled=false;
+    lane.add(casing,stroke,end);dots.push(stroke,end,casing);
+  }
+  const guide=Boolean(camera&&!busy&&who===seat);
+  for(const obj of dots)obj.visible=guide;
+  if(guide){
+    const [stroke,end,casing]=dots;
+    const key=aim.aim+','+aim.hook;
+    if(model.guideKey!==key){
+      model.guideKey=key;
+      const path=[];
+      for(let i=0;i<=56;i++){
+        const u=i/56,x=lineX(aim,u);
+        path.push(x,.035,-deck*u);
+        if(Math.abs(x)>.56)break;
+      }
+      stroke.geometry.dispose();
+      casing.geometry=stroke.geometry=new LineGeometry().setPositions(path);
+      end.position.set(path.at(-3),.042,path.at(-1));
+      end.material.color.setHex(path.length<171?0xff7768:0xffcf53);
+    }
+  }
   if(!busy||frame>15)display('LANE '+(model.index+1)+'   /   '+(s.frame+1)+' of 10',names.map((n,i)=>(i===s.turn?'▶  ':'    ')+n+'   '+s.score[i]));
   if(!camera)return;
   const dolly=smooth(t,1.96,delivery+.23);
   const along=rolling?Math.min(16.3,u*deck*.94):0;
   const eye=vec(lerp(camera.aspect<.8?.26:.78,.06,dolly),lerp(1.77,.77,dolly),lerp(distanceForCamera(stepAt(t))+(camera.aspect<.8?.62:0),1.23,dolly)-along);
   const target=vec(camera.aspect<.8?-.13*(1-dolly):0,.22,-along-2.94);
-  look(camera,lane.localToWorld(eye),lane.localToWorld(target),lerp(camera.aspect<.8?65:55,47,along/16.3),260);
+  // Begin in front of the player, then lift over the shoulder to frame the delivery.
+  const wide=busy?smooth(t,0,.52):0;
+  const overhead=guide||busy?1-wide:0;
+  eye.lerp(vec(0,2.42,1.25),overhead);
+  eye.y+=1.72*Math.sin(overhead*Math.PI);
+  eye.x+=.86*Math.sin(overhead*Math.PI);
+  target.lerp(vec(0,.035,-5.64),overhead);
+  look(camera,lane.localToWorld(eye),lane.localToWorld(target),lerp(lerp(camera.aspect<.8?65:55,47,along/16.3),camera.aspect<.8?57:46,overhead),210);
 }
 const stepAt=t=>smooth(t,0,delivery);
 const distanceForCamera=f=>7.1-3.48*f;
@@ -296,20 +341,26 @@ function clubLife(scene){
     return people[key].person;
   };
   const walkers=[
-    [50,244,50,275,5.4],[116,250,116,272,5.4],[74,227,92,227],[56,233,58,246],[106,233,111,247],[85,244,96,244],
-    [-112,232,-87,232],[-90,218,-46,218],[70,219,112,219],[64,322,98,322],
+    [50,244,50,275,5.4],[112,249,112,252,5.4],[74,227,92,227],[56,233,58,246],[106,233,111,247],[85,244,96,244],
+    [-112,232,-87,232],[-90,218,-46,218],[64,221.3,87,221.3],[64,322,98,322],
+    [49,221,61,221],[97,221,117,221],[94,321.5,108,321.5],[58,321.7,72,321.7],
+    [62,397,78,397],[102,397.5,89,397.5],[124,316,124,368],
   ];
   return {get,tick(dt,p,time){
     for(const slot of Object.values(people))if(slot.person)slot.person.group.visible=false;
     walkers.forEach(([x,z,tx,tz,y=.08],i)=>{
       if(Math.hypot(x-p.x,z-p.z)>49)return;
       const a=get('walk'+i,i);if(!a)return;
-      const d=Math.hypot(tx-x,tz-z),cycle=d/1.21+5,t=(time+i*3.74)%(cycle*2);
-      const back=t>=cycle,k=Math.min(1,(t%cycle)*1.21/d);
+      const pace=1.09+.15*Math.sin(i*2.32);
+      const d=Math.hypot(tx-x,tz-z),cycle=d/pace+4+i%4,t=(time+i*3.74)%(cycle*2);
+      const back=t>=cycle,k=Math.min(1,(t%cycle)*pace/d);
       const mix=back?1-k:k;
       a.group.visible=true;a.group.position.set(lerp(x,tx,mix),y,lerp(z,tz,mix));
       a.group.rotation.y=Math.atan2(x-tx,z-tz)+(back?Math.PI:0);
-      a.animate(dt,k<1?1.21:0,Math.sin(time*.86+i)*.5);
+      if(k>=1&&i>=8){
+        a.group.rotation.y=lerp(a.group.rotation.y,z>390?Math.PI:0,Math.min(1,(t%cycle-d/pace)*2));
+      }
+      a.animate(dt,k<1?pace:0,Math.sin(time*.86+i)*.5);
     });
     if(Math.hypot(p.x+42,p.z-231)<80)for(let i=0;i<11;i++){
       const a=get('crowd'+i,i);if(!a)continue;

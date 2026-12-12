@@ -1,3 +1,4 @@
+import {teach} from './first-play.js';
 import { owareBoard } from './oware-seeds.js';
 export { owareBoard };
 import { calibrateNpcMatch, npcDifficultyPicker, npcMatchNote, npcMatchSettings } from './npc-difficulty-ui.js';
@@ -359,6 +360,7 @@ export function createTerraceUI({localPieces,watchMatch,button, dialog, player, 
     clearTimeout(timer);
     soloTurn();
     if(connected){action('sync');action('board',{game:selected});}
+    if(!canResume())teach(selected);
   }
   function canResume(){return solo!==null||myTable();}
   button.onclick=open;

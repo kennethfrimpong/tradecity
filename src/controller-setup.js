@@ -66,6 +66,10 @@ export function controllerPanel() {
       ['Left stick','Move'],['Right stick','Look'],[mapping.confirm,'Interact or jump'],[mapping.back,'Sit, stand, or back'],
       [mapping.talk,'Talk to a character'],[mapping.map,'Map'],[mapping.voice,'Hold to talk, or tap to mute in Open mic'],
       [mapping.sprint,'Jog'],[mapping.menu,'Menu'],['D-pad ↑','Open phone'],['D-pad','Move between menu choices'],
+      ['Sports','Left stick to aim or steer. Hold and release '+mapping.sprint+' to shoot or bowl.'],
+      ['Racing',mapping.sprint+' gas · '+(kind==='dualsense'?'L2':'LT')+' brake · '+mapping.map+' camera (kart)'],
+      ['Golf',mapping.talk+' ball · '+mapping.map+' course · Right stick zoom · Shoulders change club · Options leaves the round'],
+      ['After Dark',mapping.confirm+' tag · '+mapping.back+' crouch · '+mapping.talk+' power · Options opens round menu'],
     ].flatMap(([control, effect])=>[h('dt',control),h('dd',effect)]));
   }
   function checks() {

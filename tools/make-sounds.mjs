@@ -5,6 +5,7 @@
 //   --only=abena-hello,pay               make only these (others stay missing until a later run);
 //                                        a trailing * matches a prefix: --only=talk-*  or  --only=talk-staff*
 //   --no-voices                          skip the spoken lines (src/voice-lines.js, spoken with Eleven v4)
+//   --inventory                          print clip status and recording directions as JSON, no requests
 //   --voice-list                         print the full spoken-line queue as CSV without making requests
 // Needs ELEVENLABS_API_KEY in the environment or in .env.local (git-ignored).
 // Each clip is named by a hash of its prompt and settings, so editing a prompt makes a new clip
@@ -129,6 +130,16 @@ const pendingCast = withVoices ? uncast.filter(x => !only.length || picked(x.nam
 const missing = plan.filter(x => !existsSync(file(x)) && (x.voice ? withVoices : true) && (!only.length || picked(x.name)));
 const todo = [...new Map(missing.map(x => [x.id, x])).values()];
 const cost = x => x.voice ? x.say.length : x.seconds * 40;
+if (process.argv.includes('--inventory')) {
+  const rows = [...plan, ...uncast].filter(x => !only.length || picked(x.name)).map(x => ({
+    clip: x.name, take: x.take + 1, type: x.speaker ? 'Voice' : 'Effect',
+    status: !x.id ? 'Needs casting' : existsSync(file(x)) ? 'Recorded' : 'Missing',
+    script: x.say ?? x.prompt, subtitle: x.text, speaker: x.speaker,
+    seconds: x.seconds, loop: x.loop
+  }));
+  writeFileSync(1,JSON.stringify(rows)+'\n');
+  process.exit(0);
+}
 if (process.argv.includes('--voice-list')) {
   const csv = row => row.map(value => `"${String(value).replaceAll('"', '""')}"`).join(',');
   console.log(csv(['Status', 'Voice slot', 'Clip', 'Read', 'Subtitle', 'Characters']));

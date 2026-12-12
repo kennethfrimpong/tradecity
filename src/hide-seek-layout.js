@@ -1,18 +1,27 @@
 export const hideGame='hide-seek';
 export const hideRoles=['seeker','hider'];
-export const hideTime=35_000;
-export const seekTime=180_000;
+export const hideTime=55_000;
+export const seekTime=300_000;
 export const seekCapacity=8;
 export const crouchHeight=1.11;
 export const crouchPose=4;
-export const hideGate={id:'market-hide-seek',name:'Hide & Seek',description:'Market Lane after closing',x:24.2,z:31.3,yaw:Math.PI,pitch:.13};
-export const hidePlace={id:hideGate.id,name:hideGate.name,location:'Market Lane',category:'Recreation',
-  point:[hideGate.x,hideGate.z],look:[25.3,29.4],keywords:'hide and seek market game weekly leaderboard'};
-export const seekerStart=[24.2,29.95];
+export const hideGate={id:'market-hide-seek',name:'Hide & Seek',description:'After Dark · Sunset Arena',x:92,z:218.25,yaw:Math.PI,pitch:.13};
+export const hidePlace={id:hideGate.id,name:hideGate.name,location:'Sunset Arena',category:'Recreation',
+  point:[hideGate.x,hideGate.z],look:[92,220],keywords:'hide and seek market game weekly leaderboard'};
+export const seekerStart=[92,218.25];
+export const groundSit=13,groundLie=14;
+export const isRestPose=v=>v===groundSit||v===groundLie;
+export const monsters={
+  crab:{name:'Ironclaw',power:'Pincer',speed:8.1,duration:2600,cooldown:16500,delay:1100,reach:2.55},
+  spider:{name:'Nightweaver',power:'Skitter',speed:10.7,duration:2250,cooldown:14500,delay:840,reach:1.85},
+  widow:{name:'Bell Widow',power:'Rush',speed:9.4,duration:3200,cooldown:15500,delay:900,reach:1.72},
+  porter:{name:'Hollow Porter',power:'Lantern',speed:7.4,duration:4300,cooldown:17000,delay:1200,reach:2.9},
+  echo:{name:'The Echo',power:'Lunge',speed:11.8,duration:1650,cooldown:12500,delay:680,reach:1.95}
+};
 export const hiderStarts=[[23,32.0],[24.15,32.1],[25.4,32.2],[26.6,32.1],[24.15,33.25],[23.03,33.15],[25.4,33.35]];
 export const spectatorStart=[24.2,53.0];
-export const nearHideGate=(x,z,y)=>Math.abs(y)<.65&&Math.hypot(x-hideGate.x,z-hideGate.z)<3.35;
-export const inHideArena=(x,z)=>z>=24.2&&z<=55.1&&x>=14.5&&x<=(z<41?33.35:36.55);
+export const nearHideGate=(x,z,y)=>Math.abs(y)<.65&&Math.min(Math.hypot(x-hideGate.x,z-hideGate.z),Math.hypot(x-24.2,z-31.3))<3.35;
+export const inHideArena=(x,z)=>Number.isFinite(x)&&Number.isFinite(z)&&x>=-164&&x<=209&&!(x>137&&z<276)&&z>=-65&&z<=415;
 
 // [x, z, width, depth, base, top]. The booth entrances stay open on both ends.
 export const huntProps=[
@@ -32,10 +41,7 @@ export const huntProps=[
   {kind:'screen',box:[30.05,53.25,2.7,.16,0,1.71]},
   {kind:'crate',box:[20.6,52.9,1.08,1.4,0,1.12]},
 ];
-export const huntBounds=[
-  [14.34,39.7,.24,31.15,0,2.2],[33.52,32.47,.22,16.62,0,2.2],
-  [36.69,48.04,.22,14.14,0,2.2],[23.96,24.05,19.3,.27,0,2.2],[25.54,55.23,22.57,.26,0,2.2],
-];
+export const huntBounds=[];
 export const huntShutters=[[20.5,39.9],[29.2,39.7],[31.7,34.8]];
 const marketCover=[
   [14.1,35.3,.35,11.2,0,2.7],[33.7,35.4,.32,10.4,0,3.2],

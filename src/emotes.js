@@ -120,6 +120,7 @@ export function emotePicker({ button, look, send }) {
     const call = petCall(look());
     panel.innerHTML = emotes.map((emote, index) =>
       `<button type="button" role="menuitem" data-emote="${emote.id}" title="${emote.label} · ${index + 1}" aria-label="${emote.label}">${emote.icon}</button>`).join('') +
+      ['Sit','Lie down','Crouch'].map((title,i)=>'<button type="button" role="menuitem" class="emote-call emote-pose" data-emote="'+['sit','lie','crouch'][i]+'">'+title+'</button>').join('')+
       (call ? `<button type="button" role="menuitem" class="emote-call" data-emote="call" title="${call.label} · B">${call.label}<kbd>B</kbd></button>` : '');
   }
   function open(show = panel.hidden) {

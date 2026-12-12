@@ -12,12 +12,12 @@ export async function boulevardTraffic(scene,parked){
   });
   const cars=[],routes=cityLanes();
   for(const [index,route] of routes.entries()){
-    const n=index===2?8:12;
+    const n=Math.min(22,Math.ceil(route.length/(index===2?26:30)));
     for(let i=0;i<n;i++){
       const id=cars.length;
       const car=copy(id);
       car.group.position.set(0,0,0);
-      const s=route.length*(i+.26)/n;
+      const s=route.length*(i+.33+.18*Math.sin(i*3.8+index))/n;
       const position=route.at(s,new T.Vector3());
       cars.push({...car,route,s,position,id:id+20,pace:6.6+1.8*Math.sin(i*5),speed:5,
         ahead:new T.Vector3(),forward:new T.Vector3()});

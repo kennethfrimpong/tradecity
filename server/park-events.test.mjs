@@ -268,3 +268,22 @@ test('independent lane sessions share live states with the aisle, while rejectin
   assert.deepEqual(last(a,'park-grounds').games.map(v=>v.state.lane),[11]);
   assert.deepEqual(last(b,'park-grounds').games.map(v=>v.state.lane),[0]);
 });
+
+test('kart controls apply to their seat, in order and only within their own round',()=>{
+  const {a,b,room,events:activity,advance}=roomFixture();
+  const [x,z]=events.kart.point;
+  a.at=b.at=[x,0,z];
+  for(const p of [a,b])activity.receive(p,{t:'park-play',game:'kart',mode:'multiplayer'});
+  activity.receive(a,{t:'park-start'});
+  activity.tick(room,advance(7000));
+  const {started:round,cars}=a.parkEvent.state;
+  const cmd={t:'park-drive',gas:true,brake:false,steer:.2,round,seq:1};
+  activity.receive(a,cmd);assert.equal(cars[0].steer,.2);
+  activity.receive(a,{...cmd,seq:2,steer:.3});assert.equal(cars[0].steer,.2);
+  advance(70);
+  for(const patch of [{seq:1},{seq:2,round:round-10},{seq:2,brake:true},{seq:undefined}]){
+    activity.receive(a,{...cmd,steer:.8,...patch});assert.equal(cars[0].steer,.2);
+  }
+  activity.receive(a,{...cmd,seq:2,steer:.4});assert.equal(cars[0].steer,.4);
+  assert.equal(cars[1].steer,0);
+});

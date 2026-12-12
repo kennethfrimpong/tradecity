@@ -1,3 +1,4 @@
+import {teach} from './first-play.js';
 import { gameLobby,resultAction, resultPresenter } from './match-presentation.js';
 import { h } from './business/kit.js';
 import { roomCodeLink } from './room-code.js';
@@ -101,7 +102,7 @@ export function createMazeUI({button,dialog,strip,player,send,room,onOpen,onClos
     draw();
     dialog.querySelector('h1').focus();
   }
-  button.onclick=()=>{notice='';show();};
+  button.onclick=()=>{notice='';show();if(dialog.open&&!practice&&state.phase!=='running')teach('maze');};
   strip.onclick=()=>{if(!dialog.open&&canOpen())show();};
   dialog.addEventListener('close',onClose);
   function receive(message){

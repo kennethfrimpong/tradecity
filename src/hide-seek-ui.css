@@ -30,3 +30,20 @@
   .seek-status {justify-self:center;gap:7px;font-size:.77rem}
   [data-hide-seek] #voice-talk {bottom:max(132px,calc(env(safe-area-inset-bottom) + 114px));}
 }
+.seek-warning:not(:empty){background:#291326ef;border:1px solid #ed9773;border-radius:8px;color:#ffe8b8;padding:8px 12px;justify-self:center;text-align:center}
+.seek-warning:empty{display:none}
+.seek-controls button:disabled{opacity:.75}
+#seek-dialog .park-event-tabs{margin:14px 20px 0}
+@media(pointer:coarse),(max-width:730px){
+ .seek-hud{grid-template-rows:auto auto 1fr}
+ .seek-controls{grid-row:3;justify-self:center;align-self:end}
+ .seek-status{white-space:normal}
+}
+@media(pointer:coarse),(max-width:730px){
+  .seek-controls{align-self:start;grid-row:3}
+  .seek-hud .seek-controls button{min-height:44px}
+  .seek-warning{grid-row:2}
+}
+@media(max-height:480px){
+ .seek-hud .seek-controls{justify-self:end;align-self:start}
+}

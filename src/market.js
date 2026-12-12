@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { parkBackdropTrees, parkTrees } from './accra-park-layout.js';
+import {makeCrowns} from './canopy.js';
 import { grove } from './garden-layout.js';
 import { eastTrees } from './east-junction-layout.js';
 import { installDistanceCull } from './distance-cull.js';
@@ -57,13 +58,23 @@ export async function furnishMarket(scene) {
   });
   // Every tree, plant, crate and chair of one kind is drawn together: each part of the model
   // becomes one InstancedMesh (split by whether it casts shadows) instead of a clone per spot.
-  const placements=new Map();
+  const placements=new Map(),bases=[];
   const transform=new THREE.Object3D();
   function place(id,x,y,z,height,angle,shadows=true) {
     const {height:original} = models.get(id);
     transform.position.set(x,y,z);
     transform.rotation.set(0,angle,0);
-    transform.scale.setScalar(height/original);
+    const scale=height/original;
+    const variety=.5+.5*Math.sin(x*7.13+z*13.76);
+    if(id==='acacia'){
+      // Broad, spreading umbrellas alternate with upright, narrower street trees.
+      const width=variety<.31?.61:variety>.74?1.28:1;
+      bases.push({x,y,z,h:height,aspect:width});
+      transform.scale.set(scale*width,scale,scale*width*(.86+.22*variety));
+    }else if(id==='palm'){
+      transform.rotation.z=(variety-.5)*.12;
+      transform.scale.set(scale*(.88+variety*.3),scale,scale*(1.2-variety*.26));
+    }else transform.scale.setScalar(scale);
     transform.updateMatrix();
     const key=id+(shadows?':shadow':':flat')+(z>194?':south'+Math.floor(z/100):'');
     if(!placements.has(key))placements.set(key,{id,shadows,matrices:[]});
@@ -72,27 +83,40 @@ export async function furnishMarket(scene) {
   const breeze={value:0};
   const windEnabled=!matchMedia('(prefers-reduced-motion: reduce)').matches;
   function animateCanopy(part,mesh){
-    if(!windEnabled)return;
+
     const mat=part.material.clone();
+    mat.customProgramCacheKey=()=> 'tree-wind-v2';
     part.geometry.computeBoundingBox();
     const box=part.geometry.boundingBox,height=Math.max(.01,box.max.y-box.min.y);
     mat.onBeforeCompile=shader=>{
       shader.uniforms.treeTime=breeze;
       shader.uniforms.treeHeight={value:height};
       shader.uniforms.treeBase={value:box.min.y};
-      shader.vertexShader='uniform float treeTime,treeHeight,treeBase;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      shader.vertexShader='varying vec2 leafShade; uniform float treeTime,treeHeight,treeBase;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         float crown=smoothstep(.38,1.,(position.y-treeBase)/treeHeight);
-        float phase=treeTime+dot(instanceMatrix[3].xz,vec2(.19,.23));
-        transformed.x+=treeHeight*crown*(sin(phase)*.008+sin(phase*1.57+position.z)*.003);
-        transformed.z+=treeHeight*crown*sin(phase*.79)*.004;
+        vec2 site=instanceMatrix[3].xz;
+        float phase=treeTime+dot(site,vec2(.19,.23));
+        float gust=smoothstep(-.38,.96,sin(.62*treeTime+dot(site,vec2(.043,.078))));
+        float sway=(.008+.013*gust)*sin(phase)+.003*sin(phase*2.1+position.z);
+        float flutter=.003*gust*sin(phase*4.3+dot(position.xz,vec2(6.,8.)));
+        float farFade=1.-smoothstep(23.,90.,distance(site,cameraPosition.xz));
+        transformed.x+=treeHeight*crown*(sway+flutter*farFade);
+        transformed.z+=treeHeight*crown*(sin(phase*.79)*.005+flutter*farFade);
+        leafShade=vec2(fract(sin(dot(floor(site),vec2(7.4,33.1)))*734.51),crown);
+      `);
+      shader.fragmentShader='varying vec2 leafShade;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+        #include <color_fragment>
+        float foliage=smoothstep(.006,.06,diffuseColor.g-diffuseColor.b);
+        vec3 tone=mix(vec3(.65,.94,.78),vec3(1.29,1.12,.74),leafShade.x);
+        diffuseColor.rgb*=mix(vec3(1.),tone*(.82+.37*leafShade.y),foliage);
       `);
     };
     mesh.material=mat;
-    mesh.onBeforeRender=()=>{breeze.value=performance.now()*.001;};
+    mesh.onBeforeRender=()=>{breeze.value=windEnabled?performance.now()*.001:0;};
   }
   function buildInstances(){
-    const instance=new THREE.Matrix4(),treeBatches=[];
+    const instance=new THREE.Matrix4(),treeBatches=[],crowns=makeCrowns(scene,bases,windEnabled);
     for(const {id,shadows,matrices} of placements.values()){
       const {pivot}=models.get(id);
       pivot.updateMatrixWorld(true);
@@ -100,7 +124,7 @@ export async function furnishMarket(scene) {
       const parts=[],far=[];
       if(tree){
         const bounds=new THREE.Box3().setFromObject(pivot).getBoundingSphere(new THREE.Sphere());
-        bounds.radius*=1.1; // include the moving canopy
+        bounds.radius*=1.16; // include the moving canopy
         treeBatches.push({id,parts,far,shadows,bounds:matrices.map(m=>bounds.clone().applyMatrix4(m))});
       }
       pivot.traverse(part=>{
@@ -137,6 +161,7 @@ export async function furnishMarket(scene) {
       view.setFromProjectionMatrix(clip);
       const {x,y,z}=camera.position;
       const indoor=inArena(x,z)&&z>229&&y<13&&y>0;
+      crowns.pack(camera,view,race,indoor);
       const reach=race?115:camera.far;
       const detail=Math.max(20,Math.min(45,24*65/(camera.fov||65)));
       for(const {parts,far,bounds,shadows} of treeBatches){
@@ -171,7 +196,7 @@ export async function furnishMarket(scene) {
       previous.call(this,renderer,sceneArg,camera,...rest);
       pack(camera);
     };
-    return {trees:treeBatches.flatMap(batch=>[...batch.parts,...batch.far].map(part=>part.mesh)),pack};
+    return {trees:[crowns.cards,...treeBatches.flatMap(batch=>[...batch.parts,...batch.far].map(part=>part.mesh))],pack};
   }
   for(const [id,x,z,h,angle] of [['acacia',-10.5,5.85,5.4,.6],['acacia',14.7,6.6,5.35,-.8],['palm',-17,1.8,5.2,-1.55],['acacia',-19,-8.9,7.6,1],['palm',9,-8.6,8.3,-.8],['palm',22,19.4,6.7,-.3],['acacia',-23,15.7,6.4,2.3]])place(id,x,0,z,h,angle);
   for(const [i,[x,z]] of grove.entries()){

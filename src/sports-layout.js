@@ -1,6 +1,6 @@
 // One metre per unit. These coordinates are used by pedestrians, the atlas,
 // collision geometry, race officials and both spectator and participant cameras.
-export const district={left:-163,right:137,front:194,back:414};
+export const district={left:-163,right:208,front:194,back:414};
 export const arena={left:41,right:121,front:224,back:279};
 export const inArena=(x,z)=>x>41&&x<121&&z>224&&z<279;
 export const gates=[-103,-19];
@@ -11,12 +11,14 @@ export const foul=254.5;
 export const laneAt=(x,z)=>Math.abs(z-248.7)<=3.6&&x>=64.9&&x<=97.8?Math.max(0,Math.min(laneCount-1,Math.round((96.4-x)/2.8))):-1;
 export const laneSeat=i=>[laneX(i),foul-6.6];
 export const sportsPlaces=[
+ ['archery','East Field · Archery',172,302.56,'Take the east road past Sunset Arena. Three arrows at each of four distances.'],
+ ['boat','East Beach · Speedboats',201,303.56,'Follow the eastern pier to race or cruise the coast.'],
  ['arena','Sunset Arena',81,221,'Enter the bowling hall, café and upstairs arcade.'],
  ['grandstand','Palm Grandstand',-40,225,'Watch live races from the main straight.'],
  ['boardwalk','Marina Gardens',84,321,'Follow the waterside walk past the food kiosks.'],
  ['garage','Pit Lane',-91,232,'Meet the drivers at the garages.'],
 ].map(([id,name,x,z,summary])=>({id:'park-'+id,name,point:[x,z],look:[x,z+6],location:'Entertainment District',category:'Park recreation',summary,activity:summary}));
-export const sportsLocation=(x,z)=>z<194?null:inArena(x,z)?'Sunset Arena':z<215?'Entertainment Boulevard':x<19?'Palm Motor Park':z>306?'Marina Gardens':'Arena Plaza';
+export const sportsLocation=(x,z)=>z<194?null:inArena(x,z)?'Sunset Arena':z<215?'Entertainment Boulevard':x>196&&z>276?'East Beach':x>137&&z>276?'East Field · Archery':x<19?'Palm Motor Park':z>306?'Marina Gardens':'Arena Plaza';
 
 const nodes=[
  [-58,248],[-26,248],[-6,253],[4,271],[0,288],[-19,295],[-39,286],[-61,283],
@@ -77,6 +79,10 @@ export function nearestTrack(x,z,hint){
   return {s:s+(x-nearest.x)*dx+(z-nearest.z)*dz,lane:(z-nearest.z)*dx-(x-nearest.x)*dz,dx,dz};
 }
 export const districtTrees=[];
+for(let j=0;j<12;j++){
+  for(const x of [141,204])districtTrees.push([x+Math.sin(j*1.3),304+j*8.2,7+j%4,j%3===1]);
+  districtTrees.push([143+5.4*j,397+j%2*4,7+j%5,false]);
+}
 for(let x=-155;x<133;x+=9){
   if(!gates.some(v=>Math.abs(v-x)<4)&&[30,81,94,128.5,-145,44].every(v=>Math.abs(v-x)>5) && (x< -142||x> -115)){
     districtTrees.push([x,198,7,true],[x,215,6.5,true]);
@@ -89,9 +95,11 @@ for(let z=222;z<405;z+=9){
 }
 for(let i=0;i<145;i++){
   const x=-150+(i*73.391%160),z=260+(i*47.031%139);
-  if(Math.abs(nearestTrack(x,z).lane)>14)districtTrees.push([x,z,5+i%5,i%6===0]);
+  if(!(x>10&&x<24&&z>288&&z<321)&&Math.abs(nearestTrack(x,z).lane)>14)districtTrees.push([x,z,5+i%5,i%6===0]);
 }
 for(let i=0;i<54;i++){
   const a=i*Math.PI/27;
-  districtTrees.push([83+44*Math.cos(a),363+40*Math.sin(a),6+i%5,i%4===0]);
+  const x=83+44*Math.cos(a),z=363+40*Math.sin(a);
+  if(z>396&&x>55&&x<109||z<327&&[58,72,94,108].some(k=>Math.abs(x-k)<4.9))continue;
+  districtTrees.push([x,z,6+i%5,i%4===0]);
 }

@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="initial-scale=1,width=device-width,viewport-fit=cover">
+<title>Nkuto Haven · TradeCity store preview</title>
+<style>
+:root{--tc-body:Arial, sans-serif;color-scheme:light}body{background:#3c2418;color:#fff9e8;margin:0;font:16px/1.4 var(--tc-body)}
+canvas{display:block;width:100vw;height:100dvh;position:fixed;inset:0}
+main{position:relative;max-width:1040px;margin:0 auto;padding:30px}
+h1{font:42px Georgia}button{background:#f7deb2;color:#301c10;padding:14px;border:0;border-radius:12px;font:bold 16px Arial;cursor:pointer}
+#list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:16px}
+#list img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:9px;margin-bottom:8px}
+</style></head><body><canvas></canvas>
+<main hidden><button id="enter">Walk inside →</button><h1>Nkuto Haven</h1><p>Pick an item to inspect it in 3D. Your bag is local to this preview. Product links open the merchant’s website.</p><section id="list"></section></main>
+<dialog id="shop-counter" aria-label="Nkuto Haven store preview"></dialog>
+<script type="module" src="./main.js"></script></body></html>

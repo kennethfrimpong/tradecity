@@ -1,3 +1,4 @@
+import {marketWalk} from './market-walk.js';
 import {commerceRoads,southRoads} from './city-roads.js';
 import {buildGallery} from './arena-gallery.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -155,7 +156,7 @@ function boulevard(b,m){
   const grass=new T.MeshStandardMaterial({color:0x617e46,map:turf,roughness:1});
   b.floor(-13,304,300,220,.002,grass,.18);
 
-  for(const [x,z,w,d] of [[-163,304,.3,220],[137,304,.3,220],[-13,414,300,.3],[-136,194,54,.24],[-61,194,72,.24],[-4.5,194,17,.24]]){
+  for(const [x,z,w,d] of [[-163,304,.3,220],[137,235,.3,82],[-13,414,300,.3],[-136,194,54,.24],[-61,194,72,.24],[-4.5,194,17,.24]]){
     b.block(x,z,w,d,0,4,true);
     b.box(x,.47,z,w,.93,d,m.green);
   }
@@ -233,13 +234,142 @@ function boulevard(b,m){
       if(i%3===1&&i!==13)b.block(x+1.39,z,1.86,4.55,0,1.6,true);
     }
   }
-  for(const x of [58,72,94,108]){
-    b.wall(x,1.2,317,9,2.4,4,teal);
-    b.box(x,2.8,317,10,.77,5.7,night);
-    b.box(x,1.5,319.05,8,.92,.14,m.window);
-    b.box(x,1,319.27,8,.13,.57,m.oak);
-    sign(b,['WAAKYE WURA','JUICE BAR','NKUTO HAVEN','COFFEE'][[58,72,94,108].indexOf(x)],x,2.8,319.87,7.6,.72,'#11272b','#fff1af',true);
+  const linen=paint(0xf7e0b2),ochre=paint(0xd68b39),jade=paint(0x3a7554);
+  // The retail arcades meet the existing reservoir walk at both ends.
+  for(const [mid,depth,row,dir,gaps] of [[319.25,17.5,317,1,[50,65,83,101,116]],[403,10,402,-1,[52,68,82,96,112]]]){
+    b.floor(83,mid,78,depth,.041,m.paver[1],.055);
+    for(const z of [row+dir*6.25,row+dir*6.5])b.box(83,.048,z,76,.009,.10,m.curb,flat);
+    for(const x of gaps){
+      const z=row+dir*2;
+      b.wall(x,.31,z,1.83,.55,1.03,m.curb);
+      b.box(x,.64,z,1.61,.28,.84,jade);
+      for(const dx of [-.6,0,.6])b.cylinder(x+dx,.83,z,.21,.28,.18,dx?ochre:linen,flat,8);
+      b.cylinder(x,2.16,z,.049,.078,3.91,m.iron,flat,10);
+      b.cylinder(x,4.13,z,.34,.27,.22,m.lamp,flat,16);
+      b.cylinder(x,4.28,z,.13,.42,.13,night,flat,16);
+      for(const dx of [-.87,.87])b.box(x+dx,.28,z+dir*.81,.13,.4,.36,m.iron);
+      for(let j=0;j<3;j++)b.box(x,.5,z+dir*(.66+.15*j),2.16,.065,.126,m.oak);
+      b.block(x,z+dir*.81,2.16,.46,0,.53);
+    }
   }
+  for(const {x,z,color,face,name,slot} of marketWalk){
+    const trim=paint(color),front=z+face*2;
+    b.floor(x,z+face*1.7,10.4,8.6,.054,m.paver[2],.08);
+    b.wall(x,1.29,z,9,2.58,4,trim);
+    b.box(x,2.84,z,9.8,.65,5.4,night);
+    b.box(x,1.64,front+face*.05,8.5,1.6,.075,m.window);
+    b.box(x,1,front+face*.27,8.48,.13,.57,m.oak);
+    for(let i=-4;i<=4;i++){
+      b.box(x+i,2.43,front+face*.61,.997,.14,1.34,i%2?m.paint:trim,{rotation:[.15*face,0,0]});
+      b.box(x+i,2.21,front+face*1.22,.997,.27,.05,i%2?m.paint:trim);
+      const productX=x+i*.87,pz=front+face*.275;
+      const pack=[ochre,linen,trim,jade][(i+4)%4];
+      if(slot==='kente-threads'){
+        for(let j=0;j<4;j++)b.box(productX,1.109+j*.078,pz,.61-j*.04,.076,.29,[linen,teal,ochre,trim][(j+i+4)%4]);
+      }else if(slot==='kasa-mobile'){
+        b.box(productX,1.11,pz,.38,.08,.29,m.silver);
+        b.box(productX,1.31,pz,.216,.391,.048,night,{rotation:[-face*.25,0,0]});
+        b.box(productX,1.321,pz+face*.033,.187,.323,.006,i%2?aqua:amber,{rotation:[-face*.25,0,0]});
+      }else if(['skin-gourmet','glow-salon'].includes(slot)){
+        const h=i%2?.16:.31;
+        b.cylinder(productX,1.066+h*.5,pz,.126,.128,h,ochre,flat,16);
+        b.cylinder(productX,1.066+h*.52,pz,.129,.13,h*.57,linen,flat,16);
+        b.cylinder(productX,1.092+h,pz,.137,.137,.056,night,flat,16);
+      }else if(['sweet-bread','ama','chale-chicken','akwaaba-burger'].includes(slot)){
+        b.cylinder(productX,1.103,pz,.23,.18,.076,linen,flat,14);
+        b.mesh(new T.SphereGeometry(.187,12,7,0,Math.PI*2,0,Math.PI/2),i%3?ochre:trim,productX,1.14,pz);
+      }else if(slot==='table-and-token'||slot==='everyday-supermarket'){
+        b.box(productX,1.257,pz,.38,.382,.22,pack);
+        b.box(productX,1.29,pz+face*.115,.27,.121,.019,m.paint);
+      }else{
+        b.cylinder(productX,1.25,pz,.111,.081,.36,pack,flat,12);
+        b.cylinder(productX,1.435,pz,.122,.122,.027,linen,flat,12);
+        b.box(productX,1.49,pz,.023,.14,.023,orange);
+      }
+    }
+    for(const dx of [-4.2,-1.4,1.4,4.2])b.box(x+dx,1.63,front+face*.11,.075,1.62,.056,m.iron);
+    b.box(x,1.91,front+face*.14,7.96,.042,.069,m.lamp);
+    for(const dx of [-2.57,0,2.57]){
+      b.box(x+dx,1.54,front+face*.11,1.9,.44,.016,night);
+      for(let j=0;j<3;j++)b.box(x+dx-.12,1.41+j*.12,front+face*.128,1.46-j*.18,.022,.015,linen);
+    }
+    sign(b,name.toUpperCase(),x,2.87,z+face*2.72,8.6,.68,'#11272b','#fff1af',face===1);
+  }
+  // After Dark meeting arch, clear path through to the arena.
+  for(const dx of [-3,3]){
+    b.wall(92+dx,2.26,220,.42,4.52,.65,night);
+    b.box(92+dx,2.26,219.64,.104,4.4,.055,amber);
+  }
+  b.box(92,4.24,220,6.8,1.12,.75,night);
+  sign(b,'AFTER DARK   /   HIDE & SEEK',92,4.24,219.6,6.4,.84,'#231630','#ffac70');
+  // Open the old kart enclosure sightline. East Field has a road entrance of its own.
+  b.floor(172.5,345,71,138,.003,grass,.12);
+  for(const [x,z,w,d] of [[172.5,276,71,.26],[172.5,414,71,.26],[208,345,.28,138]]){
+    b.block(x,z,w,d,0,4,true);b.box(x,.52,z,w,1.02,d,m.green);
+  }
+  const meadow=new T.MeshStandardMaterial({color:0x799951,map:turf,roughness:1});
+  for(let j=0;j<14;j++)b.floor(172,306+6*j,44,6,.027,j%2?meadow:grass,.04);
+  b.floor(172,299.5,53,7,.078,m.paver[2],.078);
+  b.floor(172,304,45,3,.085,m.oak,.09);
+  for(let i=0;i<7;i++)b.box(172,.089,302.63+i*.45,45,.009,.017,night,flat);
+  b.floor(172,294,11,5,.081,m.paver[2],.08);
+  b.floor(201,305,6,21,.073,m.paver[1],.07);
+  b.floor(199,300,11,4,.076,m.paver[1],.08);
+  for(let i=-5;i<=5;i++)b.box(172,.082,288+i*.78,4.4,.016,.37,m.paint,flat);
+  for(const s of [-1,1]){
+    const x=172+s*21.5;
+    for(let j=0;j<21;j++)b.box(x,.73,305+j*4,.135,1.45,.135,m.oak);
+    for(const y of [.44,1.09])b.box(x,y,345,.08,.16,80,m.oak);
+    b.block(x,345,.19,80,0,1.24);
+    for(const z of [323,337,355,375]){
+      const stripe=172+s*18.5;
+      b.box(172,.047,z,42,.014,.07,m.paint,flat);
+      b.box(stripe,.49,z,2.6,.85,.18,night);
+      sign(b,(z-305)+' M',stripe,.5,z-.105,2.45,.64);
+      b.cylinder(x,.95,z,.064,.075,4.97,m.iron,flat,8);
+      b.box(x-s*.625,3.04,z,1.25,.61,.046,z%3?orange:teal);
+    }
+    for(const zz of [312,337,362,386]){
+      b.cylinder(x+s*2,5,zz,.09,.178,10,m.iron,flat,10);
+      b.box(x+s*2,10,zz,.34,1.17,3.21,night);
+      for(let j=-1;j<=1;j++)b.box(x+s*1.8,10,zz+j,.12,.89,.81,m.lamp);
+      b.block(x+s*2,zz,.36,.36,0,10);
+    }
+    b.wall(172+s*5.2,2.5,298,.34,5,.38,teal);
+    for(const x of [172+s*11]){
+      for(const z of [297,301])b.wall(x+s*4.5,1.88,z,.23,3.67,.23,m.oak);
+      b.box(x,3.82,299.2,9.61,.16,5.54,night);
+      b.box(x,3.66,296.5,9.6,.29,.16,teal);
+      for(const z of [298,300])b.wall(x,.34,z,6.5,.5,.53,m.oak);
+    }
+  }
+  b.box(172,4.54,298,11.5,1.42,.52,night);
+  sign(b,'EAST FIELD    /    ARCHERY',172,4.54,297.722,10.98,1.27);
+  sign(b,'EAST FIELD    /    ARCHERY',172,4.54,298.27,10.98,1.27,'#10252b','#ffdf92',true);
+  for(const x of [155,163,181,189]){
+    const z=305+({155:70,163:32,181:18,189:50})[x];
+    for(const X of [x-.66,x+.66])b.box(X,.85,z+.25,.116,1.69,.13,m.oak);
+    b.block(x,z+.2,2.6,.53,0,3.18);
+    b.cylinder(x,1.7,z+.17,1.35,1.35,.24,night,{rotation:[Math.PI/2,0,0]},48);
+    const bands=[m.paint,m.paint,night,night,teal,teal,orange,orange,amber,amber];
+    bands.forEach((mat,j)=>b.mesh(new T.RingGeometry(.125*(9-j),.125*(10-j)-.008,48),mat,x,1.7,z,{rotation:[0,Math.PI,0]}));
+  }
+  for(const x of [159,167.5,176.5,185])b.box(x,.05,346,.076,.012,80,m.paint,flat);
+  for(let j=0;j<22;j++)b.wall(151+j*2,1.8,387,1.996,3.6,.55,j%2?teal:night);
+  b.box(172,.16,305,44,.145,.18,m.paint);
+  b.box(172,3.21,387-.36,12,1.22,.2,night);
+  sign(b,'EAST FIELD    /    70 M',172,3.21,386.51,11.9,1.19);
+  b.box(83,.92,332.5,6.1,.72,.27,night);
+  sign(b,'SPEEDBOATS   /   EAST BEACH  ›',83,.92,332.3,6,.67);
+  b.box(201,3.66,304,6.8,1.14,.46,night);
+  for(const x of [198,204])b.wall(x,1.82,304,.23,3.61,.3,teal);
+  sign(b,'EAST BEACH   /   BOATS',201,3.66,303.75,6.4,.94);
+  b.floor(201,311,9,11,.075,paint(0xeec38b),.082);
+  for(const x of [198,204]){
+    b.cylinder(x,1.21,309,.048,.048,2.39,m.oak,flat,10);
+    b.cylinder(x,2.5,309,.12,1.86,.67,x===198?orange:teal,flat,12);
+  }
+
 }
 
 function arenaShell(b,m){

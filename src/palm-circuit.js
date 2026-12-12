@@ -20,7 +20,7 @@ export function drive(state,seat,input,time){
   c.steer=input.steer;c.gas=input.gas;c.brake=input.brake;c.inputAt=time;
   if(input.recover===true&&c.v<2&&time>=state.green&&time>=(c.recovery??0)){
     const p=trackAt(c.s,c.lane*.45);
-    c.x=p.x;c.z=p.z;c.yaw=Math.atan2(p.dz,p.dx);c.v=c.side=c.lock=c.spin=0;
+    c.x=p.x;c.z=p.z;c.yaw=Math.atan2(p.dz,p.dx);c.v=c.side=c.lock=c.spin=c.pedal=c.yawRate=0;
     c.recovery=time+2000;
   }
 }
@@ -44,12 +44,17 @@ function step(state,ms){
     const offset=Math.abs(c.lane);
     const grip=offset<4.6?1:offset<5.26?.84:offset<7.2?.42:.61;
     c.surface=offset<4.6?'road':offset<5.26?'kerb':'gravel';
-    c.lock+=(c.steer-c.lock)*(1-Math.exp(-dt*8));
-    const throttle=c.brake?-15*grip:c.gas?8.8*grip:-2.1;
+    // Load the front tyres progressively. A release unwinds faster than a new turn.
+    const steerRate=Math.abs(c.steer)<Math.abs(c.lock)?15:11.2-1.6*c.v/28;
+    c.lock+=(c.steer-c.lock)*(1-Math.exp(-dt*steerRate));
+    c.pedal=(c.pedal??0)+((c.gas?1:0)-(c.pedal??0))*(1-Math.exp(-dt*(c.brake?24:8)));
+    const throttle=c.brake?-15*grip:c.pedal*(8.8*grip+2.1)-2.1;
     c.v=clamp(c.v+dt*(throttle-.013*c.v*c.v-(offset>5.26?c.v*.78:0)),0,28);
     // Heading is free. Rotation changes the body's forward and sideways
     // velocity components; tyre friction progressively arrests the slide.
-    const turn=c.lock*Math.min(c.v*.31,2.27,23*grip/(c.v+.01));
+    const demand=c.lock*Math.min(c.v*.31,2.27,23*grip/(c.v+.01));
+    c.yawRate=(c.yawRate??0)+(demand-(c.yawRate??0))*(1-Math.exp(-dt*(8+5*grip)));
+    const turn=c.yawRate;
     if(Math.abs(c.side)>3.8&&c.brake)c.spin+=Math.sign(-c.side)*dt*6;
     c.spin*=Math.exp(-dt*2.6);
     const angle=(turn+c.spin)*dt;
@@ -130,4 +135,44 @@ export function raceMotion(state,seat,command,age){
   if(command)drive(view,seat,command,state.green+state.elapsed);
   advanceRace(view,state.green+state.elapsed+Math.min(age,.14)*1000);
   return view.cars;
+}
+
+// Render local driving between server ticks without letting packet arrival jitter
+// reset the display clock. Only official state is allowed to award a lap.
+export function kartPresenter(){
+  let epoch,shown,source,offset;
+  const last=new Map();
+  return (s,seat,input,now,frame)=>{
+    if(epoch!==s.started||s.elapsed<0||s.winner!==null||shown==null||Math.abs(s.elapsed-shown)>700){
+      last.clear();epoch=s.started;shown=s.elapsed;offset=now-s.elapsed;source=s.elapsed;
+      if(s.elapsed<0||s.winner!==null)return s.cars;
+    }
+    if(s.elapsed!==source){
+      // Follow the least delayed packets. Recover slowly as the connection changes.
+      offset=Math.min(offset+1.25,now-s.elapsed);
+      source=s.elapsed;
+    }
+    const ms=1000*frame;
+    const goal=now-offset+25;
+    shown=Math.min(s.elapsed+255,Math.max(s.elapsed,shown+ms+clamp((goal-shown-ms)*.12,-ms*.08,ms*.08)));
+    const v={...s,cars:s.cars.map(c=>({...c})),score:[...s.score]};
+    if(input)drive(v,seat,input,s.green+s.elapsed);
+    advanceRace(v,s.green+shown);
+    const rem=clamp((shown-v.elapsed)*.001,0,dt);
+    for(const c of v.cars){
+      if(c.finish!=null)continue;
+      const a=Math.cos(c.yaw),b=Math.sin(c.yaw);
+      c.x+=rem*(a*c.v-b*c.side);c.z+=rem*(b*c.v+a*c.side);c.yaw+=rem*(c.yawRate||0);
+      const old=last.get(c.slot);
+      if(old){
+        const dx=c.x-old.x,dz=c.z-old.z;
+        const length=Math.hypot(dx,dz),max=frame*(Math.max(old.v,c.v)*1.19+2.5);
+        if(length<5&&length>max){
+          c.x=old.x+dx*max/length;c.z=old.z+dz*max/length;
+        }
+      }
+      last.set(c.slot,c);
+    }
+    return v.cars;
+  };
 }

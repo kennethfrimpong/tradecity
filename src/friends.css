@@ -43,3 +43,11 @@
 .city-plan-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .city-plan-grid section { display: grid; align-content: start; gap: 5px; padding: 12px; background: var(--ui-surface-2); border-radius: var(--tc-radius); }
 @media (max-width: 440px) { .city-plan-grid { grid-template-columns: 1fr; } }
+.friends-dialog .friends-content:has(.signin){padding:clamp(18px,4vw,28px)}
+.friends-dialog .signin.board,.friends-dialog .signin.board form:not([hidden]),.friends-dialog .signin.board label.field{display:grid;gap:16px;min-width:0}
+.friends-dialog .signin.board>:first-child,.friends-dialog .signin.board [hidden],.friends-dialog .signin.board p:empty{display:none}
+.friends-dialog .signin.board :is(h1,p){margin:0;line-height:1.4}
+.friends-dialog .signin.board h1{font-size:1.4rem;margin-bottom:-8px}
+.friends-dialog .signin.board label.field{gap:7px}
+.friends-dialog .signin.board input{width:100%;box-sizing:border-box;font-size:16px;padding:11px 13px}
+.friends-dialog .signin.board button.primary{background:var(--tc-sun,#ffd43b);color:#16132d;min-height:46px;font-weight:800}

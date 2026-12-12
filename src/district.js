@@ -1,3 +1,4 @@
+import {marketWalk} from './market-walk.js';
 import { rangeCounter } from './range-market-layout.js';
 import { terraceShopAt, terraceShops } from './terrace-shops.js';
 import { courtyard, inCourtyard } from './palm-court-layout.js';
@@ -38,9 +39,9 @@ export const places = [
 ];
 export const marketMerchant=slot=>slot==='ama'?waakyeShop:mallShops.find(shop=>shop.id===slot);
 export function currentShop(x,z,height=0) {
-  if(height<1&&z>=319&&z<=321.5){
-    if(Math.abs(x-58)<4)return marketMerchant('ama');
-    if(Math.abs(x-94)<4)return marketMerchant('skin-gourmet');
+  if(z>210&&Math.abs(height)<.6){
+    const kiosk=marketWalk.find(k=>Math.abs(x-k.x)<4.4&&(z-k.z)*k.face>=1.8&&(z-k.z)*k.face<5.4);
+    if(kiosk)return marketMerchant(kiosk.slot)??businesses.find(shop=>shop.id===kiosk.slot)??terraceShops.find(shop=>shop.id===kiosk.slot);
   }
   const counter=rangeCounter(x,z,height);
   if(counter)return marketMerchant(counter);

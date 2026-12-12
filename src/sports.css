@@ -91,7 +91,7 @@
   #park-event-dialog[data-sport=kart] .sport-keys button {min-width:58px;height:52px;font-size:15px}
   #park-event-dialog[data-sport=kart] .steering button {font-size:31px}
 }
-#park-event-dialog[data-sport=gallery] .sport-help {position:fixed;top:87px;left:var(--edge);font-size:13px}
+#park-event-dialog[data-sport=gallery] .sport-help {position:fixed;top:117px;left:var(--edge);font-size:13px;max-width:min(70vw,310px)}
 #park-event-dialog[data-sport=gallery] .sport-keys button {height:52px}
 
 #park-event-dialog .race-fps:not(:empty){margin-left:.6em;font-size:.72em;color:#fff;font-variant-numeric:tabular-nums}

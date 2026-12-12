@@ -37,6 +37,8 @@ test('only the host starts a round of at least two and the seeker gets no live p
   assert.equal(huntVoicePair(b,stranger),false);
   assert.equal(game.position(a,pose(seekerStart[0]+1,seekerStart[1]),iso+150),null);
   step(hideTime);
+  assert.equal(huntCanSend(a,b),false,'opposite spawn districts remain out of sight');
+  a.at=pose(24.5,31);b.at=pose(24.7,31);
   assert.equal(room.hunt.phase,'seeking');
   assert.equal(huntCanSend(a,b),true);
 });
@@ -86,7 +88,7 @@ test('both weekly role boards update, rotate the seeker, and skip abandoned roun
   game.leave(a);assert.equal(room.hunt.phase,'finished');
   assert.equal(saved.length,2);
 });
-test('three-minute timeout awards surviving hiders and restores normal room visibility',()=>{
+test('five-minute timeout awards surviving hiders and restores normal room visibility',()=>{
   const {room,saved,players:[a,b,,spectator],join,start,step}=fixture();
   join(a,b);start();step(hideTime);step(seekTime);
   assert.equal(room.hunt.result.winner,'hiders');
@@ -99,4 +101,57 @@ test('crouch uses a new protocol flag while standing and seated clients retain t
   assert.equal(p[5],4);
   const snapshot=decodeSnapshot(encodeSnapshot([[1,24,0,32,0,1.4,8],[2,24,0,31,0,0,4]]));
   assert.deepEqual(snapshot.map(row=>row[6]),[8,4]);
+});
+
+test('two parties in one public room see and hear only their own hunt',()=>{
+  const {game,players:[a,b,c,d],join,start,step}=fixture();
+  join(a,b);start();join(c,d);start(c);step(hideTime);
+  assert.notEqual(a.hunt,c.hunt);
+  a.at=pose(23.65,31);c.at=pose(24.65,31);
+  assert.equal(huntCanSend(a,c),false);assert.equal(huntVoicePair(a,c),false);
+  game.leave(a);assert.equal(c.hunt.phase,'seeking');
+});
+test('abilities are role scoped, timed and not refreshable on demand',()=>{
+  const {players:[a,b],game,join,start,step}=fixture();
+  join(a,b);game.receive(a,{t:'seek-creature',kind:'echo'});start();
+  game.receive(a,{t:'seek-power'});assert.equal(a.hunt.players.get(a).powerAt,undefined);
+  step(hideTime);game.receive(b,{t:'seek-power'});assert.equal(b.hunt.players.get(b).powerAt,undefined);
+  game.receive(a,{t:'seek-power'});const t=a.hunt.players.get(a).powerAt;assert.ok(t);
+  step(500);game.receive(a,{t:'seek-power'});assert.equal(a.hunt.players.get(a).powerAt,t);
+});
+test('new floor poses and existing cart poses survive the snapshot round trip',()=>{
+  for(const p of [4,5,8,9,10,11,12,13,14]){
+    assert.equal(decodeSnapshot(encodeSnapshot([[1,24,0,32,0,0,p<<1]]))[0][6]>>1,p);
+  }
+});
+
+test('delayed spawn recovers while unsupported heights are corrected',()=>{
+  const {players:[a,b],game,join,start,now,step}=fixture();
+  join(a,b);start();step(700);
+  const [x,,z]=b.at;
+  assert.equal(game.position(b,[x+4,0,z,0,0,0],now()),null);
+  assert.equal(b.socket.at(-1).t,'seek-place');
+  assert.ok(game.position(b,[x,0,z,0,0,0],now()));
+  b.at=[x,.2,z,0,0,0];
+  assert.equal(game.position(b,[x,.4,z,0,0,0],now()+500),null);
+  step(hideTime);
+  assert.ok(game.position(a,[a.at[0],0,a.at[2],0,0,0],now()));
+});
+
+test('NPC practice isolates bots, changes position, is unranked and cleans up',()=>{
+  for(const role of ['seeker','hider']){
+    const {game,players:[owner,visitor],room,saved,step}=fixture();
+    game.receive(owner,{t:'seek-practice',role});
+    const round=owner.hunt,bot=[...round.players.keys()][1];
+    assert.equal(room.players.size,4);
+    assert.equal(round.players.size,role==='seeker'?4:2);
+    assert.equal(last(owner,'seek-state').role,role);
+    assert.ok(!huntCanSend(visitor,bot));
+    const at=bot.at.slice();
+    if(role==='hider')owner.at=pose(86,217);
+    for(let i=0;i<(role==='seeker'?43:186);i++)step(100);
+    assert.ok(Math.hypot(at[0]-bot.at[0],at[2]-bot.at[2])>1);
+    step(seekTime+10);assert.equal(round.phase,'finished');assert.equal(saved.length,0);
+    game.receive(owner,{t:'seek-leave'});assert.equal(room.hunts.size,0);assert.equal(owner.hunt,null);
+  }
 });

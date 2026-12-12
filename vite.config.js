@@ -26,11 +26,12 @@ export default defineConfig({
   build: { rollupOptions: { input: {
     main: 'index.html', vendor: 'vendor.html', admin: 'admin.html', homePreview: 'home-preview.html',
     catalogPreview: 'catalog-preview.html', petPreview: 'pet-preview.html',
-    games: 'games/index.html', oware: 'games/oware/index.html', ludo: 'games/ludo/index.html',
+    shops: 'shops/index.html', games: 'games/index.html', oware: 'games/oware/index.html', ludo: 'games/ludo/index.html',
     checkers: 'games/checkers/index.html', chess: 'games/chess/index.html',
     dominoes: 'games/dominoes/index.html', dots: 'games/dots-and-boxes/index.html',
     kite: 'games/kite-and-calabash/index.html', pool: 'games/8-ball-pool/index.html',
     kart: 'games/go-kart-racing/index.html',
+    archery: 'games/archery/index.html',
     bowling: 'games/bowling/index.html', arcade: 'games/sunset-arcade/index.html',
     golf: 'games/mini-golf/index.html', pilolo: 'games/pilolo/index.html',
     hideSeek: 'games/hide-and-seek/index.html', maze: 'games/hedge-maze/index.html',

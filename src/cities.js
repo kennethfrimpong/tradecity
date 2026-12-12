@@ -1,4 +1,4 @@
-import {arcadeGames} from './game-directory.js';
+import {arcadeGames,outdoorGames} from './game-directory.js';
 import { sportsPlaces,laneSeat,laneCount } from './sports-layout.js';
 import { rangeMarket } from './range-market-layout.js';
 import { commonsGate, parkCommons } from './park-commons.js';
@@ -12,7 +12,7 @@ import { shopArrivals } from './shop-arrivals.js';
 // Each city owns its world entry point, local settings and legal arrival points.
 export const cities=[{
   id:'tradecity',aliases:['accra'],name:'TradeCity Accra',label:'Accra',country:'Ghana',district:'Mango Junction',coordinates:[-.187,5.56],
-  timeZone:'Africa/Accra',locale:'en-GH',currency:'GHS',symbol:'₵',
+  get timeZone(){return Intl.DateTimeFormat().resolvedOptions().timeZone},locale:'en-GH',currency:'GHS',symbol:'₵',
   load:()=>import('./visit.js'),
   drawMap:drawDistrictMap,
   arrivals:[
@@ -59,7 +59,7 @@ const laneArrivals=Array.from({length:laneCount},(_,i)=>{
   const [x,z]=laneSeat(i);
   return {id:'park-bowling-'+(i+1),x,z,yaw:Math.PI,pitch:.15,name:'Sunset Lanes · Lane '+(i+1)};
 });
-const arcadeArrivals=arcadeGames.map(({arrival:id,name,x,z})=>({id,name,x,z:z-2.44,y:5.4,yaw:Math.PI,pitch:.15}));
+const arcadeArrivals=[...arcadeGames,...outdoorGames].map(({arrival:id,name,x,z,y=5.4})=>({id,name,x,z:z-2.44,y,yaw:Math.PI,pitch:.15}));
 const directArrivals=selectedCity.id==='tradecity'?[...arcadeArrivals,...laneArrivals,...parkTableArrivals,...parkLinkArrivals,commonsArrival,mazeArrival,wallOfFameArrival,...shopArrivals]:[];
 const requestedArrival=query.get('arrival');
 const arrivalId=requestedArrival==='trotro-dispatch'?terraceArrival.id:requestedArrival==='park-mini-golf'?'park-golf':requestedArrival;

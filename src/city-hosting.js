@@ -19,7 +19,8 @@ const titleFor=kind=>kind==='clubhouse'?'Clubhouse':'Private City';
 const button=(label,onclick)=>h('button.player-secondary',{type:'button',onclick},label);
 const arrivals=cities[0].arrivals;
 const option=(value,label,selected)=>h('option',{value,selected},label);
-const privateCityPrice='$3.99 per event';
+export const privateCityFee='$3.99';
+const privateCityPrice=privateCityFee+' per event';
 const clubhousePrice='$9.99 per month';
 
 export function showCityHosting(dialog, reference) {

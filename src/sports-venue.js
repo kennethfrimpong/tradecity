@@ -1,3 +1,4 @@
+import {flourish} from './finish-flourish.js';
 import {venueSound} from './venue-audio.js';
 import './sports.css';
 import { delivery } from './sunset-lanes.js';
@@ -50,6 +51,8 @@ export function createSportsVenue({dialog,game,drive,move,leave,again,bus,result
   const abort=new AbortController(),opts={signal:abort.signal};
   const held=new Map(),aim={aim:0,hook:0,power:80};
   let state,before,seat,names,updated,release=0,revision=0,finished=false,press,beep,hit=false,impact,ids,angle=0;
+  let charging=null,flagAt,sequence=0;
+  const control=cmd=>drive({...cmd,round:state.started,seq:++sequence});
   let auto=false,armed=false,axis=0,steeringFinger,released=false,swept=false;
   const touch=matchMedia('(pointer: coarse)').matches;
   try{auto=localStorage.getItem('tc.autoGas')==='on';}catch{}
@@ -86,9 +89,10 @@ export function createSportsVenue({dialog,game,drive,move,leave,again,bus,result
     if(down.has('gas'))armed=true;
     const command={steer:axis||Number(down.has('right'))-Number(down.has('left')),gas:!brake&&(down.has('gas')||auto&&armed),brake};
     for(const el of driveKeys)el.classList.toggle('held',down.has(el.dataset.drive));
+    command.steer=Math.round(command.steer*50)/50;
     const id=JSON.stringify(command);
-    if((id!==lastInput&&now-lastSent>47)||now-lastSent>300){
-      lastInput=id;lastSent=now;drive(command);
+    if((id!==lastInput&&now-lastSent>=50)||now-lastSent>300){
+      lastInput=id;lastSent=now;control(command);
     }
     return command;
   }
@@ -121,7 +125,7 @@ export function createSportsVenue({dialog,game,drive,move,leave,again,bus,result
       if(e.pointerId!==steeringFinger)return;
       const r=steering.getBoundingClientRect();
       const raw=(e.clientX-r.left)/r.width*2-1;
-      axis=Math.sign(raw)*Math.min(1,Math.max(0,Math.round((Math.abs(raw)-.07)*20)/12));
+      axis=Math.sign(raw)*Math.min(1,Math.max(0,(Math.abs(raw)-.045)/.75)**1.35);
       steering.style.setProperty('--turn',(50+axis*46)+'%');
     };
     steering.onpointerdown=e=>{
@@ -133,13 +137,23 @@ export function createSportsVenue({dialog,game,drive,move,leave,again,bus,result
       if(e.pointerId===steeringFinger){axis=0;steeringFinger=null;steering.style.removeProperty('--turn');}
     };
     find('.view').onclick=()=>{angle=(angle+1)%3;find('.view').textContent=['Chase','Driver','Trackside'][angle];};
-    find('.reset').onclick=()=>drive({gas:false,brake:false,steer:0,recover:true});
+    find('.reset').onclick=()=>control({gas:false,brake:false,steer:0,recover:true});
     for(const el of keys.querySelectorAll('.pedals button')){
       el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);held.set(e.pointerId,el.dataset.drive);};
       el.onpointerup=el.onlostpointercapture=el.onpointercancel=e=>held.delete(e.pointerId);
     }
   }else{
-    line();roll.onclick=bowl;
+    line();roll.onclick=e=>{if(!e.detail)bowl();};
+    roll.onpointerdown=e=>{
+      if(roll.disabled||charging!==null)return;
+      roll.setPointerCapture(e.pointerId);charging=performance.now();
+    };
+    roll.onpointerup=()=>{
+      if(charging===null)return;
+      if(performance.now()-charging<160)aim.power=80;
+      charging=null;roll.textContent='Roll';bowl();
+    };
+    roll.onpointercancel=roll.onlostpointercapture=()=>{charging=null;roll.textContent='Roll';};
     for(const b of keys.querySelectorAll('button:not(.roll)'))b.onclick=()=>{
       aim.aim=clamp(aim.aim+Number(b.dataset.delta??0),70);
       aim.hook=clamp(aim.hook+Number(b.dataset.hook??0),40);line();
@@ -204,6 +218,7 @@ export function createSportsVenue({dialog,game,drive,move,leave,again,bus,result
     finished=true;fx.stop();
     const win=state.winner===seat;
     const dnf=kart&&state.cars.every(c=>c.finish===null);
+    flourish(scene,dnf?'loss':state.winner===-1?'draw':win?'win':'loss');
     resultMusic?.(dnf?'loss':state.winner===-1?'draw':win?'win':'loss');
     const panel=document.createElement('div');panel.className='sport-results';
     const title=dnf?'Time’s up':state.winner===-1?'Draw':names.length===1?kart?'Finish!':'Game complete':win?'You won!':kart?'Race results':'Final scores';
@@ -216,7 +231,29 @@ export function createSportsVenue({dialog,game,drive,move,leave,again,bus,result
     panel.querySelector('button').onclick=again;
     find('.sport-bottom').hidden=true;call.hidden=true;scene.append(panel);
   }
+  let padAim=0,padHook=0,padUsed=false;
   return {
+    clearPad(){axis=0;held.delete('pad');armed=false;padUsed=false;if(!kart)roll.onpointercancel();},
+    gamepad(p){
+      if(finished)return false;
+      if(p.back){leave();return true;}
+      padUsed=true;
+      if(kart){
+        axis=p.x;held.delete('pad');
+        if(p.brake||p.held)held.set('pad',p.brake?'brake':'gas');
+        if(p.down(3))find('.view').click();
+        if(p.down(4))find('.reset').click();
+      }else if(!roll.disabled){
+        padAim+=p.x*p.dt*63;padHook-=p.y*p.dt*42;
+        if(Math.abs(padAim)>=1||Math.abs(padHook)>=1){
+          aim.aim=clamp(aim.aim+Math.trunc(padAim),70);aim.hook=clamp(aim.hook+Math.trunc(padHook),40);
+          padAim%=1;padHook%=1;line();
+        }
+        if(p.press)charging=performance.now();
+        if(p.release)roll.onpointerup();
+      }
+      return true;
+    },
     update(view,index,players,people){
       ids=people;
       if(!kart&&state?.revision!==view.revision)before=state;
@@ -231,7 +268,13 @@ export function createSportsVenue({dialog,game,drive,move,leave,again,bus,result
     render(renderer,dt){
       const now=performance.now(),age=Math.min(.14,(now-updated)/1000),elapsed=(now-release)/1000;
       const busy=!kart&&state.last&&elapsed*1000<state.last.duration;
-      if(!finished&&state.winner!==null&&!busy)finish();
+      if(kart&&state.cars[seat]?.finish!=null)flagAt??=now;
+      const rollout=flagAt===undefined?0:Math.max(0,1-(now-flagAt)/3200);
+      if(!finished&&state.winner!==null&&!busy&&!rollout)finish();
+      if(!kart&&charging!==null){
+        aim.power=Math.round(30+70*(1-Math.abs(((now-charging)/880)%2-1)));
+        roll.textContent=aim.power+'%';
+      }
       let command;
       if(kart&&!finished){
         command=input(now);
@@ -239,7 +282,7 @@ export function createSportsVenue({dialog,game,drive,move,leave,again,bus,result
         const count=Math.max(0,Math.ceil(-time/1000));
         if(beep!==count){beep=count;fx.note(count?460:960,count?460:960,.28,.08);}
         if(c.impact&&impact!==c.impact){impact=c.impact;fx.play('kart-bump',.66);}
-        fx.motor(c);
+        fx.motor(c.finish==null?c:{...c,v:c.v*rollout,gas:false});
         if(now>=nextHud||count!==lastCount){
           lastCount=count;
           nextHud=now+80;
@@ -249,7 +292,7 @@ export function createSportsVenue({dialog,game,drive,move,leave,again,bus,result
           stage.textContent='Lap '+Math.max(1,Math.min(state.laps,Math.floor(c.s/lapLength)+1))+' / '+state.laps+'  ·  '+seconds(c.finish??time);
           score.textContent=(names.length>1?rank+' / '+names.length+'   ·   ':'')+Math.round(c.v*3.6)+' km/h';
           call.textContent=c.finish!==null?'Finished · '+seconds(c.finish):count>3?'':count||(time<900?'GO!':c.surface==='gravel'?'Gravel':'');
-          help.textContent=c.finish!==null?'Waiting for racers':state.deadline-time<20000?Math.ceil((state.deadline-time)/1000)+' seconds left':c.v<2?touch?(auto?'Tap Gas once · Slide to steer':'Hold Gas · Slide to steer'):'WASD or arrows · Space to brake · C for camera':'';
+          help.textContent=c.finish!==null?'Waiting for racers':state.deadline-time<20000?Math.ceil((state.deadline-time)/1000)+' seconds left':c.v<2?padUsed?'Steer L · R2 gas · L2 brake · △ camera':touch?(auto?'Tap Gas once · Slide to steer':'Hold Gas · Slide to steer'):'WASD or arrows · Space to brake · C for camera':'';
         }
       }else if(!kart&&!finished){
         const who=busy?state.last.seat:state.turn;
@@ -278,10 +321,10 @@ export function createSportsVenue({dialog,game,drive,move,leave,again,bus,result
           fx.hit(state.last);
         }
         call.textContent=settled?state.last.label:'';
-        help.textContent=busy?'':mine?(touch?'Drag to aim · Flick up to bowl':'Drag or ← → to aim · ↑ ↓ hook · Space to bowl'):names[who]+' is lining up';
+        help.textContent=busy?'':mine?(padUsed?'Left stick aim / hook · Hold R2 and release':touch?'Slide to aim · Flick up or hold Roll':'← → aim · ↑ ↓ hook · Hold Roll for power · Space to bowl'):names[who]+' is lining up';
         keys.hidden=!!busy||!mine;roll.disabled=keys.hidden||now<awaiting;
       }
-      ground.play({state,seat,age,aim,elapsed,ids,names,angle,command});
+      ground.play({state,seat,age,aim,elapsed,ids,names,angle,command,now});
       return true;
     },
     dispose(){abort.abort();fx.stop();ground.clear();delete dialog.dataset.sport;dialog.replaceChildren();},

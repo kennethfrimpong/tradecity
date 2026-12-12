@@ -117,7 +117,7 @@ async function materials(anisotropy) {
 
 // The player only needs to slide along static walls and furniture. These same
 // wall bounds also keep the follow camera on the correct side of the walls.
-function sceneBuilder(scene) {
+function sceneBuilder(scene,splitEast=false) {
   const seats = [];
   const seat = (x, y, z, facing, label) => seats.push({ x, y, z, facing, label });
   const groups = new Map();
@@ -148,7 +148,7 @@ function sceneBuilder(scene) {
     // See-through pieces merge only with their neighbours (16 m cells), so they still sort
     // sensibly against each other; everything else merges by material across the scene.
     const cell = material.transparent ? ':' + Math.floor(x / 16) + ',' + Math.floor(z / 16) : '';
-    const key = material.uuid + (shadow ? ':shadow' : ':surface') + (geometry.index ? ':indexed' : ':unindexed') + cell;
+    const key = material.uuid + (shadow ? ':shadow' : ':surface') + (geometry.index ? ':indexed' : ':unindexed') + cell + (splitEast&&x>25?':east':'');
     if (!groups.has(key)) groups.set(key, { material, shadow, parts: [] });
     groups.get(key).parts.push(geometry);
   }
@@ -233,11 +233,12 @@ function sceneBuilder(scene) {
   }
 
   function finish() {
-    for (const { material, shadow, parts } of regroup().values()) {
+    for (const [key,{material,shadow,parts}] of regroup()) {
       const geometry = mergeGeometries(parts);
       if (geometry) {
         geometry.computeBoundingSphere();
         const mesh = new THREE.Mesh(geometry, material);
+        if(splitEast&&key.endsWith(':east'))mesh.userData.eastVenue=true;
         mesh.castShadow = shadow;
         mesh.receiveShadow = true;
         scene.add(mesh);
@@ -247,7 +248,7 @@ function sceneBuilder(scene) {
     return { obstacles, walls, slabs, slopes, seats, terrains };
   }
 
-  return { box, cylinder, ellipsoid, wall, block, mesh, line, floor, slope, seat, terrain, finish };
+  return { scene, box, cylinder, ellipsoid, wall, block, mesh, line, floor, slope, seat, terrain, finish };
 }
 
 async function makeSky(scene) {
@@ -767,7 +768,7 @@ export async function buildVisitWorld(scene, anisotropy) {
   const fan = interior(builder, m, scene, waakyeMark);
   const collision = builder.finish();
   const districtGroup=new THREE.Group();
-  const districtBuilder=sceneBuilder(districtGroup);
+  const districtBuilder=sceneBuilder(districtGroup,true);
   const inside=new THREE.Group(),interiorBuilder=sceneBuilder(inside);
   const packEdges=buildEntertainment(districtBuilder,m,districtGroup,interiorBuilder);
   for(const south of [districtBuilder.finish(),interiorBuilder.finish()]){
@@ -991,7 +992,7 @@ export async function buildVisitWorld(scene, anisotropy) {
   const raceScene=new THREE.Scene();
   const backdrop=scene.children.filter(o=>o.material?.userData?.circuitBackdrop);
   const raceSun=new THREE.DirectionalLight();
-  const scenery=[districtGroup,...backdrop,...foliage.trees,skyTint,skyFill,raceSun,raceSun.target,...pool.slice(0,2).map(s=>s.light)];
+  const scenery=[...districtGroup.children.filter(o=>!o.userData.eastVenue),...backdrop,...foliage.trees,skyTint,skyFill,raceSun,raceSun.target,...pool.slice(0,2).map(s=>s.light)];
   raceScene.fog=new THREE.FogExp2(0xdacbb7,.014);
   raceScene.onBeforeRender=(_renderer,_scene,camera)=>{
     foliage.pack(camera,true);

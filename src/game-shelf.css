@@ -1,0 +1,40 @@
+#home-player-dialog.home-game-picker[open]{width:min(900px,96vw);height:min(790px,92dvh);padding:0;overflow:hidden}
+#home-player-dialog.home-game-picker header{padding:22px 22px 12px;align-items:center;box-shadow:none}
+#home-player-dialog.home-game-picker header button{min-height:42px;padding-inline:14px}
+#home-player-dialog.home-game-picker h2{font-size:clamp(17px,4.5vw,26px)}
+.game-tools,.game-shelf{--paper:var(--ui-surface,light-dark(#fffdf8,#24262a));--softer:var(--ui-surface-2,light-dark(#f2eee8,#323539));--rule:1px solid color-mix(in srgb,currentColor 16%,transparent);--muted:var(--ui-ink-muted,light-dark(#61596d,#bdb9cb))}
+.game-tools,.game-tools>div,.game-search{display:flex;align-items:center;gap:8px}
+.game-tools{flex:none;justify-content:space-between;flex-wrap:wrap;margin:14px 0}
+#home-player-dialog .game-tools{margin:0;padding:0 22px 14px;border-bottom:var(--rule)}
+.game-search{flex:1 1 196px;max-width:390px;padding-inline:13px;min-height:44px;border-radius:12px;background:var(--softer);border:var(--rule)}
+.game-search svg{width:19px;height:19px;flex:none}
+.game-search input{min-width:0;background:transparent;border:0;outline:0;box-shadow:none;font-weight:600;line-height:1.3;color:inherit;font-family:inherit;font-size:16px;width:100%;height:42px}
+.game-search input::placeholder{color:var(--muted)}
+.game-search:focus-within{outline:3px solid #739aec;outline-offset:1px}
+:is(#home-player-dialog.home-game-picker,.game-guide) .game-tools button{white-space:nowrap;color:inherit;border:var(--rule);border-radius:12px;flex:auto;font:700 14px/1.2 system-ui;min-height:44px;padding:7px 14px;cursor:pointer;background:var(--paper)}
+:is(#home-player-dialog.home-game-picker,.game-guide) .game-tools button[aria-pressed=true]{background:#ffda54;color:#18162a;border-color:#d9b133}
+.game-shelf.game-shelf{display:block;gap:0;margin:0 auto;width:100%;box-sizing:border-box}
+.home-game-picker .game-shelf{padding:12px 22px 22px;overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain;min-height:0;flex:1}
+.game-shelf section[hidden],.game-shelf.game-shelf li[hidden]{display:none}
+.game-shelf.game-shelf :is(h2,h3){margin:22px 0 10px;font:800 16px/1.25 var(--tc-body,system-ui);letter-spacing:-.02em;text-transform:none;color:inherit}
+.game-shelf.game-shelf ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:10px 16px;padding:0;margin:0}
+.game-shelf.game-shelf li{display:flex;align-items:center;gap:0;padding:0 6px 0 0;border-radius:14px;list-style:none;border:var(--rule);background:var(--paper);min-width:0;transition:background .14s}
+.game-shelf.game-shelf li:is(:hover,:focus-within){background:var(--softer);border-color:currentColor}
+.game-shelf.game-shelf li a:first-child{display:flex;flex:1;min-width:0;align-items:center;padding:10px;gap:12px;text-decoration:none;color:inherit;font:800 16px/1.24 var(--tc-body,system-ui);letter-spacing:-.02em}
+.game-shelf.game-shelf li a:first-child svg{box-sizing:border-box;flex:none;display:block;width:58px;height:58px;padding:8px;border-radius:9px;color:#231933}
+.game-shelf.game-shelf li a small{font:600 13px/1.4 var(--tc-body,system-ui);letter-spacing:normal;display:block;margin-top:4px;color:var(--muted)}
+.game-shelf.game-shelf li a.shelf-rules{font:650 13px/1.2 var(--tc-body,system-ui);padding:15px 10px;text-decoration:underline;text-underline-offset:4px;text-decoration-color:color-mix(in srgb,currentColor 36%,transparent);color:var(--muted)}
+.game-shelf p{text-align:center;color:var(--muted);padding:30px}
+@media(max-width:630px){
+  #home-player-dialog.home-game-picker[open]{width:100vw;max-width:100vw;height:96dvh;max-height:96dvh;margin:auto auto 0;inset-inline:0;min-width:100%;box-sizing:border-box;border-radius:20px 20px 0 0}
+  .game-tools>div,.game-search{width:100%;max-width:none}
+  #home-player-dialog.home-game-picker header{padding:14px}
+  #home-player-dialog .game-tools,.home-game-picker .game-shelf{padding-inline:14px}
+  .game-shelf.game-shelf li a:first-child{padding:8px;gap:10px;font-size:15px}
+  .game-shelf.game-shelf li a:first-child svg{width:49px;height:49px}
+  .game-shelf.game-shelf li a.shelf-rules{padding-inline:6px}
+  .game-shelf.game-shelf :is(h2,h3){margin:16px 0 9px}
+  .game-shelf.game-shelf ul{gap:8px}
+  .game-tools>div{gap:5px}
+  :is(#home-player-dialog.home-game-picker,.game-guide) .game-tools button{font-size:13px;padding-inline:7px}
+}

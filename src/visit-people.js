@@ -180,7 +180,7 @@ export async function actor(scene, id, idle = 'Idle', { rides = false, relaxedSt
       jog.time=((phase+(playerStride ? .125 : 0))%1)*jog.getClip().duration;
       walk.setEffectiveWeight(moving*(1-running));jog.setEffectiveWeight(moving*running);
       stance.setEffectiveWeight((1-moving)*(1-seatWeight));
-    }
+    }else if(seat)stance.setEffectiveWeight(1-seatWeight);
     seat?.setEffectiveWeight(seatWeight);
     // Track mixers can skip unchanged channels. Strip last frame's additive
     // pose first so static joints and IK never accumulate an offset.

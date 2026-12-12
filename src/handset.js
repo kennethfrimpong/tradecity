@@ -97,7 +97,7 @@ export function createHandset({dialog,shortcuts,openApp,rides,status,renderRides
   const dock=h('div.handset-dock');
   const launchGrid=h('div.handset-grid');
   const homeTime=h('strong');
-  const homeDate=h('p',new Intl.DateTimeFormat('en-GH',{timeZone:'Africa/Accra',weekday:'short',day:'numeric',month:'short'}).format(new Date()));
+  const homeDate=h('p','');
   const launcher=h('section.handset-launcher',h('div.handset-intro',homeTime,homeDate),live,appsLabel,launchGrid,dock);
   screen.style.setProperty('--wallpaper','url("'+wallpaper+'")');
   display.append(screen);
@@ -334,7 +334,9 @@ export function createHandset({dialog,shortcuts,openApp,rides,status,renderRides
     tick(){
       if(!dialog.open)return;
       const next=clock();
-      if(lastTime!==next){time.textContent=next;homeTime.textContent=next;lastTime=next;}
+      if(lastTime!==next){
+        homeDate.textContent=new Date().toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'});
+        time.textContent=next;homeTime.textContent=next;lastTime=next;}
       const connected=Boolean(currentRoom());
       if(connected!==wasConnected){
         signal.dataset.connected=String(connected);

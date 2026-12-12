@@ -53,3 +53,15 @@ it('validates, versions, pauses and removes sponsor artwork without overwriting 
     assert.equal((await guest.get(url+'3')).status,404);
   }finally{await context.close();}
 });
+
+it('makes new retail signs and existing district boards editable from Studio',async()=>{
+  const context=await testApp();
+  try{
+    const admin=await context.signIn('studio-walk@example.com',{admin:true});
+    const path='/api/admin/ad-placements/';
+    for(const id of ['city-walk-kasa-mobile','city-walk-skin-gourmet','city-walk-chale-chicken','palm-straight','sunset-cafe']){
+      const res=await admin.put(path+id,{enabled:true,headline:'New collection',byline:'Marina',palette:'forest',revision:0});
+      assert.equal(res.status,200,id);
+    }
+  }finally{await context.close();}
+});
