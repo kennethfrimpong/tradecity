@@ -113,7 +113,7 @@ test('two parties in one public room see and hear only their own hunt',()=>{
 });
 test('abilities are role scoped, timed and not refreshable on demand',()=>{
   const {players:[a,b],game,join,start,step}=fixture();
-  join(a,b);game.receive(a,{t:'seek-creature',kind:'echo'});start();
+  join(a,b);game.receive(a,{t:'seek-creature',kind:'octopus'});start();
   game.receive(a,{t:'seek-power'});assert.equal(a.hunt.players.get(a).powerAt,undefined);
   step(hideTime);game.receive(b,{t:'seek-power'});assert.equal(b.hunt.players.get(b).powerAt,undefined);
   game.receive(a,{t:'seek-power'});const t=a.hunt.players.get(a).powerAt;assert.ok(t);
@@ -154,4 +154,41 @@ test('NPC practice isolates bots, changes position, is unranked and cleans up',(
     step(seekTime+10);assert.equal(round.phase,'finished');assert.equal(saved.length,0);
     game.receive(owner,{t:'seek-leave'});assert.equal(room.hunts.size,0);assert.equal(owner.hunt,null);
   }
+});
+
+test('every animal can be chosen for either side in practice and retired choices fall back to animals',()=>{
+  for(const kind of ['crab','spider','octopus','widow','unknown'])for(const role of ['hider','seeker']){
+    const {players:[owner],game}=fixture();
+    game.receive(owner,{t:'seek-practice',role,kind});
+    const round=owner.hunt;
+    const selected=round.players.get(round.seeker).creature;
+    if(['crab','spider','octopus'].includes(kind))assert.equal(selected,kind);
+    else assert.ok(['crab','spider','octopus'].includes(selected));
+    assert.equal(round.seeker===owner,role==='seeker');
+  }
+});
+test('Stretch respects the warning, solid cover and an unobstructed longer tag',()=>{
+  const {players:[a,b],game,join,start,step}=fixture();
+  join(a,b);game.receive(a,{t:'seek-creature',kind:'octopus'});start();step(hideTime);
+  a.at=pose(23.65,31);b.at=pose(27.45,31);
+  game.receive(a,{t:'seek-power'});step(900);game.receive(a,{t:'seek-tag'});
+  assert.equal(a.hunt.phase,'seeking');
+  a.at=pose(29.5,31.35);b.at=pose(29.5,32.64,crouchPose);
+  step(500);game.receive(a,{t:'seek-tag'});assert.equal(a.hunt.phase,'seeking');
+  a.at=pose(23.65,31);b.at=pose(27.45,31);
+  step(300);game.receive(a,{t:'seek-tag'});assert.equal(a.hunt.phase,'finished');
+  assert.equal(a.hunt.result.winner,'seeker');
+});
+test('two assigned seekers get different animals and the next host rotation preserves explicit choices',()=>{
+  const {players,game,join,start,step}=fixture();
+  const extra={...players[0],name:'Esi',id:5,recreationId:'Esi',socket:[]};
+  extra.room.players.set(extra.id,extra);
+  join(...players,extra);start();
+  const round=extra.hunt;
+  assert.equal(new Set([...round.seekers].map(p=>round.players.get(p).creature)).size,2);
+  step(hideTime);step(seekTime);
+  game.receive(players[1],{t:'seek-creature',kind:'octopus'});start();
+  assert.equal(round.seeker,players[1]);
+  assert.equal(round.players.get(round.seeker).creature,'octopus');
+  assert.notEqual(round.players.get(players[2]).creature,'octopus');
 });

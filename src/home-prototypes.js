@@ -27,6 +27,7 @@ import kartPhoto from '../games/go-kart-racing/play.jpg';
 import { characterPortrait } from './character-portraits.js';
 import { savedPlayerProfile } from './player-profile.js';
 import './home-lobby.css';
+import {discoverTiles,runDiscover} from './home-discover.js';
 import { defaultBackdrop, mountLobbyBackdrop, requestedBackdrop, stopLobbyBackdrop } from './home-backdrops.js';
 
 const concepts = [
@@ -446,7 +447,7 @@ function heroPhotoPicker(){
   </section>`;
 }
 const lobbySpots = [
-  { action:'host-city', icon:'private', tag:'Invite only', title:'Host a private city', detail:`${privateCityFee} · 24 hours · Up to 24 players`, photo:image('hero-mall-twilight'), tone:'mint' },
+  { action:'host-city', icon:'private', tag:'Invite only', title:'Host a private city', detail:`${privateCityFee} · Up to 24 players`, photo:image('hero-mall-twilight'), tone:'mint' },
   { action:'pick-game', icon:'board', tag:'All games', title:'Go-karts, bowling & more', photo:kartPhoto, tone:'sun' },
   { arrival:'market', icon:'bag', tag:'Market', title:'Haggle at the stalls', place:'Market Lane', photo:image('market'), tone:'orange' },
 ];
@@ -485,7 +486,7 @@ function showGamePicker() {
   gameShelf(playerDialog.querySelector('.home-games-body'));
   playerDialog.showModal();
 }
-function lobbyFooter(){
+function lobbyFooter(discover=false){
   return `<footer class="home-lobby-districts">
     <button type="button" class="home-global-button" data-action="global-server" aria-haspopup="dialog">${lobbyIcon('globe')}Global</button>
     <div class="home-world-marquee">
@@ -494,11 +495,28 @@ function lobbyFooter(){
       <button type="button" class="world-marquee-toggle" aria-label="Pause country marquee"></button>
       <span id="world-marquee-summary" class="world-marquee-summary"></span>
     </div>
-    <a class="home-games-link" href="/games/">All games</a>
+    ${discover?'<button type="button" class="home-lobby-pricing" data-action="host-city" aria-haspopup="dialog">Pricing &amp; upgrades</button>':'<a class="home-games-link" href="/games/">All games</a>'}
     <button type="button" class="home-lobby-secondary home-friends-button" data-action="friends" aria-haspopup="dialog">${lobbyIcon('friends')}Friends</button>
   </footer>`;
 }
+let stopDiscover;
+function shopLobby(){
+  return `<section class="home-design home-live home-lobby is-discover" data-backdrop="${defaultBackdrop}">
+    <header class="home-lobby-top"><div class="home-brand-row">${brand}${audioSettings()}</div><div class="home-profile"></div></header>
+    <div class="home-lobby-head">
+      <div class="lobby-intro"><h1>Shop, meet <span>and play.</span></h1><p><a href="/shops/">Real stores</a>, friends and <a href="/games/">games</a> in one city.</p></div>
+      <div class="home-lobby-actions">
+        <a class="home-primary" href="${playHref()}">Play now${icon('arrow')}</a>
+        <button type="button" class="home-lobby-secondary" data-action="visit-shop" aria-haspopup="dialog">Visit shop</button>
+        <button type="button" class="home-lobby-secondary" data-action="join-room" aria-haspopup="dialog">Join a friend</button>
+      </div>
+    </div>
+    ${discoverTiles({image,spawnHref,arrow:icon('arrow'),price:privateCityFee})}
+    ${lobbyFooter(true)}
+  </section>`;
+}
 function gameLobby(){
+  if(liveHome&&!heroPreview&&!lobbyMotion)return shopLobby();
   const hero=activeHero();
   const pets=[12,14,18,19];
   return `<section class="home-design home-live home-lobby" data-backdrop="${defaultBackdrop}">
@@ -545,11 +563,13 @@ function sceneImage(){
 }
 
 function render(){
+  stopDiscover?.();
   main.innerHTML=views[state.concept]();
+  stopDiscover=runDiscover(main.querySelector('.discover'));
   mountWorldMarquee(main.querySelector('.home-world-marquee'));
   subtitle=main.querySelector('.home-preview-subtitle');
   updateHomeClock();
-  main.querySelector('.home-stage-slot').append(host);
+  main.querySelector('.home-stage-slot')?.append(host);
   const city=selected();
   if(liveHome){
     mountHomePlayer(main.querySelector('.home-profile'),playerDialog,()=>{location.href=visitHref(true);});

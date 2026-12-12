@@ -44,9 +44,9 @@ const eye=at=>at[1]+(at[6]??((at[5]>>1)===groundLie?.34:isRestPose(at[5]>>1)?.84
 const distance=(a,b)=>Math.hypot(a[0]-b[0],a[2]-b[2]);
 function eyesAt(p){
   const at=p.at,shape=p.hunt?.players.get(p)?.creature;
-  if(!seekerOf(p.hunt,p)||!at||!['crab','spider'].includes(shape))return at;
-  // Match the lower eye line of the animal in cover and tag tests.
-  return [...at.slice(0,6),shape==='crab'?1.06:.85];
+  if(!seekerOf(p.hunt,p)||!at||!Object.hasOwn(monsters,shape))return at;
+  // Use the animal’s head height, never its camera or its moving limbs.
+  return [...at.slice(0,6),monsters[shape].eye];
 }
 // NPCs only exist inside their owner's unranked round. Re-plan around walls
 // at most once a second. A bounded local search keeps work per hunt finite.
@@ -80,7 +80,7 @@ function practiceTick(round,time){
     const hunting=seekerOf(round,p);
     if(hunting&&round.phase==='hiding')continue;
     const a=p.at;
-    const visible=canSeeHuntPlayer(a,owner.at,17);
+    const visible=canSeeHuntPlayer(eyesAt(p),owner.at,17);
     const flee=!hunting&&round.phase==='seeking'&&visible&&distance(a,owner.at)<8;
     if(hunting){
       if(visible||!state.goal||time>state.nextScan){
@@ -99,7 +99,7 @@ function practiceTick(round,time){
     if(!state.step||time>=state.rethink||distance(a,state.step)<.12&&distance(a,state.goal)>.12&&state.moving){
       state.step=botStep(a,state.goal)??a.slice();state.rethink=time+1000;
     }
-    const b=state.step,d=distance(a,b),speed=hunting?(visible?4.45:3.1):flee?3.95:2.4;
+    const b=state.step,d=distance(a,b),speed=hunting?(powering(state,time)?monsters[state.creature].speed:visible?4.45:3.1):flee?3.95:2.4;
     if(d<.12){
       state.moving=false;
       a[4]=0;a[5]=hunting?0:crouchPose<<1;
@@ -189,7 +189,11 @@ export function createHideSeek({send,record,requestBoard,onIsolation,now=Date.no
     round.phase='hiding';round.lastStep=time;round.until=time+(round.practice?(round.practice==='seeker'?4100:18000):hideTime);round.number++;
     round.started=null;round.result=null;round.nearTag=false;
     // Explicit favourites take precedence. Fill free animal slots without duplicates.
-    const animals=random()<.5?['crab','spider']:['spider','crab'];
+    const animals=Object.keys(monsters);
+    for(let i=animals.length-1;i>0;i--){
+      const j=Math.floor(random()*(i+1));
+      [animals[i],animals[j]]=[animals[j],animals[i]];
+    }
     const reserved=new Set([...round.seekers].map(p=>round.players.get(p).choice));
     const available=animals.filter(kind=>!reserved.has(kind));
     for(const p of ordered){
@@ -199,7 +203,7 @@ export function createHideSeek({send,record,requestBoard,onIsolation,now=Date.no
     }
     publish(round);
     let hider=0;
-    for(const p of ordered)place(p,round.practice?seekerStart:p===round.seeker?seekerStart:seekerOf(round,p)?[93.2,218.25]:hiderStarts[hider++]);
+    for(const p of ordered)place(p,round.practice?seekerStart:p===round.seeker?seekerStart:seekerOf(round,p)?[seekerStart[0]-7,seekerStart[1]]:hiderStarts[hider++]);
     onIsolation?.(round.room);
     roster(round.room);
   }
@@ -227,9 +231,13 @@ export function createHideSeek({send,record,requestBoard,onIsolation,now=Date.no
   }
   function nearest(round,seeker){
     const state=round.players.get(seeker);
-    const reach=powering(state,now())?monsters[state.creature].reach:1.72;
+    const reach=powering(state,now())?monsters[state.creature].reach:2.18;
     if(!seeker?.at)return null;
-    return activeHiders(round).map(([p])=>p).filter(p=>p.at&&canSeeHuntPlayer(eyesAt(seeker),p.at,reach)).sort((a,b)=>
+    // A tall animal can see over low cover, but its tag must also clear
+    // the obstacle at contact height. Do not let longer arms clip through walls.
+    const origin=eyesAt(seeker),contact=[...seeker.at.slice(0,6),1.12];
+    return activeHiders(round).map(([p])=>p).filter(p=>p.at&&canSeeHuntPlayer(origin,p.at,reach)
+      &&canSeeHuntPlayer(contact,p.at,reach)).sort((a,b)=>
       distance(seeker.at,a.at)-distance(seeker.at,b.at))[0]??null;
   }
   function setTag(round,seeker,enabled){
@@ -261,6 +269,12 @@ export function createHideSeek({send,record,requestBoard,onIsolation,now=Date.no
     push(p,{t:'seek-state',phase:'idle'});
     roster(round.room);
   }
+  function armPower(round,p,time){
+    const state=round.players.get(p),spec=monsters[state.creature];
+    if(time<(state.cooldown??0))return;
+    state.powerAt=time+spec.delay;state.powerUntil=state.powerAt+spec.duration;state.cooldown=time+spec.cooldown;
+    publish(round);
+  }
   function receive(p,m){
     const room=p.room,round=p.hunt,time=now();
     if(m.t==='seek-sync')return push(p,{t:'seek-lobby',info:room.hunt?{phase:room.hunt.phase,seats:room.hunt.players.size}:null});
@@ -279,7 +293,7 @@ export function createHideSeek({send,record,requestBoard,onIsolation,now=Date.no
       for(let i=0;i<(m.role==='hider'?1:3);i++){
         const bot={room,bot:true,hunt:practice,name:['Ama','Kojo','Esi'][i]+' · NPC',look:i+1,
           id:0xfffffff0+i,bearing:Math.PI*(1.02+i*.46+random()*.23)};
-        practice.players.set(bot,{choice:'animal'});
+        practice.players.set(bot,{choice:m.role==='hider'?choice:'animal'});
       }
       (room.hunts??=new Set()).add(practice);resetRound(practice,time);
       return;
@@ -298,10 +312,7 @@ export function createHideSeek({send,record,requestBoard,onIsolation,now=Date.no
       round.players.get(p).choice=m.kind;return;
     }
     if(m.t==='seek-power'&&round.phase==='seeking'&&seekerOf(round,p)&&time<round.until){
-      const state=round.players.get(p),spec=monsters[state.creature];
-      if(time<(state.cooldown??0))return;
-      state.powerAt=time+spec.delay;state.powerUntil=state.powerAt+spec.duration;state.cooldown=time+spec.cooldown;
-      publish(round);return;
+      armPower(round,p,time);return;
     }
     if(m.t==='seek-start'&&round.host===p&&!isPlaying(round)){
       if(round.players.size<2)return note(p,'Wait for at least one friend at the sign.');
@@ -393,6 +404,9 @@ export function createHideSeek({send,record,requestBoard,onIsolation,now=Date.no
         if(seeker.bot&&target){
           const status=round.players.get(target);status.tagged=true;status.taggedAt=time;
           closeRound(round,'seeker',time,false);return;
+        }
+        if(seeker.bot&&time-round.started>1800&&canSeeHuntPlayer(eyesAt(seeker),round.host.at,13)){
+          armPower(round,seeker,time);
         }
         setTag(round,seeker,Boolean(target));
       }

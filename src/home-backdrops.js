@@ -4,6 +4,11 @@ import './home-backdrops.css';
 
 export const defaultBackdrop = 'milky';
 export const lobbyBackdrops=[
+  {id:'velvet',name:'Velvet'},
+  {id:'lagoon',name:'Lagoon'},
+  {id:'junction',name:'Junction'},
+  {id:'marigold',name:'Marigold'},
+  {id:'ink',name:'City grid'},
   {id:'platform',name:'Night Platform'},
   {id:'afterglow',name:'Afterglow'},
   {id:'tidal',name:'Tidal'},

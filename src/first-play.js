@@ -15,7 +15,7 @@ export const lessons={
   bowling:['Sunset Lanes','Flick forward on the lane or hold Roll for power.'],
   pilolo:['Pilolo','Choose a search area, find the glowing sticks and return.'],
   maze:['Hedge Maze','Collect the markers before reaching the exit.'],
-  seek:['After Dark','Gather friends here. Choose a hunter or let the city assign an animal.'],
+  seek:['After Dark','Hide across the city or hunt as a giant animal. One surviving hider wins for the team.'],
   hockey:['Air hockey','Move the mallet with a drag. Rush adds a forward sweep.'],
   tennis:['Table tennis','Move across the baseline. Drive after the bounce.'],
   football:['Foosball','Slide your rows and kick with the highlighted one.'],

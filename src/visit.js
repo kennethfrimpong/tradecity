@@ -1234,6 +1234,7 @@ const hideSeek=createHideSeekUI({
     if(spawn){
       resetInputs();player.manualPose=0;player.crouched=false;player.pose=0;groundCrouch(false,true);
       player.vx=player.vz=0;jumpRequested=false;seated=null;player.windup=0;
+      if(hideSeek.hunter()){player.yaw=player.facing=-.16;player.pitch=.21;}
     }
     Object.assign(player,{x,y,z});capsule?.place(x,y,z);
   },
@@ -1655,14 +1656,15 @@ function updateCamera(dt, first = false) {
   const cos = Math.cos(seatedYaw);
   const indoors = inRoom() || insideMall(view.x,view.z) || Boolean(businessAt(view.x,view.z));
   const onBike = view===player && Boolean(bikes?.active());
-  const restDistance = onBike ? 4.9 : seated?.spot.tableId ? 2.2 : seated ? 1.34 : indoors ? (mobile() ? 2.6 : 2.82) : (mobile() ? 4.05 : 4.25);
-  const side = playingTable?.74:indoors?.21:.42;
+  const hunting=hideSeek.hunter()||hideSeek.watching();
+  const restDistance = hunting ? (mobile()?9.6:8.2) : onBike ? 4.9 : seated?.spot.tableId ? 2.2 : seated ? 1.34 : indoors ? (mobile() ? 2.6 : 2.82) : (mobile() ? 4.05 : 4.25);
+  const side = hunting ? .05 : playingTable?.74:indoors?.21:.42;
   const seatLower = view===player&&player.crouched?.49:player.pose === 2 ? .58 : player.pose === 1 ? .28 : 0;
   cameraElevation = THREE.MathUtils.damp(cameraElevation,view.y - seatLower,10,dt);
 
   const rise = onBike ? .55 : 0;
-  anchor.set(view.x + cos * side, 1.47 + rise + cameraElevation, view.z + sin * side);
-  focusPoint.set(view.x + sin * 1.77 + cos * side, (playingTable?1.79:1.51) + cameraElevation, view.z - cos * 1.77 + sin * side);
+  anchor.set(view.x + cos * side, (hunting?3.85:1.47) + rise + cameraElevation, view.z + sin * side);
+  focusPoint.set(view.x + sin * 1.77 + cos * side, (hunting?1.68:playingTable?1.79:1.51) + cameraElevation, view.z - cos * 1.77 + sin * side);
   const boom = pitch => {
     camDirection.set(-sin * Math.cos(pitch), Math.sin(pitch), cos * Math.cos(pitch));
     ray.set(anchor, camDirection);
@@ -1686,7 +1688,7 @@ function updateCamera(dt, first = false) {
     }
   }
   seatLift = first ? liftTarget : THREE.MathUtils.damp(seatLift, liftTarget, 5, dt);
-  const distance = boom(Math.min(1.25, view.pitch + seatLift));
+  const distance = boom(Math.min(1.25, view.pitch + seatLift + (hunting?.17:0)));
   cameraDistance = first || distance < cameraDistance ? distance : lerp(cameraDistance, distance, 1 - Math.exp(-dt * 9));
   camera.position.copy(anchor).addScaledVector(camDirection, cameraDistance);
   camera.lookAt(focusPoint);

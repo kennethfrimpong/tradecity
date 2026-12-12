@@ -1,8 +1,10 @@
+import {local,hunter} from './locals.js';
+import {hideTexture} from '../../src/wildlife-surface.js';
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
-export const labels=['Clementine','Biscuit','Pip','Yara','Kofi','June','Naomi','Luca','Alba 66','Orbit','Sierra','Switchback'];
-export const notes=['Ginger tabby','Fawn pug','Capuchin','Ceramicist','Radio host','Messenger','Botanist','Photographer','Electric roadster','Surf wagon','Trail 4×4','Gravel bike'];
+export const labels=['Clementine','Biscuit','Pip','Yara','Kofi','June','Naomi','Luca','Alba 66','Orbit','Sierra','Switchback','Ironclaw','Nightweaver','Undertow'];
+export const notes=['Ginger tabby','Fawn pug','Capuchin','Ceramicist','Radio host','Messenger','Botanist','Photographer','Electric roadster','Surf wagon','Trail 4×4','Gravel bike','Giant crab · Pincer','Giant spider · Skitter','Giant octopus · Stretch'];
 const ink=0x181821,cream=0xffedd0,white=0xfffbef,honey=0xffae24,rose=0xf7614b,teal=0x127c73;
 const half=Math.PI/2,pi=Math.PI,signs=[-1,1],mats=new Map();
 const mat=c=>{
@@ -33,150 +35,144 @@ function pipe(p,c,r,...nodes){
   return mesh(p,new T.TubeGeometry(new T.CatmullRomCurve3(nodes.map(a=>new T.Vector3(...a))),24,r,10),c);
 }
 function tor(p,c,x,y,z,r,t){return mesh(p,new T.TorusGeometry(r,t,14,54),c,x,y,z);}
-function eye(p,x,y,z,r){
-  egg(p,0x30221e,x,y,z,r*1.14,r*1.2,r*.64);
-  egg(p,ink,x,y,z+.26*r,r*.81,r*.98,r*.6);
-  egg(p,white,x-.27*r,y+.44*r,z+.78*r,.23*r);
+// Groom short, directional hairs over the pet's ellipsoids. The tabby
+// markings follow the local anatomy instead of a repeated flat texture.
+function coat(mesh,shade,mark,style,amount=2900){
+  let seed=398;
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  const g=new T.BufferGeometry(),pos=[],rgb=[],normals=[];
+  const base=new T.Color(shade),dark=new T.Color(mark),dye=new T.Color();
+  for(let i=0;i<amount;i++){
+    const a=rand()*2*pi,y=2*rand()-1,r=Math.sqrt(1-y*y),x=r*Math.sin(a),z=r*Math.cos(a);
+    const len=.032+rand()*.056,w=.008+rand()*.014;
+    const stripe=style==='tabby'&&((z<.47&&Math.cos(z*18+y*3)>.45)||(y>.42&&z>0&&Math.cos(x*23+y*2)>.47));
+    const mask=style==='mask'&&z>.45&&y<.15;
+    const blaze=style==='cream'&&y<-.12&&z>.53;
+    dye.copy(base).lerp(dark,stripe?.96:mask?.74:blaze?.83:.23*rand()).multiplyScalar(.66+.44*rand());
+    pos.push(x*.998-w*Math.cos(a),y*.998,z*.998+w*Math.sin(a),x*.998+w*Math.cos(a),y*.998,z*.998-w*Math.sin(a),
+      x*(1+len*.72),y*(1+len*.62)-len*.65,z*(1+len*.85)-len*.43);
+    for(const f of [.8,.85,1.18]){rgb.push(dye.r*f,dye.g*f,dye.b*f);normals.push(x,y,z);}
+  }
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+  g.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
+  const hair=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.95,emissive:0x21160e}));
+  mesh.add(hair);
+  return mesh;
+}
+function eye(p,x,y,z,r,cat){
+  const iris=new T.MeshPhysicalMaterial({color:cat?0x9ca345:0x6d401b,roughness:.16,clearcoat:1});
+  const glass=new T.MeshPhysicalMaterial({color:0x100d0d,roughness:.07,clearcoat:1});
+  egg(p,0x261714,x,y,z,r*1.12,r*1.03,r*.67);
+  egg(p,iris,x,y,z+.18*r,r*.94,r*.94,r*.63);
+  egg(p,glass,x,y,z+.62*r,r*(cat?.33:.69),r*.846,r*.35);
+  egg(p,white,x-.27*r,y+.4*r,z+.92*r,.127*r);
+  egg(p,white,x+.31*r,y+.39*r,z+.834*r,.058*r);
 }
 function pet(root,id){
   const cat=id===0,dog=id===1,monkey=id===2;
-  const fur=[0xe28a36,0xd1a06a,0x50281e][id],dark=[0x883d24,0x382528,0x301a1a][id];
-  const face=cat?cream:dog?0x563b35:0xefad7f;
-  const head=group(root,0,monkey?1.27:1.12,.34);
-  egg(root,fur,0,.61,-.12,.46,.51,.63);
-  egg(root,monkey?0xab6339:cream,0,.59,.185,.352,.447,.378);
-  egg(head,fur,0,0,0,.581,.489,.482);
-  const tail=group(root,.12,.53,-.54);
-  if(dog)tor(tail,fur,.23,.22,-.12,.174,.07);
-  else{
-    pipe(tail,fur,.072,[0,0,0],[.38,.08,-.34],[.66,.52,-.31],[.88,.81,-.26],[.82,1.17,-.2]);
-    egg(tail,cream,.82,1.17,-.2,.075,.124,.076);
-    if(cat)for(let i=0;i<3;i++)egg(tail,dark,.875-.018*i,.83+.105*i,-.26+.019*i,.076,.032,.076);
+  const fur=[0xcb7734,0xc39a6d,0x482b20][id],dark=[0x643315,0x291f1e,0x221815][id];
+  const face=cat?0xffe4be:dog?0x403332:0xb47551;
+  const whiteFur=dog?0xe0bd8a:0xffe7c3;
+  const patch=hideTexture(fur,cat?0xe2a35c:dog?0xf1d9b1:0x6b4433);
+  const fleece=new T.MeshStandardMaterial({map:patch,roughness:.96,bumpMap:patch,bumpScale:.015});
+  const head=group(root,0,monkey?1.38:dog?1.02:1.24,.36);
+  head.scale.setScalar(monkey?.665:dog?.81:.72);
+  const body=coat(egg(root,fleece,0,.6,-.115,.394,.501,.58),fur,dark,cat?'tabby':'',8500);
+  body.rotation.x=.53;
+  coat(egg(root,fleece,0,.84,.202,.337,.432,.351),fur,whiteFur,'cream',6200);
+  coat(egg(root,monkey?0xa86743:whiteFur,0,.76,.399,.26,.376,.199),monkey?0x9e6435:whiteFur,fur,'',4500);
+  coat(egg(head,fleece,0,0,0,.535,.477,.463),fur,dark,cat?'tabby':dog?'mask':'',15300);
+  const tail=group(root,.105,.37,-.477);
+  if(dog){
+    pipe(tail,fleece,.081,[0,0,0],[.16,.11,-.25],[.4,.35,-.3],[.367,.51,-.229],[.2,.478,-.18],[.23,.359,-.21]);
+    egg(tail,fleece,.23,.359,-.21,.083);
+  }else{
+    const path=[[0,0,0],[.26,-.229,-.39],[.58,-.215,-.31],[.758,.14,-.15],[.784,.45,-.2],[.693,.632,-.13],[.611,.673,-.052]];
+    const line=new T.CatmullRomCurve3(path.map(v=>new T.Vector3(...v)));
+    mesh(tail,new T.TubeGeometry(line,60,.074,14),fleece);
+    if(cat)for(let i=1;i<6;i++)mesh(tail,new T.TubeGeometry(new T.CatmullRomCurve3([0,.018,.036].map(k=>line.getPointAt(i*.15+k))),5,.076,14),dark);
+    egg(tail,cat?whiteFur:dark,...path.at(-1),.079);
   }
   for(const i of signs){
     if(cat){
-      const ear=group(head,i*.355,.347,0);ear.rotation.z=-i*.36;
-      mesh(ear,new T.ConeGeometry(.211,.464,24),fur,0,.097,0).scale.z=.59;
-      mesh(ear,new T.ConeGeometry(.13,.298,24),0xd67a68,0,.09,.056).scale.z=.58;
-      for(let k=0;k<3;k++){
-        egg(head,dark,i*(.14+.072*k),.362-.041*k,.27,.031,.082,.067).rotation.z=i*.39;
-        pipe(head,0xffe8bc,.005,[i*.192,-.15,.521],[i*.39,-.13-.058*k,.5],[i*.653,-.124-.089*k,.462]);
+      const ear=group(head,i*.336,.346,-.018);ear.rotation.z=-i*.36;
+      mesh(ear,new T.ConeGeometry(.227,.544,32),fleece,0,.126,0).scale.z=.535;
+      mesh(ear,new T.ConeGeometry(.167,.397,32),0xc47468,0,.13,.052).scale.z=.52;
+      pipe(ear,0xf9c993,.02,[-.159,.018,.08],[0,.329,.052],[.159,.018,.08]);
+      for(let k=0;k<5;k++){
+        pipe(head,0xffe8bc,.0037,[i*.15,-.145-k*.02,.534],[i*.365,-.122-.043*k,.57],[i*(.705-.018*k),-.065-.08*k,.469]);
+        egg(head,dark,i*(.126+.028*(k%2)),-.131-.022*k,.544,.011);
       }
+      for(let j=0;j<3;j++)pipe(head,dark,.016,[i*(.076+.084*j),.406,.208],[i*(.084+.076*j),.341,.312],[i*(.058+.08*j),.232+.032*j,.401-.025*j]);
+      for(let j=0;j<2;j++)pipe(head,dark,.014,[i*.318,-.062-j*.051,.351],[i*.41,-.039-j*.039,.281],[i*.486,-.019-j*.034,.174]);
     }else if(dog){
-      egg(head,dark,i*.481,.173,.056,.171,.262,.19).rotation.z=i*.52;
-      egg(head,dark,i*.201,.003,.4,.168,.178,.101);
-      pipe(head,0x9f7148,.024,[i*.287,.226,.351],[i*.123,.292,.389],[0,.242,.422]);
+      const ear=egg(head,dark,i*.453,.165,.117,.15,.235,.173);ear.rotation.z=i*.54;
+      pipe(head,0x49342a,.032,[i*.33,.258,.269],[i*.45,.135,.282],[i*.496,.04,.231]);
+      egg(head,dark,i*.219,.016,.369,.176,.177,.109);
+      for(let j=0;j<3;j++)pipe(head,0x906441,.019,[i*.318,.164+j*.053,.334-j*.038],[i*.163,.228+j*.053,.383-j*.045],[0,.175+j*.058,.434-j*.036]);
+      pipe(head,face,.056,[i*.258,-.073,.391],[i*.132,.016,.465],[0,-.007,.496]);
     }else{
-      egg(head,fur,i*.55,0,-.025,.19,.205,.113);
-      egg(head,face,i*.58,0,.022,.133,.139,.084);
-      egg(head,face,i*.177,.024,.322,.267,.291,.138);
-      egg(head,dark,i*.071,.478,.103,.112,.128,.14).rotation.z=i*.39;
+      egg(head,fur,i*.49,0,-.025,.174,.197,.107);
+      egg(head,face,i*.547,0,.021,.121,.139,.084);
+      pipe(head,dark,.02,[i*.512,.079,.111],[i*.585,.047,.103],[i*.548,-.056,.117]);
+      coat(egg(head,0xeac898,i*.203,.024,.29,.271,.327,.161),0xebc897,fur,'',1800);
+      egg(head,face,i*.171,.027,.393,.194,.156,.083);
+      pipe(head,dark,.027,[i*.052,.166,.431],[i*.205,.188,.449],[i*.315,.127,.406]);
     }
-    eye(head,i*.208,.026,dog?.486:.449,dog?.112:.093);
-    egg(head,face,i*.099,-.147,.436,.168,.146,.115);
+    eye(head,i*(monkey?.168:.208),.018,dog?.446:monkey?.448:.408,dog?.104:cat?.09:.08,cat);
+    egg(head,face,i*.097,-.165,.436,dog?.181:.149,dog?.17:.127,.124);
     if(monkey){
-      pipe(root,fur,.099,[i*.333,.842,.092],[i*.53,.59,.198],[i*.424,.39,.497]);
-      egg(root,face,i*.404,.37,.499,.102,.095,.13);
+      pipe(root,fleece,.093,[i*.268,.96,.192],[i*.434,.61,.218],[i*.421,.312,.489]);
+      egg(root,face,i*.405,.28,.484,.085,.097,.103);
+      for(let j=-2;j<=2;j++)pipe(root,face,.019,[i*.407+j*.03,.256,.516],[i*.4+j*.034,.195,.546],[i*.38+j*.032,.166+.008*j*j,.532]);
     }else{
-      egg(root,fur,i*.237,.39,.315,.143,.36,.144);
-      egg(root,cream,i*.242,.124,.37,.158,.117,.207);
-      for(let n=-1;n<=1;n++)egg(root,cream,i*.243+n*.073,.084,.522,.061,.065,.074);
+      coat(egg(root,fleece,i*.202,.446,.374,.115,.402,.122),fur,dark,cat?'tabby':'');
+      egg(root,whiteFur,i*.208,.105,.431,.129,.09,.163);
+      for(let n=-1;n<=1;n++)egg(root,whiteFur,i*.208+n*.068,.081,.533,.057,.061,.079);
     }
-    egg(root,fur,i*.329,.335,-.265,.235,.285,.314);
-    if(monkey)pipe(root,fur,.117,[i*.272,.379,-.206],[i*.35,.184,.018],[i*.363,.117,.247]);
-    egg(root,monkey?face:fur,i*.366,.125,monkey?.31:-.24,.159,.126,.269);
+    coat(egg(root,fleece,i*.285,.341,-.244,.213,.312,.306),fur,dark,cat?'tabby':'');
+    egg(root,monkey?face:fleece,i*.343,.118,monkey?.22:-.172,.127,.103,.255);
+    if(monkey){
+      pipe(root,fleece,.108,[i*.272,.379,-.206],[i*.35,.184,.018],[i*.363,.117,.247]);
+      for(let j=-2;j<=2;j++)egg(root,face,i*.343+j*.043,.091,.44-.008*j*j,.029,.04,.058);
+    }
   }
-  egg(head,cat?0xbd6057:ink,0,-.092,.555,dog?.133:.077,.061,.044);
-  pipe(head,dark,.011,[-.136,-.207,.522],[0,-.236,.538],[.136,-.207,.522]);
-  if(dog)egg(head,0xf2928a,.023,-.274,.485,.084,.092,.056);
-  tor(root,cat?teal:dog?rose:honey,0,.815,.203,.385,.055).rotation.x=half;
-  egg(root,honey,0,.754,.599,.084,.089,.025);
-  return t=>{tail.rotation.z=Math.sin(t*2.4)*.148;head.rotation.z=Math.sin(t*1.05)*.091;head.rotation.y=.16*Math.sin(t*1.64);};
+  const nose=egg(head,cat?0xac5851:dog?ink:0x613729,0,-.103,.556,dog?.125:.078,.056,.045);
+  for(const side of signs)egg(nose,0x1d1010,side*.455,-.16,.801,.239,.29,.209);
+  pipe(head,dark,.009,[0,-.142,.56],[0,-.193,.554],[0,-.229,.537]);
+  pipe(head,dark,.01,[-.133,-.219,.541],[-.061,-.241,.547],[0,-.229,.537],[.061,-.241,.547],[.133,-.219,.541]);
+  if(dog)egg(head,0xc96567,0,-.302,.495,.068,.078,.053);
+  tor(root,cat?teal:dog?rose:honey,0,.882,.248,.335,.029).rotation.x=half;
+  egg(root,honey,0,.831,.598,.053,.058,.014);
+  return t=>{
+    tail.rotation.z=Math.sin(t*2.4)*.11;
+    head.rotation.z=Math.sin(t*1.05)*.055;head.rotation.y=.217*Math.sin(t*1.4);
+    head.position.y=(monkey?1.38:dog?1.02:1.24)+.012*Math.sin(3*t);
+    body.scale.x=.394+.009*Math.sin(3*t);
+  };
 }
-
-function person(root,id){
-  const [skin,hair,cloth,leg,accent]=[
-    [0x87462d,0x271923,0xf6b032,0x21424d,0x14a99a],
-    [0x5b3026,0x241e24,0x42377d,0x29303e,0xff7840],
-    [0xe8a377,0x40241e,0x077776,0x293749,0xfd6c37],
-    [0x9b5735,0x291926,0xc65b45,0x5e372d,0xffd179],
-    [0xb87c5c,0xe7dee0,0x2962a3,0x36303b,0xf58d2a]
-  ][id];
-  const torso=group(root,0,.89,0),head=group(torso,0,.803,.022);
-  box(torso,cloth,0,.282,0,.54,.55,.33,.135);
-  link(torso,skin,[0,.453,0],[0,.739,0],.087);
-  tor(torso,accent,0,.517,0,.125,.038).rotation.x=half;
-  egg(head,skin,0,0,0,.219,.267,.206);
-  egg(head,hair,0,.092,-.04,.228,.203,.213);
-  egg(head,skin,0,-.029,.199,.039,.042,.047);
-  pipe(head,0x582927,.008,[-.063,-.104,.181],[.001,-.122,.19],[.061,-.092,.182]);
-  for(const i of signs){
-    egg(head,skin,.215*i,-.008,0,.042,.064,.046);
-    eye(head,.082*i,.013,.188,.021);
-    pipe(head,hair,.012,[i*.042,.064,.197],[i*.086,.075,.186],[i*.129,.066,.157]);
-    if(id===0||id===3)tor(head,accent,i*.222,-.094,.01,.043,.008);
-    if(id===1||id===4)tor(head,id===4?ink:metal,.085*i,0,.216,.065,.008);
-    const x=i*.14;
-    link(root,leg,[x*.91,.932,0],[x,.51,.009],.133,.116);
-    link(root,leg,[x,.56,0],[x*1.26,.149,0],.117,.092);
-    box(root,cream,x*1.26,.054,.045,.214,.098,.361,.046);
-    box(root,id===2?accent:leg,x*1.26,.139,.042,.203,.162,.349,.076);
-    for(let k=0;k<3;k++)box(root,white,x*1.26,.205-k*.01,.057+k*.041,.121,.014,.018);
-    const arm=group(torso,i*.257,.415,0);
-    egg(arm,cloth,0,0,0,.091,.097,.109);
-    link(arm,cloth,[0,0,0],[i*.088,-.293,.022],.102,.083);
-    egg(arm,cloth,i*.088,-.287,.022,.084);
-    link(arm,skin,[i*.088,-.29,.021],[i*.074,-.509,.153],.069,.051);
-    egg(arm,skin,i*.073,-.535,.169,.061,.089,.072);
-    egg(arm,skin,i*.034,-.517,.202,.029,.05,.027);
-    tor(arm,i===1?accent:metal,i*.079,-.462,.121,.055,.016).rotation.x=1.075;
-  }
-  if(id===1||id===4)box(head,ink,0,0,.219,.05,.017,.01);
-  if(id===0||id===3){
-    for(let j=0;j<30;j++){
-      const a=j*2.4,u=.147+.06*Math.cos(j);
-      egg(head,hair,Math.sin(a)*u,.166+.071*Math.cos(j),Math.cos(a)*u-.062,.086);
-    }
-    if(!id){
-      egg(head,hair,0,.348,-.075,.17,.178,.161);
-      tor(head,accent,0,.245,-.06,.162,.023).rotation.x=half;
-      box(torso,leg,0,.209,.171,.366,.493,.054,.035);
-      box(torso,0x345869,0,.223,.206,.223,.154,.033,.022);
-      for(const i of signs)link(torso,leg,[.13*i,.37,.18],[.171*i,.544,.058],.031);
-    }else{
-      egg(head,0xb58846,0,.211,-.01,.418,.031,.392);
-      egg(head,0xd7a45a,0,.261,-.01,.266,.127,.235);
-      tor(head,leg,0,.24,-.01,.244,.023).rotation.x=half;
-      for(let k=0;k<7;k++)egg(torso,0x549749,.362+.068*Math.sin(k*2.4),-.01+.096*Math.cos(k),.25,.047,.121,.032).rotation.z=k;
-      link(torso,0xdd8146,[.367,-.22,.22],[.367,-.081,.22],.069,.101);
-    }
-  }else if(id===1){
-    egg(head,hair,0,.205,-.014,.24,.146,.227);
-    const band=tor(head,ink,0,.066,-.019,.276,.023);band.scale.y=1.16;
-    for(const a of signs)egg(head,accent,.247*a,.014,0,.058,.111,.098);
-    for(let j=0;j<6;j++)box(torso,accent,.045*j-.11,.32,.173,.026,.06+.14*Math.abs(Math.sin(j)),.021);
-  }else{
-    egg(head,id===2?accent:leg,0,.207,0,.241,.111,.236);
-    egg(head,id===2?accent:leg,0,.159,.191,.236,.026,.191);
-    if(id===2){
-      box(torso,accent,0,.207,-.244,.53,.66,.28,.064);
-      link(torso,ink,[-.149,.524,.132],[.228,.085,.17],.026);
-      box(torso,accent,.16,.12,.201,.245,.18,.096,.03);
-    }else{
-      egg(head,hair,0,-.14,.132,.15,.095,.068);
-      box(torso,ink,0,.21,.216,.305,.204,.123,.027);
-      for(const i of signs)link(torso,ink,[i*.106,.536,.09],[i*.124,.23,.236],.013);
-      for(const [c,z,r] of [[metal,.282,.097],[ink,.309,.088],[glass,.331,.065]])link(torso,c,[0,.216,z],[0,.216,z+.029],r);
-    }
-  }
-  return t=>{head.rotation.y=Math.sin(t*.85)*.18;torso.rotation.z=.023*Math.sin(t*1.3);};
-}
-
 function wheel(p,x,y,z,r,bike=false){
   const hub=group(p,x,y,z),width=bike?.026:r*.33;
   tor(hub,ink,0,0,0,r-width/2,width/2);
   tor(hub,metal,0,0,0,r-width*.86,bike?.008:.023);
-  const count=bike?20:10;
+  const count=bike?28:10;
+  if(bike){
+    for(const side of signs){
+      tor(hub,0xa07447,0,0,side*.009,r-.014,.005);
+      tor(hub,metal,0,0,side*.018,.07,.004);
+      link(hub,metal,[0,0,side*.012],[0,0,side*.021],.048);
+      for(let j=0;j<8;j++){
+        const a=j*pi/4;
+        link(hub,metal,[Math.cos(a)*.04,Math.sin(a)*.04,.018*side],[Math.cos(a+.16)*.07,Math.sin(a+.16)*.07,.018*side],.003);
+      }
+    }
+  }else{
+    for(let k=0;k<48;k++){
+      const a=k*pi/24;
+      box(hub,0x282629,r*.991*Math.cos(a),r*.991*Math.sin(a),0,.011,.019,width*.69,.004).rotation.z=a;
+    }
+  }
   for(let i=0;i<count;i++){
     const a=i*pi*2/count;
     link(hub,bike?metal:0xbdb4a8,[0,0,0],[(r-width*.84)*Math.cos(a),(r-width*.84)*Math.sin(a),0],bike?.0028:.022);
@@ -186,14 +182,18 @@ function wheel(p,x,y,z,r,bike=false){
     link(hub,ink,[0,0,-.086],[0,0,.086],r*.93);
     for(const side of signs){
       const h=group(hub,0,0,side*.098);
-      tor(h,cream,0,0,0,r*.726,.017);
+      tor(h,0x403d3d,0,0,0,r*.771,.012);
+      tor(h,metal,0,0,0,r*.694,.013);
+      link(h,0x777572,[0,0,-side*.009],[0,0,side*.003],r*.48);
+      box(h,0x9a211c,-r*.37,0,.012*side,.046,.096,.03,.014);
       tor(h,metal,0,0,0,r*.597,.025);
       for(let i=0;i<7;i++){
         const a=i*pi*2/7;
         link(h,metal,[0,0,0],[r*.56*Math.cos(a),r*.56*Math.sin(a),0],.038,.026);
       }
       egg(h,ink,0,0,0,.074,.074,.05);
-      egg(h,honey,0,0,.04*side,.029);
+      egg(h,honey,0,0,.052*side,.029);
+      for(let j=0;j<5;j++)egg(h,metal,.053*Math.sin(j*pi*.4),.053*Math.cos(j*pi*.4),.04*side,.009);
     }
   }
 }
@@ -226,7 +226,20 @@ function vehicle(root,id){
     box(root,metal,-.137,top-.134,w*i,.154,.036,.034);
     box(root,ink,0,r+.063,w*i,3.16,.086,.084);
     box(root,paint,edge-.241,top+.099,i*(w+.064),.186,.109,.195);
-    box(root,metal,0,.419,0,4.214,.11,w*2+.02,.046);
+    // Window gaskets, hinges, cut lines and rocker panels.
+    for(const x of (road?[-.53,.834]:[-1.075,-.26,.912])){
+      const lower=r+.143;
+      link(root,0x31272a,[x,top-.036,i*(w+.001)],[x-.046,lower,i*(w+.001)],.006);
+    }
+    link(root,ink,[left+.09,top+.05,side+i*.013],[edge-.075,top+.05,side+i*.013],.013);
+    link(root,metal,[-.813,r+.146,i*(w+.004)],[.84,r+.146,i*(w+.004)],.012);
+    box(root,ink,edge-.237,top+.096,i*(w+.061),.201,.122,.207);
+    box(root,paint,edge-.18,top+.101,i*(w+.067),.121,.121,.208);
+    box(root,metal,edge-.342,top+.1,i*(w+.067),.006,.085,.145);
+    // Windshield wiper arms follow the rake of the front glass.
+    const baseX=edge-.009,topX=T.MathUtils.lerp(edge,R,.22);
+    link(root,ink,[baseX,top+.031,i*.372],[topX+.03,top+h*.22,.205+i*.416],.012);
+    link(root,ink,[topX+.03,top+h*.22,i*.37-.048],[topX+.03,top+h*.22,.371+i*.37],.014);
     for(const j of signs){
       const x=f*j;
       wheel(root,x,r,i*(w-.008),r);
@@ -245,6 +258,14 @@ function vehicle(root,id){
       box(root,ink,-.29,roof+.099,i*.528,2.47,.08,.056);
     }
     box(root,rose,-2.02,top-.155,.588*i,.072,.107,.3);
+  }
+  box(root,metal,0,.419,0,4.214,.11,w*2+.02,.046);
+  for(const i of signs){
+    box(root,ink,2.075*i,.41,0,.088,.161,.509,.014);
+    box(root,i>0?white:0xf0be39,2.122*i,.41,0,.009,.128,.458,.003);
+    for(let j=0;j<7;j++)box(root,ink,2.128*i,.41,-.153+j*.051,.005,.061,.023,.001);
+    link(root,metal,[-1.968,.304,.585*i],[-2.12,.304,.585*i],.043);
+    link(root,ink,[-2.117,.304,.585*i],[-2.126,.304,.585*i],.03);
   }
   box(root,ink,2.032,road?.53:.794,0,.071,road?.159:.303,.82);
   for(let i=-3;i<=3;i++)box(root,metal,2.076,road?.53:.794,i*.099,.012,road?.139:.253,.022);
@@ -280,13 +301,30 @@ function bike(root){
   }
   tor(root,metal,...c,.081,.011).position.z=.029;
   for(const i of signs)link(root,ink,[a[0],a[1]+i*.046,.029],[c[0],c[1]+i*.081,.029],.005);
-  link(root,cream,[-.025,.444,0],[.062,.553,0],.046);
+  // A connected down-tube bottle cage, luggage straps, brake lines and derailleur.
+  link(root,metal,[-.021,.403,0],[.146,.565,0],.038);
+  link(root,teal,[.112,.531,0],[.165,.583,0],.028);
+  for(const i of signs){
+    pipe(root,ink,.006,[.111,.448,i*.019],[.052,.508,i*.049],[.001,.461,i*.042],[-.026,.404,0]);
+    link(root,ink,[.092,.77,i*.031],[.092,.658,i*.031],.009);
+    link(root,ink,[.244,.77,i*.031],[.244,.658,i*.031],.009);
+    link(root,ink,[.514,.887,.19*i],[.553,.792,.194*i],.009);
+    pipe(root,ink,.004,[.52,.89,.19*i],[.454,.864,.11*i],[.315,.788,.05*i],[.413,.63,.019*i]);
+    box(root,rose,c[0]+i*.113,c[1]-.091*i,i*.118,.048,.01,.006,.002);
+  }
+  for(let j=0;j<4;j++)tor(root,metal,-.562,.372,.035+j*.007,.053-j*.007,.004);
+  link(root,ink,[-.562,.372,.054],[-.528,.289,.054],.014);
+  tor(root,metal,-.528,.289,.055,.027,.006);
+  link(root,ink,[-.528,.262,.055],[c[0],c[1]-.081,.029],.004);
+  for(let j=0;j<5;j++)link(root,metal,[c[0],c[1],.029],[c[0]+Math.cos(.4*pi*j)*.079,c[1]+Math.sin(.4*pi*j)*.079,.029],.007);
   box(root,honey,.167,.655,0,.199,.102,.083);
 }
 export function make(id){
   const root=new T.Group();
-  const tick=id<3?pet(root,id):id<8?person(root,id-3):id<11?vehicle(root,id-8):bike(root);
-  const bounds=new T.Box3().setFromObject(root);
+  if(id>=12)return hunter(id-12);
+  if(id>=3&&id<8)return local(id-3);
+  const tick=id<3?pet(root,id):id<11?vehicle(root,id-8):bike(root);
+  const bounds=new T.Box3().setFromObject(root,true);
   const center=bounds.getCenter(new T.Vector3()),span=bounds.getSize(new T.Vector3());
   const scale=2/Math.max(span.y,span.x*.72);
   root.scale.setScalar(scale);root.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);

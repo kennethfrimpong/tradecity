@@ -43,6 +43,7 @@ for(const [area,voice,lines] of [
   ['After Dark','host',[
     ['hide','Hiding team receives control','[hushed] Find cover. The city’s yours.'],
     ['seek','Seekers released','[low] The hunt is on.'],
+    ['stretch','Octopus power telegraph','[urgent whisper] Watch those arms.'],
     ['last','One hider left, no position hints','[tense] One still out there.'],
     ['out','Tag confirmed, tagged player only','[quiet] You’re out. Stay and watch.'],
     ['safe','Hiders win','[relieved] You made it to daylight.']]],
@@ -96,8 +97,8 @@ const sets=[
     ['submerge',3,'~Brief muffled bubbles after a fall'],['return',1.1,'Water breaking over the surface, recovery']]],
   ['After Dark','Quiet night exterior, subtle tension',[
     ['night',12,'~Distant empty streets and breeze'],['ironclaw',.85,'Heavy crab shell clack on pavement'],
-    ['nightweaver',1.1,'Rapid uneven spider foot taps on stone'],['widow',1.35,'Thin bell rings and abruptly dampens'],
-    ['porter',1.13,'A heavy handle creaks as a lantern swings'],['echo',.84,'A footstep echo accelerating away'],
+    ['nightweaver',1.1,'Rapid uneven spider foot taps on stone'],['undertow',1.25,'Octopus arms uncoil with a wet, heavy slap on concrete'],
+    ['suckers',1.13,'Two staggered rows of suction cups peeling off pavement'],['pincer',1.1,'Sharp warning rattle followed by one heavy claw snap'],
     ['hide',.72,'Clothing settling into a crouch'],['pulse',1.55,'~Two low heartbeats, fade with danger'],
     ['warning',.83,'Soft building spectral rustle'],['tag',.84,'Short hollow shutter clap'],['survive',1.6,'First morning birds and a soft exhale']]],
   ['Palm Motor Park','Outdoor rental kart track',[

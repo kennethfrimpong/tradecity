@@ -5,6 +5,10 @@ import { h } from './business/kit.js';
 import { activityInvite,recreationHeader } from './terrace-ui.js';
 import { monsters,hideGate,hideRoles,hideTime,huntBounds,huntProps,nearHideGate,seekCapacity,seekTime } from './hide-seek-layout.js';
 import './hide-seek-ui.css';
+import crab from './assets/hunters/ironclaw.webp';
+import spider from './assets/hunters/nightweaver.webp';
+import octopus from './assets/hunters/undertow.webp';
+const portraits={crab,spider,octopus};
 
 const action=(text,onclick,primary=false,disabled=false)=>h('button',{type:'button',className:primary?'rec-primary':'rec-control',onclick,disabled},text);
 const label={seeker:'Seeker',hider:'Hider',watching:'Spectating'};
@@ -85,11 +89,43 @@ export function createHideSeekUI({button,dialog,hud,blind,player,send,room,onOpe
   function selectTab(next){tab=next;if(next==='rank')rank();else draw();}
   function rankView(){
     return h('div.rec-content',
-      h('div.park-filter', hideRoles.map(role=>h('button',{type:'button','aria-pressed':rankRole===role,onclick:()=>{rankRole=role;rank();}},label[role]))),
-      h('p.rec-muted',!connected?'Join the shared street to see rankings.':board?'Accra · Week of '+board.week:'Loading standings…'),
+      h('div.park-filter', hideRoles.map(role=>h('button',{type:'button','aria-pressed':String(rankRole===role),onclick:()=>{rankRole=role;rank();}},label[role]))),
+      h('p.rec-muted',!connected?'Join the shared street to see rankings.':board?'Week of '+board.week:'Loading standings…'),
       board?.city.length?h('ol.park-rank-list',board.city.map(row=>
         h('li',h('span','#'+row.rank+' '+row.names[0]),h('b',row.points+' pts')))):
         board?h('p','No completed rounds in this role this week.'):null);
+  }
+  function chooseHunter(inLobby=false){
+    function pick(kind){
+      choice=kind;
+      if(inLobby)request('creature',{kind});
+      const panel=dialog.querySelector('.seek-choose');
+      panel.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.kind===kind)));
+      panel.querySelector('p').textContent=description();
+    }
+    function description(){
+      const m=monsters[choice];
+      return m?m.animal+' · '+m.power+' — '+m.tip:'The city will assign a crab, spider or octopus.';
+    }
+    const option=kind=>({type:'button',dataset:{kind},'aria-pressed':String(choice===kind),onclick:()=>pick(kind)});
+    return h('div.seek-choose',
+      h('div.seek-pick-head',h('strong',inLobby?'When you seek':'Pick your hunter'),h('button',option('animal'),'Surprise me')),
+      h('div.seek-cast',Object.entries(monsters).map(([kind,m])=>
+        h('button',option(kind),h('img',{src:portraits[kind],alt:'',width:170,height:123}),m.name))),
+      h('p.rec-muted',{'aria-live':'polite'},description()));
+  }
+  function overview(){
+    return h('div.rec-content.seek-guide',
+      h('h3','One team hides. The other becomes giants.'),
+      h('p','Meet under the Sunset Arena arch or use the Market Lane sign. Gather 2–8 players in one room. The host starts as the first seeker. Five or more players get two. Roles rotate each round.'),
+      h('h3','55 seconds to disappear'),
+      h('p','Run for cover while seekers wait. Crouch with C for quieter steps. Sit or lie down to stay low, then move to get up. Watch for power warnings and break sight behind solid cover.'),
+      h('h3','Five minutes to find everyone'),
+      h('p','Follow the trail arrows. Press F to activate your power, then E when Tag appears. You need a clear view. On touch, tap the matching buttons. On DualSense use Square for power, Cross to tag and Circle to crouch.'),
+      Object.entries(monsters).map(([kind,m])=>h('section',h('img',{src:portraits[kind],alt:'',width:98,height:71}),h('div',h('strong',m.name+' · '+m.animal),h('p',m.power+' — '+m.tip)))),
+      h('h3','One life each'),
+      h('p','Tag every hider to win. One survivor at the buzzer wins for all hiders. Caught players watch four seconds behind with voice muted.'),
+      h('p','Solo practice is unranked. Hunt three NPCs after a short countdown or take 18 seconds to hide from a single NPC.'));
   }
   function lobbyView(){
     if(active())return h('div.rec-content',
@@ -110,34 +146,27 @@ export function createHideSeekUI({button,dialog,hud,blind,player,send,room,onOpe
     if(state?.phase==='lobby')return h('div.rec-content',
       h('div.rec-turn',h('strong','Players ready'),h('span',`${state.total}/${seekCapacity}`)),
       h('ol.rec-players',state.names.map(name=>h('li',name))),
-      h('strong','If you become a seeker'),
-      h('div.park-filter',Object.entries({animal:{name:'Assign animal'},...monsters}).map(([kind,m])=>h('button',{type:'button','aria-pressed':choice===kind,
-        onclick:()=>{choice=kind;request('creature',{kind});draw();}},m.name))),
-      h('p.rec-muted',{animal:'Get Ironclaw or Nightweaver when it’s your turn to hunt. Teams split the two forms when possible.',
-        crab:'A giant crab. Pincer extends your reach for a short sprint. You still need clear sight.',
-        spider:'A giant spider. Skitter closes ground in a fast burst after a short warning.',
-        widow:'The bells fall silent before a three-second sprint.',porter:'Lantern light extends your tag range with a clear view.',echo:'A short lunge closes the gap after a warning.'}[choice]),
+      chooseHunter(true),
       activityInvite(room(),hideGate.id,'After Dark room invite'),
       state.host?action('Start round',()=>request('start'),true,state.total<2):h('p.rec-muted','Wait for the host to start.'),
       action('Leave lobby',()=>request('leave')));
     const running=lobby?.phase==='hiding'||lobby?.phase==='seeking';
-    return gameLobby({game:'seek',detail:running?'Another hunt is live. Gather a separate party.':'One life. Play with friends or practise against NPCs without affecting rankings.',
+    const view=gameLobby({game:'seek',detail:running?'Another hunt is live. Gather a separate party.':'Hide across the city or become a giant hunter. One hider left after five minutes wins it for the team.',
       connected,board,mode:`${label[rankRole]} standings`,
       primary:action(lobby&&!running?'Join lobby':'Gather players',()=>{request('join');request('creature',{kind:choice});},true,!connected||!near()),
       secondary:[action('Hunt 3 NPCs',()=>request('practice',{role:'seeker',kind:choice}),false,!connected||!near()),
-        action('Hide from an NPC',()=>request('practice',{role:'hider'}),false,!connected||!near())],
+        action('Hide from an NPC',()=>request('practice',{role:'hider',kind:choice}),false,!connected||!near())],
       invite:connected?activityInvite(room(),hideGate.id,'Hide & Seek invite link'):null,
       rankings:action('Full standings',()=>selectTab('rank'))});
+    view.querySelector('.game-lobby-choices').before(chooseHunter());
+    return view;
   }
   function draw(){
     if(!dialog.open)return;
-    dialog.replaceChildren(recreationHeader(dialog,'Sunset Arena · Hide & Seek','After Dark','seek-title'),
-      h('nav.park-filter.park-event-tabs',[['play','Play'],['rank','Rankings'],['rules','Rules']].map(([id,text])=>
-        h('button',{type:'button','aria-pressed':tab===id,onclick:()=>selectTab(id)},text))),
-      tab==='rank'?rankView():tab==='rules'?h('div.rec-content',
-        h('p','Hiders have 55 seconds to scatter. Crouch for quiet steps, sit or lie down in cover. Move to stand.'),
-        h('p','Seekers have five minutes. Five or more players get two seekers. Follow the trail, use your power and press E to tag with a clear view.'),
-        h('p','Caught players watch on a four-second delay with voice off. Survive until time runs out.')):lobbyView(),
+    dialog.replaceChildren(recreationHeader(dialog,'Sunset Arena · After Dark','Hide & Seek','seek-title'),
+      h('nav.park-filter.park-event-tabs',[['play','Play'],['rank','Rankings'],['rules','How to play']].map(([id,text])=>
+        h('button',{type:'button','aria-pressed':String(tab===id),onclick:()=>selectTab(id)},text))),
+      tab==='rank'?rankView():tab==='rules'?overview():lobbyView(),
       h('footer.rec-footer',h('span',{role:'status'},message)));
   }
   function open(){

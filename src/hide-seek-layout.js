@@ -8,15 +8,16 @@ export const crouchPose=4;
 export const hideGate={id:'market-hide-seek',name:'Hide & Seek',description:'After Dark · Sunset Arena',x:92,z:218.25,yaw:Math.PI,pitch:.13};
 export const hidePlace={id:hideGate.id,name:hideGate.name,location:'Sunset Arena',category:'Recreation',
   point:[hideGate.x,hideGate.z],look:[92,220],keywords:'hide and seek market game weekly leaderboard'};
-export const seekerStart=[92,218.25];
+export const seekerStart=[94,197.5];
 export const groundSit=13,groundLie=14;
 export const isRestPose=v=>v===groundSit||v===groundLie;
 export const monsters={
-  crab:{name:'Ironclaw',power:'Pincer',speed:8.1,duration:2600,cooldown:16500,delay:1100,reach:2.55},
-  spider:{name:'Nightweaver',power:'Skitter',speed:10.7,duration:2250,cooldown:14500,delay:840,reach:1.85},
-  widow:{name:'Bell Widow',power:'Rush',speed:9.4,duration:3200,cooldown:15500,delay:900,reach:1.72},
-  porter:{name:'Hollow Porter',power:'Lantern',speed:7.4,duration:4300,cooldown:17000,delay:1200,reach:2.9},
-  echo:{name:'The Echo',power:'Lunge',speed:11.8,duration:1650,cooldown:12500,delay:680,reach:1.95}
+  crab:{name:'Ironclaw',animal:'Giant crab',power:'Pincer',speed:8.1,duration:2600,cooldown:16500,delay:1100,reach:3.25,eye:2.77,
+    tip:'Sprint and snap a longer tag. Best when a hider turns a corner.'},
+  spider:{name:'Nightweaver',animal:'Giant spider',power:'Skitter',speed:10.7,duration:2250,cooldown:14500,delay:840,reach:2.35,eye:1.95,
+    tip:'Close a gap with the fastest sprint. Save it for an open street.'},
+  octopus:{name:'Undertow',animal:'Giant octopus',power:'Stretch',speed:7.1,duration:2900,cooldown:18000,delay:1250,reach:4.1,eye:1.73,
+    tip:'Uncurl your arms for the longest tag. Hiders can still break sight behind walls.'}
 };
 export const hiderStarts=[[23,32.0],[24.15,32.1],[25.4,32.2],[26.6,32.1],[24.15,33.25],[23.03,33.15],[25.4,33.35]];
 export const spectatorStart=[24.2,53.0];

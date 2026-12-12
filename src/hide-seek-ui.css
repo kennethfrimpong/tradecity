@@ -47,3 +47,19 @@
 @media(max-height:480px){
  .seek-hud .seek-controls{justify-self:end;align-self:start}
 }
+.seek-choose{padding:10px;display:grid;gap:8px;font-size:14px}
+.seek-pick-head,.seek-guide section{display:flex;align-items:center;gap:10px}
+.seek-pick-head{justify-content:space-between}
+.seek-cast{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#seek-dialog .seek-choose button{font:700 12px/1.4 var(--tc-body,system-ui);border-radius:8px;background:#201e29;color:#fff;cursor:pointer;border:2px solid transparent;min-width:0;overflow:hidden;padding:7px;min-height:36px}
+#seek-dialog .seek-cast button{padding:0 0 6px;font-size:clamp(10px,2.7vw,12px)}
+.seek-cast img{width:100%;height:auto;display:block}
+#seek-dialog .seek-choose button[aria-pressed=true]{color:#ffcc79;border-color:#ffac47;background:#402b1e}
+#seek-dialog .seek-choose button:hover{border-color:#ffdcaa}
+.seek-choose .rec-muted,.seek-guide p,.seek-guide h3{margin:0;line-height:1.45}
+.seek-guide section{padding:9px 0}
+.seek-guide section img{border-radius:9px;max-width:26%;height:auto}
+.seek-guide h3{margin-top:8px}
+#seek-dialog .game-lobby-cover{padding:10px 14px}
+#seek-dialog .game-lobby-cover p{max-width:none}
+#seek-dialog .game-lobby-cover span,#seek-dialog .game-lobby-decoration{display:none!important}

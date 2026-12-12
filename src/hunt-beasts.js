@@ -1,16 +1,22 @@
 import * as T from 'three';
+import {bristles,hideTexture} from './wildlife-surface.js';
 
 // Local -Z is forward. Only the capsule participates in gameplay collision.
 // Stance toes stay planted as the player turns, then alternate steps to new contacts.
 export function beastRig(kind){
   const crab=kind==='crab', group=new T.Group(),body=new T.Group();
   group.add(body);
+  const scale=crab?2.26:2.12;group.scale.setScalar(scale);
   const V=T.Vector3,up=new V(0,1,0),cross=new V(),hinge=new V(),diff=new V(),ankle=new V(),hip=new V();
   const sphere=new T.SphereGeometry(1,18,12),cone=new T.CylinderGeometry(.31,1,1,9);
-  const shell=new T.MeshStandardMaterial({color:crab?0xac341b:0x2e1b3a,metalness:.29,roughness:.35});
-  const dark=new T.MeshStandardMaterial({color:crab?0x43202a:0x110f1f,roughness:.48});
-  const edge=new T.MeshStandardMaterial({color:crab?0xff953e:0x9066aa,metalness:.2});
-  const light=new T.MeshBasicMaterial({color:crab?0xffdf75:0x78fff2});
+  const map=crab?hideTexture(0x630e0a,0xff8433):hideTexture(0x150e0f,0x87432b);
+  const shell=new T.MeshStandardMaterial({map,bumpMap:map,bumpScale:.026,roughness:crab?.32:.68});
+  const dark=new T.MeshStandardMaterial({color:crab?0x361816:0x191310,roughness:.42});
+  const edge=new T.MeshStandardMaterial({color:crab?0xffad57:0x934423,roughness:.47});
+  const light=new T.MeshStandardMaterial({color:0x100c0a,roughness:.085,metalness:.14});
+  const catchlight=new T.MeshBasicMaterial({color:0xfff0ce});
+  const hair=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.92});
+  const tuft=crab?null:bristles(2300),brush=crab?null:bristles(155,true);
   // Batch the rigid plates, sockets and even the moving limbs by finish.
   const batches=new Map(),matrix=new T.Matrix4();
   function make(parent,geo,m,x,y,z,w,h,d){
@@ -22,24 +28,32 @@ export function beastRig(kind){
   }
   const oval=(parent,m,...p)=>make(parent,sphere,m,...p);
   const spike=(parent,m,...p)=>make(parent,cone,m,...p);
-  const y=crab?.72:.69;
+  const y=crab?.89:.87;
   oval(body,dark,0,-.09,0,crab?.7:.41,.31,.54);
   const head=new T.Group();body.add(head);head.position.z=crab?-.36:-.43;
   const pincers=[],legs=[];
   if(crab){
     oval(body,shell,0,.09,0,.82,.34,.62);
-    oval(body,edge,0,.01,.015,.86,.113,.644);
+    oval(body,edge,0,.01,.015,.86,.074,.644);
+    // Scutes and the saw-toothed margin of the carapace.
+    for(let j=-3;j<=3;j++){
+      const x=j*.189;
+      oval(body,shell,x,.303-x*x*.34,.012,.147,.137,.46-.35*x*x).rotation.z=-x*.73;
+      for(let i=0;i<4;i++)oval(body,edge,x,.425-x*x*.41-.014*i*i,.11*i,.018,.017,.024);
+    }
     for(let i=-4;i<=4;i++){
       const a=i*.35;
       spike(body,edge,.59*Math.sin(a),.32,.49*Math.cos(a),.073,.25-.017*Math.abs(i),.076).rotation.x=.7;
       oval(body,dark,i*.104,-.14,-.466+.009*i*i,.055,.12,.1);
     }
   }else{
-    oval(body,shell,0,.22,.61,.56,.57,.79).rotation.x=-.21;
-    oval(body,dark,0,.12,-.13,.458,.37,.51);
+    const abdomen=oval(body,shell,0,.31,.61,.61,.61,.88);abdomen.rotation.x=-.31;
+    make(abdomen,tuft,hair,0,0,0,1,1,1);
+    const thorax=oval(body,dark,0,.12,-.13,.458,.37,.51);
+    make(thorax,tuft,hair,0,0,0,1,1,1);
     for(const side of [-1,1])for(let i=0;i<4;i++){
-      const plate=oval(body,i===2?light:edge,side*(.16+.028*i),.74-.033*i,.51+.185*i,.057,.036,.228);
-      plate.rotation.set(.14+i*.16,-side*.86,side*.27);
+      const plate=oval(body,i===2?dark:edge,side*(.16+.028*i),.907-.026*i*i,.51+.138*i,.057,.036,.228);
+      plate.rotation.set(.14+i*.16,-side*.75,side*.27);
     }
   }
   for(const side of [-1,1]){
@@ -47,37 +61,60 @@ export function beastRig(kind){
       const stalk=spike(head,dark,.29*side,.25,-.105,.071,.46,.07);
       stalk.rotation.z=-side*.22;
       oval(head,dark,.34*side,.45,-.12,.113,.115,.107);
-      oval(head,light,.34*side,.447,-.174,.11,.081,.09);
+      oval(head,edge,.34*side,.447,-.174,.107,.094,.092);
+      oval(head,shell,.342*side,.528,-.185,.136,.041,.132).rotation.z=.43*side;
+      oval(head,light,.34*side,.447,-.223,.089,.078,.073);
+      oval(head,catchlight,.312*side,.48,-.29,.012,.015,.01);
+      for(let i=0;i<5;i++){
+        spike(body,shell,side*(.85-.015*i*i),.092,-.21+i*.14,.085,.275,.068).rotation.z=-side*1.16;
+        oval(head,dark,side*(.04+i*.039),-.055,-.258+i*.009,.027,.127,.065).rotation.z=-side*.33;
+      }
+      spike(head,edge,.129*side,.065,-.381,.026,.43,.024).rotation.set(-1.29,0,-side*.45);
       oval(head,dark,.34*side,.446,-.257,.019,.065,.015);
       const arm=new T.Group();arm.position.set(side*.545,-.05,-.31);body.add(arm);
       const paw=new T.Group();arm.add(paw);paw.position.set(.444*side,.124,-.505);
       oval(arm,shell,.243*side,.07,-.23,.152,.143,.399).rotation.y=-side*.74;
-      oval(paw,shell,0,0,-.088,.263,.302,.331);
+      paw.scale.setScalar(side===1?1.26:1.12);
+      oval(paw,shell,0,0,-.088,.258,.302,.331);
+      for(let i=0;i<6;i++){
+        spike(paw,shell,side*.107,.265-.006*i*i,.044-.07*i,.049,.13,.047).rotation.x=-.45;
+        oval(paw,edge,side*.235,.044-.006*i*i,.032-.055*i,.021,.031,.028);
+      }
       const jaw=new T.Group();paw.add(jaw);
       for(const d of [-1,1]){
         const base=d===1?jaw:paw;
         spike(base,shell,0,d*.14,-.405,.152,.51,.11).rotation.x=-Math.PI/2;
-        spike(base,edge,0,d*.09,-.63,.053,.16,.062).rotation.x=-Math.PI/2-d*.99;
-        for(let i=0;i<3;i++)spike(base,edge,0,d*.074,-.29-.09*i,.034,.084,.033).rotation.z=d>0?Math.PI:0;
+        spike(base,dark,0,d*.076,-.63,.059,.238,.067).rotation.x=-Math.PI/2-d*.99;
+        for(let i=0;i<6;i++)spike(base,edge,0,d*(.049+i*.012),-.276-.055*i,.025,.115-i*.006,.027).rotation.z=d>0?Math.PI:0;
       }
       pincers.push({arm,jaw,side});
     }else{
-      oval(head,shell,0,.054,-.12,.38,.32,.322);
+      if(side===1){const face=oval(head,shell,0,.054,-.12,.38,.32,.322);
+      make(face,tuft,hair,0,0,0,1,1,1);}
+      oval(head,shell,.256*side,-.146,-.277,.091,.144,.101);
+      spike(head,dark,.239*side,-.22,-.406,.067,.21,.067).rotation.x=-2.1;
       for(let j=0;j<4;j++){
         const size=[.091,.063,.044,.046][j];
         const x=[.094,.235,.285,.155][j],v=[.046,.106,.21,.245][j],z=[-.422,-.354,-.256,-.335][j];
         oval(head,dark,x*side,v,z,size*1.24,size*1.24,size);
-        oval(head,light,x*side,v,z-.031,size,size,size);
+        oval(head,light,x*side,v,z-.047,size,size,size);
+        oval(head,catchlight,x*side-size*.27,v+size*.33,z-.047-size*.9,size*.185,size*.164,size*.11);
       }
       oval(head,dark,.132*side,-.13,-.31,.115,.135,.133);
-      spike(head,edge,.131*side,-.27,-.373,.074,.286,.07).rotation.set(-.28,0,Math.PI-side*.27);
+      spike(head,light,.083*side,-.42,-.36,.047,.184,.039).rotation.z=Math.PI+side*.72;
+      spike(head,dark,.131*side,-.27,-.373,.083,.31,.076).rotation.set(-.28,0,Math.PI-side*.27);
     }
     for(let j=0;j<4;j++){
       const offset=(j-1.5),z=offset*(crab?.45:.81)+.13;
       const x=side*((crab?1.4:1.62)-offset*offset*.16);
       const toe=new V(x,.024,z);
       const parts=[spike(group,shell,0,0,0,.1,1,.1),spike(group,dark,0,0,0,.088,1,.088),spike(group,shell,0,0,0,.074,1,.074)];
-      const cap=oval(group,crab?edge:shell,0,0,0,.095,.098,.096);
+      if(!crab)for(const part of parts.slice(0,2))make(part,brush,hair,0,0,0,1,1,1);
+      for(const part of parts.slice(0,2)){
+        oval(part,crab?dark:edge,0,-.26,0,.877,.056,.877);
+        oval(part,shell,0,-.42,0,1.05,.134,1.05);
+      }
+      const cap=oval(group,crab?shell:edge,0,0,0,.095,.098,.096);
       const band=oval(group,edge,0,0,0,.066,.07,.067);
       legs.push({side,j,parts,cap,band,toe,home:toe.clone(),goal:toe.clone(),start:toe.clone(),
         set:(j+(side>0?1:0))%2,step:1});
@@ -101,11 +138,11 @@ export function beastRig(kind){
     group.updateWorldMatrix(true,false);
     position.setFromMatrixPosition(group.matrixWorld);
     group.getWorldQuaternion(turn);rot.copy(turn).invert();
-    delta.subVectors(position,prev).applyQuaternion(rot);
+    delta.subVectors(position,prev).applyQuaternion(rot).divideScalar(scale);
     const reset=last==null||delta.length()>2;
     if(reset){delta.set(0,0,0);prior.copy(turn);}
     velocity.copy(delta).multiplyScalar(1/dt);velocity.y=0;
-    if(velocity.length()<.01)velocity.z=-speed;
+    if(velocity.length()<.01)velocity.z=-speed/scale;
     velocity.clampLength(0,11);
     rot.multiply(prior);
     const stride=Math.min(1,Math.max(speed,velocity.length())*.28);
@@ -117,9 +154,9 @@ export function beastRig(kind){
     body.rotation.set(-.087*rate-.1*burst,.052*rate*Math.cos(phase*6.283),-lean+.03*Math.sin(phase*6.283));
     head.rotation.y=.146*Math.sin(2.8*t);head.rotation.x=.065*Math.cos(t*3)-.11*burst;
     for(const {jaw,arm,side} of pincers){
-      jaw.rotation.x=.22+.13*Math.cos(3*t)+burst*(.32+.42*Math.sin(t*22));
+      jaw.rotation.x=.38+.22*Math.cos(3*t+side)+burst*(.3+.57*Math.sin(t*19+side));
       arm.rotation.x=.095*Math.cos(phase*6.283+side)+.25*burst;
-      arm.rotation.y=side*(.086+.125*Math.cos(t*3.2)+.246*burst);
+      arm.rotation.y=side*(-.044+.093*Math.cos(t*2.2)+.356*burst);
     }
     for(const l of legs){
       const {side,j,toe,home,goal,start,parts}=l;
@@ -159,8 +196,8 @@ export function beastRig(kind){
     }
   }
   return {group,animate,dispose(){
-    group.removeFromParent();sphere.dispose();cone.dispose();
-    for(const m of [shell,dark,edge,light])m.dispose();
+    group.removeFromParent();sphere.dispose();cone.dispose();brush?.dispose();tuft?.dispose();map.dispose();
+    for(const m of [shell,dark,edge,light,catchlight,hair])m.dispose();
     for(const b of batches.values())b.mesh.dispose();
   }};
 }
