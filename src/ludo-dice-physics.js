@@ -34,21 +34,22 @@ export function diceToss(seed,flick,record=false) {
       .setLinearDamping(.19).setAngularDamping(.28).setCcdEnabled(true));
     world.createCollider(RAPIER.ColliderDesc.roundCuboid(half-.036,half-.036,half-.036,.036).setRestitution(.39).setFriction(.65),body);
     body.setLinvel({x:dx*.034+(random()-.5)*1.1+(dx===0?1.35:0),y:1.9+Math.hypot(dx,dz)*.012,z:dz*.025+(random()-.5)*1.3},true);
-    body.setAngvel({x:8+random()*11,y:(random()-.5)*15,z:-8-random()*12},true);
+    body.setAngvel({x:dz*.079+7+random()*10,y:(random()-.5)*15,z:-dx*.082-7-random()*11},true);
     const sample=()=>{
       if(!record)return;
       const {x,y,z}=body.translation(), {x:a,y:b,z:c,w}=body.rotation();
       frames.push([x,y,z,a,b,c,w]);
     };
-    for(let step=0;step<230;step++){
+    let steps=0;
+    for(let step=0;step<270;step++){
       if(step%3===0)sample();
-      world.step();
+      world.step();steps++;
       const v=body.linvel(),r=body.angvel();
       if(step>48&&Math.hypot(v.x,v.y,v.z)<.033&&Math.hypot(r.x,r.y,r.z)<.11)break;
     }
     sample();
     const q=body.rotation();
     const order=axes.map((axis,i)=>({face:i+1,up:rotationY(axis,q)})).sort((a,b)=>b.up-a.up);
-    return {face:order[0].face,frames};
+    return {face:order[0].face,frames,duration:Math.max(1000,Math.round(steps*1000/90))};
   }finally{world.free();}
 }

@@ -1,3 +1,5 @@
+import {extensions,reserveOffset,streetGardens} from './city-roads.js';
+import { districtTrees, inArena } from './sports-layout.js';
 import { courseTrees,groundAt,sideTrees } from './lakeside-grounds.js';
 import { commonsTrees } from './park-commons.js';
 import * as THREE from 'three';
@@ -21,6 +23,10 @@ export async function furnishMarket(scene) {
   // Runs once per street scene, so the scene-wide distance culling is installed here too.
   installDistanceCull(scene);
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  // The far tree shares all textures, vertex data and wind animation with
+  // the close model. Only the index buffer changes (tools/tree-lod.mjs).
+  const lodData=fetch(new URL('./assets/market/shade-tree-lod.bin',import.meta.url))
+    .then(r=>r.ok?r.arrayBuffer():null).catch(()=>null);
   const models = new Map(await Promise.all(Object.entries(files).map(async ([id,url])=>{
     const { scene: model } = await loader.loadAsync(url);
     model.traverse(obj=>{
@@ -35,6 +41,20 @@ export async function furnishMarket(scene) {
     pivot.add(model);
     return [id,{pivot,height:bounds.max.y-bounds.min.y}];
   })));
+  const indices=new Uint16Array(await lodData),farTrees=new Map();
+  let cursor=0;
+  models.get('acacia').pivot.traverse(part=>{
+    if(!part.isMesh)return;
+    const size=indices[cursor++],length=indices[cursor++];
+    const source=part.geometry;
+    if(size===source.attributes.position.count&&length&&cursor+length<=indices.length){
+      const reduced=new THREE.BufferGeometry();
+      for(const [name,attr] of Object.entries(source.attributes))reduced.setAttribute(name,attr);
+      reduced.setIndex(new THREE.BufferAttribute(indices.subarray(cursor,cursor+length),1));
+      farTrees.set(source,reduced);
+    }
+    cursor+=length;
+  });
   // Every tree, plant, crate and chair of one kind is drawn together: each part of the model
   // becomes one InstancedMesh (split by whether it casts shadows) instead of a clone per spot.
   const placements=new Map();
@@ -45,7 +65,7 @@ export async function furnishMarket(scene) {
     transform.rotation.set(0,angle,0);
     transform.scale.setScalar(height/original);
     transform.updateMatrix();
-    const key=id+(shadows?':shadow':':flat');
+    const key=id+(shadows?':shadow':':flat')+(z>194?':south'+Math.floor(z/100):'');
     if(!placements.has(key))placements.set(key,{id,shadows,matrices:[]});
     placements.get(key).matrices.push(transform.matrix.clone());
   }
@@ -72,21 +92,86 @@ export async function furnishMarket(scene) {
     mesh.onBeforeRender=()=>{breeze.value=performance.now()*.001;};
   }
   function buildInstances(){
-    const instance=new THREE.Matrix4();
+    const instance=new THREE.Matrix4(),treeBatches=[];
     for(const {id,shadows,matrices} of placements.values()){
       const {pivot}=models.get(id);
       pivot.updateMatrixWorld(true);
+      const tree=id==='acacia'||id==='palm';
+      const parts=[],far=[];
+      if(tree){
+        const bounds=new THREE.Box3().setFromObject(pivot).getBoundingSphere(new THREE.Sphere());
+        bounds.radius*=1.1; // include the moving canopy
+        treeBatches.push({id,parts,far,shadows,bounds:matrices.map(m=>bounds.clone().applyMatrix4(m))});
+      }
       pivot.traverse(part=>{
         if(!part.isMesh)return;
         const mesh=new THREE.InstancedMesh(part.geometry,part.material,matrices.length);
-        if(id==='acacia'||id==='palm')animateCanopy(part,mesh);
+        if(tree)animateCanopy(part,mesh);
         matrices.forEach((matrix,i)=>mesh.setMatrixAt(i,instance.multiplyMatrices(matrix,part.matrixWorld)));
         mesh.instanceMatrix.needsUpdate=true;
         mesh.castShadow=shadows;mesh.receiveShadow=true;
         mesh.computeBoundingSphere();
+        if(tree){
+          mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+          const source=mesh.instanceMatrix.array.slice();
+          parts.push({mesh,source});
+          if(id==='acacia'){
+            const distant=new THREE.InstancedMesh(farTrees.get(part.geometry)??part.geometry,mesh.material,matrices.length);
+            distant.onBeforeRender=mesh.onBeforeRender;
+            distant.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+            distant.boundingSphere=mesh.boundingSphere.clone();
+            distant.count=0;
+            scene.add(distant);
+            far.push({mesh:distant,source});
+          }
+        }
         scene.add(mesh);
       });
     }
+    // Frustum testing a whole forest as one mesh used to submit every tree
+    // in the district. Pack just the visible transforms for each camera,
+    // keeping nearby off-screen casters for shadows on the pavement.
+    const clip=new THREE.Matrix4(),view=new THREE.Frustum();
+    function pack(camera,race=false){
+      clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+      view.setFromProjectionMatrix(clip);
+      const {x,y,z}=camera.position;
+      const indoor=inArena(x,z)&&z>229&&y<13&&y>0;
+      const reach=race?115:camera.far;
+      const detail=Math.max(20,Math.min(45,24*65/(camera.fov||65)));
+      for(const {parts,far,bounds,shadows} of treeBatches){
+        let count=0,reduced=0;
+        for(let i=0;i<bounds.length;i++){
+          const sphere=bounds[i],d=sphere.center.distanceToSquared(camera.position);
+          if(d>(reach+sphere.radius)**2)continue;
+          if(indoor&&sphere.center.z>224)continue;
+          if(!view.intersectsSphere(sphere)&&(race||!shadows||d>22**2))continue;
+          const distant=far.length&&d>detail**2;
+          const n=distant?reduced++:count++;
+          for(const {mesh,source} of distant?far:parts){
+            const dest=mesh.instanceMatrix.array;
+            for(let k=0;k<16;k++)dest[n*16+k]=source[i*16+k];
+          }
+        }
+        upload(parts,count);
+        upload(far,reduced);
+      }
+    }
+    function upload(parts,count){
+      for(const {mesh} of parts){
+        mesh.count=count;
+        if(!count)continue;
+        mesh.instanceMatrix.clearUpdateRanges();
+        mesh.instanceMatrix.addUpdateRange(0,count*16);
+        mesh.instanceMatrix.needsUpdate=true;
+      }
+    }
+    const previous=scene.onBeforeRender;
+    scene.onBeforeRender=function(renderer,sceneArg,camera,...rest){
+      previous.call(this,renderer,sceneArg,camera,...rest);
+      pack(camera);
+    };
+    return {trees:treeBatches.flatMap(batch=>[...batch.parts,...batch.far].map(part=>part.mesh)),pack};
   }
   for(const [id,x,z,h,angle] of [['acacia',-10.5,5.85,5.4,.6],['acacia',14.7,6.6,5.35,-.8],['palm',-17,1.8,5.2,-1.55],['acacia',-19,-8.9,7.6,1],['palm',9,-8.6,8.3,-.8],['palm',22,19.4,6.7,-.3],['acacia',-23,15.7,6.4,2.3]])place(id,x,0,z,h,angle);
   for(const [i,[x,z]] of grove.entries()){
@@ -94,14 +179,40 @@ export async function furnishMarket(scene) {
     place(palm?'palm':'acacia',x,.055,z,palm?5.7+(i%3)*.44:4.1+(i%4)*.36,i*2.39,false);
   }
   for (const [i,[x,z,height,palm]] of [...parkTrees,...commonsTrees].entries())place(palm?'palm':'acacia',x,.006,z,height,i*2.39,i%12===0);
+  for(const [i,[x,z]] of streetGardens.entries()){
+    place(i%3?'palm':'acacia',x,.34,z,5.8+Math.sin(i)*1.2,i*2.12,true);
+  }
+  // Stagger the shelter belts so the next district has room for development.
+  for(const [x,z,dx,dz] of extensions){
+    for(let i=0;i<32;i++){
+      const s=22+i*6.13+2*Math.sin(i+x);
+      if(x===-96&&s<69)continue;
+      const lateral=reserveOffset(s)+(i%2?1:-1)*(9+5*Math.cos(i*1.79)**2);
+      place(i%3?'palm':'acacia',x+dx*s-dz*lateral,-.18,z+dz*s+dx*lateral,6.6+i%6,i*1.73,false);
+    }
+  }
   // Groves around the gallery, driving range and horizon frame the playable district.
+  // Clustered woodland beyond the fence, sharing the street tree instances.
+  for(let i=0;i<100;i++){
+    const h=8+5*Math.abs(Math.cos(i*6.18)),z=162+i*2.54;
+    if(Math.abs(z-206)>8)place('acacia',-171-6*Math.sin(i*23.61),-.18,z,h,i*1.2,false);
+    if(i%2&&Math.abs(-163+i*3-30)>8)place('acacia',-163+i*3, -.18,425+5*Math.sin(i),h,i*3.71,false);
+  }
+  for(const x of [42.64,119.36])for(const z of [228,238,251,262,275])place('plant',x,5.4,z,1.67,z*.67,false);
+  for(const [i,[x,z,h,palm]] of districtTrees.entries())place(palm?'palm':'acacia',x,.01,z,h,i*2.4,i%7===0);
   for(const [i,[x,z,h]] of sideTrees.entries())place(i%5===0?'palm':'acacia',x,.01,z,h,i*2.4,false);
   for(let i=0;i<42;i++){
-    const x=i<16?-172-(i%3)*3:-236+(i%26)*11,z=i<16?54+i*10:204+Math.sin(i*2.6)*4;
-    place(i%5===1?'palm':'acacia',x,-1.1,z,6+(i%6)*.8,i*1.9,false);
+    const x=i<16?-172-(i%3)*3:-236+(i%26)*11,z=i<16?54+i*10:221+Math.sin(i*2.6)*4;
+    place(i%5===1?'palm':'acacia',x,-.18,z,6+(i%6)*.8,i*1.9,false);
   }
   for(const [i,[x,z,height]] of courseTrees.entries())place(i%7===0?'palm':'acacia',x,groundAt(x,z),z,height,i*2.39,i%3===0);
-  for(const [i,[x,z,height]] of parkBackdropTrees.entries())place(i%5===0?'palm':'acacia',x,-.13,z,height,i*1.34,false);
+  for(let i=0;i<145;i++){
+    const x=-158+(i*27.51%303),z=10+(i*23.84%400);
+    if(Math.abs(x-30)>8&&i%2)place('acacia',x,-.16,431+8*Math.sin(i),6+i%6,i*2.7,false);
+    if(Math.abs(z-206)>9&&Math.abs(z-288)>8&&z>20)place(i%6?'acacia':'palm',144+5*Math.sin(i),-.17,z,6+i%6,i*2.3,false);
+    if(i%2&&Math.abs(x-128)>8)place('acacia',x,-.16,-13-4*Math.sin(i),7+i%5,i*2.1,false);
+  }
+  for(const [i,[x,z,height]] of parkBackdropTrees.entries())if(x>82&&x<89&&Math.abs(z-125)>4)place(i%5===0?'palm':'acacia',x,-.13,z,height,i*1.34,false);
   for (const [i, [x, z]] of eastTrees.entries()) {
     const palm = i === 2 || i === 4;
     place(palm ? 'palm' : 'acacia', x, .48, z, palm ? 5.6 : 4.15 + i % 3 * .35, i * 2.39, i < 3);
@@ -126,5 +237,5 @@ export async function furnishMarket(scene) {
     place('fruit',x,y+.26,z,.155,angle+.45);
   }
   for (const [x,z,a] of [[5.69,3.78,.2],[6.1,3.73,-.5],[6.54,3.69,.54]]) place('fruit',x,.81,z,.19,a);
-  buildInstances();
+  return buildInstances();
 }

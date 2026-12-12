@@ -1,5 +1,5 @@
 import { h } from './business/kit.js';
-import { marketCard,marketSuits } from './kite-calabash-rules.js';
+import { marketCard,marketSuits,marketPairs } from './kite-calabash-rules.js';
 import { dotsEdges,dotsSize } from './dots-rules.js';
 import { poolSurface,poolTable,ballGroup,groupName,cuePlace } from './park-pool-rules.js';
 import { golfHoles,golfSpeed,maxPutts } from './park-golf-rules.js';
@@ -21,38 +21,74 @@ export function newGameStats(state) {
   return state.score;
 }
 
-function cardFace(id) {
+// Original suit stamps, drawn in a shared 48-unit square.
+const stamps=[
+  'M18 9 Q18 1 24 1 Q30 1 30 9 M14 10 H34 M17 12 Q3 24 17 36 H31 Q45 24 31 12 Z M20 12 Q14 24 20 36 M28 12 Q34 24 28 36 M16 39 H32 M24 39 V46',
+  'M6 7 H42 V41 H6 Z M6 18 L17 7 M6 31 L30 7 M9 41 L42 8 M22 41 L42 21 M34 41 L42 33 M18 8 L42 32 M6 9 L37 40 M6 23 L24 41 M30 7 L42 19',
+  'M6 19 Q24 30 42 19 Q40 39 24 39 Q8 39 6 19 Z M6 19 Q24 9 42 19 M10 27 Q24 36 38 27 M22 10 Q18 7 22 4 M29 10 L32 6',
+  'M24 3 L42 18 L24 37 L6 18 Z M24 3 V37 M6 18 H42 M24 37 Q41 41 27 46 M30 38 L37 34 L36 42 Z',
+  'M24 2 L30 17 L46 24 L30 30 L24 46 L18 30 L2 24 L18 17 Z M8 8 L12 12 M40 8 L36 12 M8 40 L12 36 M40 40 L36 36'
+];
+function stamp(index){
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 48 48');svg.setAttribute('aria-hidden','true');
+  const path=document.createElementNS(svg.namespaceURI,'path');
+  path.setAttribute('d',stamps[index??4]);svg.append(path);return svg;
+}
+function describe(id){
+  const {suit,number,effect}=marketCard(id);
+  return suit===null?'Market day · choose a suit':[marketSuits[suit].name,number,effect].filter(Boolean).join(' ');
+}
+function cardFace(id){
   const {suit,number,effect}=marketCard(id);
   const group=marketSuits[suit];
-  return h('span.market-card-face',{dataset:{suit:group?.color??'wild'}},
-    h('small',number??'✦'),h('b',{'aria-hidden':'true'},group?.mark??'✺'),
-    h('span',group?.name??'Market day'),effect&&group?h('i',effect):null);
+  return h('span.kc-face',{dataset:{suit:group?.color??'wild'},title:describe(id)},
+    h('strong',number??'✦'),stamp(suit),h('small',group?.name??'Market day'),
+    effect&&group?h('i',number===3?'Again':number===6?'Turn':'Draw 1'):null);
 }
 
-export function kiteCalabashPanel(state,seat,move){
+export function kiteCalabashPanel(state,seat,move,animate=false){
   const active=seat===state.turn&&state.winner===null;
-  const field=h('div.market-suit-choices',{hidden:true,role:'group','aria-label':'Choose the next suit'});
-  const note=h('span',{role:'status'});
-  const later=card=>{
-    field.hidden=false;
-    field.replaceChildren(h('strong','Choose a suit'),marketSuits.map(({name,mark,color})=>
-      h('button.rec-control',{type:'button',dataset:{suit:color},onclick:()=>move({kind:'card',card,suit:marketSuits.findIndex(suit=>suit.name===name)})},mark+' '+name)));
-    field.querySelector('button')?.focus();
-  };
-  const suit=marketSuits[state.suit];
-  return h('section.kite-calabash',{ariaLabel:'Kite & Calabash cards'},
-    h('div.market-row',
-      h('div.market-pile',h('h3','Play on'),cardFace(state.top),
-        h('span.market-current',{dataset:{suit:suit.color}},suit.mark+' '+suit.name)),
-      h('div.market-exchange',h('h3','Open market'),h('div.market-cards',state.market.map((id,slot)=>
-        id==null?h('span.market-empty',{'aria-hidden':'true'}):
-          h('button.market-card',{type:'button',disabled:!active,onclick:()=>{note.textContent='';move({kind:'market-draw',slot});},
-            'aria-label':'Take '+(marketCard(id).effect??marketSuits[marketCard(id).suit].name+' '+marketCard(id).number)+' from the market'},cardFace(id)))),
-        seat!==null?button(state.canDraw?(state.market.every(id=>id==null)?'Draw or pass':'Draw from deck'):'Deck empty',()=>move({kind:'market-draw',slot:-1}),!active||!state.canDraw):null)),
-    seat!==null?h('div.market-hand',h('h3','Your hand'),h('div.market-cards',state.hand.map(card=>
-      h('button.market-card',{type:'button',dataset:{eventKey:'market-'+card},disabled:!active||!state.legal.includes(card),
-        onclick:()=>marketCard(card).suit===null?later(card):move({kind:'card',card})},cardFace(card))))):null,
-    field,note);
+  const top=marketCard(state.top),suit=marketSuits[state.suit];
+  const field=h('div.kc-choices',{hidden:true,role:'group','aria-label':'Card options'});
+  const instruction=h('strong',active?(state.legal.length?'Play a raised card':'Take one card'):'Your hand');
+  const hand=h('div.market-cards.kc-cards');
+  const ring=h('section.kite-calabash.kc-table',{'aria-label':'Kite & Calabash',dataset:{animate}});
+  function choose(card,event){
+    const play=extra=>move({kind:'card',card,...extra});
+    const wild=marketCard(card).suit===null;
+    const pairs=marketPairs(state.hand,card);
+    if(!wild&&!pairs.length)return play({});
+    const opener=event.currentTarget;
+    function close(){field.hidden=true;hand.hidden=false;opener.focus({preventScroll:true});}
+    hand.hidden=true;field.hidden=false;
+    field.replaceChildren(h('div.kc-line',h('strong',wild?'Choose the next suit':'Double sale · choose the finish'),button('Cancel',close)),
+      h('div.kc-options',wild?marketSuits.map(({name,color},index)=>
+        h('button',{type:'button',dataset:{suit:color},onclick:()=>play({suit:index})},stamp(index),name)):
+        [button('Play one',()=>play({})),...pairs.map(pair=>button('Pair · '+marketSuits[marketCard(pair).suit].name,()=>play({pair}))) ]));
+    field.querySelector('.kc-options button').focus({preventScroll:true});
+  }
+  const take=slot=>move({kind:'market-draw',slot});
+  const row=h('div.kc-offer',state.market.map((id,slot)=>id==null?h('span.kc-empty'):
+    h('button.kc-card',{type:'button',disabled:!active,onclick:()=>take(slot),'aria-label':'Take '+describe(id)+' and pass'},cardFace(id))));
+  const deck=h('button.kc-deck',{type:'button',disabled:!active||!state.canDraw,onclick:()=>take(-1)},
+    h('b',state.deckCount||'–'),state.deckCount?'Draw':state.canDraw?'Pass':'Empty');
+  const banner=state.last?.pair!==undefined?'Double sale':state.counts.some(n=>n===1)?'Last card!':state.direction===1?'Clockwise':'Reverse';
+  ring.append(h('div.kc-line',h('span.kc-suit',{dataset:{suit:suit.color}},stamp(state.suit),suit.name+(top.number?' or '+top.number:'')),
+    h('span',banner+' '+(state.direction===1?'↻':'↺'))),
+    h('div.kc-cloth',h('div.kc-discard',cardFace(state.top)),deck),
+    h('div.kc-stall',h('div',h('strong','Open market'),h('small',seat===null?'Face up':'Take one and pass')),row));
+  if(seat!==null){
+    const cards=[...state.hand].sort((a,b)=>Number(state.legal.includes(b))-Number(state.legal.includes(a))||a-b);
+    for(const id of cards){
+      const playable=active&&state.legal.includes(id),pair=marketPairs(cards,id).length>0;
+      hand.append(h('button.kc-card',{type:'button',disabled:!playable,dataset:{eventKey:'market-'+id},
+        'aria-label':describe(id)+(pair?' · pair available':''),onclick:event=>choose(id,event)},
+        cardFace(id),pair&&playable?h('span.kc-pair','×2'):null));
+    }
+    ring.append(h('div.market-hand.kc-hand',h('div.kc-line',instruction,h('span',cards.length+' in hand')),hand,field));
+  }
+  return ring;
 }
 
 export function dotsPanel(state,seat,move){

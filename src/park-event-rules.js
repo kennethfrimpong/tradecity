@@ -4,17 +4,21 @@ import { dotsBoard, dotsBot, moveDots } from './dots-rules.js';
 import { movePool, poolBot, poolRack } from './park-pool-rules.js';
 import { golfBot, golfRound, moveGolf } from './park-golf-rules.js';
 import { lakesideBot, lakesideRound, playLakesideGolf } from './lakeside-golf-rules.js';
-import { isGolf, pickPiloloSticks, piloloCountdown, piloloScope } from './recreation-layout.js';
+import { race } from './palm-circuit.js';
+import { bowling,bowl,bowlingBot } from './sunset-lanes.js';
+import { isSport, isGolf, pickPiloloSticks, piloloCountdown, piloloScope } from './recreation-layout.js';
 import { dameLegal, dominoMoves, dots as dominoTiles, initDame, initDominoes, moveDame, moveDomino } from './park-table-rules.js';
 
 export const piloloComplete=state=>state.found===(1<<state.sticks.length)-1;
-export const parkOpponent={dame:'Nana Kofi',dominoes:'Auntie Esi',pilolo:'Akua',
+export const parkOpponent={kart:'Kojo',bowling:'Abena',dame:'Nana Kofi',dominoes:'Auntie Esi',pilolo:'Akua',
   'kite-calabash':'Auntie Esi',dots:'Nana Kofi','eight-ball':'Nana Kofi','mini-golf':'Akua',golf:'Akua'};
 export const modernEventGames=['kite-calabash','dots','eight-ball','mini-golf','golf'];
 
-export function startEvent(game,mode,time,random=Math.random,seats=mode==='solo'&&isGolf(game)?1:2,difficulty=defaultNpcLevel, searchArea) {
+export function startEvent(game,mode,time,random=Math.random,seats=mode==='solo'&&(isGolf(game)||isSport(game))?1:2,difficulty=defaultNpcLevel, searchArea,options={}) {
   let round;
-  if(game==='dame')round=initDame(mode);
+  if(game==='kart')round=race(seats,time,options.laps);
+  else if(game==='bowling')round={...bowling(seats),lane:options.lane??5};
+  else if(game==='dame')round=initDame(mode);
   else if(game==='dominoes')round=initDominoes(mode,random);
   else if(game==='kite-calabash')round=kiteCalabash(seats,random);
   else if(game==='dots')round=dotsBoard();
@@ -34,6 +38,7 @@ export function playEvent(state,seat,move,random=Math.random,carts){
   if(state.winner!==null||!Number.isInteger(seat)||seat<0||seat>=(state.mode==='solo'?1:state.score.length))return false;
   let ok=false;
   switch(state.game){
+    case 'bowling':ok=bowl(state,seat,move);break;
     case 'dame':ok=moveDame(state,seat,move);break;
     case 'dominoes':ok=moveDomino(state,seat,move);break;
     case 'kite-calabash':ok=moveMarket(state,seat,move,random);break;
@@ -46,7 +51,7 @@ export function playEvent(state,seat,move,random=Math.random,carts){
   return ok;
 }
 export function takeStick(state,index,time) {
-  if(state.game!=='pilolo'||state.winner!==null||time<state.started||index<0||index>=state.sticks.length||state.found&(1<<index))return false;
+  if(!Number.isInteger(index)||state.game!=='pilolo'||state.winner!==null||time<state.started||index<0||index>=state.sticks.length||state.found&(1<<index))return false;
   state.found|=1<<index;
   state.score[0]++;
   state.last={index,time};
@@ -68,9 +73,14 @@ export function finishHunt(state,time){
   state.revision++;
   return true;
 }
+export function thinkingTime(game,revision){
+  const base={'kite-calabash':1250,dominoes:1040,dots:880,dame:1300}[game];
+  return base?base+((revision*137)%390):0;
+}
 export function npcAction(state,random=Math.random) {
   if(state.turn!==1)return null;
   const level = npcLevel(state.difficulty);
+  if(state.game==='bowling')return bowlingBot(state,random,level);
   const pick = choices => choices[Math.floor(random()*choices.length)];
   if(state.game==='kite-calabash'){
     const move = marketBot(state,1,level);
@@ -132,7 +142,8 @@ export function eventSnapshot(state,seat,time){
   if(state.game==='kite-calabash'){
     view.top=discard.at(-1);
     view.counts=hands.map(hand=>hand.length);
-    view.canDraw=Boolean(bag.length||discard.length>1||!state.market.some(id=>id!=null));
+    view.deckCount=bag.length||discard.length-1;
+    view.canDraw=view.deckCount>0||(!state.market.some(id=>id!=null)&&!legalMarketCards(state,state.turn).length);
     if(seat!==null)view.hand=hands[seat].slice();
     view.legal=seat===null?[]:legalMarketCards(state,seat);
   }

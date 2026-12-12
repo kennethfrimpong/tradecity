@@ -17,7 +17,7 @@ export function shopAssistant(scene,world,player) {
     if(!shop?.point)return;
     task={id:shop.id,level:insideMall(player.x,player.z)?floorNumber(player.y):0,y:player.y};
     if(!person){
-      const next=await actor(scene,'agent','Idle',{gait:'balanced'});
+      const next=await actor(scene,'visitor','Idle',{gait:'balanced'});
       if(current!==revision || !task){next.dispose();return;}
       person=next;
       tag=nameTag('Shop assistant');

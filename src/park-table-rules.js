@@ -73,6 +73,7 @@ export function moveDame(state,seat,move){
   if(state.mode==='solo'){
     if(!Number.isInteger(move.from)||!Array.isArray(move.path)||move.path.length<1||move.path.length>20||
       !move.path.every(i=>Number.isInteger(i)&&i>=0&&i<100))return false;
+    if(!chosen&&!dameLegal(state.board,seat,true).some(m=>sameMove(m,move)))return false;
     const points=chosen?.taken.length??0;
     // Dame forces the longest capture, so every legal move is the best one; anything else scores 0.
     const best=Math.max(0,...legal.map(m=>m.taken.length));

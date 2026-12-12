@@ -1,3 +1,5 @@
+import {laneCount} from './sports-layout.js';
+import {arcadeGames} from './game-directory.js';
 import { createFameWall } from './wall-of-fame-ui.js';
 import { iconButton, uiIcon } from './ui-icons.js';
 import { inParkCommons } from './park-commons.js';
@@ -23,7 +25,7 @@ import { playerArea } from './atlas-catalog.js';
 import { eastLocation } from './east-junction-layout.js';
 import { createAtlas } from './atlas.js';
 import { createMinimap } from './minimap.js';
-import { createQuality, qualityModes } from './quality.js';
+import { createQuality, qualityModes, raceResolution } from './quality.js';
 import { exchange, garden, inExchange, inGarden, inGardenDistrict } from './garden-layout.js';
 import { createHideSeekUI } from './hide-seek-ui.js';
 import { crouchHeight,crouchPose } from './hide-seek-layout.js';
@@ -280,6 +282,9 @@ const gamePageButton = visitParams.get('play') === '1' ? new Map([
   ['terrace-dame-a', parkEventButton], ['terrace-dominoes-a', parkEventButton],
   ['terrace-dots-a', parkEventButton], ['terrace-kite-calabash-a', parkEventButton],
   ['terrace-eight-ball-a', parkEventButton], ['park-mini-golf', parkEventButton], ['park-golf', parkEventButton],
+  ...arcadeGames.map(({arrival})=>[arrival,parkEventButton]),
+  ...Array.from({length:laneCount},(_,i)=>['park-bowling-'+(i+1),parkEventButton]),
+  ['park-kart',parkEventButton], ['park-bowling',parkEventButton],
   ['park-pilolo', parkEventButton], ['market-hide-seek', seekButton],
   ['hedge-maze', mazeButton],
 ]).get(spawn.id) : null;
@@ -464,6 +469,8 @@ function countDrawnFrame(timestamp) {
   const elapsed = timestamp - fpsStarted;
   if (elapsed >= 500) {
     fpsCounter.textContent = Math.round(fpsFrames * 1000 / elapsed) + ' FPS';
+    const raceFps=parkEventDialog.querySelector('.race-fps');
+    if(raceFps)raceFps.textContent=fpsCounter.textContent;
     fpsStarted = timestamp;
     fpsFrames = 0;
   }
@@ -957,9 +964,12 @@ function refreshBoardVoice() {
 }
 function chairMessage(message, me) {
   localId=me;
+  if(message.t==='chair-pieces'){boardWorld?.pieces.receive(message);return;}
+  if(me===null)boardWorld?.pieces.reset();
   if(message.t.startsWith('chair-watch-')){tableWatch.receive(message);return;}
   if(message.t==='chair-audio'){gamesAudio?.board(message.table,message.effect,message.reaction);return;}
   if(message.t==='chair-note'){
+    if(pendingPractice)terrace.receive({t:'table-note',reason:message.reason});
     pendingPractice=null;
     showChairNotice(message.reason);
     const panel=openPanel();
@@ -997,7 +1007,9 @@ const practice={
   online(table,game,difficulty){
     if(!social.chairs?.())return false;
     pendingPractice={table,start:()=>social.sendActivity?.({t:'table-practice',table,game,difficulty})};
-    social.chairAction({t:'chair-practice',table,index:0});
+    if(!social.chairAction({t:'chair-practice',table,index:0})){
+      pendingPractice=null;return false;
+    }
     return true;
   },
   start(table,start){
@@ -1178,13 +1190,14 @@ function watchMatch(dialog,table){
   dialog.close();
   tableWatch.open(table);
 }
-const terrace=createTerraceUI({watchMatch,seedSound:audio.oware,button:terraceButton,dialog:terraceDialog,player,send:message=>social.sendActivity?.(message),
-  room:()=>social.room?.(),onOpen:openRecreation,onClose:resumeWalk,controls:boardControls,practice,resultMusic:audio.resultMusic,cue:audio.feedback,stand:()=>standUp(false),say:tableCue,localAudio:(...args)=>gamesAudio?.local(...args)});
-const parkEvents=createParkEventUI({watchMatch,
+function localPieces(table,state){boardWorld?.pieces.receive({table,state});}
+const terrace=createTerraceUI({localPieces,watchMatch,seedSound:audio.oware,button:terraceButton,dialog:terraceDialog,player,send:message=>social.sendActivity?.(message),
+  room:()=>social.room?.(),onOpen:openRecreation,onClose:resumeWalk,controls:boardControls,practice,resultMusic:audio.resultMusic,cue:audio.feedback,stand:()=>standUp(false),say:tableCue,localAudio:(table,game,state)=>{localPieces(table,state);gamesAudio?.local(table,game,state);}});
+const parkEvents=createParkEventUI({localPieces,watchMatch,
   button:parkEventButton,dialog:parkEventDialog,strip:document.querySelector('#park-event-strip'),collect:piloloStickButton,
   player,send:message=>social.sendActivity?.(message),room:()=>social.room?.(),onOpen:openRecreation,onClose:resumeWalk,canOpen:()=>!modalOpen(),controls:boardControls,resultMusic:audio.resultMusic,gameCue:audio.gameCue,say:tableCue,
   golfer:()=>world.player,
-  golfServices:{canvas,get camera(){return camera;},sound:audio.golf,paused:modalOpen,
+  golfServices:{remote:id=>social?.sportAvatar?.(id),sportBus:audio.sportBus,canvas,get camera(){return camera;},sound:audio.golf,paused:modalOpen,
     driving:()=>world.courseLife.cartLocation().driving,carts:()=>world.courseLife.cartPositions(),
     setWind:wind=>world.setCourseWind(wind),celebrate:()=>world.courseLife.celebrate()},
   goToGolfBall(x,z,y,yaw){
@@ -1200,7 +1213,7 @@ const parkEvents=createParkEventUI({watchMatch,
     Object.assign(player,{x:spot.x,y:spot.y+.035,z:spot.z,yaw,facing:yaw,vx:0,vz:0});
     capsule.place(player.x,player.y,player.z);
     canvas.focus({preventScroll:true});return true;
-  },localAudio:(...args)=>gamesAudio?.local(...args),stand:()=>standUp(false),
+  },localAudio:(table,game,state)=>{localPieces(table,state);gamesAudio?.local(table,game,state);},stand:()=>standUp(false),
   localSeat(table,npc){if(startSeating(parkGamePlace(table,0),'offline'))boardWorld?.practice(table,npc);},
   // Pool is played standing: no chair, the player steps up to the cue ball (see tickPoolStance).
   poolStance(table,npc){boardWorld?.practice(table,npc);},
@@ -1559,10 +1572,13 @@ let golfExitTime=Infinity;
 function updateCamera(dt, first = false) {
   // The 3D pool table drives its own over-the-cue, top-down and follow-the-shot views.
   const rig=parkEvents.camera?.(dt);
-  const onCourse=onLakeside(player.x,player.z)||inCourseWing(player.x,player.z);
-  const far=rig?.far??(onCourse?195:52);
+  const onCourse=player.z>=194||onLakeside(player.x,player.z)||inCourseWing(player.x,player.z);
+  // Junction Road and the outskirts need enough depth to see the approach
+  // disappear in the haze. Keep the shorter clip inside dense interiors.
+  const exposure=Math.max(player.x-64,-43-player.x,12-player.z,21-Math.abs(player.z-13));
+  const far=rig?.far??(onCourse?260:52+104*THREE.MathUtils.smoothstep(exposure,0,14));
   if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix();}
-  world?.setGolfView(onCourse);
+  world?.setGolfView(onCourse,rig?.golf ? rig.position.y : 0);
   if(rig){
     if(cameraLayout!=='activity'){cameraLayout='activity';camera.clearViewOffset();}
     camera.position.copy(rig.position);camera.up.copy(rig.up);camera.lookAt(rig.target);
@@ -1580,21 +1596,25 @@ function updateCamera(dt, first = false) {
   const width=window.innerWidth,height=window.innerHeight;
   // Frame both seats instead of looking past the spectator's shoulder.
   // Keep the board in the unobstructed part of the screen beside the dialog.
-  const watch=watchDialog.open&&watchDialog.dataset.tableView==='true'&&
-    parkGameTables.find(table=>table.tableId===tableWatch.table());
+  const watching=watchDialog.open&&watchDialog.dataset.tableView==='true';
+  const activeTable=watching?tableWatch.table():playingTable&&seated?.spot.tableId;
+  const watch=activeTable&&parkGameTables.find(table=>table.tableId===activeTable);
   if(watch){
     const portrait=width<=720&&height>width;
     const landscape=height<=540&&width>height;
-    const layout='watch:'+watch.tableId+':'+width+':'+height;
+    const layout='watch:'+watch.tableId+':'+watching+':'+width+':'+height;
     if(layout!==cameraLayout){
       cameraLayout=layout;
-      const pane=Math.min(480,width*.48);
-      camera.setViewOffset(width,height,portrait||landscape?0:pane/2,portrait?height*.346:0,width,height);
+      const pane=watching?Math.min(480,width*.48):Math.min(510,width*.46);
+      const inset=watching?.346:watch.id==='ludo'?.378:.365;
+      camera.setViewOffset(width,height,portrait||landscape?0:pane/2,portrait?height*inset:0,width,height);
     }
-    const offset=watch.id==='eight-ball'?3.9:watch.seats>2?3.3:2.86;
-    const distance=portrait?Math.max(offset,1.46*height/width):offset;
-    camera.position.set(watch.x-distance,watch.seats>2?2.75:1.95,watch.z+.48);
-    camera.lookAt(watch.x,1.04,watch.z);
+    const wide=watch.seats>2;
+    const offset=watch.id==='eight-ball'?3.9:wide?3.05:2.64;
+    const distance=portrait?Math.max(offset,(wide?1.74:1.34)*height/width):offset;
+    // Look diagonally across a four-seat table so the nearest player doesn't hide the die.
+    camera.position.set(watch.x-distance*(wide?.81:1),wide?3.25:2.2,watch.z+(wide?distance*.57:.42));
+    camera.lookAt(watch.x,.99,watch.z);
     return;
   }
   const rangeView=world.courseLife.practiceView();
@@ -1613,23 +1633,19 @@ function updateCamera(dt, first = false) {
     if(playingTable)camera.setViewOffset(width,height,compact?0:Math.min(width-320,Math.min(560,width*.48))*.48,compact?height*.25:0,width,height);
     else camera.clearViewOffset();
   }
-  const seatedYaw=playingTable&&seated?.spot.tableId&&view===player?seated.spot.facing:view.yaw;
+  const seatedYaw=view.yaw;
   const sin = Math.sin(seatedYaw);
   const cos = Math.cos(seatedYaw);
   const indoors = inRoom() || insideMall(view.x,view.z) || Boolean(businessAt(view.x,view.z));
   const onBike = view===player && Boolean(bikes?.active());
   const restDistance = onBike ? 4.9 : seated?.spot.tableId ? 2.2 : seated ? 1.34 : indoors ? (mobile() ? 2.6 : 2.82) : (mobile() ? 4.05 : 4.25);
-  // Seated in a match: look down at the middle of the table from just above your shoulder, so
-  // the board and the player across it sit in the clear space beside the game panel.
-  const matchTable = playingTable && seated?.spot.tableId && view===player ? parkGameTables.find(table=>table.tableId===seated.spot.tableId) : null;
-  const side = matchTable?.62:playingTable?.74:indoors?.21:.42;
+  const side = playingTable?.74:indoors?.21:.42;
   const seatLower = view===player&&player.crouched?.49:player.pose === 2 ? .58 : player.pose === 1 ? .28 : 0;
   cameraElevation = THREE.MathUtils.damp(cameraElevation,view.y - seatLower,10,dt);
 
-  const rise = onBike || matchTable ? .55 : 0;
+  const rise = onBike ? .55 : 0;
   anchor.set(view.x + cos * side, 1.47 + rise + cameraElevation, view.z + sin * side);
-  if (matchTable) focusPoint.set(matchTable.x, .95 + cameraElevation, matchTable.z);
-  else focusPoint.set(view.x + sin * 1.77 + cos * side, (playingTable?1.79:1.51) + cameraElevation, view.z - cos * 1.77 + sin * side);
+  focusPoint.set(view.x + sin * 1.77 + cos * side, (playingTable?1.79:1.51) + cameraElevation, view.z - cos * 1.77 + sin * side);
   const boom = pitch => {
     camDirection.set(-sin * Math.cos(pitch), Math.sin(pitch), cos * Math.cos(pitch));
     ray.set(anchor, camDirection);
@@ -1852,7 +1868,7 @@ async function run(profile, openVoice) {
   const quality=createQuality({phone:mobile,apply:()=>{fit();world?.setQuality(quality.settings);showQuality();}});
   function showQuality(){
     const name=qualityModes.find(([id])=>id===quality.mode)[1];
-    qualityButton.querySelector('b').textContent=quality.mode==='auto'&&quality.level==='saver'?'Auto · saver':name;
+    qualityButton.querySelector('b').textContent=quality.mode==='auto'&&quality.level==='balanced'?'Auto · balanced':name;
   }
   qualityButton.addEventListener('click',()=>{
     const ids=qualityModes.map(([id])=>id);
@@ -1861,11 +1877,14 @@ async function run(profile, openVoice) {
   showQuality();
 
   const scene = new THREE.Scene();
+  let raceView=null;
   function fit() {
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
     if (!width || !height) return;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality.settings.ratio));
+    const budget=quality.mode==='auto'?Math.sqrt(1800000/(width*height)):Infinity;
+    const ratio=raceView?raceView.ratio(width,height,quality.settings):Math.min(budget,quality.settings.ratio);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1,ratio));
     renderer.setSize(width, height, false);
     camera.fov = width / height < .85 ? 72 : 58;
     camera.aspect = width / height;
@@ -2091,7 +2110,7 @@ async function run(profile, openVoice) {
   if(sharedStreet){
     peopleButton.hidden=true;
     import('./online-street.js').then(({setupOnlineStreet})=>{
-      social=setupOnlineStreet({scene,world,physics,player,watchingTable:()=>watchDialog.open,profile,onEmote(avatar,id,look){
+      social=setupOnlineStreet({scene,world,physics,player,tablePose:boardWorld.pieces.pose,watchingTable:()=>watchDialog.open,profile,onEmote(avatar,id,look){
         const sound=showEmote(avatar,id,look),at=avatar.group.position;
         if(sound)audio.cueAt(sound,at.x,at.z,{reach:EMOTE_REACH});
       },boutique,awayRest,maze,terrace,parkEvents,hideSeek,fameWall,chairMessage,onTheme:setRoomTheme,onCity:setHostedCity,onInvitation(message){
@@ -2170,13 +2189,21 @@ async function run(profile, openVoice) {
   let gaitSpeed = 0;
   renderer.setAnimationLoop(timestamp => {
     // Battery saver draws at most 30 frames a second.
-    const cap=quality.settings.fps;
+    const racing=parkEvents.racing();
+    const cap=racing&&quality.mode==='auto'?0:quality.settings.fps;
     if(cap&&previous&&timestamp-previous<1000/cap-3)return;
     const dt = previous ? Math.min(.12, (timestamp - previous) / 1000) : fixedStep;
     previous = timestamp;
     if (document.hidden||gameAds?.transitioning()) return;
     restingPlayer?.restore();
-    quality.sample(timestamp,dt);
+    if(racing!==Boolean(raceView)){
+      raceView=racing?raceResolution():null;
+      cameraLayout=null;
+      resetFpsCounter();
+      accumulated=0;
+      fit();
+    }
+    if(!racing)quality.sample(timestamp,dt);
     gamepad.tick();
     const minute=Math.floor(Date.now()/60000);
     const hunting=hideSeek.active();
@@ -2193,12 +2220,25 @@ async function run(profile, openVoice) {
       nightAmount=hour>=19.5||hour<5.5?1:hour>=18.5?hour-18.5:hour<6.5?6.5-hour:0;
       lastMinute=minute;
     }
+    // The player is parked in the pits. Race physics and the room keep
+    // running, but city AI and pedestrian physics need no catch-up steps.
+    if(racing){
+      if(quality.mode==='auto'&&raceView.sample(dt))fit();
+      parkEvents.tick();
+      social.tick(dt,0);
+      parkEvents.renderSport(camera,dt);
+      world.renderRace(renderer,camera,parkEvents.raceActors());
+      countDrawnFrame(timestamp);
+      return;
+    }
     if(!modalOpen()&&!hunting)atlas.update();
     if(hunting)hideSeek.update();
     phone.render(dt,gameHour);
     parkEvents.tick();
     if(!hunting)fameWall.tick(Date.now());
-    accumulated += dt;
+    // During a long frame, cap catch-up work so one stall cannot trigger
+    // seven more rounds of city AI and collisions on the next frame.
+    accumulated = Math.min(accumulated+dt,3*fixedStep);
     while (accumulated >= fixedStep) {
       const moved = move(fixedStep);
       const speed = moved / fixedStep;
@@ -2214,6 +2254,7 @@ async function run(profile, openVoice) {
       if(onBike)bikes.place(world.player);
       const seatedRide=onBike&&!standingTransport(bikes.type());
       const foot=world.player.animate(fixedStep,onBike?0:speed,onBike?0:glance,Number(seatedRide||player.pose===1||player.pose===2||world.courseLife.cartLocation().driving),0,false,onBike?Number(seatedRide):player.pose,player.jumpVelocity,player.windup);
+      if(seated?.spot.tableId)boardWorld.pieces.pose(world.player);
       world.courseLife.pose(world.player);
       parkEvents.golfPose?.();
       if(onBike)bikes.pose();
@@ -2255,6 +2296,8 @@ async function run(profile, openVoice) {
     music:hunting||phone.radioPlaying()?[]:[...musicAround({x:player.x,z:player.z,y:player.y,kitchen:inRoom()},gameHour),...world.music()]});
     if(!sayLayer.hidden)drawBubbles(camera);
     entry.tick(timestamp);
+    parkEvents.renderSport(camera,dt);
+    if(camera.position.z>237&&camera.position.x<20)world.trackLight(camera.position.x,camera.position.z,camera.position.y);
     renderer.render(scene, camera);
     countDrawnFrame(timestamp);
   });

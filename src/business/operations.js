@@ -52,12 +52,12 @@ function changeLabel(value, previous) {
   return difference ? `${difference > 0 ? '+' : '−'}${Math.abs(difference)}% vs previous period` : 'Flat vs previous period';
 }
 
-function salesChart(data) {
+export function activityChart(data, title='Commerce activity', charts=[['gross', 'Gross collected'], ['orders', 'Paid orders']]) {
+  if(!data?.length)return section(title,null,h('p.empty','No activity in this period.'));
   const graph = h('div.ops-chart-content');
-  const charts = [['gross', 'Gross collected'], ['orders', 'Paid orders']];
   const label = h('span.ops-chart-value');
   const toggle = h('div.ops-switch', { role: 'group', 'aria-label': 'Chart metric' });
-  let active = 'gross';
+  let active = charts[0][0];
   for (const [key, text] of charts) toggle.append(h('button', { type: 'button', 'aria-pressed': String(key === active), onclick: e => {
     active = key;
     for (const button of toggle.children) button.setAttribute('aria-pressed', String(button === e.currentTarget));
@@ -70,7 +70,6 @@ function salesChart(data) {
     const unit = active === 'gross' ? 100 : 1;
     const top = Math.max(unit, Math.ceil(maximum / (unit * 4)) * unit) * 4;
     const ticks = [top, top * .75, top * .5, top * .25, 0];
-    const chartLabel = charts.find(([key]) => key === active)[1];
     label.textContent = format(total(data, active));
     const inspect = h('output', { 'aria-live': 'polite' }, `${shortDate(data[0].day)} – ${shortDate(data.at(-1).day)} · UTC`);
     const points = data.map(day => {
@@ -84,11 +83,11 @@ function salesChart(data) {
       h('div.ops-chart', { 'aria-hidden': 'true' }, h('div.ops-axis', ticks.map(tick => h('span', format(Math.round(tick))))),
         h('div.ops-chart-grid', h('div.ops-gridlines', ticks.map(() => h('i'))), h('div.ops-chart-bars', points))),
       h('div.ops-chart-dates', [0, Math.floor((data.length - 1) / 2), data.length - 1].map(index => h('span', shortDate(data[index].day)))),
-      h('details.ops-chart-data', h('summary', 'View daily data'), table('Daily commerce activity', ['Date', chartLabel],
-        data.map(day => [fullDate(day.day), format(day[active])]))));
+      h('details.ops-chart-data', h('summary', 'View daily data'), table(title, ['Date',...charts.map(([,name])=>name)],
+        data.map(day => [fullDate(day.day), ...charts.map(([key])=>(key==='gross'?cedis:number)(day[key]))]))));
   }
   render();
-  return section('Commerce activity', toggle, graph);
+  return section(title, toggle, graph);
 }
 
 function attention(data, go) {
@@ -124,7 +123,7 @@ export async function overview(target, { days, go, openOrder }) {
       metric('Gross collected', cedis(gross), 'Before refunds · includes delivery', () => go('money')),
       metric('Commerce accounts', number(data.accounts), `${number(data.newAccounts)} created in this period`, () => go('people'))),
     h('div.ops-overview-grid',
-      h('div.ops-main-column', salesChart(data.trend), section('Recent orders', openButton('All orders', () => go('orders')),
+      h('div.ops-main-column', activityChart(data.trend), section('Recent orders', openButton('All orders', () => go('orders')),
         table('Recent orders', ['Order', 'Store', 'Status', 'Total', 'Placed'], data.recent.map(order => [
           h('div.ops-cell-stack', rowLink(order.code, () => openOrder(order.code)), h('small.ops-mobile-store', order.store)),
           order.store, statusChip(order.status), cedis(order.total), clock(order.createdAt),

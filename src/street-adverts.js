@@ -10,16 +10,18 @@ const media = { copper: { poster: copperPoster, film: copperFilm }, weft: { post
 const boards = adBoards.map(board => ({ ...board, ...media[board.design] }));
 
 export function buildStreetAdverts(builder) {
-  const textureLoader = new THREE.TextureLoader();
+  const textureLoader = new THREE.TextureLoader(), posters = new Map();
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const steel = new THREE.MeshStandardMaterial({ color: '#253039', roughness: .62, metalness: .44 });
 
   const screens = boards.map(board => {
     const { x, y, z, width, face } = board;
     const height = width / 2;
-    const poster = textureLoader.load(board.poster);
+    if (!posters.has(board.poster)) posters.set(board.poster, textureLoader.load(board.poster));
+    const poster = posters.get(board.poster);
     poster.colorSpace = THREE.SRGBColorSpace;
     const material = new THREE.MeshStandardMaterial({ map: poster, emissiveMap: poster, emissive: '#fff2dc', emissiveIntensity: .38, roughness: .63 });
+    material.userData.circuitBackdrop = z > 180;
     const rot = face > 0 ? 0 : Math.PI;
     builder.box(x, y, z - face * .08, width + .19, height + .19, .16, steel);
     for (const side of [-1, 1]) {

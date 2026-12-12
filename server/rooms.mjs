@@ -408,7 +408,8 @@ async function worker() {
   const terrace=createTerraceGames(send,{boardAudio,audience,
     physicalDice(input){
       const seed=randomBytes(4).readUInt32LE(),flick=diceFlick(input??[55,-25]);
-      return {face:diceToss(seed,flick).face,launch:{seed,flick}};
+      const {face,duration}=diceToss(seed,flick);
+    return {face,launch:{seed,flick,duration}};
     },
     requestBoard(player,game){readRank(player,game,'multiplayer');},
     record(players,game,winner,ms){

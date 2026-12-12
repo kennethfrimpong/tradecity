@@ -18,7 +18,8 @@ const MODES = {
   own: 'Payments go into your own Paystack account. TradeCity sends a monthly statement for its commission.',
 };
 let me, vendorId, info, tab = 'orders', list = 'new', counts = { new: 0, active: 0 }, heardNew = null, timer = null;
-let closeDesk;
+let closeDesk, renderVersion=0;
+const catalog={query:'',filter:'all'};
 const main = h('main');
 
 // ── Start ──────────────────────────────────────────────────────────────────────────────────
@@ -74,9 +75,15 @@ function paintStatus() {
 function show(next) {
   closeDesk?.();closeDesk=null;
   tab = next;
+  renderVersion++;
+  clear(main,h('p.muted',{role:'status'},'Loading…'));
   if (next !== 'store') loadInfo().then(paintStatus, () => {});
   for (const b of app.querySelectorAll('.tabs button')) b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false');
-  ({ orders: ordersTab, products: productsTab, store: storeTab, voice: () => { closeDesk=vendorDesk(main,vendorId,text=>{chime();toast(text);}); }, sales: salesTab })[tab]();
+  const task=({ orders: ordersTab, products: productsTab, store: storeTab, voice: () => { closeDesk=vendorDesk(main,vendorId,text=>{chime();toast(text);}); }, sales: salesTab })[tab]();
+  const version=renderVersion;
+  task?.catch(error=>{
+    if(version===renderVersion)clear(main,h('p.empty',{role:'alert'},error.message),h('button.secondary',{onclick:()=>show(next)},'Try again'));
+  });
 }
 
 // ── New-order alerts ───────────────────────────────────────────────────────────────────────
@@ -109,7 +116,10 @@ async function poll() {
 
 // ── Orders ─────────────────────────────────────────────────────────────────────────────────
 async function ordersTab() {
+  if(tab!=='orders')return;
+  const version=++renderVersion;
   const r = await api(`/vendor/${vendorId}/orders?list=${list}`);
+  if(version!==renderVersion)return;
   counts = r.counts;
   const seg = h('div.segmented', { role: 'group', 'aria-label': 'Which orders' },
     [['new', `New${counts.new ? ` (${counts.new})` : ''}`], ['active', `In progress${counts.active ? ` (${counts.active})` : ''}`], ['done', 'Done']].map(([key, label]) =>
@@ -164,13 +174,32 @@ async function openOrder(code) {
 
 // ── Products ───────────────────────────────────────────────────────────────────────────────
 async function productsTab() {
+  if(tab!=='products')return;
+  const version=++renderVersion;
   const { products } = await api(`/vendor/${vendorId}/products`);
+  if(version!==renderVersion)return;
+  const matches=h('div'),count=h('small.muted',{role:'status'});
+  const search=h('input',{type:'search',placeholder:'Search products','aria-label':'Search products',value:catalog.query,oninput:refresh});
+  const filters=[['all','All products',()=>true],['low','Low stock',p=>p.active&&p.stock>0&&p.stock<=5],
+    ['empty','Sold out',p=>p.active&&p.stock===0],['hidden','Hidden',p=>!p.active]];
+  const filter=h('select',{'aria-label':'Stock status',onchange:refresh},filters.map(([key,label,test])=>
+    h('option',{value:key,selected:key===catalog.filter},label+' ('+products.filter(test).length+')')));
   clear(main,
     h('div.section-head', h('h2', 'Products'), h('button.primary', { onclick: () => editProduct(null) }, '+ Add product')),
-    products.length ? h('div.cards', products.map(p => h(`button.card.product${p.active ? '' : '.off'}`, { onclick: () => editProduct(p) },
+    products.length?h('div.catalog-tools',search,filter,count):null,matches);
+  function refresh(){
+    catalog.query=search.value;catalog.filter=filter.value;
+    const test=filters.find(([key])=>key===filter.value)[2];
+    const visible=products.filter(p=>test(p)&&p.name.toLowerCase().includes(search.value.trim().toLowerCase()));
+    count.textContent=visible.length+' of '+products.length;
+    clear(matches,visible.length ? h('div.cards', visible.map(p => h(`button.card.product${p.active ? '' : '.off'}`, { onclick: () => editProduct(p) },
       p.photoUrl ? h('img', { loading: 'lazy', decoding: 'async', src: uploadedThumbnail(p.photoUrl), alt: '' }) : h('span.noimg'),
       h('div', h('strong', p.name), h('div.muted', [p.unit, p.stock === null ? null : `${p.stock} in stock`, p.active ? null : 'hidden'].filter(Boolean).join(' · '))),
-      h('b', cedis(p.price))))) : h('p.empty', 'No products yet. Add the things you sell — they appear on your shop’s menu board in the street.'));
+      h('b', cedis(p.price))))) : products.length?
+      h('p.empty','No matching products. ',h('button.link',{onclick:()=>{search.value='';filter.value='all';refresh();}},'Clear filters')):
+      h('p.empty','Add a product to put it on your shop’s menu board.'));
+  }
+  refresh();
 }
 
 // Shrinks a photo in the browser to WebP under ~300 KB before it's uploaded.
@@ -235,7 +264,11 @@ function editProduct(p) {
 
 // ── Store ──────────────────────────────────────────────────────────────────────────────────
 async function storeTab() {
-  await loadInfo(); paintStatus();
+  if(tab!=='store')return;
+  const version=++renderVersion;
+  await loadInfo();
+  if(version!==renderVersion)return;
+  paintStatus();
   const s = info.store, owner = info.role === 'owner' || info.role === 'admin';
   const settings = body => api(`/vendor/${vendorId}/settings`, { method: 'PATCH', body });
 
@@ -295,6 +328,8 @@ async function storeTab() {
     });
   } }, 'Save');
 
+  const team=owner?await teamSection():null;
+  if(version!==renderVersion)return;
   const zones = h('div.cards', s.delivery.zones.map(z => h('button.card', { onclick: () => editZone(z) },
     h('div.row', h('strong', z.name), h('b', cedis(z.fee))), h('small.muted', [z.eta, z.active ? null : 'off'].filter(Boolean).join(' · ') || ' '))));
 
@@ -312,7 +347,7 @@ async function storeTab() {
       h('div.grid2', field('Minimum order (₵)', minOrder, 'Leave empty for none'), field('Text new orders to', notify, 'A Ghana number')),
       h('div', saveOrdering)),
     owner ? profileSection() : null,
-    owner ? await teamSection() : null,
+    team,
     h('h2.section-head', 'Getting paid'),
     h('section.board.stack', h('p', MODES[s.payoutMode]),
       info.webhookUrl ? h('div.stack', h('p', 'In your Paystack dashboard (Settings → API Keys & Webhooks), set the webhook URL to:'), h('code.copy', info.webhookUrl)) : null,
@@ -371,7 +406,10 @@ function editZone(z) {
 
 // ── Sales ──────────────────────────────────────────────────────────────────────────────────
 async function salesTab() {
+  if(tab!=='sales')return;
+  const version=++renderVersion;
   const s = await api(`/vendor/${vendorId}/sales`);
+  if(version!==renderVersion)return;
   const stat = (label, value, cls = '') => h(`div.stat${cls}`, h('small', label), h('b', value));
   clear(main,
     h('h2', 'Sales'),

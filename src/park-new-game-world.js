@@ -65,12 +65,7 @@ export function buildNewParkGames(b,m,paintedSign){
     }
     block(x,z,w,d,0,.886,true);
     // The 8-ball table top (cloth, cushions, pockets and balls) is built live by park-pool-3d.js.
-    if(pool){
-    }else if(id==='kite-calabash'){
-      for(const [index,color] of ['#995740','#5c638d','#4a7868','#bc8648'].entries()){
-        box(x+(index-1.5)*.23,.9,z,.14,.014,.21,material(color),{rotation:[0,(index-1.5)*.23,0],shadow:false});
-      }
-    }else{
+    if(id==='dots'){
       box(x,.894,z,.54,.015,.45,ivory,flat);
       for(let column=0;column<5;column++)for(let row=0;row<4;row++)
         cylinder(x+(column-2)*.102,.905,z+(row-1.5)*.103,.011,.011,.004,line,flat,8);

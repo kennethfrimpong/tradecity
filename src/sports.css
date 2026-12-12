@@ -1,0 +1,97 @@
+.visit:has(#park-event-dialog[data-sport]) > :not(#visit-canvas,dialog) { visibility:hidden }
+#park-event-dialog[data-sport] {
+  inset:0; margin:0; width:100%; max-width:100%; height:100dvh; max-height:100dvh;
+  padding:0; border:0; border-radius:0; box-shadow:none; outline:none;
+  background:transparent; overflow:hidden; color:white; touch-action:none;
+}
+#park-event-dialog[data-sport]::backdrop {background:transparent;backdrop-filter:none}
+#park-event-dialog .sport-scene {
+  --edge:max(14px,env(safe-area-inset-left),env(safe-area-inset-right));
+  position:absolute;inset:0;user-select:none;touch-action:none;-webkit-touch-callout:none;
+  font:650 15px/1.35 'DM Sans Variable',system-ui,sans-serif; font-variant-numeric:tabular-nums;
+  background:linear-gradient(#08112170,transparent 24%,transparent 73%,#0811218c);
+}
+#park-event-dialog .sport-scene button {
+  margin:0;min-width:44px;min-height:44px;cursor:pointer;touch-action:none;
+  padding:0 15px;border-radius:14px;border:1px solid #ffffff4a;color:white;
+  background:#121938eb;font:inherit;box-shadow:0 3px 0 #10152a94;
+}
+#park-event-dialog .sport-scene button.go {background:#ffda55;color:#14192b;font-weight:900}
+#park-event-dialog .sport-scene button:is(:active,.held){transform:translateY(2px);background:#80ecda;color:#14192b}
+.sport-scene :is(.sport-top,.sport-bottom){position:absolute;left:var(--edge);right:var(--edge)}
+.sport-top {top:max(14px,env(safe-area-inset-top));display:flex;justify-content:space-between;align-items:start;gap:8px}
+.sport-top div,.sport-score,.sport-help:not(:empty){
+  background:#101731e8;border-radius:13px;padding:9px 14px;max-width:100%;overflow:hidden;text-overflow:ellipsis;
+}
+.sport-top div {display:grid;gap:4px}
+.sport-top strong {font:800 17px 'Unbounded Variable',system-ui;color:#ffda55}
+.sport-stage {white-space:nowrap;text-overflow:ellipsis;overflow:hidden;min-width:0}
+.sport-score {position:absolute;left:var(--edge);top:calc(max(14px,env(safe-area-inset-top)) + 70px);white-space:pre-wrap;font-size:14px;max-width:calc(100% - 2 * var(--edge));overflow-wrap:anywhere}
+.sport-call {position:absolute;top:31%;width:100%;text-align:center;font:1000 clamp(34px,6vw,78px) system-ui;color:#ffdd61;text-shadow:0 4px 0 #121936,0 0 18px #131321ad;pointer-events:none}
+.sport-bottom {bottom:max(18px,env(safe-area-inset-bottom));text-align:center}
+.sport-help {display:inline-block;font-size:14px;margin:0 auto 9px}
+.sport-keys:not([hidden]),.sport-keys>div {display:flex;justify-content:space-between;gap:8px;align-items:center}
+#park-event-dialog .sport-keys button {min-width:clamp(58px,18vw,96px);height:clamp(62px,10vh,91px);font-size:17px}
+#park-event-dialog .steering button {font:500 48px/1 system-ui}
+#park-event-dialog .sport-keys [data-drive=brake] {background:#a33432ef}
+#park-event-dialog[data-sport=bowling] .sport-keys:not([hidden]) {display:grid;grid-template-columns:1fr auto;max-width:455px;margin:auto}
+#park-event-dialog .sport-keys .lineup {background:#121938f2;border-radius:14px;font-size:14px}
+#park-event-dialog .sport-keys .lineup button {height:44px;min-width:44px;font-size:24px}
+#park-event-dialog .sport-keys .roll {grid-column:2;grid-row:1/3;height:100%;min-width:78px}
+.sport-results {position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#121932f5;border-radius:20px;width:min(85vw,380px);padding:24px;max-height:70dvh;overflow:auto;overflow-wrap:anywhere}
+.sport-results h2 {margin:0;color:#ffda55}
+.sport-results li {padding:6px}
+@media(max-height:540px){
+  .sport-score {top:12px;left:50%;transform:translateX(-50%);max-width:42%;font-size:12px}
+  .sport-help {display:none}
+  #park-event-dialog[data-sport=bowling] .sport-keys:not([hidden]){margin:0 0 0 auto;max-width:330px}
+}
+.sport-rack {
+  position:absolute;right:var(--edge);top:calc(max(14px,env(safe-area-inset-top)) + 53px);
+  width:86px;height:80px;border-radius:12px;background:#101731e8;
+}
+.sport-rack i,.sport-rack b {position:absolute;display:block;transform:translate(-50%,-50%);width:10px;height:10px;border-radius:50%;background:white}
+.sport-rack i.down {opacity:.18}
+.sport-rack i:nth-child(1) {left:50%;top:71%}
+.sport-rack i:nth-child(2) {left:40%;top:52%}
+.sport-rack i:nth-child(3) {left:60%;top:52%}
+.sport-rack i:nth-child(4) {left:30%;top:33%}
+.sport-rack i:nth-child(5) {left:50%;top:33%}
+.sport-rack i:nth-child(6) {left:70%;top:33%}
+.sport-rack i:nth-child(7) {left:20%;top:14%}
+.sport-rack i:nth-child(8) {left:40%;top:14%}
+.sport-rack i:nth-child(9) {left:60%;top:14%}
+.sport-rack i:nth-child(10) {left:80%;top:14%}
+.sport-rack b {top:89%;background:#ffda55;border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%)}
+@media(min-height:541px){
+  [data-sport=bowling] .sport-score {max-width:calc(100% - 2 * var(--edge) - 94px);font-size:13px}
+}
+#park-event-dialog .sport-map {
+  position:absolute;right:var(--edge);top:calc(max(14px,env(safe-area-inset-top)) + 54px);
+  width:clamp(94px,13vw,138px);height:auto;border-radius:15px;background:#101731d9;pointer-events:none;
+}
+@media(min-width:800px){
+  #park-event-dialog[data-sport=bowling] .sport-bottom {left:auto;width:min(38vw,400px)}
+  #park-event-dialog[data-sport=bowling] .sport-keys:not([hidden]) {max-width:100%}
+}
+@media(max-width:799px) and (min-height:541px){
+  #park-event-dialog[data-sport=bowling] .sport-help {display:none}
+}
+@media(max-width:499px) and (min-height:780px){
+  #park-event-dialog[data-sport=bowling] .sport-help:not(:empty){display:inline-block}
+}
+.race-tools {position:absolute;left:var(--edge);top:calc(max(14px,env(safe-area-inset-top)) + 118px);display:flex;gap:5px}
+#park-event-dialog .sport-scene .race-tools button {font-size:13px;min-height:36px;padding:0 12px}
+@media(max-height:480px){.race-tools {top:85px}}
+.sport-keys .steering {position:relative}
+.sport-keys .steering:after {content:"";position:absolute;bottom:5px;left:var(--turn,50%);margin-left:-5px;width:10px;height:4px;border-radius:3px;background:#ffda55;pointer-events:none}
+#park-event-dialog .sport-scene .auto[aria-pressed=true] {background:#80ecda;color:#14192b}
+@media(max-width:550px){.race-tools{flex-wrap:wrap;width:185px}}
+@media(pointer:fine) and (min-width:850px){
+  #park-event-dialog[data-sport=kart] .sport-keys button {min-width:58px;height:52px;font-size:15px}
+  #park-event-dialog[data-sport=kart] .steering button {font-size:31px}
+}
+#park-event-dialog[data-sport=gallery] .sport-help {position:fixed;top:87px;left:var(--edge);font-size:13px}
+#park-event-dialog[data-sport=gallery] .sport-keys button {height:52px}
+
+#park-event-dialog .race-fps:not(:empty){margin-left:.6em;font-size:.72em;color:#fff;font-variant-numeric:tabular-nums}

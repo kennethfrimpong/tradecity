@@ -1,3 +1,5 @@
+import {trackAt,lapLength,inArena} from './sports-layout.js';
+import { buildEntertainment } from './entertainment-district.js';
 import { buildStreetDirections } from './street-directions.js';
 import { buildPavementTraders, pavementVendors } from './pavement-traders.js';
 import { parkPeople } from './park-people.js';
@@ -712,7 +714,7 @@ function interior(b, m, scene, logo) {
 export async function buildVisitWorld(scene, anisotropy) {
   const speech = createSpeech();
   const park=parkPeople(scene,speech);
-  const [m, people, life, crowd, companions, mallCast, shoppers, busker] = await Promise.all([
+  const [m, people, life, crowd, companions, mallCast, shoppers, busker, , foliage] = await Promise.all([
     materials(anisotropy),loadPeople(scene),loadStreetLife(scene,speech),courtyardPeople(scene,speech),streetCompanions(scene),mallPeople(scene,speech),highStreetCrowd(scene,speech),streetBusker(scene,speech),makeSky(scene),furnishMarket(scene),
   ]);
   const skyFill = new THREE.HemisphereLight(0xf0f3f7, 0x89765f, .74);
@@ -764,6 +766,19 @@ export async function buildVisitWorld(scene, anisotropy) {
   const adverts = buildStreetAdverts(builder);
   const fan = interior(builder, m, scene, waakyeMark);
   const collision = builder.finish();
+  const districtGroup=new THREE.Group();
+  const districtBuilder=sceneBuilder(districtGroup);
+  const inside=new THREE.Group(),interiorBuilder=sceneBuilder(inside);
+  const packEdges=buildEntertainment(districtBuilder,m,districtGroup,interiorBuilder);
+  for(const south of [districtBuilder.finish(),interiorBuilder.finish()]){
+    for(const key of Object.keys(south))collision[key].push(...south[key]);
+  }
+  const beforeCity=scene.onBeforeRender;
+  scene.onBeforeRender=function(renderer,view,camera,...rest){
+    beforeCity.call(this,renderer,view,camera,...rest);
+    if(districtGroup.visible)packEdges(camera,false);
+  };
+  scene.add(districtGroup,inside);
   const [shopPeople, vendors] = await Promise.all([highStreetPeople(scene, highStreet.spots, highStreet, speech), pavementVendors(scene)]);
   const routes=mallLevels.map(level=>createRoutes(collision.obstacles,level.number));
   const findRoute=(from,dest,pedestrian=false,level=0)=>routes[level](from,dest,pedestrian);
@@ -803,6 +818,15 @@ export async function buildVisitWorld(scene, anisotropy) {
   // Light pool: phones pay per pixel for every point light in the scene, so the fixed lamps
   // become anchors and only the few nearest the visitor are actually lit. The pool size never
   // changes, so three.js never has to recompile shaders as the visitor walks around.
+  const floodlights=[];
+  for(let i=0;i<24;i++){
+    const v=trackAt(lapLength*i/24,-10),light=new THREE.PointLight(0xfff2d7,0,47,1.56);
+    light.position.set(v.x,11,v.z);scene.add(light);floodlights.push(light);
+  }
+  for(const x of [51,69,82,95,111])for(const z of [230,242,252,264,273]){
+    const fixture=new THREE.PointLight(z===264?0x7abaff:z===273?0xff957a:0xffeddc,55,19,1.76);
+    fixture.position.set(x,7.1,z);scene.add(fixture);
+  }
   const anchors=[];
   scene.traverse(o=>{if(o.isPointLight&&o!==shopFill&&o!==gardenLight)anchors.push({source:o,point:o.getWorldPosition(new THREE.Vector3())});});
   for(const anchor of anchors)anchor.source.removeFromParent();
@@ -817,7 +841,7 @@ export async function buildVisitWorld(scene, anisotropy) {
   // the cameras don't render, which leaves visibility to the systems that move them.
   const movers=[];
   for(const child of scene.children){
-    if(child.isMesh||child.isLight||child.isCamera)continue;
+    if(child===districtGroup||child===inside||child.isMesh||child.isLight||child.isCamera)continue;
     const casters=[];let person=false;
     child.traverse(o=>{if(o.isMesh&&o.castShadow)casters.push(o);if(o.isSkinnedMesh)person=!child.userData.vehicle;});
     if(casters.length||person)movers.push({root:child,casters,person,lit:true,drawn:true});
@@ -933,6 +957,7 @@ export async function buildVisitWorld(scene, anisotropy) {
     skyTint.material.uniforms.horizon.value.copy(white).lerp(duskHorizon, golden);
     skyTint.material.uniforms.zenith.value.copy(white).lerp(duskZenith, golden).multiplyScalar(.55 + .45 * light);
     nightStrength=1-light;
+    for(const lamp of floodlights)lamp.intensity=185*nightStrength;
     for (const lamp of streetLamps) lamp.intensity=62*nightStrength;
     setEastNight(nightStrength);
     parkFeatures.setLight(nightStrength);
@@ -961,12 +986,48 @@ export async function buildVisitWorld(scene, anisotropy) {
   };
   // The follow camera's position each frame, and the one figure never hidden for being close (the player).
   function cameraAt(position,keep){eye.copy(position);eyeSet=true;keepDrawn=keep??null;}
-  return { ...collision, ...people, courseLife, setCourseWind(wind){lakesideCourse.setWind(wind);courseLife.setWind(wind);}, fan, cameraAt, findRoute, fameWall:parkFeatures.fameWall,setMazeMarks:parkFeatures.setMazeMarks, mallLift, setHour, speech, talkers, setQuality, trackLight, ambientCount:mallCast.ambientCount,
-    setGolfView(onCourse){scene.fog.density=onCourse?.0047:.013;},
+  // A second render list borrows the real circuit, lights and drivers. Keep
+  // their parents intact so walking spectators and the city resume normally.
+  const raceScene=new THREE.Scene();
+  const backdrop=scene.children.filter(o=>o.material?.userData?.circuitBackdrop);
+  const raceSun=new THREE.DirectionalLight();
+  const scenery=[districtGroup,...backdrop,...foliage.trees,skyTint,skyFill,raceSun,raceSun.target,...pool.slice(0,2).map(s=>s.light)];
+  raceScene.fog=new THREE.FogExp2(0xdacbb7,.014);
+  raceScene.onBeforeRender=(_renderer,_scene,camera)=>{
+    foliage.pack(camera,true);
+    packEdges(camera,true);
+  };
+  function renderRace(renderer,camera,actors){
+    const {x,y,z}=camera.position;
+    districtGroup.visible=true;
+    skyTint.position.set(x,y,z);
+    raceSun.position.copy(lightDirection);
+    raceSun.color.copy(sun.color);
+    raceSun.intensity=sun.intensity;
+    poolLights(x,y,z);
+    raceScene.background=scene.background;
+    raceScene.environment=scene.environment;
+    raceScene.environmentRotation.copy(scene.environmentRotation);
+    raceScene.backgroundRotation.copy(scene.backgroundRotation);
+    raceScene.backgroundIntensity=scene.backgroundIntensity;
+    raceScene.environmentIntensity=scene.environmentIntensity;
+    raceScene.fog.color.copy(scene.fog.color);
+    raceScene.children.length=0;
+    raceScene.children.push(...scenery,...actors);
+    renderer.render(raceScene,camera);
+  }
+  return { ...collision, ...people, renderRace, districtGroup, courseLife, setCourseWind(wind){lakesideCourse.setWind(wind);courseLife.setWind(wind);}, fan, cameraAt, findRoute, fameWall:parkFeatures.fameWall,setMazeMarks:parkFeatures.setMazeMarks, mallLift, setHour, speech, talkers, setQuality, trackLight, ambientCount:mallCast.ambientCount,
+    setGolfView(onCourse,height=0){
+      // Keep the fairway legible when scouting from high above the course.
+      scene.fog.density=height>25?Math.min(.0047,.36/height):onCourse?.0047:.013;
+    },
     soundState:()=>({...life.sound(),doors:highStreet.doorNoises()}), parkAudience:park.audience, parkAudienceSize:park.audienceSize, parkReaction:park.reaction, parkAudienceCaption:park.audienceCaption, busker, music:busker.music, parkSeatTaken:park.seatTaken,
     streetState:()=>({...life.state(),crowd:crowd.state(),companions:companions.state(),shoppers:shoppers.state(),mall:mallCast.state(),park:park.state()}),
     start(physics,player){courseLife.start(physics);vendors.start(physics);people.start(physics);life.start(physics);crowd.start(physics,findRoute);companions.start(physics);mallCast.start(physics,findRoute);shoppers.start(physics,findRoute,highStreet.isOpen);highStreet.start(physics);busker.start(physics);return park.start(physics,findRoute,player);},
     tick(dt,p,remote=[],escorts=[]){
+      districtGroup.visible=p.z>78||eye.z>100||eye.y>65;
+      // The exterior occludes the entire arcade from across the district.
+      inside.visible=eye.y>65||inArena(p.x,p.z)||(eye.x>25&&eye.x<137&&eye.z>182&&eye.z<287);
       courseLife.update(dt,p);
       speech.tick(dt);
       people.tick(dt,p,escorts.length?[...crossingNeighbors,...escorts]:crossingNeighbors,life.crossing.vendorGuest);

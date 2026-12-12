@@ -1,3 +1,4 @@
+import { extensions,reserveOffset } from './city-roads.js';
 import { buildRangeMarket } from './range-market.js';
 import * as THREE from 'three';
 import { courseTrees, groundAt, lakesideHoles, cartPoint, courseWings, rangeMarks } from './lakeside-golf-rules.js';
@@ -222,15 +223,34 @@ export function buildCourseWings(b,m,paintedSign){
     b.floor((left+right)/2,(front+back)/2,right-left,back-front,.002,grass,.18);
   }
   // Surround the district with landscaped ground below the playable boundaries.
-  const landscape=new THREE.MeshStandardMaterial({color:'#70805a',roughness:1});
-  b.box(-97,-1.35,147,470,.25,410,landscape,{shadow:false});
-  // Low wooded ridgelines beyond the west fence, visible from the flight camera.
-  const ridge=[finishRidge('#607b5b'),finishRidge('#526e58'),finishRidge('#435f49')];
-  function finishRidge(color){return new THREE.MeshStandardMaterial({color,roughness:1});}
-  for(let i=0;i<14;i++){
-    const x=-211-17*Math.sin(i*2.67);
-    b.ellipsoid(x,-3,8+i*19,29,11+Math.sin(i*4.7)*5,34,ridge[i%3],{shadow:false});
+  // A continuous, softly eroded shoulder outside the playable land.
+  // Its inner edge stays below every street, even at the larger south boundary.
+  const hills=new THREE.PlaneGeometry(1060,1160,176,193);
+  hills.rotateX(-Math.PI/2);
+  const vertices=hills.attributes.position,colors=[];
+  const shade=new THREE.Color();
+  for(let i=0;i<vertices.count;i++){
+    const x=vertices.getX(i),z=vertices.getZ(i)+176;
+    // Grade a shallow cutting for each reserve. The road vanishes behind a
+    // ridge well before its mesh ends, keeping the horizon continuous.
+    let distance=Math.max(0,-x-181,x-179,z-444,-z-54);
+    for(const [sx,sz,dx,dz,width] of extensions){
+      const along=(x-sx)*dx+(z-sz)*dz, across=Math.abs((z-sz)*dx-(x-sx)*dz-reserveOffset(along));
+      if(along>0)distance=Math.min(distance,Math.max(0,across-width/2-13,along-230));
+    }
+    const f=THREE.MathUtils.smoothstep(distance,0,83);
+    const ridge=Math.sin(x*.047+Math.sin(z*.023))*Math.cos(z*.039)+.29*Math.sin(z*.096+x*.107)+.11*Math.sin(z*.24-x*.26);
+    vertices.setY(i,-.18+f*(16+11*ridge)+Math.max(0,distance-110)*.057);
+    const field=.5+.5*Math.sin(x*.092+Math.sin(z*.017))*Math.cos(z*.087);
+    shade.setHSL(.218+.041*ridge,.38+.065*ridge,.134+.032*ridge+.065*field);
+    colors.push(shade.r,shade.g,shade.b);
   }
+  hills.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  hills.computeVertexNormals();
+  blades.repeat.set(325,356);
+  const horizon=new THREE.MeshStandardMaterial({vertexColors:true,map:blades,roughness:1});
+  horizon.userData.circuitBackdrop=true;
+  b.mesh(hills,horizon,0,0,176,{shadow:false});
   b.floor(-159,131.8,2.8,120,.035,m.paver[2],.08);
   b.floor(-78,183,161,3.1,.04,m.paver[1],.08);
   b.floor(-116,180,3.4,6,.035,m.paver[1],.08);
@@ -259,6 +279,16 @@ export function buildCourseWings(b,m,paintedSign){
   }
   for(const x of [-143,-129,-115,-98,-76,-53,-31,-10]){
     const z=185.4;
+    // Slatted, cantilevered shade above the gallery. Posts stay behind the seats.
+    if([-129,-98,-53,-10].includes(x)){
+      for(const dx of [-1.68,1.68]){
+        b.box(x+dx,1.22,z+.57,.13,2.44,.13,m.darkGreen);
+        b.block(x+dx,z+.57,.13,.13,0,2.44,true);
+        b.box(x+dx,2.4,z,.14,.15,1.84,m.oak);
+        b.box(x+dx,.16,z+.57,.23,.32,.23,m.darkGreen);
+      }
+      for(let j=-4;j<=4;j++)b.box(x,2.525,z+j*.215,3.85,.09,.16,m.oak);
+    }
     for(const dx of [-1.14,1.14])b.box(x+dx,.21,z,.13,.42,.63,m.darkGreen);
     for(let i=-1;i<=1;i++)b.box(x,.48,z+i*.17,3,.08,.15,m.oak);
     b.box(x,.81,z+.29,3,.25,.09,m.oak);b.block(x,z,3,.61,0,.93,true);

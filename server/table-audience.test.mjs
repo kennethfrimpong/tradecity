@@ -91,3 +91,26 @@ test('online practice is watchable, sends the final board, and releases viewers'
   assert.equal(viewer.watchingTable,null);
   assert.equal(host.terraceTable,null);
 });
+
+test('walk-by pieces are scoped by room and distance, conceal hands and only update on change',()=>{
+  const {park,guest,last,room,audience}=fixture('kite-calabash-a');
+  const host=guest(1),viewer=guest(2,7),far=guest(3,14),other=guest(4,1,true),hidden=guest(5);
+  hidden.hiding=true;
+  park.receive(host,{t:'park-play',game:'kite-calabash',table:'kite-calabash-a',mode:'npc'});
+  audience.tick(room);
+  const first=last(viewer,'chair-pieces');
+  assert.equal(first.state.revision,0);
+  assert.equal(first.state.market.length,3);
+  for(const key of ['bag','deck','legal','hands','hand','discard'])assert.equal(first.state[key],undefined);
+  for(const p of [far,other,hidden])assert.equal(last(p,'chair-pieces'),undefined);
+  audience.tick(room);
+  assert.equal(last(viewer,'chair-pieces'),first);
+  park.receive(host,{t:'park-move',kind:'market-draw',slot:-1,revision:0});
+  assert.equal(last(viewer,'chair-pieces').state.revision,1);
+  assert.equal(last(viewer,'chair-pieces').state.last.card,undefined);
+  far.at[2]-=8;viewer.at[2]+=10;
+  audience.tick(room);
+  assert.equal(last(far,'chair-pieces').state.revision,1);
+  assert.equal(last(viewer,'chair-pieces').state,null);
+  assert.equal(far.watchingTable,undefined);
+});

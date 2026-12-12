@@ -1,3 +1,5 @@
+import {arcadeGames} from './game-directory.js';
+import { sportsPlaces,laneSeat,laneCount } from './sports-layout.js';
 import { rangeMarket } from './range-market-layout.js';
 import { commonsGate, parkCommons } from './park-commons.js';
 import { parkLinkStops, parkWalkX } from './park-link.js';
@@ -20,6 +22,7 @@ export const cities=[{
     {id:'palm-court',name:'Palm Court',description:'Food counters, barber & repairs',x:25.8,z:53.6,yaw:.06,pitch:.17},
     {id:'garden',name:'Garden Exchange',description:'Covered shopping centre & park',x:28.42,z:80.05,yaw:Math.PI/2,pitch:.14},
     parkArrival, terraceArrival, hideGate, ...eventArrivals,
+    ...sportsPlaces.map(({id,name,summary,point:[x,z]})=>({id,name,description:summary,x,z,yaw:Math.PI,pitch:.13})),
     {id:rangeMarket.id,name:rangeMarket.name,description:'Lakeside shops & daily golf target',x:-25.7,z:84.7,yaw:Math.PI/2,pitch:.14},
     {id:'east-junction',name:'East Junction',description:'Junction Road, Agoo Lane and the square',x:50.4,z:20.65,yaw:Math.PI/2,pitch:.13},
     {id:'mall-garden',name:'Mall Garden Court',description:'Garden seating, stage and upper galleries',x:-37.2,z:46.03,yaw:Math.PI,pitch:-.12},
@@ -52,7 +55,12 @@ export const findCity=id=>cities.find(city=>city.id===id||city.aliases?.includes
 export const selectedCity=findCity(query.get('city'))??cities[0];
 const parkLinkArrivals=parkLinkStops.map(({id,name,point:[x,z],yaw})=>({id,name,x,z,yaw,pitch:.13}));
 const commonsArrival={id:parkCommons.id,name:parkCommons.name,x:parkWalkX,z:(commonsGate.front+commonsGate.back)/2,yaw:-Math.PI/2,pitch:.14};
-const directArrivals=selectedCity.id==='tradecity'?[...parkTableArrivals,...parkLinkArrivals,commonsArrival,mazeArrival,wallOfFameArrival,...shopArrivals]:[];
+const laneArrivals=Array.from({length:laneCount},(_,i)=>{
+  const [x,z]=laneSeat(i);
+  return {id:'park-bowling-'+(i+1),x,z,yaw:Math.PI,pitch:.15,name:'Sunset Lanes · Lane '+(i+1)};
+});
+const arcadeArrivals=arcadeGames.map(({arrival:id,name,x,z})=>({id,name,x,z:z-2.44,y:5.4,yaw:Math.PI,pitch:.15}));
+const directArrivals=selectedCity.id==='tradecity'?[...arcadeArrivals,...laneArrivals,...parkTableArrivals,...parkLinkArrivals,commonsArrival,mazeArrival,wallOfFameArrival,...shopArrivals]:[];
 const requestedArrival=query.get('arrival');
 const arrivalId=requestedArrival==='trotro-dispatch'?terraceArrival.id:requestedArrival==='park-mini-golf'?'park-golf':requestedArrival;
 export const arrival=selectedCity.arrivals.find(a=>a.id===arrivalId)??directArrivals.find(a=>a.id===arrivalId)??selectedCity.arrivals[1]??selectedCity.arrivals[0];

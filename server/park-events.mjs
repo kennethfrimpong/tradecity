@@ -1,9 +1,13 @@
+import { laneAt } from '../src/sports-layout.js';
+import { raceLaps } from '../src/palm-circuit.js';
+import { nextBowler } from '../src/sunset-lanes.js';
 import { cartFromSeat,initialGolfCarts,inCourseWing,golfHeight, golfWorldPoint, lakesideHoles, onLakeside } from '../src/lakeside-golf-rules.js';
 import { npcRankingMode } from '../src/npc-difficulty.js';
 import { randomInt } from 'node:crypto';
-import { atEvent, eventCapacity, eventIds, isGolf, isParkTableEvent, onPuttingCourse, parkEventTable, piloloScope, piloloScopes, shotPace, supportsSolo } from '../src/recreation-layout.js';
+import { advanceRace,drive } from '../src/palm-circuit.js';
+import { isSport, atEvent, eventCapacity, eventIds, isGolf, isParkTableEvent, onPuttingCourse, parkEventTable, piloloScope, piloloScopes, shotPace, supportsSolo } from '../src/recreation-layout.js';
 import { insidePark, mazeWalls, pondBands } from '../src/accra-park-layout.js';
-import { eventSnapshot, finishHunt, npcAction, parkOpponent, playEvent, startEvent, takeStick } from '../src/park-event-rules.js';
+import { eventSnapshot, thinkingTime,finishHunt, npcAction, parkOpponent, playEvent, startEvent, takeStick } from '../src/park-event-rules.js';
 
 const lobbyLife=5*60_000, roundLife=35*60_000;
 const huntObstacles=[...mazeWalls,...pondBands.map(band=>({...band,w:Math.max(0,band.w-.8),d:band.d+.04}))
@@ -32,15 +36,29 @@ export function createParkEvents({send,record,requestBoard,boardAudio,audience,n
   function sendBoard(p,game,mode){
     requestBoard(p,game,mode,rankKeys(p.room));
   }
+  function broadcastSports(room,time){
+    const nearby=[...room.players.values()].filter(p=>p.at&&p.at[2]>157);
+    if(!nearby.length)return;
+    const games=[...sessions(room)].filter(s=>s.state&&isSport(s.game));
+    for(const p of nearby){
+      const playing=games.filter(s=>s!==p.parkEvent&&(s.game==='kart'?
+        p.at[0]<60:Math.hypot(p.at[0]-81,p.at[2]-250)<70));
+      if(!playing.length&&!p.watchedSports)continue;
+      p.watchedSports=playing.length>0;
+      push(p,{t:'park-grounds',time,games:playing.map(s=>({
+        ids:s.people.map(p=>p.id),names:names(s),state:s.state
+      }))});
+    }
+  }
   function sync(p){
-    push(p,{t:'park-lobbies',games:[...sessions(p.room)].filter(session=>session.mode==='multiplayer')
-      .map(session=>({game:session.game,table:session.table,count:session.people.length,playing:Boolean(session.state)}))});
+    push(p,{t:'park-lobbies',games:[...sessions(p.room)].filter(session=>isSport(session.game)||session.mode==='multiplayer'||session.table&&session.mode==='npc')
+      .map(session=>({game:session.game,lane:session.lane,laps:session.laps,table:session.table,count:session.people.length,playing:Boolean(session.state)}))});
   }
   function announce(room){for(const p of room.players.values())sync(p);}
   function publish(session,time=now()){
     for(const [seat,p] of session.people.entries())push(p,{t:'park-state',game:session.game,table:session.table,mode:session.mode,
       phase:!session.state?'lobby':session.state.winner===null?'playing':'finished',
-      seat,searchArea:session.searchArea,roundKey:session.state?.started,looks:session.people.map(p=>p.look),challenge:Boolean(session.physicalSeats),names:names(session),host:seat===0,state:session.state&&eventSnapshot(session.state,seat,time)});
+      seat,lane:session.lane,laps:session.laps,ids:session.people.map(p=>p.id),searchArea:session.searchArea,roundKey:session.state?.started,looks:session.people.map(p=>p.look),challenge:Boolean(session.physicalSeats),names:names(session),host:seat===0,state:session.state&&eventSnapshot(session.state,seat,time)});
     if(session.table&&session.state)audience?.changed(session);
   }
   function remove(session,reason){
@@ -50,15 +68,32 @@ export function createParkEvents({send,record,requestBoard,boardAudio,audience,n
       if(p.parkEvent===session)p.parkEvent=null;
       if(reason)push(p,{t:'park-state',phase:'idle',game:session.game,reason});
     }
-    if(session.mode==='multiplayer')announce(session.room);
+    if(isSport(session.game)||session.mode==='multiplayer'||session.table&&session.mode==='npc')announce(session.room);
   }
   function leave(p,resign=false){
     const session=p.parkEvent;
     if(!session)return;
     const {state}=session;
+    // Keep the remaining players on the track or lane if a friend drops out.
+    if(state&&isSport(session.game)&&session.mode==='multiplayer'&&session.people.length>1){
+      const seat=session.people.indexOf(p);
+      session.people.splice(seat,1);p.parkEvent=null;
+      state.score.splice(seat,1);
+      if(session.game==='kart')state.cars.splice(seat,1);
+      else{
+        state.cards.splice(seat,1);
+        if(seat<state.turn)state.turn--;
+        else if(seat===state.turn)nextBowler(state);
+        state.last=null;
+        session.shotAt=now();
+      }
+      state.revision++;
+      change(session,now());
+      return;
+    }
     // Choosing to leave a ranked head-to-head match concedes it; a dropped connection does not.
     if(resign&&state&&state.winner===null&&session.mode==='multiplayer'&&session.people.length===2&&state.score.length===2&&
-      !isGolf(session.game)&&session.game!=='pilolo'){
+      !isSport(session.game)&&!isGolf(session.game)&&session.game!=='pilolo'){
       state.winner=1-session.people.indexOf(p);
       state.result=`${p.name??'Your opponent'} resigned`;
       state.revision++;
@@ -73,8 +108,8 @@ export function createParkEvents({send,record,requestBoard,boardAudio,audience,n
     }
   }
   function begin(session,time){
-    const seats=session.mode==='npc'?2:session.mode==='solo'&&!isGolf(session.game)?2:session.people.length;
-    session.state=startEvent(session.game,session.mode,time,random,seats,session.difficulty,session.searchArea);
+    const seats=session.mode==='npc'?2:session.mode==='solo'&&!isSport(session.game)&&!isGolf(session.game)?2:session.people.length;
+    session.state=startEvent(session.game,session.mode,time,random,seats,session.difficulty,session.searchArea,session);
     session.shotAt=time;
     session.expires=session.state.started+(session.game==='pilolo'?piloloScopes[session.state.area].minutes*60_000:roundLife);
     session.botAt=time+680;
@@ -87,7 +122,11 @@ export function createParkEvents({send,record,requestBoard,boardAudio,audience,n
     const ms=Math.max(0,time-state.started);
     const entry=(members,points)=>({members:members.map(rankingKey),names:members.map(p=>p.name),points,ms});
     let results;
-    if(isGolf(game))results=people.map((p,i)=>entry([p],100-state.score[i]));
+    if(game==='kart'&&state.laps!==3)return;
+    if(isSport(game)){
+      results=people.flatMap((p,i)=>game==='kart'&&state.cars[i].finish===null?[]:[entry([p],state.score[i])]);
+      if(!results.length)return;
+    }else if(isGolf(game))results=people.map((p,i)=>entry([p],100-state.score[i]));
     else if(game==='pilolo'&&state.area!=='lawn')return;
     else if(game==='pilolo')results=[entry(people,state.winner===0?4:3)];
     else if(mode==='solo')results=[entry(people,state.score[0])];
@@ -98,6 +137,10 @@ export function createParkEvents({send,record,requestBoard,boardAudio,audience,n
     if(session.table)boardAudio?.(session.room,session.table,session.game,session.state);
     publish(session,time);
     if(session.state.winner!==null){
+      if(session.game==='bowling'&&session.state.last){
+        // Preserve the last delivery for the aisle audience before freeing the lane.
+        broadcastSports(session.room,time);
+      }
       recordFinish(session,time);
       remove(session);
     }
@@ -120,20 +163,25 @@ export function createParkEvents({send,record,requestBoard,boardAudio,audience,n
       if(!boardModes.includes(mode))return;
       if(mode==='solo'&&!supportsSolo(game))return note(player,'Choose an NPC or play with people nearby.');
       const table=tableAt(player,game);
+      const lane=game==='bowling'?laneAt(player.at?.[0],player.at?.[2]):undefined;
+      const laps=raceLaps(message.laps);
       if((message.table&&message.table!==table)||!nearby(player,game,table))return note(player,'Walk up to the activity marker first.');
       if(table&&([...room.players.values()].some(p=>p!==player&&p.chair?.table===table)||
         [...sessions(room)].some(s=>s.table===table&&(s.mode!=='multiplayer'||mode!=='multiplayer'))))return note(player,'This table is in use.');
       if(table)player.chair=null;
+      const venue=[...sessions(room)].find(s=>s.game===game&&s.lane===lane&&isSport(game));
+      if(venue&&(mode!=='multiplayer'||venue.mode!==mode||venue.state))return note(player,game==='kart'?'The circuit is in use. Watch from the grandstand.':'This lane is occupied. Choose another lane.');
       if(mode==='multiplayer'){
-        const open=[...sessions(room)].find(session=>session.game===game&&session.table===table&&session.mode===mode);
+        const open=[...sessions(room)].find(session=>session.game===game&&session.lane===lane&&session.table===table&&session.mode===mode);
         if(open?.people.length>=eventCapacity(game)||open?.state)return note(player,table?'This table is in use.':'A match is already running in this room.');
         if(open?.people.some(p=>rankingKey(p)===rankingKey(player)))return note(player,'Use a separate player profile to join this match.');
-        const session=open??{room,game,table,mode,people:[],expires:time+lobbyLife,state:null,searchArea:piloloScope(message.searchArea)};
+        const session=open??{room,game,lane,laps,table,mode,people:[],expires:time+lobbyLife,state:null,searchArea:piloloScope(message.searchArea)};
         session.people.push(player);player.parkEvent=session;sessions(room).add(session);
         publish(session,time);announce(room);
       } else {
-        const session={room,game,table,mode,people:[player],difficulty:message.difficulty,searchArea:piloloScope(message.searchArea)};
+        const session={room,game,lane,laps,table,mode,people:[player],difficulty:message.difficulty,searchArea:piloloScope(message.searchArea)};
         player.parkEvent=session;sessions(room).add(session);begin(session,time);
+        if(isSport(game)||table&&mode==='npc')announce(room);
       }
       return;
     }
@@ -155,6 +203,10 @@ export function createParkEvents({send,record,requestBoard,boardAudio,audience,n
       }
       return;
     }
+    if(current.game==='kart'){
+      if(t==='park-drive'&&nearby(player,'kart'))drive(state,current.people.indexOf(player),message,time);
+      return;
+    }
     if(t!=='park-move'||message.revision!==state.revision||time<current.shotAt)return;
     const seat=current.people.indexOf(player);
     if(current.game==='golf'){
@@ -170,8 +222,9 @@ export function createParkEvents({send,record,requestBoard,boardAudio,audience,n
       if(!nearby(player,current.game,current.table)&&!onCourse)return;
     }
     if(playEvent(state,seat,message,random,current.room.golfCarts)){
+      if(current.game==='bowling')state.last.at=time;
       current.shotAt=time+shotPace(current.game,state);
-      current.botAt=time+Math.max(530,shotPace(current.game,state))+(current.game==='eight-ball'?2600:0);
+      current.botAt=time+Math.max(530,thinkingTime(current.game,state.revision),shotPace(current.game,state))+(current.game==='eight-ball'?2600:0);
       change(current,time);
     }
   }
@@ -194,16 +247,29 @@ export function createParkEvents({send,record,requestBoard,boardAudio,audience,n
     progress.position=pose;progress.time=time;
   }
   function tick(room,time){
+    if(room.parkEvents?.size||room.sportsActive){
+      const racing=[...room.parkEvents].some(s=>s.game==='kart'&&s.state);
+      if(time>=(room.nextSpectators??0)){
+        room.nextSpectators=time+(racing?95:450);
+        broadcastSports(room,time);
+        room.sportsActive=[...room.parkEvents].some(s=>isSport(s.game));
+      }
+    }
     for(const session of (room.parkEvents??[])){
       if(time>=session.expires){remove(session,'This game timed out. Start a new round when you’re ready.');continue;}
       const {state}=session;
       if(!state)continue;
+      if(session.game==='kart'){
+        if(advanceRace(state,time))change(session,time);
+        continue;
+      }
       if(session.mode!=='npc'||time<session.botAt)continue;
       const move=npcAction(state,random);
       if(move&&playEvent(state,1,move,random,room.golfCarts)){
+        if(session.game==='bowling')state.last.at=time;
         session.shotAt=time+shotPace(session.game,state);
         // The NPC's own shot plays out (with its cue strike) before the player is up.
-        session.botAt=time+Math.max(620,shotPace(session.game,state))+(session.game==='eight-ball'?2600:0);change(session,time);
+        session.botAt=time+Math.max(620,thinkingTime(session.game,state.revision),shotPace(session.game,state))+(session.game==='eight-ball'?2600:0);change(session,time);
       }
     }
   }

@@ -1,3 +1,4 @@
+import { flickTray } from './ludo-dice-ui.js';
 import { ballPanel, dotsPanel, kiteCalabashPanel, newGameStats } from './park-new-game-ui.js';
 import { h } from './business/kit.js';
 import { parkGameTables } from './accra-park-layout.js';
@@ -23,7 +24,7 @@ export function createTableWatchUI({dialog,send,controls,onOpen,onClose,seedSoun
         game==='ludo'?ludoBoard(state,0,false,noop,animate):
         game==='dame'?damePanel(state,0,[],noop,noop,animate):
         game==='dominoes'?dominoPanel(state,null,noop,null,noop,animate):
-        game==='kite-calabash'?kiteCalabashPanel(state,null,noop):game==='dots'?dotsPanel(state,null,noop):
+        game==='kite-calabash'?kiteCalabashPanel(state,null,noop,animate):game==='dots'?dotsPanel(state,null,noop):
         ballPanel(state,null,noop,{angle:0,power:50},animate,false);
       const score=index=>game==='oware'?state.score[index]+' banked':
         game==='ludo'?state.tokens[index].filter(value=>value===56).length+'/4 home':
@@ -33,7 +34,7 @@ export function createTableWatchUI({dialog,send,controls,onOpen,onClose,seedSoun
         h('div.rec-match-lead',h('div.rec-score',names.map((name,index)=>h('div',{dataset:{turn:view.phase==='playing'&&index===state.turn}},
           h('small',name),h('strong',score(index)),state.clock?h('time.chess-clock',{dataset:{watchClock:index}}):null))),
         h('div.rec-turn',{'aria-live':'polite'},h('strong',status),state.last?.san&&h('span',state.last.san))),
-        h('div.rec-play-area',board),game==='ludo'&&h('div.ludo-controls',ludoDie(state.die??state.last?.roll,animate&&state.last?.index===undefined)));
+        h('div.rec-play-area',board),game==='ludo'&&h('div.ludo-controls',(!animate||!state.last?.launch)&&ludoDie(state.die??state.last?.roll,false),flickTray({enabled:false,last:state.last,animate})));
     }else content=h('p',{role:'status'},view?.reason??status);
     dialog.dataset.boardGame=game;
     dialog.dataset.tableView=String(Boolean(state));

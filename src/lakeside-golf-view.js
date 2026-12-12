@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { scoutFrame,golfDrag } from './golf-scout.js';
 import { golfSwing } from './lakeside-course-life.js';
 import { actor } from './visit-people.js';
 import { dressStreetPerson } from './street-wardrobe.js';
@@ -26,8 +27,9 @@ function swingAngle(t,putt){
 export function createLakesideGolfView(scene,player,goTo,leave,golfer,services){
   const scope=new AbortController(),events={signal:scope.signal},reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let view,seat,move,names,locked=false,key,club='iron',angle=0,power=80,spin=0,curve=0;
-  let wasDriving=false;
+  let wasDriving=false,detail=false;
   let addressing=false,aerial=false,assisted=false,gaugeStart=null,windup=null,replay=null,dirty=true;
+  try{assisted=localStorage.getItem('tc.golf.oneTap')==='yes';}catch{}
   let npc,npcClub,npcLoading=false,disposed=false,rigClub,wearer,ready=false,drag,previousTime=0,notice='';
   const group=new THREE.Group();scene.add(group);
   const art=shotArt(group),geo=new THREE.SphereGeometry(ballRadius,16,12);
@@ -40,9 +42,14 @@ export function createLakesideGolfView(scene,player,goTo,leave,golfer,services){
     b.setAttribute('aria-label',c.name+' '+(c.carry||c.roll)+' metres');
     b.append(h('small',(c.carry||c.roll)+' m'));return b;
   }));
-  const overview=button('Course view',()=>{aerial=!aerial;refresh();});
+  const overview=button('Course view',()=>{
+    aerial=!aerial;detail=false;gaugeStart=null;drag=null;refresh();
+  });
+  const zoom=button('Green',()=>{detail=!detail;refresh();});
+  const forecast=h('span.golf-forecast');
+  const fine=()=>club==='putter'?.2:1;
   const approach=button('Go to ball',()=>{
-    if(addressing){addressing=false;gaugeStart=null;}
+    if(addressing){addressing=false;gaugeStart=null;aerial=false;}
     else{
       const ball=ballPoint(lakesideHoles[view.hole],...view.positions[seat]),s=playerStance();
       addressing=goTo(s.x,s.z,ball.y,s.yaw);aerial=false;
@@ -55,29 +62,37 @@ export function createLakesideGolfView(scene,player,goTo,leave,golfer,services){
   function cycle(value){return value===0?.65:value>0?-.65:0;}
   const shape=button('Straight',()=>{curve=cycle(curve);dirty=true;refresh();});
   const rotation=button('Neutral spin',()=>{spin=cycle(spin);dirty=true;refresh();});
-  const assist=button('One-tap swing',()=>{assisted=!assisted;gaugeStart=null;refresh();});
+  const assist=button('One-tap swing',()=>{assisted=!assisted;gaugeStart=null;try{localStorage.setItem('tc.golf.oneTap',assisted?'yes':'no');}catch{}refresh();});
   const meter=h('div.golf-meter',{'aria-hidden':'true'},h('i'),h('b'));
   const swing=button('Start swing',begin);swing.className='lakeside-swing';
   const trim=(text,label,fn)=>{const b=button(text,fn);b.setAttribute('aria-label',label);return b;};
-  const setting=h('details.golf-settings',h('summary','Shot setup'),h('div',
-    trim('↶','Aim left',()=>adjust(-1,0)),trim('↷','Aim right',()=>adjust(1,0)),
-    trim('−','Less power',()=>adjust(0,-2)),trim('+','More power',()=>adjust(0,2)),rotation,shape,assist),
-    h('small','Drag sideways to aim and up for power. Use A/D and ↑/↓ on a keyboard. Time contact in the gold zone.'));
-  const element=h('section.lakeside-golf',{'aria-label':'Lakeside Golf controls'},
+  const trims=h('div.golf-trims',
+    trim('‹','Aim left',()=>adjust(-fine(),0)),trim('›','Aim right',()=>adjust(fine(),0)),forecast,
+    trim('−','Less power',()=>adjust(0,-1)),trim('+','More power',()=>adjust(0,1)));
+  const setting=h('details.golf-settings',h('summary','Shot setup'),h('div',rotation,shape,assist),
+    h('small','Drag sideways to aim and up for power. Use A/D and ↑/↓ on a keyboard. Time contact in the gold zone. Putts take one tap.'));
+  const pinMark=h('span.scout-mark','Pin'),ballMark=h('span.scout-mark','Ball');
+  const cursor=new THREE.Vector3();
+  function projectMark(mark,point){
+    cursor.copy(point).project(services.camera);
+    mark.hidden=cursor.z>1||cursor.z< -1||Math.abs(cursor.x)>.96||Math.abs(cursor.y)>.96;
+    if(!mark.hidden)mark.style.transform='translate('+Math.round((1+cursor.x)*innerWidth/2)+'px,'+Math.round((1-cursor.y)*innerHeight/2)+'px)';
+  }
+  const element=h('section.lakeside-golf',{'aria-label':'Lakeside Golf controls'},ballMark,pinMark,
     h('div.lakeside-top',h('div.lakeside-hole',holeLabel,phase),h('div.lakeside-actions',overview,button('Leave round',leave))),
-    h('div.lakeside-panel',h('div.golf-readings',readout,windLabel),bag,meter,
+    h('div.lakeside-panel',h('div.golf-readings',readout,windLabel,zoom),bag,trims,meter,
       h('div.lakeside-actions',approach,swing,h('details.lakeside-card',h('summary','Scorecard'),scores)),setting));
   document.body.append(element);document.body.dataset.lakesideRound='true';
-  const cameraRig={position:new THREE.Vector3(),target:new THREE.Vector3(),up:new THREE.Vector3(0,1,0),golf:true,fov:55,far:390};
+  const cameraRig={position:new THREE.Vector3(),target:new THREE.Vector3(),up:new THREE.Vector3(0,1,0),golf:true,fov:55,far:520};
   const dest=new THREE.Vector3(),look=new THREE.Vector3();let cameraActive=false;
   function playerStance(){
     const hole=lakesideHoles[view.hole];
     return stance(ballPoint(hole,...view.positions[seat]),Math.cos(angle*rad)*hole.direction,Math.sin(angle*rad));
   }
   function refresh(){
-    overview.textContent=aerial?'Back to player':'Course view';overview.setAttribute('aria-pressed',String(aerial));
+    zoom.hidden=!aerial;zoom.textContent=detail?'Ball + pin':'Green';overview.textContent=aerial?'Back':'Course view';overview.setAttribute('aria-pressed',String(aerial));
     approach.textContent=addressing?'Walk course':'Go to ball';
-    swing.textContent=gaugeStart!==null?'Strike':assisted?'Swing':'Start swing';
+    swing.textContent=gaugeStart!==null?'Strike':club==='putter'?'Putt':assisted?'Swing':'Start swing';
     assist.setAttribute('aria-pressed',String(assisted));
     shape.textContent=curve===0?'Straight':curve>0?'Fade':'Draw';
     rotation.textContent=spin===0?'Neutral spin':spin>0?'Backspin':'Topspin';
@@ -90,8 +105,9 @@ export function createLakesideGolfView(scene,player,goTo,leave,golfer,services){
     if(!ready||windup||!addressing||services.driving()||services.paused())return;
     aerial=false;
     const now=performance.now();
-    if(!assisted&&gaugeStart===null){gaugeStart=now;refresh();return;}
-    const miss=assisted?0:timing(now)-.75;
+    const timed=!assisted&&club!=='putter';
+    if(timed&&gaugeStart===null){gaugeStart=now;refresh();return;}
+    const miss=timed?timing(now)-.75:0;
     const shot={kind:'swing',club,power:clamp(Math.round(power*(1-Math.abs(miss)*.19)),1,100),
       angle:Math.round(deltaAngle(angle+miss*(club==='putter'?4:11))*10)/10,spin,curve};
     windup={start:now,impact:club==='putter'?410:680,shot,key,sent:false};gaugeStart=null;refresh();
@@ -99,15 +115,16 @@ export function createLakesideGolfView(scene,player,goTo,leave,golfer,services){
   }
   const canvas=services.canvas;
   canvas.addEventListener('pointerdown',e=>{
-    if(!ready||!addressing||aerial||e.button!==0||windup)return;
+    if(!ready||!addressing||e.button!==0||windup||gaugeStart!==null||drag)return;
     e.preventDefault();e.stopImmediatePropagation();canvas.setPointerCapture(e.pointerId);
     drag={id:e.pointerId,x:e.clientX,y:e.clientY,angle,power};
   },{capture:true,...events});
   canvas.addEventListener('pointermove',e=>{
     if(drag?.id!==e.pointerId)return;
     e.stopImmediatePropagation();
-    angle=Math.round(deltaAngle(drag.angle+(e.clientX-drag.x)*.15*lakesideHoles[view.hole].direction)*10)/10;
-    power=clamp(Math.round(drag.power+(drag.y-e.clientY)*.27),1,100);dirty=true;refresh();
+    const delta=golfDrag(e.clientX-drag.x,drag.y-e.clientY,club==='putter');
+    angle=Math.round(deltaAngle(drag.angle+delta.angle*lakesideHoles[view.hole].direction)*10)/10;
+    power=clamp(Math.round(drag.power+delta.power),1,100);dirty=true;refresh();
   },{capture:true,...events});
   for(const name of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(name,e=>{
     if(drag?.id===e.pointerId){drag=null;e.stopImmediatePropagation();}
@@ -118,7 +135,7 @@ export function createLakesideGolfView(scene,player,goTo,leave,golfer,services){
     const keys={a:[-1,0],d:[1,0],arrowleft:[-1,0],arrowright:[1,0],arrowup:[0,1],arrowdown:[0,-1]};
     if(!keys[k]&&(k!==' '||e.target.closest?.('button,summary,input')))return;
     e.preventDefault();e.stopImmediatePropagation();
-    if(keys[k])adjust(...keys[k]);else if(!e.repeat)begin();
+    if(keys[k]&&gaugeStart===null)adjust(keys[k][0]*fine(),keys[k][1]);else if(keys[k])return;else if(!e.repeat)begin();
   },{capture:true,...events});
   async function loadOpponent(){
     npcLoading=true;
@@ -140,7 +157,7 @@ export function createLakesideGolfView(scene,player,goTo,leave,golfer,services){
     if(key!==nextKey){
       if(replay){finishReplay();replay=null;}
       const first=key===undefined;
-      key=nextKey;gaugeStart=null;dirty=true;
+      key=nextKey;gaugeStart=null;dirty=true;drag=null;aerial=false;detail=false;spin=curve=0;
       const [x,z]=state.positions[seat],dx=hole.cup[0]-x,dz=hole.cup[1]-z,dist=Math.hypot(dx,dz);
       angle=Math.round(Math.atan2(dz,dx)/rad*10)/10;club=golfClubFor(dist);
       power=clamp(Math.round(dist/(golfClubs[club].carry+golfClubs[club].roll)*100),1,100);
@@ -194,6 +211,7 @@ export function createLakesideGolfView(scene,player,goTo,leave,golfer,services){
     const distance=Math.hypot(player.x-own.x,player.z-own.z);
     ready=view.turn===seat&&view.winner===null&&!locked&&!playing&&!services.driving()&&!services.paused();
     const driving=services.driving();
+    if(driving&&aerial){aerial=false;refresh();}
     if(wasDriving&&!driving&&distance<3.1&&ready){addressing=true;refresh();}
     wasDriving=driving;
     if((driving||distance>3.2)&&addressing){addressing=false;gaugeStart=null;refresh();}
@@ -201,13 +219,15 @@ export function createLakesideGolfView(scene,player,goTo,leave,golfer,services){
     if(document.body.dataset.golfActivity!==mode)document.body.dataset.golfActivity=mode;
     approach.disabled=!ready||!!windup;swing.disabled=!ready||!addressing||!!windup;
 
-    bag.inert=setting.inert=!ready||!!windup;
+    overview.disabled=!!playing||!!windup||driving;
+    trims.hidden=!addressing||!ready||!!windup||gaugeStart!==null;
+    bag.inert=setting.inert=!ready||!!windup||gaugeStart!==null;
     const active=playing?.last.start??view.positions[view.turn];
     const activeHole=playing?.hole??hole;
     const remaining=Math.hypot(activeHole.cup[0]-active[0],activeHole.cup[1]-active[1]);
     const height=golfHeight(activeHole,...activeHole.cup)-golfHeight(activeHole,...active);
     const msg=playing?(now-playing.start<playing.pre?(playing.pre-(now-playing.start)>1000?'Akua walks to the ball':'Akua addresses the ball'):'Shot in play'):windup?'Swinging':
-      (view.turn===seat?'':(names[view.turn]??'Opponent')+' · ')+golfSurface(activeHole,...active)+' · '+Math.round(remaining)+' m to pin · '+(height>=0?'↑':'↓')+Math.abs(height).toFixed(1)+' m · '+view.strokes[view.turn]+(view.strokes[view.turn]===1?' stroke':' strokes');
+      (view.turn===seat?'':(names[view.turn]??'Opponent')+' · ')+golfSurface(activeHole,...active)+' · '+remaining.toFixed(remaining<10?1:0)+' m to pin · '+(height>=0?'↑':'↓')+Math.abs(height).toFixed(1)+' m · '+view.strokes[view.turn]+(view.strokes[view.turn]===1?' stroke':' strokes');
     const status=(playing?'':notice)+msg;if(phase.textContent!==status)phase.textContent=status;
     if(gaugeStart!==null)meter.lastChild.style.left=timing(now)*100+'%';
     balls.forEach((b,i)=>{
@@ -217,7 +237,11 @@ export function createLakesideGolfView(scene,player,goTo,leave,golfer,services){
     art.preview.visible=ready&&addressing&&!windup;
     if(art.preview.visible&&dirty){
       const start=view.positions[seat];
-      art.plot(hole,simulateGolfShot(hole,start,{club,angle,power,spin,curve,carts:services.carts(),wind:view.wind?.[view.hole]},true),club==='putter');dirty=false;
+      const sim=simulateGolfShot(hole,start,{club,angle,power,spin,curve,carts:services.carts(),wind:view.wind?.[view.hole]},true);
+      art.plot(hole,sim,club==='putter');dirty=false;
+      const end=sim.frames.at(-1),travel=Math.hypot(end[0]-start[0],end[2]-start[1]);
+      forecast.textContent=sim.penalty?(sim.surface==='water'?'Water':'Out of bounds'):'Est. '+travel.toFixed(travel<15?1:0)+' m';
+      forecast.dataset.warning=String(sim.penalty);
     }
     art.tick(now);
     const shot=playing?.last;
@@ -240,18 +264,21 @@ export function createLakesideGolfView(scene,player,goTo,leave,golfer,services){
     }else art.clearTrail();
     const portrait=innerWidth<innerHeight*.85;
     cameraRig.fov=portrait&&!aerial?62:55;
+    pinMark.hidden=ballMark.hidden=true;
     if(aerial){
-      const h=activeHole;
-      dest.copy(ballPoint(h,h.length*.49,0));dest.y+=Math.max(66,65*innerHeight/innerWidth);dest.z+=29;
-      look.copy(ballPoint(h,h.length*.52,0));
+      const start=ballPoint(activeHole,...active),pin=ballPoint(activeHole,...activeHole.cup);
+      projectMark(pinMark,pin);
+      if(!detail||remaining<=12)projectMark(ballMark,start);
+      const scout=scoutFrame(start,pin,innerWidth,innerHeight,detail);
+      dest.set(...scout.eye);look.set(...scout.look);
     }else if(playing||addressing&&ready||windup){
       const putting=(shot?.club??club)==='putter';
-      const flight=playing&&playing.launched&&!putting;
-      const behind=flight?7:putting?3.1:5.4,side=flight?.7:portrait?.54:1.05;
+      const flight=playing&&playing.launched&&!putting&&remaining>14;
+      const behind=flight?7:putting?clamp(remaining*.45,1.85,3.1):5.4,side=flight?.7:portrait?.54:1.05;
       dest.set(focus.x-dx*behind-dz*side,0,focus.z-dz*behind+dx*side);
       dest.y=Math.max(groundAt(dest.x,dest.z),focus.y)+(flight?3.3:putting?1.04:1.85);
       // Leave space below the ball for the club bag on portrait phones.
-      const lift=flight?.25:portrait?(putting?-.30:.12):putting?.32:1.4;
+      const lift=flight?.25:portrait?(putting?-.95:-.56):putting?.32:1.4;
       look.set(focus.x+dx*(flight?2:5),focus.y+lift,focus.z+dz*(flight?2:5));
     }else{cameraActive=false;return null;}
     if(!cameraActive){

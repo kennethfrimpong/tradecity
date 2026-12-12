@@ -26,7 +26,7 @@ export function roomsUrl() {
   return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/rooms`;
 }
 
-export function setupOnlineStreet({ scene, world, physics, player, watchingTable, profile, voiceControls, awayRest, onInvitation, onRoomJoin, onRoomReady, onPresence, onTheme, onCity, onEmote, boutique, maze, terrace, parkEvents, hideSeek, fameWall, chairMessage }) {
+export function setupOnlineStreet({ scene, world, physics, player, tablePose, watchingTable, profile, voiceControls, awayRest, onInvitation, onRoomJoin, onRoomReady, onPresence, onTheme, onCity, onEmote, boutique, maze, terrace, parkEvents, hideSeek, fameWall, chairMessage }) {
   let name = profile?.name ?? 'Guest', profileToken=profile?.token ?? null;
   const storedLook = Number(localStorage.getItem('tradecity.look'));
   let look = profile?.look ?? (playerLooks[storedLook] ? storedLook : 0);
@@ -406,6 +406,7 @@ export function setupOnlineStreet({ scene, world, physics, player, watchingTable
           avatar.animate(dt, 0, 0, riderPose, 0, false, riderPose);
           other.bike.pose();
         } else avatar.animate(dt, gait, 0, Number(cart || pose === 1 || pose === 2), 0, false, pose);
+        if(!type&&(pose===1||pose===2))tablePose?.(avatar);
         const talking = voice.isSpeaking(id);
         if(other.away && !other.rest)other.rest=createAwayRest(avatar,awayRest);
         other.rest?.update(dt,Boolean(other.away),pose===0&&gait<.2&&!talking&&!hideSeek?.active());
@@ -426,6 +427,7 @@ export function setupOnlineStreet({ scene, world, physics, player, watchingTable
       }
     },
     caption: () => status === 'removed' ? 'Disconnected by a moderator' : '',
+    sportAvatar:id=>others.get(id)?.avatar,
     huntView(id){
       const other=others.get(id),at=other?.avatar?.group.position;
       return at&&other.avatar.group.visible?{x:at.x,y:at.y,z:at.z,yaw:-other.yaw,pitch:.16}:null;

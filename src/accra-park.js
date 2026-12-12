@@ -89,7 +89,7 @@ export function buildAccraPark(builder, m, scene, paintedSign) {
   floor((left+right)/2,(front+back)/2,right-left,back-front,0,soil);
   box(63.1,.009,126.2,23.2,.015,27,lawn,flat);
   for(const z of [front+.35,back-.35]){
-    const segments=z<front+1?[[left,parkWalkBounds.left],[parkWalkBounds.right,parkGate.x-parkGate.width/2],[parkGate.x+parkGate.width/2,parkAccess.lot[0]],[parkAccess.lot[2],right]]:[[left,right]];
+    const segments=z<front+1?[[left,parkWalkBounds.left],[parkWalkBounds.right,parkGate.x-parkGate.width/2],[parkGate.x+parkGate.width/2,parkAccess.lot[0]],[parkAccess.lot[2],right]]:[[left,22],[29,69],[75,right]];
     for(const [a,b] of segments) {
       box((a+b)/2,.35,z,b-a,.7,.28,stone);
       box((a+b)/2,.72,z,b-a,.12,.48,plinth);
@@ -97,7 +97,7 @@ export function buildAccraPark(builder, m, scene, paintedSign) {
     }
   }
   for(const x of [left+.35,right-.35]){
-    const spans=x<parkWalkBounds.left?[[front,lakesidePath.front],[lakesidePath.back,back]]:[[front,back]];
+    const spans=x<parkWalkBounds.left?[[front,lakesidePath.front],[lakesidePath.back,back]]:[[front,122],[128,back]];
     for(const [start,end] of spans){
       const center=(start+end)/2,depth=end-start;
       box(x,.35,center,.28,.7,depth,stone);

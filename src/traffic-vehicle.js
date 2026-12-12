@@ -217,7 +217,37 @@ export function roadCar(model, { length, color, number, taxi = false, plateRegio
   for (const { pivot } of wheels) mergeParts(pivot, keep);
   mergeParts(model, keep, new Set(wheels.map(wheel => wheel.pivot)));
 
-  function lights(braking, night) {
+  // Clone the assembled civilian model before seating a driver. Wheel transforms,
+  // paint, plates and lighting are independent. All geometry stays shared.
+  function copyCar(color,number) {
+    const group=root.clone(true), clones=new Map(), nodes=[];
+    root.traverse(o=>nodes.push(o));
+    let index=0;
+    const nextPlate=registration(number,false,plateRegion);
+    nextPlate.flipY=false;
+    const rear=[],front=[];
+    group.traverse(o=>{
+      const source=nodes[index++];
+      clones.set(source,o);
+      if(!o.isMesh)return;
+      const m=o.material;
+      if(plates.has(m)){
+        o.material=m.clone();
+        o.material.map=nextPlate;
+      }else if(lamps.has(m)){
+        o.material=m.clone();
+        (tails.has(m)?rear:front).push(o.material);
+      }else if(/^Paint_/.test(m.name)&&m.name!=='Paint_Black'){
+        o.material=m.clone();
+        o.material.color.set(color);
+      }
+    });
+    return {group,length,w:size.x*scale,height:size.y*scale,
+      wheels:wheels.map(({pivot,radius})=>({pivot:clones.get(pivot),radius})),
+      lights:(braking,night)=>lightCar(rear,front,braking,night)};
+  }
+
+  function lightCar(tails,heads,braking,night) {
     for (const lamp of tails) lamp.emissiveIntensity = braking ? 1.5 : night ? .55 : .14;
     for (const lamp of heads) lamp.emissiveIntensity = night ? 1.5 : .05;
   }
@@ -228,7 +258,7 @@ export function roadCar(model, { length, color, number, taxi = false, plateRegio
     plate.flipY = false;
     for (const material of plates) material.map = plate;
   }
-  return { group: root, wheels, lights, setPlate, length, w: size.x * scale, height: size.y * scale, ...doorMotion };
+  return { group: root, wheels, lights:(braking,night)=>lightCar(tails,heads,braking,night), copyCar, setPlate, length, w: size.x * scale, height: size.y * scale, ...doorMotion };
 }
 
 export async function seatDriver(car, look) {

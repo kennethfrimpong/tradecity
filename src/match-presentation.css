@@ -92,3 +92,13 @@
 .ludo-yard .game-sponsor.with-art{display:block;pointer-events:none;max-height:24%}
 .ludo-yard .game-sponsor.with-art img{aspect-ratio:4;max-height:34px}
 .ludo-yard .game-sponsor.with-art small{font-size:7px;padding:1px 2px}
+.rec-match .ludo-tray {min-height:72px;flex:1;min-width:0;padding:0;box-shadow:inset 0 3px 9px #0b211991;border:3px solid #87674a;isolation:isolate}
+.rec-match .ludo-flick {display:grid;place-items:center;width:100%;min-height:68px;padding:0 8px;background:none;color:#fdf1cf;font-weight:750;font-size:13px;cursor:grab;user-select:none;border:0;-webkit-touch-callout:none}
+.rec-match [data-ready] .ludo-flick span {padding-left:65px}
+.rec-match .ludo-tray[data-dragging] .ludo-flick{cursor:grabbing;opacity:.56}
+.rec-match .ludo-flight{margin:-14px;filter:none}
+.rec-match .ludo-flight-face{box-sizing:border-box;box-shadow:inset 0 -3px 4px #49230725}
+.rec-match .ludo-flight-face i{box-shadow:inset 0 1px 1px #0008}
+.rec-match .ludo-controls:has(.ludo-flight)>.ludo-die{display:none}
+.rec-match .ludo-controls:has(.ludo-moves) .ludo-tray{display:none}
+.rec-match .ludo-tray[data-ready]::before{content:'';position:absolute;pointer-events:none;height:15px;width:36px;transform:translate(-58px,16px);background:#091f19a6;filter:blur(4px);border-radius:50%}

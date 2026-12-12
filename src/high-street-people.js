@@ -47,10 +47,16 @@ const looks = [
   { model: 'neighbor', gait: 'measured', top: '#c07d53', bottom: '#49504c', hair: 'crop', side: 'lantern', start: [78.1, 79.7] },
   { model: 'visitor', gait: 'stroll', top: '#5f687b', bottom: '#383d45', hair: 'cap', side: 'lantern', start: [67.4, 87.4] },
   { model: 'reader', gait: 'balanced', top: '#9b7958', bottom: '#43414d', hair: 'braids', side: 'lantern', start: [74.8, 69.3] },
+  { model:'visitor', gait:'stroll', top:'#eab25f', bottom:'#3d4a51', hair:'puff', side:'East Exchange', start:[112,43] },
+  { model:'neighbor', gait:'balanced', top:'#457764', bottom:'#4a3f43', hair:'cap', side:'Park Exchange', start:[110,133] },
+  { model:'reader', gait:'measured', top:'#994a3c', bottom:'#383955', hair:'braids', side:'Gallery Arcade', start:[25,192] },
 ];
 
 // Pavement stops (shared ids so the route fields are computed once).
 const pavement = {
+  'East Exchange': [[101,42],[119,44],[112,55],[100,79],[120,79]].map((point,i)=>({id:'exchange-'+i,point})),
+  'Park Exchange': [[101,132],[121,135],[113,149],[100,150]].map((point,i)=>({id:'parkside-'+i,point})),
+  'Gallery Arcade': [7,17,28,40,46].map((x,i)=>({id:'gallery-walk-'+i,point:[x,191.4]})),
   south: [-61, -55, -48, -42, -35, -27, -20, -13, -8].map((x, i) => ({ id: 'hs-south-' + i, point: [x, 5.55 + (i % 3) * .35] })),
   north: [-61, -54, -47, -40, -33, -26, -19, -14].map((x, i) => ({ id: 'hs-north-' + i, point: [x, 20.45 + (i % 2) * .35] })),
   east: [[40, 20.4], [48, 20.65], [53.9, 29.6], [67, 20.5], [75.6, 23.0], [80.35, 35.2]]
@@ -81,7 +87,7 @@ export async function highStreetCrowd(scene, speech) {
   let seed = 3307;
   const random = () => { seed = (Math.imul(1664525, seed) + 1013904223) >>> 0; return seed / 4294967296; };
   const npcs = await Promise.all(looks.map(async (look, i) => {
-    const person = await actor(scene, look.model, 'Idle', { gait: look.gait });
+    const person = await actor(scene, look.model, 'Idle', { gait: look.gait, gestures: true });
     dressStreetPerson(person, look);
     person.group.position.set(look.start[0], .003, look.start[1]);
     person.group.rotation.y = i % 2 ? Math.PI / 2 : -Math.PI / 2;
@@ -90,7 +96,7 @@ export async function highStreetCrowd(scene, speech) {
     phone.position.set(.011, .058, .019); phone.visible = false;
     return { look, person, p: person.group.position, vx: 0, vz: 0, grip: handGrip(person), bags: {}, carry: null, carryLeft: 0,
       path: [], index: 0, wait: .7 + (i % 8) * .42, goal: null, counter: null, place: -1, patience: 0, stuck: 0, visits: 0,
-      pace: .92 + (i % 4) * .08, voice: voiceOf(look), phone, hand: arm(person, 'Right'),
+      pace: .9 + random()*.29, glanceUntil:0, browsing:null, nodAt:-10, voice: voiceOf(look), phone, hand: arm(person, 'Right'),
       // Everyone speaks a little higher or lower, so two people on one recorded voice still differ.
       pitch: [1, .95, 1.05, .92, 1.08, .97, 1.03][i % 7],
       // On the phone the elbow drops down and forward, as it does holding a handset to the ear.
@@ -112,7 +118,8 @@ export async function highStreetCrowd(scene, speech) {
 
   function leaveQueue(npc) {
     const { counter } = npc;
-    if (counter) counter.queue.splice(counter.queue.indexOf(npc), 1);
+    const place=counter?.queue.indexOf(npc);
+    if(place>=0)counter.queue.splice(place,1);
     npc.counter = null; npc.place = -1;
   }
 
@@ -195,7 +202,7 @@ export async function highStreetCrowd(scene, speech) {
   }
   function endChat(npc) {
     for (const n of [npc, npc.chat.partner]) {
-      n.chat = null; n.social = 40 + speech.random() * 30; n.wait = .3 + speech.random(); n.goal = null;
+      n.chat = null; n.browsing=null; n.social = 40 + speech.random() * 30; n.wait = .3 + speech.random(); n.goal = null;
     }
   }
   function chatting(npc, dt) {
@@ -208,6 +215,8 @@ export async function highStreetCrowd(scene, speech) {
     if (chat.step >= chat.lines.length) return endChat(npc);
     const reply = chat.step % 2;
     chat.timer = (say(reply ? chat.partner : npc, chat.lines[chat.step], reply ? 'crowd2' : 'crowd1') ?? 2.5) + .3;
+    // The listener acknowledges the end of a sentence.
+    (reply ? npc : chat.partner).nodAt=clock+chat.timer-.55;
     chat.step++;
   }
 
@@ -256,7 +265,10 @@ export async function highStreetCrowd(scene, speech) {
     if (d < .62 && playerSpeed > 1.5 && clock - lastBark > 2.5) {
       npc.barked = lastBark = clock; say(npc, speech.pick(BUMPS));
     } else if (d < 2.3 && playerSpeed > .3 && strolling(npc) && clock - lastHello > 14 && speech.random() < .02) {
-      npc.barked = lastHello = clock; say(npc, speech.pick(HELLOS[timeOfDay(speech.hour ?? 12)]));
+      npc.barked = lastHello = clock;
+      npc.glanceUntil=clock+1.4;
+      if(!npc.carry)npc.person.playEmote('wave');
+      say(npc, speech.pick(HELLOS[timeOfDay(speech.hour ?? 12)]));
     }
   }
 
@@ -312,9 +324,10 @@ export async function highStreetCrowd(scene, speech) {
           npc.wait -= dt;
           speed = stand(npc, dt);
           if (npc.counter) faceCounter(npc, dt);
+          else if(npc.browsing)turnToward(npc.person,npc.browsing[0]-npc.p.x,npc.browsing[1]-npc.p.z,dt,2.6);
           if (npc.wait <= 0) {
             if (npc.counter) served(npc);
-            else { npc.goal = null; if (npc.carry && --npc.carryLeft <= 0) npc.carry = null; }
+            else { npc.browsing=null; npc.goal = null; if (npc.carry && --npc.carryLeft <= 0) npc.carry = null; }
           }
         } else if (!npc.goal) {
           plan(npc);
@@ -335,12 +348,21 @@ export async function highStreetCrowd(scene, speech) {
           const distance = Math.hypot(x - npc.p.x, z - npc.p.z);
           if (distance < (last ? .3 : .45)) {
             npc.index++;
-            if (last && !npc.counter) npc.wait = .6 + random() * 2.4;
+            if (last && !npc.counter) {
+              npc.wait=.6+random()*2.4;
+              // Pause at a nearby open shop window. Keep the pavement route clear.
+              if(!npc.call&&random()<.48){
+                const distance=c=>Math.hypot(c.face[0]-x,c.face[1]-z);
+                const shop=counters.filter(c=>c.district===npc.look.side&&isOpen(c.shop.id)&&distance(c)<12)
+                  .sort((a,b)=>distance(a)-distance(b))[0];
+                if(shop){npc.browsing=shop.face;npc.wait=2.4+random()*3.5;}
+              }
+            }
           } else {
             // People in the same queue stand close together, so they don't steer around each other.
             const others = nearby.filter(o => o !== npc.p && !npc.counter?.queue.some(q => q.p === o));
             if (npc.call) onCall(npc, dt);
-            walkVelocity(npc, npc.p, x, z, npc.pace * (npc.call ? .72 : 1), dt, others, last,
+            walkVelocity(npc, npc.p, x, z, npc.pace * (npc.call ? .72 : npc.carry ? .88 : npc.glanceUntil>clock ? .8 : 1), dt, others, last,
               { person: npc.person, next: npc.path[Math.min(npc.index + 1, npc.path.length - 1)], freedom: .3 });
           }
           speed = move(npc, dt);
@@ -352,7 +374,13 @@ export async function highStreetCrowd(scene, speech) {
         const p = npc.p;
         const visible = Math.abs(p.x - visitor.x) < 34 && Math.abs(p.z - visitor.z) < 30;
         npc.person.group.visible = visible;
-        if (visible) { npc.person.animate(dt, speed, 0, 0, 0, Boolean(npc.carry)); if (speech) hands(npc, dt); }
+        if(visible){
+          const angle=Math.atan2(p.x-visitor.x,p.z-visitor.z)-npc.person.group.rotation.y;
+          const glance=npc.glanceUntil>clock?Math.atan2(Math.sin(angle),Math.cos(angle)):0;
+          const nod=Math.sin(Math.PI*MathUtils.clamp((clock-npc.nodAt)/.55,0,1));
+          npc.person.animate(dt,speed,Math.abs(glance)<1.7?glance:0,0,nod*.16,Boolean(npc.carry));
+          if(speech)hands(npc,dt);
+        }
         for (const [kind, bag] of Object.entries(npc.bags)) {
           bag.group.visible = visible && npc.carry === kind;
           if (bag.group.visible) bag.carry(npc.grip(bag.group.position), npc.person.group.rotation.y, dt);

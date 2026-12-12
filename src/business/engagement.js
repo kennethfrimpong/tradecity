@@ -1,18 +1,25 @@
 import { analyticsPlacements } from '../ad-board-layout.js';
 import { api, clear, h } from './kit.js';
-import { section, table } from './operations.js';
+import { activityChart, section, table } from './operations.js';
 
 const fmt = new Intl.NumberFormat('en-GB');
-const date = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
 export async function engagement(target, days) {
-  const [{ entities, series }, { places }, { vendors }] = await Promise.all([
-    api('/admin/engagement?days=' + days), import('../district.js'), api('/admin/vendors'),
+  const [{ entities, series }, { places }, { vendors }, inventory] = await Promise.all([
+    api('/admin/engagement?days=' + days), import('../district.js'), api('/admin/vendors'), api('/ad-placements').catch(()=>null),
   ]);
   const realNames = new Map(vendors.map(vendor => [vendor.slot_id, vendor.display_name]));
   const stores = new Map(places.filter(place => place.products?.length).map(shop =>
     [shop.id, { label: realNames.get(shop.id) ?? shop.name, visits: 0, counters: 0 }]));
-  const ads = new Map(analyticsPlacements.map(board => [board.id, { label: board.name, creative: board.creative??'—', impressions: 0 }]));
+  const campaigns=new Map(inventory?.placements.map(item=>[item.id,item]));
+  function creative(board){
+    if(!inventory)return 'Unavailable';
+    const item=campaigns.get(board.id);
+    if(item&&!item.enabled)return 'Paused';
+    if(item?.hasImage)return item.headline||'Uploaded image';
+    return item?.headline||board.creative||'House design';
+  }
+  const ads = new Map(analyticsPlacements.map(board => [board.id, { label: board.name, creative: creative(board), impressions: 0 }]));
   for (const { entity, kind, count } of entities) {
     if (kind === 'ad_impression') {
       const board = ads.get(entity);
@@ -30,7 +37,7 @@ export async function engagement(target, days) {
   const report = h('div');
   const storeRows = () => table('Store traffic', ['Store', 'Visits', 'Counter opens'],
     allStores.map(row => [row.label, fmt.format(row.visits), fmt.format(row.counters)]));
-  const adRows = () => table('Billboard activity', ['Placement', 'Creative', 'Impressions'],
+  const adRows = () => table('Billboard activity', ['Placement', 'Current creative', 'Impressions'],
     allAds.map(row => [row.label, row.creative, fmt.format(row.impressions)]));
   for (const [label, rows, pressed] of [['Stores', storeRows, true], ['Ad boards', adRows, false]]) {
     tabs.append(h('button.secondary', { type: 'button', 'aria-pressed': String(pressed), onclick: event => {
@@ -44,10 +51,7 @@ export async function engagement(target, days) {
       card('Store visits', allStores.reduce((sum, shop) => sum + shop.visits, 0), 'At least one second in the shop'),
       card('Counters opened', allStores.reduce((sum, shop) => sum + shop.counters, 0), 'Per store and browser session'),
       card('Ad impressions', allAds.reduce((sum, board) => sum + board.impressions, 0), 'On screen for at least one second')),
+    activityChart(series,'Daily activity',[['store_visit','Visits'],['counter_open','Counters'],['ad_impression','Ad views']]),
     section('Performance by location', tabs,
-      h('p.ops-engagement-note', 'Each store or board counts once per browser session for each measure.'), report),
-    section('Daily activity', h('span.ops-page-caption', 'Accra time'),
-      h('details.ops-chart-data', h('summary', `View ${days} days of activity`),
-        table('Daily activity', ['Day', 'Store visits', 'Counters opened', 'Ad impressions'],
-          series.slice().reverse().map(day => [date.format(new Date(day.day)), day.store_visit, day.counter_open, day.ad_impression])))));
+      h('p.ops-engagement-note', 'Each metric counts once per location per browser session. Ad totals include all creatives shown during the period.'), report));
 }

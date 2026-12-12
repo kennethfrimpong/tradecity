@@ -38,6 +38,10 @@ export const places = [
 ];
 export const marketMerchant=slot=>slot==='ama'?waakyeShop:mallShops.find(shop=>shop.id===slot);
 export function currentShop(x,z,height=0) {
+  if(height<1&&z>=319&&z<=321.5){
+    if(Math.abs(x-58)<4)return marketMerchant('ama');
+    if(Math.abs(x-94)<4)return marketMerchant('skin-gourmet');
+  }
   const counter=rangeCounter(x,z,height);
   if(counter)return marketMerchant(counter);
   const terrace=terraceShopAt(x,z,height);

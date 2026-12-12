@@ -1,7 +1,7 @@
 import { npcLevel } from '../src/npc-difficulty.js';
 import { randomInt } from 'node:crypto';
 import { nearestParkTable } from '../src/accra-park-layout.js';
-import { owareMoveDuration, expireChessClock, gameNames, newTableGame, npcTableMove, tableMove, tableSeats, tableSnapshot } from '../src/terrace-rules.js';
+import { ludoDuration, owareMoveDuration, expireChessClock, gameNames, newTableGame, npcTableMove, tableMove, tableSeats, tableSnapshot } from '../src/terrace-rules.js';
 import { rankingKey } from './park-events.mjs';
 
 const npcNames = {chess:['Nana Kofi'],oware:['Auntie Esi'],ludo:['Kojo','Abena','Kofi']};
@@ -71,6 +71,13 @@ export function createTerraceGames(send, { now = Date.now, roll = () => randomIn
     if(!table.practice)record?.(table.people,table.game,table.round.winner,now()-table.started);
     release(table);
   }
+  function pace(table,time){
+    const {round}=table;
+    const duration=round.game==='ludo'?ludoDuration(round.last):round.game==='oware'?owareMoveDuration(round.last):0;
+    table.busyUntil=time+duration;
+    const think=round.game==='ludo'?(round.die===null?720:560):round.game==='chess'?1120:700;
+    table.nextMove=table.busyUntil+think;
+  }
   const toss=message=>()=>physicalDice?.(message?.flick)??roll();
   function receive(player, message) {
     const { t, game } = message;
@@ -131,15 +138,11 @@ export function createTerraceGames(send, { now = Date.now, roll = () => randomIn
       return;
     }
     if (t !== 'table-move' || !current.round || message.revision !== current.round.revision) return;
-    if(current.game==='oware'&&now()<current.sowingUntil)return;
+    if(now()<current.busyUntil)return;
     if (!available(player,current)) return note(player, 'Return to your table to take your turn.');
     if(expireChessClock(current.round,now())){boardAudio?.(room,current.id,current.game,current.round);broadcast(current);finish(current);return;}
     if (tableMove(current.round,current.people.indexOf(player),message,toss(message),now())) {
-      current.nextMove = now() + (current.round.last?.launch?1100:650);
-      if(current.game==='oware'){
-        current.sowingUntil=now()+owareMoveDuration(current.round.last);
-        current.nextMove=current.sowingUntil+700;
-      }
+      pace(current,now());
       boardAudio?.(room,current.id,current.game,current.round);
       broadcast(current);
       if (current.round.winner !== null) finish(current);
@@ -161,10 +164,7 @@ export function createTerraceGames(send, { now = Date.now, roll = () => randomIn
       }
       table.nextMove = time + 650;
       if(!tableMove(round, round.turn, npcTableMove(round), toss()))continue;
-      if(table.game==='oware'){
-        table.sowingUntil=time+owareMoveDuration(round.last);
-        table.nextMove=table.sowingUntil+700;
-      }
+      pace(table,time);
       boardAudio?.(room,table.id,table.game,round);
       broadcast(table);
       if (round.winner !== null) finish(table);

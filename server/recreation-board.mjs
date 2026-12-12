@@ -40,7 +40,7 @@ export function createRecreationBoard(path) {
       const old=next.find(row=>row.key===key);
       if(old){
         next=next.filter(row=>row!==old);
-        if(game==='pilolo'||isGolf(game)||mode==='solo'){
+        if(game==='kart'||game==='bowling'||game==='pilolo'||isGolf(game)||mode==='solo'){
           const best=order(current,old)<0?current:old;
           next.push(looks?{...best,members,names,looks}:best);
         }

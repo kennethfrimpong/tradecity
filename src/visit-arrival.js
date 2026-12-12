@@ -5,6 +5,7 @@ const height = 1.68;
 
 export function spreadArrival(spot, physics, random = Math.random, closeToStart = false) {
   const table = spot.boardTable;
+  if(spot.id?.startsWith('park-bowling')||spot.id==='park-kart')closeToStart=true;
   const origin = { x: spot.x, y: spot.y ?? 0, z: spot.z };
   const start = physics.followerSpawn(origin, radius, height) ?? origin;
   const rotation = random() * Math.PI * 2;

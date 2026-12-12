@@ -38,6 +38,14 @@ const NO_MUSIC = ' No music, no speech in a recognisable language.';
 // Ambience beds loop seamlessly and crossfade by area; one-shots play on game events.
 const SOUNDS = {
   ...gameEffects,
+  'sport-kart-engine': ['Close onboard field recording of one petrol rental go kart, small 4 stroke single cylinder motor held at constant medium RPM under load, gritty evenly pulsing exhaust and subtle drivetrain whine. Constant pitch throughout, no acceleration, no wind or voices.', 4, {loop:true}],
+  'sport-kart-scrub': ['One short rubber tyre chirp then textured scrub sliding over dry karting tarmac. Dry close microphone, no engine, music or voices.', .85],
+  'sport-kart-bump': ['One padded go kart bumper hits a stack of rubber tires, dull heavy rubber thump and very brief chassis rattle. Isolated close up, no voices.', .75],
+  'sport-lane-roll': ['A heavy bowling ball rolls steadily on a polished wooden bowling lane. Low continuous textured rumble, close floor microphone. Constant speed, no pins or voices.', 2.6, {loop:true}],
+  'sport-lane-release': ['Single heavy bowling ball lands on hard maple with a low hollow woody thump at the very beginning. Indoor bowling alley acoustic, isolated impact.', .65],
+  'sport-lane-strike': ['Bowling ball hits a full rack of ten real bowling pins immediately. Explosive cascading hollow wooden clatter scattering in a modern bowling alley then short tail. No crowd.', 1.85],
+  'sport-lane-spare': ['Bowling ball knocks over just two pins. Distinct hollow hard plastic on wood clacks and one short pin rattle. Immediate isolated impact, no crowd.', 1.1],
+  'sport-lane-sweep': ['Mechanical bowling alley pinsetter sweep bar lowers and slides, a soft pneumatic whirr ending with a quick metal click, close and dry.', 1.1],
   'pilolo-camera-lift': ['Cinematic strategy game camera pulls up fast from ground level. One dark soft bass swell with a rising air sweep, clean transient and no melody, speech or percussion.', .78],
   'pilolo-area-reveal': ['A soft low cinematic hit with a brief shimmering airy tail as a park search boundary lights up on an overhead map. Suspenseful but friendly. No music or voices.', 1.12],
   'pilolo-wood-pickup': ['Close single dry wooden stick lifted quickly off dust, a short wood clack and tiny hand cloth brush. Crisp and clean. No footsteps, music or voices.', .50],
@@ -206,13 +214,16 @@ for (const [name, entry] of Object.entries(manifest.clips)) {
   const old = (previous[name]?.files ?? []).filter(made);
   if (old.length) { entry.files = old; waiting.push(name); } else delete manifest.clips[name];
 }
+if (only.length) for (const [name, entry] of Object.entries(previous)) {
+  if (!picked(name)) manifest.clips[name] = entry;
+}
 writeFileSync(manifestUrl, JSON.stringify(manifest, null, 2) + '\n');
 console.log('wrote src/sound-manifest.json');
 if (waiting.length) console.log(`${waiting.length} clips keep their previous take until the new one is made`);
 
 // Remove takes nothing uses any more: not in the plan and not kept above.
 const keep = new Set([...plan.map(x => `${x.id}.mp3`), ...Object.values(manifest.clips).flatMap(c => c.files)]);
-for (const f of readdirSync(audioDir)) if (f.endsWith('.mp3') && !keep.has(f) && !f.endsWith('.tmp.mp3')) { unlinkSync(new URL(f, audioDir)); console.log('removed stale', f); }
+if (!only.length) for (const f of readdirSync(audioDir)) if (f.endsWith('.mp3') && !keep.has(f) && !f.endsWith('.tmp.mp3')) { unlinkSync(new URL(f, audioDir)); console.log('removed stale', f); }
 
 // A page to listen to every clip.
 mkdirSync(outDir, { recursive: true });

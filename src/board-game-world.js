@@ -1,3 +1,4 @@
+import { createTabletops } from './live-tabletops.js';
 import { parkGamePlace, parkGameTables } from './accra-park-layout.js';
 import { boardCast, boardLines } from './board-game-cast.js';
 import { nameTag } from './player-name-tag.js';
@@ -6,6 +7,8 @@ import { arm } from './character-poses.js';
 import { Vector3 } from 'three';
 
 export function createBoardGameWorld(scene, speech, player) {
+  const pieces=createTabletops(scene,player);
+  let localTable;
   let shared = [], practice = null, challenges = [];
   const performers = new Map(), flags = new Map(), cues = new Map();
   const reach = new Vector3();
@@ -69,7 +72,10 @@ export function createBoardGameWorld(scene, speech, player) {
       entry.goal={spot,step};
       return entry.eta??1;
     },
+    pieces,
     practice(table, enabled){
+      if(localTable)pieces.receive({table:localTable,state:null});
+      localTable=table;
       const layout=parkGameTables.find(item=>item.tableId===table);
       // Seat only the opponents the game has (Ludo three, everything else one, opposite you), not every spare chair.
       const opponents=layout?.id==='ludo'?3:1;
@@ -100,6 +106,7 @@ export function createBoardGameWorld(scene, speech, player) {
     say,
     tick(dt){
       time += dt;
+      pieces.tick();
       for(const flag of flags.values()){
         const distance = Math.hypot(flag.position.x-player.x,flag.position.z-player.z);
         flag.material.opacity = Math.max(0,Math.min(1,(13-distance)/4));
@@ -137,11 +144,12 @@ export function createBoardGameWorld(scene, speech, player) {
           reach.set((layout.x+spot.x)/2,.89,(layout.z+spot.z)/2);
           entry.hand(reach,Math.sin(entry.gesture/1.3*Math.PI)*.63);
         }
+        pieces.pose(person);
       }
     },
     hasPractice:table=>practice?.table===table,
     active:table=>practice?.table===table||shared.some(game=>game.table===table),
     caption:table=>caption&&caption.table===table&&caption.until>time?caption:null,
-    info:()=>({challenges, actors:[...performers.values()].map(({name,spot,person})=>({name,at:spot,visible:Boolean(person?.group.visible)}))}),
+    info:()=>({pieces:pieces.info(),challenges, actors:[...performers.values()].map(({name,spot,person})=>({name,at:spot,visible:Boolean(person?.group.visible)}))}),
   };
 }

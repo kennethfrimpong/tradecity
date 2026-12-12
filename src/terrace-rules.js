@@ -145,6 +145,13 @@ function nextLudo(state) {
   state.die = null;
 }
 
+// A replay and the next legal action share one clock, including captures.
+export function ludoDuration(last){
+  if(!last)return 0;
+  if(last.index===undefined)return (last.launch?.duration??1150)+230;
+  const travel=last.from===-1?530:245*(last.to-last.from);
+  return travel+(last.captured?560:0)+155;
+}
 function moveLudo(state, move, roll) {
   if (move.kind === 'roll' && state.die === null) {
     const toss=roll();
@@ -167,16 +174,18 @@ function moveLudo(state, move, roll) {
   const from = state.tokens[owner][index];
   const cell = destination < homeAt ? (destination + owner * 13) % 52 : -1;
   let captured = 0;
+  const returns=[];
   if (cell >= 0 && !safe.has(cell)) state.tokens.forEach((pieces, seat) => {
     if (seat !== owner) pieces.forEach((progress, number) => {
       if (progress >= 0 && progress < homeAt && (progress + seat * 13) % 52 === cell) {
+        returns.push({seat,index:number,from:progress});
         pieces[number] = -1;
         captured++;
       }
     });
   });
   state.tokens[owner][index] = destination;
-  state.last = { seat: owner, index, from, to: destination, roll: state.die, captured, home: destination === goal };
+  state.last = { seat: owner, index, from, to: destination, roll: state.die, captured, returns, home: destination === goal };
   if (state.tokens[owner].every(progress => progress === goal)) {
     state.die = null;
     state.winner = owner;

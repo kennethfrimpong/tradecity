@@ -14,32 +14,60 @@ export function flickTray({request,enabled,last,animate}) {
   const tray=h('div.ludo-tray');
   const die=h('div.ludo-flight',{'aria-hidden':'true'},
     faceTransforms.slice(1).map((transform,index)=>h('div.ludo-flight-face',{style:`transform:${transform}`},pips(index+1))));
+  const label=h('span',enabled?'Flick the die or tap':'Waiting for roll');
   const button=h('button.ludo-flick',{type:'button',disabled:!enabled,'aria-label':'Roll die. Drag and release to flick it.',
-    onclick:event=>{if(event.detail===0)request([45,-17]);}},enabled?'Flick or tap to roll':'Dice tray');
+    onclick:event=>{if(event.detail===0&&enabled)request([45,-17]);}},label);
+  tray.append(button);
   let start;
+  if(enabled){
+    tray.append(die);
+    tray.dataset.ready='true';
+    die.style.transform='translateX(-58px) rotateX(-18deg) rotateY(24deg) rotateZ(-14deg)';
+  }
+  function cancel(event){
+    if(start?.id!==event.pointerId)return;
+    start=null;tray.removeAttribute('data-dragging');
+    label.textContent='Flick the die or tap';
+    die.style.transform='translateX(-58px) rotateX(-18deg) rotateY(24deg) rotateZ(-14deg)';
+  }
+  function vector(event){
+    const x=event.clientX-start.x,y=event.clientY-start.y;
+    const speed=Math.hypot(x,y)/Math.max(35,event.timeStamp-start.at);
+    const gain=.55+Math.min(1.6,speed*1.45);
+    return Math.hypot(x,y)<7?[45,-17]:diceFlick([x*gain,y*gain]);
+  }
   button.onpointerdown=event=>{
-    if(!event.isPrimary||event.button!==0)return;
+    if(!enabled||!event.isPrimary||event.button!==0||start)return;
     button.setPointerCapture(event.pointerId);
-    start=[event.clientX,event.clientY,performance.now()];
+    start={x:event.clientX,y:event.clientY,at:event.timeStamp,id:event.pointerId};
+    tray.dataset.dragging='true';
+    label.textContent='Release to throw';
+  };
+  button.onpointermove=event=>{
+    if(start?.id!==event.pointerId)return;
+    const [dx,dy]=vector(event);
+    const width=tray.clientWidth/2-24;
+    const x=Math.max(-width,Math.min(width,event.clientX-tray.getBoundingClientRect().left-tray.clientWidth/2));
+    const y=Math.max(-15,Math.min(15,event.clientY-start.y));
+    die.style.transform='translate3d('+x+'px,'+y+'px,18px) rotateX('+(-18+dy*2)+'deg) rotateY('+(24+dx*2)+'deg)';
+    label.textContent=Math.hypot(dx,dy)>80?'Strong throw':'Gentle throw';
   };
   button.onpointerup=event=>{
-    if(!start)return;
-    const [x,y,at]=start;start=null;
-    const dx=event.clientX-x,dy=event.clientY-y,gain=.65+Math.min(.9,210/Math.max(130,performance.now()-at));
-    request(Math.hypot(dx,dy)<9?[45,-17]:diceFlick([dx*gain,dy*gain]));
+    if(start?.id!==event.pointerId)return;
+    const flick=vector(event);
+    cancel(event);request(flick);
   };
-  button.onpointercancel=()=>{start=null;};
+  button.onpointercancel=button.onlostpointercapture=cancel;
   if(animate&&last?.launch&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
     const {seed,flick}=last.launch;
-    const {frames}=diceToss(seed,flick,true);
+    const {frames,duration}=diceToss(seed,flick,true);
     const poses=frames.map(([x,y,z,a,b,c,w])=>{
       q.set(a,b,c,w).premultiply(basis).multiply(inverse);
       matrix.makeRotationFromQuaternion(q);
-      return {transform:`translate3d(${x*27}px,${z*16-y*22}px,${y*10}px) matrix3d(${matrix.elements.join(',')})`};
+      return {transform:`translate3d(${x*30}px,${-z*10-y*16+6}px,${y*10}px) matrix3d(${matrix.elements.join(',')})`};
     });
-    tray.append(die);
-    die.animate(poses,{duration:Math.min(1050,Math.max(650,12*frames.length)),fill:'none'}).onfinish=()=>die.remove();
-  }
-  tray.append(button);
+    label.textContent='';tray.append(die);
+    die.animate(poses,{duration:last.launch.duration??duration,fill:'forwards'});
+  }else if(!enabled)label.textContent=last?.roll?'Rolled '+last.roll:'Waiting for roll';
   return tray;
 }

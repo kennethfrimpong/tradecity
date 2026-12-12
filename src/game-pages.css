@@ -37,3 +37,16 @@
 .game-directory .game-rules-link { color: light-dark(#5b3e74, #dbc4ed); font-size: .88em; }
 @media (max-width: 690px) { .game-guide-hero { grid-template-columns: 1fr; gap: 18px; } }
 @media (max-width: 540px) { .game-directory { grid-template-columns: 1fr; } }
+.game-directory { align-items: start; gap: 32px 48px; }
+.game-directory li { flex-wrap: nowrap; }
+.game-directory li a:first-child { flex: 1; display: flex; align-items: center; gap: 12px; text-decoration: none; min-height: 32px; }
+.game-directory li a:first-child:hover { text-decoration: underline; }
+.game-directory li img { width: clamp(64px, 10vw, 104px); aspect-ratio: 1.6; border-radius: 7px; object-fit: cover; }
+.game-directory li small { display: block; font-size: 13px; font-weight: 500; }
+.game-directory .game-rules-link { padding: 11px 6px; }
+.arcade-guide { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(300px,100%),1fr)); gap: 24px 36px; margin: 32px 0; }
+.arcade-guide section { padding: 18px 0; border-top: 3px solid #ffcf57; scroll-margin: 18px; display: flex; flex-direction: column; align-items: start; }
+.arcade-guide section:target { border-color: #e35c2a; background: light-dark(#fff9ef,#22262a); }
+.arcade-guide p { margin-top: 0; }
+.arcade-guide .game-guide-play { margin-top: auto; }
+@media(max-width:760px){.game-directory { grid-template-columns: 1fr; }}

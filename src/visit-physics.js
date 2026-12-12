@@ -46,7 +46,7 @@ export async function createVisitPhysics(obstacles,slabs=[],slopes=[],terrains=[
   floor((left+right)/2,(front+back)/2,right-left,back-front,.003);
   const borders = [
     // West end of the walkable street; the businesses' own walls line both sides.
-    [-64.45, 1.3, 13, .26, 3.2, 43],
+    [-64.45, 1.3, -2.3, .26, 3.2, 10.3],
     // Keep the Market Lane flank closed while Junction Road connects to East Junction.
     [25.15, 1.3, -7.75, 17.85, 3.2, .22],
     [33.86, 1.3, (eastEntry.back + 41) / 2, .26, 3.2, 41 - eastEntry.back],

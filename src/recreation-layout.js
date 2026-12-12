@@ -1,3 +1,4 @@
+import { laneAt,pit,laneSeat,laneX } from './sports-layout.js';
 import { golfHeight, golfLocalPoint, lakesideEntrance, lakesideHoles } from './lakeside-golf-rules.js';
 import { golfHoles } from './park-golf-rules.js';
 import { poolPlayback } from './park-pool-rules.js';
@@ -8,7 +9,12 @@ const pavilionPlaces=Object.fromEntries(parkPavilionGames.map(({id,name,spots})=
   const [point]=parkGamePlace(id+'-a',0).approaches;
   return [id,{name,venue:id==='eight-ball'?'Parkside Billiards':'Promenade Tables',point,look:[x,z]}];
 }));
+export const isSport=id=>id==='kart'||id==='bowling';
 export const events = {
+  kart:{name:'Go-Kart Racing',venue:'Palm Motor Park',point:pit,look:[-77,248],maxPlayers:8,
+    summary:'Choose your distance. Brake before the bend and accelerate out of it.',keywords:'go kart go-karts racing motorsport circuit gallery walk'},
+  bowling:{name:'Bowling',venue:'Sunset Lanes',point:laneSeat(5),look:[laneX(5),268],maxPlayers:4,
+    summary:'Bowl ten frames. Curve the ball into the pocket and chase a perfect 300.',keywords:'bowling ten pin tenpin lanes gallery walk'},
   'kite-calabash':{...pavilionPlaces['kite-calabash'],summary:'Match suits or numbers, shop the open market, and empty your hand first.',
     maxPlayers:4,solo:false,keywords:'cards card game deck shedding'},
   dots:{...pavilionPlaces.dots,summary:'Draw a line and claim the most boxes. Closing a box earns another turn.',
@@ -35,14 +41,16 @@ export const eventCapacity=game=>events[game]?.maxPlayers??2;
 export const isGolf=game=>game==='golf'||game==='mini-golf';
 export const supportsSolo=game=>events[game]?.solo!==false;
 // Pool waits for the shot to finish replaying (a little less, so the next stroke is never refused).
-export const shotPace=(game,state)=>game==='golf'?state?.last?.duration??1000:game==='eight-ball'&&state?.last?.duration!==undefined?
+export const shotPace=(game,state)=>game==='bowling'?state?.last?.duration??0:game==='golf'?state?.last?.duration??1000:game==='eight-ball'&&state?.last?.duration!==undefined?
   Math.max(400,Math.round(poolPlayback(state.last.duration)*1000)-500):game==='eight-ball'||game==='mini-golf'?1620:0;
-export const eventScoreLabel=(game,points)=>isGolf(game)?`${100-points} strokes`:`${points} pts`;
+export const eventScoreLabel=(game,points)=>game==='kart'?((1500-points)/5).toFixed(1)+' s':isGolf(game)?`${100-points} strokes`:`${points} pts`;
 export const onPuttingCourse=(x,z,y)=>Math.abs(y)<.65&&golfHoles.some(({world:[left,top],width,height})=>
   x>=left-.65&&x<=left+width+.65&&z>=top-.7&&z<=top+height+1.25);
 export const parkEventTable=(id,x,z,y,radius=2.4)=>isParkTableEvent(id)?nearestParkTable(x,z,y,radius,table=>table.id===id):null;
 
 export function atEvent(id,x,z,y,radius=2.4){
+  if(id==='bowling')return Math.abs(y)<.68&&laneAt(x,z)!==-1;
+  if(id==='kart')return Math.abs(y)<.68&&x>=-116&&x<=-74&&z>225&&z<237.8;
   if(isParkTableEvent(id))return Boolean(parkEventTable(id,x,z,y,radius));
   const point=Object.hasOwn(events,id)?events[id].point:null;
   return Boolean(point && Math.abs(y)<.65 && Math.hypot(x-point[0],z-point[1])<=radius);
@@ -55,7 +63,7 @@ export const eventArrivals=eventIds.map(id=>{
   const [x,z]=event.point;
   const firstHole=lakesideHoles[0];
   const golfEntry=id==='golf'?{y:golfHeight(firstHole,...golfLocalPoint(firstHole,x,z))}:{};
-  return {id:'park-'+id,name:event.name,description:event.summary,x,z,...golfEntry,yaw:id==='golf'?-Math.PI/2:pavilionPlaces[id]?0:Math.PI/2,pitch:.15};
+  return {id:'park-'+id,name:event.name,description:event.summary,x,z,...golfEntry,yaw:isSport(id)?Math.PI:id==='golf'?-Math.PI/2:pavilionPlaces[id]?0:Math.PI/2,pitch:.15};
 });
 
 // Hide the sticks on maintained paths and plazas, away from hedges and water.

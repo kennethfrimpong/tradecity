@@ -62,7 +62,7 @@ function playerStrides(source) {
   return result;
 }
 
-export async function actor(scene, id, idle = 'Idle', { rides = false, relaxedStanding = false, gait, playerPace = false } = {}) {
+export async function actor(scene, id, idle = 'Idle', { rides = false, relaxedStanding = false, gait, gestures = false, playerPace = false } = {}) {
   const [source, seatSource] = await Promise.all([loadModel(id), rides ? loadModel('diner') : null]);
   const animations=source.animations,body=clone(source.scene);
   const group = new THREE.Group();
@@ -80,7 +80,6 @@ export async function actor(scene, id, idle = 'Idle', { rides = false, relaxedSt
   });
   const contact=new THREE.Mesh(contactGeo,contactMat);contact.position.y=.012;
   group.add(contact,body);
-  scene.add(group);
   coverBaseWardrobe(body,id);
   const mixer = new THREE.AnimationMixer(body);
   const walkingStyle = gait ? npcWalk(source,gait) : null;
@@ -130,7 +129,7 @@ export async function actor(scene, id, idle = 'Idle', { rides = false, relaxedSt
   const feetOnGround = playerPace ? ['Left', 'Right'].map(side => leg({ group, body }, side)) : [];
   const plantWalk=playerPace ? walkingContacts({group,body}) : null;
   const playerTurn=playerPace ? {look:0,present:false} : null;
-  const emotes = playerPace ? createAvatarEmotes(group, body) : null;
+  const emotes = playerPace || gestures ? createAvatarEmotes(group, body) : null;
   const footPoint = new THREE.Vector3();
   let jumpBlend=0, airTime=0, landing=0, airLast=false;
   const legsForJump=['Left','Right'].map(side=>['UpLeg','Leg','Arm','ForeArm'].map(j=>body.getObjectByName(side+j)));
@@ -143,6 +142,9 @@ export async function actor(scene, id, idle = 'Idle', { rides = false, relaxedSt
     });
   }
   let crouchBlend=0, sitBlend=0, cueBlend=0;
+  // Publish only complete rigs. A rejected setup must not leave an orphan
+  // group in the scene for every subsequent attempt.
+  scene.add(group);
   return {model:id,group,body,contact,dispose,turn,playEmote:emotes?.play,
     alignPreview(){ phase=0; clock=0; stance.time=0; },
     gaitState: walkingStyle ? () => ({ style:gait, metres:+walkingStyle.distance.toFixed(2), phase:+phase.toFixed(3), speed:+pace.toFixed(2), hold:+hold.toFixed(2),

@@ -3,7 +3,8 @@
 // shopfronts, upstairs flats, water tanks on the roofs and electricity poles. Nothing here can
 // be entered; it is there so the street doesn't end in open sand.
 import * as THREE from 'three';
-import { streetWest } from './high-street.js';
+import { extensions } from './city-roads.js';
+const streetWest = extensions.find(([x,z]) => x < 0 && z === 13.3)[0];
 
 const END = -150;           // where the backdrop stops (well inside the haze)
 
@@ -47,11 +48,11 @@ export function buildWestEnd(b, m) {
   // The road, its pavements and the ground carry on west.
   // Each piece starts where the existing one stops, so no two surfaces overlap and flicker.
   const strip = (from, y, z, h, d, material) => box((from + END - 8) / 2, y, z, from - END + 8, h, d, material, flat);
-  strip(-95, -.29, 8.1, .40, 69, m.earth);
-  strip(-80.5, -.178, 13.3, .22, 11.5, m.asphalt);
-  strip(-65.3, -.113, 5.41, .19, 4.69, m.curb);
-  strip(-65.3, -.104, 20.55, .195, 3.13, m.curb);
-  for (let x = streetWest - 2; x > END; x -= 4.8) box(x, -.060, 13.45, 2.05, .004, .10, m.paint, flat);
+  strip(streetWest, -.30, 8.1, .40, 69, m.earth);
+
+  strip(streetWest, -.113, 5.41, .19, 4.69, m.curb);
+  strip(streetWest, -.104, 20.55, .195, 3.13, m.curb);
+
 
   // A row of buildings along each side. South fronts face north at z 2.6, north fronts face
   // south at z 22, as on the playable street.
@@ -122,7 +123,7 @@ export function buildWestEnd(b, m) {
     for (let k = 0; k < 6; k++) box(bx, .85, z - .75 + k * .3 + .15, .05, .22, .3, k % 2 ? white : red);
     box(bx, .45, z, .05, .12, 1.8, red);
   }
-  for (let x = bx + 2; x > bx - 14; x -= 3) for (const z of [8.9, 12.6, 14.85, 18.55]) {
+  for (let x = bx + 2; x > bx - 14; x -= 3) for (const z of [7.58, 12.6, 14.85, 18.96]) {
     cylinder(x, .3, z, .05, .2, .6, orange, {}, 12);
     cylinder(x, .38, z, .085, .12, .1, white, {}, 12);
     box(x, .02, z, .4, .04, .4, dark);

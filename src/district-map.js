@@ -1,3 +1,5 @@
+import {cityBlocks,commerceRoads,carParks,driveways,southRoads} from './city-roads.js';
+import { gates,lapLength,trackAt } from './sports-layout.js';
 import { marketStalls } from './range-market-layout.js';
 import { courseWings, rangeMarks, fairwayCenter, golfWorldPoint, lakesideBounds, lakesideHoles, lakesidePath } from './lakeside-golf-rules.js';
 import { golfHoles } from './park-golf-rules.js';
@@ -12,7 +14,7 @@ import { atrium, bridge, lift, mall, mallLevels, mallName, mallShops, stairs } f
 import { businesses } from './high-street.js';
 import { eastBlocks, eastCrossings, eastRoads, eastSquare, eastTrees, gardenMarketGates, lanternRoads } from './east-junction-layout.js';
 
-export const districtMapView = { x: -37, z: 90, width: 258, height: 213 };
+export const districtMapView = { x:-13,z:203,width:315,height:446 };
 
 const festivalMapPaint = {
   ground: '#1E1A40',
@@ -131,6 +133,12 @@ export function drawDistrictMap(canvas, size, camera, paint = festivalMapPaint) 
     if(!eastCrossings.some(c=>Math.abs(c-x)<1.8))rect(x,13.4,1.45,.11,'#FFD43B');
   }
   for(const x of eastCrossings)for(let z=8.4;z<18.9;z+=1.17)rect(x-1.1,z,2.2,.45,'#FFFFFF');
+  for(const [l,t,r,b] of cityBlocks)rect(l,t,r-l,b-t,paint.pavement);
+  for(const [l,t,r,b] of [...commerceRoads,...driveways])rect(l,t,r-l,b-t,'#232938');
+  for(const {left,top,spaces,depth=16} of carParks){
+    rect(left,top,spaces*2.66,depth,'#484556');
+    if(scale>1.1)label('P',left+spaces*1.33,top+depth/2,13);
+  }
   for (const shop of businesses) {
     const {left,right,front,back}=shop.bounds;
     roof(left,front,right-left,back-front,shop.facade??shop.brand);
@@ -139,6 +147,21 @@ export function drawDistrictMap(canvas, size, camera, paint = festivalMapPaint) 
   for(const [x,z] of eastTrees){
     ctx.beginPath();ctx.arc(X(x),Z(z),1.06*scale,0,Math.PI*2);
     ctx.fillStyle='#38A477';ctx.fill();ctx.strokeStyle=paint.outline;ctx.stroke();
+  }
+  rect(-163,194,300,220,'#496640');
+  for(const [l,t,r,b] of southRoads)rect(l,t,r-l,b-t,'#232938');
+  rect(41,295,80,16,'#484556');
+  for(const [l,t,r,b] of commerceRoads)if(b>194)rect(l,Math.max(194,t),r-l,b-Math.max(194,t),'#232938');
+  rect(-141,215,24,16,'#484556');
+  rect(49,332,68,62,'#469499');
+  for(const x of gates)rect(x-2.6,182,5.2,39,'#c2ac92');
+  const racingLine=Array.from({length:310},(_,i)=>{const p=trackAt(lapLength*i/309);return [p.x,p.z];});
+  stroke(racingLine,'#f5c5a1',scale*13);stroke(racingLine,'#33343b',scale*10);
+  roof(-115,222,55,8,'#b95d42');roof(-56,225,39,10,'#266769');
+  roof(41,224,80,55,'#408583');
+  if(scale>.94){
+    label('Palm Motor Park',-68,338,14);
+    label('Sunset Arena',81,241,14);
   }
   const course=lakesideBounds,path=lakesidePath;
   for(const b of courseWings)rect(b.left,b.front,b.right-b.left,b.back-b.front,'#687e57');

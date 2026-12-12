@@ -160,7 +160,7 @@ rail(right,front,right,lakesidePath.front);rail(right,lakesidePath.back,right,ba
 rail(westWalk.left,westWalk.front,rangeBounds.right,westWalk.front);
 rail(rangeBounds.right,rangeBounds.front,rangeBounds.right,rangeBounds.back);
 rail(westWalk.left,westWalk.front,westWalk.left,westWalk.back);
-rail(westWalk.left,westWalk.back,promenadeBounds.right,westWalk.back);
+for(const [a,b] of [[westWalk.left,-106],[-100,-22],[-16,promenadeBounds.right]])rail(a,194,b,194);
 rail(right,back,right,promenadeBounds.back);
 for(const [x,z,w,d] of courseFences){
   for(const y of [.35,.73])solid('rail',x,z,w,d,y-.05,y+.05);

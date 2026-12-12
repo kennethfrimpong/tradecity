@@ -3,6 +3,20 @@ import { eastApproachBuildings, eastBuildings, eastShopHeight } from './east-jun
 // Tenant names and products are sample data. The permanent slot belongs to the building.
 // Store types are inspired by Accra's grocers, takeaway counters, electronics stores and bookshops.
 const tenants = {
+  'plaza-01': ['Grindhouse Coffee', 'bakery', 'Coffee & pastries', '#183a41', 'Abena', [['House blend', 'One', 30], ['Banana bread', 'One', 16]]],
+  'plaza-02': ['Overtime', 'fashion', 'Streetwear', '#973f28', 'Yaw', [['Jersey', 'One', 32], ['Club cap', 'One', 17]]],
+  'plaza-03': ['Paper Trail', 'books', 'Stationery', '#32563d', 'Ama', [['Sketch pad', 'One', 34], ['Field notes', 'One', 18]]],
+  'plaza-04': ['Bay Audio', 'phone', 'Audio accessories', '#563254', 'Kwesi', [['Earbuds', 'One', 36], ['Braided cable', 'One', 19]]],
+  'plaza-05': ['The Spice Room', 'chopbar', 'Local meals', '#183a41', 'Abena', [['Waakye bowl', 'One', 38], ['Jollof rice', 'One', 20]]],
+  'plaza-06': ['Ribbon & Reed', 'home', 'Homewares', '#973f28', 'Yaw', [['Reed basket', 'One', 40], ['Clay vase', 'One', 21]]],
+  'plaza-07': ['Parkside Provisions', 'grocery', 'Food & drink', '#32563d', 'Ama', [['Fruit basket', 'One', 42], ['Picnic box', 'One', 22]]],
+  'plaza-08': ['Pace Club', 'fashion', 'Activewear', '#563254', 'Kwesi', [['Running top', 'One', 44], ['Visor', 'One', 23]]],
+  'plaza-09': ['Courtside', 'burger', 'Burgers & lunch', '#183a41', 'Abena', [['Classic burger', 'One', 46], ['Grilled wrap', 'One', 24]]],
+  'plaza-10': ['Green Shelf', 'books', 'Books & gifts', '#973f28', 'Yaw', [['Pocket guide', 'One', 48], ['Postcards', 'One', 25]]],
+  'plaza-11': ['Caddie Club', 'fashion', 'Golf apparel', '#32563d', 'Ama', [['Polo shirt', 'One', 50], ['Golf glove', 'One', 26]]],
+  'plaza-12': ['Mile Zero', 'phone', 'Travel accessories', '#563254', 'Kwesi', [['Battery pack', 'One', 52], ['Travel adaptor', 'One', 27]]],
+  'plaza-13': ['Sourdough Social', 'bakery', 'Bakery', '#183a41', 'Abena', [['Rye loaf', 'One', 54], ['Croissant', 'One', 28]]],
+  'plaza-14': ['Podium Goods', 'home', 'Gifts & design', '#973f28', 'Yaw', [['Travel mug', 'One', 56], ['Poster print', 'One', 29]]],
   'junction-01': ['Mango Basket', 'grocery', 'Neighbourhood grocer', '#465b3c', 'Adjoa', [['Fresh plantain','One bunch',18],['Tomatoes','Small basket',15],['Local eggs','Six',20]]],
   'junction-02': ['Ampere Mobile', 'phone', 'Phones & accessories', '#374c68', 'Emmanuel', [['Braided USB-C cable','Two metres',48],['Screen protector','Fitted',25],['Travel charger','One',65]]],
   'junction-03': ['Blue Tin Kitchen', 'chopbar', 'Ghanaian meals', '#20494b', 'Naa', [['Red red and plantain','One plate',35],['Jollof and grilled chicken','One plate',58],['Sobolo','Chilled bottle',12]]],
@@ -33,8 +47,9 @@ const foodKinds = new Set(['bakery', 'chicken', 'burger', 'chopbar']);
 export const eastBusinessSpecs = [...eastApproachBuildings, ...eastBuildings].map(([id, x, z, width, depth, , dir, facade, frontage]) => {
   const [name, kind, category, brand, clerk, products] = tenants[id];
   const face = z + dir * depth / 2;
-  const location = id.startsWith('lantern') ? 'Lantern Row' : id.startsWith('junction') ? 'Junction Road' : z > 29 ? 'Agoo Lane' : 'East Junction';
-  const district = location === 'Lantern Row' ? 'lantern' : z < 4 ? 'east-south' : z > 44 ? 'square' : 'east';
+  const plaza=id.startsWith('plaza-');
+  const location = plaza?(z>175?'Gallery Arcade':z>100?'Park Exchange':'East Exchange'):id.startsWith('lantern') ? 'Lantern Row' : id.startsWith('junction') ? 'Junction Road' : z > 29 ? 'Agoo Lane' : 'East Junction';
+  const district = plaza?location:location === 'Lantern Row' ? 'lantern' : z < 4 ? 'east-south' : z > 44 ? 'square' : 'east';
   return {
     id, name, kind, category, tagline: category.toUpperCase(), brand, accent: '#f1c899', ink: '#fff7e7', clerk,
     products, food: foodKinds.has(kind), compact: true, row: { face, dir, depth },

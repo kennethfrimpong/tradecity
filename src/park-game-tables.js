@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { gamesTerrace,parkGameSeat,parkGameSections,parkGameTables } from './accra-park-layout.js';
-import { chessManModels } from './chess-men.js';
 import { ludoHomes,ludoSafeCells,ludoTrack,ludoYards } from './terrace-rules.js';
 
 const flat={shadow:false};
@@ -71,13 +70,10 @@ function wayfinding(title, subtitle, accent, width = 768, height = 246) {
 export function buildParkGameTables(b,m) {
   const {box,cylinder,ellipsoid,mesh,block,seat}=b;
   const wood=finish('#795338'), trim=finish('#b58456'), frame=finish('#33483e',.48), pit=finish('#463127');
-  const stone=finish('#a8a193'), seeds=['#cfad67','#84623a','#a1834b'].map(color=>finish(color));
-  const counters=palette.map(color=>finish(color));
   const {left,right,front,back}=gamesTerrace;
   const base=m.paver[1].clone();base.color.set('#cabda1');
   box((left+right)/2,.016,(front+back)/2,right-left,.025,back-front,base,flat);
   const boards=Object.fromEntries(['chess','ludo','dame'].map(game=>[game,paintedBoard(game)]));
-  const chessMan=chessManModels();
   for(const section of parkGameSections){
     const accent=finish(section.color);
     for(const {x} of parkGameTables.filter(table=>table.id===section.id)){
@@ -112,43 +108,11 @@ export function buildParkGameTables(b,m) {
       for(const edge of [-1,1])for(let i=0;i<6;i++){
         const u=x+(i-2.5)*.15,v=z+edge*.101;
         cylinder(u,.853,v,.060,.044,.015,pit,flat,16);
-        for(let n=0;n<4;n++){
-          const theta=n*2.4+i;
-          ellipsoid(u+Math.cos(theta)*.031,.867+(n%2)*.004,v+Math.sin(theta)*.029,.014,.010,.017,seeds[(i+n)%3],flat);
-        }
       }
-    }else if(id==='dominoes'){
-      const ivory=finish('#eadaa9');
-      for(let i=0;i<7;i++){
-        const dx=(i-3)*.103,dz=(i%3-1)*.075;
-        box(x+dx,.827,z+dz,.086,.026,.041,ivory,flat);
-        for(const side of [-1,1])for(let pip=0;pip<1+(i+side+1)%3;pip++){
-          cylinder(x+dx+side*.021,.843,z+dz+(pip-1)*.009,.003,.003,.002,pit,flat,8);
-        }
-      }
-    }else if(id==='chess'){
+    }else if(boards[id]){
       mesh(new THREE.PlaneGeometry(.69,.69),boards[id],x,.821,z,{rotation:[-Math.PI/2,0,0],shadow:false});
-      const rank=['r','n','b','q','k','b','n','r'];
-      for(const side of [-1,1])for(let file=0;file<8;file++){
-        const material=side===1?stone:frame, px=x+(file-3.5)*.0807;
-        const type=rank[side===1?file:7-file],turn=side===1?0:Math.PI;
-        chessMan(b,type,material,px,.822,z+side*.283,turn);
-        chessMan(b,'p',material,px,.822,z+side*.202,turn);
-      }
-    }else{
-      mesh(new THREE.PlaneGeometry(.69,.69),boards[id],x,.821,z,{rotation:[-Math.PI/2,0,0],shadow:false});
-      for(let i=0;i<(id==='ludo'?4:2);i++){
-        const dx=i%2?.157:-.157,dz=i<2?-.155:.155;
-        for(let n=0;n<4;n++){
-          const material=id==='ludo'?counters[i]:i?trim:frame;
-          const yard=ludoYards[i]?.[n];
-          const pieceX=id==='ludo'?x+(yard[0]-7)*.043:x+dx+(n-1)*.048;
-          const pieceZ=id==='ludo'?z+(yard[1]-7)*.043:z+dz+Math.sin(n)*.045;
-          cylinder(pieceX,.835,pieceZ,.022,.025,.029,material,flat,8);
-          if(id==='ludo')ellipsoid(pieceX,.859,pieceZ,.011,.022,.011,material,flat);
-        }
-      }
     }
+    // The public position and all loose pieces are rendered by live-tabletops.js.
     const marker = wayfinding(table.name, 'TABLE ' + station, table.color);
     for(const side of [-1,1]){
       mesh(new THREE.PlaneGeometry(.51,.163),marker,x+side*.713,.715,z,{rotation:[0,side*Math.PI/2,0],shadow:false});

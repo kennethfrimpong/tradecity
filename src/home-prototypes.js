@@ -16,13 +16,14 @@ import { showShopPicker } from './home-shop-picker.js';
 import { openFriends } from './friends.js';
 import { showCityHosting } from './city-hosting.js';
 import { cities, futureCities } from './cities.js';
-import { parkGameTables, parkTableArrivalId } from './accra-park-layout.js';
+import {gameGroups} from './game-directory.js';
 import { atlasMap } from './home-atlas.js';
 import voiceDemo from './assets/cities/home/nearby-voice-demo.mp4';
 import voiceDemoCaptions from './assets/cities/home/nearby-voice-demo.vtt?url&no-inline';
 import marketPhoto from './assets/cities/accra-market-welcome.webp';
 import mazePhoto from './assets/world-preview/maze.jpg';
-import gamesPhoto from './assets/world-preview/games.jpg';
+import kartPhoto from '../games/go-kart-racing/play.jpg';
+import bowlingPhoto from '../games/bowling/play.jpg';
 import { characterPortrait } from './character-portraits.js';
 import { savedPlayerProfile } from './player-profile.js';
 import './home-lobby.css';
@@ -445,8 +446,8 @@ function heroPhotoPicker(){
   </section>`;
 }
 const lobbySpots = [
-  { arrival:'accra-park', icon:'maze', tag:'Hedge maze', title:'Race the hedge maze', place:'Maze gate', photo:mazePhoto, tone:'mint' },
-  { action:'pick-board-game', icon:'board', tag:'Board games', title:'Chess, Mancala, Ludo and Checkers', photo:gamesPhoto, tone:'sun' },
+  { arrival:'hedge-maze', icon:'maze', tag:'Hedge maze', title:'Race the hedge maze', place:'Maze gate', photo:mazePhoto, tone:'mint' },
+  { action:'pick-game', icon:'board', tag:'All games', title:'Go-karts, bowling & more', photo:kartPhoto, tone:'sun' },
   { arrival:'market', icon:'bag', tag:'Market', title:'Haggle at the stalls', place:'Market Lane', photo:image('market'), tone:'orange' },
 ];
 const lobbyTile = ({ arrival, action, icon:symbol, tag, title, place, photo:art, tone }) => {
@@ -459,19 +460,26 @@ const lobbyTile = ({ arrival, action, icon:symbol, tag, title, place, photo:art,
     : `<a ${tileStyle} href="${spawnHref(arrival)}" aria-label="${title}. Spawn at ${place}">${content}</a>`;
 };
 
-function showBoardGamePicker() {
-  const games = parkGameTables.filter(table => table.station === 'A' && ['chess', 'oware', 'ludo', 'dame'].includes(table.id));
-  const rows = games.map(table => h('li', h('a.home-shop-row', { href:spawnHref(parkTableArrivalId(table.tableId)) },
-    h('span.home-shop-logo', { 'aria-hidden':'true', style:`--logo-bg:${table.color};--logo-ink:#fff`, innerHTML:lobbyIcon(table.id) }),
-    h('span.home-shop-name', h('strong', table.name)),
-    h('span.home-game-arrow', { 'aria-hidden':'true', innerHTML:icon('arrow') }))));
-  playerDialog.className = 'home-player-sheet home-game-picker';
-  playerDialog.setAttribute('aria-labelledby', 'home-game-title');
+function showGamePicker() {
+  const covers={'park-kart':kartPhoto,'park-bowling':bowlingPhoto};
+  function row({name,arrival,guide,venue}){
+    const url=new URL(spawnHref(arrival));
+    url.searchParams.set('play','1');
+    return h('li',h('a.game-start',{href:url.href,'aria-label':'Play '+name},
+      covers[arrival]?h('img',{src:covers[arrival],alt:''}):null,
+      h('span',h('strong',name),venue?h('small',venue):null),
+      h('span.home-game-arrow',{'aria-hidden':'true',innerHTML:icon('arrow')})),
+      h('a.game-help',{href:guide,'aria-label':name+' rules'},'Rules'));
+  }
+  const count=gameGroups.reduce((sum,g)=>sum+g.games.length,0);
+  playerDialog.className='home-player-sheet home-game-picker';
+  playerDialog.setAttribute('aria-labelledby','home-game-title');
   playerDialog.replaceChildren(
-    h('header', h('h2',{id:'home-game-title'},'Choose a board game'),
+    h('header',h('h2',{id:'home-game-title'},'Choose a game'),
       h('button',{type:'button',onclick:()=>playerDialog.close()},'Close')),
-    h('div.home-shop-body', h('ul.home-shop-list', {'aria-label':'Board games'}, rows)),
-  );
+    h('div.home-games-body',gameGroups.map(({title,games})=>
+      h('section',h('h3',title),h('ul',games.map(row))))),
+    h('a.home-games-all',{href:'/games/'},'All '+count+' games and rules',h('span',{innerHTML:icon('arrow')})));
   playerDialog.showModal();
 }
 function lobbyFooter(){
@@ -871,8 +879,8 @@ function click(event){
     showCityHosting(friendsDialog);
   }else if(action==='visit-shop'){
     showShopPicker(playerDialog,spawnHref);
-  }else if(action==='pick-board-game'){
-    showBoardGamePicker();
+  }else if(action==='pick-game'){
+    showGamePicker();
   }else if(action==='pets'){
     // Pets are characters in the wardrobe, so open it rather than spawning somewhere.
     main.querySelector('.home-profile-actions button')?.click();

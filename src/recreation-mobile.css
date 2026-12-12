@@ -136,15 +136,6 @@
   }
   .domino-choice { flex:none;min-width:42px;min-height:52px;padding:2px; }
   .domino-choice .domino-tile { margin:auto;width:30px;height:48px; }
-  .kite-calabash { gap:7px;--card-width:clamp(48px,14vw,65px); }
-  .market-row { gap:7px; }
-  .market-exchange { padding:4px; }
-  .market-cards { gap:4px;padding:2px;overscroll-behavior-x:contain;scrollbar-width:thin; }
-  .market-hand { padding-top:6px; }
-  .market-card-face { gap:1px; }
-  .market-card-face b { font-size:1.25rem; }
-  .market-card-face span { font-size:.57rem; }
-  .market-card-face i { font-size:.51rem; }
   .dots-board { box-sizing:border-box; }
   .dots-edge[data-edge=horizontal] { width:17.5%;height:32px; }
   .dots-edge[data-edge=vertical] { width:32px;height:22%; }
@@ -195,4 +186,12 @@ body:has(#table-watch-dialog[open][data-table-view=true]) :is(.visit-hud,.minima
   #table-watch-dialog[data-table-view=true]{max-height:68dvh;overflow:auto}
   #table-watch-dialog[data-table-view=true] :is(.chess-board,.dame-grid,.ludo-board){width:min(100%,calc(68dvh - 190px))}
   #table-watch-dialog[data-table-view=true][data-board-game=ludo] .ludo-board{width:min(100%,calc(68dvh - 232px))}
+}
+/* Reserve the upper part of the screen for the players and their physical board. */
+body:has(:is(#terrace-dialog,#park-event-dialog)[open][data-table-view=true]) :is(.visit-hud,.minimap,#visit-controls){visibility:hidden}
+:is(#terrace-dialog,#park-event-dialog)[data-table-view=true]::backdrop{background:transparent}
+@media(max-width:720px) and (orientation:portrait){
+  :is(#terrace-dialog,#park-event-dialog)[data-table-view=true] {max-height:76dvh;overflow-y:auto}
+  #terrace-dialog[data-table-view=true] .ludo-board {width:min(100%,max(240px,calc(76dvh - 358px)))}
+  #terrace-dialog[data-table-view=true] .chess-board {width:min(100%,max(240px,calc(76dvh - 250px)))}
 }

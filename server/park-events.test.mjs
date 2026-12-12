@@ -215,3 +215,56 @@ test('Weekly standings survive worker restarts and keep modes and room standings
     assert.equal(reopened.board(epoch+7*86400000,'dame','solo',[]).city.length,0);
   }finally{rmSync(directory,{recursive:true,force:true});}
 });
+
+test('friends on the same track see the same race and one can keep driving after the other leaves',()=>{
+  const {a,b,room,events:activity,advance}=roomFixture();
+  const [x,z]=events.kart.point;
+  a.at=b.at=[x,0,z];
+  for(const p of [a,b])activity.receive(p,{t:'park-play',game:'kart',mode:'multiplayer'});
+  activity.receive(a,{t:'park-start'});
+  activity.tick(room,advance(7000));
+  activity.receive(b,{t:'park-drive',gas:true,brake:false,steer:0,s:1000});
+  activity.tick(room,advance(450));
+  const view=last(a,'park-state').state;
+  assert.deepEqual(view.cars,last(b,'park-state').state.cars);
+  assert.equal(view.cars[0].v,0);assert.ok(view.cars[1].v>0);
+  assert.ok(view.cars[1].s<0);
+  activity.leave(a);
+  assert.equal(last(b,'park-state').seat,0);
+  assert.equal(last(b,'park-state').state.cars[0].v,view.cars[1].v);
+});
+
+test('bowling turns and replay cooldown are enforced by the room',()=>{
+  const {a,b,events:activity,advance}=roomFixture();
+  const [x,z]=events.bowling.point;
+  a.at=b.at=[x,0,z];
+  for(const p of [a,b])activity.receive(p,{t:'park-play',game:'bowling',mode:'multiplayer'});
+  activity.receive(a,{t:'park-start'});
+  const roll={t:'park-move',revision:0,kind:'bowl',aim:70,hook:0,power:75};
+  activity.receive(b,roll);
+  assert.equal(last(a,'park-state').state.revision,0);
+  activity.receive(a,roll);
+  activity.receive(a,{...roll,revision:1});
+  const s=last(b,'park-state').state;
+  assert.equal(s.revision,1);
+  advance(s.last.duration);
+  activity.receive(a,{...roll,revision:1});
+  assert.equal(last(b,'park-state').state.turn,1);
+  activity.leave(b);
+  assert.equal(last(a,'park-state').state.frame,1);
+});
+
+test('independent lane sessions share live states with the aisle, while rejecting duplicate starts',()=>{
+  const {room,a,b,events:activity,advance}=roomFixture();
+  const observer={...a,id:3,recreationId:'visitor',name:'Visitor',socket:[],at:[81,0,244]};
+  room.players.set(3,observer);
+  const start={t:'park-play',game:'bowling',mode:'solo'};
+  a.at=b.at=[96.4,0,248];
+  activity.receive(a,start);activity.receive(b,start);
+  assert.match(last(b,'park-note').reason,/occupied/);
+  b.at=[65.6,0,248];activity.receive(b,start);
+  activity.tick(room,advance(540));
+  assert.deepEqual(last(observer,'park-grounds').games.map(v=>v.state.lane),[0,11]);
+  assert.deepEqual(last(a,'park-grounds').games.map(v=>v.state.lane),[11]);
+  assert.deepEqual(last(b,'park-grounds').games.map(v=>v.state.lane),[0]);
+});

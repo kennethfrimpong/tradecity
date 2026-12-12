@@ -1,3 +1,4 @@
+import {buildRoads} from './road-world.js';
 import * as THREE from 'three';
 import { parkAccess } from './accra-park-layout.js';
 import { eastApproachBuildings, eastBenches, eastBlocks, eastBuildings, eastCrossings, eastEntry, eastJunction, eastLamps, eastRoads, eastShopHeight, eastSquare, eastTrees, gardenMarketGates, lanternGate, lanternRoads } from './east-junction-layout.js';
@@ -17,6 +18,7 @@ export function buildEastJunction(b, m, sign, scene) {
   const surface = ([left, front, right, back], height, material) =>
     floor((left + right) / 2, (front + back) / 2, right - left, back - front, height, material);
 
+  buildRoads(b,m);
   // Road and pavement share the same join with the original Junction Road.
   for (const [left, front, right, back] of eastBlocks) {
     surface([left, front, right, back], -.087, m.earth);
@@ -86,21 +88,11 @@ export function buildEastJunction(b, m, sign, scene) {
   for(const [left,right] of [[eastJunction.left+15.2,parkLaneLeft],[parkLaneRight,eastJunction.right]]) {
     wallEdge((left+right)/2,eastJunction.back,right-left,.24);
   }
-  wallEdge(83.6, 80.75, .26, 31.5);
-  wallEdge(83.6, .025, .26, 15.15);
-  wallEdge(83.6, 42.04, .26, 45.92);
-  wallEdge(83.6, 13.31, .22, 11.5, false);
-  for (let z = 7.95; z < 19.05; z += 1.55) {
-    cylinder(83.43, .38, z, .107, .14, .82, dark);
-    cylinder(83.43, .74, z, .112, .112, .10, trim, flat);
+  for(const [front,back] of [[-7.5,3.4],[22.4,43.16],[55.41,78.6],[88.12,96.5]]){
+    wallEdge(83.6,(front+back)/2,.24,back-front);
   }
   // Preserve the approach between the old end and the new shops.
   block(34, (eastEntry.back + 22.5) / 2, .22, 22.5 - eastEntry.back, -.11, 3.4);
-  rectangle([83.6, 7.55, 113, 19.05], -.169, .222, m.asphalt);
-  rectangle([34, -27, 132, 111], -.25, .30, m.earth);
-  rectangle([113, 7.55, 126, 26], -.169, .222, m.asphalt);
-  for (let x = 85.4; x < 110; x += 4.8) box(x, -.054, 13.45, 2.05, .006, .095, m.paint, flat);
-
   function building([id, x, z, w, d, stories, face, color, style], index) {
     const aboveShop = Boolean(id);
     if (aboveShop && stories === 1) return;
@@ -171,13 +163,12 @@ export function buildEastJunction(b, m, sign, scene) {
     }
   }
   [...eastApproachBuildings, ...eastBuildings].forEach(building);
-  const horizon = [
-    [89, -.2, 8.7, 9, 3, 1, '#ac9e86', 'veranda'], [98, -.9, 8.1, 8.5, 4, 1, '#bdac9b', 'studio'],
-    [109, -1.6, 12.2, 11.5, 4, 1, '#8a9c9d', 'studio'], [91, 28.4, 10.2, 12, 3, -1, '#b78c71', 'balcony'],
-    [102, 30.1, 10.5, 13, 5, -1, '#a4978a', 'studio'], [98, 56, 12.4, 10, 4, -1, '#968d83', 'balcony'],
-    [96, 104, 12, 9.5, 3, -1, '#b7ac91', 'veranda'], [112, 108.5, 13.4, 10, 3, -1, '#b98b73', 'studio'],
-    [121.5, 4.5, 11.7, 10.4, 4, 1, '#a5927c', 'balcony'], [126.3, 19.4, 8.4, 11.7, 6, -1, '#9caaa2', 'studio'],
-    [95.5, 73.7, 9.8, 8, 4, -1, '#bbc3b5', 'studio'], [109.4, 69, 14, 9.5, 3, -1, '#917d69', 'veranda'],
+  const horizon=[
+    [151,32,11,14,3,-1,'#bcac89','balcony'],[163,33,11,12,4,-1,'#996349','studio'],
+    [152,117,14,12,5,1,'#71817a','studio'],[168,114,12,16,3,1,'#a89375','veranda'],
+    [151,233,12,14,3,-1,'#bcac89','balcony'],[163,235,11,14,4,-1,'#927668','studio'],
+    [-122,29,13,12,3,-1,'#ac9281','studio'],[-107,28,12,11,2,-1,'#81695c','veranda'],
+    [47,-22,12,12,4,1,'#ab965f','balcony'],[61,-23,14,13,5,1,'#956e61','studio']
   ];
   horizon.forEach((entry, i) => building([null, ...entry], i + eastBuildings.length));
 

@@ -980,6 +980,7 @@ export function createVisitSound() {
     wantsSound: () => { try { return localStorage.getItem(PREF) !== 'off'; } catch { return true; } },
     enable: () => setEnabled(true),
     toggle: () => setEnabled(!enabled),
+    sportBus:()=>enabled&&context?.state==='running'?{context,bus:sfx,clip,ready,load,play,playAt}:null,
     get enabled() { return enabled; },
     interruptSpeech,
     setAdMuted(muted) { adMuted=muted; mix(); },

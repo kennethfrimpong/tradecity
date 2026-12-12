@@ -66,6 +66,9 @@ test('shared Ludo fills slots with NPCs and accepts only the current revised mov
   assert.equal(last(b,'table-state').round.revision,1);
   assert.equal(last(b,'table-state').players.length,4);
   games.receive(a,{t:'table-move',kind:'token',index:0,revision:1});
+  assert.equal(last(b,'table-state').round.tokens[0][0],-1);
+  time+=1500;
+  games.receive(a,{t:'table-move',kind:'token',index:0,revision:1});
   assert.equal(last(b,'table-state').round.tokens[0][0],0);
   time+=700;
   games.tick(room,time);

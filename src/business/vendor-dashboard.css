@@ -52,3 +52,9 @@
   .vendor-dashboard .theme-switch { font-size: 0; padding-inline: 4px; }
   .vendor-dashboard .theme-switch b { font-size: 13px; }
 }
+.vendor-dashboard .catalog-tools {display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:12px;margin:12px 0 16px}
+.vendor-dashboard .catalog-tools :is(input,select){min-width:0;width:100%;min-height:44px}
+@media(max-width:560px){
+  .vendor-dashboard .catalog-tools {grid-template-columns:1fr auto;gap:8px}
+  .vendor-dashboard .catalog-tools input{grid-column:1/-1}
+}

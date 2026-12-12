@@ -1,3 +1,5 @@
+import {plazas,streetArea} from './city-roads.js';
+import { sportsLocation,sportsPlaces } from './sports-layout.js';
 import { rangeMarket, atRangeMarket } from './range-market-layout.js';
 import { inParkCommons, parkCommons } from './park-commons.js';
 import { onParkWalk, parkLinkPlaces } from './park-link.js';
@@ -57,6 +59,7 @@ const stallIds=new Set(stalls.map(place=>place.id));
 const courtyardIds=new Set(courtyard.map(place=>place.id));
 
 export function playerArea({x,z,y}) {
+  if(z>=194)return sportsLocation(x,z);
   if(atRangeMarket(x,z))return rangeMarket.name;
   if(inCourseWing(x,z))return z<91&&x>=rangeBounds.left?wingPlaces[0].name:wingPlaces[1].name;
   if (onLakeside(x,z)) return 'Lakeside Golf';
@@ -69,7 +72,7 @@ export function playerArea({x,z,y}) {
   if (inGarden(x,z)) return garden.name;
   if (inGardenDistrict(x,z)) return 'Garden District';
   if (inCourtyard(x,z)) return courtyardName;
-  const east=eastLocation(x,z);
+  const east=streetArea(x,z)??eastLocation(x,z);
   if(east)return east;
   if (x>17 && z>21) return marketLane.name;
   return 'Junction Road';
@@ -107,7 +110,7 @@ const boardGamePlaces = parkGameSections.filter(game => !eventPlaces.some(place 
     id:'park-' + game.id, name:game.name, category:'Park recreation', location:gamesPlace.name,
     point:[62.95,game.z], look:[64.6,game.z], keywords:'board game tabletop practice friends',
   }));
-const allPlaces = () => [...places,marketLane,palmCourt,parkPlace,gamesPlace,wallOfFamePlace,parkParkingPlace,hidePlace,...eastPlaces,...eventPlaces,...boardGamePlaces,...wingPlaces,rangeMarket,parkCommons,...parkLinkPlaces];
+const allPlaces = () => [...places,marketLane,palmCourt,parkPlace,gamesPlace,wallOfFamePlace,parkParkingPlace,hidePlace,...eastPlaces,...eventPlaces,...plazas,...sportsPlaces,...boardGamePlaces,...wingPlaces,rangeMarket,parkCommons,...parkLinkPlaces];
 export const destinations = allPlaces().map(describe);
 export const landmarkPlaces = destinations.filter(place=>place.area);
 // Real stores (src/stores.js) rename shops after this module loads; the lists are rebuilt in place.

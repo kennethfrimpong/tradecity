@@ -1,3 +1,4 @@
+import {boulevardTraffic} from './boulevard-traffic.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -24,7 +25,6 @@ export async function loadStreetLife(scene,speech){
     ...['sedan','taxi','crossover','goat','sheep'].map(get),marketPeople(scene,speech),streetCrossing(scene),
   ]);
   let night=false;
-  // Copy before roadCar repaints and merges the originals.
   const sedanCopy=ownCopy(sedan.scene),crossoverCopy=ownCopy(crossover.scene);
   const sideModel=ownCopy(crossover.scene), parkModel=ownCopy(sedan.scene), taxiModel=ownCopy(taxi.scene);
   const parkParkingModels = [ownCopy(sedan.scene), ownCopy(crossover.scene)];
@@ -36,7 +36,19 @@ export async function loadStreetLife(scene,speech){
     {...roadCar(sedanCopy,{length:4.52,color:0xb8b2a6,number:'GE 7310 X'}),x:-40,z:ambientWestbound,dir:-1,pace:4.7},
     {...roadCar(crossoverCopy,{length:4.55,color:0x2f4d6b,number:'GW 1452 Y'}),x:-48,z:ambientEastbound,dir:1,pace:4.6},
   ];
-  await Promise.all([seatDriver(traffic[0],'customer'),seatDriver(traffic[2],'neighbor'),seatDriver(traffic[3],'browser'),seatDriver(traffic[4],'reader'),seatDriver(traffic[5],'visitor')]);
+  // Populate both ends of the longer road. Keep the bus and metered car in
+  // their original slots for the market boarding sequence.
+  const paint=[0x2f4550,0xcdc8bc,0x84413c,0x777e69,0x283745];
+  for(const dir of [-1,1]){
+    const offsets=dir>0?[-139,-96,64,109,161]:[-122,-79,82,135,186];
+    offsets.forEach((x,i)=>{
+      const model=traffic[(i+(dir>0?1:0))%2?0:3];
+      traffic.push({...model.copyCar(paint[i],'GR '+(7256+traffic.length*33)+' K'),
+        x,z:dir>0?ambientEastbound:ambientWestbound,dir,pace:4.8+.2*(i%3)});
+    });
+  }
+  const drivers=['customer','visitor','neighbor','browser','reader','visitor'];
+  await Promise.all(traffic.map((car,i)=>car.service?null:seatDriver(car,drivers[i%drivers.length])));
   for(const t of traffic){t.group.userData.vehicle=true;t.speed=t.pace;t.group.rotation.y=t.dir*Math.PI/2;t.group.position.set(t.x,-.067,t.z);scene.add(t.group);}
   const sideLane = new THREE.CatmullRomCurve3([
     [57.15, 31], [57.15, 40], [57.65, 46.1], [59.35, 48.15],
@@ -52,6 +64,13 @@ export async function loadStreetLife(scene,speech){
     scene.add(car.group);
     return car;
   });
+  for(const z of [298,308])for(let i=1;i<27;i+=3)if(i!==13){
+    const car=parkCars[(i+z)%2].group.clone();
+    car.position.set(44.39+i*2.78,.058,z);
+    car.rotation.y=z===298?0:Math.PI;
+    scene.add(car);
+  }
+  const boulevard=await boulevardTraffic(scene,parkCars);
   const parkedTaxi = roadCar(taxiModel, {length:3.94, color:0x6d7965, number:'GR 6524 N', taxi:true});
   sideCar.group.position.copy(sideLane.getPointAt(.12));
   parked.group.position.set(64.95,-.067,85.8);
@@ -98,18 +117,21 @@ export async function loadStreetLife(scene,speech){
     }
     for(const t of traffic)t.collider=physics.movingObstacle(t.x,t.z,t.length,t.w,t.height);
     for(const a of animals)a.collider=physics.movingObstacle(a.x,a.z,.58,.42,.66);
+    boulevard.start(physics);
     crossing.start(physics);
   }
+  const westLimit=-177,eastLimit=218,span=eastLimit-westLimit;
   function update(dt,p,otherPositions,nearby){
     crossing.update(dt,p,traffic,nearby);
     updateSideLane(dt,p,nearby);
+    boulevard.update(dt,p,[...otherPositions,...nearby],night);
     // Drivers also stop at the line for the player waiting at, or walking over, the zebra.
     const playerCrossing=Math.abs(p.x-zebra.x)<zebra.halfWidth+.45 && p.z>zebra.firstStripe-1.3 && p.z<zebra.lastStripe+1.3;
     const crossingActive=crossing.requested()||playerCrossing;
     for(const t of traffic){
       const ahead=visitor=>{const gap=(visitor.x-t.x)*t.dir;return Math.abs(visitor.z-t.z)<t.w*.5+.53 && gap>-.4 && gap<t.length*.5+2+t.speed*.72;};
       t.blocked=ahead(p);
-      const braking=t.blocked||otherPositions.some(ahead);
+      const braking=t.blocked||otherPositions.some(ahead)||nearby.some(ahead);
       const gapToStop=(t.taxi?23.9:-10.63)-t.x;
       const serving=(t.service || t.taxi && traders.needsTaxi(t) && gapToStop>-.25) && !t.served;
       t.atStop=serving && gapToStop<.08;
@@ -120,7 +142,7 @@ export async function loadStreetLife(scene,speech){
       wanted=Math.min(wanted,crossingLimit);
       for(const leader of traffic){
         if(leader===t || leader.dir!==t.dir)continue;
-        const gap=(leader.x-t.x)*t.dir-(leader.length+t.length)*.5;
+        const gap=((leader.x-t.x)*t.dir+span)%span-(leader.length+t.length)*.5;
         if(gap<-.1)continue;
         wanted=Math.min(wanted,Math.max(0,(gap-1.25)*.85));
       }
@@ -135,9 +157,11 @@ export async function loadStreetLife(scene,speech){
       if(t.yielding)t.speed=Math.min(t.speed,Math.max(0,distanceToStopLine(t))/dt);
       t.x+=t.dir*t.speed*dt;
       // Recycle traffic past the outer blocks on either side of Junction Road.
-      const wrap=t.dir>0?t.x>110:t.x<-72;
-      if(wrap){t.x=t.dir>0?-72:110;t.served=false;t.atStop=false;t.laps=(t.laps??0)+1;}
-      t.group.position.x=t.x;t.collider(t.x,t.z,wrap);
+      const wrap=t.dir>0?t.x>eastLimit:t.x<westLimit;
+      if(wrap){t.x=t.dir>0?westLimit:eastLimit;t.served=false;t.atStop=false;t.laps=(t.laps??0)+1;}
+      const y=(t.x>83.6&&t.x<137)||(t.x< -64.3&&t.x> -96) ? -.005 : -.067;
+      t.group.position.set(t.x,y,t.z);t.collider(t.x,t.z,wrap,y);
+      t.group.visible=Math.abs(p.x-t.x)<125&&Math.abs(p.z-t.z)<125;
       for(const {pivot,radius} of t.wheels)pivot.rotation.x=(pivot.rotation.x+t.speed*dt/radius)%(Math.PI*2);
     }
     traders.update(dt,p,traffic[1],traffic[2]);
@@ -157,11 +181,11 @@ export async function loadStreetLife(scene,speech){
     }
   }
   const state=()=>({market:traders.state(),traffic:traffic.map(t=>[+t.x.toFixed(2),t.z,+t.speed.toFixed(2)]),animals:animals.map(a=>[a.group.position.x,a.group.position.z]),
-    sideTraffic:[+sideCar.group.position.x.toFixed(2),+sideCar.group.position.z.toFixed(2),+sideSpeed.toFixed(2)],
+    boulevard:boulevard.state(),sideTraffic:[+sideCar.group.position.x.toFixed(2),+sideCar.group.position.z.toFixed(2),+sideSpeed.toFixed(2)],
     crossing:crossing.state(),crossingActive:crossing.requested()});
   // What the sound engine needs: where each vehicle and animal is, and what it is doing.
   const sound=()=>({
-    traffic:[...traffic.map((t,i)=>({id:i,x:t.x,z:t.z,speed:t.speed,pace:t.pace,trotro:Boolean(t.service),door:t.opening??0,blocked:Boolean(t.blocked)})),
+    traffic:[...boulevard.sound(),...traffic.map((t,i)=>({id:i,x:t.x,z:t.z,speed:t.speed,pace:t.pace,trotro:Boolean(t.service),door:t.opening??0,blocked:Boolean(t.blocked)})),
       {id:traffic.length,x:sideCar.group.position.x,z:sideCar.group.position.z,speed:sideSpeed,pace:2.35}],
     animals:animals.map((a,i)=>({id:i,kind:i?'sheep':'goat',x:a.group.position.x,z:a.group.position.z})),
   });
