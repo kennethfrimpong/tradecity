@@ -23,7 +23,7 @@ import { createRoutes } from './walk-routes.js';
 import { buildArcade } from './arcade.js';
 import { floorNumber, insideMall, mallLevels, mallStoreAt } from './mall-layout.js';
 import { mallPeople } from './mall-people.js';
-import { food } from './plate-view.js';
+import { buildWura } from './wura-dining.js';
 import { furnishMarket } from './market.js';
 import { loadStreetLife } from './street-life.js';
 import { loadPeople } from './visit-people.js';
@@ -37,8 +37,8 @@ import { inBounds, mallWing } from './mall-wing-layout.js';
 import { buildStreetAdverts } from './street-adverts.js';
 import { eastJunction } from './east-junction-layout.js';
 import { buildWestEnd } from './west-end.js';
-import { waakyeWura } from './accra-brand-catalog.js';
-import { waakyeDoorway as doorway, waakyeShop } from './district.js';
+
+import { waakyeShop } from './district.js';
 import { shopIdentity } from './shop-identity.js';
 
 export const counter = { x: .5, z: -4.1 };
@@ -362,122 +362,6 @@ function ground(b, m) {
   }
 }
 
-function storefront(b, m, logo) {
-  const { box, wall, block, mesh, line } = b;
-  const f = doorway.z;
-  const flat = { shadow: false };
-  const left = -5.12;
-  const right = 5.62;
-  const red = m.chalk.clone();
-  red.color.set(waakyeWura.color);
-  const white = m.chalk.clone();
-  white.color.set(waakyeWura.accent);
-  const frontSpan = (a, z, startY, endY, material) => {
-    wall((a + z) / 2, (startY + endY) / 2, f, z - a, endY - startY, .28, material);
-  };
-
-  wall(left, 1.77, -2.60, .27, 3.55, 10.58, m.cream);
-  wall(right, 1.77, -2.60, .27, 3.55, 10.58, m.cream);
-  wall(.25, 1.76, -7.89, 10.8, 3.52, .26, m.chalk);
-  wall(.24, 3.48, -2.5, 11.0, .27, 10.95, m.zinc);
-  frontSpan(left, -4.28, 0, 3.52, white);
-  frontSpan(-4.28, -1.37, 0, 1.01, red);
-  frontSpan(-1.37, doorway.left, 0, 3.52, white);
-  frontSpan(doorway.right, 2.68, 0, 3.52, white);
-  frontSpan(2.68, 5.02, 0, .99, red);
-  frontSpan(5.02, right, 0, 3.52, white);
-  frontSpan(left, right, 2.81, 3.52, white);
-  box(.25, -.063, -2.57, 10.64, .12, 10.72, m.insideTile, flat);
-  box(.457, .013, f + .09, 2.57, .05, .39, m.curb, flat);
-  box(.25, 3.64, 2.82, 11.44, .43, .23, white);
-  box(.25, 3.91, 2.82, 11.53, .14, .33, red);
-
-  for (const [left, right, base] of [[-4.28, -1.37, 1.01], [2.68, 5.02, .99]]) {
-    const center = (left + right) / 2;
-    const width = right - left;
-    box(center, base + .03, f + .16, width + .13, .115, .31, m.curb);
-    box(center, 2.79, f + .08, width + .06, .09, .20, m.darkGreen);
-    for (const x of [left, center, right]) {
-      box(x, (base + 2.79) / 2, f + .15, .053, 2.79 - base, .12, m.darkGreen);
-    }
-    box(center, 1.92, f + .16, width, .045, .09, m.darkGreen);
-    box(center, (base + 2.79) / 2, f - .014, width, 2.79 - base, .025, m.glass, flat);
-    for (let x = left + .22; x < right; x += .24) {
-      box(x, (base + 2.77) / 2, f + .05, .021, 2.77 - base, .025, m.iron);
-    }
-    for (const y of [1.26, 2.63]) box(center, y, f + .065, width, .035, .023, m.iron);
-  }
-
-  for (const x of [doorway.left, doorway.right]) {
-    box(x, 1.39, f + .17, .096, 2.78, .23, m.darkGreen);
-  }
-  box(.455, 2.765, f + .12, 2.51, .10, .22, m.darkGreen);
-  // Door leaf held open against the inside wall.
-  box(1.65, 1.33, 2.135, .08, 2.6, 1.20, m.darkGreen);
-  box(1.66, 1.64, 2.135, .087, 1.14, .93, m.glass, flat);
-  box(1.57, 1.01, 1.74, .13, .075, .055, m.silver);
-  block(1.66, 2.10, .09, 1.12, 0, 2.6);
-
-  const signCenter = logo ? 840 : 760;
-  const sign = paintedSign([
-    { text: waakyeShop.name, x:signCenter, y:77, size:108, color:waakyeWura.accent },
-    { text: 'WAAKYE  ·  RICE MEALS  ·  TAKEAWAY', x:signCenter, y:157, size:36, color:waakyeWura.accent },
-  ], waakyeWura.color,1520,195);
-  box(.28, 3.40, 2.942, 6.25, .813, .08, white);
-  mesh(new THREE.PlaneGeometry(6.13, .74), sign, .28, 3.40, 2.987, flat);
-  if (logo) mesh(new THREE.PlaneGeometry(.66, .66), logo, -2.32, 3.40, 2.991, flat);
-
-  // Corrugated canopy and its brackets are above the walkable doorway.
-  const clothRed = new THREE.MeshStandardMaterial({color:waakyeWura.color,roughness:.98,side:THREE.DoubleSide});
-  const clothWhite = new THREE.MeshStandardMaterial({color:waakyeWura.accent,roughness:.98,side:THREE.DoubleSide});
-  for (let i=0;i<28;i++) {
-    const width=10.98/28, x=-5.18+(i+.5)*width;
-    const fabric=i%2===0?clothWhite:clothRed;
-    box(x,2.94,3.54,width+.001,.032,1.57,fabric,{rotation:[.15,0,0]});
-    const hem=new THREE.Shape();
-    hem.moveTo(-width/2,0); hem.lineTo(width/2,0); hem.lineTo(width/2,-.079);
-    hem.quadraticCurveTo(0,-.177,-width/2,-.079); hem.closePath();
-    mesh(new THREE.ShapeGeometry(hem),fabric,x,2.837,4.316);
-  }
-  box(.29,2.828,4.306,11.03,.026,.03,m.rust);
-  for (const x of [-4.97, -1.21, 2.31, 5.33]) {
-    line([x, 2.3, 2.86], [x, 2.84, 4.13], .024, m.rust);
-    box(x, 2.904, 3.76, .068, .089, 1.3, m.rust);
-  }
-
-  box(.24, .05, 4.49, 3.41, .12, .49, m.curb, flat);
-  box(.24, -.005, 4.88, 3.81, .04, .40, m.curb, flat);
-  const frontBorder = new THREE.MeshStandardMaterial({color:0xac6745,roughness:.86});
-  const frontBand = new THREE.MeshStandardMaterial({color:0xc89f6e,roughness:.82});
-  for (const side of [-1,1]) for(let i=0;i<13;i++){
-    const xx=.25+side*(2.08+i*.239), zz=5.70+(i%2)*.095;
-    box(xx,.018,zz,.207,.008,.062,i%3?frontBorder:frontBand,flat);
-  }
-  for (const x of [-4.86, 5.1]) {
-    box(x, .17, 2.89, .5, .34, .11, m.skirting);
-    line([x + .08, 3.48, 2.94], [x + .08, .08, 2.94], .042, m.zinc);
-  }
-  const fascia = paintedSign([
-    { text: 'WAAKYE', y: 68, size: 67, color: waakyeWura.color },
-    { text: 'SILVER  ·  GOLD  ·  PLATINUM', y: 162, size: 33, color: waakyeWura.color },
-  ], waakyeWura.accent, 528, 230);
-  mesh(new THREE.PlaneGeometry(.88, .68), fascia, -1.63, .77, 5.13, { shadow: false, rotation: [-.11, 0, 0] });
-  box(-1.63, .6, 5.07, .95, 1.06, .09, m.oak, { rotation: [-.11, 0, 0] });
-  line([-1.99, .03, 4.81], [-1.99, .98, 5.05], .035, m.oak);
-  line([-1.24, .03, 4.81], [-1.24, .98, 5.05], .035, m.oak);
-  block(-1.63, 5.0, 1, .51, 0, 1.1);
-  const blade=paintedSign([
-    {text:'WAAKYE',y:60,size:71,color:waakyeWura.accent},
-    {text:'WURA',y:145,size:79,color:waakyeWura.accent},
-  ],waakyeWura.color,490,210);
-  box(4.82,2.64,3.58,.122,.51,1.22,m.oak);
-  for(const side of [-1,1])mesh(new THREE.PlaneGeometry(1.15,.46),blade,4.82+side*.068,2.64,3.58,{shadow:false,rotation:[0,side*Math.PI/2,0]});
-  if(waakyeShop.real&&!waakyeShop.real.preview){
-    const marker=paintedSign([{text:'REAL SHOP',y:49,size:58,color:'#e1faea'}],'#194f3d',460,111);
-    mesh(new THREE.PlaneGeometry(1.02,.31),marker,-1.58,1.65,2.93,flat);
-  }
-}
-
 function outdoorDetails(b, m) {
   const { box, cylinder, ellipsoid, mesh, line, block } = b;
   for (const x of [-13.65, 12.2]) {
@@ -567,149 +451,22 @@ function outdoorDetails(b, m) {
   }
 }
 
-function interior(b, m, scene, logo) {
-  const { box, mesh, cylinder, ellipsoid, block, line } = b;
-  const flat = { shadow: false };
-  box(.27, .44, -7.731, 10.6, .88, .035, m.skirting, flat);
-  box(-4.969, .42, -2.53, .045, .84, 10.4, m.skirting, flat);
-  box(5.467, .42, -2.53, .045, .84, 10.4, m.skirting, flat);
-  for (let y = 1.18; y <= 1.99; y += .24) {
-    for (let x = -4.71; x <= 5.1; x += .27) {
-      box(x, y, -7.70, .264, .234, .031, m.wallTile, flat);
-    }
+// A small, static panoramic texture avoids another full-screen shader pass.
+function eveningSky(){
+  const canvas=document.createElement('canvas');
+  canvas.width=1536;canvas.height=768;
+  const ctx=canvas.getContext('2d'),g=ctx.createLinearGradient(0,0,0,399);
+  for(const [t,color] of [[0,'#101836'],[.64,'#243662'],[.87,'#3d5177'],[1,'#786475']])g.addColorStop(t,color);
+  ctx.fillStyle=g;ctx.fillRect(0,0,1536,768);
+  const random=seeded(948);
+  for(let i=0;i<1350;i++){
+    const x=random()*1536,y=random()*350;
+    ctx.fillStyle='rgba(228,236,255,'+(.25+.72*random())*Math.sin(y/136)+')';
+    ctx.fillRect(x,y,random()*1.3+.4,1.3);
   }
-  box(.271, 3.332, -2.5, 10.63, .027, 10.62, m.chalk, flat);
-
-  function table(x, z, chairs = 2) {
-    box(x, .755, z, 1.16, .061, .85, m.laminate);
-    box(x, .701, z, 1.11, .04, .79, m.oak);
-    for (const dx of [-.47, .47]) for (const dz of [-.34, .34]) {
-      box(x + dx, .36, z + dz, .061, .72, .071, m.iron);
-    }
-    block(x, z, 1.17, .86, 0, .8, true);
-    for (let i = 0; i < chairs; i++) {
-      const back = i === 0 ? 1 : -1;
-      const zz = z + back * .69;
-      block(x, zz, .5, .49, 0, .91);
-      if (x !== 3.57 || back < 0) b.seat(x, 0, z + back * .76, back > 0 ? 0 : Math.PI, 'chair');
-    }
-    box(x - .16, .818, z - .18, .16, .11, .115, m.cloth);
-    box(x + .12, .819, z - .18, .086, .12, .072, m.plastic);
-    cylinder(x + .12, .889, z - .18, .038, .045, .022, m.red);
-  }
-
-  table(-3.35, .58);
-  table(-3.38, -2.25);
-  table(3.57, .64);
-  table(3.70, -2.1);
-  for (const x of [-4.81, 5.22]) {
-    box(x, 1.32, -4.77, .22, .52, .42, m.iron);
-    box(x, 1.43, -4.516, .2, .1, .019, m.plastic);
-  }
-
-  // Service counter, display guard and trays.
-  box(.70, .47, -5.31, 6.40, .94, 1.29, m.tileGreen);
-  box(.70, .96, -5.31, 6.61, .07, 1.37, m.laminate);
-  box(.70, .11, -4.658, 6.46, .19, .07, m.darkGreen);
-  box(.70, .77, -4.648, 6.45, .024, .036, m.silver);
-  block(.70, -5.31, 6.53, 1.38, 0, 1.04, true);
-  for (const x of [-2.12, -.40, 1.32, 3.05]) {
-    box(x, 1.245, -5.04, .043, .55, .048, m.silver);
-  }
-  box(.46, 1.48, -5.04, 5.23, .045, .048, m.silver);
-  box(.46, 1.215, -5.04, 5.20, .50, .019, m.glass, flat);
-  box(.46, 1.50, -5.30, 5.19, .020, .54, m.glass, flat);
-
-  for (let i = 0; i < 6; i++) {
-    const x = -1.83 + i * .72;
-    box(x, 1.018, -5.37, .617, .067, .53, m.silver);
-    box(x, 1.059, -5.37, .57, .032, .48, m.iron);
-    for (const sign of [-1, 1]) {
-      box(x + .294 * sign, 1.077, -5.37, .029, .058, .54, m.silver);
-      box(x, 1.077, -5.37 + .258 * sign, .614, .06, .027, m.silver);
-    }
-    const serving=food(['rice-1','egg','plantain','spaghetti','wele','gari'][i]);
-    const bounds=new THREE.Box3().setFromObject(serving);
-    const scale=.50/(bounds.max.x-bounds.min.x);
-    serving.scale.multiplyScalar(scale);
-    serving.rotation.y=(i%3-1)*.19;
-    serving.position.set(x,1.08,-5.37);
-    scene.add(serving);
-  }
-  box(2.82, 1.048, -5.41, .31, .13, .22, m.iron);
-  box(2.83, 1.128, -5.38, .25, .027, .18, m.window);
-  for (let i = 0; i < 5; i++) cylinder(3.36, 1.036 + i * .017, -5.42, .14, .115, .033, m.cloth, flat, 16);
-
-  box(.35, .84, -7.3, 8.95, .067, .75, m.silver);
-  box(.33, .38, -7.41, 8.9, .10, .62, m.iron);
-  box(.33, 1.88, -7.58, 8.84, .048, .43, m.iron, flat);
-  for (const x of [-3.98, -2.52, 2.92, 3.60, 4.27]) {
-    cylinder(x, 1.01, -7.27, .224, .19, .32, m.silver);
-    cylinder(x, 1.18, -7.27, .236, .249, .041, m.silver, flat);
-    cylinder(x, 1.226, -7.27, .053, .074, .061, m.iron, flat);
-  }
-  for (let i = 0; i < 16; i++) {
-    cylinder(4.11 - i * .14, 1.969, -7.54, .054, .047, .14, i % 4 ? m.cloth : m.red, flat, 8);
-  }
-
-  const boardCenter = logo ? 530 : 470;
-  const board = paintedSign([
-    { text: 'WAAKYE WURA', x:boardCenter, y: 65, size: 42, color: waakyeWura.accent, weight: 760 },
-    { text: 'Choose your pack', x:boardCenter, y: 157, size: 82, color: waakyeWura.accent },
-    { text: 'SILVER  ·  GOLD  ·  DIAMOND  ·  PLATINUM', x:boardCenter, y: 264, size: 36, color: waakyeWura.accent, weight: 720 },
-  ], waakyeWura.color, 940, 330);
-  box(.26, 2.64, -7.64, 4.96, .98, .08, m.oak);
-  mesh(new THREE.PlaneGeometry(4.82, .88), board, .26, 2.64, -7.595, flat);
-  if (logo) mesh(new THREE.PlaneGeometry(.67, .67), logo, -1.67, 2.64, -7.591, flat);
-  const sidesBoard = paintedSign([
-    { text: 'SIDES', y: 42, size: 51, color: '#6d3123' },
-    { text: 'Egg  ·  Gari', y: 112, size: 38, color: '#30392d', weight: 600 },
-    { text: 'Wele  ·  Plantain', y: 173, size: 35, color: '#30392d', weight: 600 },
-  ], '#ded0af', 430, 230);
-  box(-3.66, 2.57, -7.65, 1.58, .82, .06, m.oak);
-  mesh(new THREE.PlaneGeometry(1.51, .76), sidesBoard, -3.66, 2.57, -7.615, flat);
-  const riceBoard=paintedSign([
-    {text:'RICE MEALS',y:46,size:48,color:'#6d3123'},
-    {text:'Plain rice  ·  Jollof',y:113,size:34,color:'#383128'},
-    {text:'Fried rice & chicken',y:174,size:34,color:'#383128'},
-  ],'#ded0af',440,230);
-  box(4.17,2.57,-7.65,1.64,.82,.065,m.oak);
-  mesh(new THREE.PlaneGeometry(1.55,.76),riceBoard,4.17,2.57,-7.61,flat);
-  for (const [x,z] of [[4.64,-6.81], [4.64,-7.09]]) {
-    for (let i = 0; i < 5; i++) box(x, .907 + i*.041, z, .34, .031, .24, m.paper);
-  }
-  for (const x of [-3.30, 3.54]) {
-    line([x-.62, 3.30, -2.39], [x-.62, 3.19, -2.39], .028, m.iron);
-    line([x+.62, 3.30, -2.39], [x+.62, 3.19, -2.39], .028, m.iron);
-    box(x, 3.16, -2.39, 1.52, .085, .23, m.iron);
-    box(x, 3.108, -2.39, 1.43, .026, .17, m.lamp, flat);
-  }
-  box(.58, 3.18, -4.38, 2.45, .096, .24, m.iron);
-  box(.58, 3.127, -4.38, 2.33, .018, .18, m.lamp, flat);
-
-  const warm = new THREE.PointLight(0xffe0b5, 24, 12, 1.65);
-  warm.position.set(.55, 2.51, -4.2);
-  scene.add(warm);
-  const bounce = new THREE.PointLight(0xffecd2, 17, 10, 1.6);
-  bounce.position.set(-1.5, 2.27, -.65);
-  scene.add(bounce);
-
-  const fan = new THREE.Group();
-  fan.position.set(-.95, 2.9, -.67);
-  cylinder(-.95, 3.115, -.67, .024, .027, .36, m.iron, flat);
-  const motor = new THREE.Mesh(new THREE.CylinderGeometry(.108,.13,.15,12),m.zinc);
-  fan.add(motor);
-  for (let i = 0; i < 3; i++) {
-    const mount = new THREE.Group();
-    mount.rotation.y = Math.PI * 2 * i / 3;
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(.64,.018,.12),m.zinc);
-    blade.position.x = .37;
-    blade.rotation.x = .15;
-    mount.add(blade);
-    fan.add(mount);
-  }
-  scene.add(fan);
-  return fan;
+  const texture=new THREE.CanvasTexture(canvas);
+  texture.mapping=THREE.EquirectangularReflectionMapping;texture.colorSpace=THREE.SRGBColorSpace;
+  return texture;
 }
 
 export async function buildVisitWorld(scene, anisotropy) {
@@ -751,7 +508,7 @@ export async function buildVisitWorld(scene, anisotropy) {
     map.anisotropy=anisotropy;
     waakyeMark=new THREE.MeshStandardMaterial({ map, roughness:.9 });
   }
-  storefront(builder, m, waakyeMark);
+  const kitchenSteam=buildWura(builder,scene,waakyeMark);
   outdoorDetails(builder, m);
   const mallLift=buildArcade(builder,m,scene,paintedSign);
   buildMarketLane(builder,m,paintedSign);
@@ -765,7 +522,7 @@ export async function buildVisitWorld(scene, anisotropy) {
   const setEastNight = buildEastJunction(builder,m,paintedSign,scene);
   buildPavementTraders(builder, m);
   const adverts = buildStreetAdverts(builder);
-  const fan = interior(builder, m, scene, waakyeMark);
+
   const collision = builder.finish();
   const districtGroup=new THREE.Group();
   const districtBuilder=sceneBuilder(districtGroup,true);
@@ -785,7 +542,7 @@ export async function buildVisitWorld(scene, anisotropy) {
   const findRoute=(from,dest,pedestrian=false,level=0)=>routes[level](from,dest,pedestrian);
 
   const daylightSky = scene.background;
-  const nightSky = new THREE.Color(0x26344b);
+  const nightSky = eveningSky();
   // The HDR sky is a midday photo, so at dawn and dusk a dome just inside the far plane multiplies
   // it: the horizon warms toward the sun and the sky overhead cools. Anything in front hides it.
   const skyTint = new THREE.Mesh(new THREE.SphereGeometry(118, 32, 16), new THREE.ShaderMaterial({
@@ -827,6 +584,12 @@ export async function buildVisitWorld(scene, anisotropy) {
   for(const x of [51,69,82,95,111])for(const z of [230,242,252,264,273]){
     const fixture=new THREE.PointLight(z===264?0x7abaff:z===273?0xff957a:0xffeddc,55,19,1.76);
     fixture.position.set(x,7.1,z);scene.add(fixture);
+  }
+  // The same pooled lamps follow visitors between the entrance, island
+  // and till. Keep physical people lit along the full length of the gallery.
+  for(const x of [9.4,18.8]){
+    const pendant=new THREE.PointLight(0xffdec3,10,7,1.65);
+    pendant.position.set(x,3.16,28.83);scene.add(pendant);
   }
   const anchors=[];
   scene.traverse(o=>{if(o.isPointLight&&o!==shopFill&&o!==gardenLight)anchors.push({source:o,point:o.getWorldPosition(new THREE.Vector3())});});
@@ -944,20 +707,22 @@ export async function buildVisitWorld(scene, anisotropy) {
     scene.background = elevation < -.09 ? nightSky : daylightSky;
     // Golden hour: the low sun warms up and the haze picks up its colour; midday stays crisp.
     const golden = elevation > -.09 ? 1 - THREE.MathUtils.smoothstep(elevation, .04, .42) : 0;
-    scene.backgroundIntensity = .11 + .68*light;
+    scene.backgroundIntensity = elevation < -.09 ? .72 : .11 + .68*light;
     scene.environmentIntensity = .23 + .19*light;
-    skyFill.intensity = .47 + .17*light;
+    skyFill.intensity = .72 - .08*light;
     skyFill.color.copy(noonSky).lerp(warmSky, golden).lerp(moonSky, 1-light);
-    sun.intensity = .19 + 2.86*light;
+    sun.intensity = .37 + 2.68*light;
     lightDirection.set(15*Math.cos((hour-6)*Math.PI/12),5+19*Math.max(0,elevation),9);
-    sun.color.copy(noonSun).lerp(goldenSun, golden);
-    scene.fog.color.copy(elevation < -.09 ? nightHaze : noonHaze.clone().lerp(goldenHaze, golden));
+    sun.color.copy(noonSun).lerp(goldenSun,golden).lerp(moonSky,1-light);
+    scene.fog.color.copy(noonHaze).lerp(goldenHaze,golden).lerp(nightHaze,1-light);
     // Sky colour follows the sun: orange low toward it, lavender overhead, deeper as the light goes.
     skyTint.visible = golden > .01 && elevation >= -.09;
     skyTint.material.uniforms.sunDir.value.copy(lightDirection);
     skyTint.material.uniforms.horizon.value.copy(white).lerp(duskHorizon, golden);
     skyTint.material.uniforms.zenith.value.copy(white).lerp(duskZenith, golden).multiplyScalar(.55 + .45 * light);
     nightStrength=1-light;
+    districtGroup.userData.night=nightStrength;
+    for(const a of anchors)if(a.source.userData.pier)a.source.intensity=nightStrength*8;
     for(const lamp of floodlights)lamp.intensity=185*nightStrength;
     for (const lamp of streetLamps) lamp.intensity=62*nightStrength;
     setEastNight(nightStrength);
@@ -1017,7 +782,7 @@ export async function buildVisitWorld(scene, anisotropy) {
     raceScene.children.push(...scenery,...actors);
     renderer.render(raceScene,camera);
   }
-  return { ...collision, ...people, renderRace, districtGroup, courseLife, setCourseWind(wind){lakesideCourse.setWind(wind);courseLife.setWind(wind);}, fan, cameraAt, findRoute, fameWall:parkFeatures.fameWall,setMazeMarks:parkFeatures.setMazeMarks, mallLift, setHour, speech, talkers, setQuality, trackLight, ambientCount:mallCast.ambientCount,
+  return { ...collision, ...people, renderRace, districtGroup, courseLife, setCourseWind(wind){lakesideCourse.setWind(wind);courseLife.setWind(wind);}, kitchenSteam, cameraAt, findRoute, fameWall:parkFeatures.fameWall,setMazeMarks:parkFeatures.setMazeMarks, mallLift, setHour, speech, talkers, setQuality, trackLight, ambientCount:mallCast.ambientCount,
     setGolfView(onCourse,height=0){
       // Keep the fairway legible when scouting from high above the course.
       scene.fog.density=height>25?Math.min(.0047,.36/height):onCourse?.0047:.013;

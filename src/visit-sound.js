@@ -32,7 +32,7 @@ const LEVELS = {
 };
 // How busy the distant town sounds from each area.
 const TOWN = { street: 1, market: .8, garden: .5, arcade: .5, kitchen: .6 };
-const FROZY_CART = [7.75, 6.65], HAWKER = [20.35, 33.88];
+const FROZY_CART = [7.75, 6.65], HAWKER = [20.35,35.93];
 const spread = (min, max) => min + Math.random() * (max - min);
 
 // Which beds play, and how loud, in each area. Street splits into day and night by the clock.

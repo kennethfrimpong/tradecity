@@ -395,7 +395,7 @@ export function playStation(scene,dialog,station,audio,resultMusic,match){
   return {
     clearPad(){pressed=null;s.hold=0;hint.textContent=originalHint;},
     gamepad(p){
-      const text=(beat?'':'Left stick · ')+(basket||darts?'Hold R2 and release':'R2 '+label);
+      const text=(beat?'':'Left stick · ')+(basket||darts?'Hold '+p.glyph(7)+' and release':p.glyph(7)+' '+label);
       if(hint.textContent!==text)hint.textContent=text;
       const gain=darts?1.23:k==='hockey'?4.8:2.9;
       side=limit(side-p.x*p.dt*gain);depth=limit(depth-p.y*p.dt*gain);

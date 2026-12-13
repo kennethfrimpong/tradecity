@@ -131,6 +131,7 @@ export function createArenaMatches({send,now=Date.now}){
       if(p.parkEvent||p.table||typeof m.kind!=='string'||!present(p,m.kind))return note(p,'Move to the game station first.');
       r=map.get(m.kind);
       if(m.invite&&r?.id!==m.invite)return note(p,'This invitation has expired.');
+      if(m.watch&&r?.phase!=='playing')return note(p,'No live match yet.');
       if(!r){
         r={id:randomUUID(),phase:'lobby',kind:m.kind,room,seats:[],spectators:new Set(),expiry:time+240000};
         map.set(m.kind,r);
@@ -140,8 +141,7 @@ export function createArenaMatches({send,now=Date.now}){
       else if(r.phase==='playing'||r.seats.length>=maxSeats(r.kind)){
         if(!m.watch)return note(p,'Match in progress. Watch this round or try again later.');
         r.spectators.add(p);
-      }else if(m.watch)return note(p,'No live match yet.');
-      else{
+      }else{
         if(r.phase==='finished')return note(p,'Waiting for a rematch.');
         r.seats.push(entrant(p));
       }

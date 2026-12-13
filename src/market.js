@@ -257,10 +257,6 @@ export async function furnishMarket(scene) {
   for(const [z,height,angle] of [[33.59,3.53,.29],[36.53,3.73,-1.20]])place('palm',0,.45,z,height,angle);
   for(const [x,y,z,height,angle] of [[-.54,.45,34.67,.84,1.2],[.39,.45,35.63,1.11,2.6],[-3.3,4.58,25.91,.86,.47],
     [3.3,4.58,25.91,.93,-.4],[-10.37,8.71,44.97,1.20,.83],[10.37,8.71,44.97,1.21,-.76]])place('plant',x,y,z,height,angle);
-  for (const [x,z] of [[-3.35,.58],[-3.38,-2.25],[3.57,.64],[3.70,-2.1]]) {
-    place('chair',x,0,z+.76,.86,Math.PI);
-    place('chair',x,0,z-.76,.86,0);
-  }
   for(const [x,y,z,angle] of [[5.9,.01,4.43,.14],[6.62,.01,4.32,-.08],[6.62,.32,4.32,-.1],[-5.25,.0,4.39,.36]]) {
     place('crate',x,y,z,.31,angle);
     place('fruit',x,y+.26,z,.155,angle+.45);

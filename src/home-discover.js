@@ -31,7 +31,7 @@ export function loadEdition(){
     }).catch(()=>defaultLayout);
 }
 
-export function discoverTiles({image,spawnHref,arrow,price},layout=defaultLayout){
+export function discoverTiles({image,spawnHref,arrow},layout=defaultLayout){
   const count=layout.lead.length;
   function tile(key,i,hero=false){
     const s=cards[key];
@@ -51,7 +51,7 @@ export function discoverTiles({image,spawnHref,arrow,price},layout=defaultLayout
     const target=s.action?'type="button" aria-haspopup="dialog" data-action="'+s.action+'"':'href="'+spawnHref(s.arrival)+'"';
     const title=hero?s.title:s.shipping?s.name:s.title;
     const label=hero?'Featured · '+s.name:s.shipping?'Store spotlight':s.name;
-    const cta=key==='host'?'From '+price:!hero&&s.shipping?s.shipping:s.cta;
+    const cta=!hero&&s.shipping?s.shipping:s.cta;
     return `<${tag} class="discover-card ${hero?'feature':i!=null?'spotlight':''}" ${target}
       ${i!=null?'data-slide="'+i+'"':''} ${i?'inert aria-hidden="true"':''}>
       <img src="${photo}" alt="" decoding="async" fetchpriority="${hero&&!i?'high':'auto'}">

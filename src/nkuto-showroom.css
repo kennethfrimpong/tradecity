@@ -96,3 +96,40 @@
     & .nh-brand strong{font-size:24px}
   }
 }
+
+#shop-counter.nh-open .nh-room[data-view=catalog]{
+  background:#24140787;
+  & .nh-touch{display:none}
+  & .nh-collection{position:absolute;inset:var(--top) var(--edge) var(--bot);margin:auto;width:min(1070px,100% - var(--edge)*2);
+    display:grid;grid-template-rows:auto auto minmax(0,1fr);background:var(--cream);color:var(--ink);
+    border-radius:26px;box-shadow:0 20px 80px #1f0e0859;padding:clamp(18px,2.4vw,36px);gap:20px}
+  & header,& header>div:last-child,& nav{display:flex;gap:8px;align-items:center}
+  & header{justify-content:space-between;background:transparent;border:0;padding:0}
+  & header small{margin:0 0 5px;color:#885d37;letter-spacing:.19em}
+  & nav{overflow:auto;padding:3px;flex-shrink:0}
+  & nav button,& header button{white-space:nowrap;background:#f1e3d0;color:var(--ink);box-shadow:none;border:none}
+  & nav button[aria-pressed=true],& header button.nh-yes{color:white;background:#482918}
+  & .nh-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-content:start;grid-auto-rows:max-content;gap:23px 14px;
+    overflow:auto;overscroll-behavior:contain;padding:5px}
+  & .nh-card{height:auto;min-height:max-content;box-shadow:none;border:0;flex-direction:column;align-items:start;justify-content:start;padding:0;
+    text-align:left;font-size:14px;background:transparent;color:inherit;gap:4px;border-radius:14px}
+  & .nh-card img{flex:none;width:100%;aspect-ratio:1;object-fit:cover;border-radius:15px;background:#ebdfcf;margin-bottom:7px}
+  & .nh-card strong{font:normal 22px/1.12 Georgia,serif}
+  & .nh-card span{color:#7b5439;font-weight:500;font-size:13px}
+  & .nh-card b{margin-top:auto;padding:5px 0}
+  & .nh-card:hover strong{text-decoration:underline}
+  @media(max-width:930px){& .nh-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+  @media(max-width:620px){
+    & .nh-collection{inset:0;width:100%;border-radius:0;gap:10px;padding:var(--top) 12px var(--bot)}
+    & .nh-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    & header button,& nav button{padding:9px 12px;font-size:13px}
+    & h2{font-size:23px}
+    & .nh-card strong{font-size:20px}
+  }
+  @media(max-height:500px){
+    & .nh-collection{gap:4px;padding:8px 15px}
+    & .nh-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+    & h2{font-size:22px}
+    & .nh-card img{height:94px}
+  }
+}

@@ -31,14 +31,14 @@ const entries = [
 
 // The east storefront opens directly onto the concourse. +Z in the fixture
 // plan points back out to the mall, the opposite of city +X.
-export const haven={left:5.38,right:15.38,front:22.54,back:35.12,x:10.38,z:28.83,
-  scaleX:12.58/13,scaleZ:10/17.6};
+export const haven={left:5.38,right:22.98,front:22.54,back:35.12,x:14.18,z:28.83,
+  scaleX:12.58/13,scaleZ:1};
 export const havenLocal=(x,z)=>({x:(z-haven.z)/haven.scaleX,z:(haven.x-x)/haven.scaleZ});
 export const havenPoint=(x,z)=>[haven.x-z*haven.scaleZ,haven.z+x*haven.scaleX];
 export const arcadeShopfrontX = 6.88;
 export const arcadeShops = entries.map(([level,wing,bay,id,name,category,color,display,products])=>{
-  if(id==='skin-gourmet')return {id,name,category,level,wing,x:haven.x,z:haven.z,point:[12.92,28.83],
-    look:[14.84,28.83],bounds:haven,color,display,products,food:false,mall:true,flagship:true};
+  if(id==='skin-gourmet')return {id,name,category,level,wing,x:haven.x,z:haven.z,point:havenPoint(0,-5.28),
+    look:havenPoint(0,-7.63),bounds:haven,color,display,products,food:false,mall:true,flagship:true};
   const z=bay===0?30.35:38.95;
   return { id,name,category,level,wing,x:wing*9.05,z,point:[wing*8.55,z],look:[wing*10.69,z],color,display,products,
     food:['food','coffee','drinks'].includes(display),mall:true };

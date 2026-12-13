@@ -54,10 +54,11 @@ export function gameShelf(root){
     }
   }
   let mode=0;
+  const normalized=text=>text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
   function filter(){
-    const q=input.value.trim().toLowerCase();
+    const q=normalized(input.value.trim());
     for(const [i,b] of buttons.entries())b.setAttribute('aria-pressed',String(i===mode));
-    for(const item of rows)item.li.hidden=!!((mode===1&&item.arcade)||(mode===2&&!item.arcade)||!item.text.includes(q));
+    for(const item of rows)item.li.hidden=!!((mode===1&&item.arcade)||(mode===2&&!item.arcade)||!normalized(item.text+' '+item.li.firstElementChild?.textContent).includes(q));
     for(const section of sections)section.hidden=!section.querySelector('li:not([hidden])');
     empty.hidden=sections.some(s=>!s.hidden);root.scrollTop=0;
   }

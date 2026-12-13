@@ -79,8 +79,8 @@ export const eastBuildings = [
 export const eastApproachBuildings = [
   ['junction-01', 21.9, -1.8, 8.9, 9.25, 1, 1, '#cfb18f', 'veranda'],
   ['junction-02', 30.4, -1.2, 7.0, 8.25, 2, 1, '#b5a18a', 'balcony'],
-  ['junction-03', 18.7, 25.8, 6.2, 7.5, 1, -1, '#c3b293', 'studio'],
-  ['junction-04', 30.4, 25.86, 6.7, 7.3, 1, -1, '#b29175', 'studio'],
+  ['junction-03', 28.27, 25.8, 5.62, 7.5, 1, -1, '#c3b293', 'studio'],
+  ['junction-04', 34.18, 25.86, 6.0, 7.3, 1, -1, '#b29175', 'studio'],
 ];
 export const eastShopHeight = 3.72;
 
@@ -98,6 +98,7 @@ export function inEastJunction(x, z, margin = 0) {
   if (x < eastJunction.left || x > eastJunction.right - margin) return false;
   const [main, side, lantern] = eastBlocks;
   if (z >= lantern[1]) return x >= lantern[0] + margin && z <= lantern[3] - margin;
+  if (z >= side[1] && z < 29.6) return true;
   if (z >= side[1]) return x >= side[0] + margin;
   return z >= main[1] + margin && (x >= side[0] + margin || z <= main[3] - margin);
 }

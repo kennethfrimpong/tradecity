@@ -24,12 +24,14 @@ function addPicker(row){
     }catch{picker.value=manual;return;}
     location.reload();
   });
-  row.append(picker);
+  const wrap=document.createElement('span');
+  wrap.className='language-choice';wrap.dataset.language=language.toUpperCase();
+  wrap.append(picker);row.append(wrap);
 }
 
 // Only localise authored UI surfaces. Don't inspect free text, descriptions,
 // chat, player rosters, product cards or the WebGL canvas.
-const labels='.lobby-intro h1,.lobby-intro h1 span,.lobby-intro p,.lobby-intro a,.home-lobby-actions>*,.home-lobby-districts button,.discover-card>strong,.discover-card>span,.home-profile small,.home-profile button,.home-games-dialog h3,.home-games-body h3,dialog h1,dialog h2,dialog .game-start small,dialog .shelf-rules,dialog .game-tools input,dialog button,dialog summary,dialog label,dialog .pad-hint,.pad-key b,.haven-service span,.haven-service button,.seek-controls button,.visit-hud button,.player-actions button,.player-secondary,.player-text,.arrival-kicker,dialog .rec-tab,dialog .rec-control,dialog .rec-primary,dialog .account-copy';
+const labels='.home-games-all,.lobby-intro h1,.lobby-intro h1 span,.lobby-intro p,.lobby-intro a,.home-lobby-actions>*,.home-lobby-districts button,.discover-card>strong,.discover-card>span,.home-profile small,.home-profile button,.home-games-dialog h3,.home-games-body h3,dialog h1,dialog h2,dialog .game-start small,dialog .shelf-rules,dialog .game-tools input,dialog button,dialog summary,dialog label,dialog .pad-hint,.pad-key b,.haven-service span,.haven-service button,.seek-controls button,.visit-hud button,.player-actions button,.player-secondary,.player-text,.arrival-kicker,dialog .rec-tab,dialog .rec-control,dialog .rec-primary,dialog .account-copy';
 const skip='[translate=no],[contenteditable],.rec-players,.shop-product,.shop-card,.room-members,.friends-list,.profile-name,.product-description,.chat-message';
 function label(element){
   if(element.closest(skip))return;

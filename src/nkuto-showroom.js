@@ -34,9 +34,39 @@ export function showroom(dialog,bag,art,cue,id){
   const panel=h('div.nh-panel'),status=h('div.nh-status',{role:'status',hidden:true});
   const overlay=h('div.nh-room',surface,panel,status);
   dialog.replaceChildren(overlay);dialog.classList.add('nh-open');
-  const walk=()=>dialog.close();
+  let inCollection=id==='catalog',filter='all',scroll=0,focusId;
+  const walk=()=>inCollection&&mode!=='catalog'?collection():dialog.close();
+  on(dialog,'cancel',e=>{
+    if(inCollection&&mode!=='catalog'){e.preventDefault();collection();}
+  });
+  function collection(){
+    screen('catalog');inCollection=true;
+    const list=h('div.nh-grid'),nav=h('nav',{'aria-label':'Product categories'});
+    const bagButton=button('Bag · '+bag.count(),()=>{scroll=list.scrollTop;focusId=null;showBag();},'.nh-yes');
+    const top=h('header',h('div',h('small','NKUTO HAVEN'),h('h2','The collection')),
+      h('div',bagButton,button('Close',()=>dialog.close())));
+    const sheet=h('section.nh-collection',top,nav,list);
+    panel.append(sheet);
+    function paint(){
+      const cards=bays.filter(b=>filter==='all'||b.form===filter).map(b=>{
+        const p=b.product;
+        return h('button.nh-card',{type:'button',dataset:{bay:b.id},onclick:()=>{
+          scroll=list.scrollTop;focusId=b.id;inspect(b);
+        }},h('img',{alt:'',src:catalogThumbnail(p.images[0]),decoding:'async'}),
+          h('strong',b.title),h('span',p.unit),h('b',p.unavailable?'Sold out':cash(p.price)));
+      });
+      list.replaceChildren(...cards);
+      list.scrollTop=scroll;
+      for(const b of nav.children)b.setAttribute('aria-pressed',String(b.dataset.form===filter));
+    }
+    for(const [form,name] of [['all','All'],['jar','Shea butter'],['dropper','Oils'],['lip','Lip care'],['gift','Gifts']]){
+      nav.append(h('button',{type:'button',dataset:{form},onclick:()=>{filter=form;scroll=0;paint();}},name));
+    }
+    paint();
+    (list.querySelector('[data-bay="'+focusId+'"]')??(focusId===null?bagButton:list.firstChild))?.focus({preventScroll:true});
+  }
   function screen(name){
-    grab=null;mode=name;overlay.dataset.view=name;panel.replaceChildren();
+    surface.tabIndex=name==='item'?0:-1;grab=null;mode=name;overlay.dataset.view=name;panel.replaceChildren();
     status.hidden=true;selected=null;photo=-1;
   }
   function updateBag(){art.fill(bag.lines());}
@@ -89,7 +119,7 @@ export function showroom(dialog,bag,art,cue,id){
         h('div',h('b',p.name),h('p',cash(p.price*qty)),merchantLink(p)),
         h('div.nh-qty',{dataset:{qty:id}},remove,h('span',qty),add));
     });
-    const done=button('Back to store',walk,'.nh-yes');
+    const done=button('Back to store',()=>dialog.close(),'.nh-yes');
     panel.append(h('section.nh-sheet',h('div.nh-heading',h('h2','Shopping bag'),button('Back',walk)),
       rows.length?rows:h('p','Pick up an item at a shelf to add it here.'),
       h('div.nh-spec','Estimated subtotal',h('strong',cash(bag.total()))),
@@ -134,7 +164,7 @@ export function showroom(dialog,bag,art,cue,id){
     }
   }
   const item=bays.find(b=>b.id===id);
-  if(item)inspect(item);else showBag();
+  if(inCollection)collection();else if(item)inspect(item);else showBag();
   return {render,gamepad,disconnect(){pad.turn=pad.tilt=0;},
     dispose(){scope.abort();art.releaseHeld();dialog.classList.remove('nh-open');overlay.remove();}};
 }

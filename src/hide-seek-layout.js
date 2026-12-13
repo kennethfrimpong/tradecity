@@ -54,8 +54,8 @@ export const huntShutters=[[20.5,39.9],[29.2,39.7],[31.7,34.8]];
 const marketCover=[
   [14.1,38.02,.35,5.76,0,2.7],[33.7,35.4,.32,10.4,0,3.2],
   [19.15,40.65,10.3,.32,0,3.3],[30.95,40.65,5.9,.32,0,3.3],
-  [22.35,39.88,2.24,.63,0,.75],[20.2,35.21,3.55,1.55,0,.28],
-  [28.65,35.21,3.55,1.55,0,.28],[20.2,35.92,.10,.10,0,3],
+  [22.35,39.88,2.24,.63,0,.75],[20.2,37.26,3.55,1.55,0,.28],
+  [28.65,35.21,3.55,1.55,0,.28],[20.2,37.97,.10,.10,0,3],
   [16.15,42.6,1,1,0,.51],[25.08,43.9,.14,.14,0,3],[26.87,54.1,.14,.14,0,3],
 ];
 // Server sight tests include the lane walls and the closed Palm Court storefronts.
@@ -95,7 +95,9 @@ const interiors=[mall,haven,mallWing,{left:41,right:121,front:224,back:279},
   {left:-5.4,right:5.9,front:-7.6,back:2.6},...businesses.map(b=>b.bounds),
   ...booths.map(({x,z,span})=>({left:x-2.9,right:x+2.9,front:z-span/2,back:z+span/2}))];
 export function compactHunter(x,z){
-  return interiors.some(b=>x>b.left-.86&&x<b.right+.86&&z>b.front-.86&&z<b.back+.86);
+  // The east face of the gallery is a solid wall. Its exterior is the
+  // through lane, so the doorway transition must stay on the mall side.
+  return interiors.some(b=>x>b.left-.86&&x<b.right+(b===haven?0:.86)&&z>b.front-.86&&z<b.back+.86);
 }
 
 // Façade runs surveyed against city-cover. Each plane has clear ground at

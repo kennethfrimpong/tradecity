@@ -122,7 +122,7 @@ export function eastField(scene,dialog,audio,music,match){
     gamepad(p){
       if(phase==='ready'){
         x=clamp(x-p.x*p.dt*1.52);y=clamp(y-p.y*p.dt*1.52);
-        set(action,'Left stick · Hold R2 and release');
+        set(action,'Left stick · Hold '+p.glyph(7)+' and release');
       }
       if(p.press)start();
       if(p.release)release();

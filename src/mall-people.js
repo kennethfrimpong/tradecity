@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { arm } from './character-poses.js';
 import { exchangeShops, inGardenDistrict } from './garden-layout.js';
-import { insideMall, mallLevels, mallShops } from './mall-layout.js';
+import { havenPoint, insideMall, mallLevels, mallShops } from './mall-layout.js';
 import { wingShops } from './mall-wing-layout.js';
 import { gazeAt, turnToward, walkVelocity } from './pedestrian-motion.js';
 import { handGrip, shoppingBag } from './street-props.js';
@@ -65,11 +65,11 @@ function shoppingStops(shop){
   const at=(name,point,look)=>({id:shop.id+'-'+name,point,look});
   if(shop.flagship)return {
     shop,level,zone:'arcade',y,
-    browse:at('display',[8.18,32.66],[8.18,34.5]),
+    browse:at('display',havenPoint(3.86,4.9),havenPoint(5.65,4.9)),
     checkout:at('till',shop.point,shop.look),
     leave:at('concourse',[4.15,shop.z],[2,shop.z]),
-    clerk:[14.83,.03,shop.z],heading:Math.PI/2,
-    handover:new THREE.Vector3(14.02,1.09,shop.z),pitch:.16,
+    clerk:[shop.look[0],.03,shop.z],heading:Math.PI/2,
+    handover:new THREE.Vector3(shop.x+6.53,1.09,shop.z),pitch:.16,
   };
   if (shop.gallery) {
     const {x, side, face} = shop;

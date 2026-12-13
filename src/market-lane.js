@@ -92,12 +92,12 @@ export function buildMarketLane(b,m,sign){
   for(const [x,z,width,depth,angle] of [[16.7,33.5,1.1,.62,.13],[24.5,38.1,.76,.5,-.2],[30.8,38.7,1.23,.59,.07],[23.9,27.2,1.04,.65,-.11]]){
     b.box(x,.004,z,width,.008,depth,m.paver[3],{rotation:[0,angle,0],shadow:false});
   }
-  for(const side of [-1,1]){
+  for(const side of [1]){
     const x=24+side*4;
     b.line([x,3.85,40.37],[x+side*1.6,3.2,36.9],.015,m.iron);
     b.line([x+side*1.6,3.2,36.9],[x+side*2,3.41,32.2],.015,m.iron);
   }
-  for(const x of [15.6,32.7]){
+  for(const x of [32.7]){
     b.cylinder(x,1.68,40.06,.047,.047,3.36,m.zinc);
     b.box(x,.045,35.7,.31,.06,9.2,m.gutter,flat);
     for(let i=0;i<30;i++)b.box(x,.082,31.37+i*.30,.33,.026,.09,m.zinc,flat);
@@ -108,7 +108,7 @@ export function buildMarketLane(b,m,sign){
   label('MARKET LANE',24,3.0,21.15,3.85,.55,'#21453a');
   for(const x of [21.99,26.02])b.cylinder(x,1.54,21.23,.052,.066,3.08,m.zinc);
   b.box(24,3,21.22,4.1,.64,.09,m.darkGreen);
-  for(const [x,z,side] of [[20.2,35.8,0],[28.65,35.8,1]]){
+  for(const [x,z,side] of [[20.2,37.85,0],[28.65,35.8,1]]){
     // A low folding stall and a floor spread leave the aisle between them clear.
     if(!side){
       const oz=z+.12;

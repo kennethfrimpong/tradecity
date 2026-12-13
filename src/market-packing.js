@@ -3,19 +3,19 @@ import { arm } from './character-poses.js';
 import { handGrip, shoppingBag } from './street-props.js';
 
 const {smoothstep}=THREE.MathUtils;
-const bagRest=new THREE.Vector3(21.10,.912,36.46);
-const meeting=new THREE.Vector3(21.34,1.045,36.47);
+const bagRest=new THREE.Vector3(21.10,.912,38.51);
+const meeting=new THREE.Vector3(21.34,1.045,38.52);
 export const packingSeconds=5.8;
 
 export function producePacking(scene,seller,buyer) {
   const bag=shoppingBag();scene.add(bag.group);
   const sellerHand=handGrip(seller),buyerHand=handGrip(buyer),give=arm(seller,'Right'),take=arm(buyer,'Right');
   const stock=new THREE.Mesh(new THREE.CylinderGeometry(.173,.136,.083,18),new THREE.MeshStandardMaterial({color:0x8b6339,roughness:.94}));
-  stock.position.set(20.95,.571,36.83);scene.add(stock);
+  stock.position.set(20.95,.571,38.88);scene.add(stock);
   const fruit=[
-    {color:0xb84e2c,at:[20.85,.655,36.81],wide:1.04},
-    {color:0xc9c388,at:[20.98,.665,36.78],wide:.79},
-    {color:0x9aa362,at:[21.06,.652,36.86],wide:.86},
+    {color:0xb84e2c,at:[20.85,.655,38.86],wide:1.04},
+    {color:0xc9c388,at:[20.98,.665,38.83],wide:.79},
+    {color:0x9aa362,at:[21.06,.652,38.91],wide:.86},
   ].map(({color,at,wide})=>{
     const prop=new THREE.Group(),rest=new THREE.Vector3(...at);
     const body=new THREE.Mesh(new THREE.SphereGeometry(.054,12,8),new THREE.MeshStandardMaterial({color,roughness:.65}));

@@ -85,18 +85,18 @@ export function drawDistrictMap(canvas, size, camera, paint = festivalMapPaint) 
     roof(shop.x-2.9,shop.z-shop.span/2,5.8,shop.span,shop.color);
     rect(shop.x+shop.side*2.42,shop.z-shop.span*.4,.46,shop.span*.8,'#FFFFFF');
   }
-  roof(26.5,22,7.1,7.5,'#6B5FD6');
+  roof(31.18,22.21,6,7.3,'#6B5FD6');
   stroke([[14.3,30.1],[14.3,40.4],[33.5,40.4],[33.5,30.1]],'#FFFFFF55',Math.max(1,scale*.12));
   for(const [i,s] of stalls.entries()){
-    const x=s.point[0];
-    rect(x-1.78,34.35,3.66,2.74,paint.outline);
-    rect(x-1.72,34.35,3.46,2.55,s.color);
-    for(let col=0;col<7;col++)rect(x-1.70+col*.5,34.38,.23,2.47,i?'#FF3D8B88':'#FFD43B88');
+    const [x,z]=s.point;
+    rect(x-1.78,z+.47,3.66,2.74,paint.outline);
+    rect(x-1.72,z+.47,3.46,2.55,s.color);
+    for(let col=0;col<7;col++)rect(x-1.70+col*.5,z+.5,.23,2.47,i?'#FF3D8B88':'#FFD43B88');
   }
   // Furniture and roof outlines correspond to visible landmarks on both pavements.
   rect(205,276,25,138,'#edce94');rect(230,276,13,138,'#338f9b');rect(204,309.25,34,3.5,'#976445');
-  roof(15.6,22,6.2,7.5,'#5A5296');
-  rect(12,22.54,3.38,12.58,'#6B5FD6');
+  roof(25.46,22.05,5.62,7.5,'#5A5296');
+  rect(12,22.54,10.98,12.58,'#6B5FD6');
   rect(-4.83,-7.52,10.07,9.82,'#FF3D8B');
   rect(-4.7,-5.65,9.63,.72,paint.outline);
   rect(-4.65,2.28,3.83,.38,paint.outline);rect(1.74,2.28,3.52,.38,paint.outline);
@@ -281,6 +281,13 @@ export function drawMallMap(canvas,level,size,camera,paint=festivalMapPaint){
   shape(lift.left,lift.front,lift.right,lift.back,paint.outline,'#2DD4E8');
   label('LIFT',lift.x,46.81,'#FFFFFF',Math.max(8,scale*.76));
   for(const s of mallShops.filter(shop=>shop.level===level)){
+    if(s.flagship){
+      const {left,right,front,back}=s.bounds;
+      shape(left,front,right,back,s.color,paint.outline);
+      shape(left-.1,s.z-2.5,left+.1,s.z+2.5,'#FFD43B');
+      if(!camera)label(s.name,s.x,s.z,'#FFFFFF',Math.max(8,scale*.85));
+      continue;
+    }
     if (s.gallery) {
       const {left,right,front,back}=s.bounds;
       shape(left,front,right,back,s.color,paint.outline);

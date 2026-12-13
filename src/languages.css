@@ -12,3 +12,12 @@ html:not(:lang(en)) .home-lobby-districts button{white-space:normal}
   .home-live.is-discover .home-brand-row select.tc-language{font:600 12px system-ui}
 }
 @media(max-width:370px){.home-live.is-discover .home-brand{font-size:16px}.home-brand-row select.tc-language{width:63px}}
+
+.language-choice{display:inline-flex;align-items:center;position:relative;flex:none}
+@media(max-width:740px){
+  .home-live.is-discover .home-brand-row .language-choice select.tc-language{
+    width:54px;appearance:none;color:transparent;padding:0;margin:0}
+  .language-choice select option{color:white;background:#171823}
+  .language-choice::after{content:attr(data-language) ' ⌄';position:absolute;inset:0;display:grid;place-items:center;
+    color:white;font:700 12px system-ui;pointer-events:none}
+}

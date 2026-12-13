@@ -191,3 +191,48 @@
   .line-actions button { padding-inline: 6px; font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .line-belt, .line-tray { transition: none; } }
+
+/* Practice service and the real menu share the same dining room finishes. */
+#visit-ticket.visit-ticket{
+  --tc-night:#36191a;--tc-sun:#fad6be;--tc-white:#fffaf3;--tc-muted:#704d46;
+  background:#fffaf3;color:#36191a;border:1px solid #e3d1be;border-radius:24px;
+  box-shadow:0 24px 90px #25080966;font-family:var(--tc-body,system-ui);text-align:left;
+  & .ticket-bar{color:#9b1426;border-bottom:1px solid #ecdcd0;align-items:center}
+  & .ticket-close{background:#f3e7dd;border-radius:50%;color:#4b2420;border:0;box-shadow:none;width:42px;height:42px}
+  & h1{font:normal clamp(27px,3.4vw,41px)/1.12 Georgia,serif;color:inherit;letter-spacing:-.03em;text-transform:none;margin:12px 0 17px}
+  & .ticket-primary{border-radius:24px;border:0;box-shadow:none;background:#b50f29;color:white;font:700 14px/1.2 var(--tc-body,system-ui);padding:12px 18px}
+  & .ticket-actions{border-color:#e3d1be}
+  &:not(.plating) h1{margin-inline:clamp(16px,2.6vw,26px)}
+  & .ticket-delivery-quote{background:#f4e8dc;color:#42251e;border:0;border-radius:13px}
+  & .ticket-link{border-radius:20px;background:#f3e7dd;border:0;box-shadow:none;font:700 13px/1.25 var(--tc-body,system-ui);padding:9px 14px}
+  & .challenge-switch{border-color:#b61027}
+  & .ticket-actions button:focus-visible,& .food-pan:focus-visible{outline:3px solid #217eda;outline-offset:1px}
+  &.plating>:not(.ticket-bar){margin-inline:0}
+  &.plating>.ticket-actions{margin-bottom:0}
+  & .ticket-link,& .challenge-switch{color:#8d1321}
+  & .worktop{border-radius:16px;background:radial-gradient(#91412c88,#391715bb),url('./assets/visit/wood.jpg') center/cover}
+  & .worktop::before{background:repeating-linear-gradient(90deg,#7e0d20 0 11px,#fff4dd 11px 12px,#b41732 13px 18px,#d9a776 18px 19px,#670f22 19px 37px)}
+  & .plating-status{background:#350e17da;color:white}
+  & .food-pan,& .order-combo,& .order-method{background:white;color:inherit;border-radius:13px;border:1px solid #e4d2c4;box-shadow:none}
+  & .food-pan[aria-pressed=true],& .order-combo[aria-pressed=true]{box-shadow:inset 0 0 0 1px #b01527;border-color:#b01527;background:#fff0e6}
+  & .food-pan small{color:#68403a}
+  & .mise-heading strong{font:normal 23px/1.1 Georgia,serif;letter-spacing:-.02em}
+  & .ticket-actions strong,& .ticket-actions span{color:inherit}
+  @media(max-width:540px){
+    &.plating{padding:13px;margin:auto;width:calc(100vw - 12px);max-height:calc(100dvh - 14px)}
+    & h1{margin:8px 0 12px}
+    & .plating-layout{gap:12px;grid-template-columns:minmax(0,1fr)}
+    & .food-pan{min-height:48px;padding:3px 5px;font-size:12px;gap:6px;flex-flow:row;text-align:left}
+    & .food-pan img{width:31px}
+    & .food-pans{grid-template-columns:repeat(2,minmax(0,1fr))}
+    & .ticket-actions{gap:9px;flex-wrap:wrap}
+    & .plating-actions{display:grid;grid-template-columns:1fr auto;padding-top:8px;margin-top:9px}
+    & .plating-actions .ticket-primary{grid-column:1/-1}
+    &.plating .ticket-bar{min-height:44px;padding:0 0 6px;margin-bottom:0}
+    &.plating h1{font-size:25px}
+    & .plating-help{margin-block:5px}
+    & .plating-layout{gap:7px}
+    & .food-pan img{height:33px}
+    & .plate-target{height:clamp(140px,23dvh,218px)}
+  }
+}

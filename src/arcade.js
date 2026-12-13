@@ -160,8 +160,8 @@ export function buildArcade(b,m,scene,paintedSign) {
     wall(mall.right,1.95,(start+end)/2,.29,3.90,end-start,ivory);
   const bay=(haven.right+mall.right)/2;
   floor(bay,haven.z,haven.right-mall.right,12.6,.007,m.insideTile,.15);
-  box(bay,3.91,haven.z,3.57,.25,12.98,teal);
-  box(bay,3.76,haven.z,3.57,.045,12.98,bronze,flat);
+  box(bay,3.91,haven.z,haven.right-mall.right+.16,.25,12.98,teal);
+  box(bay,3.76,haven.z,haven.right-mall.right+.16,.045,12.98,bronze,flat);
   wall(mall.left,6.23,(mall.front+mallConnector.front)/2,.29,12.46,mallConnector.front-mall.front,ivory);
   for(const {y} of mallLevels) {
     box(mall.left,y+3.69,(mallConnector.front+mallConnector.back)/2,.36,.53,mallConnector.back-mallConnector.front,teal);
@@ -265,14 +265,26 @@ export function buildArcade(b,m,scene,paintedSign) {
       const cacao=finish(0x42251c);
       // Shop fittings use the same obstacles as city movement and the camera.
       for(const s of [-1,1]){
-        block(x,z+s*5.57,9.94,1.55,0,3.8,true);
+        block(x,z+s*5.57,right-left-.06,1.55,0,3.8,true);
       }
-      block(x,z,2.19,1.87,0,1.18,true);
-      block(x,z,1.49,2.81,0,1.18,true);
+      block(x,z,2.25,3.32,0,1.18,true);
+      block(x,z,1.49,4.44,0,1.18,true);
       block(x,z,.52,.6,1.18,3.18,true);
-      block(14.11,z,.66,5.12,0,1.02,true);
-      for(const end of [front,back])wall(x,1.89,end,10.04,3.78,.12,ivory);
+      block(x+6.56,z,1.03,5.12,0,1.02,true);
+      for(const end of [front,back])wall(x,1.89,end,right-left+.04,3.78,.12,ivory);
       wall(right,1.89,z,.15,3.78,12.68,cacao);
+      // The extension now fronts Junction Road. Continue the bronze fascia
+      // around the corner and recess the illuminated display panels.
+      box(bay,2.98,front-.36,right-mall.right,.14,.94,cacao,flat);
+      box(bay,2.89,front-.72,right-mall.right,.04,.06,shopLight,flat);
+      box(bay,1.43,front-.07,right-mall.right,2.88,.1,cacao,flat);
+      for(const side of [-1,1]){
+        const cx=bay+side*3.96;
+        box(cx,1.52,front-.14,2.22,2.25,.05,bronze,flat);
+        photo(catalogImage(nkutoHaven.catalog[side<0?1:5].images[0]),cx,1.52,front-.18,2.12,2.15,Math.PI,true);
+        for(let j=0;j<7;j++)box(bay+side*(2.13+j*.093),1.44,front-.16,.046,2.8,.13,m.oak,flat);
+      }
+      plaque(['NKUTO HAVEN','INSIDE MANGO JUNCTION MALL'],bay,1.62,front-.15,4.06,1.07,'#42251c',Math.PI,'Fraunces, serif');
       for(const s of [-1,1]){
         const p=z+s*4.44;
         box(left,1.5,p,.074,2.96,3.75,glass,flat);block(left,p,.12,3.75,0,3);

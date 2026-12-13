@@ -16,7 +16,7 @@ export const displayPhoto=id=>accraBrands[id] ? null : displays['./assets/arcade
 export { insideMall };
 export const shops=mallShops.filter(store=>store.level===0);
 export const stalls=[
-  {id:'produce-mat',name:'Afia’s produce',category:'Pavement produce stall',point:[20.35,33.88],color:'#9a5736',products:[['Garden eggs','Small bowl',8],['Tomatoes','One heap',12],['Fresh peppers','One handful',5]]},
+  {id:'produce-mat',name:'Afia’s produce',category:'Pavement produce stall',point:[20.35,35.93],color:'#9a5736',products:[['Garden eggs','Small bowl',8],['Tomatoes','One heap',12],['Fresh peppers','One handful',5]]},
   {id:'cotton-mat',name:'Efe’s cotton prints',category:'Market textiles',point:[28.65,33.88],color:'#655777',products:[['Printed cotton','One yard',32],['Headwrap','One length',26],['Cotton remnant','One piece',12]]},
 ];
 export const waakyeShop = {id:'ama',name:waakyeWura.name,category:waakyeWura.category,color:waakyeWura.color,food:true,street:true,

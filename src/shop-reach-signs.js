@@ -5,6 +5,7 @@ import { shopReach, shopServiceArea } from './shop-reach.js';
 export function mountShopReachSigns(scene) {
   const textures=new Map();
   for(const {shop,x,y,z,yaw} of shopArrivals){
+    if(shop.id==='ama')continue; // Lettered on the street window.
     const reach=shopReach(shopServiceArea(shop));
     if(!reach)continue;
     const key=reach.scope+':'+reach.label;

@@ -231,13 +231,13 @@ export function createSportsVenue({dialog,game,drive,move,leave,again,bus,result
     panel.querySelector('button').onclick=again;
     find('.sport-bottom').hidden=true;call.hidden=true;scene.append(panel);
   }
-  let padAim=0,padHook=0,padUsed=false;
+  let padAim=0,padHook=0,padGlyph=false;
   return {
-    clearPad(){axis=0;held.delete('pad');armed=false;padUsed=false;if(!kart)roll.onpointercancel();},
+    clearPad(){axis=0;held.delete('pad');armed=false;padGlyph=false;if(!kart)roll.onpointercancel();},
     gamepad(p){
       if(finished)return false;
       if(p.back){leave();return true;}
-      padUsed=true;
+      padGlyph=p.glyph;
       if(kart){
         axis=p.x;held.delete('pad');
         if(p.brake||p.held)held.set('pad',p.brake?'brake':'gas');
@@ -292,7 +292,7 @@ export function createSportsVenue({dialog,game,drive,move,leave,again,bus,result
           stage.textContent='Lap '+Math.max(1,Math.min(state.laps,Math.floor(c.s/lapLength)+1))+' / '+state.laps+'  ·  '+seconds(c.finish??time);
           score.textContent=(names.length>1?rank+' / '+names.length+'   ·   ':'')+Math.round(c.v*3.6)+' km/h';
           call.textContent=c.finish!==null?'Finished · '+seconds(c.finish):count>3?'':count||(time<900?'GO!':c.surface==='gravel'?'Gravel':'');
-          help.textContent=c.finish!==null?'Waiting for racers':state.deadline-time<20000?Math.ceil((state.deadline-time)/1000)+' seconds left':c.v<2?padUsed?'Steer L · R2 gas · L2 brake · △ camera':touch?(auto?'Tap Gas once · Slide to steer':'Hold Gas · Slide to steer'):'WASD or arrows · Space to brake · C for camera':'';
+          help.textContent=c.finish!==null?'Waiting for racers':state.deadline-time<20000?Math.ceil((state.deadline-time)/1000)+' seconds left':c.v<2?padGlyph?'Steer L · '+padGlyph(7)+' gas · '+padGlyph(6)+' brake · '+padGlyph(3)+' camera':touch?(auto?'Tap Gas once · Slide to steer':'Hold Gas · Slide to steer'):'WASD or arrows · Space to brake · C for camera':'';
         }
       }else if(!kart&&!finished){
         const who=busy?state.last.seat:state.turn;
@@ -321,7 +321,7 @@ export function createSportsVenue({dialog,game,drive,move,leave,again,bus,result
           fx.hit(state.last);
         }
         call.textContent=settled?state.last.label:'';
-        help.textContent=busy?'':mine?(padUsed?'Left stick aim / hook · Hold R2 and release':touch?'Slide to aim · Flick up or hold Roll':'← → aim · ↑ ↓ hook · Hold Roll for power · Space to bowl'):names[who]+' is lining up';
+        help.textContent=busy?'':mine?(padGlyph?'Left stick aim / hook · Hold '+padGlyph(7)+' and release':touch?'Slide to aim · Flick up or hold Roll':'← → aim · ↑ ↓ hook · Hold Roll for power · Space to bowl'):names[who]+' is lining up';
         keys.hidden=!!busy||!mine;roll.disabled=keys.hidden||now<awaiting;
       }
       ground.play({state,seat,age,aim,elapsed,ids,names,angle,command,now});

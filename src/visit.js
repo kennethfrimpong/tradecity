@@ -1281,7 +1281,7 @@ const mobile = () => matchMedia('(pointer: coarse), (max-width: 700px)').matches
 const clamp = THREE.MathUtils.clamp;
 const lerp = THREE.MathUtils.lerp;
 const counterRange = () => Math.abs(player.x - counter.x) < 2.08 && Math.abs(player.z - counter.z) < .91;
-const inRoom = () => player.z < doorway.z - .09 && player.x > -5.14 && player.x < 5.61;
+const inRoom = () => player.z < doorway.z - .09 && player.z > -7.86 && player.x > -5.14 && player.x < 5.61;
 
 function resetInputs() {
   keys.clear();
@@ -1595,7 +1595,12 @@ function updateCamera(dt, first = false) {
   // Junction Road and the outskirts need enough depth to see the approach
   // disappear in the haze. Keep the shorter clip inside dense interiors.
   const exposure=Math.max(player.x-64,-43-player.x,12-player.z,21-Math.abs(player.z-13));
-  const far=rig?.far??(onCourse?260:52+104*THREE.MathUtils.smoothstep(exposure,0,14));
+  // Only shorten the frustum when the entire view faces a solid shop wall.
+  // Leave a full city view when looking through the door or out a window.
+  const enclosed=!hideSeek.active()&&!seated&&camera.aspect<2.4&&Math.abs(player.pitch)<.85;
+  const indoorFar=enclosed&&flagship?.inside&&Math.sin(player.yaw)>.88?23:
+    enclosed&&inRoom()&&Math.cos(player.yaw)>.88?17:0;
+  const far=rig?.far??(indoorFar||(onCourse?260:52+104*THREE.MathUtils.smoothstep(exposure,0,14)));
   if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix();}
   world?.setGolfView(onCourse,rig?.golf ? rig.position.y : 0);
   if(rig){
@@ -1646,6 +1651,21 @@ function updateCamera(dt, first = false) {
     camera.lookAt(lerp(-31,ball.x-1.7,follow),lerp(portrait?-1.24:-.65,ball.y+.2,follow),lerp(80.03,ball.z,follow));
     return;
   }
+  const inFlagship=!!flagship?.inside;
+  const eyeLevel=(inFlagship||inRoom())&&view===player&&!hideSeek.active()&&!bikes?.active()&&!seated&&!transitionSeat&&!playingTable;
+  if(eyeLevel){
+    if(cameraLayout!=='shopping')camera.clearViewOffset();
+    cameraLayout='shopping';
+    const fov=width/height<.85?78:66;
+    if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix();}
+    world.player.group.visible=false;
+    camera.position.set(view.x,view.y+(view.crouched?1.05:1.55),view.z);
+    camera.rotation.set(.045-view.pitch,-view.yaw,0,'YXZ');
+    return;
+  }
+  if(cameraLayout==='shopping'){
+    camera.fov=width/height<.85?72:58;camera.updateProjectionMatrix();
+  }
   const layout=playingTable?`${width}:${height}:${compact}`:'walk';
   if(layout!==cameraLayout){
     cameraLayout=layout;
@@ -1659,7 +1679,7 @@ function updateCamera(dt, first = false) {
   const onBike = view===player && Boolean(bikes?.active());
   const hunting=(hideSeek.hunter()||hideSeek.watching())&&!compactHunter(view.x,view.z);
   const restDistance = hunting ? (mobile()?9.6:8.2) : onBike ? 4.9 : seated?.spot.tableId ? 2.2 : seated ? 1.34 : indoors ? (mobile() ? 2.6 : 2.82) : (mobile() ? 4.05 : 4.25);
-  const inFlagship=flagship&&Math.abs(view.y)<.55&&view.x>5.35&&view.x<15.4&&view.z>22.55&&view.z<35.10;
+
   const side = hunting ? .05 : playingTable?.74:inFlagship?.5:indoors?.21:.42;
   const seatLower = view===player&&player.crouched?.49:player.pose === 2 ? .58 : player.pose === 1 ? .28 : 0;
   cameraElevation = THREE.MathUtils.damp(cameraElevation,view.y - seatLower,10,dt);
@@ -2318,7 +2338,7 @@ async function run(profile, openVoice) {
     skinHunter(world.player,hideSeek.hunter(),gaitSpeed);
     if((localAway||player.manualPose) && !restingPlayer)restingPlayer=createAwayRest(world.player,{clearance:awayRest.clearance});
     restingPlayer?.update(dt,localAway||player.manualPose,world.player.group.visible&&player.grounded&&(player.manualPose||player.pose===0&&!hunting)&&gaitSpeed<.2&&!seated&&!transitionSeat&&!liftControl.busy(),player.manualPose);
-    world.fan.rotation.y += dt * 9;
+    world.kitchenSteam(dt,player);
     updateCamera(dt);
     world.cameraAt?.(camera.position,world.player?.group);
     if(!modalOpen()){

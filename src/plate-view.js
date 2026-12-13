@@ -67,6 +67,18 @@ export function food(id) {
       const { x,z,length } = footprint(.36 * size);
       return { x,z,y:.041+.17*(1-length**2)+r()*.036,sx:.028,sy:.019,sz:.020,angle:r()*6.28,color:i };
     });
+  } else if (id === 'vegetables') {
+    scatter(group,115,[0x4c7923,0xbacf58,0xd74529,0xf8932a,0x8aab39],i=>{
+      const {x,z,length}=footprint(.197);
+      return {x,z,y:.04+.102*(1-length)+.05*r(),sx:.051,sy:.009,sz:.024,angle:6.28*r(),color:i};
+    });
+  } else if (id === 'sausage') {
+    for(let i=0;i<5;i++){
+      const piece=new THREE.Mesh(new THREE.CylinderGeometry(.076,.076,.072,20),material(0xa04426,.34));
+      piece.position.set((i-2)*.077,.071,-.016*i);piece.rotation.z=-.78;group.add(piece);
+      const cut=new THREE.Mesh(new THREE.CircleGeometry(.066,20),material(0xe09269));
+      cut.position.y=.037;cut.rotation.x=-Math.PI/2;piece.add(cut);
+    }
   } else if (id === 'egg') {
     group.scale.setScalar(1.39);
     for (const [x,z,angle] of [[-.116,.071,.4],[.11,-.057,-.3]]) {
@@ -154,6 +166,17 @@ export function food(id) {
   return group;
 }
 
+export function disposeServing(group) {
+  const materials=new Set();
+  group.traverse(obj=>{
+    if(!obj.isMesh)return;
+    if(obj.isInstancedMesh)obj.dispose();
+    if(obj.geometry!==unitSphere&&obj.geometry!==grainShape)obj.geometry.dispose();
+    materials.add(obj.material);
+  });
+  for(const mat of materials)mat.dispose();
+}
+
 export function createPlateView(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setClearColor(0x000000, 0);
@@ -186,7 +209,7 @@ export function createPlateView(canvas) {
   porcelain.castShadow = porcelain.receiveShadow = true;
   scene.add(porcelain);
   for (const [radius,thickness,y] of [[1.216,.017,.118],[1.168,.008,.103]]) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(radius,thickness,10,95), material(0x38705a,.38));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(radius,thickness,10,95), material(0xad1a2b,.38));
     ring.rotation.x = Math.PI / 2;
     ring.position.y = y;
     scene.add(ring);

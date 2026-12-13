@@ -104,7 +104,7 @@ export function createVisitOrder(dialog, onClose, feedback) {
 
   function render(focus = false) {
     const { title, markup, mount } = views[view];
-    const detail = view === 'tracking' ? 'Ticket ' + String(order).padStart(3, '0') : kitchen.name;
+    const detail = view === 'tracking' ? 'Practice ticket ' + String(order).padStart(3, '0') : kitchen.name+' · Practice';
     dialog.classList.toggle('plating', view === 'plate');
     dialog.classList.toggle('order-lab', view === 'methods');
     tray?.hide();
@@ -186,6 +186,10 @@ export function createVisitOrder(dialog, onClose, feedback) {
   return {
     open() {
       if (dialog.open) return;
+      if(view==='methods'||view==='menu'||view==='review')view='plate';
+      if(view==='tracking'&&delivery===counterSteps.length-1){
+        reset();view='plate';
+      }
       dialog.showModal();
       render(true);
     },

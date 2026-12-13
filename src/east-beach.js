@@ -27,6 +27,13 @@ export function eastBeach(b,m,scene){
       const x=222.5+i*3;
       b.cylinder(x,.25,311+side*1.68,.11,.125,1.63,m.oak,{},12);
       for(let k=0;k<3;k++)b.cylinder(x,.84+k*.048,311+side*1.68,.117,.117,.04,m.paint,{},12);
+      if(i%2===0||i===5){
+        const z=311+side*1.68;
+        b.cylinder(x,1.14,z,.082,.082,.135,m.lamp,{shadow:false});
+        b.cylinder(x,1.229,z,.055,.115,.06,m.iron,{shadow:false});
+        const light=new T.PointLight(0xffdda0,0,6.4,1.7);
+        light.position.set(x,1.19,z-side*.18);light.userData.pier=true;scene.add(light);
+      }
       if(i<4)for(let j=0;j<6;j++){
         const at=t=>[x+t*.5,.85-.25*Math.sin(Math.PI*t/6),311+side*1.68];
         b.line(at(j),at(j+1),.023,m.paint);
@@ -69,7 +76,7 @@ export function eastBeach(b,m,scene){
     p.setXYZ(i,222+u*35+360*u**4,0,345+110*v+260*v**5);
   }
   const wave=new T.ShaderMaterial({
-    uniforms:{t:clock,grain:{value:seaTexture()}},transparent:true,depthWrite:false,
+    uniforms:{night:{value:0},t:clock,grain:{value:seaTexture()}},transparent:true,depthWrite:false,
     vertexShader:`uniform float t; varying vec3 pt;
       void main(){
         pt=position;
@@ -77,7 +84,7 @@ export function eastBeach(b,m,scene){
         pt.y=.068-smoothstep(228.,236.,pt.x)*.37+h*mix(.05,1.,smoothstep(228.,242.,pt.x));
         gl_Position=projectionMatrix*modelViewMatrix*vec4(pt,1.);
       }`,
-    fragmentShader:`uniform float t;uniform sampler2D grain;varying vec3 pt;
+    fragmentShader:`uniform float t,night;uniform sampler2D grain;varying vec3 pt;
       void main(){
         vec2 uv=pt.xz;
         vec3 q=texture2D(grain,uv*.083+vec2(t*.028,t*.009)).rgb;
@@ -92,6 +99,9 @@ export function eastBeach(b,m,scene){
         foam+=smoothstep(.87,1.,sin(d*1.95+t*.9+q.b*2.))*exp(-abs(d)*.125)*r.b;
         col=mix(col,vec3(.94,.98,.96),min(1.,foam));
         col=mix(col,vec3(.58,.75,.85),smoothstep(65.,228.,length(pt-cameraPosition)));
+        float moon=pow(max(0.,dot(reflect(-V,N),normalize(vec3(.91,.31,-.19)))),75.);
+        vec3 dark=col*vec3(.054,.105,.17)+vec3(.006,.009,.021)+vec3(.29,.42,.57)*moon;
+        col=mix(col,dark,night);
         gl_FragColor=vec4(col,smoothstep(-.13,.18,d)*mix(.32,1.,smoothstep(0.,2.25,d)+foam*.32));
         #include <colorspace_fragment>
       }`
@@ -106,6 +116,7 @@ export function eastBeach(b,m,scene){
     const v=camera.position;
     group.visible=v.x>110&&v.z>220;
     if(!group.visible)return;
+    wave.uniforms.night.value=scene.userData.night??0;
     const t=clock.value=performance.now()*.001;
     boats.forEach((boat,i)=>{
       boat.visible=v.x>186&&Math.abs(v.z-311)<64;

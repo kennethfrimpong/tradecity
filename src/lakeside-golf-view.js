@@ -354,7 +354,7 @@ export function createLakesideGolfView(scene,player,goTo,leave,golfer,services){
     clearPad(){keysHint.textContent='A/D aim · W/S power · Space swing';padAngle=padPower=0;},
     gamepad(p){
       if(services.paused()||services.driving())return false;
-      const help='L aim / power · L1 R1 club · △ view · □ ball · R2 swing';
+      const help='L aim / power · '+p.glyph(4)+' '+p.glyph(5)+' club · '+p.glyph(3)+' view · '+p.glyph(2)+' ball · '+p.glyph(7)+' swing';
       if(keysHint.textContent!==help)keysHint.textContent=help;
       if(p.down(9)){leave();return true;}
       if(p.down(2)){approach.click();return true;}

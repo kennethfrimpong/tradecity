@@ -65,6 +65,7 @@ export function flagshipStore(scene,retail,browse,chime){
     }
   }
   return {
+    get inside(){return inside;},
     near:()=>near,
     pad(keys,previous){
       if(hud.hidden)return false;

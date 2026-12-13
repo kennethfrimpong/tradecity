@@ -11,7 +11,8 @@
   font: 600 var(--tc-size-md)/1.4 var(--tc-body);
 }
 .friends-dialog::backdrop { background: #0a0c0e99; }
-.friends-dialog > header {
+.friends-dialog > header.player-panel-header,.friends-dialog > header {
+  background:var(--ui-surface);color:var(--ui-ink);
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 16px; border-bottom: var(--tc-quiet-hair);
   box-shadow: inset 0 4px 0 var(--ui-stripe, var(--tc-cyan));

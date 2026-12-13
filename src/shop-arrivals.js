@@ -15,11 +15,11 @@ function arrival(shop, location, x, z, yaw, y = 0) {
 
 const { left, right, z } = waakyeDoorway;
 export const shopArrivals = [
-  arrival(waakyeShop, districtRoad, (left + right) / 2, z + 1.35, 0),
+  arrival(waakyeShop, districtRoad, (left + right) / 2, z + 2.18, 0),
   ...mallShops.map(shop => {
     const floor = mallLevels[shop.level];
     const location = (shop.location ?? mallName) + ' · ' + floor.name;
-    if(shop.flagship)return arrival(shop,location,shop.bounds.left+.95,shop.z,Math.PI/2,floor.y);
+    if(shop.flagship)return arrival(shop,location,shop.bounds.left+1.66,shop.z,Math.PI/2,floor.y);
     return shop.gallery
       ? arrival(shop, location, shop.x, shop.face - shop.side * 1.35, shop.side > 0 ? Math.PI : 0, floor.y)
       : arrival(shop, location, shop.wing * (arcadeShopfrontX - 1.15), shop.z, shop.wing * Math.PI / 2, floor.y);

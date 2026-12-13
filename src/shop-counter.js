@@ -44,6 +44,18 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp,cue) {
       if(dialog.open){brandCatalog();dialog.querySelector('.nh-enter')?.replaceWith(h('p','3D store unavailable. Browse the catalogue below.'));}
     }
   }
+  async function openMenu(){
+    const token=++session;
+    dialog.replaceChildren(h('p','Opening the menu…'),closeButton());
+    try{
+      const {tastingMenu}=await import('./wura-menu.js');
+      if(dialog.open&&token===session)haven=tastingMenu(dialog,practice,cue);
+    }catch(error){
+      if(token!==session||!dialog.open)return;
+      console.warn('Falling back to the regular menu',error);
+      dialog.classList.remove('wura-open');brandCatalog();
+    }
+  }
   // Prices agreed by bargaining at a Market Lane stall: shop id → {item index: price}.
   const deals=new Map();
   const priceOf=(i)=>deals.get(shop.id)?.[i]??shop.products[i][2];
@@ -146,7 +158,8 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp,cue) {
         dialog.classList.add('store-kiosk');
         const index=accraBrands[shop.id].catalog.findIndex(product=>product.id===productId && product.images);
         dialog.showModal();
-        if(storeFloor&&shop.flagship&&inspect)enterHaven(productId);
+        if(shop.id==='ama')openMenu();
+        else if(storeFloor&&shop.flagship)enterHaven(productId??(inspect?undefined:'catalog'));
         else if(index>=0)showProduct(accraBrands[shop.id].catalog[index],index);
         else brandCatalog();
         return;

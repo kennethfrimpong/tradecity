@@ -10,7 +10,9 @@ export function detectLanguage(preferences=[],override=''){
   }
   return 'en';
 }
-const source=`Shop, host|Compra, invita|Achète, invite|Compre, convide|Einkaufen, einladen|खरीदें, बुलाएँ|逛街、聚会
+const source=`Compare plans|Comparar planes|Comparer les offres|Comparar planos|Tarife vergleichen|प्लान देखें|比较方案
+All # games and rules|Los # juegos y sus reglas|Les # jeux et leurs règles|Todos os # jogos e regras|Alle # Spiele und Regeln|सभी # खेल और नियम|全部 # 款游戏及规则
+Shop, host|Compra, invita|Achète, invite|Compre, convide|Einkaufen, einladen|खरीदें, बुलाएँ|逛街、聚会
 and play.|y juega.|et joue.|e jogue.|und spielen.|और खेलें।|一起玩。
 Real stores|Tiendas reales|Vraies boutiques|Lojas reais|Echte Läden|असली दुकानें|真实商店
 , friends and|, amigos y|, amis et|, amigos e|, Freunde und|, दोस्त और|、好友和
@@ -151,6 +153,8 @@ export function translator(locale){
     if(table.has(key))return value.replace(key,()=>table.get(key));
     if(/^[0-9–]+ players$/.test(key)&&col>0)return key.replace(' players',[' players',' jugadores',' joueurs',' jogadores',' Spieler',' खिलाड़ी',' 人'][col]);
     if(/^Bag · [0-9]+$/.test(key))return table.get('Bag')+key.slice(3);
+    const games=key.match(/^All ([0-9]+) games and rules$/);
+    if(games)return value.replace(key,table.get('All # games and rules').replace('#',games[1]));
     const from=key.match(/^From ([$€£].+)$/);
     return from?table.get('From')+' '+from[1]:value;
   };

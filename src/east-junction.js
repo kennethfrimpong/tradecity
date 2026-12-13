@@ -79,7 +79,7 @@ export function buildEastJunction(b, m, sign, scene) {
   }
   wallEdge(58.8, -7.47, 49.7, .25);
   wallEdge(34, -1.97, .22, 11.1);
-  wallEdge(35.65, 22.52, 3.3, .22);
+  surface([34,22.4,37.35,29.6], .018, m.paver[0]);
   wallEdge(37.35, 43.75, .26, 42.5);
   for (const [left, right] of [[37.3, lanternGate.left], [lanternGate.right, 83.6]]) {
     wallEdge((left + right) / 2, lanternGate.z, right - left, .23);
@@ -91,8 +91,7 @@ export function buildEastJunction(b, m, sign, scene) {
   for(const [front,back] of [[-7.5,3.4],[22.4,43.16],[55.41,78.6],[88.12,96.5]]){
     wallEdge(83.6,(front+back)/2,.24,back-front);
   }
-  // Preserve the approach between the old end and the new shops.
-  block(34, (eastEntry.back + 22.5) / 2, .22, 22.5 - eastEntry.back, -.11, 3.4);
+  // A continuous pavement serves both sides of Market Lane.
   function building([id, x, z, w, d, stories, face, color, style], index) {
     const aboveShop = Boolean(id);
     if (aboveShop && stories === 1) return;

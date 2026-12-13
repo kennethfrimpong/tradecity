@@ -10,7 +10,7 @@ import { turnToward as turn, walkVelocity } from './pedestrian-motion.js';
 import { BARGAINS, TRADER_CALLS } from './chatter.js';
 import { stalls } from './district.js';
 
-const onMat=(x,z)=>z>34.32&&z<36.04&&(Math.abs(x-20.2)<1.89||Math.abs(x-28.65)<1.89);
+const onMat=(x,z)=>(z>36.37&&z<38.09&&Math.abs(x-20.2)<1.89)||(z>34.32&&z<36.04&&Math.abs(x-28.65)<1.89);
 function move(person,x,z,dt,pace,visitor,carrying=false){
   const p=person.group.position,d=Math.hypot(x-p.x,z-p.z);
   if(d<.075){person.vx=person.vz=0;return true;}
@@ -62,14 +62,14 @@ function stallExchange(scene,seller,sellerSide,buyer,rest,meetingPoint){
 }
 
 function produceCustomer(scene,shopper,seller,onBuy=()=>{}){
-  shopper.group.position.set(17.2,.007,33.1);
+  shopper.group.position.set(17.2,.007,35.94);
   const sellerPos=seller.group.position;
   const exchange=producePacking(scene,seller,shopper);
   let phase='browse',seconds=0,index=0,count=0,holding=false;
-  const browse=[[18.9,33.85],[20.45,33.91],[21.39,33.85]];
-  const aisle=[[22.55,33.85],[22.55,36.30],[21.65,36.38]];
-  const home=[[22.55,36.3],[22.58,37.78],[18.1,38.34],[15.65,39.15]];
-  const returning=[[16.6,37.92],[17.73,36.6],[17.75,33.65]];
+  const browse=[[18.9,35.90],[20.45,35.96],[21.39,35.90]];
+  const aisle=[[22.55,35.90],[22.55,38.35],[21.65,38.43]];
+  const home=[[22.55,38.4],[21.81,39.21],[18.1,39.18],[15.65,39.15]];
+  const returning=[[16.6,37.92],[17.73,36.6],[17.75,35.85]];
   function next(newPhase){phase=newPhase;seconds=0;index=0;if(newPhase==='return')exchange.reset();if(newPhase==='buy')onBuy();}
   function path(points,after,dt,visitor){
     const [x,z]=points[index];
@@ -89,8 +89,8 @@ function produceCustomer(scene,shopper,seller,onBuy=()=>{}){
         site=browse.reduce((best,pt)=>Math.hypot(visitor.x-pt[0],visitor.z-pt[1])>Math.hypot(visitor.x-best[0],visitor.z-best[1])?pt:best);
       if(move(shopper,...site,dt,.91,visitor))next('inspect');
     }else if(phase==='inspect'){
-      turn(shopper,20.45-p.x,35.2-p.z,dt);shopper.animate(dt,0,0,0,.28);
-      if(seconds>2.9+count%3 && Math.hypot(visitor.x-21.65,visitor.z-36.38)>.8)next('approach');
+      turn(shopper,20.45-p.x,37.25-p.z,dt);shopper.animate(dt,0,0,0,.28);
+      if(seconds>2.9+count%3 && Math.hypot(visitor.x-21.65,visitor.z-38.43)>.8)next('approach');
     }else if(phase==='approach')path(aisle,'buy',dt,visitor);
     else if(phase==='buy'){
       turn(shopper,sellerPos.x-p.x,sellerPos.z-p.z,dt);shopper.animate(dt,0,0,0,seconds>1&&seconds<2.7?.19:.06);
@@ -305,7 +305,7 @@ export async function marketPeople(scene,speech){
   dressStreetPerson(buyer,{top:'#8a5f87',bottom:'#52404e',print:1,hair:'braids'});
   dressStreetPerson(passenger,{top:'#817754',bottom:'#433d38',hair:'cap',hairColor:0x60483c});
   dressStreetPerson(produceBuyer,{top:'#6b846e',bottom:'#575546',hair:'crop',accessories:['backpack']});
-  vendor.group.position.set(20.9,.005,36.62);
+  vendor.group.position.set(20.9,.005,38.67);
   clothSeller.group.position.set(28.1,.008,36.16);
   buyer.group.position.set(22.96,.007,20.75);
   const rider=trotroRider(scene,passenger);

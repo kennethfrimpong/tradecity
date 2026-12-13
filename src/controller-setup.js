@@ -145,6 +145,16 @@ export function controllerMenuInput(panel, buttons, previous, back) {
   const focused=controls.indexOf(document.activeElement);
   const range=controls[focused];
   const left=buttons[14]&&!previous[14],right=buttons[15]&&!previous[15];
+  if(range?.matches('select')&&(left||right)){
+    const options=Array.from(range.options).filter(o=>!o.matches(':disabled')&&!o.hidden);
+    const i=options.indexOf(range.selectedOptions[0])+(right?1:-1);
+    if(options[i]){
+      options[i].selected=true;
+      range.dispatchEvent(new Event('input',{bubbles:true}));
+      range.dispatchEvent(new Event('change',{bubbles:true}));
+    }
+    return;
+  }
   if(range?.matches('input[type="range"][data-pad-step]')&&(left||right)){
     const delta=Number(range.dataset.padStep)*(right?1:-1);
     range.value=String(Math.max(Number(range.min),Math.min(Number(range.max),Number(range.value)+delta)));

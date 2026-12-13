@@ -64,7 +64,7 @@ export function regatta(scene,dialog,audio,resultMusic,match){
   const [mode,exit,...buttons]=dialog.querySelectorAll('button'),find=q=>dialog.querySelector(q);
   exit.onclick=()=>dialog.close();
   const codes=['ArrowLeft','ArrowRight','ArrowDown','ArrowUp'];
-  let s=newRun(),running=false,delay=0,ending=false,padX=0,padGas=false,padBrake=false,padUsed=false;
+  let s=newRun(),running=false,delay=0,ending=false,padX=0,padGas=false,padBrake=false,padGlyph=false;
   const change=free=>{
     s=newRun(free);delay=0;running=free;warned=hit=false;ending=false;first=true;wake.length=0;held.clear();buttons[3].textContent='Gas';
     mode.textContent=free?'Race':'Free ride';
@@ -109,10 +109,10 @@ export function regatta(scene,dialog,audio,resultMusic,match){
   let first=true,tick=0,pan=0;
   const set=(q,v)=>{const el=find(q);if(el.textContent!==v)el.textContent=v;};
   return {ocean:sea.scene,
-    clearPad(){padX=0;padGas=padBrake=padUsed=false;},
+    clearPad(){padX=0;padGas=padBrake=padGlyph=false;},
     gamepad(p){
-      padUsed=true;padX=p.x;padBrake=p.brake;padGas=p.held;
-      if(p.down(3))mode.click();
+      padGlyph=p.glyph;padX=p.x;padBrake=p.brake;padGas=p.held;
+      if(!match&&p.down(3))mode.click();
       if(p.press){press('ArrowUp');held.delete('ArrowUp');}
       return true;
     },
@@ -203,10 +203,10 @@ export function regatta(scene,dialog,audio,resultMusic,match){
     set('span',(s.free?'Free ride':Math.min(s.gate+1,gates.length)+' / '+gates.length)+' · '+Math.round(s.v*3.6)+' km/h');
     find('progress').value=s.grip;
     set('.sport-call',fall?'Overboard':s.end?match?'Finished':s.end==='win'?'Victory':'Rival wins':a.active&&a.phase==='charge'?'Dodge!':s.grip<.46?'Ease off!':'');
-    set('.sport-help',s.end?(s.free?'Free ride':s.time.toFixed(2)+(match?' s · Waiting for racers':' s · Rival 84 s')):a.active&&a.phase==='stalk'?(a.side<0?'‹ Shark on left':'Shark on right ›'):!running?padUsed?'R2 gas · L2 brake · △ free ride':(matchMedia('(pointer:fine)').matches?'WASD / arrows · Space to brake':'Hold Gas to start'):s.free?
+    set('.sport-help',s.end?(s.free?'Free ride':s.time.toFixed(2)+(match?' s · Waiting for racers':' s · Rival 84 s')):a.active&&a.phase==='stalk'?(a.side<0?'‹ Shark on left':'Shark on right ›'):!running?padGlyph?padGlyph(7)+' gas · '+padGlyph(6)+' brake'+(match?'':' · '+padGlyph(3)+' free ride'):(matchMedia('(pointer:fine)').matches?'WASD / arrows · Space to brake':'Hold Gas to start'):s.free?
       (Math.abs(s.z)>710||s.x>1160?'Return to the coast':'Shore · '+Math.round(s.x+88)+' m'):
       (turn>.15?'Turn right ›':turn<-.15?'‹ Turn left':'Straight')+' · '+Math.round(Math.hypot(goal.x-s.x,goal.z-s.z))+' m');
-    if(s.coast>2&&buttons[3].textContent!=='Retry')buttons[3].textContent='Retry';
+    if(!match&&s.coast>2&&buttons[3].textContent!=='Retry')buttons[3].textContent='Retry';
     const portrait=camera.aspect<.8;
     const back=fall?5.8:(portrait?7.35:8.05)+.071*s.v;
     const X=fall?s.fallX:s.x,Z=fall?s.fallZ:s.z;

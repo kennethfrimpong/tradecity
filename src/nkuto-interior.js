@@ -251,6 +251,27 @@ export function buildHaven(){
   room.clear();
   for(const [mat,parts] of groups){
     const result=mergeGeometries(parts);
+    // Bake the original showroom's two soft boxes in local space. The room
+    // moves into the public world, where those lights mustn't illuminate the road.
+    if(mat.isMeshStandardMaterial){
+      mat.envMap=environment;mat.envMapIntensity=.58;
+      mat.onBeforeCompile=shader=>{
+        shader.vertexShader='varying vec3 vStudio;\n'+shader.vertexShader.replace('#include <beginnormal_vertex>',`
+          #include <beginnormal_vertex>
+          vec3 n = normalize(normal);
+          float keyLight=max(dot(n,normalize(vec3(4.,9.,3.))),0.);
+          float rimLight=max(dot(n,normalize(vec3(-4.,3.,-4.))),0.);
+          vStudio=(1.68*mix(vec3(.77,.51,.35),vec3(1.,.92,.82),n.y*.5+.5)
+            +2.06*vec3(1.,.77,.49)*keyLight+1.10*vec3(1.,.95,.86)*rimLight)*.31831;
+        `);
+        shader.fragmentShader='varying vec3 vStudio;\n'+shader.fragmentShader.replace('#include <lights_fragment_end>',`
+          #include <lights_fragment_end>
+          reflectedLight.directDiffuse=mix(material.diffuseColor*vStudio,reflectedLight.directDiffuse,.13);
+          reflectedLight.indirectDiffuse*=.22;
+          reflectedLight.directSpecular*=.24;
+        `);
+      };
+    }
     mesh(room,result,mat,0,0,0);parts.forEach(g=>g.dispose());
   }
   const cart=new T.Group(),contents=new T.Group(),wheels=[];

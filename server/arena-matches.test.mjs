@@ -106,3 +106,13 @@ test('finished results keep their original seats after the host leaves',()=>{
   send(b,'start');assert.equal(last(c).phase,'playing');assert.equal(last(c).seat,1);
   step(604000);assert.equal(last(c).closed,true);
 });
+
+test('watching an empty station or a full lobby does not create a match or spectator seat',()=>{
+  const {room,send,c,add}=fixture('hockey');
+  send(c,'join',{watch:true});
+  assert.equal(room.arenas.size,0);
+  add(2);
+  send(c,'join',{watch:true});
+  assert.ok(!c.arena);
+  assert.equal(room.arenas.get('hockey').spectators.size,0);
+});
