@@ -1,4 +1,5 @@
 import './game-shelf.css';
+import {maxSeats} from './arena-stations.js';
 import {gameGroups} from './game-directory.js';
 
 // Ink, paper, spot colour. Each stamp is local and loads with the picker.
@@ -34,7 +35,7 @@ function stamp(id){
 export function gameShelf(root){
   const rows=[],toolbar=document.createElement('div');
   root.classList.add('game-shelf');toolbar.className='game-tools';
-  toolbar.innerHTML='<label class="game-search"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg><input type="search" aria-label="Search games" placeholder="Find a game" autocomplete="off"></label><div aria-label="Game modes" role="group"><button type="button">All</button><button type="button">With friends</button><button type="button">Solo only</button></div>';
+  toolbar.innerHTML='<label class="game-search"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg><input type="search" aria-label="Search games" placeholder="Find a game" autocomplete="off"></label><div aria-label="Game modes" role="group"><button type="button">All</button><button type="button">City games</button><button type="button">Arcade & field</button></div>';
   const input=toolbar.querySelector('input'),buttons=Array.from(toolbar.querySelectorAll('button'));
   const sections=Array.from(root.querySelectorAll('section'));
   const empty=document.createElement('p');empty.setAttribute('role','status');empty.textContent='No matches. Try a different name or mode.';
@@ -42,21 +43,21 @@ export function gameShelf(root){
     section.querySelector('h2,h3').textContent=gameGroups[i].title.split(' ·')[0];
     for(const [j,li] of Array.from(section.querySelectorAll('li')).entries()){
       const {arrival,name,venue}=gameGroups[i].games[j];
-      const solo=arrival.startsWith('arena-'),seek=arrival==='market-hide-seek';
+      const arcade=arrival.startsWith('arena-'),seek=arrival==='market-hide-seek';
       const id=arrival.replace(/^(park-|terrace-|arena-)/,'').replace(/-a$/,'').replace('market-hide-seek','seek').replace('hedge-maze','maze');
       const [play,guide]=li.querySelectorAll('a');
-      const meta=solo?'Solo':seek?'2–8 players':venue?.split(' · ')[1]||({golf:'1–4 players','kite-calabash':'2–4 players',maze:'Solo or teams',chess:'2 players',oware:'2 players',dots:'2 players',dame:'2 players','eight-ball':'1–2 players'}[id]||'With friends');
+      const meta=arcade?'1–'+maxSeats(id)+' players':seek?'2–8 players':venue?.split(' · ')[1]||({golf:'1–4 players','kite-calabash':'2–4 players',maze:'Solo or teams',chess:'2 players',oware:'2 players',dots:'2 players',dame:'2 players','eight-ball':'1–2 players'}[id]||'With friends');
       play.setAttribute('aria-label','Play '+name+', '+meta);
       play.innerHTML=stamp(id)+'<span>'+name+'<small>'+meta+'</small></span>';
       guide.className='shelf-rules';guide.title='Rules for '+name;
-      rows.push({li,solo,text:[name,id,venue,section.firstChild?.textContent,gameGroups[i].title,arrival].join(' ').toLowerCase()});
+      rows.push({li,arcade,text:[name,id,venue,section.firstChild?.textContent,gameGroups[i].title,arrival].join(' ').toLowerCase()});
     }
   }
   let mode=0;
   function filter(){
     const q=input.value.trim().toLowerCase();
     for(const [i,b] of buttons.entries())b.setAttribute('aria-pressed',String(i===mode));
-    for(const item of rows)item.li.hidden=!!((mode===1&&item.solo)||(mode===2&&!item.solo)||!item.text.includes(q));
+    for(const item of rows)item.li.hidden=!!((mode===1&&item.arcade)||(mode===2&&!item.arcade)||!item.text.includes(q));
     for(const section of sections)section.hidden=!section.querySelector('li:not([hidden])');
     empty.hidden=sections.some(s=>!s.hidden);root.scrollTop=0;
   }

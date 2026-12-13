@@ -6,6 +6,7 @@ import { addFaceShapes, createPetExpression, earTuckShape } from './city-pet-exp
 import { createPetFoot, createPetReach, petPace, PET_FLOOR, PET_TURN } from './city-pet-motion.js';
 import { createPetWardrobe } from './city-pet-wardrobe.js';
 import { fitStudioPhone, petGloss } from './city-pet-styles.js';
+import tabby from './assets/pets/tabby.glb?url';
 import chihuahua from './assets/pets/chihuahua.glb?url';
 import { cityPets } from './city-pet-catalog.js';
 export { cityPets } from './city-pet-catalog.js';
@@ -43,14 +44,14 @@ async function petMesh(pet) {
     .translate(pet.centerX??0,0,0).scale(pet.scale,pet.scale,pet.scale);
   const shape=pet.shape?reshapePetGeometry(geometry,pet.scale,pet.shape):null;
   const dog=pet.asset===chihuahua;
-  const coat=pet.coat??(dog?'cream':null);
+  const coat=pet.coat??(dog?'cream':pet.asset===tabby?'tabby':null);
   const material=coat?coatMaterial(source.material,coat):source.material.clone();
   return {geometry,material,shape,strands:dog?coatMaterial(source.material,coat,true):null};
 }
 
 function coatMaterial(base,coat,strands=false) {
   const material=base.clone();
-  const dog=coat!=='black'&&coat!=='calico';
+  const dog=!['tabby','black','calico'].includes(coat);
   if(dog)material.metalness=0;
   if(strands){
     material.side=THREE.DoubleSide;
@@ -163,12 +164,21 @@ function coatMaterial(base,coat,strands=false) {
         vec3 rest = vPetRest;
         vec3 original = diffuseColor.rgb;
         float sampleDepth = pow(dot(original,vec3(.2126,.7152,.0722)),.66);
-        ${marks}
+        ${coat==='tabby'?'':marks}
+        ${!dog?`
+          float undercoat=sin(rest.x*1980.+sin(rest.y*172.)*3.+rest.z*620.);
+          float nap=1.-smoothstep(.12,.65,fwidth(rest.x)*300.);
+          diffuseColor.rgb*=1.+.085*nap*undercoat;
+        `:''}
         ${dog?`
           float fiber = rest.x * 1320. + rest.z * 549. + sin(rest.y * 127. + rest.z * 54.) * 1.3;
           float visibility = 1. - smoothstep(.42, 2.2, fwidth(fiber));
           diffuseColor.rgb *= 1. + visibility * (.096 * sin(fiber) + .06 * cos(fiber * .61 + rest.y * 102.));
         `:''}`);
+    if(!dog)shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+      float eyeDist=min(length(rest-vec3(.061,.355,.227)),length(rest-vec3(.092,.354,.185)));
+      roughnessFactor=mix(.19,clamp(roughnessFactor,.72,.97),smoothstep(.013,.024,eyeDist));
+    `);
     if(dog&&!strands)shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
       float cup = length(vec2((abs(rest.x)-.138)/.056,(rest.y-.427)/.047));
       float iris = (1.-smoothstep(.61,1.12,cup))*smoothstep(.756,.796,rest.z);
@@ -348,8 +358,8 @@ function rigPetModel(pet,geometry,material,strands,sourceBones,shape) {
     return rideFoot;
   }
   let wardrobe, phone, petFur, floorOffset=0, cover=0, ready=false;
-  let riderShoulderHeight=0;
-  function pose({time=0,dt=0,phase=0,gait=0,run=0,speed=0,turnRate=0,pace=petPace(cat,0),talk=0,gesture=0,wave=0,call=0,ride=null,crouch=0,tuck=0,drift=null}={}){
+  let riderShoulderHeight=0,gaze=0,nod=0,tailLag=0;
+  function pose({time=0,dt=0,phase=0,gait=0,attention=0,pitch=0,run=0,speed=0,turnRate=0,pace=petPace(cat,0),talk=0,gesture=0,wave=0,call=0,ride=null,crouch=0,tuck=0,drift=null}={}){
     const stride=phase*PET_TURN;
     const walkWeight=gait*(1-run),runWeight=gait*run,restWeight=1-gait;
     const step=Math.sin(stride),rock=step*gait;
@@ -395,21 +405,25 @@ function rigPetModel(pet,geometry,material,strands,sourceBones,shape) {
     // spine this was a sideways roll that swung the whole upper body left and right.)
     bones[spine].rotation.set(stand,0,headingLean-rock*.012+gesture*.024);
     bones[spine].quaternion.premultiply(shoulderTurn.setFromAxisAngle(verticalAxis,-hipTurn*1.85));
-    bones[neck].rotation.set(neckLift-stand+lean*.42,hipTurn*.80,-headingLean*.33);
-    bones[head].rotation.set(-neckLift+expression.pitch-Math.sin(stride*2)*gait*.018,
-      (pet.lookYaw??0)+expression.yaw+gesture*.15,expression.roll-headingLean*.38);
+    const damp=THREE.MathUtils.damp;
+    gaze=damp(gaze,clamp(-attention*.61-turnRate*.042,-.58,.58)*(1-call),11,dt);
+    nod=damp(nod,clamp(pitch*.46,-.19,.26)+call*.16,9,dt);
+    tailLag=damp(tailLag,clamp(-turnRate*.17,-.52,.52),6,dt);
+    bones[neck].rotation.set(neckLift-stand+lean*.42+nod*.27,hipTurn*.80+gaze*.24,-headingLean*.33);
+    bones[head].rotation.set(-neckLift+nod*.73+expression.pitch-Math.sin(stride*2)*gait*.018,
+      (pet.lookYaw??0)+gaze*.76+expression.yaw+gesture*.15,expression.roll-headingLean*.38);
     bones[jaw].rotation.x=(native&&pet.kind==='dog'?-.11:0)+talk*.081+expression.mouth*.09;
     if(skin.morphTargetInfluences){
       skin.morphTargetInfluences[0]=expression.blink;
       skin.morphTargetInfluences[1]=expression.cheek;
     }
     bones[tail].rotation.set(pet.kind==='cat'?.42+gait*.14:cat?-.72+gait*.23:pet.kind==='squirrel'?-.22:-.03+gait*.13,
-      Math.sin(time*(cat?1.96:3.7)+Math.sin(time*.93))*(gait*.28+(cat?.20:.24)),rock*.21-headingLean*.7);
+      tailLag+Math.sin(time*(cat?1.96:3.7)+Math.sin(time*.93))*(gait*.28+(cat?.20:.24)),rock*.21-headingLean*.7);
     cover=THREE.MathUtils.damp(cover,wardrobe?.earCover??0,19,dt);
     if(skin.morphTargetInfluences)skin.morphTargetInfluences[2]=cover;
     if(petFur)petFur.morphTargetInfluences[0]=cover;
     ears.forEach((i,j)=>{
-      const ear=expression.ears*(j===0?-.63:1)*(1-cover*.83);
+      const ear=(expression.ears*(j===0?-.63:1)+gaze*(j===0?.42:.31)-.18*runWeight)*(1-cover*.83);
       bones[i].rotation.set(talk*.10+Math.sin(time*2.75+j*2.7)*.026+Math.abs(ear)*.26+cover*.27,
         ear+Math.sin(time*2.12+j*3.0)*.035,ear*.27+(j===0?-1:1)*cover*.53);
     });
@@ -511,7 +525,7 @@ function rigPetModel(pet,geometry,material,strands,sourceBones,shape) {
     addDogWhiskers(bones[head],points[head],pet.scale,Boolean(pet.coat),shape);
   }
   if(!native){
-    const gloss=petGloss(material,cat,Boolean(pet.coat||strands));
+    const gloss=petGloss(material,cat,Boolean(pet.coat||strands||pet.asset===tabby));
     phone=fitStudioPhone({cat});
     const mount=new THREE.Group();
     mount.matrix.copy(bones[head].matrixWorld).invert();mount.matrixAutoUpdate=false;

@@ -29,7 +29,7 @@ export const CLERKS = {
   'sweet-bread': 'Auntie Grace', 'everyday-supermarket': 'Kafui', 'cedi-trust': 'Mr Asare', 'kente-threads': 'Esinam',
   'mama-esi': 'Mama Esi', 'glow-salon': 'Adzo',
   'kojo-grill': 'Kojo', 'naa-kitchen': 'Naa', 'abla-tailor': 'Abla', 'cedi-barber': 'Tetteh', 'kofi-repairs': 'Kofi',
-  provisions: 'Auntie Becky', cloth: 'Ewurabena', books: 'Mr Quaye', tech: 'Sedem', kiki: 'Adjoa', 'skin-gourmet': 'Nhyira',
+  provisions: 'Auntie Becky', cloth: 'Ewurabena', books: 'Mr Quaye', tech: 'Sedem', kiki: 'Adjoa', 'skin-gourmet': 'Adwoa',
   'casa-trasacco': 'Mr Boateng', decathlon: 'Coach Amoah', papaye: 'Auntie Dora', pizzaman: 'Jay', 'osu-coffee': 'Edinam',
   'produce-mat': 'Afia', 'cotton-mat': 'Efe', 'volt-cycle': 'Bright', 'clay-cane': 'Mawusi', 'sankofa-print': 'Kekeli', greenroom: 'Auntie Rose',
 };

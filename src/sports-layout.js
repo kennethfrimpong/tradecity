@@ -1,6 +1,6 @@
 // One metre per unit. These coordinates are used by pedestrians, the atlas,
 // collision geometry, race officials and both spectator and participant cameras.
-export const district={left:-163,right:208,front:194,back:414};
+export const district={left:-163,right:238,front:194,back:414};
 export const arena={left:41,right:121,front:224,back:279};
 export const inArena=(x,z)=>x>41&&x<121&&z>224&&z<279;
 export const gates=[-103,-19];

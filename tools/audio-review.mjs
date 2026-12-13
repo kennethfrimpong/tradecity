@@ -24,6 +24,7 @@ const propose=(area,clip,trigger,script,seconds,speaker='',loop=false,takes=1)=>
   plan.push({area,status:'Proposed',type:speaker?'Voice':'Effect',speaker,clip,script,seconds,trigger,loop,take:takes});
 };
 for(const [area,voice,lines] of [
+  ['Nkuto Haven','Adwoa',[['counter-intro','Counter attendant (replaces old Nhyira introduction)','[friendly] Akwaaba. I’m Adwoa. Are you looking for a jar, an oil, or something to give someone?']]],
   ['Nkuto Haven','nkuto',[
     ['welcome','Store entry, once per visit','[warm] May I bring a cart and walk with you?'],
     ['accept','Cart accepted','[lightly] I’ll stay close. Take your time.'],
@@ -40,7 +41,8 @@ for(const [area,voice,lines] of [
     ['fin','First visible fin, spatial','[urgent] Fin in the water!'],
     ['break','Acquisition lost, alternate with silence','[relieved] It’s turning away.'],
     ['recovery','Fall recovery screen','[reassuring] Back at the beach. Take a breath.']]],
-  ['After Dark','host',[
+  ['City Hunter','host',[
+    ['teaser','Multiplayer introduction only','[whisper] You have fifty-five seconds. [pause] Then the walls start crawling.'],
     ['hide','Hiding team receives control','[hushed] Find cover. The city’s yours.'],
     ['seek','Seekers released','[low] The hunt is on.'],
     ['stretch','Octopus power telegraph','[urgent whisper] Watch those arms.'],
@@ -95,7 +97,11 @@ const sets=[
     ['miss',1.25,'Close pass and retreating bubbles'],['ram',1.2,'Solid underwater bump with hull vibration'],
     ['grip',.7,'Wet gloved hand slips on the wheel'],['fall',2,'Large body splash into open water'],
     ['submerge',3,'~Brief muffled bubbles after a fall'],['return',1.1,'Water breaking over the surface, recovery']]],
-  ['After Dark','Quiet night exterior, subtle tension',[
+  ['City Hunter','Quiet night exterior, subtle tension',[
+    ['web',.6,'Spider strands unfurl and tack onto fabric'],['arms',.5,'Octopus reach with damp suction pop'],
+    ['evade',.4,'Soft rush of air passing the ear after a dodge'],['claw',.38,'Two quick dry crab shell snaps'],
+    ['rally',.88,'Short answering call heard by allied seekers'],['wall',1.4,'Rapid claws on brick, fading to a landing'],
+    ['shrink',.65,'Soft folding shell as a giant squeezes indoors'],['scent',.62,'Two close heartbeats, soft and low'],
     ['night',12,'~Distant empty streets and breeze'],['ironclaw',.85,'Heavy crab shell clack on pavement'],
     ['nightweaver',1.1,'Rapid uneven spider foot taps on stone'],['undertow',1.25,'Octopus arms uncoil with a wet, heavy slap on concrete'],
     ['suckers',1.13,'Two staggered rows of suction cups peeling off pavement'],['pincer',1.1,'Sharp warning rattle followed by one heavy claw snap'],

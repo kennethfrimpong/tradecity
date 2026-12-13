@@ -923,7 +923,7 @@ export async function buildVisitWorld(scene, anisotropy) {
       shopFill.position.set(shop.x,mallLevels[level].y+2.55,shop.z-.35);
       shopFill.color.set(cooler ? 0xf5fbff : 0xffe9cc);
     }
-    const target = exchange ? 15 : shop ? shop.gallery ? 24 : 15 * THREE.MathUtils.smoothstep(x*shop.wing,4.9,7.3) : 0;
+    const target = exchange ? 15 : shop ? shop.flagship ? 21 : shop.gallery ? 24 : 15 * THREE.MathUtils.smoothstep(x*shop.wing,4.9,7.3) : 0;
     shopFill.intensity = THREE.MathUtils.lerp(shopFill.intensity,target,.12);
     if(inBounds(x,z,mallWing)){
       gardenLight.position.set(x,Math.round(y / 4.12) * 4.12 + 3.16,z + (z < 51 ? 1.75 : -1.75));

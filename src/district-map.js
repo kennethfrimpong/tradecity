@@ -94,7 +94,9 @@ export function drawDistrictMap(canvas, size, camera, paint = festivalMapPaint) 
     for(let col=0;col<7;col++)rect(x-1.70+col*.5,34.38,.23,2.47,i?'#FF3D8B88':'#FFD43B88');
   }
   // Furniture and roof outlines correspond to visible landmarks on both pavements.
-  roof(12.2,22,9.6,7.5,'#5A5296');
+  rect(205,276,25,138,'#edce94');rect(230,276,13,138,'#338f9b');rect(204,309.25,34,3.5,'#976445');
+  roof(15.6,22,6.2,7.5,'#5A5296');
+  rect(12,22.54,3.38,12.58,'#6B5FD6');
   rect(-4.83,-7.52,10.07,9.82,'#FF3D8B');
   rect(-4.7,-5.65,9.63,.72,paint.outline);
   rect(-4.65,2.28,3.83,.38,paint.outline);rect(1.74,2.28,3.52,.38,paint.outline);

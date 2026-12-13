@@ -15,7 +15,7 @@ export const cityCrossings=[-76,109];
 export const southRoads=[[-163,201.5,137,210.5],[25.5,206,34.5,414],[30,283.5,208,292.5]];
 // Outbound direction and width. The last section disappears into rising terrain.
 export const extensions=[
-  [-163,206,-1,0,9],[137,206,1,0,9],[30,414,0,1,9],[208,288,1,0,9],
+  [-163,206,-1,0,9],[137,206,1,0,9],[30,414,0,1,9],
   [-96,13.3,-1,0,11.5],[137,13.3,1,0,11.5],[128.5,-7.5,0,-1,9],
 ];
 // Keep the straight lead-in long enough for through traffic on Junction Road.

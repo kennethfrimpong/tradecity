@@ -27,7 +27,7 @@ import kartPhoto from '../games/go-kart-racing/play.jpg';
 import { characterPortrait } from './character-portraits.js';
 import { savedPlayerProfile } from './player-profile.js';
 import './home-lobby.css';
-import {discoverTiles,runDiscover} from './home-discover.js';
+import {discoverTiles,runDiscover,loadEdition} from './home-discover.js';
 import { defaultBackdrop, mountLobbyBackdrop, requestedBackdrop, stopLobbyBackdrop } from './home-backdrops.js';
 
 const concepts = [
@@ -499,19 +499,30 @@ function lobbyFooter(discover=false){
     <button type="button" class="home-lobby-secondary home-friends-button" data-action="friends" aria-haspopup="dialog">${lobbyIcon('friends')}Friends</button>
   </footer>`;
 }
-let stopDiscover;
+let stopDiscover,edition;
+const tileOptions={image,spawnHref,arrow:icon('arrow'),price:privateCityFee};
+function applyEdition(layout){
+  edition=layout;
+  const root=main.querySelector('.is-discover'),previous=root?.querySelector('.discover');
+  if(!previous||previous.matches(':focus-within'))return;
+  stopDiscover?.();
+  previous.outerHTML=discoverTiles(tileOptions,layout);
+  mountLobbyBackdrop(root,requestedBackdrop()??layout.background);
+  stopDiscover=runDiscover(root.querySelector('.discover'));
+}
 function shopLobby(){
+  if(!edition)loadEdition().then(applyEdition);
   return `<section class="home-design home-live home-lobby is-discover" data-backdrop="${defaultBackdrop}">
     <header class="home-lobby-top"><div class="home-brand-row">${brand}${audioSettings()}</div><div class="home-profile"></div></header>
     <div class="home-lobby-head">
-      <div class="lobby-intro"><h1>Shop, meet <span>and play.</span></h1><p><a href="/shops/">Real stores</a>, friends and <a href="/games/">games</a> in one city.</p></div>
+      <div class="lobby-intro"><h1>Shop, host <span>and play.</span></h1><p><a href="/shops/">Real stores</a>, friends and <a href="/games/">games</a> in one city.</p></div>
       <div class="home-lobby-actions">
         <a class="home-primary" href="${playHref()}">Play now${icon('arrow')}</a>
         <button type="button" class="home-lobby-secondary" data-action="visit-shop" aria-haspopup="dialog">Visit shop</button>
         <button type="button" class="home-lobby-secondary" data-action="join-room" aria-haspopup="dialog">Join a friend</button>
       </div>
     </div>
-    ${discoverTiles({image,spawnHref,arrow:icon('arrow'),price:privateCityFee})}
+    ${edition?discoverTiles(tileOptions,edition):'<div class="discover" aria-busy="true" aria-label="Loading features"></div>'}
     ${lobbyFooter(true)}
   </section>`;
 }
@@ -523,7 +534,7 @@ function gameLobby(){
     <header class="home-lobby-top"><div class="home-brand-row">${brand}${audioSettings()}</div><div class="home-profile"></div></header>
     ${heroPhotoPicker()}
     <div class="home-lobby-head">
-      <div class="lobby-intro"><h1>Shop, meet<br><span>and play.</span></h1><p>Explore <a href="/shops/">real shops</a> with friends in a shared 3D city.</p></div>
+      <div class="lobby-intro"><h1>Shop, host<br><span>and play.</span></h1><p>Explore <a href="/shops/">real shops</a> with friends in a shared 3D city.</p></div>
       <div class="home-lobby-actions">
         <a class="home-primary" href="${playHref()}">Play now${icon('arrow')}</a>
         <button type="button" class="home-lobby-secondary" data-action="visit-shop" aria-haspopup="dialog">${lobbyIcon('bag')}Visit shop</button>
@@ -565,7 +576,7 @@ function sceneImage(){
 function render(){
   stopDiscover?.();
   main.innerHTML=views[state.concept]();
-  stopDiscover=runDiscover(main.querySelector('.discover'));
+  stopDiscover=runDiscover(main.querySelector('.discover:not([aria-busy])'));
   mountWorldMarquee(main.querySelector('.home-world-marquee'));
   subtitle=main.querySelector('.home-preview-subtitle');
   updateHomeClock();
@@ -598,7 +609,7 @@ function render(){
   }
   updateStage();
   renderSubtitle(activeCue);
-  if(state.concept==='lobby')mountLobbyBackdrop(main.querySelector('.home-lobby'));
+  if(state.concept==='lobby')mountLobbyBackdrop(main.querySelector('.home-lobby'),requestedBackdrop()??edition?.background??defaultBackdrop);
   else stopLobbyBackdrop();
   // The Pets tile's live pet (its own small 3D view, loaded after the page).
   if(state.concept==='lobby'&&liveHome&&lobbyMotion)petPreview??=import('./home-pet-preview.js');

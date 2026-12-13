@@ -2,6 +2,7 @@ import {marketWalk} from './market-walk.js';
 import {commerceRoads,southRoads} from './city-roads.js';
 import {buildGallery} from './arena-gallery.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {eastBeach} from './east-beach.js';
 import {maple,reservoir,trackEdge} from './venue-surfaces.js';
 import * as T from 'three';
 import { districtTrees,gates,lapLength,trackAt,trackY,laneX,laneCount,foul } from './sports-layout.js';
@@ -295,16 +296,16 @@ function boulevard(b,m){
     }
     sign(b,name.toUpperCase(),x,2.87,z+face*2.72,8.6,.68,'#11272b','#fff1af',face===1);
   }
-  // After Dark meeting arch, clear path through to the arena.
+  // City Hunter meeting arch, clear path through to the arena.
   for(const dx of [-3,3]){
     b.wall(92+dx,2.26,220,.42,4.52,.65,night);
     b.box(92+dx,2.26,219.64,.104,4.4,.055,amber);
   }
   b.box(92,4.24,220,6.8,1.12,.75,night);
-  sign(b,'AFTER DARK   /   HIDE & SEEK',92,4.24,219.6,6.4,.84,'#231630','#ffac70');
+  sign(b,'CITY HUNTER   /   HIDE & SEEK',92,4.24,219.6,6.4,.84,'#231630','#ffac70');
   // Open the old kart enclosure sightline. East Field has a road entrance of its own.
   b.floor(172.5,345,71,138,.003,grass,.12);
-  for(const [x,z,w,d] of [[172.5,276,71,.26],[172.5,414,71,.26],[208,345,.28,138]]){
+  for(const [x,z,w,d] of [[172.5,276,71,.26],[172.5,414,71,.26],[219,276,22,.25],[219,414,22,.25]]){
     b.block(x,z,w,d,0,4,true);b.box(x,.52,z,w,1.02,d,m.green);
   }
   const meadow=new T.MeshStandardMaterial({color:0x799951,map:turf,roughness:1});
@@ -361,6 +362,11 @@ function boulevard(b,m){
   sign(b,'EAST FIELD    /    70 M',172,3.21,386.51,11.9,1.19);
   b.box(83,.92,332.5,6.1,.72,.27,night);
   sign(b,'SPEEDBOATS   /   EAST BEACH  ›',83,.92,332.3,6,.67);
+  for(const x of [116,144,192]){
+    b.box(x,1.86,293.3,4.9,.84,.18,teal);
+    sign(b,'EAST BEACH  →',x,1.86,293.18,4.7,.73);
+    for(const side of [-1,1])b.box(x+side*1.77,.78,293.3,.087,1.55,.087,m.iron);
+  }
   b.box(201,3.66,304,6.8,1.14,.46,night);
   for(const x of [198,204])b.wall(x,1.82,304,.23,3.61,.3,teal);
   sign(b,'EAST BEACH   /   BOATS',201,3.66,303.75,6.4,.94);
@@ -530,5 +536,6 @@ export function buildEntertainment(b,m,scene,inside=b){
   const packEdges=trackEdge(scene,trackAt,lapLength,trackY);
   boulevard(b,m);tarmac(b,m);paddock(b,m);arenaShell(b,m);
   arenaInterior(inside,m);buildGallery(inside,m,sign);
-  return packEdges;
+  const packBeach=eastBeach(b,m,scene);
+  return (camera,racing)=>{packBeach(camera);packEdges(camera,racing);};
 }

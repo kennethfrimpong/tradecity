@@ -1,7 +1,7 @@
 import { parkWalkBounds } from './park-link.js';
 import * as THREE from 'three';
 import { displayPhoto } from './district.js';
-import { arcadeShopfrontX, arcadeShops, atrium, bridge, lift, mall, mallLevels, mallName, stairs } from './mall-layout.js';
+import { haven, arcadeShopfrontX, arcadeShops, atrium, bridge, lift, mall, mallLevels, mallName, stairs } from './mall-layout.js';
 import { streetFixtures } from './street-fixtures.js';
 import { zebra, stopLineOffset } from './street-crossing.js';
 import { buildMallLift } from './mall-lift.js';
@@ -154,7 +154,14 @@ export function buildArcade(b,m,scene,paintedSign) {
   for(const level of mallLevels)deck(level);
 
   // Three storeys read from the street. Keep the original crossing and entrance.
-  wall(mall.right,6.23,(mall.front+mall.back)/2,.29,12.46,mall.back-mall.front,ivory);
+  // The upper facade spans the new ground-floor flagship.
+  wall(mall.right,8.18,(mall.front+mall.back)/2,.29,8.56,mall.back-mall.front,ivory);
+  for(const [start,end] of [[mall.front,haven.front],[haven.back,mall.back]])
+    wall(mall.right,1.95,(start+end)/2,.29,3.90,end-start,ivory);
+  const bay=(haven.right+mall.right)/2;
+  floor(bay,haven.z,haven.right-mall.right,12.6,.007,m.insideTile,.15);
+  box(bay,3.91,haven.z,3.57,.25,12.98,teal);
+  box(bay,3.76,haven.z,3.57,.045,12.98,bronze,flat);
   wall(mall.left,6.23,(mall.front+mallConnector.front)/2,.29,12.46,mallConnector.front-mall.front,ivory);
   for(const {y} of mallLevels) {
     box(mall.left,y+3.69,(mallConnector.front+mallConnector.back)/2,.36,.53,mallConnector.back-mallConnector.front,teal);
@@ -253,6 +260,38 @@ export function buildArcade(b,m,scene,paintedSign) {
   const shopLight=new THREE.MeshStandardMaterial({color:0xffe8c3,emissive:0xe8b477,emissiveIntensity:.56});
   const buildInterior=makeMallInteriors(b,m,plaque,photo);
   for(const shop of arcadeShops){
+    if(shop.flagship){
+      const {left,right,x,z,front,back}=haven;
+      const cacao=finish(0x42251c);
+      // Shop fittings use the same obstacles as city movement and the camera.
+      for(const s of [-1,1]){
+        block(x,z+s*5.57,9.94,1.55,0,3.8,true);
+      }
+      block(x,z,2.19,1.87,0,1.18,true);
+      block(x,z,1.49,2.81,0,1.18,true);
+      block(x,z,.52,.6,1.18,3.18,true);
+      block(14.11,z,.66,5.12,0,1.02,true);
+      for(const end of [front,back])wall(x,1.89,end,10.04,3.78,.12,ivory);
+      wall(right,1.89,z,.15,3.78,12.68,cacao);
+      for(const s of [-1,1]){
+        const p=z+s*4.44;
+        box(left,1.5,p,.074,2.96,3.75,glass,flat);block(left,p,.12,3.75,0,3);
+        for(const d of [2.51,4.93,6.26]){
+          box(left,1.53,z+s*d,.21,3.06,.105,cacao);
+          box(left-.112,1.53,z+s*d,.02,3.06,.032,bronze,flat);
+        }
+        box(left,1.5,p,.11,.035,3.72,bronze,flat);
+        box(left,.09,p,.21,.18,3.72,cacao);
+        for(let j=0;j<8;j++)box(left-.04,1.5,z+s*(5.05+j*.155),.17,3,.062,m.oak,flat);
+      }
+      box(left,3.4,z,.25,.91,12.64,cacao);
+      box(left-.135,2.976,z,.046,.041,12.6,shopLight,flat);
+      plaque('NKUTO HAVEN',left-.133,3.4,z,5.2,.66,'#42251c',-Math.PI/2,'Fraunces, serif');
+      for(let j=0;j<30;j++)box(right+.09,1.91,z+(j-14.5)*.416,.06,3.72,.046,bronze,flat);
+      box(right+.14,2.38,z,.08,.94,6,cacao);
+      plaque('NKUTO HAVEN',right+.19,2.38,z,5.8,.79,'#42251c',Math.PI/2,'Fraunces, serif');
+      continue;
+    }
     const {wing,z,color,name,category,level,display}=shop;
     const y=mallLevels[level].y, face=wing*arcadeShopfrontX, sign=-wing*Math.PI/2, tint=finish(color);
     const brand=accraBrands[shop.id];
@@ -336,7 +375,7 @@ export function buildArcade(b,m,scene,paintedSign) {
     b.cylinder(x,10.90,z,.058,.256,.19,bronze,flat,18);
     b.cylinder(x,10.801,z,.245,.245,.020,lightBar,flat,18);
   }
-  wayfinding([mallName.toUpperCase(),'G GROUND FLOOR  ·  1 FIRST FLOOR  ·  2 FOOD COURT'],11.67,1.90,24.97,3.28,1.28,-Math.PI/2);
+  wayfinding([mallName.toUpperCase(),'G GROUND FLOOR  ·  1 FIRST FLOOR  ·  2 FOOD COURT'],11.79,2.12,45.37,3.28,1.28,-Math.PI/2);
   photo(displayPhoto('cloth'),-11.78,2.04,24.82,2.20,2.04,Math.PI/2);
 
   for(const [x,y,z,intensity] of [[0,3.46,25.8,18],[-3.5,3.5,38,14],[3.8,7.48,34.2,13],[4.05,11.55,39.20,21]]){

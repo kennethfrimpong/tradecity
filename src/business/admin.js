@@ -10,6 +10,7 @@ import './admin.css';
 import { api, ask, busy, cedis, clear, clock, field, forInput, h, sheet, STATUS, statusChip, toast, toPesewas, signInBrand, signInCard } from './kit.js';
 import { openButton, overview, pagination, people, rowLink, search, section, select, system, table } from './operations.js';
 import { rooms } from './rooms.js';
+import {homepageEditor} from './homepage.js';
 import { platformFeatures } from './features.js';
 import { voiceModeration } from './voice-moderation.js';
 
@@ -20,6 +21,7 @@ const MODE_LABEL = { managed: 'TradeCity collects', split: 'Split (subaccount)',
 const pages = {
   overview: ['Overview', '▤', 'Commerce activity, queues and service health.'],
   people: ['People', '◎', 'Commerce accounts, store access and open sessions.'],
+  homepage: ['Homepage', '▤', 'Choose the storefronts and activities visitors see worldwide or in one country.'],
   features: ['Features', '◇', 'Set feature availability and messages shown to players.'],
   rooms: ['Rooms', '▧', 'Inspect live rosters, moderate connections and plan room capacity.'],
   voice: ['Voice safety', '◉', 'Review voice reports and appeals, and manage the vendor voice pilot.'],
@@ -56,7 +58,7 @@ async function start() {
       } }, 'Sections')),
   h('nav.ops-nav', { id: 'ops-navigation', 'aria-label': 'Studio navigation' }, nav('overview'),
     h('div.ops-nav-group', h('span', 'Platform'), nav('people'), nav('rooms'), nav('voice'), nav('features'), nav('system')),
-    h('div.ops-nav-group', h('span', 'Commerce'), nav('stores'), nav('analytics'), nav('ads'), nav('orders'), nav('money'), nav('applications'))),
+    h('div.ops-nav-group', h('span', 'Commerce'), nav('stores'), nav('analytics'), nav('homepage'), nav('ads'), nav('orders'), nav('money'), nav('applications'))),
   h('footer.ops-account', h('span.ops-avatar', { 'aria-hidden': 'true' }, (me.user.name ?? signedIn).slice(0, 2).toUpperCase()),
     h('div', h('strong', 'Administrator'), h('small', { title: signedIn }, signedIn))));
   const topbar = h('header.ops-topbar',
@@ -105,6 +107,7 @@ function show(next, moveFocus = false) {
     people: () => people(target, peopleFilter, { openOrder, openStore: openVendor }),
     rooms: () => rooms(target),
     voice: () => voiceModeration(target),
+    homepage: () => homepageEditor(target),
     features: () => platformFeatures(target),
     stores: () => vendorsTab(target),
     analytics: () => engagement(target, days),

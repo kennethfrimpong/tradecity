@@ -11,6 +11,9 @@ const offset = (point, forward, side) => ({
   z: point.z + point.fz * forward + point.fx * side,
 });
 const petSizes = {
+  'clementine-tabby': [.17,.49],
+  'biscuit-pug': [.19,.47],
+  'pip-capuchin': [.19,.57],
   'koko-beagle': [.18, .47],
   'miso-calico': [.14, .34],
   'lop-eared-rabbit': [.12, .27],

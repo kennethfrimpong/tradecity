@@ -21,7 +21,7 @@ const visits=[
   ['Nana','reader','measured','#395d70','#443d58','puff',['books','sips-munchies']],
   ['Aba','customer','quick','#ad6848','#595647','wrap',['sips-munchies','tech']],
   ['Kweku','browser','long','#426259','#494650','crop',['provisions','papaye']],
-  ['Afi','visitor','stroll','#74718a','#50463e','cap',['tech','skin-gourmet'],[2.05,24.96]],
+  ['Afi','visitor','stroll','#74718a','#50463e','cap',['skin-gourmet','tech'],[11.95,25.13]],
   ['Adoma','reader','measured','#b46754','#4b514b','wrap',['kiki','cloth']],
   ['Kwabena','visitor','long','#637fa0','#514d48','cap',['decathlon','cloth']],
   ['Enyo','customer','quick','#aa7299','#4d5552','braids',['skin-gourmet','sips-munchies']],
@@ -63,6 +63,14 @@ const shopperParcelPaper=new THREE.MeshStandardMaterial({color:0xd6ae75,roughnes
 function shoppingStops(shop){
   const level=shop.level??0, y=mallLevels[level].y;
   const at=(name,point,look)=>({id:shop.id+'-'+name,point,look});
+  if(shop.flagship)return {
+    shop,level,zone:'arcade',y,
+    browse:at('display',[8.18,32.66],[8.18,34.5]),
+    checkout:at('till',shop.point,shop.look),
+    leave:at('concourse',[4.15,shop.z],[2,shop.z]),
+    clerk:[14.83,.03,shop.z],heading:Math.PI/2,
+    handover:new THREE.Vector3(14.02,1.09,shop.z),pitch:.16,
+  };
   if (shop.gallery) {
     const {x, side, face} = shop;
     return {

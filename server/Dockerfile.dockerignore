@@ -4,6 +4,12 @@
 !server/package.json
 !server/package-lock.json
 !server/rooms.mjs
+!server/arena-matches.mjs
+!src/arena-stations.js
+!src/game-directory.js
+!src/arcade-motion.js
+!src/east-field.js
+!src/regatta-motion.js
 !server/room-names.mjs
 !server/room-presence.mjs
 !server/room-ops.mjs

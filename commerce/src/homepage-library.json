@@ -1,0 +1,16 @@
+{
+  "defaultLayout":{"lead":["haven","wura"],"tiles":["host","hunt","next","games"],"seconds":9,"background":"milky"},
+  "backgrounds":{"milky":"Milky Way","velvet":"Velvet","lagoon":"Lagoon","marigold":"Marigold","junction":"Junction","ink":"City grid"},
+  "cards":{
+    "haven":{"name":"Nkuto Haven","photo":"store-haven","arrival":"shop-skin-gourmet","title":"Step inside Nkuto Haven.","place":"Shea butter, oils & balms · Ships worldwide","cta":"Visit showroom","shipping":"Ships worldwide"},
+    "wura":{"name":"Waakye Wura","photo":"store-wura","arrival":"shop-ama","title":"Jollof, delivered for real.","place":"Grilled chicken & jollof · Accra delivery","cta":"Visit kitchen","shipping":"Delivers in Accra"},
+    "market":{"name":"Market Lane","photo":"hero-market-lane","arrival":"market","title":"Haggle at the stalls","place":"Produce, textiles and local traders","cta":"Visit the market"},
+    "mall":{"name":"Mango Junction Mall","photo":"hero-mall-atrium","arrival":"mall-garden","title":"Meet inside the mall","place":"Walk through the galleries and explore the shops","cta":"Visit the mall"},
+    "palm":{"name":"Palm Court","photo":"palm-court","arrival":"palm-court","title":"Visit Palm Court","place":"Find food counters, a barber and repairs","cta":"Visit Palm Court"},
+    "host":{"name":"Private City · Clubhouse","photo":"city-above","action":"host-city","title":"Host your own city","cta":"Compare plans"},
+    "games":{"name":"Games","photo":"hero-games-terrace","action":"pick-game","title":"Meet at the tables","cta":"Choose a game"},
+    "friends":{"name":"Friends","photo":"hero-mall-twilight","action":"join-room","title":"Explore together","cta":"Join with a code"},
+    "shops":{"name":"Shop directory","photo":"hero-junction-road","action":"visit-shop","title":"Find your next stop","cta":"Browse stores"},
+    "hunt":{"name":"City Hunter","photo":"nightweaver","arrival":"market-hide-seek","title":"City Hunter","place":"Run for your life.","cta":"Play now"}
+  }
+}

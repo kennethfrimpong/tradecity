@@ -3,13 +3,7 @@ import {dressStreetPerson} from '../../src/street-wardrobe.js';
 import {monsterRig} from '../../src/night-cast.js';
 import * as T from 'three';
 
-const wardrobe=[
-  {id:'ama',idle:'Serve',top:'#cc8e61',bottom:'#2d3941',apron:'#174b48',hair:'wrap',hairColor:0xd98b3a,accessories:['earrings']},
-  {id:'neighbor',top:'#b67041',bottom:'#292d36',hair:'crop',print:2,accessories:['glasses']},
-  {id:'customer',top:'#ffc257',bottom:'#514068',hair:'braids',print:1,accessories:['backpack','earrings']},
-  {id:'reader',top:'#738951',bottom:'#55352a',hair:'puff',accessories:['satchel','earrings']},
-  {id:'visitor',top:'#345e74',bottom:'#958668',hair:'cap',hairColor:0x1d372f,accessories:['backpack','glasses']}
-];
+import {locals as wardrobe} from '../../src/city-locals.js';
 export function local(id){
   const mount=new T.Group(),look=wardrobe[id];
   let time,person;

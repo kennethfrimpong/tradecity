@@ -166,7 +166,7 @@ export function fitShowHair(group,fit,id) {
   const {shape}=style, blunt=shape==='bob', blown=shape==='blown', ragged=shape==='messy', curls=shape==='curls';
   const long=!blunt;
   const hair=new THREE.Group();
-  hair.position.set(cat?.048:0,cat?1.429:1.295,cat?.025:-.045);
+  hair.position.set(cat?.048:0,(cat?1.429:1.295)+fit.headRise,cat?.025:-.045);
   hair.rotation.y=cat?.385:0;group.add(hair);
   const {material,tick}=fiberMaterial(style,blunt?.006:blown?.066:ragged?.052:curls?.011:.023);
   const width=cat?.188:.183, front=cat?.181:.158, back=cat?.183:.159;
@@ -174,7 +174,7 @@ export function fitShowHair(group,fit,id) {
     const azimuth=(u-.5)*TAU;
     const abs=Math.abs(azimuth), face=smoothstep(abs,.44,1.10), rear=smoothstep(abs,1.28,2.5);
     const angle=azimuth+(long?t*t*(blown?.38*face:.10):.025*Math.sin(t*3));
-    const fringe=(cat?.119:.145)+Math.cos(azimuth*17)*.002+.0024*Math.sin(azimuth*38);
+    const fringe=(cat?.093:.119)+Math.cos(azimuth*17)*.002+.0024*Math.sin(azimuth*38);
     const side=cat?.278:.287;
     const hem=blunt?lerp(fringe,side,face):lerp(fringe-.019,side+(shape==='long'?.170:curls?.123:.096),face);
     const fall=hem*(.99+.035*Math.sin(azimuth*5)+rear*.04);
@@ -189,7 +189,7 @@ export function fitShowHair(group,fit,id) {
     return v(capX+(blown?.124*loose**1.6*face:0),-fall*Math.pow(t,1.43)+.010*Math.sin(t*Math.PI)*Math.cos(azimuth),
       depth-loose*rear*(blown?.080:.022));
   };
-  const fitted=conformToHead(hair,outline,fit,{eyeY:cat?1.289:1.085,blunt});
+  const fitted=conformToHead(hair,outline,fit,{eyeY:(cat?1.289:1.085)+fit.headRise,blunt});
   const pieces=[geometryGrid(24,100,fitted)];
   if(long){
     const count=curls?30:ragged?35:28;

@@ -5,16 +5,16 @@ import { cityPets } from './city-pet-catalog.js';
 // Nana and Pip on 2026-12-07).
 export const playablePets=['Bella','Max','Milo','Luna','Charlie','Daisy','Coco','Rocky'];
 
-// Every pet walks the street fully dressed, using the pet studio's wardrobe (city-pet-wardrobe.js).
+// Labels identify the playable looks. The separate pet studio uses the original outfit presets.
 export const petOutfits={
   Bella:{label:'Rose Bow',outfit:{dress:'floral',head:'bow-bob',chain:'rose-gem'}},
   Max:{label:'Cobalt & locs',outfit:{dress:'cobalt',head:'locs',scarf:'brick',chain:'silver'}},
-  Milo:{label:'Indigo & cap',outfit:{dress:'indigo',head:'cap',scarf:'jade',chain:'brass'}},
+  Milo:{label:'Indigo & cap',outfit:{dress:'indigo',head:'cap',chain:'brass'}},
   Luna:{label:'Midnight Crown',outfit:{dress:'midnight',head:'dark-curls',face:'rose-gloss',chain:'rose-gem'}},
   // No hat on the beagle (the cap floats over its ears) or wig on the rabbit (it hides the face).
-  Charlie:{label:'Oxblood & jade',outfit:{dress:'oxblood',scarf:'jade',chain:'silver'}},
+  Charlie:{label:'Oxblood varsity',outfit:{dress:'oxblood',scarf:'jade',chain:'silver'}},
   Daisy:{label:'Golden Hour',outfit:{dress:'champagne',head:'honey',face:'soft-glam',chain:'brass'}},
-  Coco:{label:'Lilac & sapphire',outfit:{dress:'lilac',scarf:'brick',face:'soft-glam',chain:'sapphire'}},
+  Coco:{label:'Lilac hoodie',outfit:{dress:'lilac',scarf:'brick',chain:'sapphire'}},
   Rocky:{label:'Indigo & locs',outfit:{dress:'indigo',head:'locs',scarf:'brick',chain:'brass'}},
 };
 

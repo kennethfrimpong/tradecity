@@ -23,7 +23,7 @@ export const nkutoCounterExchanges = [
 ];
 
 const speech = {
-  hello: 'Akwaaba. I’m Nhyira. Are you looking for a jar, an oil, or something to give someone?',
+  hello: 'Akwaaba. I’m Adwoa. Are you looking for a jar, an oil, or something to give someone?',
   back: 'Good to see you again. What can I help you find today?',
   topics: 'Of course. What else would you like to look at?',
   shea: 'Let’s start with the jars. What are you curious about?',
@@ -59,7 +59,7 @@ export function nkutoConversation(ctx, seen) {
   const back = {text: 'Other products', next: () => menu(speech.topics)};
   const menu = say => node(say, [
     ...groups.slice(0, 3).map(([text], index) => ({text, next: () => group(index)})),
-    {text: 'Thanks, Nhyira', next: () => node(speech.bye, [], true)},
+    {text: 'Thanks, Adwoa', next: () => node(speech.bye, [], true)},
   ]);
   function group(index) {
     const [, say, products] = groups[index];

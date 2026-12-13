@@ -1,5 +1,7 @@
 import { h } from './business/kit.js';
 import './controller-setup.css';
+import {family,mappedPad,layout as bindings,symbols} from './controller-bindings.js';
+import {dismissGuide,guideOpen,openGuide,padFeedback} from './controller-guide.js';
 
 const preference = 'tradecity.controller.preferred';
 const variants = {
@@ -12,14 +14,17 @@ export function standardPads() {
 }
 export function activePad() {
   const pads=standardPads();
-  const wanted=localStorage.getItem(preference);
-  return pads.find(pad=>deviceKey(pad)===wanted)??pads[0];
+  if(pads.length<=1)return mappedPad(pads[0]);
+  let wanted;
+  try{wanted=localStorage.getItem(preference);}catch{}
+  return mappedPad(pads.find(pad=>deviceKey(pad)===wanted)??pads[0]);
 }
 const deviceKey = pad => pad.id + '/' + pad.index;
 const isDualSense=pad=>Boolean(pad && /dualsense|054c.*(?:0ce6|0df2)|wireless controller.*0ce6/i.test(pad.id));
 
 export function controllerGlyph(action, pad) {
-  return variants[isDualSense(pad)?'dualsense':'standard'][action];
+  const kind=family(pad),index={confirm:0,back:1,talk:2,map:3,voice:4,sprint:7,menu:9}[action];
+  return index==null?variants[kind][action]:symbols[kind][bindings(kind)[index]];
 }
 
 export function controllerPanel() {
@@ -40,14 +45,20 @@ export function controllerPanel() {
     h('i.pad-stick.left'),h('i.pad-stick.right'),h('div.pad-symbols',
       h('i',{dataset:{index:3}},'△'),h('i',{dataset:{index:1}},'○'),h('i',{dataset:{index:0}},'✕'),h('i',{dataset:{index:2}},'□')));
   const pairing=h('section.controller-card',title,directions);
-  const test=h('section.controller-card.controller-test',h('div.controller-test-heading',testCaption,status),select,layout,nextInput,stages,vibrations);
+  const edit=h('button.player-secondary',{type:'button',onclick:()=>openGuide(activePad())},'Edit controls');
+  const test=h('section.controller-card.controller-test',edit,h('div.controller-test-heading',testCaption,status),select,layout,nextInput,stages,vibrations);
   const reference=h('details.controller-card.controller-reference',
     h('summary.controller-title','Street controls'),labels);
   reference.open=matchMedia('(min-width: 720px) and (pointer: fine)').matches;
   const panel=h('div.controller-setup',choices,h('div.controller-steps',pairing,test),reference);
-  let step=0, device='', selection='', observed='';
+  let step=0, device='', selection='', observed='',currentMap;
+  function keySet(){
+    const key=i=>symbols[kind][bindings(kind)[i]];
+    return {...variants[kind],confirm:key(0),back:key(1),talk:key(2),map:key(3),voice:key(4),assist:key(5),brake:key(6),sprint:key(7),menu:key(9),phone:key(12)};
+  }
   function draw() {
-    const mapping=variants[kind];
+    const mapping=keySet();
+    currentMap=bindings(kind);
     const oldFocus=choices.contains(document.activeElement);
     choices.replaceChildren(...Object.entries(variants).map(([id,v])=>h('button.player-secondary',{
       type:'button','aria-pressed':String(id===kind),title:v.label,onclick(){kind=id;draw();checks();}
@@ -65,15 +76,15 @@ export function controllerPanel() {
     labels.replaceChildren(...[
       ['Left stick','Move'],['Right stick','Look'],[mapping.confirm,'Interact or jump'],[mapping.back,'Sit, stand, or back'],
       [mapping.talk,'Talk to a character'],[mapping.map,'Map'],[mapping.voice,'Hold to talk, or tap to mute in Open mic'],
-      [mapping.sprint,'Jog'],[mapping.menu,'Menu'],['D-pad ↑','Open phone'],['D-pad','Move between menu choices'],
+      [mapping.sprint,'Jog'],[mapping.menu,'Menu'],[mapping.phone,'Open phone'],['D-pad','Move between menu choices'],
       ['Sports','Left stick to aim or steer. Hold and release '+mapping.sprint+' to shoot or bowl.'],
-      ['Racing',mapping.sprint+' gas · '+(kind==='dualsense'?'L2':'LT')+' brake · '+mapping.map+' camera (kart)'],
-      ['Golf',mapping.talk+' ball · '+mapping.map+' course · Right stick zoom · Shoulders change club · Options leaves the round'],
-      ['After Dark',mapping.confirm+' tag · '+mapping.back+' crouch · '+mapping.talk+' power · Options opens round menu'],
+      ['Racing',mapping.sprint+' gas · '+mapping.brake+' brake · '+mapping.map+' camera (kart)'],
+      ['Golf',mapping.talk+' ball · '+mapping.map+' course · Right stick zoom · Shoulders change club · '+mapping.menu+' leaves the round'],
+      ['City Hunter',mapping.confirm+' tag · '+mapping.back+' crouch · '+mapping.talk+' power · '+mapping.map+' climb · '+mapping.assist+' rally · '+mapping.menu+' round menu'],
     ].flatMap(([control, effect])=>[h('dt',control),h('dd',effect)]));
   }
   function checks() {
-    const mapping=variants[kind];
+    const mapping=keySet();
     const checksToShow=['Move left stick','Move right stick','Press '+mapping.confirm,'Hold '+mapping.voice];
     nextInput.textContent=device ? step===4 ? 'All four inputs registered.' : checksToShow[step] : 'Press '+mapping.confirm+' after pairing.';
     stages.hidden=!device;
@@ -91,6 +102,8 @@ export function controllerPanel() {
   function tick(){
     if(!panel.isConnected || !panel.closest('dialog')?.open)return;
     const pads=standardPads(), pad=activePad();
+    edit.hidden=!pad;
+    if(bindings(kind)!==currentMap){draw();checks();}
     const devices=pads.map(deviceKey).join('|');
     if(devices!==selection){
       selection=devices;select.hidden=pads.length<2;
@@ -112,7 +125,7 @@ export function controllerPanel() {
     for(const [i,stick] of [...layout.querySelectorAll('.pad-stick')].entries()){
       stick.style.setProperty('--x',(q[i*2]??0)*5+'px');stick.style.setProperty('--y',(q[i*2+1]??0)*5+'px');
     }
-    for(const button of layout.querySelectorAll('[data-index]'))button.classList.toggle('pressed',Boolean(buttons[button.dataset.index]?.pressed));
+    for(const button of layout.querySelectorAll('[data-index]'))button.classList.toggle('pressed',Boolean(pad?.raw.buttons[button.dataset.index]?.pressed));
     const motor=pad?.vibrationActuator;
     vibrations.hidden=!(motor?.playEffect&&(!motor.effects||motor.effects.includes('dual-rumble')));
     vibrations.disabled=vibrations.hidden;
@@ -123,9 +136,12 @@ export function controllerPanel() {
 }
 
 export function controllerMenuInput(panel, buttons, previous, back) {
+  if(guideOpen())return;
+  padFeedback(buttons,previous);
   if(buttons[1]&&!previous[1]){back();return;}
+  if(![0,12,13,14,15].some(i=>buttons[i]&&!previous[i]))return;
   const controls=[...panel.querySelectorAll('button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), summary')]
-    .filter(control=>control.getClientRects().length);
+    .filter(isPadTarget);
   const focused=controls.indexOf(document.activeElement);
   const range=controls[focused];
   const left=buttons[14]&&!previous[14],right=buttons[15]&&!previous[15];
@@ -141,20 +157,118 @@ export function controllerMenuInput(panel, buttons, previous, back) {
     const index=focused<0?(next>0?0:controls.length-1):(focused+next+controls.length)%controls.length;
     controls[index].focus();
   }
-  const lesson=panel.querySelector('.controller-setup');
-  const checking=lesson && lesson.querySelectorAll('.tested').length<4;
-  if(buttons[0]&&!previous[0]&&focused>=0&&!checking)controls[focused].click();
+
+  if(buttons[0]&&!previous[0]){
+    if(focused<0)controls[0]?.focus();
+    else controls[focused].click();
+  }
 }
 
 export function watchControllerMenu(dialog, back) {
   let previous=[], stopped=false;
   const step=()=>{
     if(stopped||!dialog.open)return;
-    const buttons=activePad()?.buttons.map(button=>button.pressed)??[];
+    const pad=activePad();controllerChange(pad);
+    const buttons=pad?.buttons.map(button=>button.pressed)??[];
+    const [x=0,y=0]=pad?.axes??[];
+    buttons[12]||=y<-.62;buttons[13]||=y>.62;buttons[14]||=x<-.62;buttons[15]||=x>.62;
+    if(pad&&buttons[8]&&!previous[8]&&!guideOpen())openGuide(pad);
     controllerMenuInput(dialog,buttons,previous,back);
     previous=buttons;
     requestAnimationFrame(step);
   };
   requestAnimationFrame(step);
   return ()=>{stopped=true;};
+}
+
+let lastDevice='',notice,fade;
+export function controllerChange(pad){
+  const next=pad?deviceKey(pad):'';
+  if(next===lastDevice)return;
+  lastDevice=next;
+  document.documentElement.toggleAttribute('data-pad-present',!!pad);
+  if(!pad){dismissGuide();document.documentElement.removeAttribute('data-gamepad-nav');}
+  // A navigation from the lobby into town keeps the same device attached.
+  let show=!!pad;
+  try{
+    if(sessionStorage.getItem('tc.guide')===next)show=false;
+    sessionStorage.setItem('tc.guide',next);
+  }catch{}
+  if(show)openGuide(pad);
+  notice??=h('div.controller-notice',{role:'status','aria-live':'polite'});
+  if(!notice.isConnected)document.body.append(notice);
+  notice.hidden=false;
+  notice.textContent=pad?(isDualSense(pad)?'DualSense connected':'Controller connected'):'Controller disconnected';
+  clearTimeout(fade);fade=setTimeout(()=>{notice.hidden=true;},2400);
+}
+
+// On mobile the folded audio panel can report full-size rectangles while
+// closed. These controls cannot receive focus and would swallow D-pad input.
+function isPadTarget(item){
+  if(item.closest('[hidden],[inert],[aria-hidden="true"]'))return false;
+  const details=item.closest('details:not([open])');
+  if(details&&details.querySelector('summary')!==item)return false;
+  if(item.checkVisibility)return item.checkVisibility({checkOpacity:true,checkVisibilityCSS:true});
+  return item.getClientRects().length&&getComputedStyle(item).visibility==='visible';
+}
+
+// A directional press should reach the next visible card, skipping inert
+// carousel slides. No layout reads until a navigation button is pressed.
+function moveFocus(root,dx,dy){
+  const active=document.activeElement;
+  const first=root.querySelector('.home-primary');
+  if(!root.contains(active)){first?.focus();return;}
+  const from=active.getBoundingClientRect();
+  let best=Infinity,next;
+  for(const item of root.querySelectorAll('button:not(:disabled),a[href],summary')){
+    if(item===active||!isPadTarget(item))continue;
+    const box=item.getBoundingClientRect();
+    if(!box.width||!box.height)continue;
+    const x=box.left-from.left+(box.width-from.width)/2;
+    const y=box.top-from.top+(box.height-from.height)/2;
+    const along=x*dx+y*dy,across=Math.abs(x*dy-y*dx);
+    const overlap=dy ? box.top<from.bottom-5&&box.bottom>from.top+5 : box.left<from.right-5&&box.right>from.left+5;
+    if(overlap&&!item.closest('.discover-controls'))continue;
+    if(along<6||along<across*.12)continue;
+    const gap=across-(dy?box.width+from.width:box.height+from.height)/2;
+    const score=along+across*.43+Math.max(0,gap)*4;
+    if(score<best){best=score;next=item;}
+  }
+  next?.focus();
+}
+
+export function watchLobbyPad(root){
+  if(!root||!navigator.getGamepads)return;
+  let previous=[],device='',timer;
+  function poll(){
+    if(!root.isConnected)return;
+    const pad=!document.hidden&&activePad();
+    if(!document.hidden)controllerChange(pad);
+    timer=setTimeout(poll,pad?32:450);
+    if(!pad){previous=[];device='';return;}
+    const buttons=pad.buttons.map(button=>button.pressed);
+    const [x=0,y=0]=pad.axes;
+    buttons[12]||=y<-.62;buttons[13]||=y>.62;buttons[14]||=x<-.62;buttons[15]||=x>.62;
+    const key=deviceKey(pad),edge=i=>buttons[i]&&!previous[i];
+    if(guideOpen()){device=key;previous=buttons;return;}
+    if(device===key&&edge(8))openGuide(pad);
+    if(device===key&&[0,1,12,13,14,15].some(edge)){
+      if(!document.querySelector('dialog[open]'))padFeedback(buttons,previous);
+      const dialog=document.querySelector('dialog[open]');
+      if(dialog)controllerMenuInput(dialog,buttons,previous,()=>dialog.requestClose?dialog.requestClose():dialog.close());
+      else if(edge(0)){
+        if(root.contains(document.activeElement))document.activeElement.click();
+        else root.querySelector('.home-primary')?.focus();
+      }else if(edge(1))root.querySelector('.home-primary')?.focus();
+      else moveFocus(root,Number(edge(15))-Number(edge(14)),Number(edge(13))-Number(edge(12)));
+    }
+    device=key;previous=buttons;
+  }
+  const wake=()=>{clearTimeout(timer);poll();};
+  for(const type of ['gamepadconnected','gamepaddisconnected','visibilitychange'])window.addEventListener(type,wake);
+  poll();
+  return ()=>{
+    clearTimeout(timer);
+    for(const type of ['gamepadconnected','gamepaddisconnected','visibilitychange'])window.removeEventListener(type,wake);
+  };
 }

@@ -85,3 +85,22 @@
 }
 @media(max-width:1050px){.is-discover .home-lobby-head h1{font-size:6.8vw}}
 @media(max-width:640px){.is-discover .home-lobby-head h1{font-size:8.2vw}.discover-controls button{height:40px;width:38px}}
+.discover[aria-busy=true]{border-radius:16px;background:#ffffff0c}
+.discover .discover-card.feature{position:absolute;inset:0;width:100%;height:100%}
+
+.discover .hunt-film{background:#160d18;gap:6px;container-type:inline-size}
+.discover .hunt-film::before{background:linear-gradient(0deg,#090514 0%,#0c0615e3 23%,#10071399 40%,transparent 68%)}
+.discover .hunt-film :is(img,video){object-position:center 22%}
+.discover .hunt-film .discover-category{color:#ffdfce;background:#300b13df;border-left:3px solid #ff573b;border-radius:2px;padding:5px 8px;font-size:10px;letter-spacing:.1em}
+.discover .hunt-film strong{text-shadow:0 2px 10px #25000b;font-size:clamp(18px,10cqw,44px);line-height:1.02}
+.discover .hunt-copy{font-size:clamp(12px,4.5cqw,16px);font-weight:600;line-height:1.25;max-width:26ch;color:#fff0e9;text-wrap:pretty}
+.discover .hunt-film .discover-cta{color:#ffb584}
+.discover .hunt-film.feature .discover-cta{background:#ffba82;color:#210d16}
+@container (max-width:188px){
+  .hunt-film .discover-category{display:none}
+  .hunt-film .hunt-copy{font-size:11px}
+}
+
+.discover .hunt-film :is(img,video){object-position:center top;height:89%;mask-image:linear-gradient(black 72%,transparent)}
+.discover .hunt-film::before{background:linear-gradient(0deg,#090514 0%,#0c0615ef 21%,#10071399 41%,transparent 65%)}
+@media(max-width:640px){.discover .hunt-film:not(.feature) :is(img,video){height:74%}}

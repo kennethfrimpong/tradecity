@@ -2,7 +2,7 @@ import { groundAt } from '../src/lakeside-golf-rules.js';
 import { lift } from '../src/mall-layout.js';
 import { courtyard } from '../src/palm-court-layout.js';
 import cityCover from './city-cover.json' with {type:'json'};
-import { monsters,groundLie,isRestPose,crouchPose, hideGame, hideRoles, hideTime, hiderStarts, huntCover, huntShutters, inHideArena,
+import { captures,huntRadius,compactHunter,wallRun,wallFrame,monsters,groundLie,isRestPose,crouchPose, hideGame, hideRoles, hideTime, hiderStarts, huntCover, huntShutters, inHideArena,
   nearHideGate, seekCapacity, seekTime, seekerStart, segmentBlocked, spectatorStart } from '../src/hide-seek-layout.js';
 import { rankingKey } from './park-events.mjs';
 
@@ -46,7 +46,7 @@ function eyesAt(p){
   const at=p.at,shape=p.hunt?.players.get(p)?.creature;
   if(!seekerOf(p.hunt,p)||!at||!Object.hasOwn(monsters,shape))return at;
   // Use the animal’s head height, never its camera or its moving limbs.
-  return [...at.slice(0,6),monsters[shape].eye];
+  return [...at.slice(0,6),monsters[shape].eye*(compactHunter(at[0],at[2])?.42:1)];
 }
 // NPCs only exist inside their owner's unranked round. Re-plan around walls
 // at most once a second. A bounded local search keeps work per hunt finite.
@@ -144,6 +144,10 @@ export function huntCanSend(viewer,other) {
   const round=viewer.hunt;
   if(round.phase==='hiding'&&(own==='seeker'||theirs==='seeker'))return false;
   if(own==='watching')return other===round.seeker;
+  if(round.players.get(other)?.run&&distance(viewer.at,other.at)<23){
+    const a=eyesAt(viewer),b=other.at;
+    return !blockedPath([a[0],eye(a),a[2]],[b[0],b[1]+.4,b[2]]);
+  }
   return canSeeHuntPlayer(eyesAt(viewer),eyesAt(other));
 }
 
@@ -187,7 +191,7 @@ export function createHideSeek({send,record,requestBoard,onIsolation,now=Date.no
     round.seekers=new Set([round.seeker]);
     if(ordered.length>=5)round.seekers.add(ordered[(last+2)%ordered.length]);
     round.phase='hiding';round.lastStep=time;round.until=time+(round.practice?(round.practice==='seeker'?4100:18000):hideTime);round.number++;
-    round.started=null;round.result=null;round.nearTag=false;
+    round.started=null;round.hintAt=round.signalAt=0;round.result=null;round.nearTag=false;
     // Explicit favourites take precedence. Fill free animal slots without duplicates.
     const animals=Object.keys(monsters);
     for(let i=animals.length-1;i>0;i--){
@@ -203,7 +207,10 @@ export function createHideSeek({send,record,requestBoard,onIsolation,now=Date.no
     }
     publish(round);
     let hider=0;
-    for(const p of ordered)place(p,round.practice?seekerStart:p===round.seeker?seekerStart:seekerOf(round,p)?[seekerStart[0]-7,seekerStart[1]]:hiderStarts[hider++]);
+    // Practice seekers also have to search. Stagger the three NPCs across
+    // walkable avenues rather than materialising them under the hunter.
+    const practiceStarts=[[94,144],[128.5,235],[30,206]];
+    for(const p of ordered)place(p,round.practice?(p.bot&&round.practice==='seeker'?practiceStarts[hider++]:seekerStart):p===round.seeker?seekerStart:seekerOf(round,p)?[seekerStart[0]-7,seekerStart[1]]:hiderStarts[hider++]);
     onIsolation?.(round.room);
     roster(round.room);
   }
@@ -229,16 +236,83 @@ export function createHideSeek({send,record,requestBoard,onIsolation,now=Date.no
     for(const p of round.players.keys())place(p, [92+(p.id%3-1)*.7,218.25+(p.id%2)*.82]);
     round.room.dirty=true;onIsolation?.(round.room);roster(round.room);
   }
-  function nearest(round,seeker){
+  function reachOf(seeker,state,time){
+    if(compactHunter(seeker.at[0],seeker.at[2]))return 1.65;
+    return powering(state,time)?monsters[state.creature].reach:2.18;
+  }
+  function canCapture(seeker,target,reach){
+    const contact=[...seeker.at.slice(0,6),1.12];
+    return canSeeHuntPlayer(eyesAt(seeker),target.at,reach)&&canSeeHuntPlayer(contact,target.at,reach);
+  }
+  function nearest(round,seeker,time=now()){
     const state=round.players.get(seeker);
-    const reach=powering(state,now())?monsters[state.creature].reach:2.18;
-    if(!seeker?.at)return null;
-    // A tall animal can see over low cover, but its tag must also clear
-    // the obstacle at contact height. Do not let longer arms clip through walls.
-    const origin=eyesAt(seeker),contact=[...seeker.at.slice(0,6),1.12];
-    return activeHiders(round).map(([p])=>p).filter(p=>p.at&&canSeeHuntPlayer(origin,p.at,reach)
-      &&canSeeHuntPlayer(contact,p.at,reach)).sort((a,b)=>
-      distance(seeker.at,a.at)-distance(seeker.at,b.at))[0]??null;
+    if(!seeker?.at||state.run||state.cast||time<state.recover)return null;
+    const reach=compactHunter(seeker.at[0],seeker.at[2])?1.65:
+      state.powerAt>time?2.18:captures[state.creature].reach;
+    return activeHiders(round).map(([p])=>p).filter(p=>p.at&&canCapture(seeker,p,reach))
+      .sort((a,b)=>distance(seeker.at,a.at)-distance(seeker.at,b.at))[0]??null;
+  }
+  function caught(round,seeker,target,time){
+    const status=round.players.get(target);
+    status.tagged=true;status.taggedAt=time;
+    setTag(round,seeker,false);
+    if(!activeHiders(round).length)closeRound(round,'seeker',time,!round.practice);
+    else{
+      publish(round);
+      place(target,spectatorStart);onIsolation?.(round.room);
+    }
+  }
+  function cast(round,seeker,target,time){
+    const state=round.players.get(seeker),spec=captures[state.creature];
+    const contact=distance(seeker.at,target.at)<=reachOf(seeker,state,time);
+    if(contact&&!seeker.bot){
+      push(seeker,{t:'seek-cast',kind:state.creature,duration:225,incoming:false,
+        from:seeker.at.slice(0,3),to:target.at.slice(0,3)});
+      return caught(round,seeker,target,time);
+    }
+    const duration=spec.windup+(seeker.bot?420:0);
+    state.cast={target,end:time+duration,origin:seeker.at.slice(0,3),spot:target.at.slice(0,3)};
+    state.recover=time+duration+spec.recover;setTag(round,seeker,false);
+    // Only the two participants receive this already-visible contact.
+    for(const p of [seeker,target])push(p,{t:'seek-cast',kind:state.creature,duration,incoming:p===target,
+      from:state.cast.origin,to:state.cast.spot});
+  }
+  function resolveCast(round,seeker,time){
+    const state=round.players.get(seeker),shot=state.cast;
+    if(!shot||time<shot.end)return;
+    state.cast=null;
+    const {target,spot,origin}=shot;
+    const status=round.players.get(target);
+    if(!status||status.tagged||!target.at||state.run||distance(origin,seeker.at)>3.7||
+      distance(spot,target.at)>1.78||Math.abs(spot[1]-target.at[1])>1.1||
+      !canCapture(seeker,target,compactHunter(seeker.at[0],seeker.at[2])?1.65:captures[state.creature].reach+.35)||
+      !canSeeHuntPlayer(origin,target.at,captures[state.creature].reach+.35)){
+      push(seeker,{t:'seek-evaded'});return;
+    }
+    caught(round,seeker,target,time);
+  }
+  function signal(round,viewer,others,isHider,time,wide){
+    if(viewer.bot||!viewer.at)return;
+    const target=others.filter(p=>p.at&&!round.players.get(p).run)
+      .sort((a,b)=>distance(a.at,viewer.at)-distance(b.at,viewer.at))[0];
+    if(!target)return;
+    const d=distance(viewer.at,target.at),radius=isHider?huntRadius.hider:huntRadius.seeker;
+    // Never relay exact coordinates, distances or identities from this scan.
+    if(d>radius){
+      if(!isHider&&wide){
+        const [x,,z]=target.at;
+        const zone=z>276&&x>195?'East Beach':z>276&&x>137?'East Field':z>194?x<20?'Motor Park':'Sunset district':
+          z>91?x<0?'Lakeside':'Park':z>66?'Garden district':x>37?'East Junction':x>14?'Market Lane':z>21?'Mall district':'Junction Road';
+        // Coarse district only. Give direction once the hunter enters range.
+        push(viewer,{t:'seek-trail',zone});
+      }
+      return;
+    }
+    const bearing=Math.round(Math.atan2(target.at[0]-viewer.at[0],viewer.at[2]-target.at[2])*4/Math.PI);
+    const close=canSeeHuntPlayer(eyesAt(viewer),target.at,9);
+    const band=d<6?4:d<11?3:d<18?2:d<30?1:0;
+    const vertical=target.at[1]-viewer.at[1];
+    push(viewer,{t:'seek-trail',bearing,band,near:d<25,close,vertical:Math.abs(vertical)>2?Math.sign(vertical):0});
   }
   function setTag(round,seeker,enabled){
     const state=round.players.get(seeker);
@@ -271,7 +345,7 @@ export function createHideSeek({send,record,requestBoard,onIsolation,now=Date.no
   }
   function armPower(round,p,time){
     const state=round.players.get(p),spec=monsters[state.creature];
-    if(time<(state.cooldown??0))return;
+    if(state.run||time<(state.cooldown??0))return;
     state.powerAt=time+spec.delay;state.powerUntil=state.powerAt+spec.duration;state.cooldown=time+spec.cooldown;
     publish(round);
   }
@@ -300,7 +374,7 @@ export function createHideSeek({send,record,requestBoard,onIsolation,now=Date.no
     }
     if(m.t==='seek-join'){
       if(round)return;
-      if(!atGate(p))return note(p,'Meet at the After Dark arch by Sunset Arena or the Market Lane sign.');
+      if(!atGate(p))return note(p,'Meet at the City Hunter arch by Sunset Arena or the Market Lane sign.');
       const lobby=idleRound(room)??{room,phase:'lobby',players:new Map(),host:p,until:time+lobbyLife,number:0};
       if(isPlaying(lobby)||lobby.players.size>=seekCapacity)return note(p,'This round is already underway or full.');
       if([...lobby.players.keys()].some(other=>rankingKey(p)===rankingKey(other)))return note(p,'Use a separate player profile for each player.');
@@ -310,6 +384,30 @@ export function createHideSeek({send,record,requestBoard,onIsolation,now=Date.no
     if(!round)return;
     if(m.t==='seek-creature'&&!isPlaying(round)&&typeof m.kind==='string'&&(m.kind==='animal'||Object.hasOwn(monsters,m.kind))){
       round.players.get(p).choice=m.kind;return;
+    }
+    if(round.phase==='seeking'&&seekerOf(round,p)&&time<round.until){
+      const state=round.players.get(p);
+      if(m.t==='seek-climb'){
+        if(state.run||state.cast||time<state.nextRun||time<state.powerUntil)return;
+        const run=wallRun(...p.at.slice(0,3),time);
+        if(!run)return;
+        const {x,y,z}=wallFrame(run,run.start+500);
+        if(blockedPath([p.at[0],.6,p.at[2]],[x,y+.6,z],-.22))return;
+        state.run=run;state.nextRun=run.end+4500;
+        setTag(round,p,false);
+        // Send the path only to the climber. Other players only get the usual
+        // line-of-sight snapshots, never the destination behind cover.
+        push(p,{t:'seek-climb',run,time});return;
+      }
+      if(m.t==='seek-rally'){
+        if(round.seekers.size<2||time<state.nextCall)return;
+        state.nextCall=time+12000;
+        for(const ally of round.seekers){
+          const dx=p.at[0]-ally.at[0],dz=p.at[2]-ally.at[2];
+          push(ally,{t:'seek-rally',sent:ally===p,bearing:Math.round(Math.atan2(dx,-dz)*4/Math.PI)});
+        }
+        return;
+      }
     }
     if(m.t==='seek-power'&&round.phase==='seeking'&&seekerOf(round,p)&&time<round.until){
       armPower(round,p,time);return;
@@ -324,14 +422,7 @@ export function createHideSeek({send,record,requestBoard,onIsolation,now=Date.no
     p.seekTagAt=time;
     const target=nearest(round,p);
     if(!target)return setTag(round,p,false);
-    const state=round.players.get(target);
-    state.tagged=true;state.taggedAt=time;
-    setTag(round,p,false);
-    if(!activeHiders(round).length)closeRound(round,'seeker',time);
-    else {
-      publish(round);
-      place(target,spectatorStart);onIsolation?.(room);
-    }
+    cast(round,p,target,time);
   }
   function noise(p,state,time,speed,old,next){
     const range=speed>3.5?12:speed>1.35?7:3;
@@ -351,6 +442,7 @@ export function createHideSeek({send,record,requestBoard,onIsolation,now=Date.no
   }
   function position(p,position,time){
     const round=p.hunt, state=round.players.get(p), old=p.at;
+    if(state.run)return null;
     const [x,y,z,yaw,speed,pose=0]=position;
     if(![x,y,z,yaw,speed].every(Number.isFinite)||!old||speed<0||speed>5.1||
       ![0,3,crouchPose,13,14].includes(pose)||state.tagged||seekerOf(round,p)&&round.phase==='hiding')return null;
@@ -400,24 +492,31 @@ export function createHideSeek({send,record,requestBoard,onIsolation,now=Date.no
     if(round.phase==='seeking'){
       if(time>=round.until){closeRound(round,'hiders',time);return;}
       for(const seeker of round.seekers){
-        const target=nearest(round,seeker);
-        if(seeker.bot&&target){
-          const status=round.players.get(target);status.tagged=true;status.taggedAt=time;
-          closeRound(round,'seeker',time,false);return;
+        const state=round.players.get(seeker);
+        if(state.run){
+          const {x,y,z,yaw}=wallFrame(state.run,time);
+          const ended=time>=state.run.end;
+          seeker.at=[x,y,z,-yaw,ended?0:5,0];room.dirty=true;
+          if(!ended)continue;
+          state.run=null;state.updated=time;state.credit=.6;
+          push(seeker,{t:'seek-place',x,y,z,landed:true});
         }
+        resolveCast(round,seeker,time);
+        if(round.phase!=='seeking')return;
+        const target=nearest(round,seeker,time);
+        if(seeker.bot&&target){cast(round,seeker,target,time);continue;}
         if(seeker.bot&&time-round.started>1800&&canSeeHuntPlayer(eyesAt(seeker),round.host.at,13)){
           armPower(round,seeker,time);
         }
         setTag(round,seeker,Boolean(target));
       }
-      const hiders=activeHiders(round);
-      if(time>=(round.hintAt??0)&&hiders.length){
-        round.hintAt=time+6500;
-        for(const seeker of round.seekers){
-          const target=hiders.map(([p])=>p).sort((a,b)=>distance(a.at,seeker.at)-distance(b.at,seeker.at))[0];
-          const dx=target.at[0]-seeker.at[0],dz=target.at[2]-seeker.at[2];
-          push(seeker,{t:'seek-trail',bearing:Math.round(Math.atan2(dx,-dz)*4/Math.PI),near:Math.hypot(dx,dz)<25});
-        }
+      if(time>=round.signalAt){
+        round.signalAt=time+300;
+        const wide=time>=round.hintAt;
+        if(wide)round.hintAt=time+12000;
+        const hiders=activeHiders(round).map(([p])=>p);
+        for(const p of round.seekers)signal(round,p,hiders,false,time,wide);
+        for(const p of hiders)signal(round,p,[...round.seekers],true,time,false);
       }
     }
     if(!isPlaying(round)&&time>=round.until){

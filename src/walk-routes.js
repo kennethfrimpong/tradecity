@@ -56,7 +56,7 @@ export function createRoutes(obstacles,level=0) {
   for(let i=0;i<count;i++) {
     const [x,z]=point(i);
     if(z>=194){
-      walkable[i]=level===0&&x>district.left+.35&&x<district.right-.35&&(x<136.65||z>276.35)&&z<district.back-.35&&!(x>-159&&x<19&&z>238&&z<404);
+      walkable[i]=level===0&&x>district.left+.35&&x<district.right-.35&&(x<=229.8||Math.abs(z-311)<1.35)&&(x<136.65||z>276.35)&&z<district.back-.35&&!(x>-159&&x<19&&z>238&&z<404);
       continue;
     }
     const { left:west, right:east, front, back } = courtyardBounds;

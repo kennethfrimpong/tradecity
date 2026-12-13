@@ -1,5 +1,5 @@
 import {skinHunter} from './night-cast.js';
-import {groundLie,groundSit,isRestPose} from './hide-seek-layout.js';
+import {compactHunter,groundLie,groundSit,isRestPose} from './hide-seek-layout.js';
 import {laneCount} from './sports-layout.js';
 import {arcadeGames,outdoorGames} from './game-directory.js';
 import { createFameWall } from './wall-of-fame-ui.js';
@@ -191,7 +191,7 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
       <button type="button" id="visit-challenge" class="visit-order" hidden></button>
       <button type="button" id="visit-watch-table" class="visit-order" hidden><kbd>E</kbd><span>Watch game</span></button>
       <button type="button" id="visit-terrace" class="visit-order" hidden><kbd>E</kbd><span>Play board game</span></button>
-      <button type="button" id="visit-hide-seek" class="visit-order" hidden><kbd>E</kbd><span>Hide &amp; Seek</span></button>
+      <button type="button" id="visit-hide-seek" class="visit-order" hidden><kbd>E</kbd><span>City Hunter</span></button>
       <button type="button" id="visit-park-event" class="visit-order" hidden><kbd>E</kbd><span>Play park game</span></button>
       <button type="button" id="visit-pilolo-stick" class="visit-order" hidden><kbd>E</kbd><span>Pick up stick</span></button>
       <button type="button" id="visit-garden" class="visit-order" hidden><kbd>E</kbd>${icon('leaf')}<span>Start garden loop</span></button>
@@ -213,8 +213,8 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
   <button type="button" id="shop-voice-prompt" class="voice-service-button voice-service-primary voice-service-hud" aria-haspopup="dialog" hidden></button>
   <dialog id="shop-voice-dialog" class="voice-service-dialog" aria-labelledby="shop-voice-title"></dialog>
   <button type="button" class="maze-strip" id="maze-strip" aria-label="Maze progress" hidden><time></time><span></span></button>
-  <div id="seek-blind" class="seek-blind" hidden><div><small>After Dark</small><strong>Let them scatter</strong><span>Your hunt starts when the timer runs out.</span></div></div>
-  <aside id="seek-hud" class="seek-hud" aria-label="Hide &amp; Seek round" hidden></aside>
+  <div id="seek-blind" class="seek-blind" hidden><div><small>City Hunter</small><strong>Let them scatter</strong><span>Your hunt starts when the timer runs out.</span></div></div>
+  <aside id="seek-hud" class="seek-hud" aria-label="City Hunter round" hidden></aside>
   <dialog id="seek-dialog" class="rec-dialog" aria-labelledby="seek-title"></dialog>
   <dialog id="park-event-dialog" class="rec-dialog" aria-labelledby="park-event-title"></dialog>
   <dialog id="table-watch-dialog" class="rec-dialog" aria-labelledby="watch-title"></dialog>
@@ -328,7 +328,8 @@ const moveTools = document.querySelector('.visit-move-tools');
 let assistant, gameAds;
 let liftControl, phone;
 const openPanel = () => [dialog, mapDialog, shopDialog, ordersDialog, setupDialog, peopleDialog, roomInviteDialog, friendsDialog, voiceDialog, shopVoiceDialog, phoneDialog, liftDialog, mazeDialog, terraceDialog, watchDialog, parkEventDialog, seekDialog, fameDialog].find(panel => panel.open);
-const modalOpen = () => Boolean(openPanel()||gameAds?.transitioning());
+import {guideOpen} from './controller-guide.js';
+const modalOpen = () => Boolean(guideOpen()||openPanel()||gameAds?.transitioning());
 peopleButton.onclick = () => {
   if(liftControl?.busy())return;
   atlas.manual();
@@ -551,11 +552,12 @@ document.querySelector('#assistant-map').onclick=()=>{
 // The item last agreed with a Market Lane trader goes straight into that stall's basket.
 const engagement = createEngagement();
 let dealItem;
-function browse(productId,walk=false) {
+function browse(productId,inspect=false) {
   const shop=currentShop(player.x,player.z,player.y), add=dealItem?.shop===shop?.id?dealItem.index:undefined; dealItem=undefined;
-  if(shop && !modalOpen()) { resetInputs(); atlas.manual(); if(shop.mall||shop.centre)audio.cue('shop-door'); retail.open(shop,{add,productId,walk}); if(shop.real)shopHelp.visit(shop.real); engagement.openCounter(shop.id); greetShopper(shop); }
+  if(shop && !modalOpen()) { resetInputs(); atlas.manual(); if(shop.mall||shop.centre)audio.cue('shop-door'); retail.open(shop,{add,productId,inspect}); if(shop.real)shopHelp.visit(shop.real); engagement.openCounter(shop.id); greetShopper(shop); }
 }
-const openShop=()=>browse(undefined,shopButton.dataset.haven==='true');
+let flagship,loadingStore=false;
+const openShop=()=>{const bay=flagship?.near();browse(bay?.id,!!bay);};
 shopButton.onclick=openShop;
 mapButton.title='Map and place search';
 mapButton.setAttribute('aria-label','Map and place search');
@@ -1358,9 +1360,8 @@ function updateHint() {
   shopButton.hidden=!shop||inLift||onBike;
   liftButton.hidden=!nearLift||onBike;
   // Verb and shop name are set apart so a phone can put the name on its own smaller line.
-  const walkIn=isNkutoShop(shop)&&!shop.real;
-  if((shopButton.dataset.haven==='true')!==walkIn)shopButton.dataset.haven=String(walkIn);
-  const shopLabel=walkIn?['Walk inside',shop.name]:shop?.food?['Order at',shop.name]:['Browse',shop?.name];
+  const pick=shop?.flagship&&!shop.real&&flagship?.near();
+  const shopLabel=pick?['Inspect',pick.title+' · '+(pick.product.unavailable?'Sold out':'GH₵ '+pick.product.price)]:shop?.food?['Order at',shop.name]:['Browse',shop?.name];
   if (shop) actionLabel(shopButton,...shopLabel);
   const time=performance.now();
   const activity=gardenWalk.update(time);
@@ -1656,9 +1657,10 @@ function updateCamera(dt, first = false) {
   const cos = Math.cos(seatedYaw);
   const indoors = inRoom() || insideMall(view.x,view.z) || Boolean(businessAt(view.x,view.z));
   const onBike = view===player && Boolean(bikes?.active());
-  const hunting=hideSeek.hunter()||hideSeek.watching();
+  const hunting=(hideSeek.hunter()||hideSeek.watching())&&!compactHunter(view.x,view.z);
   const restDistance = hunting ? (mobile()?9.6:8.2) : onBike ? 4.9 : seated?.spot.tableId ? 2.2 : seated ? 1.34 : indoors ? (mobile() ? 2.6 : 2.82) : (mobile() ? 4.05 : 4.25);
-  const side = hunting ? .05 : playingTable?.74:indoors?.21:.42;
+  const inFlagship=flagship&&Math.abs(view.y)<.55&&view.x>5.35&&view.x<15.4&&view.z>22.55&&view.z<35.10;
+  const side = hunting ? .05 : playingTable?.74:inFlagship?.5:indoors?.21:.42;
   const seatLower = view===player&&player.crouched?.49:player.pose === 2 ? .58 : player.pose === 1 ? .28 : 0;
   cameraElevation = THREE.MathUtils.damp(cameraElevation,view.y - seatLower,10,dt);
 
@@ -1679,7 +1681,7 @@ function updateCamera(dt, first = false) {
   // centimetres and the head fills the screen. Tilt the boom up over the head until it has room,
   // easing there so the view doesn't jump.
   let liftTarget = 0;
-  if (seated && !seated.spot.tableId && view === player && boom(view.pitch) < restDistance * .8) {
+  if ((inFlagship||seated && !seated.spot.tableId) && view === player && boom(view.pitch) < restDistance * .8) {
     let best = -1;
     for (const lift of [.3, .55, .8]) {
       const reach = boom(Math.min(1.25, view.pitch + lift));
@@ -1691,6 +1693,7 @@ function updateCamera(dt, first = false) {
   const distance = boom(Math.min(1.25, view.pitch + seatLift + (hunting?.17:0)));
   cameraDistance = first || distance < cameraDistance ? distance : lerp(cameraDistance, distance, 1 - Math.exp(-dt * 9));
   camera.position.copy(anchor).addScaledVector(camDirection, cameraDistance);
+  if(inFlagship&&view===player&&cameraDistance<.97)world.player.group.visible=false;
   camera.lookAt(focusPoint);
   if(golfExitTime<.8){
     golfExitTime+=dt;
@@ -1726,9 +1729,12 @@ function interact(jumpIfIdle = false) {
 }
 const gamepad = createVisitGamepad({
   takeover: (pad, buttons, previous) => {
+    if(flagship?.pad(buttons,previous))return true;
     if(retail.showroom&&openPanel()===shopDialog){retail.showroom.gamepad(pad,buttons,previous);return true;}
     if(!modalOpen()&&hideSeek.active()){
       if(buttons[2]&&!previous[2])hideSeek.ability();
+      if(buttons[3]&&!previous[3])hideSeek.climb();
+      if(buttons[5]&&!previous[5])hideSeek.rally();
       if(buttons[9]&&!previous[9])hideSeek.options();
     }
     return parkEvents.gamepad?.(pad,buttons,previous);
@@ -1762,6 +1768,9 @@ window.addEventListener('keydown', event => {
   if (!world || modalOpen() || !hudMenu.hidden || liftControl?.busy() || event.altKey || event.metaKey || event.ctrlKey) return;
   const key = event.key.toLowerCase();
   if(hideSeek.active() && (key==='m'||key==='t'||key==='x'||key===' '))return;
+  if(hideSeek.active()&&!event.repeat&&(key==='q'||key==='r')){
+    event.preventDefault();if(key==='q')hideSeek.climb();else hideSeek.rally();return;
+  }
   if(hideSeek.active()&&key==='f'&&!event.repeat){event.preventDefault();hideSeek.ability();return;}
   if(key==='c'&&!event.repeat&&!event.target.closest?.('input,textarea,select,[contenteditable]')){event.preventDefault();toggleCrouch();return;}
   if(key==='/'&&!event.repeat&&!event.target.closest?.('input,textarea,select,[contenteditable]')){event.preventDefault();audio.cue('map');atlas?.open(true);return;}
@@ -2235,12 +2244,13 @@ async function run(profile, openVoice) {
     }
     if(!racing)quality.sample(timestamp,dt);
     gamepad.tick();
-    if(retail.showroom){
-      social.tick(dt,0);
-      retail.showroom.render(renderer,dt);
-      countDrawnFrame(timestamp);
-      return;
+    if(!flagship&&!loadingStore&&Math.hypot(player.x-10,player.z-29)<38){
+      loadingStore=true;
+      import('./nkuto-flagship.js').then(({flagshipStore})=>{
+        flagship=flagshipStore(scene,retail,browse,()=>audio.cue('shop-door'));
+      }).catch(error=>console.error('Shop fittings unavailable',error));
     }
+    flagship?.update(dt,player,!modalOpen()&&!hideSeek.active()&&!bikes?.active()&&!convo);
     const minute=Math.floor(Date.now()/60000);
     const hunting=hideSeek.active();
     if(minute!==lastMinute||wasHunt!==hunting){
@@ -2299,8 +2309,6 @@ async function run(profile, openVoice) {
         foot,running:speed>3.55,quiet:player.crouched,paws:Boolean(world.player.pet),surface:inParkCommons(player.x,player.z)||onParkWalk(player.x,player.z)?'stone':onLakeside(player.x,player.z)?'grass':insidePark(player.x,player.z)?parkStepSurface(player.x,player.z):undefined,
       });
       raisePhone(fixedStep,world.player,phoneDialog.open);
-      // Animals hold their own handset; the shared one stays hidden for them.
-      world.player.raisePhone?.(phoneDialog.open,fixedStep);
       accumulated -= fixedStep;
     }
     social.tick(dt,gaitSpeed);
@@ -2337,11 +2345,12 @@ async function run(profile, openVoice) {
     parkEvents.renderSport(camera,dt);
     if(camera.position.z>237&&camera.position.x<20)world.trackLight(camera.position.x,camera.position.z,camera.position.y);
     renderer.render(scene, camera);
+    retail.showroom?.render(renderer,dt);
     countDrawnFrame(timestamp);
   });
 
   if (import.meta.env.DEV) globalThis.__TC_DEBUG__ = { renderer, scene, camera, player, audio, physics, world,
-    get seat() { return transitionSeat; }, get social() { return social.info(); }, get party() { return party; },
+    get flagship(){return flagship;},get seat() { return transitionSeat; }, get social() { return social.info(); }, get party() { return party; },
     bikes, keys, move, interact,
     teleport(x, z, y = 0) { player.x = x; player.y = y; player.z = z; capsule.place(x, y, z); },
     // Walks with a held key for `seconds` of game time, independent of the frame rate; returns the path.

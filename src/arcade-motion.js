@@ -42,7 +42,7 @@ export function hoopStep(p,dt,{x=0,vx=0}={}){
   if(p.y<1.16){p.y=1.16;p.vy*=-.55;p.vz-=.5;hit=true;}
   return hit;
 }
-export function arcadeMotion(kind,sound=()=>{}){
+export function arcadeMotion(kind,sound=()=>{},versus=false){
   const hockey=kind==='hockey',football=kind==='football',tennis=kind==='tennis';
   const table=hockey||football||tennis,darts=kind==='darts',basket=kind==='hoops';
   const p={x:0,y:1,z:0,vx:0,vy:0,vz:0};
@@ -53,6 +53,7 @@ export function arcadeMotion(kind,sound=()=>{}){
   }));
   const s={rim:basketAt(0,0),p,pads,rods,score:0,cpu:0,turn:0,left:101,visit:1,marks:[],power:0,clock:0,delay:0,
     strike:0,wind:0,done:false,won:false,feedback:'',remaining:0,shot:false,fire,step};
+  const guest={side:0,depth:0,strike:0};s.guest=guest;
   let bounce=0,receiver=-1,spin=0,shotAge=0,start=101,sub=0,idle=0,pinned=0;
   function say(text,good){s.feedback=text;s.remaining=.9;sound(good?'point':'miss');}
   function finish(won){s.done=true;s.won=won;}
@@ -68,9 +69,15 @@ export function arcadeMotion(kind,sound=()=>{}){
     if(Math.max(s.score,s.cpu)>=5)finish(won);else serve();
   }
   const nearest=cpu=>rods.reduce((a,r)=>r.cpu===cpu&&(!a||Math.abs(r.z-p.z)<Math.abs(a.z-p.z))?r:a,null);
-  function fire(power=.55,flick=0){
+  function fire(power=.55,flick=0,opponent=false){
     if(s.done||s.shot||s.delay>0)return;
     if(table){
+      if(opponent&&versus){
+        if(guest.strike>0)return;
+        guest.strike=.39;
+        if(football)nearest(true).kick=.24;
+        return;
+      }
       if(s.strike>0)return;
       s.strike=.39;
       if(football)nearest(false).kick=.24;
@@ -107,7 +114,10 @@ export function arcadeMotion(kind,sound=()=>{}){
   function rally(dt,side,depth){
     const [me,bot]=pads;
     me.x=approach(me.x,side*.87,dt*3.7);
-    bot.x=approach(bot.x,clamp(p.x+.11*Math.sin(4*s.clock),-.83,.83),dt*1.77);
+    if(versus){
+      bot.x=approach(bot.x,-guest.side*.87,dt*3.7);
+      bot.z=1.25-guest.depth*.08;bot.y=1.09+guest.depth*.064;
+    }else bot.x=approach(bot.x,clamp(p.x+.11*Math.sin(4*s.clock),-.83,.83),dt*1.77);
     me.z=-1.25+depth*.08;me.y=1.09+depth*.064;
     p.vx+=spin*dt;p.vy-=dt*(9.81+(p.topspin||0));p.x+=p.vx*dt;p.z+=p.vz*dt;p.y+=p.vy*dt;
     if(Math.abs(p.z)<.025&&p.y<1.085)return point(receiver<0,'Net');
@@ -117,13 +127,14 @@ export function arcadeMotion(kind,sound=()=>{}){
       p.y=.911;p.vy*=-.83;p.vz*=.96+p.topspin*.045;p.topspin=0;sound('wood');
     }
     const pad=receiver>0?bot:me,offset=p.x-pad.x;
-    const quick=receiver<0&&s.strike>.17;
+    const live=receiver<0||versus,angle=receiver<0?depth:guest.depth;
+    const quick=live&&(receiver<0?s:guest).strike>.17;
     if(bounce&&Math.abs(p.z-pad.z)<(quick?.18:.09)&&Math.hypot(offset,p.y-pad.y)<.19){
-      const speed=receiver<0?(quick?4.1:3.15)+depth*.38:3.22+.46*Math.sin(s.clock);
+      const speed=live?(quick?4.1:3.15)+angle*.38:3.22+.46*Math.sin(s.clock);
       const t=(Math.abs(p.z)+.73)/speed;
-      p.topspin=receiver<0?depth*1.62:0;
+      p.topspin=live?angle*1.62:0;
       p.vz=-receiver*speed;p.vy=(.911-p.y)/t+(9.81+p.topspin)*.5*t;
-      p.vx=offset*8-p.x*.87+(receiver>0?.65*Math.sin(s.clock*3):0);spin=offset*depth*5;
+      p.vx=offset*8-p.x*.87+(live?0:.65*Math.sin(s.clock*3));spin=offset*angle*5;
       receiver*=-1;bounce=0;sound('hit');
     }else if(p.y<.73||Math.abs(p.z)>1.6)point(bounce?receiver>0:receiver<0,bounce?'Past the paddle':'Out');
   }
@@ -146,9 +157,9 @@ export function arcadeMotion(kind,sound=()=>{}){
         pinned=0;sound('rail');
       }
       for(const pad of pads){
-        const bot=pad.side>0,rate=bot?1.43:5.65;
-        const x=approach(pad.x,bot?corner&&p.z>0?0:clamp(p.x+.095*Math.sin(s.clock*5),-.64,.64):side*.64,rate*dt);
-        const z=approach(pad.z,bot?(corner&&p.z>0?.64:p.z>0&&p.vz>0?.79:1.1):clamp(-.73+.44*depth+(s.strike>.25?.45:0),-1.16,-.14),dt*rate);
+        const bot=pad.side>0,rate=bot&&!versus?1.43:5.65;
+        const x=approach(pad.x,bot&&versus?-guest.side*.64:bot?corner&&p.z>0?0:clamp(p.x+.095*Math.sin(s.clock*5),-.64,.64):side*.64,rate*dt);
+        const z=approach(pad.z,bot&&versus?clamp(.73-.44*guest.depth-(guest.strike>.25?.45:0),.14,1.16):bot?(corner&&p.z>0?.64:p.z>0&&p.vz>0?.79:1.1):clamp(-.73+.44*depth+(s.strike>.25?.45:0),-1.16,-.14),dt*rate);
         if(contact(p,x,p.y,z,r+.125,.88,(x-pad.x)/dt,(z-pad.z)/dt))sound('hit');
         pad.x=x;pad.z=z;
       }
@@ -157,8 +168,8 @@ export function arcadeMotion(kind,sound=()=>{}){
       for(const row of rods){
         const reach=.69-row.feet.at(-1),old=row.x;
         const target=row.feet.reduce((a,x)=>Math.abs(x-p.x)<Math.abs(a-p.x)?x:a);
-        row.x=approach(old,row.cpu?clamp(p.x-target+.055*Math.cos(4*s.clock),-reach,reach):side*reach,dt*(row.cpu?.92:2.5));
-        if(auto===row&&!row.kick&&Math.abs(row.z-p.z)<.16)row.kick=.24;
+        row.x=approach(old,row.cpu&&versus?-guest.side*reach:row.cpu?clamp(p.x-target+.055*Math.cos(4*s.clock),-reach,reach):side*reach,dt*(row.cpu&&!versus?.92:2.5));
+        if(!versus&&auto===row&&!row.kick&&Math.abs(row.z-p.z)<.16)row.kick=.24;
         row.kick=Math.max(0,row.kick-dt);
         const dir=row.cpu?-1:1,arc=row.kick/.24;
         row.angle=arc?Math.sin(arc*2*Math.PI)*.95*dir:0;
@@ -177,10 +188,11 @@ export function arcadeMotion(kind,sound=()=>{}){
   }
   function step(dt,side=0,depth=0){
     if(s.done)return;
+    guest.strike=Math.max(0,guest.strike-dt);
     s.clock+=dt;if(basket)s.rim=basketAt(s.turn,s.clock);s.remaining-=dt;s.strike=Math.max(0,s.strike-dt);
     if(s.delay>0){s.delay-=dt;if(!tennis)return;}
     if(table){
-      if(tennis){if(s.delay<=0)rally(dt,side,depth);else pads[0].x=side*.87;}
+      if(tennis){if(s.delay<=0)rally(dt,side,depth);else {pads[0].x=side*.87;if(versus)pads[1].x=-guest.side*.87;}}
       else rails(dt,side,depth);
     }else if(s.shot){
       if(!basket){const d=Math.min(dt,(.32)-shotAge);shotAge+=d;target(d);return;}

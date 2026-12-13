@@ -31,9 +31,15 @@ function strap(parent, material, points, radius) {
   part(parent,new THREE.TubeGeometry(curve,12,radius,6,false),material,0,0,0);
 }
 
-function attach(body, bone, prop) {
-  body.add(prop);
-  body.getObjectByName(bone).attach(prop);
+// The fittings are measured against the undeformed body. Using the idle
+// animation's current head transform here makes a different fit each spawn.
+export function fitStreetProp(body, bone, prop) {
+  const source=body.getObjectByName('Body'),joint=body.getObjectByName(bone);
+  const index=source.skeleton?.bones.indexOf(joint)??-1;
+  if(index<0){body.add(prop);joint.attach(prop);return;}
+  const local=source.skeleton.boneInverses[index].clone().multiply(source.bindMatrix);
+  prop.applyMatrix4(local);
+  joint.add(prop);
 }
 
 function batchPramParts(parent) {
@@ -63,7 +69,7 @@ export function streetAccessories(body, accessories) {
   if (accessories.includes('earrings') || accessories.includes('glasses')) {
     const face = new THREE.Group(), pos = skin.getAttribute('position');
     let front = -.1, side = .057, temple = 0;
-    const line = top-.113;
+    const line = top-.117;
     for (let i=0; i<pos.count; i++) {
       if (Math.abs(pos.getY(i)-line)>.023) continue;
       const x=Math.abs(pos.getX(i)), z=pos.getZ(i);
@@ -72,42 +78,44 @@ export function streetAccessories(body, accessories) {
     }
     if (accessories.includes('earrings')) {
       for (const sign of [-1,1]) {
-        part(face,new THREE.SphereGeometry(.008,8,6),gold,sign*(side+.003),line-.054,temple+.008);
-        const hoop=part(face,new THREE.TorusGeometry(.023,.0032,5,16),gold,sign*(side+.007),line-.078,temple+.009);
+        part(face,new THREE.SphereGeometry(.008,8,6),gold,sign*(side-.008),line-.029,temple+.009);
+        const hoop=part(face,new THREE.TorusGeometry(.014,.0028,7,22),gold,sign*(side-.006),line-.045,temple+.010);
         hoop.rotation.y=sign*.34;
       }
     }
     if (accessories.includes('glasses')) {
-      const lens=finish(0x554b3d,.27,.28), frame=finish(0x352519,.38);
+      const lens=finish(0x859ea4,.19,0),frame=finish(0x352519,.38);
+      lens.transparent=true;lens.opacity=.16;lens.depthWrite=false;
       for (const sign of [-1,1]) {
-        round(face,frame,sign*.038,line,front+.006,.065,.041,.012,.015);
-        round(face,lens,sign*.038,line,front+.013,.054,.030,.006,.012);
-        bar(face,frame,[sign*.068,line+.007,front+.006],[sign*(side+.002),line+.001,temple-.016],.0035);
+        const rim=part(face,new THREE.TorusGeometry(.026,.003,7,28),frame,sign*.035,line,front+.002);
+        rim.scale.set(1.11,.78,1);
+        part(face,new THREE.CircleGeometry(.027,24),lens,sign*.035,line,front+.002).scale.set(1.05,.76,1);
+        bar(face,frame,[sign*.064,line+.007,front+.006],[sign*(side+.002),line+.001,temple-.016],.0035);
       }
-      bar(face,frame,[-.013,line+.006,front+.009],[.013,line+.006,front+.009],.004);
+      bar(face,frame,[-.008,line+.004,front+.006],[.008,line+.004,front+.006],.004);
     }
-    attach(body,'Head',face);
+    fitStreetProp(body,'Head',face);
   }
 
   if (accessories.includes('satchel')) {
     const bag = new THREE.Group(), leather=finish(0x97532e,.65), trim=finish(0x533328,.78);
-    const hip=top-.72, shoulder=top-.305;
+    const hip=top-.725, shoulder=top-.267;
     round(bag,leather,-.187,hip,-.003,.166,.208,.085,.026);
     round(bag,trim,-.187,hip+.055,.040,.155,.070,.017);
     round(bag,gold,-.187,hip+.031,.054,.033,.024,.009,.004);
-    strap(bag,trim,[[.148,shoulder,-.060],[.128,shoulder+.022,.025],[.043,shoulder-.14,.125],[-.095,hip+.17,.130],[-.184,hip+.10,.039]],.013);
-    strap(bag,trim,[[.148,shoulder,-.060],[.093,shoulder-.13,-.104],[-.081,hip+.161,-.091],[-.184,hip+.090,-.041]],.012);
-    attach(body,'Spine1',bag);
+    strap(bag,trim,[[.122,shoulder,-.042],[.113,shoulder+.018,.037],[.087,shoulder-.056,.132],[.018,shoulder-.162,.167],[-.084,hip+.178,.155],[-.145,hip+.126,.098],[-.184,hip+.10,.039]],.013);
+    strap(bag,trim,[[.122,shoulder,-.042],[.093,shoulder-.13,-.104],[-.081,hip+.161,-.091],[-.184,hip+.090,-.041]],.012);
+    fitStreetProp(body,'Spine1',bag);
   }
 
   if (accessories.includes('backpack')) {
     const pack=new THREE.Group(), canvas=finish(0x474c6b,.92), pocket=finish(0x777592,.88);
-    const height=top-.548, shoulder=top-.301;
+    const height=top-.548, shoulder=top-.258;
     round(pack,canvas,0,height,-.112,.294,.374,.174,.063);
     round(pack,pocket,0,height-.076,-.201,.241,.148,.045,.023);
     bar(pack,dark,[-.103,height-.040,-.228],[.103,height-.040,-.228],.0038);
-    for(const x of [-.111,.111]) strap(pack,canvas,[[x,height+.112,-.15],[x,shoulder,.012],[x,height+.086,.099],[x,height-.10,.091],[x,height-.135,-.075]],.018);
-    attach(body,'Spine1',pack);
+    for(const x of [-.111,.111]) strap(pack,canvas,[[x,height+.112,-.15],[x,shoulder,.016],[x,height+.182,.126],[x,height+.080,.153],[x,height-.050,.147],[x*1.22,height-.121,.066],[x,height-.135,-.075]],.018);
+    fitStreetProp(body,'Spine1',pack);
   }
 }
 

@@ -1,3 +1,4 @@
+import './languages.js';
 import { findCity,homeUrl,selectedCity } from './cities.js';
 
 const query=new URLSearchParams(location.search);

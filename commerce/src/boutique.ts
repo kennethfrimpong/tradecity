@@ -39,7 +39,7 @@ export const boutiqueRoutes: Route = (app, deps) => {
     const id = key.parse((await c.req.json()).item);
     const item = itemFor(id);
     if(item?.kind==='vehicle'&&!user.email&&!user.phone)throw new HttpError(403,'account_required','Sign in to keep your vehicle.');
-    if (!item) throw notFound('This item is unavailable.');
+    if (!item || item.retired) throw notFound('This item is unavailable.');
     await limit(sql, deps, `boutique-checkout:${user.id}`, 30, 3_600_000);
     const origin = new URL(c.req.header('origin') ?? deps.config.publicOrigin);
     if (origin.protocol !== 'https:' && origin.protocol !== 'http:') {

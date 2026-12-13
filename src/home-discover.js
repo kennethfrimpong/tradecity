@@ -1,35 +1,76 @@
 import './home-discover.css';
+import {watchLobbyPad} from './controller-setup.js';
 import flyover from './assets/cities/home/host-city.mp4';
+import {monsters} from './hide-seek-layout.js';
+const posters=import.meta.glob('./assets/hunters/stalk-*.webp',{eager:true,query:'?url',import:'default'});
+const clips=import.meta.glob('./assets/hunters/stalk-*.mp4',{eager:true,query:'?url',import:'default'});
+let featured;
+function featuredHunter(){
+  if(featured)return featured;
+  let previous;
+  try{previous=sessionStorage.getItem('tc-last-hunter');}catch{}
+  const cast=Object.keys(monsters).filter(id=>id!==previous);
+  featured=cast[Math.floor(Math.random()*cast.length)];
+  try{sessionStorage.setItem('tc-last-hunter',featured);}catch{}
+  return featured;
+}
+import library from '../commerce/src/homepage-library.json';
 
-export function discoverTiles({image,spawnHref,arrow,price}) {
-  const shops=[
-    {name:'Nkuto Haven',photo:'store-haven',spot:'skin-gourmet',title:'Step inside Nkuto Haven.',place:'Shea butter, oils & balms · Ships worldwide',cta:'Visit showroom',shipping:'Ships worldwide'},
-    {name:'Waakye Wura',photo:'store-wura',spot:'ama',title:'Jollof, delivered for real.',place:'Grilled chicken & jollof · Accra delivery',cta:'Visit kitchen',shipping:'Delivers in Accra'}
-  ];
-  const photo=(id,priority='auto')=>`<img src="${image(id)}" alt="" decoding="async" fetchpriority="${priority}">`;
-  const shop=(s,i,hero)=>`<a class="discover-card ${hero?'feature':'spotlight'}" data-slide="${i}" ${i?'inert aria-hidden="true"':''} href="${spawnHref('shop-'+s.spot)}">
-    ${photo(s.photo,i===0&&hero?'high':'auto')}
-    <span class="discover-category">${hero?'Featured · '+s.name:'Store spotlight'}</span>
-    <strong>${hero?s.title:s.name}</strong>
-    ${hero?`<span class="discover-detail">${s.place}</span>`:''}
-    <span class="discover-cta">${hero?s.cta:s.shipping}${arrow}</span></a>`;
-  const action=(id,art,category,title,link)=>`<button class="discover-card" type="button" data-action="${id}" aria-haspopup="dialog">
-    ${photo(art)}${id==='host-city'?'<video aria-hidden="true" preload="none" loop muted playsinline></video>':''}<span class="discover-category">${category}</span>
-    <strong>${title}</strong><span class="discover-cta">${link}${arrow}</span></button>`;
-  return `<div class="discover" role="region" aria-label="Around TradeCity">
+const {cards,defaultLayout}=library;
+let edition;
+export function loadEdition(){
+  return edition??=fetch('/api/homepage',{credentials:'omit',signal:AbortSignal.timeout(1700)})
+    .then(r=>r.ok?r.json():null).then(data=>{
+      const layout=data?.layout;
+      if(!layout||!Object.hasOwn(library.backgrounds,layout.background)||
+        !layout.lead?.length||layout.lead.length>5||layout.tiles?.length!==4||
+        !layout.lead.every(id=>Object.hasOwn(cards,id))||
+        !layout.tiles.every(id=>id==='next'||Object.hasOwn(cards,id))||
+        !(layout.seconds>=6&&layout.seconds<=30))return defaultLayout;
+      return layout;
+    }).catch(()=>defaultLayout);
+}
+
+export function discoverTiles({image,spawnHref,arrow,price},layout=defaultLayout){
+  const count=layout.lead.length;
+  function tile(key,i,hero=false){
+    const s=cards[key];
+    if(key==='hunt'){
+      const kind=featuredHunter(),base='./assets/hunters/stalk-'+kind,url=new URL(spawnHref(s.arrival));
+      url.searchParams.set('play','1');url.searchParams.set('hunter',kind);
+      return `<a class="discover-card hunt-film ${hero?'feature':i!=null?'spotlight':''}" href="${url.href}"
+        ${i!=null?'data-slide="'+i+'"':''} ${i?'inert aria-hidden="true"':''}>
+        <img src="${posters[base+'.webp']}" alt="" decoding="async">
+        <video data-clip="${clips[base+'.mp4']}" aria-hidden="true" preload="none" loop muted playsinline></video>
+        <span class="discover-category">${monsters[kind].name}</span>
+        <strong>${s.title}</strong><span class="hunt-copy">${s.place}</span>
+        <span class="discover-cta">${s.cta}${arrow}</span></a>`;
+    }
+    const photo=image(s.photo);
+    const tag=s.action?'button':'a';
+    const target=s.action?'type="button" aria-haspopup="dialog" data-action="'+s.action+'"':'href="'+spawnHref(s.arrival)+'"';
+    const title=hero?s.title:s.shipping?s.name:s.title;
+    const label=hero?'Featured · '+s.name:s.shipping?'Store spotlight':s.name;
+    const cta=key==='host'?'From '+price:!hero&&s.shipping?s.shipping:s.cta;
+    return `<${tag} class="discover-card ${hero?'feature':i!=null?'spotlight':''}" ${target}
+      ${i!=null?'data-slide="'+i+'"':''} ${i?'inert aria-hidden="true"':''}>
+      <img src="${photo}" alt="" decoding="async" fetchpriority="${hero&&!i?'high':'auto'}">
+      ${key==='host'?'<video aria-hidden="true" preload="none" loop muted playsinline></video>':''}
+      <span class="discover-category">${label}</span><strong>${title}</strong>
+      ${hero&&s.place?`<span class="discover-detail">${s.place}</span>`:''}
+      <span class="discover-cta">${cta}${arrow}</span></${tag}>`;
+  }
+  return `<div class="discover" role="region" aria-label="Around TradeCity" data-interval="${Number(layout.seconds)}">
     <div class="discover-lead">
-      ${shops.map((s,i)=>shop(s,i,true)).join('')}
+      ${layout.lead.map((s,i)=>tile(s,i,true)).join('')}
       <div class="discover-controls">
-        <button type="button" aria-label="Previous store" data-change="-1">${arrow}</button>
-        <span aria-hidden="true">1 / 2</span>
-        <button type="button" aria-label="Next store" data-change="1">${arrow}</button>
+        ${count>1?`<button type="button" aria-label="Previous feature" data-change="-1">${arrow}</button>
+        <span aria-hidden="true">1 / ${count}</span>
+        <button type="button" aria-label="Next feature" data-change="1">${arrow}</button>`:''}
         <button type="button" class="discover-play"></button>
       </div>
     </div>
-    ${action('host-city','city-above','Private City · Clubhouse','Host your own city','From '+price)}
-    <div class="discover-side">${shops.slice().reverse().map((s,i)=>shop(s,i,false)).join('')}</div>
-    ${action('pick-game','hero-games-terrace','Games','Meet at the tables','Choose a game')}
-    ${action('join-room','hero-mall-twilight','Friends','Explore together','Join with a code')}
+    ${layout.tiles.map(key=>key==='next'?`<div class="discover-side">${layout.lead.map((_,i)=>tile(layout.lead[(i+1)%count],i)).join('')}</div>`:tile(key)).join('')}
   </div>`;
 }
 
@@ -37,40 +78,50 @@ export function discoverTiles({image,spawnHref,arrow,price}) {
 // Manual navigation pauses rotation so a link never changes under a finger.
 export function runDiscover(root){
   if(!root)return;
+  const stopPad=watchLobbyPad(root.closest('.home-lobby'));
   const pause=root.querySelector('.discover-play');
   const media=matchMedia('(prefers-reduced-motion: reduce)');
   const hover=matchMedia('(hover:hover)');
   let index=0, stopped=media.matches||!!navigator.connection?.saveData, timer;
-  const video=root.querySelector('video');
-  let visible=false;
-  function playFlyover(){
-    if(!visible||document.hidden||stopped){video.pause();return;}
-    if(!video.src)video.src=flyover;
-    video.muted=true;
-    video.play().catch(()=>{}); // Browser may require a tap in low power mode.
+  const count=root.querySelectorAll('.feature').length;
+  const videos=root.querySelectorAll('video');
+  const visible=new Set();
+  function syncClips(){
+    for(const video of videos){
+      if(!visible.has(video)||document.hidden||stopped||video.closest('[inert]')){video.pause();continue;}
+      if(!video.src)video.src=video.dataset.clip||flyover;
+      video.muted=true;
+      if(video.paused)video.play().catch(()=>{});
+    }
   }
-  video.onplaying=()=>video.classList.add('playing');
-  const observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;playFlyover();});
-  observer.observe(video);
-  document.addEventListener('visibilitychange',playFlyover);
+  const observer=new IntersectionObserver(entries=>{
+    for(const e of entries)if(e.isIntersecting)visible.add(e.target);else visible.delete(e.target);
+    syncClips();
+  });
+  for(const video of videos){
+    video.onplaying=()=>video.classList.add('playing');
+    observer.observe(video);
+  }
+  document.addEventListener('visibilitychange',syncClips);
   function rotate(by){
-    index=(index+by+2)%2;
+    index=(index+by+count)%count;
     for(const el of root.querySelectorAll('[data-slide]')){
       el.inert=+el.dataset.slide!==index;
       if(el.inert)el.setAttribute('aria-hidden','true');else el.removeAttribute('aria-hidden');
     }
-    root.querySelector('.discover-controls span').textContent=(index+1)+' / 2';
+    syncClips();
+    root.querySelector('.discover-controls span').textContent=(index+1)+' / '+count;
   }
   function sync(){
-    clearInterval(timer);playFlyover();
+    clearInterval(timer);syncClips();
     root.classList.toggle('is-still',!!stopped);
-    pause.setAttribute('aria-label',stopped?'Play featured stores':'Pause featured stores');
+    pause.setAttribute('aria-label',stopped?'Play featured tiles':'Pause featured tiles');
     pause.textContent=stopped?'▶':'Ⅱ';
-    if(!stopped)timer=setInterval(()=>{
+    if(count>1&&!stopped)timer=setInterval(()=>{
       if(document.hidden||document.querySelector('dialog[open]'))return;
-      if(root.querySelector('a:focus')||hover.matches&&root.querySelector('.discover-lead:hover,.discover-side:hover'))return;
+      if(root.querySelector('.discover-card:focus')||hover.matches&&root.querySelector('.discover-lead:hover,.discover-side:hover'))return;
       rotate(1);
-    },9000);
+    },1000*Number(root.dataset.interval));
   }
   pause.onclick=()=>{stopped=!stopped;sync();};
   for(const b of root.querySelectorAll('[data-change]'))b.onclick=()=>{
@@ -79,8 +130,8 @@ export function runDiscover(root){
   const onMotion=()=>{stopped=media.matches;sync();};
   media.addEventListener('change',onMotion);sync();
   return ()=>{
-    clearInterval(timer);observer.disconnect();video.pause();
-    document.removeEventListener('visibilitychange',playFlyover);
+    stopPad?.();clearInterval(timer);observer.disconnect();videos.forEach(v=>v.pause());
+    document.removeEventListener('visibilitychange',syncClips);
     media.removeEventListener('change',onMotion);
   };
 }

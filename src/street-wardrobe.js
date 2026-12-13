@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { streetAccessories } from './street-props.js';
+import { fitStreetProp, streetAccessories } from './street-props.js';
 import { dyeBaseLayers } from './modest-clothing.js';
 
 const ink=new THREE.MeshStandardMaterial({color:0x201916,roughness:.91});
@@ -38,8 +38,13 @@ function apron(body,color){
   const cloth=body.getObjectByName('Clothing');
   if(!cloth?.isSkinnedMesh)return;
   body.updateMatrixWorld(true);
-  const hips=body.worldToLocal(body.getObjectByName('Hips').getWorldPosition(new THREE.Vector3())).y;
-  const shoulders=body.worldToLocal(body.getObjectByName('Spine1').getWorldPosition(new THREE.Vector3())).y+.18;
+  const bindHeight=name=>{
+    const i=cloth.skeleton.bones.findIndex(b=>b.name===name);
+    const bind=cloth.bindMatrixInverse.clone().multiply(cloth.skeleton.boneInverses[i].clone().invert());
+    return bind.elements[13];
+  };
+  const hips=bindHeight('Hips'),neck=bindHeight('Neck');
+  const shoulders=neck-.132;
   const source=cloth.geometry.getAttribute('position');
   const skeleton=cloth.skeleton;
   const hip=skeleton.bones.findIndex(bone=>bone.name==='Hips');
@@ -52,11 +57,11 @@ function apron(body,color){
     for(let i=0;i<source.count;i++){
       if(Math.abs(source.getX(i)-x)<.037&&Math.abs(source.getY(i)-y)<.047)front=Math.max(front,source.getZ(i));
     }
-    return Math.max(.072,Math.min(.21,front))+.020;
+    return Math.max(.072,Math.min(.21,front))+.010;
   }
   for(let row=0;row<13;row++){
     const t=row/12,y=THREE.MathUtils.lerp(hips-.31,shoulders,t);
-    const width=.187-.077*THREE.MathUtils.smoothstep(t,.48,.77);
+    const width=.179-.073*THREE.MathUtils.smoothstep(t,.48,.77);
     for(let col=0;col<9;col++){
       const u=col/8,x=(u*2-1)*width;
       const z=surface(x,y)+Math.sin(col*1.95)*.005;
@@ -70,9 +75,9 @@ function apron(body,color){
   for(const side of [-1,1]){
     const first=positions.length/3;
     const corners=[[side*.087-.012,shoulders-.012],[side*.087+.012,shoulders-.012],
-      [side*.055-.011,shoulders+.115],[side*.055+.011,shoulders+.115]];
+      [side*.079-.010,neck-.016],[side*.079+.010,neck-.016]];
     for(const [x,y] of corners){
-      positions.push(x,y,surface(x,y)+.004);uvs.push(.37,.7);joints.push(upper,0,0,0);weights.push(1,0,0,0);
+      positions.push(x,y,surface(x,y)+.006);uvs.push(.37,.7);joints.push(upper,0,0,0);weights.push(1,0,0,0);
     }
     indices.push(first,first+1,first+2,first+1,first+3,first+2);
   }
@@ -180,7 +185,7 @@ function hair(body,style,color){
   const mat=color?new THREE.MeshStandardMaterial({color,roughness:.94}):ink;
   const mesh=new THREE.Mesh(merged,mat);
   original.visible=false;
-  body.add(mesh);head.attach(mesh);
+  fitStreetProp(body,'Head',mesh);
 }
 
 export function dressStreetPerson({body},look){

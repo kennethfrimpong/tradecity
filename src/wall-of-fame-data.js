@@ -10,7 +10,7 @@ export const fameGames = [
     'multiplayer',...npcLevels.map(level=>npcRankingMode('npc',level)),...(supportsSolo(id)?['solo']:[]),
   ]})),
   {id:'maze',name:'Hedge Maze',modes:['solo','team']},
-  {id:hideGame,name:'Hide & Seek',modes:hideRoles},
+  {id:hideGame,name:'City Hunter',modes:hideRoles},
 ];
 export const fameModes = {
   multiplayer:'Multiplayer', solo:'Solo', team:'Team', seeker:'Seekers', hider:'Hiders',

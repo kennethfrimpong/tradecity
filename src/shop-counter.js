@@ -25,7 +25,7 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp,cue) {
   const real=createRealCounter(dialog,viewOrder,shopHelp,cue);
   const baskets=new Map();
   const bag=createBag();
-  let haven,session=0;
+  let haven,storeFloor,session=0;
   function endVisit(){
     session++;haven?.dispose();haven=null;
   }
@@ -35,8 +35,8 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp,cue) {
     try{
       const {showroom}=await import('./nkuto-showroom.js');
       if(!dialog.open||token!==session)return;
-      haven=showroom(dialog,bag,()=>{endVisit();brandCatalog();},cue);
-      if(id)haven.inspectProduct(id);
+      if(!storeFloor){brandCatalog();return;}
+      haven=showroom(dialog,bag,storeFloor,cue,id);
     }catch(error){
       if(token!==session)return;
       console.error('Unable to open Nkuto Haven',error);
@@ -82,7 +82,7 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp,cue) {
     const merchant=source?.startsWith('https://')?new URL(source):null;
     clear(dialog,
       h('header.atlas-head',shopHeading(identity,h('small',shop.category),title,shopReachBadge(shopServiceArea(shop))),closeButton()),
-      shop.id==='skin-gourmet'?h('button.district-primary.nh-enter',{type:'button',onclick:()=>enterHaven()},'Walk inside Nkuto Haven  →'):null,
+      shop.id==='skin-gourmet'&&storeFloor?h('button.district-primary.nh-enter',{type:'button',onclick:()=>enterHaven()},'Shopping bag ('+bag.count()+')'):null,
       h('p.brand-catalog-note','Catalog preview. ',merchant
         ?h('a',{href:merchant.href,target:'_blank',rel:'noopener noreferrer'},'Shop on '+merchant.hostname+' ↗')
         :'In-app ordering opens when this merchant is ready.'),
@@ -128,13 +128,15 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp,cue) {
   });
   dialog.addEventListener('close',()=>{endVisit();if(view==='receipt')baskets.delete(shop.id);if(view==='real')real.close();dialog.classList.remove('store-kiosk');onClose();});
   return {
-    get showroom(){return dialog.open&&haven;},
+    get bag(){return bag;},
+    attachHaven(floor){storeFloor=floor;},
+    get showroom(){return dialog.open?haven:null;},
     prepare(store) {
       if(store.real)real.prepare(store);
       else if(accraBrands[store.id])warmKiosk(brandShelf(store));
       else warmShopImages([displayPhoto(store.id)]);
     },
-    open(store,{add,assistedBasket,practicePlate,productId,walk}={}){
+    open(store,{add,assistedBasket,practicePlate,productId,inspect}={}){
       endVisit();
       identity=shopIdentity(store);
       applyShopIdentity(dialog,identity);
@@ -144,8 +146,9 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp,cue) {
         dialog.classList.add('store-kiosk');
         const index=accraBrands[shop.id].catalog.findIndex(product=>product.id===productId && product.images);
         dialog.showModal();
-        if(index>=0)showProduct(accraBrands[shop.id].catalog[index],index);
-        else {brandCatalog();if(walk)enterHaven();}
+        if(storeFloor&&shop.flagship&&inspect)enterHaven(productId);
+        else if(index>=0)showProduct(accraBrands[shop.id].catalog[index],index);
+        else brandCatalog();
         return;
       }
       shop=store;view='browse';if(!baskets.has(shop.id))baskets.set(shop.id,shop.products.map(()=>0));

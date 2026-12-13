@@ -161,9 +161,9 @@ export function buildHaven(){
     box(g,lamp,0,3.10,.54,2.31,.025,.024);
     targets.push({bay:b,area:new T.Box3().setFromCenterAndSize(new T.Vector3(b.side*5.63,2,b.z),new T.Vector3(.58,3.52,2.55))});
   });
-  for(const side of [-1,1]){
-    const rear=side<0;
-    const g=new T.Group();room.add(g);g.position.z=8.73*side;g.rotation.y=rear?0:pi;
+  {
+    const side=-1;
+    const g=new T.Group();room.add(g);g.position.z=8.73*side;
     box(g,ivory,0,2.3,0,13,4.6,.12);
     box(g,walnut,0,2.3,.12,6.6,4.6,.17);
     for(let j=-35;j<=35;j++)box(g,wood,j*.092,2.3,.22,.064,4.6,.05);
@@ -173,15 +173,16 @@ export function buildHaven(){
     wall(g,logo,0,2.68,.35,3.05,1.54);
     for(const s of [-1,1]){
       box(g,brass,s*4.77,2.59,.13,2.47,2.47,.1);
-      wall(g,picture(catalogImage(bays[rear?(s===1?2:6):(s===1?1:5)].product.images[0])),s*4.77,2.59,.19,2.37,2.37);
+      wall(g,picture(catalogImage(bays[s===1?2:6].product.images[0])),s*4.77,2.59,.19,2.37,2.37);
       box(g,lamp,s*3.32,2.3,.12,.043,4.56,.04);
     }
-    if(rear){
-      box(g,wood,0,.51,1.12,5,1.02,.91);
-      box(g,ivory,0,1.045,1.12,5.17,.1,1.03);
-      box(g,brass,0,.16,1.58,5,.038,.03);
-      shade(g,0,.008,1.28,7,2.6);
-      for(let i=0;i<5;i++)stock(g,bays[i].id,(i-2)*.53,1.095,1.12,.235);
+    {
+      const till=new T.Group();g.add(till);till.position.z=1.05;
+      box(till,wood,0,.51,1.12,5,1.02,.91);
+      box(till,ivory,0,1.045,1.12,5.17,.1,1.03);
+      box(till,brass,0,.16,1.58,5,.038,.03);
+      shade(till,0,.008,1.28,7,2.6);
+      for(let i=0;i<5;i++)stock(till,bays[i].id,(i-2)*.53,1.095,1.12,.235);
     }
   }
 
@@ -322,5 +323,5 @@ export function buildHaven(){
     for(const m of materials){m.map?.dispose();m.dispose();}
     environment.dispose();
   }
-  return {scene,targets,cart,wheels,held,hold,fill,renderProduct,dispose};
+  return {scene,room,targets,cart,wheels,held,hold,releaseHeld,fill,renderProduct,dispose};
 }

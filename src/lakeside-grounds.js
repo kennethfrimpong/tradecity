@@ -240,7 +240,8 @@ export function buildCourseWings(b,m,paintedSign){
     }
     const f=THREE.MathUtils.smoothstep(distance,0,83);
     const ridge=Math.sin(x*.047+Math.sin(z*.023))*Math.cos(z*.039)+.29*Math.sin(z*.096+x*.107)+.11*Math.sin(z*.24-x*.26);
-    vertices.setY(i,-.18+f*(16+11*ridge)+Math.max(0,distance-110)*.057);
+    const seaCut=THREE.MathUtils.smoothstep(x,172,194)*(1-THREE.MathUtils.smoothstep(Math.abs(z-345),92,184));
+    vertices.setY(i,THREE.MathUtils.lerp(-.18+f*(16+11*ridge)+Math.max(0,distance-110)*.057,-2.6,seaCut));
     const field=.5+.5*Math.sin(x*.092+Math.sin(z*.017))*Math.cos(z*.087);
     shade.setHSL(.218+.041*ridge,.38+.065*ridge,.134+.032*ridge+.065*field);
     colors.push(shade.r,shade.g,shade.b);

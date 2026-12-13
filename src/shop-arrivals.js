@@ -19,6 +19,7 @@ export const shopArrivals = [
   ...mallShops.map(shop => {
     const floor = mallLevels[shop.level];
     const location = (shop.location ?? mallName) + ' · ' + floor.name;
+    if(shop.flagship)return arrival(shop,location,shop.bounds.left+.95,shop.z,Math.PI/2,floor.y);
     return shop.gallery
       ? arrival(shop, location, shop.x, shop.face - shop.side * 1.35, shop.side > 0 ? Math.PI : 0, floor.y)
       : arrival(shop, location, shop.wing * (arcadeShopfrontX - 1.15), shop.z, shop.wing * Math.PI / 2, floor.y);

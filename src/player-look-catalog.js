@@ -1,5 +1,8 @@
 import { petInfo, petOutfits, playablePets } from './pet-avatar-catalog.js';
 
+import {locals} from './city-locals.js';
+const localId=look=>'local:'+look.name.toLowerCase();
+
 // The array index is the outfit number sent to the room server.
 export const playerLooks = [
   ['visitor', 'Green tee', null],
@@ -16,11 +19,14 @@ export const playerLooks = [
   ['browser', 'Orange print', { top: '#ff7a1a', bottom: '#3b3338', print: 1, hair: 'wrap', hairColor: 0x14112b }],
   // Animals, played at a grown-up's height, fully dressed (see petOutfits).
   ...playablePets.map(name => ['pet:' + name, petOutfits[name].label, { pet: name, top: petInfo(name).color }]),
+  // Append only. A saved look ID also travels over room snapshots.
+  ...locals.map(person=>[localId(person),person.title,person]),
 ];
 
 export const playerCharacters = [
   // Kojo and Abena are also NPCs at the game tables (with other faces), so the wardrobe uses names
   // no one else in the city has.
   ['visitor', 'Yaw'], ['customer', 'Esi'], ['neighbor', 'Kwame'], ['browser', 'Ekow'], ['reader', 'Serwaa'],
+  ...locals.map(person=>[localId(person),person.name]),
   ...playablePets.map(name => ['pet:' + name, name, petInfo(name).breed]),
 ];

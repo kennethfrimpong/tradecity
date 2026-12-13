@@ -21,6 +21,12 @@ export function mountShopReachSigns(scene) {
       map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;
       textures.set(key,map);
     }
+    if(shop.flagship){
+      const plaque=new THREE.Mesh(new THREE.PlaneGeometry(1.55,.55),new THREE.MeshBasicMaterial({map,transparent:true,toneMapped:false}));
+      plaque.position.set(shop.bounds.left-.15,3.38,shop.z-3.64);
+      plaque.rotation.y=-Math.PI/2;
+      scene.add(plaque);continue;
+    }
     const sign=new THREE.Sprite(new THREE.SpriteMaterial({map,transparent:true,depthWrite:false,toneMapped:false}));
     sign.name='Store reach: '+shop.name;
     sign.scale.set(1.46,.52,1);

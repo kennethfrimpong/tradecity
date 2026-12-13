@@ -1,0 +1,15 @@
+.haven-service:not([hidden]){
+  position:fixed;top:calc(env(safe-area-inset-top,0px) + 74px);left:50%;transform:translateX(-50%);
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;
+  width:max-content;max-width:94vw;z-index:18;border-radius:18px;
+  padding:6px;background:#2d1c14f5;color:#fff3e5;box-shadow:0 4px 16px #32180036;
+  border:1px solid #ffe4b95c;font:600 14px/1.3 var(--tc-body,system-ui);
+}
+.haven-service span{padding:0 10px}
+.haven-service button{min-height:42px;border:0;border-radius:13px;padding:8px 14px;background:#54382a;color:#fff3e5;font:inherit;cursor:pointer}
+.haven-service button:first-of-type{color:#382208;background:#f9d495}
+.haven-service button:hover{filter:brightness(1.2)}
+.haven-service [hidden]{display:none!important}
+@media(max-width:680px){.haven-service:not([hidden]){font-size:13px;top:calc(env(safe-area-inset-top,0px) + 103px)}
+.haven-service span{width:100%;text-align:center;padding:6px 0 3px}
+.haven-service button{padding:7px 10px}}

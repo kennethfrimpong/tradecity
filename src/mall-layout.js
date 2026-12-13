@@ -29,8 +29,16 @@ const entries = [
   [2,1,1,'provisions','Junction Mart','Groceries','#2F64C8','grocery',[['Local rice','1 kg bag',24],['Groundnut paste','350 g jar',22],['Hibiscus tea','20 bags',18]]],
 ];
 
+// The east storefront opens directly onto the concourse. +Z in the fixture
+// plan points back out to the mall, the opposite of city +X.
+export const haven={left:5.38,right:15.38,front:22.54,back:35.12,x:10.38,z:28.83,
+  scaleX:12.58/13,scaleZ:10/17.6};
+export const havenLocal=(x,z)=>({x:(z-haven.z)/haven.scaleX,z:(haven.x-x)/haven.scaleZ});
+export const havenPoint=(x,z)=>[haven.x-z*haven.scaleZ,haven.z+x*haven.scaleX];
 export const arcadeShopfrontX = 6.88;
 export const arcadeShops = entries.map(([level,wing,bay,id,name,category,color,display,products])=>{
+  if(id==='skin-gourmet')return {id,name,category,level,wing,x:haven.x,z:haven.z,point:[12.92,28.83],
+    look:[14.84,28.83],bounds:haven,color,display,products,food:false,mall:true,flagship:true};
   const z=bay===0?30.35:38.95;
   return { id,name,category,level,wing,x:wing*9.05,z,point:[wing*8.55,z],look:[wing*10.69,z],color,display,products,
     food:['food','coffee','drinks'].includes(display),mall:true };
@@ -47,13 +55,14 @@ export const mallEntrances = [
 ];
 
 const within=(x,z,bounds)=>x>bounds.left&&x<bounds.right&&z>bounds.front&&z<bounds.back;
-export const insideMall=(x,z)=>inBounds(x,z,mall)||inBounds(x,z,mallWing);
+export const insideMall=(x,z)=>inBounds(x,z,mall)||inBounds(x,z,haven)||inBounds(x,z,mallWing);
 export function floorNumber(height) {
   if(height>=6.18)return 2;
   return height>=2.06?1:0;
 }
 export function mallWalkSurface(x,z,level) {
   if(inBounds(x,z,mallWing))return !level||!within(x,z,mallGarden);
+  if(level&&x>mall.right&&!inBounds(x,z,mallWing))return false;
   if(!insideMall(x,z)||within(x,z,lift)||within(x,z,stairs))return false;
   return !level||!within(x,z,atrium)||level===bridge.level&&z>bridge.front&&z<bridge.back;
 }
@@ -61,10 +70,10 @@ export function floorShop(x,z,height) {
   const level=floorNumber(height);
   if(Math.abs(height-mallLevels[level].y)>.45)return null;
   const store=mallStoreAt(x,z,level);
-  return store && (store.gallery || Math.abs(z-store.z)<2.65) ? store : null;
+  return store && (store.flagship || store.gallery || Math.abs(z-store.z)<2.65) ? store : null;
 }
 
 export function mallStoreAt(x,z,level) {
   if(inBounds(x,z,mallWing))return wingShops.find(store=>store.level===level&&inBounds(x,z,store.bounds))??null;
-  return arcadeShops.find(store=>store.level===level&&x*store.wing>7.38&&Math.abs(z-store.z)<3.58)??null;
+  return arcadeShops.find(store=>store.level===level&&(store.flagship?inBounds(x,z,haven):Math.abs(x)<=mall.right&&x*store.wing>7.38&&Math.abs(z-store.z)<3.58))??null;
 }

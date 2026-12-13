@@ -192,3 +192,85 @@ test('two assigned seekers get different animals and the next host rotation pres
   assert.equal(round.players.get(round.seeker).creature,'octopus');
   assert.notEqual(round.players.get(players[2]).creature,'octopus');
 });
+
+import {compactHunter,hunterWalls,wallRun,wallFrame} from '../src/hide-seek-layout.js';
+import cityCover from './city-cover.json' with {type:'json'};
+test('wall run owns movement, hides its route, blocks midair tags and returns to level ground',()=>{
+  const {game,players:[a,b],step,join,start,now}=fixture();
+  join(a,b);start();step(hideTime);
+  game.receive(a,{t:'seek-climb',wall:0});assert.equal(last(a,'seek-climb'),undefined);
+  a.at=pose(96,223.1);b.at=pose(97,223.1);
+  game.receive(b,{t:'seek-climb'});game.receive(a,{t:'seek-climb',to:-150});
+  const {run}=last(a,'seek-climb');
+  assert.equal(run.to,120);assert.equal(last(b,'seek-climb'),undefined);
+  assert.equal(game.position(a,pose(97,223.1),now()),null);
+  game.receive(a,{t:'seek-tag'});step(450);assert.equal(a.at[1],5);
+  assert.equal(a.hunt.phase,'seeking');
+  step(run.end-now());assert.equal(a.at[0],120);assert.equal(a.at[1],0);
+  assert.equal(last(a,'seek-place').landed,true);
+  game.receive(a,{t:'seek-climb'});assert.equal(a.hunt.players.get(a).run,null);
+  step(4600);game.receive(a,{t:'seek-climb'});assert.equal(last(a,'seek-climb').run.to,91);
+});
+test('all façade paths stay clear of scenery in both directions',()=>{
+  for(const [axis,line,,lo,hi] of hunterWalls)for(const start of [lo,hi]){
+    const run=wallRun(axis===2?start:line,0,axis===2?line:start,0);
+    assert.ok(run);assert.equal(run.to,start===lo?hi:lo);
+    for(let t=0;t<=run.end+40;t+=40){
+      const {x,y,z}=wallFrame(run,t);
+      const solid=cityCover.cover.find(([X,Z,w,d,b,h])=>Math.abs(x-X)<w/2+.22&&Math.abs(z-Z)<d/2+.22&&y+.2<h&&y+1>b);
+      assert.ok(!solid,JSON.stringify({x,y,z,solid}));
+    }
+  }
+});
+test('rally is private, rate limited and coarse, with a close cue within sight',()=>{
+  const {game,room,players,step,join,start}=fixture();
+  const [a,b,c]=players;
+  const fifth={...c,id:5,name:'Esi',recreationId:'another',socket:[]};
+  room.players.set(5,fifth);join(...players,fifth);start();step(hideTime);
+  a.at=pose(94,198);b.at=pose(104,198);c.at=pose(100,198);
+  game.receive(c,{t:'seek-rally'});assert.equal(last(b,'seek-rally'),undefined);
+  game.receive(a,{t:'seek-rally'});game.receive(a,{t:'seek-rally'});
+  assert.equal(last(c,'seek-rally'),undefined);
+  assert.deepEqual(b.socket.filter(m=>m.t==='seek-rally'),[{t:'seek-rally',sent:false,bearing:-2}]);
+  step(6600);assert.equal(last(a,'seek-trail').close,true);
+});
+test('seeker shrinks with reduced reach inside and returns to full size outside',()=>{
+  assert.ok(compactHunter(0,24)&&compactHunter(-30,39)&&compactHunter(82,241));
+  assert.ok(!compactHunter(94,198));
+  const {game,players:[a,b],join,start,step}=fixture();
+  join(a,b);start();step(hideTime);
+  a.at=pose(0,25);b.at=pose(0,26.95);game.receive(a,{t:'seek-tag'});assert.equal(a.hunt.phase,'seeking');
+  b.at=pose(0,26.3);step(300);game.receive(a,{t:'seek-tag'});assert.equal(a.hunt.phase,'finished');
+});
+
+test('direction and intensity are private, with a shorter warning radius for hiders',()=>{
+  const {players:[a,b,,outside],join,start,step}=fixture();
+  join(a,b);start();step(hideTime);
+  a.at=pose(23.65,31);b.at=pose(65,31);
+  for(const p of [a,b,outside])p.socket.length=0;
+  step(350);
+  assert.equal(last(a,'seek-trail').band,0);
+  assert.equal(last(a,'seek-trail').bearing,2);
+  assert.equal(last(b,'seek-trail'),undefined);
+  b.at=pose(27.45,31);step(350);
+  assert.equal(last(a,'seek-trail').band,4);
+  assert.equal(last(b,'seek-trail').bearing,-2);
+  assert.equal(last(outside,'seek-trail'),undefined);
+  assert.deepEqual(Object.keys(last(a,'seek-trail')).sort(),['band','bearing','close','near','t','vertical']);
+});
+test('web can be dodged, has recovery, and only lands on a visible target',()=>{
+  const {players:[a,b,,outside],join,start,step,game}=fixture();
+  join(a,b);game.receive(a,{t:'seek-creature',kind:'spider'});start();step(hideTime);
+  a.at=pose(23.65,31);b.at=pose(27.45,31);step(310);
+  const cast=()=>game.receive(a,{t:'seek-tag'});
+  cast();
+  const tell=last(b,'seek-cast');
+  assert.equal(tell.incoming,true);assert.equal(tell.kind,'spider');
+  assert.equal(last(outside,'seek-cast'),undefined);
+  b.at=pose(24.6,31);step(tell.duration);
+  assert.ok(last(a,'seek-evaded'));
+  cast();assert.equal(a.hunt.phase,'seeking');
+  b.at=pose(27.45,31);step(3000);cast();step(tell.duration-1);
+  assert.equal(a.hunt.phase,'seeking');step(1);
+  assert.equal(a.hunt.phase,'finished');
+});

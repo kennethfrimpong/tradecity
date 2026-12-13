@@ -12,7 +12,7 @@ const thumbnails = import.meta.glob('./assets/boutique-thumbs/*.webp', { eager:t
 
 const filters = { outfit:'Outfits', pet:'Pets', escort:'Escorts', room:'Private rooms', vehicle:'Vehicles' };
 const params = new URLSearchParams(location.search);
-const defaultId = catalog.find(item=>item.id===params.get('item'))?.id ?? catalog[0].id;
+const defaultId = catalog.find(item=>!item.retired&&item.id===params.get('item'))?.id ?? catalog[0].id;
 let selected = catalog.find(item=>item.id===defaultId), category = selected.kind, showOwned=false, revision=0, busy=false, walk=false, fabric=0;
 let account = { owned: [], equipped: {}, preview: false }, ready=false;
 const openStreet = new URL(location.href);
@@ -48,7 +48,7 @@ function replacePage() {
   document.getElementById('app').replaceChildren(page);
 }
 const showcase=startShowcase(canvas,()=>{noModel.textContent='3D preview is unavailable on this device.';});
-function items() { return catalog.filter(item=>item.kind===category && (!showOwned || account.owned.includes(item.id))); }
+function items() { return catalog.filter(item=>item.kind===category && (showOwned ? account.owned.includes(item.id) : !item.retired)); }
 function drawFilters() {
   clear(lines, Object.entries(filters).map(([kind,name])=>button(name,()=>{
     category=kind;

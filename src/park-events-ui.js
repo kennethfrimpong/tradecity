@@ -1,4 +1,5 @@
 import {teach} from './first-play.js';
+import {arenaSession} from './arena-session.js';
 import {stationNear,playStation} from './arena-gallery.js';
 import {createSportsGround} from './sports-world.js';
 import {laneAt} from './sports-layout.js';
@@ -114,6 +115,16 @@ export function createParkEventUI({localPieces,watchMatch,button,dialog,strip,co
   // 8-ball plays on its own full-screen layer (2D table or the 3D table in the park).
   let lastPad=0;
   let pool3d=null, golfView,sport,ground,gallery,laps=3;
+  let galleryLens,arena;
+  function releaseGallery(){
+    gallery?.dispose();gallery=null;
+    if(!galleryLens)return;
+    const {camera,up,zoom,near,far}=galleryLens;
+    camera.up.copy(up);camera.near=near;camera.far=far;camera.zoom=zoom;
+    camera.aspect=innerWidth/innerHeight;camera.fov=camera.aspect<.85?72:58;
+    camera.clearViewOffset();camera.updateProjectionMatrix();
+    galleryLens=null;
+  }
   const lane=()=>selected==='bowling'?laneAt(player.x,player.z):undefined;
   const pool=createPoolPlay({audio:{pool:poolSound,roll:poolRoll},scene3d:{pick:(...a)=>pool3d?.pick(...a),render:o=>pool3d?.render(o)},onMode:()=>draw()});
   const poolOn=()=>selected==='eight-ball'&&tab==='play'&&Boolean(tableId)&&Boolean(playState())&&active?.phase!=='lobby'&&
@@ -345,7 +356,7 @@ export function createParkEventUI({localPieces,watchMatch,button,dialog,strip,co
     return true;
   }
   function draw(){
-    if(gallery)return;
+    if(gallery||arena)return;
     if((selected==='golf'||golfView)&&drawGolf())return;
     if(!dialog.open)return;
     dialog.dataset.boardGame=selected;
@@ -399,8 +410,10 @@ export function createParkEventUI({localPieces,watchMatch,button,dialog,strip,co
     if(dialog.open||golfView||!canOpen()||piloloVisuals?.starting())return;
     const station=stationNear(player);
     if(station&&!active&&!offline){
-      onOpen();gallery=playStation(worldScene,dialog,station,golfServices.sportBus,resultMusic);
-      dialog.showModal();dialog.focus();teach(station.kind);return;
+      onOpen();dialog.showModal();
+      arena=arenaSession({station,dialog,send,room,connected,release:releaseGallery,resultMusic,
+        launch(link){gallery=playStation(worldScene,dialog,station,golfServices.sportBus,resultMusic,link);if(!link)teach(station.kind);}});
+      return;
     }
     const closeGame=nearby();
     if(!closeGame&&!offline&&!active)return;
@@ -439,7 +452,7 @@ export function createParkEventUI({localPieces,watchMatch,button,dialog,strip,co
     }
   });
   dialog.addEventListener('close',()=>{
-    gallery?.dispose();gallery=null;
+    arena?.dispose();arena=null;releaseGallery();
     if((isSport(selected)||selected==='eight-ball')&&(active||offline)){
       // A browser or another screen can close the dialog without using its button.
       if(active&&active.phase!=='finished')request('leave');
@@ -607,7 +620,10 @@ export function createParkEventUI({localPieces,watchMatch,button,dialog,strip,co
     oceanView:()=>gallery?.ocean,
     racing:()=>Boolean(dialog.open&&sport&&selected==='kart'&&playState()),
     raceActors:()=>ground.raceActors,
-    renderSport(camera,dt){sport?.render(camera,dt);ground?.tick(dt,camera);gallery?.render(camera,dt);},
+    renderSport(camera,dt){sport?.render(camera,dt);ground?.tick(dt,camera);if(gallery){
+      galleryLens??={camera,up:camera.up.clone(),near:camera.near,far:camera.far,zoom:camera.zoom};
+      gallery.render(camera,dt);arena?.paint();
+    }},
     hidePlayer:()=>Boolean(gallery)||dialog.open&&dialog.dataset.poolView==='true'&&pool.mode==='3d'&&!pool.topView&&Boolean(pool.renderState()?.canShoot),
     gamepad(pad,buttons,previous){
       if(dialog.open&&dialog.dataset.poolView==='true')return pool.gamepad(pad,buttons,previous,quit);
@@ -637,6 +653,7 @@ export function createParkEventUI({localPieces,watchMatch,button,dialog,strip,co
     },
     connection(ready){
       connected=ready;lobbies=[];
+      arena?.connection(ready);
       if(active&&active.phase!=='finished'){fresh();notice='The room connection changed.';}
       if(ready){
         request('sync');
@@ -645,6 +662,11 @@ export function createParkEventUI({localPieces,watchMatch,button,dialog,strip,co
       draw();
     },
     receive(message){
+      if(message.t==='park-arena'){
+        if(arena)arena.receive(message);
+        else if(message.id)send({t:'park-arena',op:'leave',id:message.id});
+        return;
+      }
       if(message.t==='park-grounds'){ground?.observe(message);return;}
       if(message.t==='park-lobbies'){
         lobbies=message.games;

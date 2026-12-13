@@ -1,9 +1,10 @@
+import {craft} from './marina-craft.js';
 import * as T from 'three';
 import {seascape} from './sea-world.js';
 import {floatHull,newRun,gates,boatStep,waterY,gateRadius,gateAngle,rivalPath} from './regatta-motion.js';
 import {flourish} from './finish-flourish.js';
 const tau=Math.PI*2;
-export function regatta(scene,dialog,audio,resultMusic){
+export function regatta(scene,dialog,audio,resultMusic,match){
   const sea=seascape(),root=new T.Group(),path=rivalPath();sea.scene.add(root);
   const paint=c=>new T.MeshStandardMaterial({color:c,roughness:.36,metalness:.13});
   const pearl=paint(0xfbf4de),ink=paint(0x111a2c),red=paint(0xe94918),blue=paint(0x05b5c2);
@@ -13,70 +14,9 @@ export function regatta(scene,dialog,audio,resultMusic){
   }
   const box=(o,m,x,y,z,a,b,c)=>add(o,new T.BoxGeometry(a,b,c),m,x,y,z);
   const oval=(o,m,x,y,z,a,b,c)=>{const g=add(o,new T.SphereGeometry(1,16,10),m,x,y,z);g.scale.set(a,b,c);return g;};
-  function craft(color){
-    const vessel=new T.Group();root.add(vessel);
-    // Loft the keel, chines, gunwales and upper deck through five cross sections.
-    const verts=[],indices=[];
-    for(const [z,w,h] of [[-1.8,.76,.54],[-1,.8,.55],[.6,.74,.53],[1.5,.5,.61],[2.19,.025,.73]]){
-      const start=verts.length/3;
-      for(const [a,b] of [[0,-.22],[-.8,.07],[-1,h],[0,h+.035],[1,h],[.8,.07]])verts.push(a*w,b,z);
-      if(start)for(let j=0;j<6;j++){
-        const a=start+j,b=start+(j+1)%6;indices.push(a,a-6,b,b,a-6,b-6);
-      }
-    }
-    const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(verts,3));geo.setIndex(indices);geo.computeVertexNormals();
-    color.side=T.DoubleSide;add(vessel,geo,color,0,0,0);
-    box(vessel,pearl,0,.245,-1.8,1.49,.59,.06);
-    box(vessel,ink,0,.4,-1.94,.49,.82,.43);
-    box(vessel,pearl,0,.81,-1.94,.5,.1,.45);
-    for(const side of [-1,1]){
-      box(vessel,pearl,.756*side,.49,-.55,.074,.078,2.36);
-      box(vessel,ink,.52*side,.679,-.5,.12,.22,1.41);
-      box(vessel,pearl,.18*side,.61,1,.09,.026,1.44).rotation.x=-.105;
-      box(vessel,red,.59*side,.43,-1.843,.19,.098,.04);
-    }
-    box(vessel,ink,0,.74,-.89,.82,.63,.17).rotation.x=-.19;
-    const glass=box(vessel,ink,0,.76,.34,1.19,.42,.07);glass.rotation.x=-.51;
-    box(vessel,pearl,0,.96,.24,1.21,.04,.05);
-    const rider=new T.Group();vessel.add(rider);rider.position.set(0,.61,-.53);
-    oval(rider,ink,0,.42,0,.264,.42,.19);
-    oval(rider,red,0,.49,-.04,.28,.29,.19);
-    for(const a of [-1,1]){
-      oval(rider,ink,a*.25,.41,.18,.079,.09,.282).rotation.x=.45;
-      box(rider,pearl,a*.136,.52,-.2,.055,.38,.025);
-    }
-    oval(rider,pearl,0,.92,.05,.21,.22,.22);
-    oval(rider,ink,0,.815,.039,.209,.042,.211);
-    for(const side of [-1,1]){
-      box(rider,ink,.243*side,.485,-.067,.047,.34,.137).rotation.z=.155*side;
-      box(vessel,ink,side*.576,.29,-1.84,.284,.055,.039);
-      box(vessel,color,side*.615,.134,-1.854,.255,.032,.043);
-      box(vessel,pearl,side*.514,.542,-1.62,.394,.037,.054);
-      const cleat=add(vessel,new T.TorusGeometry(.044,.009,8,20),ink,side*.467,.236,-1.874);
-      cleat.rotation.y=.4;
-    }
-    oval(vessel,ink,0,.784,-1.911,.31,.158,.26);
-    oval(vessel,pearl,0,.829,-1.906,.298,.142,.264);
-    box(vessel,color,0,.834,-2.149,.202,.048,.048);
-    oval(rider,ink,0,.94,.14,.215,.103,.169);
-    // Raised chines, twin exhausts, stern deck and handrails.
-    for(const a of [-1,1]){
-      const pipe=add(vessel,new T.CylinderGeometry(.096,.111,.32,18),pearl,.14*a,.34,-2.11);
-      pipe.rotation.x=Math.PI/2;
-      add(vessel,new T.CircleGeometry(.076,16),ink,.14*a,.34,-2.277).rotation.y=Math.PI;
-      box(vessel,ink,.677*a,.603,-.493,.044,.054,2.22);
-      for(let j=0;j<5;j++)box(vessel,ink,a*.504,.568,-1.16-.108*j,.374,.012,.042);
-      box(vessel,color,.594*a,.33,-1.852,.163,.028,.043);
-      const curve=new T.CatmullRomCurve3([[.765,.55,-1.65],[.736,.72,-1.54],[.726,.74,-.34],[.682,.69,.49],[.53,.61,1.16]].map(([x,y,z])=>new T.Vector3(x*a,y,z)));
-      add(vessel,new T.TubeGeometry(curve,18,.024,8),pearl,0,0,0);
-    }
-    for(let j=0;j<5;j++)box(vessel,pearl,0,.456+.049*j,-2.163,.301,.014,.04);
-    const stripe=oval(rider,color,0,.935,-.012,.046,.224,.17);
-    stripe.rotation.x=-.16;
-    vessel.scale.set(1.13,1,1.19);
-    return {vessel,rider};
-  }
-  const me=craft(blue),bot=craft(red);
+  const me=craft(root,blue,pearl,ink,red),bot=craft(root,red,pearl,ink,red);
+  const others=match?.state.names.map((_,i)=>i===match.mine?null:craft(root,[red,gold,pearl,ink,blue,red][i],pearl,ink,red));
+  if(match)bot.vessel.visible=false;
   const markers=gates.map((g,i)=>[-1,1].map(side=>{
     const a=gateAngle(i);
     const x=g.x+side*Math.sin(a)*gateRadius,z=g.z-side*Math.cos(a)*gateRadius;
@@ -129,7 +69,8 @@ export function regatta(scene,dialog,audio,resultMusic){
     s=newRun(free);delay=0;running=free;warned=hit=false;ending=false;first=true;wake.length=0;held.clear();buttons[3].textContent='Gas';
     mode.textContent=free?'Race':'Free ride';
   };
-  mode.onclick=()=>change(!s.free);
+  mode.hidden=!!match;
+  mode.onclick=()=>{if(!match)change(!s.free);};
   let motor;
   function engine(){
     const a=audio();
@@ -148,7 +89,7 @@ export function regatta(scene,dialog,audio,resultMusic){
     motor.filter.frequency.setTargetAtTime(148+8*s.v+95*s.rpm,t,.066);
   }
   function press(code){
-    if(code==='ArrowUp'&&s.end&&s.coast>2)change(s.free);
+    if(!match&&code==='ArrowUp'&&s.end&&s.coast>2)change(s.free);
     if(code==='ArrowUp')running=true;
     held.add(code);
   }
@@ -158,7 +99,7 @@ export function regatta(scene,dialog,audio,resultMusic){
   });
   function key(e){
     const code=({KeyW:'ArrowUp',KeyS:'ArrowDown',KeyA:'ArrowLeft',KeyD:'ArrowRight',Space:'ArrowDown'})[e.code]??e.code;
-    if(!codes.includes(code)||document.querySelector('.coach[open]'))return;
+    if(!codes.includes(code)||document.querySelector('.coach[open],.pad-guide[open]'))return;
     e.preventDefault();e.stopImmediatePropagation();
     if(e.type==='keyup')held.delete(code);else if(!e.repeat)press(code);
   }
@@ -177,7 +118,27 @@ export function regatta(scene,dialog,audio,resultMusic){
     },
     render(camera,dt){
     dt=Math.min(.075,dt);tick+=dt;
-    if(running&&!document.querySelector('.coach[open]'))delay+=dt;
+    if(match){
+      const boats=match.state.boats,local=boats[match.mine];
+      match.drive(padX||held.has('ArrowRight')-held.has('ArrowLeft'),0,false,!!(padGas||held.has('ArrowUp')),!!(padBrake||held.has('ArrowDown')));
+      running=match.now()>=match.state.start;
+      if(s.gate<local.gate)audio()?.play('game-activity-found',{gain:.38});
+      const blend=first?1:1-Math.exp(-dt*16),age=Math.min(.1,Math.max(0,(match.now()-match.state.time)/1000));
+      const smooth={};
+      for(const key of ['x','y','z','heading','pitch','roll','v','turn','rpm']){
+        const lead=key==='x'?local.v*Math.cos(local.heading)*age:key==='z'?local.v*Math.sin(local.heading)*age:0;
+        smooth[key]=s[key]+(local[key]+lead-s[key])*blend;
+      }
+      Object.assign(s,local,smooth);
+      others.forEach((entry,i)=>{
+        if(!entry)return;
+        const peer=boats[i],mesh=entry.vessel;
+        mesh.visible=!match.state.offline[i];
+        mesh.position.lerp(focus.set(peer.x+peer.v*age*Math.cos(peer.heading),peer.y,peer.z+peer.v*age*Math.sin(peer.heading)),blend);
+        mesh.rotation.set(-peer.pitch,Math.PI/2-peer.heading,peer.roll,'YXZ');
+        entry.rider.visible=peer.end!=='fall';
+      });
+    }else if(running&&!document.querySelector('.coach[open],.pad-guide[open]'))delay+=dt;
     while(delay>=1/90){
       delay-=1/90;const n=s.gate;
       boatStep(s,1/90,padX||held.has('ArrowRight')-held.has('ArrowLeft'),padGas||held.has('ArrowUp'),padBrake||held.has('ArrowDown'));
@@ -187,10 +148,10 @@ export function regatta(scene,dialog,audio,resultMusic){
     if(s.end&&!ending){
       ending=true;
       if(fall){spray(s,true);audio()?.play('game-pool-break',{gain:.36,rate:.61});}
-      flourish(dialog,s.end==='win'?'win':'loss');resultMusic?.(s.end==='win'?'win':'loss');
+      if(!match){flourish(dialog,s.end==='win'?'win':'loss');resultMusic?.(s.end==='win'?'win':'loss');}
     }
     const c=Math.cos(s.heading),d=Math.sin(s.heading);
-    if(!running){s.waveOffset+=dt;floatHull(s,dt,s.waveOffset);}
+    if(!match&&!running){s.waveOffset+=dt;floatHull(s,dt,s.waveOffset);}
     const t=s.time+s.coast+s.waveOffset,waterClock=t;
     engine();sea.update(s,waterClock);
     const a=s.hunter;
@@ -207,7 +168,7 @@ export function regatta(scene,dialog,audio,resultMusic){
       if(a.hit&&!hit){hit=true;spray(s,true);audio()?.play('game-pool-break',{rate:.7,gain:.45});}
     }else warned=hit=false;
     const rival=path(s.time+s.coast);
-    bot.vessel.visible=!s.free;
+    bot.vessel.visible=!match&&!s.free;
     bot.vessel.position.set(rival.x,waterY(rival.x,rival.z+7,t)+.12,rival.z+7);
     bot.vessel.rotation.set(.082*Math.sin(t*3),Math.PI/2-rival.heading,.078*Math.cos(t*2),'YXZ');
     me.vessel.position.set(s.x,s.y,s.z);
@@ -241,8 +202,8 @@ export function regatta(scene,dialog,audio,resultMusic){
     const turn=Math.atan2(Math.sin(angle),Math.cos(angle));
     set('span',(s.free?'Free ride':Math.min(s.gate+1,gates.length)+' / '+gates.length)+' · '+Math.round(s.v*3.6)+' km/h');
     find('progress').value=s.grip;
-    set('.sport-call',fall?'Overboard':s.end?s.end==='win'?'Victory':'Rival wins':a.active&&a.phase==='charge'?'Dodge!':s.grip<.46?'Ease off!':'');
-    set('.sport-help',s.end?(s.free?'Free ride':s.time.toFixed(2)+' s · Rival 84 s'):a.active&&a.phase==='stalk'?(a.side<0?'‹ Shark on left':'Shark on right ›'):!running?padUsed?'R2 gas · L2 brake · △ free ride':(matchMedia('(pointer:fine)').matches?'WASD / arrows · Space to brake':'Hold Gas to start'):s.free?
+    set('.sport-call',fall?'Overboard':s.end?match?'Finished':s.end==='win'?'Victory':'Rival wins':a.active&&a.phase==='charge'?'Dodge!':s.grip<.46?'Ease off!':'');
+    set('.sport-help',s.end?(s.free?'Free ride':s.time.toFixed(2)+(match?' s · Waiting for racers':' s · Rival 84 s')):a.active&&a.phase==='stalk'?(a.side<0?'‹ Shark on left':'Shark on right ›'):!running?padUsed?'R2 gas · L2 brake · △ free ride':(matchMedia('(pointer:fine)').matches?'WASD / arrows · Space to brake':'Hold Gas to start'):s.free?
       (Math.abs(s.z)>710||s.x>1160?'Return to the coast':'Shore · '+Math.round(s.x+88)+' m'):
       (turn>.15?'Turn right ›':turn<-.15?'‹ Turn left':'Straight')+' · '+Math.round(Math.hypot(goal.x-s.x,goal.z-s.z))+' m');
     if(s.coast>2&&buttons[3].textContent!=='Retry')buttons[3].textContent='Retry';

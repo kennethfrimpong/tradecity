@@ -32,7 +32,9 @@ const sourceFor = id => {
   return fetchModel.get(id);
 };
 
+import {cityCompanion,companionIds} from './companion-models.js';
 export async function boutiquePet(scene, id) {
+  if(companionIds.includes(id))return cityCompanion(scene,id);
   const source = await sourceFor(id);
   const group = clone(source.scene);
   const dog = id === 'koko-beagle';

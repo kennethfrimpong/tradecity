@@ -72,7 +72,7 @@ export function golfSwing(person, initialClub='iron'){
   for(const g of [woodGroup,ironGroup,putterGroup])g.traverse(o=>{
     if(o.geometry&&![shaftLong,shaftMid,shaftShort].includes(o.geometry))uniqueGeometry.add(o.geometry);
   });
-  const hands=person.pet?[]:['Left','Right'].map(side=>arm(person,side));
+  const hands=person.riderFit?[]:['Left','Right'].map(side=>arm(person,side));
   const spine=person.body?.getObjectByName('Spine1')??person.body?.getObjectByName('Spine');
   const hips=person.body?.getObjectByName('Hips');
   const head=person.body?.getObjectByName('Head');
@@ -100,7 +100,7 @@ export function golfSwing(person, initialClub='iron'){
       const isPutt=activeKind==='putter';
       const coil=THREE.MathUtils.clamp(angle/1.8,-1.1,1.1);
       const bend=(isPutt?.30:.36)*address;
-      if(!person.pet){
+      if(!person.riderFit){
         if(hips){
           hips.rotation.y-=coil*(isPutt?.08:.34)*address;
           hips.position.y-=.03*address;
@@ -472,7 +472,7 @@ export function createCourseLife(scene, fleet, initialAudio={}){
         practiceSwing.pose(angle,{club:practice.club,follow:Math.max(0,-angle/1.95)});
         return;
       }
-      if(!cartState.driving||!playerAvatar||playerAvatar.pet)return;
+      if(!cartState.driving||!playerAvatar||playerAvatar.riderFit)return;
       if(playerOwner!==playerAvatar){
         playerOwner=playerAvatar;
         playerHands=['Left','Right'].map(side=>arm(playerAvatar,side,new THREE.Vector3(side==='Left'?-.35:.35,-.65,.2)));

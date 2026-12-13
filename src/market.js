@@ -207,6 +207,10 @@ export async function furnishMarket(scene) {
   for(const [i,[x,z]] of streetGardens.entries()){
     place(i%3?'palm':'acacia',x,.34,z,5.8+Math.sin(i)*1.2,i*2.12,true);
   }
+  for(let i=0;i<17;i++){
+    const z=283+i*7.78;
+    if(Math.abs(z-311)>5)place('palm',209+3.1*Math.sin(i*2.47),.05,z,5.65+1.8*Math.sin(i*4.7),i*1.83,false);
+  }
   // Stagger the shelter belts so the next district has room for development.
   for(const [x,z,dx,dz] of extensions){
     for(let i=0;i<32;i++){

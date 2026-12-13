@@ -28,6 +28,7 @@ import { decodePosition, encodeSnapshot, EMOTES, EMOTE_GAP_MS, EMOTE_REACH } fro
 import { resourceSampler, startRoomOperations } from './room-ops.mjs';
 import { voiceEnabled, voiceOperator, voiceWorker } from './voice-pilot.mjs';
 import { createHideSeek, huntActive, huntCanSend } from './hide-seek.mjs';
+import {createArenaMatches} from './arena-matches.mjs';
 import { createParkEvents, rankingKey } from './park-events.mjs';
 import { createRecreationBoard } from './recreation-board.mjs';
 import { createFameBoard } from './wall-of-fame.mjs';
@@ -47,7 +48,7 @@ const INVITE_TTL = 5 * 60_000;
 const TICK = 100;               // ms between snapshots
 const BUDGET = 25;              // messages a player may send per second before they're ignored
 const LIMIT = 120;              // messages in one second that get a player disconnected
-const LOOKS = 20;               // the game picks an outfit by number: 12 people, then 8 animals (src/player-looks.js)
+const LOOKS = 25; // 12 original looks, 8 playable animals, 5 new locals (src/player-look-catalog.js)
 const MAX_STEP = 2.0;           // metres per update (a sprint at 10 Hz is about .5, a motorbike about 1.1)
 const OPS_KEY = process.env.ROOMS_OPS_KEY;
 const FEATURES_URL = process.env.ROOMS_FEATURES_URL;
@@ -419,6 +420,7 @@ async function worker() {
   const hunt=createHideSeek({send,requestBoard:readRank,record:rankResults,
     onIsolation(room){roster(room);if(canUseVoice(room))voice.refresh(room);},
   });
+  const arena=createArenaMatches({send});
   const recreation=createParkEvents({send,boardAudio,audience,requestBoard:readRank,record:rankResults});
   const chairs=createTableChairs(send,terrace,recreation,Date.now,audience);
   const maze=createParkMaze({send,
@@ -619,6 +621,7 @@ async function worker() {
     chairs.leave(player);
     player.chairSnapshot=null;
     terrace.leave(player);
+    arena.leave(player,true);
     recreation.leave(player);
     hunt.leave(player);
     maze.leave(player);
@@ -730,6 +733,8 @@ async function worker() {
         process.send({t:'fame-read',recipient:[player.room.id,player.id],updated:message.updated});
       }
     }
+    else if(message?.t==='park-arena'&&player.name&&!huntActive(player)){markActive(player);arena.receive(player,message);}
+    else if(player.arena&&typeof message?.t==='string'&&/^(?:chair-|seek-|maze-|table-|park-)/.test(message?.t)&&!['park-sync','park-board'].includes(message.t))return;
     else if(typeof message?.t==='string'&&message.t.startsWith('seek-')&&player.name){markActive(player);hunt.receive(player,message);}
     else if ((message?.t==='chair-watch'||message?.t==='chair-unwatch')&&player.name){markActive(player);audience.receive(player,message);}
     else if (typeof message?.t === 'string' && message.t.startsWith('chair-') && player.name && !huntActive(player)) { markActive(player); chairs.receive(player,message); }
@@ -751,6 +756,7 @@ async function worker() {
       const time=Date.now();
       terrace.tick(room,time);
       recreation.tick(room,time);
+      arena.tick(room,time);
       audience.tick(room);
       chairs.tick(room);
       hunt.tick(room,time);

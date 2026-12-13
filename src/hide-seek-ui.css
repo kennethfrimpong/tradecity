@@ -63,3 +63,15 @@
 #seek-dialog .game-lobby-cover{padding:10px 14px}
 #seek-dialog .game-lobby-cover p{max-width:none}
 #seek-dialog .game-lobby-cover span,#seek-dialog .game-lobby-decoration{display:none!important}
+.seek-controls{flex-wrap:wrap;max-width:calc(100vw - 20px)}
+@media(max-width:480px){.seek-controls button{font-size:12px;padding-inline:8px}}
+.hunt-edge{position:fixed;z-index:11;inset:0;pointer-events:none;background:radial-gradient(ellipse 36% 36% at var(--hx) var(--hy),#ff583cdd,#ff241651 40%,transparent 100%);animation:hunt-echo ease-in-out infinite}
+@keyframes hunt-echo{0%,100%{opacity:var(--hz)}55%{opacity:.18}}
+@media(prefers-reduced-motion:reduce){.hunt-edge{animation:none;opacity:var(--hz)}}
+.seek-controls{flex-wrap:wrap;width:max-content;max-width:94vw;margin-inline:auto}
+.seek-controls .seek-capture{background:#ffcf5b;color:#201b14;font-weight:850;min-width:104px;min-height:48px}
+@media(pointer:fine) and (min-width:731px){html:not([data-pad-present]) .seek-capture::after{content:'  [E]'}}
+@media(pointer:coarse),(max-width:730px){
+ .seek-hud .seek-controls{align-self:start;margin-block:0;gap:5px}
+ .seek-hud .seek-controls button{padding-inline:10px}
+}

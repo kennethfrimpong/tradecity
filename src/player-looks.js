@@ -9,7 +9,7 @@ export async function createDressedPlayer(scene, look, boutiqueOutfit) {
   const [character, , outfit] = playerLooks[look] ?? playerLooks[0];
   // Boutique garments are cut for the human rigs; an animal wears its own pet outfit.
   if (outfit?.pet) return petAvatar(scene, outfit.pet);
-  const avatar = await playerAvatar(scene, character);
+  const avatar = await playerAvatar(scene, outfit?.id ?? character);
   if (outfit) dressStreetPerson(avatar, boutiqueOutfit ? {
     hair: outfit.hair,
     hairColor: outfit.hairColor,

@@ -19,7 +19,7 @@ function face(){
   ctx.fillText('+',0,7);
   const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;return map;
 }
-export function eastField(scene,dialog,audio,music){
+export function eastField(scene,dialog,audio,music,match){
   const root=new T.Group(),board=new T.Group();
   root.position.set(fieldX,1.7,fieldZ);scene.add(root);root.add(board);
   const night=0x0b1b2c,yellow=0xffcb28,red=0xf64b31,wood=0xb77c45;
@@ -53,6 +53,8 @@ export function eastField(scene,dialog,audio,music){
   for(const [r,c] of [[.101,night],[.084,0xffffff]])add(cursor,new T.RingGeometry(r-.017,r,36),c,0,0,-.001*(r>.09?1:2)).rotation.y=Math.PI;
   add(cursor,new T.CircleGeometry(.012,14),night,0,0,0).rotation.y=Math.PI;
   const abort=new AbortController(),held=new Set(),home=new T.Vector3(),look=new T.Vector3();
+  let replay=-1,waitingTurn=-1;
+  const rounds=match?.state.names.map(()=>fieldRound());
   let round=fieldRound(),stage=0,n=0,t=0,a=0,phase='ready',finger,wind=0,x=.36,y=-.14,endX,endY,z=18,sign=1;
   dialog.dataset.sport='gallery';
   dialog.innerHTML='<section class="sport-scene field-match"><div class="sport-top"><div><strong id="park-event-title">East Field</strong><span></span></div><button>Leave</button></div><div class="sport-call"></div><div class="sport-bottom"><div class="sport-help"></div><div class="sport-keys"><button class="go">Hold &amp; release</button></div></div></section>';
@@ -79,7 +81,7 @@ export function eastField(scene,dialog,audio,music){
   ready();
   exit.onclick=()=>dialog.close();
   function start(e){
-    if(finger||e?.target===exit)return;
+    if(finger||e?.target===exit||match&&!match.ready)return;
     if(phase==='done'||phase==='advance'){
       if(phase==='done')round=fieldRound();
       ready();return;
@@ -100,13 +102,14 @@ export function eastField(scene,dialog,audio,music){
     finger=null;phase='flight';a=0;
     endX=cursor.position.x+wind*(.044+stage*.024);
     endY=cursor.position.y;
+    if(match){phase='ready';match.play({x:endX,y:endY});return;}
     action.hidden=true;audio()?.play('game-pool-cushion',{rate:1.79,gain:.39});
   }
   ui.onpointerup=release;ui.onpointercancel=()=>finger=null;
   action.onclick=e=>{if(!e.detail){start();release();}};
   const key=e=>{
     const code=({KeyA:'ArrowLeft',KeyD:'ArrowRight',KeyW:'ArrowUp',KeyS:'ArrowDown'})[e.code]??e.code;
-    if(document.querySelector('.coach[open]')||!['Space','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(code))return;
+    if(document.querySelector('.coach[open],.pad-guide[open]')||!['Space','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(code))return;
     e.stopImmediatePropagation();e.preventDefault();
     if(e.type==='keydown'){held.add(code);if(code==='Space'&&!e.repeat)start();}
     else{held.delete(code);if(code==='Space')release();}
@@ -127,12 +130,29 @@ export function eastField(scene,dialog,audio,music){
     },
     render(camera,dt){
     dt=Math.min(dt,.075);t+=dt;a+=dt;
+    if(match){
+      const {last,current,turn,ready:begin,scores}=match.state;
+      if(last&&replay!==last.id){
+        replay=last.id;round=rounds[last.seat];
+        stage=last.level;n=last.number%3;z=distances[stage];
+        endX=last.x;endY=last.y;
+        finger=null;phase='flight';a=0;arrows.forEach(o=>o.visible=false);
+      }
+      if(match.now()>=begin&&waitingTurn!==turn){
+        waitingTurn=turn;round=rounds[current];
+        const i=Math.floor(turn/rounds.length);
+        while(round.hits.length<i&&!round.complete)round.land(2,2);
+        sign=i%2?-1:1;ready();arrows.forEach(o=>o.visible=false);
+      }
+      action.hidden=!match.ready;
+      set(score,'Stage '+(stage+1)+'/4   ·   '+scores[current]+' pts');
+    }
     board.position.z=z;
     const focus=finger?1:0,aspect=camera.aspect;
     zoom+=(focus-zoom)*(1-Math.exp(-dt*7));
     const focusWidth=Math.min(1,aspect),sway=(1-.66*zoom)*(.06+.021*stage);
     const current=arrows[n];
-    current.visible=true;cursor.visible=phase==='ready';
+    current.visible=true;cursor.visible=phase==='ready'&&(!match||match.ready);
     let view=5.65-zoom*1.8,follow=0,lookX=0,lookY=0;
     if(phase==='ready'){
       x=clamp(x+(held.has('ArrowLeft')-held.has('ArrowRight'))*dt*1.25);
@@ -151,7 +171,7 @@ export function eastField(scene,dialog,audio,music){
       current.rotation.set(-Math.atan2((.74+.09*stage)*Math.PI*Math.cos(Math.PI*u)+endY,z),endX/z,0);
       if(!reduced){follow=1-(1-u)**3;view=5-1.46*u;}
       if(u>=1){
-        const hit=round.land(endX,endY);
+        const hit=round.land(endX,endY)??match?.state.last;
         phase='impact';a=0;
         set(call,hit.score?hit.score===10?'10 · Gold':'+'+hit.score:'Miss');
         audio()?.play(hit.score?'game-pool-ball':'game-pool-cushion',{rate:.72,gain:.68});
@@ -160,7 +180,8 @@ export function eastField(scene,dialog,audio,music){
     }else{
       follow=reduced?0:1;view=3.7;current.rotation.x=.09+Math.sin(a*53)*.054*Math.exp(-a*7);
       if(a>.85&&phase==='impact'){
-        if(round.complete){
+        if(match){set(call,'');}
+        else if(round.complete){
           phase='done';action.hidden=false;
           set(call,round.total>=80?'Gold':round.total>=60?'Silver':'Bronze');
           flourish(dialog,round.total>=80?'win':'complete');music?.(round.total>=80?'win':'draw');status();

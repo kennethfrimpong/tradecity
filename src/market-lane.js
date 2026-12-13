@@ -33,7 +33,7 @@ export function buildMarketLane(b,m,sign){
     b.mesh(new THREE.PlaneGeometry(w,h),mat,x,y,z,{rotation:[0,Math.PI,0],shadow:false});
   };
   b.box(24,-.09,29.8,19.8,.18,22,m.paver[2],flat);
-  b.wall(14.1,1.35,35.3,.35,2.7,11.2,m.peach);
+  b.wall(14.1,1.35,38.02,.35,2.7,5.76,m.peach);
   b.wall(19.15,1.65,40.65,10.3,3.3,.32,m.yellow);
   b.wall(30.95,1.65,40.65,5.9,3.3,.32,m.yellow);
   b.box(26.15,3.23,40.62,3.75,.61,.30,m.darkGreen);
@@ -70,7 +70,7 @@ export function buildMarketLane(b,m,sign){
   }
   b.line([28.65,2.62,40.1],[32.42,2.62,40.1],.036,m.oak);
 
-  label('HIDE & SEEK',25.75,1.96,33.37,1.31,.39,'#294337');
+  label('CITY HUNTER',25.75,1.96,33.37,1.31,.39,'#294337');
   label('MEET HERE',25.75,1.59,33.37,1.12,.27,'#63452f');
   b.box(25.75,.99,33.43,.08,1.98,.08,m.iron);
   b.block(25.75,33.43,.12,.12,0,2);

@@ -15,6 +15,7 @@ it('only grants a paid catalog item to its owner and protects private-room passe
     assert.equal((await buyer.post('/api/auth/guest')).status, 200);
     assert.equal((await bystander.post('/api/auth/guest')).status, 200);
     assert.equal((await buyer.put(endpoint + '/equip/outfit', { item: 'kaba-coral' })).status, 404);
+    assert.equal((await buyer.post(endpoint + '/checkout', { item: 'koko-beagle' })).status, 404);
     const checkout = await buyer.post(endpoint + '/checkout', { item: 'kaba-coral', amount: 1 });
     assert.equal(checkout.status, 201);
     const { reference } = checkout.body;
