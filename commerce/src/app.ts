@@ -17,6 +17,7 @@ export interface Deps {
   mail: Mailer;
   loginMail: Mailer;
   paystack: PaystackFactory;
+  testPayment?: (reference: string) => Promise<boolean>;
   now: () => Date;
   log: (message: string, detail?: Record<string, unknown>) => void;
 }

@@ -4,6 +4,8 @@ import { after, before, describe, it } from 'node:test';
 import { expireOrders, reconcile } from '../src/jobs.ts';
 import { confirm } from '../src/payments.ts';
 import { testApp } from './helpers.ts';
+import { diningFixture } from '../scripts/dining-fixture.ts';
+import { userFor, PREVIEW_VENDOR_EMAIL } from '../src/auth.ts';
 
 type T = Awaited<ReturnType<typeof testApp>>;
 type Person = Awaited<ReturnType<T['signIn']>>;
@@ -282,5 +284,67 @@ describe('orders and payments', () => {
     const [{ n }] = await t.sql`select count(*)::int as n from orders where vendor_id = ${afia.vendorId} and status in ('paid','accepted','ready','out_for_delivery','completed')`;
     assert.equal(after.orders, n);
     assert.equal((await afia.owner.get(`/api/vendor/${efe.vendorId}/sales`)).status, 403);
+  });
+});
+
+describe('Waakye Wura personal checkout', () => {
+  it('lets only the diner settle their outstanding test bill in the isolated preview', async () => {
+    const t = await testApp({
+      TRADECITY_PREVIEW:'on', PAYSTACK_BASE_URL:'http://standin:8788',
+      PAYSTACK_SECRET_KEY:'sk_test_tradecity_preview',
+    });
+    try {
+      await t.sql.begin(async tx => {
+        const owner = await userFor(tx, { channel:'email', email:PREVIEW_VENDOR_EMAIL });
+        await diningFixture(tx, owner.id);
+      });
+      const guest = t.person(), other = t.person();
+      for (const diner of [guest, other]) assert.equal((await diner.post('/api/auth/guest')).status, 200);
+      const store = (await guest.get('/api/stores')).body.stores[0];
+      const silver = store.products.find((p: { name:string }) => p.name === 'Waakye Silver Pack');
+      const order = await guest.post('/api/orders', {
+        vendorId:store.vendorId, items:[{ productId:silver.id, qty:1 }],
+        fulfilment:'pickup', contactPhone:'0200000000', expectedTotal:3600,
+      });
+      assert.equal(order.status, 201);
+      const path = '/api/orders/' + order.body.code;
+      assert.equal((await other.post(path+'/test-checkout')).status, 404);
+      assert.equal((await guest.post(path+'/test-checkout')).status, 200);
+      assert.equal((await guest.post(path+'/verify')).body.order.status, 'paid');
+      assert.equal((await guest.post(path+'/test-checkout')).status, 404);
+    } finally { await t.close(); }
+  });
+
+  it('rechecks totals, isolates two diners and only sends verified meals to the kitchen', async () => {
+    const t = await testApp();
+    try {
+      const admin = await t.signIn('0200000001', { admin: true });
+      const store = await liveStore(t, admin, { name: 'Waakye Wura', owner:'0245550081', slot:'ama', commissionBps:500,
+        payout:{mode:'managed',method:'momo',accountName:'Kitchen',accountNumber:'0245550081',provider:'MTN'},
+        products:[{name:'Waakye Gold Pack',price:7000,stock:2},{name:'Water',price:800,stock:1}],delivery:true });
+      const first = await t.signIn('0271112282'), second = await t.signIn('0271112283');
+      const zone = (await first.get('/api/stores')).body.stores[0].delivery.zones[0];
+      const base = { vendorId:store.vendorId, fulfilment:'pickup', contactPhone:'0271112282',
+        items:[{productId:store.products[0],qty:1}] };
+      assert.equal((await first.post('/api/orders',{...base,expectedTotal:6900})).body.error,'total_changed');
+      const pickup=await first.post('/api/orders',{...base,expectedTotal:7000});
+      assert.equal(pickup.status,201);
+      const delivery=await second.post('/api/orders',{...base,fulfilment:'delivery',zoneId:zone.id,address:'Test address',
+        contactPhone:'0271112283',items:[...base.items,{productId:store.products[1],qty:1}],expectedTotal:7800+zone.fee});
+      assert.equal(delivery.status,201);
+      const path='/api/orders/'+pickup.body.code;
+      assert.equal((await second.get(path)).status,404);
+      assert.equal((await second.post(path+'/verify',{})).status,404);
+      assert.equal((await first.post(path+'/test-checkout',{})).status,404);
+      t.paystack.pay(pickup.body.reference);
+      assert.equal((await first.post(path+'/verify',{})).body.order.status,'paid');
+      const other='/api/orders/'+delivery.body.code;
+      assert.equal((await second.get(other)).body.order.status,'pending_payment');
+      t.paystack.pay(delivery.body.reference);
+      const receipt=(await second.post(other+'/verify',{})).body.order;
+      assert.equal(receipt.status,'paid');
+      assert.equal(receipt.total,7800+zone.fee);
+      assert.equal((await first.get(other)).status,404);
+    } finally { await t.close(); }
   });
 });

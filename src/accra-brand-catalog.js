@@ -36,14 +36,14 @@ export const nkutoHaven = {
 export const waakyeWura = {
   name: 'Waakye Wura', category: 'Waakye & rice meals', color: '#c81025',
   serviceArea: { scope: 'city', name: 'Accra' },
-  accent: '#ffffff', logo: 'waakye-wura-logo', source: 'https://food.bolt.eu/en/137-accra/p/89280-waakye-wura-westland/',
+  accent: '#ffffff', logo: 'waakye-wura-logo',
   catalog: [
-    ['Waakye Custom Pack', 'Choose a protein on the source menu', 20, 'da79a54d', true],
+    ['Waakye Custom Pack', 'Choose a protein with the kitchen', 20, 'da79a54d', true],
     ['Waakye Silver Pack', 'Wele, egg, gari & spaghetti', 36, '8c66a3a9'],
     ['Waakye Gold Pack', 'Egg, spaghetti, gari, vegetables & choice of protein', 70, 'a05cfe3f'],
     ['Waakye Diamond Pack', 'Choice of protein, sausage, wele, egg, spaghetti, gari & vegetables', 90, '8c66a3a9'],
     ['Waakye Platinum Pack', 'Mixed proteins, sausage, egg, wele, plantain, spaghetti, gari & vegetables', 115, '2e0281dd'],
-    ['Plain Rice Custom Pack', 'Choose a protein on the source menu', 20, 'e047f9f0', true],
+    ['Plain Rice Custom Pack', 'Choose a protein with the kitchen', 20, 'e047f9f0', true],
     ['Plain Rice Bossu Pack', 'Tomato sauce, spaghetti, egg, turkey & vegetables', 73, 'ef0918e8'],
     ['Plain Rice Premium Pack', 'Cowfoot, chicken, sausage, plantain, vegetables, gari & spaghetti', 88, '2450b03a'],
     ['Jollof With Grilled Chicken', 'Served with chilli sauce & salad', 70, '2abc1d32'],

@@ -19,6 +19,7 @@ const orderCode = z.string().regex(/^TC-[2-9A-HJ-NP-Z]{6}$/, 'not an order code'
 
 const checkoutInput = z.object({
   vendorId: z.number().int().positive(),
+  expectedTotal: z.number().int().nonnegative().optional(),
   items: z.array(z.object({ productId: z.number().int().positive(), qty: z.number().int().min(1).max(99) })).min(1).max(50),
   fulfilment: z.enum(['pickup', 'delivery']),
   zoneId: z.number().int().positive().optional(),
@@ -109,6 +110,8 @@ export const orderRoutes: Route = (app, deps: Deps) => {
 
     const [vendor] = await sql<{ payout_mode: string; commission_bps: number; fee_bearer: string }[]>`select payout_mode, commission_bps, fee_bearer from vendors where id = ${store.vendorId}`;
     const deliveryFee = zone?.fee ?? 0, total = subtotal + deliveryFee, commission = commissionOf(subtotal, vendor.commission_bps);
+    if (input.expectedTotal !== undefined && input.expectedTotal !== total)
+      throw conflict('total_changed', 'The price or delivery fee changed. Refresh the menu and check your order again.');
     const order = await sql.begin(async tx => {
       const [policy] = await tx<{ enabled: boolean; message: string; max_open_orders: number | null }[]>`
         select enabled, message, max_open_orders from app_features where key = 'ordering' for share`;
@@ -153,6 +156,22 @@ export const orderRoutes: Route = (app, deps: Deps) => {
     await limit(sql, deps, `pay:${o.id}`, 10, 3_600_000);
     return c.json(await startPayment(deps, o.id));
   });
+
+  // This route exists only in the isolated friends preview. Confirm still
+  // checks the amount, currency and status with that environment's stand-in.
+  if (deps.config.preview && !deps.config.production && deps.testPayment) {
+    const testPayment = deps.testPayment;
+    app.post('/orders/:code/test-checkout', async c => {
+      const user = requireUser(c), code = orderCode.parse(c.req.param('code'));
+      const [p] = await sql<{ reference: string }[]>`select p.reference from payments p join orders o on o.id = p.order_id
+        where o.code = ${code} and o.user_id = ${user.id} and o.status = 'pending_payment'
+        and o.expires_at > ${deps.now()} and p.status = 'initialized'
+        order by p.id desc limit 1`;
+      if (!p) throw notFound('No open test payment for this order.');
+      if (!await testPayment(p.reference)) throw conflict('test_payment', 'Test payment unavailable.');
+      return c.json({ ok:true });
+    });
+  }
 
   // After the popup closes: ask Paystack how it went (never trust the page) and return the order.
   app.post('/orders/:code/verify', async c => {

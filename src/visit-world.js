@@ -119,7 +119,7 @@ async function materials(anisotropy) {
 // wall bounds also keep the follow camera on the correct side of the walls.
 function sceneBuilder(scene,splitEast=false) {
   const seats = [];
-  const seat = (x, y, z, facing, label) => seats.push({ x, y, z, facing, label });
+  const seat = (x, y, z, facing, label, place) => seats.push({ x, y, z, facing, label, place });
   const groups = new Map();
   const walls = [];
   const obstacles = [];

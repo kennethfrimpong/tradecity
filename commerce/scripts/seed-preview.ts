@@ -1,3 +1,4 @@
+import { diningFixture } from './dining-fixture.ts';
 import { PREVIEW_VENDOR_EMAIL, userFor } from '../src/auth.ts';
 import { loadConfig } from '../src/config.ts';
 import { openDatabase } from '../src/db.ts';
@@ -19,6 +20,7 @@ try {
       await tx`insert into products (vendor_id, name, unit, price_pesewas) values
         (${store.id}, 'Garden eggs', 'Small bowl', 1250), (${store.id}, 'Tomatoes', 'One heap', 1500)`;
     }
+    await diningFixture(tx, owner.id);
     await tx`insert into vendor_voice_desks (vendor_id, enabled)
       select id, true from vendors where slug = 'market-preview' on conflict do nothing`;
   });

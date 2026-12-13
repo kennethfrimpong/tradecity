@@ -21,6 +21,11 @@ export async function testApp(env: Record<string, string> = {}) {
   const logs: { message: string; detail?: Record<string, unknown> }[] = [];
   const deps: Deps = {
     sql: db.sql, config, sms: sent.smsDriver, mail: sent.mailDriver, loginMail: sent.mailDriver, paystack: paystack.factory,
+    testPayment: config.preview ? async reference => {
+      if (!paystack.transactions.has(reference)) return false;
+      paystack.pay(reference);
+      return true;
+    } : undefined,
     now: () => new Date(clock), log: (message, detail) => { logs.push({ message, detail }); },
   };
   const app = createApp(deps, routes);

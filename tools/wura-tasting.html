@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Waakye Wura · Taste the menu</title>
+<style>
+  body{margin:0;background:radial-gradient(ellipse at 28% 48%,#6a3e2a,#311117 72%);height:100dvh;overflow:hidden}
+  canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
+  #shop-counter .ww-check,#shop-counter .ww-mode,#shop-counter .wura-sheet header button{display:none}
+  #shop-counter .wura-sheet .restaurant{display:flex;background:#94152a;color:#fff;margin-top:16px}
+</style>
+<dialog id="shop-counter" aria-label="Explore the menu"></dialog>
+<script type="module">
+  import * as T from 'three';
+  import {tastingMenu} from '../src/wura-menu.js';
+  const renderer=new T.WebGLRenderer({alpha:true,antialias:true});
+  renderer.setPixelRatio(Math.min(2,devicePixelRatio));
+  document.body.append(renderer.domElement);
+  renderer.toneMapping=T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=1.05;
+  const dialog=document.querySelector('dialog');
+  dialog.addEventListener('cancel',e=>{
+    e.preventDefault();
+    if(dialog.querySelector('.inspect'))dialog.querySelector('[aria-expanded=true]')?.click();
+  });
+  dialog.showModal();
+  const menu=tastingMenu(dialog);
+  // Direct tasting links keep each pack's own recipe and price.
+  const name=new URLSearchParams(location.search).get('dish')?.toLowerCase();
+  if(name){
+    const tabs=[...dialog.querySelectorAll('.wura-groups button')];
+    if(['bossu','premium','jollof','fried','plain'].includes(name))tabs[1].click();
+    const dish=[...dialog.querySelectorAll('[data-dish]')].find(b=>b.dataset.dish.toLowerCase().includes(name));
+    if(dish){
+      dish.click();
+      dialog.querySelector('.wura-tools button').click();
+    }
+  }
+  const link=document.createElement('a');
+  link.className='restaurant';
+  link.textContent='Visit Waakye Wura';
+  link.href='/?city=tradecity&arrival=shop-ama&enter=1&online=1&dine=0&hour=19';
+  dialog.querySelector('.wura-sheet').append(link);
+  function fit(){renderer.setSize(innerWidth,innerHeight,false);}
+  addEventListener('resize',fit);fit();
+  let last=0;
+  renderer.setAnimationLoop(t=>{
+    if(t-last<30)return;
+    last=t;renderer.clear();menu.render(renderer,.033);
+  });
+</script>
+</html>

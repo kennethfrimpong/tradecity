@@ -21,6 +21,12 @@ const deps: Deps = {
   mail: config.preview ? mutedMail : loginMail,
   loginMail,
   paystack: paystackClient(config.paystackBaseUrl),
+  testPayment: config.preview ? async reference => {
+    const result = await fetch('http://standin:8788/dev/pay/' + encodeURIComponent(reference), {
+      method: 'POST', signal: AbortSignal.timeout(6000),
+    });
+    return result.ok;
+  } : undefined,
 };
 const app = createApp(deps, routes);
 const stopJobs = startJobs(deps);

@@ -43,7 +43,8 @@ export function createPlating(dialog, getMeal, getTray, feedback) {
     plate = getTray();
     plate.show(dialog.querySelector('[data-plate-target]'));
     for (const item of ingredients) {
-      dialog.querySelector(`[data-food="${item.id}"] img`).src = plate.thumbnail(item.preview);
+      const field=dialog.querySelector(`[data-food="${item.id}"] img`);
+      field.src=plate.thumbnail(item.preview,field);
     }
     refresh();
   }

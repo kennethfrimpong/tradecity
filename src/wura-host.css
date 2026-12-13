@@ -1,0 +1,33 @@
+.visit .supper{
+  position:absolute;z-index:7;left:50%;transform:translateX(-50%);bottom:max(21px,env(safe-area-inset-bottom));
+  display:flex;gap:18px;align-items:center;max-width:calc(100vw - 26px);width:max-content;
+  padding:12px 14px 12px 22px;background:linear-gradient(120deg,#47101deF,#220e0cfa);color:#fff7e9;
+  border:1px solid #ffe4ab72;border-radius:23px;box-shadow:0 10px 32px #1d09084d;text-align:left;
+  font:500 15px/1.2 var(--tc-body,sans-serif);pointer-events:auto;
+  & small{text-transform:uppercase;overflow-wrap:anywhere;color:#ecc889;display:block;font-weight:800;letter-spacing:.13em;font-size:10px;margin-bottom:3px}
+  & strong{font:400 21px/1.12 Georgia,serif}
+  & .supper-actions{display:flex;gap:6px;flex-wrap:wrap}
+  & button{min-height:44px;border-radius:22px;padding:9px 14px;color:#fff5e3;border:1px solid #fff3d348;background:#fff1de0c;cursor:pointer;font:700 14px/1 var(--tc-body,sans-serif);box-shadow:none}
+  & button.main{background:#ffe7b3;color:#431423;font-weight:800}
+  & button:hover,& button:focus-visible{outline:2px solid #fff;outline-offset:1px}
+  & button:disabled{opacity:.65}
+}
+.visit .supper[hidden],.visit:has(dialog[open],.menu-open) .supper,.visit.at-supper :is(.minimap,.visit-controls,.visit-move-tools,.visit-stage-note,#visit-convo,#handset-shortcuts){display:none!important}
+@media(max-width:900px){
+  .visit .supper{gap:9px;flex-direction:column;align-items:stretch;padding:13px 15px;border-radius:20px;text-align:center}
+  .visit .supper .supper-actions{justify-content:center}
+  .visit .supper button{font-size:13px;padding:9px 12px}
+}
+@media(max-width:600px){
+  .visit:not(.at-supper) .supper{bottom:max(130px,21dvh)}
+  .visit.at-supper .supper{width:min(400px,96vw);padding:13px 10px}
+  .visit.at-supper .supper button{flex:1 0 auto;padding:8px 10px}
+  .visit.at-supper .supper .supper-actions:has(button:nth-child(5)){display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+  .visit.at-supper .supper .supper-actions:has(button:nth-child(5)) button{grid-column:span 2;padding:6px}
+  .visit.at-supper .supper .supper-actions:has(button:nth-child(5)) button:nth-child(-n+2){grid-column:span 3}
+}
+@media(max-height:500px){
+  .visit .supper{flex-direction:row;align-items:center;bottom:9px;padding:7px 10px}
+  .visit .supper strong{font-size:16px}
+  .visit .supper button{padding-inline:10px}
+}

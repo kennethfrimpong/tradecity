@@ -54,7 +54,7 @@ export function controllerPanel() {
   let step=0, device='', selection='', observed='',currentMap;
   function keySet(){
     const key=i=>symbols[kind][bindings(kind)[i]];
-    return {...variants[kind],confirm:key(0),back:key(1),talk:key(2),map:key(3),voice:key(4),assist:key(5),brake:key(6),sprint:key(7),menu:key(9),phone:key(12)};
+    return {...variants[kind],confirm:key(0),back:key(1),talk:key(2),map:key(3),voice:key(4),assist:key(5),brake:key(6),sprint:key(7),menu:key(9),camera:key(11),phone:key(12)};
   }
   function draw() {
     const mapping=keySet();
@@ -74,7 +74,7 @@ export function controllerPanel() {
     ];
     directions.replaceChildren(...steps.map(([label,text])=>h('li',h('strong',label),h('span',text))));
     labels.replaceChildren(...[
-      ['Left stick','Move'],['Right stick','Look'],[mapping.confirm,'Interact or jump'],[mapping.back,'Sit, stand, or back'],
+      ['Left stick','Move'],['Right stick','Look'],[mapping.camera,'Cycle walking camera'],[mapping.confirm,'Interact or jump'],[mapping.back,'Sit, stand, or back'],
       [mapping.talk,'Talk to a character'],[mapping.map,'Map'],[mapping.voice,'Hold to talk, or tap to mute in Open mic'],
       [mapping.sprint,'Jog'],[mapping.menu,'Menu'],[mapping.phone,'Open phone'],['D-pad','Move between menu choices'],
       ['Sports','Left stick to aim or steer. Hold and release '+mapping.sprint+' to shoot or bowl.'],

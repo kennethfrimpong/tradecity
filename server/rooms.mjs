@@ -34,6 +34,7 @@ import { createRecreationBoard } from './recreation-board.mjs';
 import { createFameBoard } from './wall-of-fame.mjs';
 import { createTerraceGames } from './terrace-games.mjs';
 import { createTableAudience } from './table-audience.mjs';
+import { createDining } from './wura-service.mjs';
 import { createTableChairs } from './table-chairs.mjs';
 import { createParkMaze } from './park-maze.mjs';
 import { createMazeBoard } from './park-maze-board.mjs';
@@ -298,7 +299,7 @@ function primary() {
     w.proc.send({ t: 'upgrade', headers, head: head.toString('base64'),
       ticket: transfer ? ticket : null, invite: claim ? invitedBy : null, codeRoom: codeRoom?.room, host: host ? { key: hostKey, theme: host.theme } : null, moved: transfer?.player }, socket, error => { if (error) socket.destroy(); });
   });
-  server.listen(PORT, () => console.log(`tradecity rooms on :${PORT}, ${WORKERS} workers, ${AUTO_CAPACITY} automatic, ${CAPACITY} total per room`));
+  server.listen(PORT, process.env.ROOMS_BIND_HOST || undefined, () => console.log(`tradecity rooms on :${PORT}, ${WORKERS} workers, ${AUTO_CAPACITY} automatic, ${CAPACITY} total per room`));
   let checkingPaidRooms=false;
   setInterval(async ()=>{
     if (checkingPaidRooms || !paidRoomWorkers.size) return;
@@ -422,6 +423,7 @@ async function worker() {
   });
   const arena=createArenaMatches({send});
   const recreation=createParkEvents({send,boardAudio,audience,requestBoard:readRank,record:rankResults});
+  const dining=createDining(send,Date.now,p=>Boolean(huntActive(p)||p.arena||p.chair||p.parkEvent||p.inTaxi));
   const chairs=createTableChairs(send,terrace,recreation,Date.now,audience);
   const maze=createParkMaze({send,
     requestBoard(player){process.send({t:'maze-board-read',recipients:recipients([player])});},
@@ -526,7 +528,7 @@ async function worker() {
     const {room,socket}=player, cap=capacityOf(room);
     send(socket,{ t:'welcome',id:player.id,room:room.id,roomName:displayName(room),code:room.code,city:room.city,
       resume:player.resume,cap,autoCap:room.city?cap:AUTO_CAPACITY,theme:room.host?.theme,voice:canUseVoice(room),
-      maze:true,terrace:true,chairs:true,parkEvents:true,hideSeek:true,fame:true,voiceAccount:Boolean(boutiqueKey&&FEATURES_URL) });
+      maze:true,terrace:true,chairs:true,dining:true,parkEvents:true,hideSeek:true,fame:true,voiceAccount:Boolean(boutiqueKey&&FEATURES_URL) });
   }
 
   function join(socket, country, room = roomFor(), moved) {
@@ -618,6 +620,7 @@ async function worker() {
     const { room } = player;
     if (!room.players.has(player.id)) return;
     audience.stop(player);
+    dining.leave(player);
     chairs.leave(player);
     player.chairSnapshot=null;
     terrace.leave(player);
@@ -733,6 +736,7 @@ async function worker() {
         process.send({t:'fame-read',recipient:[player.room.id,player.id],updated:message.updated});
       }
     }
+    else if(typeof message?.t==='string'&&message.t.startsWith('dine-')&&player.name){markActive(player);dining.receive(player,message);}
     else if(message?.t==='park-arena'&&player.name&&!huntActive(player)){markActive(player);arena.receive(player,message);}
     else if(player.arena&&typeof message?.t==='string'&&/^(?:chair-|seek-|maze-|table-|park-)/.test(message?.t)&&!['park-sync','park-board'].includes(message.t))return;
     else if(typeof message?.t==='string'&&message.t.startsWith('seek-')&&player.name){markActive(player);hunt.receive(player,message);}
@@ -759,6 +763,7 @@ async function worker() {
       arena.tick(room,time);
       audience.tick(room);
       chairs.tick(room);
+      dining.tick(room,time);
       hunt.tick(room,time);
       if (!room.dirty) {
         // Release the last delayed frame even if everyone stops moving.

@@ -28,7 +28,7 @@ export function roomsUrl() {
   return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/rooms`;
 }
 
-export function setupOnlineStreet({ scene, world, physics, player, tablePose, watchingTable, profile, voiceControls, awayRest, onInvitation, onRoomJoin, onRoomReady, onPresence, onTheme, onCity, onEmote, boutique, maze, terrace, parkEvents, hideSeek, fameWall, chairMessage }) {
+export function setupOnlineStreet({ scene, world, physics, player, tablePose, watchingTable, profile, voiceControls, awayRest, onInvitation, onRoomJoin, onRoomReady, onPresence, onTheme, onCity, onEmote, boutique, maze, terrace, parkEvents, hideSeek, fameWall, chairMessage, dining }) {
   let name = profile?.name ?? 'Guest', profileToken=profile?.token ?? null;
   const storedLook = Number(localStorage.getItem('tradecity.look'));
   let look = profile?.look ?? (playerLooks[storedLook] ? storedLook : 0);
@@ -160,6 +160,7 @@ export function setupOnlineStreet({ scene, world, physics, player, tablePose, wa
     parkEvents?.connection(false);
     hideSeek?.connection(false);
     fameWall?.connection(false);
+    dining?.connection(false);
     chairsEnabled=false;
     chairMessage?.({t:'chair-world',games:[],challenges:[]},null);
     status = code === 4003 ? 'removed' : code === 4005 ? 'idle' : 'offline';
@@ -245,6 +246,7 @@ export function setupOnlineStreet({ scene, world, physics, player, tablePose, wa
         parkEvents?.connection(message.parkEvents===true);
         hideSeek?.connection(message.hideSeek===true);
         fameWall?.connection(message.fame===true);
+        dining?.connection(message.dining===true,me);
         if(joiningCode||joiningCity||(joiningInvite&&!recovering))onRoomReady?.();
         if(joiningCode) (onResult ?? onRoomJoin)?.(null);
       }
@@ -255,6 +257,7 @@ export function setupOnlineStreet({ scene, world, physics, player, tablePose, wa
         onCity?.(joinedCity);
       }
       else if (candidate === socket && message.t?.startsWith('voice-')) voice.receive(message);
+      else if (candidate === socket && message.t?.startsWith('dine-')) dining?.receive(message);
       else if (candidate === socket && message.t?.startsWith('chair-')) chairMessage?.(message,me);
       else if (candidate === socket && message.t?.startsWith('table-')) terrace?.receive(message);
       else if (candidate === socket && message.t?.startsWith('seek-')) hideSeek?.receive(message);
@@ -312,6 +315,7 @@ export function setupOnlineStreet({ scene, world, physics, player, tablePose, wa
     parkEvents?.connection(false);
     hideSeek?.connection(false);
     fameWall?.connection(false);
+    dining?.connection(false);
     chairsEnabled=false;
     chairMessage?.({t:'chair-world',games:[],challenges:[]},null);
     clearTimeout(reconnect);
@@ -345,6 +349,11 @@ export function setupOnlineStreet({ scene, world, physics, player, tablePose, wa
     bindTalk: voice.bindTalk,
     voice: voice.info,
     chairs: () => chairsEnabled,
+    diningAction(message){
+      if(status!=='connected'||socket?.readyState!==WebSocket.OPEN)return false;
+      publishPosition(0);
+      socket.send(JSON.stringify(message));return true;
+    },
     chairAction(message){
       if(!chairsEnabled||socket?.readyState!==WebSocket.OPEN)return false;
       publishPosition(0);
@@ -432,6 +441,7 @@ export function setupOnlineStreet({ scene, world, physics, player, tablePose, wa
       }
     },
     caption: () => status === 'removed' ? 'Disconnected by a moderator' : '',
+    dinerName:id=>others.get(id)?.name,
     sportAvatar:id=>others.get(id)?.avatar,
     huntView(id){
       const other=others.get(id),at=other?.avatar?.group.position;

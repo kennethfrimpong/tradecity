@@ -23,6 +23,9 @@ function brandShelf(shop) {
 export function createShopCounter(dialog,onClose,viewOrder,shopHelp,cue) {
   // Shops a real vendor has taken over sell for real money (src/real-shop.js).
   const real=createRealCounter(dialog,viewOrder,shopHelp,cue);
+  dialog.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&dialog.classList.contains('ww-direct')){e.preventDefault();dialog.close();}
+  });
   const baskets=new Map();
   const bag=createBag();
   let haven,storeFloor,session=0;
@@ -44,16 +47,23 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp,cue) {
       if(dialog.open){brandCatalog();dialog.querySelector('.nh-enter')?.replaceWith(h('p','3D store unavailable. Browse the catalogue below.'));}
     }
   }
-  async function openMenu(){
+  async function openMenu(table,restore){
     const token=++session;
     dialog.replaceChildren(h('p','Opening the menu…'),closeButton());
     try{
       const {tastingMenu}=await import('./wura-menu.js');
-      if(dialog.open&&token===session)haven=tastingMenu(dialog,practice,cue);
+      if(dialog.open&&token===session)haven=tastingMenu(dialog,practice,cue,{table,store:shop.real,restore,checkout(items){
+        if(token!==session||!shop.real)return;
+        endVisit();view='real';
+        real.open(shop,items,identity,()=>{
+          real.close();view='brand';dialog.classList.add('store-kiosk');openMenu(table,items);
+        });
+      }});
     }catch(error){
       if(token!==session||!dialog.open)return;
       console.warn('Falling back to the regular menu',error);
-      dialog.classList.remove('wura-open');brandCatalog();
+      dialog.classList.remove('wura-open');
+      if(shop.real){view='real';real.open(shop,null,identity);}else brandCatalog();
     }
   }
   // Prices agreed by bargaining at a Market Lane stall: shop id → {item index: price}.
@@ -138,7 +148,11 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp,cue) {
       view='receipt';receiptNumber++;render(true);
     }
   });
-  dialog.addEventListener('close',()=>{endVisit();if(view==='receipt')baskets.delete(shop.id);if(view==='real')real.close();dialog.classList.remove('store-kiosk');onClose();});
+  dialog.addEventListener('close',()=>{
+    for(const node of dialog.parentElement.querySelectorAll('[data-supper-inert]')){
+      node.inert=false;delete node.dataset.supperInert;
+    }
+    endVisit();if(view==='receipt')baskets.delete(shop.id);if(view==='real')real.close();dialog.classList.remove('store-kiosk','ww-direct');onClose();});
   return {
     get bag(){return bag;},
     attachHaven(floor){storeFloor=floor;},
@@ -148,17 +162,26 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp,cue) {
       else if(accraBrands[store.id])warmKiosk(brandShelf(store));
       else warmShopImages([displayPhoto(store.id)]);
     },
-    open(store,{add,assistedBasket,practicePlate,productId,inspect}={}){
+    open(store,{add,assistedBasket,practicePlate,productId,inspect,table}={}){
       endVisit();
       identity=shopIdentity(store);
       applyShopIdentity(dialog,identity);
-      if(store.real){shop=store;view='real';return real.open(store,assistedBasket,identity);}
+      if(store.real&&(store.id!=='ama'||assistedBasket||!store.real.products.length||!/^waakye wura(\b|$)/i.test(store.real.name))){shop=store;view='real';return real.open(store,assistedBasket,identity);}
       if(accraBrands[store.id]){
         shop=store;view='brand';practice=practicePlate;catalog=kioskState();
         dialog.classList.add('store-kiosk');
         const index=accraBrands[shop.id].catalog.findIndex(product=>product.id===productId && product.images);
-        dialog.showModal();
-        if(shop.id==='ama')openMenu();
+        // InlineJS adds its own payment frame under document.body. A native
+        // modal would place that frame behind the dialog and make it inert.
+        if(shop.id==='ama'&&shop.real){
+          dialog.classList.add('ww-direct');
+          for(const sibling of dialog.parentElement.children){
+            if(sibling===dialog||sibling.inert||sibling.tagName==='DIALOG')continue;
+            sibling.inert=true;sibling.dataset.supperInert='';
+          }
+          dialog.show();
+        }else dialog.showModal();
+        if(shop.id==='ama')openMenu(table);
         else if(storeFloor&&shop.flagship)enterHaven(productId??(inspect?undefined:'catalog'));
         else if(index>=0)showProduct(accraBrands[shop.id].catalog[index],index);
         else brandCatalog();

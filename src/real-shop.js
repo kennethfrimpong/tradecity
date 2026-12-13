@@ -42,7 +42,7 @@ function paystackPopup() {
 
 export function createRealCounter(dialog, viewOrder, shopHelp, cue = () => {}) {
   const pending = new Map();
-  let store,view,shelf,catalog,identity;
+  let store,view,shelf,catalog,identity,returnToMenu;
   const active = () => pending.get(store?.vendorId);
   const redraw = attempt => { if (active() === attempt && view === 'paying') draw(); };
   const basket = () => { if (!baskets.has(store.vendorId)) baskets.set(store.vendorId, new Map()); return baskets.get(store.vendorId); };
@@ -87,7 +87,10 @@ export function createRealCounter(dialog, viewOrder, shopHelp, cue = () => {}) {
   function checkout() {
     const body = content(h('p.real-hint', 'Loading checkout…'));
     const help=shopHelp?.link(store);
-    const footer = actions(secondary('Back to shop', { onclick: () => { view = 'browse'; draw(); } }));
+    const footer = actions(secondary(returnToMenu?'Edit order':'Back to shop', { onclick: () => {
+      if(returnToMenu)return returnToMenu();
+      view = 'browse'; draw();
+    } }));
     whoAmI().then(user => {
       if (dialog.open && dialog.contains(body)) user ? details(body, footer, user) : signIn(body, footer);
     }).catch(e => clear(body, h('p.real-error', e.message)));
@@ -175,7 +178,7 @@ export function createRealCounter(dialog, viewOrder, shopHelp, cue = () => {}) {
       draw();
       try {
         const r = await api('/orders', { method: 'POST', body: {
-          vendorId: attempt.vendorId, items, fulfilment: way,
+          vendorId: attempt.vendorId, items, expectedTotal: subtotal()+fee(), fulfilment: way,
           zoneId: way === 'delivery' ? Number(zone.value) : undefined, address: way === 'delivery' ? address.value : undefined,
           contactPhone: phone.value, note: note.value || undefined,
         } });
@@ -187,7 +190,7 @@ export function createRealCounter(dialog, viewOrder, shopHelp, cue = () => {}) {
       service ? h('label', 'When would you like it?', note)
         : h('details.real-note-field', h('summary', 'Add a note'), h('label', 'Note for the store', note)),
       summary, problem,
-      h('p.real-hint', preview ? 'This payment is simulated, and sample details are used so nothing personal is shared with the demo store.' : 'Pay with MoMo or card through Paystack. The store confirms your order after payment.'));
+      h('p.real-hint', preview ? 'Test payment only. Use sample details.' : 'Pay with MoMo or card through Paystack. The store confirms your order after payment.'));
     if (!ways.length) return clear(body, h('p.real-error', `${store.name} isn’t set up for pickup or delivery yet.`));
     clear(body, form);
     footer.append(pay);
@@ -197,9 +200,15 @@ export function createRealCounter(dialog, viewOrder, shopHelp, cue = () => {}) {
   // Paystack's popup on the real service; on this machine's stand-in, its own test page.
   async function startPaying(attempt, r) {
     attempt.error = '';
+    attempt.accessCode = r.accessCode;
     attempt.authorizationUrl = r.authorizationUrl;
     if (active() !== attempt || !dialog.open) {
       attempt.error = 'Open checkout when you’re ready to pay.';
+      return;
+    }
+    if(preview){
+      await api('/orders/'+attempt.code+'/test-checkout',{method:'POST'});
+      await verify(attempt);
       return;
     }
     if (r.accessCode.startsWith('dev_')) {
@@ -240,7 +249,11 @@ export function createRealCounter(dialog, viewOrder, shopHelp, cue = () => {}) {
     const attempt = active();
     if (attempt.order?.paidAt) return receipt(attempt.order);
     const closed = attempt.order && attempt.order.status !== 'pending_payment';
-    const back = () => { pending.delete(attempt.vendorId); view = 'browse'; draw(); };
+    const back = () => {
+      pending.delete(attempt.vendorId);
+      if(returnToMenu)return returnToMenu();
+      view = 'browse'; draw();
+    };
     if (closed || (attempt.error && !attempt.code)) return [head(store.name, 'Checkout'),
       content(closed ? chip(attempt.order.status) : h('p.real-error', attempt.error)),
       actions(secondary('Back to shop', { onclick: back }))];
@@ -255,6 +268,11 @@ export function createRealCounter(dialog, viewOrder, shopHelp, cue = () => {}) {
           else pending.delete(attempt.vendorId);
         } }),
         secondary('Check payment', { disabled: attempt.checking, onclick: e => { e.currentTarget.disabled = true; verify(attempt); } }),
+        preview||attempt.accessCode&&!attempt.accessCode.startsWith('dev_') ? h('button.district-primary',{disabled:attempt.checking,onclick:async()=>{
+          attempt.busy=true;redraw(attempt);
+          try{await startPaying(attempt,attempt);}catch(err){attempt.error=err.message;}
+          finally{attempt.busy=false;redraw(attempt);}
+        }},'Resume payment') :
         h('a.district-primary', { href: attempt.authorizationUrl, target: '_blank', rel: 'noopener', onclick: () => { attempt.hosted = true; } }, 'Open checkout'))];
   }
 
@@ -266,7 +284,7 @@ export function createRealCounter(dialog, viewOrder, shopHelp, cue = () => {}) {
         o.deliveryFee ? h('li', h('span', `Delivery · ${o.zone}`), h('span', cedis(o.deliveryFee))) : null,
         h('li.total', h('span', preview ? 'Test total' : 'Total paid'), h('span', cedis(o.total)))),
       placed ? h('p.real-hint', o.fulfilment === 'pickup' ? `Pickup${o.pickup?.address ? ` at ${o.pickup.address}` : ' at the store'}` : `Delivery to ${o.address}`) : null),
-    actions(secondary('Back to street', { 'data-close': '' }), h('button.district-primary', { onclick: () => {
+    actions(secondary(returnToMenu ? (dialog.closest('.at-supper')?'Back to table':'Back to restaurant') : 'Back to street', { 'data-close': '' }), h('button.district-primary', { onclick: () => {
       dialog.close();
       viewOrder(o.code);
     } }, 'Track order'))];
@@ -281,12 +299,14 @@ export function createRealCounter(dialog, viewOrder, shopHelp, cue = () => {}) {
   });
   return {
     prepare(shop) { warmKiosk(realShelf(shop)); },
-    open(shop, items, branding) {
+    open(shop, items, branding, returnMenu) {
+      returnToMenu=returnMenu;
       store={...shop.real,serviceArea:shopServiceArea(shop)};shelf=realShelf(shop);catalog=kioskState();identity=branding;
       dialog.classList.add('real-counter','store-kiosk');
       const attempt = active();
       if(items && !attempt) {
         const cart=basket();
+        if(returnMenu)cart.clear();
         for(const {productId,qty} of items)if(store.products.some(product=>product.id===productId))
           cart.set(productId,qty);
       }

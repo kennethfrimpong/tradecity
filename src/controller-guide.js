@@ -84,7 +84,7 @@ export function openGuide(pad){
     controls.forEach((button,i)=>{
       const physical=positions[i],action=map.indexOf(physical);
       const stick=physical===10||physical===11;
-      const label=action===10||action===11?'Unassigned':actions[action];
+      const label=action===11&&modes[mode]==='On foot'?'Camera':action===10||action===11?'Unassigned':actions[action];
       button.querySelector('b').textContent=stick?actions[physical]:label;
       button.querySelector('small').textContent=stick?'Press · '+label:'';
       button.setAttribute('aria-pressed',String(action===pending));

@@ -5,6 +5,7 @@
   "private": true,
   "scripts": {
     "dev": "vite",
+    "preview:dining": "node tools/dining-preview.mjs",
     "dev:lan": "HOST=0.0.0.0 vite",
     "build": "vite build"
   },

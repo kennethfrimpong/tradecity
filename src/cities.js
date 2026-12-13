@@ -66,6 +66,6 @@ const arrivalId=requestedArrival==='trotro-dispatch'?terraceArrival.id:requested
 export const arrival=selectedCity.arrivals.find(a=>a.id===arrivalId)??directArrivals.find(a=>a.id===arrivalId)??selectedCity.arrivals[1]??selectedCity.arrivals[0];
 export function homeUrl(){
   const u=new URL(location.href);
-  for (const key of ['city','arrival','order','room','home','atlas','enter','voice','online','hour','entry-preview','effect','choose-account','woo-sandbox','play']) u.searchParams.delete(key);
+  for (const key of ['city','arrival','order','room','home','atlas','enter','voice','online','hour','entry-preview','effect','choose-account','woo-sandbox','play','dine','diningRoom']) u.searchParams.delete(key);
   return u.href;
 }

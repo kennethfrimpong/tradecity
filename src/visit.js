@@ -53,6 +53,8 @@ import { createVisitOrder } from './visit-order.js';
 import { createVisitPhysics, fixedStep } from './visit-physics.js';
 import { inCourseWing,onLakeside } from './lakeside-golf-rules.js';
 import { angleBetween,easePlayerVelocity,settleBlockedVelocity,turnPlayer } from './player-motion.js';
+import {createHost} from './wura-host.js';
+import {places as supperPlaces,tableEntry} from './wura-tables.js';
 import { spreadArrival } from './visit-arrival.js';
 import { createEntryEffect, nextEntryEffect } from './entry-effects.js';
 import { createAwayRest } from './away-rest.js';
@@ -82,6 +84,7 @@ import './recreation-mobile.css';
 const storesReady = loadRealStores();
 const boutiqueReady = api('/boutique').catch(() => null);
 const visitParams = new URLSearchParams(location.search);
+const invitedSeat=spawn.id==='shop-ama'&&/^[0-7]$/.test(visitParams.get('dine'))?Number(visitParams.get('dine')):null;
 const entryPreview = visitParams.get('entry-preview') === '1';
 const sandboxArrival = wooSandboxEnabled && visitParams.get('woo-sandbox') === '1';
 const sharedStreet = !entryPreview && !sandboxArrival && (import.meta.env.VITE_PREVIEW_MULTIPLAYER === '1' || visitParams.has('online') || visitParams.get('enter') === '1');
@@ -141,6 +144,7 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
         <section class="hud-menu-group" aria-label="Explore">
           <h2>Explore</h2>
           <div class="hud-mobile-actions"></div>
+          <button type="button" id="walk-camera" class="visit-sound" aria-keyshortcuts="Z">Camera <b></b></button>
           <button class="visit-sound" id="people-button" type="button" disabled>People</button>
           <button type="button" id="room-invite-button" class="visit-sound" hidden>Rooms</button>
           <button type="button" id="friends-button" class="visit-sound" aria-haspopup="dialog" aria-controls="friends-dialog">Friends</button>
@@ -798,7 +802,7 @@ function nearbySeat() {
   let nearest, distance = .92;
   for (const seat of world?.seats ?? []) {
     const reach = Math.hypot(player.x - seat.x, player.z - seat.z);
-    if (reach < distance && Math.abs(player.y - seat.y) < .2 && !social.seatTaken?.(seat) && !world.parkSeatTaken(seat)) {
+    if (reach < distance && (seat.place==null||!dining.taken(seat.place)) && Math.abs(player.y - seat.y) < .2 && !social.seatTaken?.(seat) && !world.parkSeatTaken(seat)) {
       const placement=placements.find(spot=>Math.hypot(spot.x-seat.x,spot.z-seat.z)<.02);
       if(placement?.index>1)continue;
       nearest=placement??seat;
@@ -816,6 +820,7 @@ function startSeating(spot, kind) {
     return true;
   }
   if(seated){
+    if(seated.spot.place!=null)dining.leave();
     const exit=seated.exit;
     Object.assign(player,{x:exit[0],y:exit[1],z:exit[2],pose:0});
     capsule.place(...exit);
@@ -831,7 +836,7 @@ function startSeating(spot, kind) {
   const from = [player.x,player.z];
   const length=path=>path.slice(1).reduce((sum,p,i)=>sum+Math.hypot(p[0]-path[i][0],p[1]-path[i][1]),0);
   const paths=spot.approaches?.map(point=>world.findRoute(from,{point},true)).filter(path=>path.length>1);
-  const path=paths?.sort((a,b)=>length(a)-length(b))[0]?.slice(1)??[];
+  const path=spot.place!=null?dining.route(spot):paths?.sort((a,b)=>length(a)-length(b))[0]?.slice(1)??[];
   transitionSeat={spot,kind,path,elapsed:0,phase:path.length?'walk':'turn',exit:[player.x,player.y,player.z]};
   return true;
 }
@@ -842,6 +847,7 @@ function toggleSeat() {
   if (!player.grounded || Math.hypot(player.vx, player.vz) > .5) return;
   const seat = nearbySeat();
   if (!seat) return;
+  if(seat.place!=null)return dining.sitAt(supperPlaces[seat.place]);
   if(seat.tableId && social.chairs?.()){
     social.chairAction({t:'chair-sit',table:seat.tableId,index:seat.index});
   } else startSeating(seat,'casual');
@@ -849,6 +855,7 @@ function toggleSeat() {
 function standUp(release=true,reason='') {
   const current = seated ?? transitionSeat;
   if(!current || current.phase==='stand')return;
+  if(current.spot.place!=null)dining.leave();
   if(release && current.spot.tableId){
     social.chairAction?.({t:'chair-leave'});
     terrace.leave(reason);
@@ -1048,6 +1055,7 @@ function updateChallenge() {
     table:spot.tableId,index:spot.index,from:here?.by,to:opposite?.id}):null;
 }
 function boardAction(){
+  if(dining.visible||dining.seated)return null;
   if(fameWall.near()&&!seated)return {
     point:{x:wallOfFamePlace.look[0],z:wallOfFamePlace.look[1]+.31},y:.56,label:'Wall of Fame',
     run:fameWall.open,source:fameDialog,
@@ -1322,6 +1330,21 @@ function orderHere() {
 
 // The shared street (OhMyGame or our own room server); replaced once it loads.
 let social={tick(){},info(){return null;}};
+const dining=createHost({
+  root:document.querySelector('.visit'),online:sharedStreet,player,social:()=>social,
+  seat:()=>seated?.spot,stand:()=>standUp(),sit:spot=>!modalOpen()&&!bikes?.active()&&!transitionSeat&&!seated&&startSeating(spot,'dining'),
+  notice:showChairNotice,retail,shopDialog,audio,reset:resetInputs,pad:id=>gamepad.glyph(id),
+  link(index){
+    const room=social.room?.();
+    if(!room?.code&&!room?.city)return;
+    const url=new URL(room.city?cityInviteLink(room.city.code,room.city.kind==='custom'):roomCodeLink(new URL('.',location.href),room.code));
+    url.search=new URLSearchParams({city:'tradecity',arrival:'shop-ama',online:'1',enter:'1',dine:String(index)});
+    const roomDesign=visitParams.get('diningRoom');
+    if(['palm','ember','gallery','classic'].includes(roomDesign))url.searchParams.set('diningRoom',roomDesign);
+    return url.href;
+  }
+});
+if(invitedSeat!=null)dining.invited(invitedSeat);
 let emoteControl=null;
 let shopForImages=null;
 function updateHint() {
@@ -1331,7 +1354,8 @@ function updateHint() {
   const onBike = Boolean(bikes?.active());
   const seat = !seated && !transitionSeat && !onBike && nearbySeat();
   updateChallenge();
-  sitButton.hidden = !seated && !(seat && player.grounded);
+  dining.update(!transitionSeat&&!onBike&&!hideSeek.active()&&!atCounter&&!convo&&!player.manualPose&&(!seated||dining.seated));
+  sitButton.hidden = dining.visible || (!seated && !(seat && player.grounded));
   const sitLabel = seated ? 'Stand' : seat ? `Sit on ${seat.label}` : 'Sit';
   if (sitButton.textContent !== sitLabel) sitButton.textContent = sitLabel;
   const chatting = performance.now()<speechUntil && !atCounter;
@@ -1384,7 +1408,7 @@ function updateHint() {
   const secondary=activeAction?.source===sitButton||activeAction?.source===challengeButton||
     activeAction?.source===fameDialog&&!nearbyAction.hidden;
   for(const boardButton of [terraceButton,parkEventButton])boardButton.firstElementChild.hidden=secondary;
-  const next = seated ? '' : inLift ? liftControl.status() : activity ? activity : (inside || business) && !(shop || atCounter || talk || chatting || !document.querySelector('#nav-guide').hidden) ? (business?.food || inside ? 'Walk up to the counter to order' : 'Walk up to the counter') : '';
+  const next = seated || dining.visible ? '' : inLift ? liftControl.status() : activity ? activity : (inside || business) && !(shop || atCounter || talk || chatting || !document.querySelector('#nav-guide').hidden) ? (business?.food || inside ? 'Walk up to the counter to order' : 'Walk up to the counter') : '';
   if (lastHint !== next) {
     hint.textContent = next;
     hint.hidden = !next;
@@ -1580,17 +1604,41 @@ function speechBlocked(ear, speaker) {
   return world.walls.some(box => !box.containsPoint(speechRay.origin) && !box.containsPoint(speechEnd) &&
     speechRay.intersectBox(box, speechHit) && speechHit.distanceToSquared(speechRay.origin) < length * length);
 }
+// Entry into a shop must not change a player's walking perspective.
+const walkViews=['Third person','Over shoulder','First person'];
+const cameraKey='tradecity.walk-camera';
+const viewButton=document.querySelector('#walk-camera');
+let walkView=0;
+try{walkView=Math.max(0,walkViews.indexOf(localStorage.getItem(cameraKey)));}catch{}
+function describeCamera(){
+  viewButton.querySelector('b').textContent=walkViews[walkView];
+  viewButton.title='Switch walking view (Z)';
+}
+function changeCamera(){
+  walkView=(walkView+1)%walkViews.length;
+  try{localStorage.setItem(cameraKey,walkViews[walkView]);}catch{}
+  describeCamera();
+  setHudMenu(false);
+  audio.cue('tick');
+  showChairNotice('Camera · '+walkViews[walkView]);
+}
+describeCamera();
+viewButton.addEventListener('click',changeCamera);
+
 let cameraDistance = 3.9;
+let walkReach = 4.25;
+let walkOffset = .42;
 let cameraElevation = 0;
 let seatLift = 0;
 let cameraLayout;
 
 const worldUp = new THREE.Vector3(0, 1, 0);
 const golfExitEye=new THREE.Vector3(),golfExitTurn=new THREE.Quaternion();
+let service,loadingService=false;
 let golfExitTime=Infinity;
 function updateCamera(dt, first = false) {
   // The 3D pool table drives its own over-the-cue, top-down and follow-the-shot views.
-  const rig=parkEvents.camera?.(dt);
+  const rig=parkEvents.camera?.(dt)??service?.camera(camera.aspect,dt);
   const onCourse=player.z>=194||onLakeside(player.x,player.z)||inCourseWing(player.x,player.z);
   // Junction Road and the outskirts need enough depth to see the approach
   // disappear in the haze. Keep the shorter clip inside dense interiors.
@@ -1651,11 +1699,12 @@ function updateCamera(dt, first = false) {
     camera.lookAt(lerp(-31,ball.x-1.7,follow),lerp(portrait?-1.24:-.65,ball.y+.2,follow),lerp(80.03,ball.z,follow));
     return;
   }
-  const inFlagship=!!flagship?.inside;
-  const eyeLevel=(inFlagship||inRoom())&&view===player&&!hideSeek.active()&&!bikes?.active()&&!seated&&!transitionSeat&&!playingTable;
+  const walking=view===player&&!hideSeek.active()&&!bikes?.active()&&!seated&&!transitionSeat&&!playingTable&&!player.manualPose&&!localAway&&!world.courseLife.cartLocation().driving;
+  const shoulder=walking&&walkView===1;
+  const eyeLevel=walking&&walkView===2;
   if(eyeLevel){
-    if(cameraLayout!=='shopping')camera.clearViewOffset();
-    cameraLayout='shopping';
+    if(cameraLayout!=='first-person')camera.clearViewOffset();
+    cameraLayout='first-person';
     const fov=width/height<.85?78:66;
     if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix();}
     world.player.group.visible=false;
@@ -1663,7 +1712,7 @@ function updateCamera(dt, first = false) {
     camera.rotation.set(.045-view.pitch,-view.yaw,0,'YXZ');
     return;
   }
-  if(cameraLayout==='shopping'){
+  if(cameraLayout==='first-person'){
     camera.fov=width/height<.85?72:58;camera.updateProjectionMatrix();
   }
   const layout=playingTable?`${width}:${height}:${compact}`:'walk';
@@ -1678,9 +1727,14 @@ function updateCamera(dt, first = false) {
   const indoors = inRoom() || insideMall(view.x,view.z) || Boolean(businessAt(view.x,view.z));
   const onBike = view===player && Boolean(bikes?.active());
   const hunting=(hideSeek.hunter()||hideSeek.watching())&&!compactHunter(view.x,view.z);
-  const restDistance = hunting ? (mobile()?9.6:8.2) : onBike ? 4.9 : seated?.spot.tableId ? 2.2 : seated ? 1.34 : indoors ? (mobile() ? 2.6 : 2.82) : (mobile() ? 4.05 : 4.25);
+  const desiredDistance = hunting ? (mobile()?9.6:8.2) : onBike ? 4.9 : seated?.spot.tableId ? 2.2 : seated ? 1.34 : shoulder ? (indoors?1.45:1.88) : indoors ? (mobile() ? 2.6 : 2.82) : (mobile() ? 4.05 : 4.25);
 
-  const side = hunting ? .05 : playingTable?.74:inFlagship?.5:indoors?.21:.42;
+  // Ease framing across thresholds. The wall ray below can still shorten
+  // the boom immediately to avoid showing the back of a wall.
+  const targetOffset=hunting?.05:playingTable?.74:shoulder?.53:indoors?.21:.42;
+  walkReach=walking&&!first?THREE.MathUtils.damp(walkReach,desiredDistance,7,dt):desiredDistance;
+  walkOffset=walking&&!first?THREE.MathUtils.damp(walkOffset,targetOffset,9,dt):targetOffset;
+  const restDistance=walkReach,side=walkOffset;
   const seatLower = view===player&&player.crouched?.49:player.pose === 2 ? .58 : player.pose === 1 ? .28 : 0;
   cameraElevation = THREE.MathUtils.damp(cameraElevation,view.y - seatLower,10,dt);
 
@@ -1701,7 +1755,7 @@ function updateCamera(dt, first = false) {
   // centimetres and the head fills the screen. Tilt the boom up over the head until it has room,
   // easing there so the view doesn't jump.
   let liftTarget = 0;
-  if ((inFlagship||seated && !seated.spot.tableId) && view === player && boom(view.pitch) < restDistance * .8) {
+  if ((indoors||seated && !seated.spot.tableId) && view === player && boom(view.pitch) < restDistance * .8) {
     let best = -1;
     for (const lift of [.3, .55, .8]) {
       const reach = boom(Math.min(1.25, view.pitch + lift));
@@ -1713,7 +1767,7 @@ function updateCamera(dt, first = false) {
   const distance = boom(Math.min(1.25, view.pitch + seatLift + (hunting?.17:0)));
   cameraDistance = first || distance < cameraDistance ? distance : lerp(cameraDistance, distance, 1 - Math.exp(-dt * 9));
   camera.position.copy(anchor).addScaledVector(camDirection, cameraDistance);
-  if(inFlagship&&view===player&&cameraDistance<.97)world.player.group.visible=false;
+  if(walking&&cameraDistance<.72)world.player.group.visible=false;
   camera.lookAt(focusPoint);
   if(golfExitTime<.8){
     golfExitTime+=dt;
@@ -1727,6 +1781,7 @@ function interact(jumpIfIdle = false) {
   if (modalOpen() || transitionSeat || parkEvents.starting()) return;
   if (bikes?.active()) { bikes.dismount(); return; }
   if(hideSeek.active()){hideSeek.tag();return;}
+  if(dining.visible){dining.primary();return;}
   const action=boardAction();
   // E follows what the screen shows: an off-screen Wall of Fame must not steal it from a visible game button.
   const shown=!nearbyAction.hidden&&nearbyAction.lastElementChild.textContent===action?.label;
@@ -1749,6 +1804,7 @@ function interact(jumpIfIdle = false) {
 }
 const gamepad = createVisitGamepad({
   takeover: (pad, buttons, previous) => {
+    if(!modalOpen()&&hudMenu.hidden&&dining.gamepad(buttons,previous))return true;
     if(flagship?.pad(buttons,previous))return true;
     if(retail.showroom&&openPanel()===shopDialog){retail.showroom.gamepad(pad,buttons,previous);return true;}
     if(!modalOpen()&&hideSeek.active()){
@@ -1761,6 +1817,7 @@ const gamepad = createVisitGamepad({
   },
   disconnect:()=>{parkEvents.clearPad();retail.showroom?.disconnect();},
   panel: () => openPanel() ?? (hudActions.classList.contains('menu-open') ? hudActions.querySelector('.hud-menu') : null),
+  camera: changeCamera,
   interact: () => interact(true),
   back: () => { const dialog = openPanel(); if(phoneDialog.open)phone?.back();else if (dialog) dialog.close(); else if(hudActions.classList.contains('menu-open'))setHudMenu(false);else if(hideSeek.active())toggleCrouch();else toggleSeat(); },
   phone: ()=>openPhone(),
@@ -1768,6 +1825,7 @@ const gamepad = createVisitGamepad({
   map: () => { if(hideSeek.active())return; if (mapDialog.open) mapDialog.close(); else if (!modalOpen()) mapButton.click(); },
   menu: () => { if (!modalOpen()&&!hideSeek.active()) hudMore.click(); },
   voice: active => social.gamepadMic?.(active),
+  dining:()=>dining.seated&&!modalOpen(),
   tableVoice:()=>boardPanel()&&!voiceDialog.open,
 });
 function openPhone(app) {
@@ -1792,6 +1850,9 @@ window.addEventListener('keydown', event => {
     event.preventDefault();if(key==='q')hideSeek.climb();else hideSeek.rally();return;
   }
   if(hideSeek.active()&&key==='f'&&!event.repeat){event.preventDefault();hideSeek.ability();return;}
+  if(event.code==='KeyZ'&&!event.repeat&&!event.target.closest?.('input,textarea,select,[contenteditable]')){
+    event.preventDefault();changeCamera();return;
+  }
   if(key==='c'&&!event.repeat&&!event.target.closest?.('input,textarea,select,[contenteditable]')){event.preventDefault();toggleCrouch();return;}
   if(key==='/'&&!event.repeat&&!event.target.closest?.('input,textarea,select,[contenteditable]')){event.preventDefault();audio.cue('map');atlas?.open(true);return;}
   if(key==='m' && !event.repeat){event.preventDefault();if(!mapDialog.open)audio.cue('map');atlas?.open();return;}
@@ -1979,7 +2040,9 @@ async function run(profile, openVoice) {
   physics = await createVisitPhysics(world.obstacles,world.slabs,world.slopes,world.terrains);
   if (sharedStreet) {
     physics.step();
-    Object.assign(player,spreadArrival(spawn,physics,Math.random,Boolean(gamePageButton)));
+    const entry=invitedSeat==null?null:tableEntry(invitedSeat);
+    if(entry)Object.assign(player,entry,{facing:entry.yaw});
+    else Object.assign(player,spreadArrival(spawn,physics,Math.random,Boolean(gamePageButton)));
   }
   capsule = physics.character(player.x,player.z,player.y+.035);
   const awayRest={
@@ -2048,6 +2111,7 @@ async function run(profile, openVoice) {
     if (!city || !entered) return;
     hostedLabel.textContent=city.name??(city.kind==='clubhouse'?'Clubhouse':'Private City');
     hostedLabel.hidden=false;
+    if(invitedSeat!=null&&tableEntry(invitedSeat))return;
     const spot=selectedCity.arrivals.find(spot=>spot.id===meetingSpots[city.settings.meetingSpot]);
     if (!spot) return;
     const point=spreadArrival(spot,physics);
@@ -2168,10 +2232,10 @@ async function run(profile, openVoice) {
   if(sharedStreet){
     peopleButton.hidden=true;
     import('./online-street.js').then(({setupOnlineStreet})=>{
-      social=setupOnlineStreet({scene,world,physics,player,tablePose:boardWorld.pieces.pose,watchingTable:()=>watchDialog.open,profile,onEmote(avatar,id,look){
+      social=setupOnlineStreet({scene,world,physics,player,tablePose:boardWorld.pieces.pose,watchingTable:()=>watchDialog.open||dining.seated,profile,onEmote(avatar,id,look){
         const sound=showEmote(avatar,id,look),at=avatar.group.position;
         if(sound)audio.cueAt(sound,at.x,at.z,{reach:EMOTE_REACH});
-      },boutique,awayRest,maze,terrace,parkEvents,hideSeek,fameWall,chairMessage,onTheme:setRoomTheme,onCity:setHostedCity,onInvitation(message){
+      },boutique,awayRest,maze,terrace,parkEvents,hideSeek,fameWall,chairMessage,dining,onTheme:setRoomTheme,onCity:setHostedCity,onInvitation(message){
         if(message.ticket)audio.feedback('invite');
         else if(message.error)audio.feedback('connection-error');
         showRoomInvite(message);
@@ -2339,6 +2403,13 @@ async function run(profile, openVoice) {
     if((localAway||player.manualPose) && !restingPlayer)restingPlayer=createAwayRest(world.player,{clearance:awayRest.clearance});
     restingPlayer?.update(dt,localAway||player.manualPose,world.player.group.visible&&player.grounded&&(player.manualPose||player.pose===0&&!hunting)&&gaitSpeed<.2&&!seated&&!transitionSeat&&!liftControl.busy(),player.manualPose);
     world.kitchenSteam(dt,player);
+    if(!loadingService&&Math.abs(player.x)<10&&Math.abs(player.z+2)<11){
+      loadingService=true;
+      import('./wura-service-view.js').then(({tableService})=>{
+        service=tableService(scene,audio,id=>social.sportAvatar?.(id),()=>world.player);
+      }).catch(err=>console.error('Restaurant service unavailable',err));
+    }
+    service?.update(dt,player,dining.frame());
     updateCamera(dt);
     world.cameraAt?.(camera.position,world.player?.group);
     if(!modalOpen()){
@@ -2399,7 +2470,7 @@ async function run(profile, openVoice) {
           })),
           headYaw: +world.player.body.getObjectByName('Head').rotation.y.toFixed(3),
         },
-        camera: Number(cameraDistance.toFixed(2)), pose: player.pose, grounded: player.grounded,
+        walkView:walkViews[walkView],camera: Number(cameraDistance.toFixed(2)), pose: player.pose, grounded: player.grounded,
         drawCalls: renderer.info.render.calls,
       }),
     };
