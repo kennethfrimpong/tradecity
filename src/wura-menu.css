@@ -131,7 +131,10 @@
     padding:14px 12px max(16px,env(safe-area-inset-bottom));
     background:transparent;
   }
-  & .inspect .wura-stage {height:100%;width:100%;padding:0}
+  & .wura-caption {display:none}
+  & .inspect .wura-stage {height:100%;width:100%;padding:0;grid-template-rows:minmax(0,1fr) auto auto}
+  & .inspect .wura-caption {display:block;justify-self:center;text-align:center;max-width:58ch;
+    color:#fffaf4;background:#330b13dd;font-size:13px;padding:5px 12px;border-radius:12px}
   & .inspect:has(.wura-photo:not([hidden])){background:#220e0be8}
   & .inspect .wura-tools {padding-inline:6px;z-index:1}
   & .inspect .wura-photo {height:100%;max-height:calc(100dvh - 100px);width:100%;object-fit:contain}

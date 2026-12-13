@@ -3,6 +3,7 @@
 // and pays through Paystack. Real orders never touch the play wallet. "My orders" follows
 // them afterwards. Vendor text is always set as text, never as HTML.
 import './real-shop.css';
+import { mealNotice } from './wura-packs.js';
 import { kioskShelf, kioskState, productGroup, warmKiosk } from './store-kiosk.js';
 import { uploadedThumbnail } from './store-photos.js';
 import { shopHeading } from './shop-identity.js';
@@ -189,7 +190,7 @@ export function createRealCounter(dialog, viewOrder, shopHelp, cue = () => {}) {
     } }, h('h2', 'Pickup or delivery'), choice, where, h('label', preview ? 'Sample contact phone' : 'Contact phone', phone),
       service ? h('label', 'When would you like it?', note)
         : h('details.real-note-field', h('summary', 'Add a note'), h('label', 'Note for the store', note)),
-      summary, problem,
+      summary, returnToMenu ? h('p.real-hint', mealNotice) : null, problem,
       h('p.real-hint', preview ? 'Test payment only. Use sample details.' : 'Pay with MoMo or card through Paystack. The store confirms your order after payment.'));
     if (!ways.length) return clear(body, h('p.real-error', `${store.name} isn’t set up for pickup or delivery yet.`));
     clear(body, form);

@@ -1,3 +1,5 @@
+export const mealNotice='Images and 3D previews are for illustration only. Actual portions and presentation may vary.';
+
 // Use only explicitly listed ingredients. For instance, "mixed proteins"
 // doesn't guarantee any particular meat or a custom choice of sides.
 export function matchingDishes(items,tab,requested=new Set()){
