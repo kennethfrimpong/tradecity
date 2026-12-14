@@ -5,7 +5,11 @@ import type { Route } from './app.ts';
 import { requireAdmin } from './auth.ts';
 import { badRequest, notFound, conflict } from './lib/errors.ts';
 
+export const adCountry=(value?:string)=>value&&/^[A-Z]{2}$/.test(value)&&value!=='XX'?value:'ZZ';
+export const inAudience=(countries:string[],country:string)=>!countries.length||countries.includes(country);
+
 const creative = z.object({
+  countries:z.array(z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/).refine(v=>!['XX','ZZ'].includes(v))).max(250).optional(),
   removeImage: z.boolean().optional(),
   enabled: z.boolean(),
   headline: z.string().trim().max(48),
@@ -30,10 +34,16 @@ async function transcode(file: File) {
 }
 
 export const adPlacementRoutes: Route = (app,{sql,now})=>{
-  const read=()=>sql`select id,enabled,headline,byline,palette,revision, artwork is not null as "hasImage" from ad_placements order by id`;
+  const read=()=>sql`select id,enabled,headline,byline,palette,revision,countries, artwork is not null as "hasImage" from ad_placements order by id`;
   let snapshot: Promise<Awaited<ReturnType<typeof read>>> | undefined;
   let expires=0;
+  app.get('/admin/ad-placements',async c=>{
+    requireAdmin(c);
+    return c.json({placements:await read()});
+  });
   app.get('/ad-placements',async c=>{
+    const country=adCountry(c.req.header('x-tradecity-country'));
+    c.header('Cache-Control','private, no-store');
     if(!snapshot||Date.now()>=expires){
       expires=Date.now()+15_000;
       const pending=read().catch(error=>{
@@ -42,18 +52,19 @@ export const adPlacementRoutes: Route = (app,{sql,now})=>{
       });
       snapshot=pending;
     }
-    return c.json({placements:await snapshot});
+    return c.json({placements:(await snapshot).map(row=>inAudience(row.countries,country)
+      ? {...row,countries:[]} : {id:row.id,enabled:false,revision:-1,headline:'',byline:'',hasImage:false})});
   });
   app.get('/ad-placements/:id/image/:revision',async c=>{
     const revision=c.req.param('revision');
     if(!/^\d{1,9}$/.test(revision))throw notFound();
-    const [row]=await sql`select artwork,enabled from ad_placements
+    const [row]=await sql`select artwork,enabled,countries from ad_placements
       where id=${c.req.param('id')} and revision=${Number(revision)}`;
     if(!row?.artwork)throw notFound();
-    if(!row.enabled)requireAdmin(c);
+    if(!row.enabled||!inAudience(row.countries,adCountry(c.req.header('x-tradecity-country'))))requireAdmin(c);
     return new Response(new Uint8Array(row.artwork),{headers:{
       'Content-Type':'image/webp','X-Content-Type-Options':'nosniff',
-      'Cache-Control':row.enabled?'public, max-age=300':'private, no-store',
+      'Cache-Control':row.enabled&&!row.countries.length?'public, max-age=300':'private, no-store',
     }});
   });
   app.put('/admin/ad-placements/:id',bodyLimit({maxSize:2*1024*1024+8192}),async c=>{
@@ -70,8 +81,9 @@ export const adPlacementRoutes: Route = (app,{sql,now})=>{
     if(image && image.length>524288)throw badRequest('image_size','Try a smaller image.');
     const [placement]=await sql`update ad_placements set enabled=${data.enabled}, headline=${data.headline},
       artwork=case when ${data.removeImage??false} then null else coalesce(${image}::bytea,artwork) end,
+      countries=coalesce(string_to_array(${data.countries?[...new Set(data.countries)].join(','):null}::text,','),countries),
       byline=${data.byline},palette=${data.palette},revision=revision+1,updated_by=${admin.id},updated_at=${now()}
-      where id=${id} and revision=${data.revision} returning id,enabled,headline,byline,palette,revision, artwork is not null as "hasImage"`;
+      where id=${id} and revision=${data.revision} returning id,enabled,headline,byline,palette,revision,countries, artwork is not null as "hasImage"`;
     if(placement){snapshot=undefined;return c.json({placement});}
     const [existing]=await sql`select id from ad_placements where id=${id}`;
     if(!existing)throw notFound();

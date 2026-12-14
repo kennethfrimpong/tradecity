@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mallLevels } from './mall-layout.js';
-import { gardenStage, mallConnector, mallForecourt, mallGarden, mallWing, wingShops } from './mall-wing-layout.js';
+import { galleryFit, mallApproach, gardenStage, mallConnector, mallForecourt, mallGarden, mallWing, wingShops } from './mall-wing-layout.js';
 
 const matte = color => new THREE.MeshStandardMaterial({ color, roughness: .78 });
 const glow = (color, strength) => new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: strength });
@@ -49,13 +49,13 @@ export function buildMallWing(b, m, sign) {
       railing(garden.right, garden.front, garden.right, garden.back, y);
     }
     sign([mark + '  ' + name.toUpperCase(), number === 0 ? 'GARDEN  /  STAGE  /  SHOPS' : 'TERRACE  /  SHOPS  /  LIFT →'], -20, y + 3.18, 43.25, 6.7, .73, '#244247');
-    for (const z of [41.12, 61.30]) {
+    for (const z of [42.32, 60.12]) {
       box(centerX, y + 3.88, z, width - .6, .10, .15, ink, flat);
       box(centerX, y + 3.82, z, width - .7, .024, .059, lamp, flat);
       box(centerX, y + .014, z, width - .6, .018, .09, brass, flat);
     }
-    for (const x of [-56.2, -48.0, -23.85, -17.6]) {
-      for (const z of [42.4, 60.2]) {
+    for (const x of [-64.44, -47.5, -30.5, -13.55]) {
+      for (const z of [41.74, 60.61]) {
         wall(x, y + 1.99, z, .44, 3.98, .44, stone);
         box(x, y + .34, z, .55, .65, .55, ink);
         box(x, y + 2.87, z + .24, .12, .53, .06, lamp, flat);
@@ -72,7 +72,7 @@ export function buildMallWing(b, m, sign) {
   wall(left, 7.86, 48, .25, 9.0, 6, glass);
   const court = mallForecourt;
   deck(court.left, left, court.front, court.back, 0, m.insideTile);
-  deck(left - 2.9, left, 31.8, court.front, 0, m.insideTile);
+  deck(mallApproach.left, mallApproach.right, mallApproach.front, mallApproach.back, 0, m.insideTile);
   const courtWidth=left-court.left, courtLength=court.back-court.front;
   const courtCenter=(left+court.left)/2, courtZ=(court.front+court.back)/2;
   wall(court.left, .72, courtZ, .30, 1.44, courtLength, stone);
@@ -95,8 +95,8 @@ export function buildMallWing(b, m, sign) {
     box(px,.46,pz,1.23,.04,1.53,m.soil,flat);
     ellipsoid(px,.74,pz,.51,.39,.66,m.leaf[i% m.leaf.length],flat);
     block(px,pz,1.40,1.73,0,.54);
-    cylinder(px+1.06,1.30,z-1.43,.032,.059,2.6,ink,flat);
-    box(px+1.06,2.58,z-1.43,.24,.12,.24,lamp,flat);
+    cylinder(px-.38,1.30,z-1.43,.032,.059,2.6,ink,flat);
+    box(px-.38,2.58,z-1.43,.24,.12,.24,lamp,flat);
   }
   box(left - .92, 3.24, 48, 1.91, .18, 6.95, ink);
   sign(['MANGO JUNCTION MALL', 'GARDEN ENTRANCE'], left - .146, 4.30, 48, 6.9, 1.08, '#244247', -Math.PI / 2);
@@ -187,28 +187,36 @@ export function buildMallWing(b, m, sign) {
     for (const y of [.8, 1.30, 1.68]) cylinder(x, y, gardenStage.z + .839, .17, .17, .033, brass, {rotation:[Math.PI / 2, 0, 0], shadow:false});
   }
 
+  const {width: span, depth: aisle, door} = galleryFit;
+  const pane = (span - door) / 2 - .06;
   for (const shop of wingShops) {
     const { x, z, side, face, color, category, name, display, level } = shop;
     const y = mallLevels[level].y;
     const tint = matte(color);
     const rotation = side < 0 ? 0 : Math.PI;
-    box(x, y + .014, z, 12.15, .025, 6.48, shop.food ? m.tileGreen : m.laminate, flat);
+    box(x, y + .014, z, span - .12, .025, aisle - .07, shop.food ? m.tileGreen : m.laminate, flat);
     for (const s of [-1, 1]) {
-      wall(x + s * 6.15, y + 1.83, z, .12, 3.66, 6.58, stone);
-      const panelX = x + s * 3.85;
-      box(panelX, y + 1.43, face, 4.51, 2.78, .071, glass, flat);
-      block(panelX, face, 4.51, .096, y, y + 2.82);
-      for (const dx of [-2.23, 0, 2.23]) box(panelX + dx, y + 1.44, face, .070, 2.89, .12, ink, flat);
-      box(panelX, y + .105, face, 4.52, .18, .14, brass);
-      box(panelX, y + .86, face + side * 1.48, 3.26, .075, 1.15, m.oak);
-      box(panelX, y + .39, face + side * 1.48, 2.99, .77, .94, ink);
-      block(panelX, face + side * 1.48, 3.26, 1.15, y, y + .9);
-      for (let i = 0; i < 5; i++) {
-        const displayX = panelX + (i - 2) * .54, displayZ = face + side * 1.47;
-        const mat = [tint, m.cloth, coral, brass, m.paint][i];
+      wall(x + s * span/2, y + 1.83, z, .12, 3.66, aisle, stone);
+      const panelX = x + s * (door + pane)/2;
+      box(panelX, y + 1.43, face, pane, 2.78, .071, glass, flat);
+      block(panelX, face, pane, .096, y, y + 2.82);
+      for (const dx of [-pane/2, 0, pane/2]) box(panelX + dx, y + 1.44, face, .070, 2.89, .12, ink, flat);
+      box(panelX, y + .105, face, pane, .18, .14, brass);
+      box(panelX, y + .86, face + side * 1.48, 4.76, .075, 1.15, m.oak);
+      box(panelX, y + .39, face + side * 1.48, 4.49, .77, .94, ink);
+      block(panelX, face + side * 1.48, 4.76, 1.15, y, y + .9);
+      for (let i = 0; i < 7; i++) {
+        const displayX = panelX + (i - 3) * .64, displayZ = face + side * 1.47;
+        const mat = [tint, m.cloth, coral, brass, m.paint][i%5];
         if (shop.food || display === 'beauty' || display === 'home') {
           cylinder(displayX, y + 1.035, displayZ, .141, .16, .25, mat, flat);
-        } else if (['fabric', 'books', 'fashion'].includes(display)) {
+        } else if(display==='books'){
+          // Open titles face the aisle, raised on narrow brass ledges.
+          const h=.42+(i%3)*.056;
+          box(displayX,y+.904+h/2,displayZ,.375,h,.067,mat,flat);
+          box(displayX,y+.904+h/2,displayZ-side*.042,.195,.105,.014,m.cloth,flat);
+          box(displayX,y+.921,displayZ-side*.059,.43,.042,.055,brass,flat);
+        } else if (['fabric', 'fashion'].includes(display)) {
           const height = .22 + (i % 3) * .13;
           box(displayX, y + .924 + height / 2, displayZ, .27, height, .34, mat, flat);
           box(displayX, y + .95 + height * .44, displayZ - side * .179, .24, .063, .012, m.cloth, flat);
@@ -217,19 +225,56 @@ export function buildMallWing(b, m, sign) {
         }
       }
     }
-    box(x, y + 3.14, face, 12.04, .66, .16, tint);
+    box(x, y + 3.14, face, span - .16, .66, .16, tint);
     sign([name, category], x, y + 3.14, face - side * .09, 7.55, .58, color, rotation);
-    box(x, y + 2.8, face + side * .046, 11.88, .025, .065, lamp, flat);
-    wall(x, y + 1.72, face + side * 6.52, 12.15, 3.44, .11, ink);
-    const tillZ = face + side * 4.46;
+    box(x, y + 2.8, face + side * .046, span - .24, .025, .065, lamp, flat);
+    wall(x, y + 1.72, face + side * (aisle-.06), span - .12, 3.44, .11, ink);
+    const tillZ = face + side * 5.56;
     box(x + .2, y + .51, tillZ, 3.32, 1.02, .81, tint);
     box(x + .2, y + 1.045, tillZ, 3.46, .09, .91, stone);
     box(x + .6, y + 1.17, tillZ, .35, .19, .19, ink);
     block(x + .2, tillZ, 3.46, .91, y, y + 1.1);
+    box(x+.2,y+.10,tillZ-side*.41,3.31,.11,.03,brass,flat);
+    box(x+.2,y+.96,tillZ-side*.419,3.30,.026,.035,lamp,flat);
+    // Keep the central aisle open from the concourse to the cashier.
+    const rear = face + side * (aisle - .16);
+    box(x, y + 1.7, rear, 5.56, 3.34, .08, m.oak, flat);
+    for(let i=-7;i<=7;i++){
+      box(x+i*.35, y+1.7,rear-side*.06,.075,3.34,.07,brass,flat);
+    }
+    sign([name], x, y + 2.36, rear - side * .13, 3.66, .57, color, rotation);
     for (const s of [-1, 1]) {
-      box(x + s * 4.18, y + 1.08, face + side * 5.5, 2.74, 2.08, .45, tint);
-      for (let shelf = 0; shelf < 3; shelf++) {
-        box(x + s * 4.18, y + .48 + shelf * .53, face + side * 5.25, 2.65, .045, .5, m.oak, flat);
+      const bayX = x + s * 5.24;
+      box(bayX,y+3.86,z,4.62,.06,.19,lamp,flat);
+      box(x + s * (door/2+.06), y + 1.4, face-side*.08,.11,2.8,.09,brass,flat);
+      box(bayX,y + 1.39,rear-side*.1,4.64,2.76,.15,tint,flat);
+      for(const end of [-1,1])box(bayX+end*2.28,y+1.39,rear-side*.38,.1,2.76,.62,m.oak,flat);
+      block(bayX,rear-side*.36,4.68,.78,y,y+2.8);
+      for (let shelf = 0; shelf <= 3; shelf++) {
+        const base = y + .47 + shelf * .67;
+        box(bayX,base,rear-side*.41,4.52,.064,.61,m.oak,flat);
+        box(bayX,base-.042,rear-side*.66,4.47,.023,.04,lamp,flat);
+        if (shelf === 3) break;
+        for(let k=0;k<8;k++){
+          const px=bayX+(k-3.5)*.51, pz=rear-side*.43;
+          const shade=[m.cloth,tint,stone,coral,brass][(k+shelf)%5];
+          const height=.21+((k+2*shelf)%3)*.074;
+          if (display==='beauty'||display==='coffee'||display==='grocery'){
+            cylinder(px,base+.033+height/2,pz,.103,.112,height,shade,flat);
+            cylinder(px,base+.063+height,pz,.08,.08,.06,brass,flat);
+          }else if(display==='books'||display==='fabric'){
+            for(let j=0;j<4;j++){
+              const h=height+.14+(j%2)*.05;
+              const spine=px+(j-1.5)*.115;
+              box(spine,base+.033+h/2,pz,.108,h,.285,j===1?m.oak:shade,flat);
+              box(spine,base+h*.82,pz-side*.145,.093,.021,.01,brass,flat);
+            }
+          }else{
+            const h=height;
+            box(px,base+.033+h/2,pz,.354,h,.32,shade,flat);
+            box(px,base+.033+h*.64,pz-side*.164,.195,.045,.012,m.paint,flat);
+          }
+        }
       }
     }
   }

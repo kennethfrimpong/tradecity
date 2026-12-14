@@ -19,11 +19,13 @@ export function createEngagement() {
   let sampleAt = 0, nextSend = 0, sending = false;
   const point = new Vector3(), projected = new Vector3(), ray = new Ray();
 
+  const revisionFor=id=>creativeFor(id)?.revision??0;
+  const eventId=(kind,entity)=>kind+':'+entity+(kind==='ad_impression'?':'+revisionFor(entity):'');
   function record(kind, entity) {
-    const id = kind + ':' + entity;
+    const id=eventId(kind,entity);
     if (!session || seen.has(id)) return;
     seen.add(id);
-    queue.push({ kind, entity });
+    queue.push({kind,entity,revision:kind==='ad_impression'?revisionFor(entity):undefined});
   }
 
   function send(now) {
@@ -72,14 +74,17 @@ export function createEngagement() {
     if(!node)return false;
     const shell=node.closest('dialog');
     if(shell&&!shell.open)return false;
+    if(node.checkVisibility&&!node.checkVisibility({opacityProperty:true,visibilityProperty:true}))return false;
     const bounds=node.getBoundingClientRect(), panel=shell?.getBoundingClientRect();
     const clipped=Math.min(bounds.bottom,innerHeight,panel?.bottom??innerHeight)-Math.max(bounds.top,0,panel?.top??0);
+    const top=document.elementFromPoint(bounds.left+bounds.width/2,bounds.top+bounds.height/2);
+    if(!top||shell&&!shell.contains(top))return false;
     return bounds.width>12&&bounds.height>0&&clipped>=bounds.height*.75&&bounds.left>=0&&bounds.right<=innerWidth;
   }
 
   function tick(now, player, camera, walls, active) {
     if (!session || now - sampleAt < 260) return;
-    if (document.hidden || now - sampleAt > 2500) dwell.clear();
+    if (document.hidden || now - sampleAt > 800) dwell.clear();
     sampleAt = now;
     if (!document.hidden) {
       const { x, y, z } = player;
@@ -88,16 +93,17 @@ export function createEngagement() {
       camera.updateMatrixWorld();
       const worldBoards=[...measuredBoards,...[terraceAdBoard,terraceBoard].filter(board=>hasCreative(creativeFor(board.id)))];
       if(active)for (const board of worldBoards) {
-        if (creativeFor(board.id)?.enabled===false)continue;
-        if (!seen.has('ad_impression:' + board.id) && visible(board, camera, walls)) observed.push(['ad_impression', board.id]);
+        const creative=creativeFor(board.id);
+        if(!creative?.enabled||(creative.hasImage&&!creative.imageShown))continue;
+        if (!seen.has(eventId('ad_impression',board.id)) && visible(board, camera, walls)) observed.push(['ad_impression', board.id]);
       }
       if(!active)for(const item of document.querySelectorAll('[data-placement]')){
         const id=item.dataset.placement;
-        if(!seen.has('ad_impression:'+id)&&onScreen(id))observed.push(['ad_impression',id]);
+        if(Number(item.dataset.revision)===revisionFor(id)&&!seen.has(eventId('ad_impression',id))&&onScreen(id))observed.push(['ad_impression',id]);
       }
       const present = new Set();
       for (const [kind, entity] of observed) {
-        const id = kind + ':' + entity;
+        const id=eventId(kind,entity);
         if (seen.has(id)) continue;
         present.add(id);
         if (!dwell.has(id)) dwell.set(id, now);

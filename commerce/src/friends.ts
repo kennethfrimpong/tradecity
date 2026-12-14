@@ -4,7 +4,8 @@ import type { Sql, Tx } from './db.ts';
 import { limit, requireUser } from './auth.ts';
 import { badRequest, conflict, forbidden, notFound } from './lib/errors.ts';
 
-const handle = z.string().trim().toLowerCase().regex(/^[a-z0-9_]{3,24}$/, 'Use 3–24 letters, numbers or underscores.');
+export const reservedHandle=/^(guest|admin|moderator|tradecity|support)(?:[0-9_]|$)/i;
+export const handle = z.string().trim().toLowerCase().regex(/^[a-z0-9_]{3,24}$/, 'Use 3–24 letters, numbers or underscores.');
 const roomCode = z.string().trim().toUpperCase().regex(/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$/);
 const mainKey = z.number().int().positive().max(2_147_483_647);
 const orderPair = (a: number, b: number) => [Math.min(a, b), Math.max(a, b)] as const;
@@ -51,6 +52,10 @@ export const friendRoutes: Route = (app, deps) => {
   app.put('/friends/profile', async c => {
     const { id } = requireUser(c);
     const input = z.object({ handle, allowRequests:z.boolean() }).parse(await c.req.json());
+    if(reservedHandle.test(input.handle)){
+      const [prior]=await sql`select handle from friend_profiles where user_id=${id}`;
+      if(prior?.handle!==input.handle)throw conflict('handle_taken','Choose another username.');
+    }
     await limit(sql, deps, `friend-profile:${id}`, 12, 3600_000);
     try {
       await sql`insert into friend_profiles(user_id, handle, allow_requests) values(${id},${input.handle},${input.allowRequests})

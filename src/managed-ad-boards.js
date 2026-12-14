@@ -34,6 +34,7 @@ export function mountManagedAdBoards(scene) {
           if(surfaces.get(board.id)?.plane!==plane)return;
           drawArtwork(canvas,board,creative,image);
           map.needsUpdate=true;
+          creative.imageShown=true;
         };
         image.src=artworkUrl(creative);
       }

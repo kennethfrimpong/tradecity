@@ -43,8 +43,24 @@ export function resultAction(label, icon, onclick, primary=false, disabled=false
   return h(primary?'button.rec-primary':'button.rec-control',{type:'button',onclick,disabled},uiIcon(icon),label);
 }
 
+let offerUsername;
+export function onGuestWin(offer){offerUsername=offer;}
+function guestWinPrompt(){
+  if(!offerUsername)return null;
+  try{
+    if(sessionStorage.getItem('tradecity.winnerPrompt'))return null;
+    sessionStorage.setItem('tradecity.winnerPrompt','1');
+  }catch{}
+  const offer=offerUsername;
+  offerUsername=null;
+  return h('button.rec-control',{type:'button',onclick:event=>{
+    event.currentTarget.hidden=true;
+    offer();
+  }},'Claim a username so friends can find you');
+}
+
 export function resultPresenter(playMusic) {
-  let shown, hero, round;
+  let shown, hero, round, prompt;
   return (key,{tone,title,detail,stats=[],rank,ranked,board,rankLabel='Accra weekly rank',actions=[],note,game})=>{
     const reveal=shown!==key;
     if(reveal){
@@ -55,6 +71,7 @@ export function resultPresenter(playMusic) {
     }
     if(reveal){
       hero=matchReveal(tone,title,detail);
+      prompt=tone==='win'?guestWinPrompt():null;
       const current=hero;
       requestAnimationFrame(()=>flourish(current.closest('dialog'),tone));
     }
@@ -66,7 +83,7 @@ export function resultPresenter(playMusic) {
       h('div.match-result-body',
         h('dl.match-result-stats',[...stats,standing].map(([value,label])=>h('div',h('dt',label),h('dd',value)))),
         note?h('aside.match-result-note',uiIcon('spark'),h('div',h('strong',note.title),h('span',note.detail))):null,
-        h('div.match-result-actions',actions),gameSponsor('park-game-results'))),round,game);
+        h('div.match-result-actions',actions),prompt,gameSponsor('park-game-results'))),round,game);
   };
 }
 

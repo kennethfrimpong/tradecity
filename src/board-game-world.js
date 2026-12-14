@@ -3,15 +3,12 @@ import { parkGamePlace, parkGameTables } from './accra-park-layout.js';
 import { boardCast, boardLines } from './board-game-cast.js';
 import { nameTag } from './player-name-tag.js';
 import { actor } from './visit-people.js';
-import { arm } from './character-poses.js';
-import { Vector3 } from 'three';
 
 export function createBoardGameWorld(scene, speech, player) {
   const pieces=createTabletops(scene,player);
   let localTable;
   let shared = [], practice = null, challenges = [];
   const performers = new Map(), flags = new Map(), cues = new Map();
-  const reach = new Vector3();
   const lastLine=new Map();
   let time = 0, caption;
   function update() {
@@ -38,7 +35,6 @@ export function createBoardGameWorld(scene, speech, player) {
         person.group.position.set(spot.x,spot.y,spot.z);
         person.group.rotation.y=-spot.facing;
         entry.person=person;
-        entry.hand=arm(person,'Right');
         person.animate(.4,0,0,1,.23,false,1);
       }).catch(()=>performers.delete(key));
     }
@@ -140,11 +136,7 @@ export function createBoardGameWorld(scene, speech, player) {
         if(entry.goal){walk(entry,dt);continue;}
         person.animate(dt,0,Math.sin(time*.52+spot.z)*.09,1,.21,false,1);
         entry.gesture=Math.max(0,(entry.gesture??0)-dt);
-        if(entry.gesture>0){
-          reach.set((layout.x+spot.x)/2,.89,(layout.z+spot.z)/2);
-          entry.hand(reach,Math.sin(entry.gesture/1.3*Math.PI)*.63);
-        }
-        pieces.pose(person);
+        pieces.pose(person,Math.sin(entry.gesture/1.3*Math.PI)*.095);
       }
     },
     hasPractice:table=>practice?.table===table,

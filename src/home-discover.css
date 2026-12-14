@@ -104,3 +104,11 @@
 .discover .hunt-film :is(img,video){object-position:center top;height:89%;mask-image:linear-gradient(black 72%,transparent)}
 .discover .hunt-film::before{background:linear-gradient(0deg,#090514 0%,#0c0615ef 21%,#10071399 41%,transparent 65%)}
 @media(max-width:640px){.discover .hunt-film:not(.feature) :is(img,video){height:74%}}
+
+@media (prefers-reduced-motion: no-preference){
+  .discover:not(.is-still) .waterfront img{animation:waterfront-pan 14s ease-in-out infinite alternate}
+  @keyframes waterfront-pan{
+    from{transform:scale(1.07) translate(-2%,1%)}
+    to{transform:scale(1.14) translate(3%,-2%)}
+  }
+}

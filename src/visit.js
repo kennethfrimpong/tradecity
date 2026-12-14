@@ -1,3 +1,5 @@
+import {onGuestWin} from './match-presentation.js';
+import {showArrival, recentlyChoseGuest, recordArrival} from './identity-entry.js';
 import {skinHunter} from './night-cast.js';
 import {compactHunter,groundLie,groundSit,isRestPose} from './hide-seek-layout.js';
 import {laneCount} from './sports-layout.js';
@@ -67,7 +69,7 @@ import { musicAround } from './music-places.js';
 import { floorNumber, mallLevels, mallName } from './mall-layout.js';
 import './theme.css';
 import { loadRealStores } from './stores.js';
-import { clearPlayerProfile, guestPlayerProfile, savedPlayerProfile, savePlayerProfile, showArrival, showControllerSetup, showPlayGuide, showWardrobe } from './player-setup.js';
+import { clearPlayerProfile, guestPlayerProfile, savedPlayerProfile, savePlayerProfile, showControllerSetup, showPlayGuide, showWardrobe } from './player-setup.js';
 import { createVisitGamepad } from './visit-gamepad.js';
 import { createDressedPlayer } from './player-looks.js';
 import { shopVoice } from './shop-voice.js';
@@ -562,7 +564,7 @@ function browse(productId,inspect=false) {
   const shop=currentShop(player.x,player.z,player.y), add=dealItem?.shop===shop?.id?dealItem.index:undefined; dealItem=undefined;
   if(shop && !modalOpen()) { resetInputs(); atlas.manual(); if(shop.mall||shop.centre)audio.cue('shop-door'); retail.open(shop,{add,productId,inspect}); if(shop.real)shopHelp.visit(shop.real); engagement.openCounter(shop.id); greetShopper(shop); }
 }
-let flagship,loadingStore=false;
+let flagship;
 const openShop=()=>{const bay=flagship?.near();browse(bay?.id,!!bay);};
 shopButton.onclick=openShop;
 mapButton.title='Map and place search';
@@ -1387,6 +1389,8 @@ function updateHint() {
   liftButton.hidden=!nearLift||onBike;
   // Verb and shop name are set apart so a phone can put the name on its own smaller line.
   const pick=shop?.flagship&&!shop.real&&flagship?.near();
+  // Keep E available when the store toolbar owns the Browse action.
+  shopButton.classList.toggle('haven-browse',!!flagship?.inside&&!pick);
   const shopLabel=pick?['Inspect',pick.title+' · '+(pick.product.unavailable?'Sold out':'GH₵ '+pick.product.price)]:shop?.food?['Order at',shop.name]:['Browse',shop?.name];
   if (shop) actionLabel(shopButton,...shopLabel);
   const time=performance.now();
@@ -1997,6 +2001,20 @@ async function run(profile, openVoice) {
   showQuality();
 
   const scene = new THREE.Scene();
+  const nearHaven=()=>Math.hypot(player.x-10,player.z-29)<38;
+  const directHaven=spawn.id==='shop-skin-gourmet';
+  let storeTask,retryStoreAt=0;
+  function prepareHaven(){
+    // Start the import alongside the city. Direct arrivals share this same
+    // promise with nearby pedestrians, even if a slow device misses the deadline.
+    return storeTask??=import('./nkuto-flagship.js').then(async({flagshipStore})=>{
+      flagship=flagshipStore(scene,retail,browse,()=>audio.cue('shop-door'));
+      await flagship.ready;
+    }).catch(error=>{
+      storeTask=null;retryStoreAt=performance.now()+15000;
+      console.error('Shop fittings unavailable',error);
+    });
+  }
   let raceView=null;
   function fit() {
     const width = canvas.clientWidth;
@@ -2014,6 +2032,7 @@ async function run(profile, openVoice) {
   window.addEventListener('resize', fit);
   fit();
 
+  if(directHaven)void prepareHaven();
   await storesReady;
   loader.destination(spawn.name);
   world = await buildVisitWorld(scene, Math.min(renderer.capabilities.getMaxAnisotropy(), 6));
@@ -2038,7 +2057,8 @@ async function run(profile, openVoice) {
   }});
   // Fiifi strums in time with what his speaker is playing.
   world.busker.listen(() => audio.beat('busker'));
-  loader.step('Opening the shops…', .96);
+  if(nearHaven())void prepareHaven();
+  loader.step(directHaven?'Stocking the shelves…':'Opening the shops…', .95);
   physics = await createVisitPhysics(world.obstacles,world.slabs,world.slopes,world.terrains);
   if (sharedStreet) {
     physics.step();
@@ -2081,6 +2101,23 @@ async function run(profile, openVoice) {
   physics.step();
   let party, pavilion, roomTheme, hostedCity;
   let lastMinute=-1,wasHunt=false;
+  const clock=()=>new Date().toTimeString().slice(0,5);
+  function updateClock(hunting){
+    const minute=Math.floor(Date.now()/60000);
+    if(minute!==lastMinute||wasHunt!==hunting){
+      wasHunt=hunting;
+      // ?hour=7.5 pins the in-game clock, handy for checking light at any time of day.
+      const pinned=new URLSearchParams(location.search).get('hour');
+      const value=pinned!==null&&!isNaN(+pinned)?`${String(Math.floor(+pinned)%24).padStart(2,'0')}:${String(Math.round((+pinned%1)*60)).padStart(2,'0')}`:clock();
+      localTime.textContent = value;
+      const [hr,min]=value.split(':').map(Number);
+      const hour=hunting?20.27:hostedCity ? hostedCity.settings.hour : roomTheme==='palm-after-dark'?19.8:hr+min/60;
+      world.setHour(hour);
+      gameHour=hour;
+      nightAmount=hour>=19.5||hour<5.5?1:hour>=18.5?hour-18.5:hour<6.5?6.5-hour:0;
+      lastMinute=minute;
+    }
+  }
   function refreshParty() {
     if(!party&&!boutique.equipped?.pet&&!boutique.equipped?.escort)return;
     import('./boutique-party.js').then(async ({ createBoutiqueParty })=>{
@@ -2144,9 +2181,19 @@ async function run(profile, openVoice) {
       onMissing: () => { if(sameRoom(p.x, p.z, p.y))audio.murmur(p.x, p.z, line.voice, line.seconds * .85, p, speechBlocked); },
     });
   });
+  if(storeTask){
+    if(directHaven)loader.step('Preparing Nkuto Haven…',.97);
+    let timeout;
+    // A single failed or stalled optional poster must not lock the whole city.
+    await Promise.race([storeTask,new Promise(resolve=>{timeout=setTimeout(resolve,directHaven?8000:1800);})]);
+    clearTimeout(timeout);
+    flagship?.update(1/60,player,false);
+  }
+  updateClock(false);
   world.player.group.position.set(player.x, player.y, player.z);
   world.player.group.rotation.y = -player.facing;
   updateCamera(1 / 60, true);
+  world.cameraAt?.(camera.position,world.player.group);
   // Compile every shader and draw one frame behind the loading screen, so the street
   // appears fully lit instead of as a blank wall while the GPU catches up.
   loader.step('Lighting the lamps…', .98);
@@ -2289,6 +2336,23 @@ async function run(profile, openVoice) {
         },
         canTalk: () => !hideSeek.blocksVoice() && (!modalOpen() || boardPanel() && !voiceDialog.open) && hudMenu.hidden && !document.documentElement.hasAttribute('data-vendor-call') && !liftControl?.busy(),
       }});
+      const claimGuest=async()=>{
+        const account=await playerAccount().catch(()=>null);
+        if(!account?.available&&!account?.profile)return;
+        function apply(next){
+          profile=next;
+          social.changeProfile(next);
+          if(next.plate!=='guest'){
+            recordArrival();
+            onGuestWin(null);
+          }
+        }
+        if(account.profile?.name){
+          setupDialog.close();
+          apply(accountLook(account.profile,profile.look));
+        }else showArrival(setupDialog,apply,{returning:profile,account});
+      };
+      if(profile?.plate==='guest'&&canClaimName)onGuestWin(claimGuest);
       profileButton.hidden = false;
       roomInviteButton.hidden = false;
       profileButton.onclick = () => {
@@ -2303,6 +2367,7 @@ async function run(profile, openVoice) {
         api('/auth/me').then(me => { if (!me?.user?.phone && !me?.user?.email) leave.textContent = 'Start over as someone new'; })
           .catch(() => { leave.textContent = 'Start over as someone new'; });
         setupDialog.replaceChildren(title, h('div.player-actions',
+          profile.plate==='guest'&&canClaimName?h('button.district-primary',{onclick:claimGuest},'Claim my username'):null,
           h('button.player-secondary', { onclick: () => openWardrobe() }, 'Wardrobe'),
           h('button.player-secondary',{onclick:()=>showPlayerAccount(setupDialog,{look:profile.look,
             finish(next){profile=next;social.changeProfile(next);setupDialog.close();}})},'Account & nameplate'),
@@ -2326,7 +2391,8 @@ async function run(profile, openVoice) {
   } else if(!gamePageButton){
     entry.play(nextEntryEffect(),{ delay:420, motion:!matchMedia('(prefers-reduced-motion: reduce)').matches });
   }
-  loader.done();
+  let revealFrames=directHaven?2:0;
+  if(!revealFrames)loader.done();
   progress.subscribe(news => { for (const { kind } of news) if (kind === 'paid' || kind === 'cash') audio.cue(kind === 'paid' ? 'pay' : 'cash'); });
   updateActiveOrders();
   setInterval(updateActiveOrders, 15_000);
@@ -2343,7 +2409,6 @@ async function run(profile, openVoice) {
 
   let previous = 0;
   let accumulated = 0;
-  const clock=()=>new Date().toTimeString().slice(0,5);
   let gaitSpeed = 0;
   renderer.setAnimationLoop(timestamp => {
     // Battery saver draws at most 30 frames a second.
@@ -2364,28 +2429,10 @@ async function run(profile, openVoice) {
     }
     if(!racing)quality.sample(timestamp,dt);
     gamepad.tick();
-    if(!flagship&&!loadingStore&&Math.hypot(player.x-10,player.z-29)<38){
-      loadingStore=true;
-      import('./nkuto-flagship.js').then(({flagshipStore})=>{
-        flagship=flagshipStore(scene,retail,browse,()=>audio.cue('shop-door'));
-      }).catch(error=>console.error('Shop fittings unavailable',error));
-    }
+    if(!flagship&&!storeTask&&performance.now()>retryStoreAt&&nearHaven())void prepareHaven();
     flagship?.update(dt,player,!modalOpen()&&!hideSeek.active()&&!bikes?.active()&&!convo);
-    const minute=Math.floor(Date.now()/60000);
     const hunting=hideSeek.active();
-    if(minute!==lastMinute||wasHunt!==hunting){
-      wasHunt=hunting;
-      // ?hour=7.5 pins the in-game clock, handy for checking light at any time of day.
-      const pinned=new URLSearchParams(location.search).get('hour');
-      const value=pinned!==null&&!isNaN(+pinned)?`${String(Math.floor(+pinned)%24).padStart(2,'0')}:${String(Math.round((+pinned%1)*60)).padStart(2,'0')}`:clock();
-      localTime.textContent = value;
-      const [hr,min]=value.split(':').map(Number);
-      const hour=hunting?20.27:hostedCity ? hostedCity.settings.hour : roomTheme==='palm-after-dark'?19.8:hr+min/60;
-      world.setHour(hour);
-      gameHour=hour;
-      nightAmount=hour>=19.5||hour<5.5?1:hour>=18.5?hour-18.5:hour<6.5?6.5-hour:0;
-      lastMinute=minute;
-    }
+    updateClock(hunting);
     // The player is parked in the pits. Race physics and the room keep
     // running, but city AI and pedestrian physics need no catch-up steps.
     if(racing){
@@ -2473,6 +2520,7 @@ async function run(profile, openVoice) {
     if(camera.position.z>237&&camera.position.x<20)world.trackLight(camera.position.x,camera.position.z,camera.position.y);
     renderer.render(scene, camera);
     retail.showroom?.render(renderer,dt);
+    if(revealFrames>0&&--revealFrames===0)loader.done();
     countDrawnFrame(timestamp);
   });
 
@@ -2526,17 +2574,25 @@ async function signOutOfPreview() {
   }
 }
 
+let canClaimName=false;
 async function startVisit() {
-  const enter = (profile, openVoice) => run(profile, openVoice).catch(error => {
-    console.error('TradeCity could not open the 3D visit:', error);
-    hint.textContent = 'The 3D scene could not load. Reload the preview to try again.';
-  });
+  const enter = (profile, openVoice) => {
+    if(sharedStreet){
+      recordArrival();
+      if(profile?.plate!=='guest')wardrobeReady=api('/boutique').catch(()=>null);
+    }
+    return run(profile, openVoice).catch(error => {
+      console.error('TradeCity could not open the 3D visit:', error);
+      hint.textContent = 'The 3D scene could not load. Reload the preview to try again.';
+    });
+  };
   const profile = savedPlayerProfile();
   const account = sharedStreet ? await playerAccount().catch(()=>null) : null;
+  canClaimName=!!account?.available;
   const openVoice=visitParams.get('voice')==='1';
   if(account?.profile?.name){enter(accountLook(account.profile,profile?.look??0),openVoice);return;}
-  if(sharedStreet && (visitParams.get('choose-account')==='1' || visitParams.get('enter')!=='1')){
-    showArrival(setupDialog,enter,{returning:profile,account,onEquip:state=>{wardrobeReady=Promise.resolve(state);}});
+  if(sharedStreet && (visitParams.get('choose-account')==='1'||!(profile&&recentlyChoseGuest()&&!account?.profile))){
+    showArrival(setupDialog,enter,{returning:profile,account,voice:openVoice});
   }else if(visitParams.get('enter')==='1'){
     const guest=profile??guestPlayerProfile();
     savePlayerProfile(guest);

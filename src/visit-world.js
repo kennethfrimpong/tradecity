@@ -510,7 +510,7 @@ export async function buildVisitWorld(scene, anisotropy) {
   }
   const kitchenSteam=buildWura(builder,scene,waakyeMark);
   outdoorDetails(builder, m);
-  const mallLift=buildArcade(builder,m,scene,paintedSign);
+  const {lift:mallLift,setNight:setMallNight}=buildArcade(builder,m,scene,paintedSign);
   buildMarketLane(builder,m,paintedSign);
   buildPalmCourt(builder,m,paintedSign);
   buildGardenDistrict(builder,m,paintedSign);
@@ -589,6 +589,7 @@ export async function buildVisitWorld(scene, anisotropy) {
   // and till. Keep physical people lit along the full length of the gallery.
   for(const x of [9.4,18.8]){
     const pendant=new THREE.PointLight(0xffdec3,10,7,1.65);
+    pendant.userData.mallLevel=0;
     pendant.position.set(x,3.16,28.83);scene.add(pendant);
   }
   const anchors=[];
@@ -605,7 +606,7 @@ export async function buildVisitWorld(scene, anisotropy) {
   // the cameras don't render, which leaves visibility to the systems that move them.
   const movers=[];
   for(const child of scene.children){
-    if(child===districtGroup||child===inside||child.isMesh||child.isLight||child.isCamera)continue;
+    if(child.userData.staticShop||child===districtGroup||child===inside||child.isMesh||child.isLight||child.isCamera)continue;
     const casters=[];let person=false;
     child.traverse(o=>{if(o.isMesh&&o.castShadow)casters.push(o);if(o.isSkinnedMesh)person=!child.userData.vehicle;});
     if(casters.length||person)movers.push({root:child,casters,person,lit:true,drawn:true});
@@ -652,7 +653,10 @@ export async function buildVisitWorld(scene, anisotropy) {
     visitor.set(x,y+1.4,z);
     const shop = businessAt(x,z)?.id;
     const rank = anchor => anchor.source.userData.shopInterior === shop && shop ? -1 : anchor.point.distanceToSquared(visitor);
-    const wanted=anchors.filter(a=>a.source.intensity>0&&a.point.distanceTo(visitor)<a.source.distance+14)
+    const level=floorNumber(y);
+    const wanted=anchors.filter(a=>a.source.intensity>0&&
+      (a.source.userData.mallLevel==null||a.source.userData.mallLevel===level)&&
+      a.point.distanceToSquared(visitor)<(a.source.distance+14)**2)
       .sort((a,b)=>rank(a)-rank(b)).slice(0,activeLights);
     for(const slot of pool)if(slot.anchor&&!wanted.includes(slot.anchor))slot.anchor=null;
     for(const anchor of wanted){
@@ -725,6 +729,7 @@ export async function buildVisitWorld(scene, anisotropy) {
     for(const a of anchors)if(a.source.userData.pier)a.source.intensity=nightStrength*8;
     for(const lamp of floodlights)lamp.intensity=185*nightStrength;
     for (const lamp of streetLamps) lamp.intensity=62*nightStrength;
+    setMallNight(nightStrength);
     setEastNight(nightStrength);
     parkFeatures.setLight(nightStrength);
     courseLife.setNight?.(nightStrength);

@@ -74,8 +74,12 @@ export function buildHaven(){
     c.font='500 74px Georgia, serif';c.fillText(line,384,small?82:104,712);
     if(small){c.font='600 32px Arial';c.fillText(small,384,134,716);}
   }));
+  const pictures=[];
   const picture=(src)=>{
-    const map=new T.TextureLoader().load(src);
+    let map;
+    pictures.push(new Promise(resolve=>{
+      map=new T.TextureLoader().load(src,resolve,undefined,resolve);
+    }));
     map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
     return unlit(0xffffff,map);
   };
@@ -344,5 +348,6 @@ export function buildHaven(){
     for(const m of materials){m.map?.dispose();m.dispose();}
     environment.dispose();
   }
-  return {scene,room,targets,cart,wheels,held,hold,releaseHeld,fill,renderProduct,dispose};
+  const ready=Promise.allSettled([packaging.ready,...pictures]);
+  return {ready,scene,room,targets,cart,wheels,held,hold,releaseHeld,fill,renderProduct,dispose};
 }

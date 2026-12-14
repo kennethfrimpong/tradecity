@@ -1,4 +1,4 @@
-export const mallWing = { left: -61, right: -12, front: 33.2, back: 69.2 };
+export const mallWing = { left: -65.2, right: -12, front: 33.2, back: 69.2 };
 export const mallGarden = { left: -47, right: -25, front: 44, back: 58 };
 export const mallConnector = { front: 43.1, back: 48.44 };
 export const mallMapCenter = { x: -24.5, z: 45.6 };
@@ -37,16 +37,17 @@ const additionalItems = [
   ['Charcoal wings', 'Pineapple juice', 'Grilled tilapia', 'Seasonal salad', 'Coconut cake', 'Garlic flatbread'],
 ];
 
+export const galleryFit = { width: 16.9, depth: 7.65, door: 4.2 };
 export const wingShops = tenants.flatMap((floor, level) => floor.map(([name, display, category, color, item, price], index) => {
   const side = index < 3 ? -1 : 1;
-  const x = [-52.3, -39.9, -27.5][index % 3];
-  const face = side < 0 ? 40.15 : 62.20;
-  const back = face + side * 6.55;
+  const x = [-56, -39, -22][index % 3];
+  const face = side < 0 ? 41.25 : 61.10;
+  const back = face + side * galleryFit.depth;
   return {
     id: 'galleria-' + name.toLowerCase().replaceAll(/[^a-z]+/g, '-'), name, display, category, color, location: 'Mango Junction Mall · Garden Court',
     level, side, face, x, z: (face + back) / 2, mall: true, gallery: true,
-    bounds: { left: x - 6.15, right: x + 6.15, front: Math.min(face, back), back: Math.max(face, back) },
-    point: [x + .32, face + side * 3.17], look: [x + .32, face + side * 5.32],
+    bounds: { left: x - galleryFit.width/2, right: x + galleryFit.width/2, front: Math.min(face, back), back: Math.max(face, back) },
+    point: [x + .32, face + side * 4.27], look: [x + .32, face + side * 6.42],
     products: [[item, 'One item', price], [additionalItems[level][index], 'One item', Math.round(price * .6)]], food: display === 'food' || display === 'coffee',
   };
 }));
@@ -54,3 +55,4 @@ export const wingShops = tenants.flatMap((floor, level) => floor.map(([name, dis
 export const inBounds = (x, z, {left, right, front, back}) => x >= left && x <= right && z >= front && z <= back;
 
 export const mallForecourt = {left: -69.4, right: mallWing.left, front: 33.12, back: 69.2};
+export const mallApproach = {left: mallWing.left - 3.2, right: -61, front: 31.8, back: mallForecourt.front};

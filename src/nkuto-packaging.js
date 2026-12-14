@@ -52,7 +52,10 @@ export function createNkutoPackaging(mesh) {
     textures.push(draw);
     return new THREE.MeshStandardMaterial({map:texture, color:0xffffff, roughness:.53, polygonOffset:true, polygonOffsetFactor:-1});
   }
-  logo.onload = () => textures.forEach(draw => draw());
+  const ready=new Promise(resolve=>{
+    logo.onload=()=>{textures.forEach(draw=>draw());resolve();};
+    logo.onerror=resolve; // Printed fallback is already drawn.
+  });
   logo.src = brandImage('nkuto-logo-dark');
 
   const jarLabels = [
@@ -136,5 +139,5 @@ export function createNkutoPackaging(mesh) {
       box(u,h+height+.001,v-width*.29,depth+.001,.006,.014,yellow);
     }
   }
-  return {jar,dropper,lip,gift};
+  return {jar,dropper,lip,gift,ready};
 }

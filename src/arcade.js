@@ -1,3 +1,4 @@
+import {mallLighting} from './mall-lighting.js';
 import { parkWalkBounds } from './park-link.js';
 import * as THREE from 'three';
 import { displayPhoto } from './district.js';
@@ -21,6 +22,7 @@ const floorBoards=[
 ];
 
 export function buildArcade(b,m,scene,paintedSign) {
+  const lights=mallLighting(b,scene);
   const {box,wall,block,cylinder,ellipsoid,mesh,line,floor}=b;
   const bronze=finish(0xb19460), teal=finish(0x263e3b), ivory=finish(0xece4d2);
   const strips=mallLevels.map(level=>finish(level.shade));
@@ -37,13 +39,13 @@ export function buildArcade(b,m,scene,paintedSign) {
       color:light?(i?'#3A3466':'#14112B'):(i?'#FFE89A':'#FFFFFF'),weight:i?700:850,family:i?'Manrope, sans-serif':family,
     }));
     const mat=paintedSign(items,bg,Math.round(180*w/h),180);
-    mat.emissive.set(0x776450);
-    mat.emissiveIntensity=.12;
+    lights.sign(mat);
     mesh(new THREE.PlaneGeometry(w,h),mat,x,y,z,{rotation:[0,rotation,0],shadow:false});
   }
 
   function wayfinding(lines,x,y,z,w,h,rotation=0){
     const mat=paintedSign.wayfinding(lines,Math.round(200*w/h),200);
+    lights.sign(mat);
     mesh(new THREE.PlaneGeometry(w,h),mat,x,y,z,{rotation:[0,rotation,0],shadow:false});
   }
 
@@ -79,6 +81,7 @@ export function buildArcade(b,m,scene,paintedSign) {
         const x=x0+(i+.5)*run, n=base+rise*(i+.5);
         box(x,n-.105,z,Math.abs(run)+.012,.210,stairs.width,m.insideTile,flat);
         box(x-run*.44,n+.002,z,.036,.012,stairs.width-.04,bronze,flat);
+        box(x-run*.53,n-.032,z,.013,.025,stairs.width-.16,lightBar,flat);
         for(const edge of [-1,1]){
           const side=z+edge*stairs.width/2;
           block(x,side,Math.abs(run)+.039,.092,n-.18,n+1.04);
@@ -88,6 +91,7 @@ export function buildArcade(b,m,scene,paintedSign) {
       for(const edge of [-1,1]){
         const side=z+edge*stairs.width/2;
         line([x0,base+1.08,side],[x1,base+duration+1.08,side],.026,bronze,flat);
+        line([x0,base+1.05,side],[x1,base+duration+1.05,side],.010,lightBar,flat);
         line([x0,base+.58,side],[x1,base+duration+.58,side],.021,teal,flat);
       }
     };
@@ -201,9 +205,40 @@ export function buildArcade(b,m,scene,paintedSign) {
   box(0,3.27,21.22,24.3,.15,1.92,teal);
   box(0,3.26,20.27,24.3,.115,.072,bronze);
   for(let i=-20;i<=20;i++)box(i*.57,3.171,21.22,.022,.093,1.82,m.oak,flat);
-  // The name board hangs in front of the facade posts (their faces reach z 21.44), or they cut through the letters.
-  box(0,6.74,21.34,10.45,1.28,.19,teal);
-  wayfinding([mallName.toUpperCase(),'SHOPS  ·  FOOD COURT'],0,6.74,21.223,10.23,1.16,Math.PI);
+  // A fluted screen shades the glass, folding out from the central portal.
+  const brass=new THREE.MeshStandardMaterial({color:0xd3a965,metalness:.33,roughness:.3});
+  const stone=finish(0xdbcdb6);
+  const pearl=new THREE.MeshStandardMaterial({color:0xfff3de,emissive:0xffd69c,emissiveIntensity:1.24});
+  for(const s of [-1,1]){
+    for(const edge of [2.92,11.65]){
+      for(let i=0;i<8;i++)box(s*edge,3.93+i*1.13,21.35,.73,1.116,1.01,stone,flat);
+      for(const off of [-.31,.31])box(s*edge+off,7.89,20.83,.036,9.02,.04,brass,flat);
+      box(s*edge,7.89,20.832,.072,8.76,.05,lightBar,flat);
+    }
+    for(let i=0;i<23;i++){
+      const t=i/22,x=s*(3.47+7.63*t),wave=Math.sin(Math.PI*t);
+      const y=8.0+.62*Math.sin(Math.PI*2*t);
+      const h=8.91-3.8*wave,depth=.26+.83*wave;
+      box(x,y,21.81-depth/2,.106,h,depth,brass,flat);
+      box(x,y,21.79-depth,.11,h,.035,lights.fin,flat);
+      box(x,y-h/2+.25,21.766-depth,.085,.43,.02,lightBar,flat);
+    }
+    for(const y of [3.57,12.35])box(s*7.29,y,21.33,8.75,.39,.85,stone,flat);
+    for(const y of [.18,2.98])box(s*2.89,y,21.72,.37,.24,.67,brass,flat);
+  }
+  box(0,12.64,21.44,24.25,.25,1.51,stone,flat);
+  box(0,12.47,20.76,24.25,.08,.11,lightBar,flat);
+  box(0,3.20,20.25,24.26,.048,.06,pearl,flat);
+  for(let i=-8;i<=8;i++)cylinder(i*1.34,3.112,20.65,.093,.093,.028,pearl,flat,12);
+  // Sign is proud of the deepest fins. Leave the centre of the glazing clear.
+  box(0,5.61,20.53,10.15,1.63,.41,brass,flat);
+  box(0,5.61,20.27,10.01,1.51,.13,teal,flat);
+  const lettering=paintedSign([
+    {text:'M A N G O   J U N C T I O N',y:100,size:109,family:'Georgia, serif',weight:500,color:'#fff1cc'},
+    {text:'M   A   L   L',y:191,size:50,family:'Manrope, sans-serif',weight:600,color:'#efc987'}
+  ],'#142f2d',1650,244);
+  lights.sign(lettering);
+  mesh(new THREE.PlaneGeometry(9.99,1.488),lettering,0,5.61,20.19,{rotation:[0,Math.PI,0],shadow:false});
   for (const [x, brand, note] of [[-5.8,sipsAndMunchies,'DRINKS BAR  ·  GROUND FLOOR'],[5.8,nkutoHaven,'SHEA SKINCARE  ·  GROUND FLOOR']]) {
     const frame=finish(brand.accent);
     box(x,2.47,21.82,4.86,.96,.17,frame,flat);
@@ -255,6 +290,42 @@ export function buildArcade(b,m,scene,paintedSign) {
   }
   for(const level of mallLevels)for(const x of [-5.23,5.23])for(let z=28.1;z<43;z+=3.5){
     box(x,level.y+3.75,z,.048,.030,2.42,lightBar,flat);
+  }
+
+  // The pendant and terrazzo rosette share the same axis in the open light well.
+  // Keep the bridge, stairs and ground level completely walkable.
+  const axis=30.36;
+  const hoop=(radius,y,tube,mat)=>mesh(new THREE.TorusGeometry(radius,tube,6,64),mat,0,y,axis,
+    {rotation:[Math.PI/2,0,0],shadow:false});
+  for(const [radius,y,n] of [[2.17,8.92,30],[1.55,7.49,21],[.99,6.15,14],[.49,5.02,8]]){
+    hoop(radius,y,.051,brass);
+    hoop(radius,y-.052,.027,pearl);
+    for(let i=0;i<n;i++){
+      const a=i*2*Math.PI/n,x=radius*Math.sin(a),z=axis+radius*Math.cos(a);
+      if(i%3===0)line([x,y,z],[x,12.68,z],.008,bronze,flat);
+      const length=.27+.48*(.5+.5*Math.cos(a*3+y));
+      cylinder(x,y-length/2,z,.018,.029,length,brass,flat,8);
+      ellipsoid(x,y-length,z,.069,.17,.069,pearl,flat);
+      lights.glow(x,y-length,z,.77,.99,0,a);
+    }
+  }
+  const jade=new THREE.MeshStandardMaterial({color:0x183f39,roughness:.24});
+  for(const [i,[r,mat]] of [[2.37,brass],[2.30,jade],[2.14,brass],[2.10,ivory],[.51,brass],[.42,jade]].entries()){
+    mesh(new THREE.CircleGeometry(r,80),mat,0,.014+i*.0018,axis,{rotation:[-Math.PI/2,0,0],shadow:false});
+  }
+  for(let i=0;i<24;i++){
+    const a=i*Math.PI/12,r=i%2?1.35:1.88;
+    const diamond=new THREE.Shape();
+    diamond.moveTo(0,.5);diamond.lineTo(.124,.89);diamond.lineTo(0,r);diamond.lineTo(-.124,.89);diamond.closePath();
+    mesh(new THREE.ShapeGeometry(diamond).rotateZ(a),i%2?brass:jade,0,.027,axis,{rotation:[-Math.PI/2,0,0],shadow:false});
+  }
+  for(const s of [-1,1]){
+    for(const x of [2.41,2.51])box(s*x,.016,26.17,.029,.008,8.5,brass,flat);
+    for(const y of [4.12,8.24]){
+      box(s*3.46,y-.124,34.56,.085,.26,13.84,jade,flat);
+      box(s*3.46,y-.264,34.56,.09,.034,13.84,lightBar,flat);
+      box(s*3.46,y-.008,34.56,.096,.04,13.84,brass,flat);
+    }
   }
 
   const shopLight=new THREE.MeshStandardMaterial({color:0xffe8c3,emissive:0xe8b477,emissiveIntensity:.56});
@@ -346,14 +417,16 @@ export function buildArcade(b,m,scene,paintedSign) {
   }
 
   function planter(x,y,z,w,d){
-    box(x,y+.22,z,w,.44,d,m.clay);
+    box(x,y+.22,z,w,.44,d,jade);
+    box(x,y+.06,z,w+.026,.068,d+.026,brass,flat);
     box(x,y+.448,z,w+.07,.048,d+.07,bronze,flat);
     box(x,y+.473,z,w-.13,.022,d-.13,m.soil,flat);
     block(x,z,w,d,y,y+.48);
+    for(const s of [-1,1])box(x+s*w*.5,y+.39,z,.024,.026,d,lightBar,flat);
     for(let i=0;i<Math.ceil(d*7);i++){
       const angle=i*2.399, xx=x+Math.sin(angle)*w*.31, zz=z-d*.41+(i+.5)*d/Math.ceil(d*7)*.80;
-      const tall=.19+(i%7)*.073;
-      ellipsoid(xx,y+.52+tall*.38,zz,.081,tall,.058,m.leaf[i%5],{rotation:[.52*Math.sin(angle),angle,.48*Math.cos(angle)],shadow:false});
+      const tall=.14+(i%7)*.047;
+      ellipsoid(xx,y+.52+tall*.48,zz,.088,tall,.024,m.leaf[i%5],{rotation:[.78*Math.sin(angle),angle,.77*Math.cos(angle)],shadow:false});
     }
   }
   planter(0,0,35.37,2.18,5.12);
@@ -381,7 +454,7 @@ export function buildArcade(b,m,scene,paintedSign) {
   for(const [x,z] of [[8.25,37.05],[10.18,37.13],[8.25,39.18],[10.18,39.26],[8.28,41.11],[10.21,41.18]])terraceTable(x,z,3);
   wayfinding(['FOOD COURT','OPEN SEATING'],7.12,10.93,38.38,5.62,.74,-Math.PI/2);
   box(7.21,10.93,38.38,.117,.78,5.69,teal);
-  for(const z of [29.05,32.48,37.55,40.93]){
+  for(const z of [37.55,40.93]){
     const x=z<35?1.04:-1.06;
     line([x,12.62,z],[x,10.97,z],.011,teal,flat);
     b.cylinder(x,10.90,z,.058,.256,.19,bronze,flat,18);
@@ -389,12 +462,6 @@ export function buildArcade(b,m,scene,paintedSign) {
   }
   wayfinding([mallName.toUpperCase(),'G GROUND FLOOR  ·  1 FIRST FLOOR  ·  2 FOOD COURT'],11.79,2.12,45.37,3.28,1.28,-Math.PI/2);
   photo(displayPhoto('cloth'),-11.78,2.04,24.82,2.20,2.04,Math.PI/2);
-
-  for(const [x,y,z,intensity] of [[0,3.46,25.8,18],[-3.5,3.5,38,14],[3.8,7.48,34.2,13],[4.05,11.55,39.20,21]]){
-    const light=new THREE.PointLight(0xffdfb4,intensity,10.6,2);
-    light.position.set(x,y,z);
-    scene.add(light);
-  }
 
   for(let z=zebra.firstStripe;z<=zebra.lastStripe;z+=zebra.spacing)box(zebra.x,-.061,z,zebra.halfWidth*2,.008,.52,m.paint,flat);
   box(zebra.x+stopLineOffset,-.061,10.75,.168,.008,3.3,m.paint,flat);
@@ -408,5 +475,10 @@ export function buildArcade(b,m,scene,paintedSign) {
   box(-10,.235,20.86,2.51,.47,.43,m.oak);
   block(-10,20.86,2.51,.43,0,.47,true);
   wayfinding('TROTRO  ·  JUNCTION',-10,2.13,20.12,2.75,.33,Math.PI);
-  return buildMallLift(b,m,scene,paintedSign);
+  return {lift:buildMallLift(b,m,scene,paintedSign),setNight(t){
+    lights.setNight(t);
+    lightBar.emissiveIntensity=.54+1.25*t;
+    shopLight.emissiveIntensity=.62+.84*t;
+    pearl.emissiveIntensity=1.06+.64*t;
+  }};
 }

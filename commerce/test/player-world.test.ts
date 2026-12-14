@@ -50,3 +50,30 @@ test('world votes are public to read and counted once per verified mailbox',asyn
     assert.equal((await voter.get(path)).body.votedFor,'NG');
   }finally{await t.close();}
 });
+
+test('entry claims a single verified Friends handle, keeps the outfit, and counts distinct visitors',async()=>{
+  const t=await testApp(mail);
+  try{
+    const a=await t.signIn('abby@example.test'), b=await t.signIn('bri@example.test');
+    const guest=t.person(),path='/api/player/claim';
+    const input={handle:'My_City',look:13,extras:2};
+    assert.equal((await guest.put(path,input)).status,401);
+    assert.equal((await guest.post('/api/player/availability',input)).body.available,true);
+    assert.equal((await a.put(path,input)).body.profile.name,'my_city');
+    assert.equal((await a.get('/api/friends')).body.profile.handle,'my_city');
+    assert.equal((await a.get('/api/player/profile')).body.profile.handle,'my_city');
+    assert.equal((await guest.post('/api/player/availability',input)).body.available,false);
+    assert.equal((await b.put(path,{...input,handle:'my_city'})).status,409);
+    assert.equal((await b.get('/api/player/profile')).body.profile.name,null);
+    assert.equal((await a.put(path,{...input,handle:'other'})).status,409);
+    assert.equal((await a.put('/api/player/look',{look:14,extras:3})).status,204);
+    assert.equal((await a.get('/api/player/profile')).body.profile.look,14);
+    const visitor=crypto.randomUUID();
+    for(const client of [guest,guest,a,a])assert.equal((await client.post('/api/player/arrival',{visitor})).status,204);
+    t.advance(86400000);
+    await guest.post('/api/player/arrival',{visitor});
+    const admin=await t.signIn('stats@example.test',{admin:true});
+    const report=await admin.get('/api/admin/engagement');
+    assert.deepEqual(report.body.players,{accounts:1,guests:1,claims:1,returning:1});
+  }finally{await t.close();}
+});

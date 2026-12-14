@@ -1,15 +1,11 @@
-import { uiIcon } from './ui-icons.js';
-import { readVoicePreferences } from './voice-preferences.js';
 import * as THREE from 'three';
-import marketScreenshot from './assets/cities/accra-market-welcome.webp';
 import { clear, h } from './business/kit.js';
 import {createCollection} from './wardrobe-collection.js';
 import { defaultExtras,styleExtras,createDressedPlayer, playerCharacters, playerLooks } from './player-looks.js';
 import { characterPortrait } from './character-portraits.js';
 import './player-setup.css';
 import './ui-theme.js'; // light, dark or Auto: a player preference, applied before panels open
-import { controllerPanel, watchControllerMenu } from './controller-setup.js';
-import { showPlayerAccount } from './player-accounts.js';
+import { controllerPanel } from './controller-setup.js';
 
 import { guestPlayerProfile, savePlayerProfile } from './player-profile.js';
 export { clearPlayerProfile, guestPlayerProfile, playerOutfit, savedPlayerProfile, savePlayerProfile } from './player-profile.js';
@@ -25,54 +21,6 @@ function show(dialog, className, ...content) {
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
   dialog.querySelector('h1')?.focus({ preventScroll: true });
-}
-
-export function showArrival(dialog, enter, { returning, account, onEquip } = {}) {
-  const guest = returning??guestPlayerProfile();
-  const finish = profile => {
-    stopWatching();
-    dialog.removeEventListener('cancel', cancel);
-    enter(profile);
-  };
-  const explore = (openVoice = false) => {
-    stopWatching();
-    const player = guest;
-    savePlayerProfile(player);
-    dialog.close();
-    dialog.removeEventListener('cancel', cancel);
-    enter(player, openVoice === true);
-  };
-  const cancel = event => {
-    event.preventDefault();
-    const back = dialog.querySelector('.player-panel-header .player-secondary, .guide-panel footer .player-secondary');
-    if (back) back.click();
-    else explore();
-  };
-  dialog.addEventListener('cancel', cancel);
-  const seesVoice=readVoicePreferences().enabled;
-  const voiceEntry=h('button.player-text.arrival-voice-state',{type:'button',onclick:()=>explore(true),
-    'aria-label':'Enter Accra and open nearby voice settings · '+(seesVoice?'On':'Off')},
-    uiIcon('waves'),seesVoice?'Voice on':'Voice off');
-  const arrival = () => {
-    const look = returning && playerLooks[returning.look];
-    show(dialog, 'arrival-panel',
-      h('div.arrival-art', h('img', { src: marketScreenshot, alt: '' }), h('span.arrival-city', 'Market Lane · Accra')),
-      h('div.arrival-copy', h('small.arrival-kicker', returning ? 'Welcome back' : 'TradeCity Accra'),
-        title(returning ? returning.name : 'Mango Junction'),
-        returning ? h('p', [playerCharacters.find(([id]) => id === look?.[0])?.[1], look?.[1]].filter(Boolean).join(' · ') || 'Your saved TradeCity profile') : null,
-        button('district-primary','Continue as guest',explore),
-        button('player-secondary','Create account / Sign in',()=>showPlayerAccount(dialog,{look:guest.look,finish:player=>{dialog.close();finish(player);},back:arrival,account})),
-        h('div.player-actions', button('player-text','Wardrobe',()=>{
-          showWardrobe(dialog,{profile:guest,finish,onEquip,back:arrival,first:true});
-        }), button('player-text', 'How to play', () => showPlayGuide(dialog, { online: true, start: explore, back: arrival }))),
-        voiceEntry,
-        h('details.arrival-options', h('summary', 'More options'),
-          h('div.player-actions', button('player-text', 'Controller', () => showControllerSetup(dialog, { back: arrival, enter: explore }))))));
-  };
-  arrival();
-  const stopWatching=watchControllerMenu(dialog,()=>{
-    dialog.querySelector('.player-panel-header .player-secondary, .guide-panel footer .player-secondary')?.click();
-  });
 }
 
 export function showControllerSetup(dialog, { back, enter } = {}) {
@@ -258,6 +206,7 @@ export function showWardrobe(dialog, { profile, finish, back, first = false, col
   const cancel = () => { dispose(); (back ?? close(dialog))(); };
   function usePlayer(player) {
     savePlayerProfile(player);
+    if(player.token)import('./business/kit.js').then(({api})=>api('/player/look',{method:'PUT',body:{look:player.look,extras:player.extras}})).catch(()=>{});
     dialog.close();
     finish(player);
   }

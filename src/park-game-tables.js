@@ -1,14 +1,58 @@
 import * as THREE from 'three';
 import { gamesTerrace,parkGameSeat,parkGameSections,parkGameTables } from './accra-park-layout.js';
-import { ludoHomes,ludoSafeCells,ludoTrack,ludoYards } from './terrace-rules.js';
+import { corners, cornerInset, printTrack } from './ludo-print.js';
+import { cornerImage, houseImage, onCreativeChange } from './game-advertising.js';
+import { ludoPlacements } from './ad-board-layout.js';
+import { drawSquare } from './ad-artwork.js';
+import { tradeCityMark } from './tradecity-mark.js';
 
 const flat={shadow:false};
 const finish=(color,roughness=.88)=>new THREE.MeshStandardMaterial({color,roughness});
-const palette=['#ae4543','#d9ac45','#387966','#3b6290'];
+// One shared texture for all four tables. Ignore late artwork from a previous
+// campaign and clear the old image immediately when a placement is paused.
+function printLudo(ctx,map){
+  ctx.fillStyle='#efbf42';ctx.fillRect(0,0,512,512);
+  const unit=32,offset=16,side=(6-2*cornerInset)*unit;
+  printTrack(ctx,offset,unit);
+  const brand=new Image();
+  brand.onload=()=>{ctx.drawImage(brand,230,230,52,52);map.needsUpdate=true;};
+  brand.src=tradeCityMark;
+  const sources=[];
+  function refresh(){
+    for(const [i,[x,y]] of corners.entries()){
+      const src=cornerImage(ludoPlacements[i].id);
+      if(sources[i]===src)continue;
+      sources[i]=src;
+      const left=offset+(x+cornerInset)*unit,top=offset+(y+cornerInset)*unit;
+      ctx.fillStyle='#fff7dd';ctx.fillRect(left,top,side,side);
+      map.needsUpdate=true;
+      if(!src)continue;
+      const image=new Image();
+      image.onload=()=>{
+        if(sources[i]!==src)return;
+        drawSquare(ctx,image,left,top,side);
+        if(src.startsWith('/api/')&&image.src!==houseImage(ludoPlacements[i].id)){
+          ctx.fillStyle='#14151bd9';ctx.fillRect(left,top+side-15,75,15);
+          ctx.fillStyle='white';ctx.font='bold 10px sans-serif';
+          ctx.fillText('SPONSORED',left+5,top+side-4);
+        }
+        map.needsUpdate=true;
+      };
+      image.onerror=()=>{
+        image.onerror=null;
+        if(sources[i]===src&&src!==houseImage(ludoPlacements[i].id))image.src=houseImage(ludoPlacements[i].id);
+      };
+      image.src=src;
+    }
+  }
+  refresh();
+  const unsubscribe=onCreativeChange(refresh);
+  map.addEventListener('dispose',unsubscribe);
+}
 
 function paintedBoard(type) {
   const sheet=document.createElement('canvas');
-  sheet.width=sheet.height=256;
+  sheet.width=sheet.height=type==='ludo'?512:256;
   const ctx=sheet.getContext('2d');
   ctx.fillStyle='#d3b47d';ctx.fillRect(0,0,256,256);
   const count=type==='ludo'?15:type==='chess'?8:10;
@@ -16,26 +60,9 @@ function paintedBoard(type) {
   const paint=(x,z,w,d,color)=>{
     ctx.fillStyle=color;ctx.fillRect(gutter+x*cell,gutter+z*cell,w*cell-.65,d*cell-.65);
   };
-  if(type==='ludo'){
-    for(const [i,[x,z]] of [[0,0],[9,0],[9,9],[0,9]].entries()){
-      paint(x,z,6,6,palette[i]);paint(x+.6,z+.6,4.8,4.8,'#e8d1a8');
-      for(const [u,v] of ludoYards[i]){
-        ctx.fillStyle=palette[i];ctx.beginPath();ctx.arc(gutter+(u+.5)*cell,gutter+(v+.5)*cell,6,0,Math.PI*2);ctx.fill();
-      }
-    }
-    for(const [x,z] of ludoTrack)paint(x,z,1,1,'#f5ead2');
-    for(const [i,lane] of ludoHomes.entries())for(const [x,z] of lane)paint(x,z,1,1,palette[i]);
-    for(const [x,z] of ludoSafeCells){
-      ctx.fillStyle='#594a3c';ctx.beginPath();ctx.arc(gutter+(x+.5)*cell,gutter+(z+.5)*cell,3,0,Math.PI*2);ctx.fill();
-    }
-    for(let i=0;i<4;i++){
-      const sides=[[-1,-1,1,-1,0,0],[1,-1,1,1,0,0],[1,1,-1,1,0,0],[-1,1,-1,-1,0,0]][i];
-      ctx.beginPath();ctx.fillStyle=palette[i];
-      ctx.moveTo(128+sides[0]*24,128+sides[1]*24);ctx.lineTo(128+sides[2]*24,128+sides[3]*24);
-      ctx.lineTo(128,128);ctx.fill();
-    }
-  }else for(let z=0;z<count;z++)for(let x=0;x<count;x++)paint(x,z,1,1,(x+z)%2?'#563c32':'#e4c593');
   const map=new THREE.CanvasTexture(sheet);
+  if(type==='ludo') printLudo(ctx,map);
+  else for(let z=0;z<count;z++)for(let x=0;x<count;x++)paint(x,z,1,1,(x+z)%2?'#563c32':'#e4c593');
   map.colorSpace=THREE.SRGBColorSpace;
   map.anisotropy=4;
   return new THREE.MeshStandardMaterial({map,roughness:.76});

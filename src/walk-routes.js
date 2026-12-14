@@ -3,7 +3,7 @@ import { district } from './sports-layout.js';
 import { westWalk, inCourseWing, lakesidePath, onLakeside } from './lakeside-golf-rules.js';
 import { inParkCommons } from './park-commons.js';
 import { onParkWalk } from './park-link.js';
-import { inBounds, mallForecourt } from './mall-wing-layout.js';
+import { inBounds, mallApproach, mallForecourt } from './mall-wing-layout.js';
 // Sample the collision layout once. Searches share a scratch grid across levels.
 import { courtyardBounds } from './palm-court-layout.js';
 import { accraPark, insidePark, parkAccess, parkGate } from './accra-park-layout.js';
@@ -71,7 +71,7 @@ export function createRoutes(obstacles,level=0) {
     const parkRoad=parkRoads.some(([west,north,east,south])=>
       x>west+.35&&x<east-.35&&z>=north-.35&&z<=south+.35);
     const allowed=level||mallGround?mallWalkSurface(x,z,level):
-      onNewStreet(x,z)||onLakeside(x,z)||inCourseWing(x,z)||inBounds(x,z,lakesidePath)||inParkCommons(x,z)||onParkWalk(x,z,.30)||insidePark(x,z)||parkLink||parkRoad||inBounds(x,z,mallForecourt)||inEastJunction(x,z,.35)||approach||gardenLink||!outside&&!(x>16&&z<19)&&!(z>33.8&&x<14.5);
+      onNewStreet(x,z)||onLakeside(x,z)||inCourseWing(x,z)||inBounds(x,z,lakesidePath)||inParkCommons(x,z)||onParkWalk(x,z,.30)||insidePark(x,z)||parkLink||parkRoad||inBounds(x,z,mallForecourt)||inBounds(x,z,mallApproach)||inEastJunction(x,z,.35)||approach||gardenLink||!outside&&!(x>16&&z<19)&&!(z>33.8&&x<14.5);
     walkable[i]=allowed?(betweenCrossings(x,z)?7:1):0;
   }
   for(const {min,max} of solid){

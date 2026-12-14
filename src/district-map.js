@@ -6,7 +6,7 @@ import { golfHoles } from './park-golf-rules.js';
 import { terraceShops } from './terrace-shops.js';
 import { commonsBounds, commonsGate } from './park-commons.js';
 import { parkWalkBounds, parkWalkTurn } from './park-link.js';
-import { mallForecourt, mallGarden, mallMapCenter, mallWing } from './mall-wing-layout.js';
+import { galleryFit, mallApproach, mallForecourt, mallGarden, mallMapCenter, mallWing } from './mall-wing-layout.js';
 import { accraPark, gamesTerrace, parkGameTables, mazeWalls, parkAccess, parkPaths, pondOutline } from './accra-park-layout.js';
 import { exchange, exchangeBounds, exchangeShops, garden, gardenBounds, gardenDistrict, gardenGate, gardenWalk, grove } from './garden-layout.js';
 import { courtyard, courtyardBounds, courtyardName, districtRoad, shops, stalls } from './district.js';
@@ -68,6 +68,7 @@ export function drawDistrictMap(canvas, size, camera, paint = festivalMapPaint) 
   for(let z=8.55;z<18.9;z+=1.17)rect(-.72,z,2.23,.5,'#FFFFFF');
   rect(16.3,-7,10,9.6,paint.block);
   rect(-5.15,-7.87,10.8,10.65,paint.pavement);rect(-.82,2.5,2.55,.36,paint.pavement);
+  rect(mallApproach.left,mallApproach.front,mallApproach.right-mallApproach.left,mallApproach.back-mallApproach.front,'#50526d');
   rect(mallForecourt.left,mallForecourt.front,mallForecourt.right-mallForecourt.left,mallForecourt.back-mallForecourt.front,'#50526d');
   rect(mallWing.left,mallWing.front,mallWing.right-mallWing.left,mallWing.back-mallWing.front,'#443974');
   rect(mallGarden.left,mallGarden.front,mallGarden.right-mallGarden.left,mallGarden.back-mallGarden.front,'#356456');
@@ -291,7 +292,7 @@ export function drawMallMap(canvas,level,size,camera,paint=festivalMapPaint){
     if (s.gallery) {
       const {left,right,front,back}=s.bounds;
       shape(left,front,right,back,s.color,paint.outline);
-      shape(s.x-1.6,s.face-.12,s.x+1.6,s.face+.12,'#FFD43B');
+      shape(s.x-galleryFit.door/2,s.face-.12,s.x+galleryFit.door/2,s.face+.12,'#FFD43B');
       if(!size)label(s.name,s.x,s.z+.45,'#FFFFFF',Math.max(8,scale*.66));
       continue;
     }

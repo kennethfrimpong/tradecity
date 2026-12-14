@@ -7,9 +7,14 @@ export const adPalettes = {
 export const artworkUrl = item => '/api/ad-placements/'+encodeURIComponent(item.id)+'/image/'+item.revision;
 export const hasCreative = item => Boolean(item?.headline || item?.hasImage);
 export const aspectFor = board => board.width ? board.width/(board.height??board.width/2)
-  : board.id.startsWith('ludo-') ? 4 : 5;
+  : board.id.startsWith('ludo-') ? 1 : 5;
 
-// Studio and the street share the same artwork bounds and letterboxing.
+export function drawSquare(ctx,image,x,y,size){
+  const side=Math.min(image.naturalWidth,image.naturalHeight);
+  ctx.drawImage(image,(image.naturalWidth-side)/2,(image.naturalHeight-side)/2,side,side,x,y,size,size);
+}
+
+// Studio and the street share the same artwork bounds.
 export function drawArtwork(canvas, board, item, image) {
   const ratio=aspectFor(board);
   canvas.width=Math.round(1024*Math.min(1,ratio));
@@ -21,6 +26,7 @@ export function drawArtwork(canvas, board, item, image) {
   ctx.fillRect(0,0,w,h);
   if(item?.enabled===false)return;
   if(image?.naturalWidth){
+    if(board.id.startsWith('ludo-'))return drawSquare(ctx,image,0,0,w);
     const fit=Math.min(w/image.naturalWidth,h/image.naturalHeight);
     const iw=image.naturalWidth*fit,ih=image.naturalHeight*fit;
     ctx.imageSmoothingQuality='high';

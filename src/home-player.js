@@ -4,7 +4,7 @@ import { setSoundLevel } from './sound-levels.js';
 import { api, h } from './business/kit.js';
 import { clearPlayerProfile, playerOutfit, savedPlayerProfile } from './player-profile.js';
 import { readVoicePreferences, saveVoicePreferences } from './voice-preferences.js';
-import { showPlayerAccount } from './player-accounts.js';
+import { accountLook,playerAccount,showPlayerAccount } from './player-accounts.js';
 import './player-setup.css';
 
 const button = (label, onclick, attributes = {}) => h('button', { type: 'button', onclick, ...attributes }, label);
@@ -22,8 +22,9 @@ function playerIcon(symbol) {
   return svg;
 }
 
-export function mountHomePlayer(dock, dialog, enterWithVoice) {
-  const profile = savedPlayerProfile();
+export function mountHomePlayer(dock, dialog, enterWithVoice, signed=null) {
+  const local=savedPlayerProfile();
+  const profile=signed?accountLook(signed,local?.look??0):local;
   const image = characterPortrait(profile?.look) ?? characterPortrait(0);
   const wardrobe = async () => {
     const { showWardrobe } = await import('./player-setup.js');
@@ -48,6 +49,12 @@ export function mountHomePlayer(dock, dialog, enterWithVoice) {
   dock.replaceChildren(h('button.home-profile-identity', {
     type:'button', onclick:showProfile, 'aria-haspopup':'dialog', 'aria-label':'Profile options',
   },portrait,identity,playerIcon('chevron')),actions);
+
+  const identityButton=dock.firstElementChild;
+  if(!signed)playerAccount().then(({profile})=>{
+    if(profile?.name&&dock.firstElementChild===identityButton&&!dialog.open)
+      mountHomePlayer(dock,dialog,enterWithVoice,profile);
+  }).catch(()=>{});
 
   function showProfile() {
     const playerImage=image?h('img',{src:image,alt:'',decoding:'async'}):null;

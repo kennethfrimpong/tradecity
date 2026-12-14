@@ -2,7 +2,8 @@ import { createHmac } from 'node:crypto';
 import { z } from 'zod';
 import type { Route } from './app.ts';
 import type { Config } from './config.ts';
-import { accountEmail, requireUser } from './auth.ts';
+import { accountEmail, clientIp, limit, requireUser } from './auth.ts';
+import {handle,reservedHandle as reserved} from './friends.ts';
 import { conflict, forbidden } from './lib/errors.ts';
 
 const month = 30 * 86_400_000;
@@ -11,11 +12,15 @@ const displayName = z.string().trim().normalize('NFC').min(2).max(16)
   .regex(/^[\p{L}\p{N}][\p{L}\p{M}\p{N} '._-]*$/u,'Use 2–16 letters, numbers, spaces or simple punctuation.')
   .refine(value=>!/^guest(?:\b|[_-])/iu.test(value),'Guest names are reserved.');
 
-type Profile = { display_name: string|null; name_changed_at: Date|null; nameplate: string; premium_nameplate: boolean };
+const outfit=z.object({look:z.number().int().min(0).max(24),extras:z.number().int().min(0).max(15).optional()});
+type Profile = { handle?:string; avatar_look?:number|null; accessories?:number|null; display_name: string|null; name_changed_at: Date|null; nameplate: string; premium_nameplate: boolean };
 export const accountSignInAvailable = (config:Config) =>
   (!config.preview || config.previewEmailAccounts) && config.email.driver==='smtp' && Boolean(config.email.smtpUrl);
 
-export const playerProfileRoutes: Route = (app,{sql,config,now}) => {
+export const playerProfileRoutes: Route = (app,deps) => {
+  const {sql,config,now}=deps;
+  const hash=(key:string)=>createHmac('sha256',config.keyEncryptionKey).update(key).digest('hex');
+  const day=()=>now().toISOString().slice(0,10);
   const available=accountSignInAvailable(config);
   const describe=(id:number,row:Profile|undefined)=>{
     const name=row?.display_name ?? null;
@@ -28,14 +33,78 @@ export const playerProfileRoutes: Route = (app,{sql,config,now}) => {
       const payload=Buffer.from(JSON.stringify({kind:'player-profile',account:id,name,plate,expires:now().getTime()+3_600_000})).toString('base64url');
       token=payload+'.'+createHmac('sha256',secret).update(payload).digest('base64url');
     }
-    return {name,plate,premium,nextNameChangeAt,token};
+    return {name,plate,premium,nextNameChangeAt,token,handle:row?.handle??null,look:row?.avatar_look??null,extras:row?.accessories??null};
   };
+
+  async function read(id:number){
+    const [row]=await sql<Profile[]>`select p.*,f.handle from users u
+      left join player_profiles p on p.user_id=u.id left join friend_profiles f on f.user_id=u.id where u.id=${id}`;
+    return describe(id,row);
+  }
+
+  app.post('/player/availability',async c=>{
+    await limit(sql,deps,'handle-check:'+hash(clientIp(c)),90,60_000);
+    const input=z.object({handle}).parse(await c.req.json());
+    const [found]=await sql`select 1 from friend_profiles where handle=${input.handle}`;
+    return c.json({available:!found&&!reserved.test(input.handle)});
+  });
+
+  // Never reserve a name on an unverified availability check. Competing claims
+  // are settled by the same unique key that Friends uses for lookups.
+  app.put('/player/claim',async c=>{
+    const user=requireUser(c);
+    if(!accountEmail(config,user))throw forbidden('Verify your email address first.');
+    const {id}=user;
+    await limit(sql,deps,'claim:'+id,15,60_000);
+    const input=outfit.extend({handle:handle.max(16)}).parse(await c.req.json());
+    if(reserved.test(input.handle))throw conflict('handle_taken','Choose another username.');
+    try{
+      await sql.begin(async tx=>{
+        await tx`select id from users where id=${id} for update`;
+        const [existing]=await tx`select handle from friend_profiles where user_id=${id}`;
+        if(existing&&existing.handle!==input.handle)throw conflict('already_claimed','This account already has a username.');
+        if(!existing){
+          await tx`insert into friend_profiles(user_id,handle) values(${id},${input.handle})`;
+          await tx`insert into player_activity(day,actor,kind) values(${day()},${hash('user:'+id)},'claim') on conflict do nothing`;
+        }
+        await tx`insert into player_profiles(user_id,display_name,name_changed_at,avatar_look,accessories)
+          values(${id},${input.handle},${now()},${input.look},${input.extras??null})
+          on conflict(user_id) do update set
+          display_name=coalesce(player_profiles.display_name,excluded.display_name),
+          name_changed_at=coalesce(player_profiles.name_changed_at,excluded.name_changed_at),
+          avatar_look=coalesce(player_profiles.avatar_look,excluded.avatar_look),
+          accessories=case when player_profiles.avatar_look is null then excluded.accessories else player_profiles.accessories end`;
+      });
+    }catch(error){
+      if((error as {code?:string}).code==='23505')throw conflict('handle_taken','That username has just been taken. Try another.');
+      throw error;
+    }
+    return c.json({profile:await read(id)});
+  });
+
+  app.put('/player/look',async c=>{
+    const user=requireUser(c);
+    if(!accountEmail(config,user))throw forbidden();
+    const input=outfit.parse(await c.req.json());
+    await sql`update player_profiles set avatar_look=${input.look}, accessories=${input.extras??null} where user_id=${user.id}`;
+    return c.body(null,204);
+  });
+
+  app.post('/player/arrival',async c=>{
+    const user=c.get('user');
+    const input=z.object({visitor:z.uuid()}).parse(await c.req.json());
+    await limit(sql,deps,'arrival:'+hash(clientIp(c)),120,60_000);
+    const verified=user&&accountEmail(config,user);
+    const actor=hash(verified?'user:'+user!.id:'visitor:'+input.visitor);
+    await sql`insert into player_activity(day,actor,kind)
+      values(${day()},${actor},${verified?'account':'guest'}) on conflict do nothing`;
+    return c.body(null,204);
+  });
 
   app.get('/player/profile',async c=>{
     const user=c.get('user');
     if(!user||(config.preview&&!accountEmail(config,user)))return c.json({available,profile:null});
-    const [profile]=await sql<Profile[]>`select * from player_profiles where user_id=${user.id}`;
-    return c.json({available,profile:describe(user.id,profile)});
+    return c.json({available,profile:await read(user.id)});
   });
 
   app.put('/player/profile',async c=>{

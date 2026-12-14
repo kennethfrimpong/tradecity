@@ -16,7 +16,10 @@ export function refreshCreatives() {
     if(!response.ok)return;
     const {placements}=await response.json();
     if(!Array.isArray(placements))return;
-    const updated=new Map(placements.map(row=>[row.id,row]));
+    const updated=new Map(placements.map(row=>{
+      const previous=rows.get(row.id);
+      return [row.id,previous?.revision===row.revision?previous:row];
+    }));
     if([...updated.values()].some(row=>rows.get(row.id)?.revision!==row.revision)){
       rows=updated;
       for(const callback of subscribers)callback();
@@ -25,15 +28,44 @@ export function refreshCreatives() {
   return loading;
 }
 
+const samples={
+  'ludo-yard-red':['Waakye Wura',new URL('./assets/cities/home/store-wura.webp',import.meta.url)],
+  'ludo-yard-yellow':['Mango Junction',new URL('./assets/cities/home/hero-mall-atrium.webp',import.meta.url)],
+  'ludo-yard-green':['Nkuto Haven',new URL('./assets/cities/home/store-haven.webp',import.meta.url)],
+  'ludo-yard-blue':['Private City',new URL('./assets/cities/home/private-waterfront.webp',import.meta.url)]
+};
+
+export const houseImage=id=>samples[id]?String(samples[id][1]):null;
+function houseBanner(id){
+  return h('div.house-banner',h('img',{src:houseImage(id),alt:'',draggable:false}),h('span',samples[id][0]));
+}
+
+export function cornerImage(id){
+  const item=creativeFor(id);
+  if(item?.enabled&&hasCreative(item))return item.hasImage?artworkUrl(item):null;
+  return item?.enabled===false&&item.revision!==-1?null:houseImage(id);
+}
+
 export function gameSponsor(id) {
   const creative=creativeFor(id);
-  if(!creative?.enabled||!hasCreative(creative))return null;
+  if(!creative?.enabled||!hasCreative(creative)){
+    // House art carries no campaign ID, so it cannot bill a sponsor.
+    const sample=samples[id];
+    if(!sample||(creative?.enabled===false&&creative.revision!==-1))return null;
+    return houseBanner(id);
+  }
   const [base,ink]=adPalettes[creative.palette]??adPalettes.forest;
-  const element=h('div.game-sponsor',{dataset:{placement:id},style:`--sponsor-base:${base};--sponsor-ink:${ink}`},
+  const element=h('div.game-sponsor',{dataset:creative.hasImage?{}:{placement:id,revision:creative.revision},style:`--sponsor-base:${base};--sponsor-ink:${ink}`},
     h('small','Sponsored'),h('strong',creative.headline),creative.byline?h('span',creative.byline):null);
   if(creative.hasImage){
-    const image=h('img',{alt:creative.headline||'Sponsor artwork',src:artworkUrl(creative)});
-    image.onload=()=>{element.classList.add('with-art');element.replaceChildren(h('small','Sponsored'),image);};
+    const image=h('img',{alt:creative.headline||'Sponsor artwork',draggable:false});
+    if(samples[id])image.onerror=()=>element.replaceWith(houseBanner(id));
+    image.onload=()=>{
+      element.classList.add('with-art');
+      element.replaceChildren(h('small','Sponsored'),image);
+      Object.assign(element.dataset,{placement:id,revision:creative.revision});
+    };
+    image.src=artworkUrl(creative);
   }
   return element;
 }

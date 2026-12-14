@@ -55,6 +55,17 @@ function pieceBatch(scene){
 
 export function createTabletops(scene,player){
   const tables=parkGameTables.filter(t=>t.id!=='eight-ball');
+  const chairs=tables.flatMap(t=>Array.from({length:t.seats},(_,i)=>parkGamePlace(t.tableId,i)));
+  const handPoint=new T.Vector3(),tip=new T.Vector3(),direction=new T.Vector3(),turn=new T.Quaternion(),parent=new T.Quaternion();
+  function tableRig(person){
+    const bone=name=>person.body?.getObjectByName(name);
+    const sides=['Left','Right'];
+    if(!sides.every(side=>bone(side+'Hand')&&bone(side+'Arm')&&bone(side+'ForeArm')))return null;
+    return {spine:bone('Spine1'),hands:sides.map(side=>({
+      solve:arm(person,side,undefined,person.unit),
+      wrist:bone(side+'Hand'),finger:bone(side+'HandFinger1')
+    }))};
+  }
   const idle={chess:tableSnapshot(newTableGame('chess',2)),ludo:newTableGame('ludo',4),
     dame:initDame('multiplayer'),oware:newTableGame('oware',2),dominoes:{chain:[[3,4],[4,1],[1,5]]},
     dots:{edges:[],owners:[]},'kite-calabash':{market:[1,10,18],top:24}};
@@ -148,8 +159,9 @@ export function createTabletops(scene,player){
         let [x,z]=token(s,v,i),lift=0;
         if(moving&&last.seat===s&&last.index===i){
           const step=last.from===-1?530:245;
-          const start=Math.min(v-1,last.from+Math.floor(elapsed/step));
-          [x,z,lift]=jump(token(s,start,i),token(s,start+1,i),elapsed/step-(start-last.from),.047);
+          const dir=Math.sign(v-last.from),n=Math.min(Math.abs(v-last.from)-1,Math.floor(elapsed/step));
+          const start=last.from+dir*n;
+          [x,z,lift]=jump(token(s,start,i),token(s,start+dir,i),elapsed/step-n,.047);
         }
         const back=moving&&last.returns?.find(r=>r.index===i&&r.seat===s);
         if(back){
@@ -171,7 +183,7 @@ export function createTabletops(scene,player){
         pipSets.forEach((pips,face)=>pips.forEach(i=>{
           const u=(i%3-1)*.013,v=(Math.floor(i/3)-1)*.013,h=.0256;
           const p=new T.Vector3(...[[u,h,v],[h,u,v],[u,v,h],[u,v,-h],[-h,u,v],[u,-h,v]][face]).applyQuaternion(q);
-          put('seed',ink,.49+z+p.z,.817+y+p.y,x-p.x,.007,.007,.007);
+          put('seed',ink,.49+z+p.z,.817+y+p.y,-x-p.x,.007,.007,.007);
         }));
         if(u<.48)reach(.4,0,.97);
       }
@@ -226,19 +238,39 @@ export function createTabletops(scene,player){
       }
       batch.end();
     },
-    pose(person){
+    pose(person,gesture=0){
       const p=person.group.position;
-      for(const entry of live.values()){
-        const r=entry.target;
-        if(!r||now-entry.start>=entry.duration||Math.hypot(p.x-r.spot.x,p.z-r.spot.z)>.33)continue;
-        if(!arms.has(person)){
-          if(!['RightHand','RightArm','RightForeArm'].every(name=>person.body?.getObjectByName(name)))return;
-          arms.set(person,{hand:arm(person,'Right'),spine:person.body.getObjectByName('Spine1')});
+      const seat=chairs.find(s=>Math.abs(p.y-s.y)<.25&&(p.x-s.x)**2+(p.z-s.z)**2<.09);
+      if(!seat)return;
+      if(!arms.has(person))arms.set(person,tableRig(person));
+      const rig=arms.get(person);
+      if(!rig)return;
+      const entry=live.get(seat.tableId);
+      const reach=entry?.target?.spot.index===seat.index&&now-entry.start<entry.duration?entry.target:null;
+      const dx=Math.sin(seat.facing),dz=-Math.cos(seat.facing);
+      if(rig.spine&&reach)rig.spine.rotation.x+=.24*reach.weight;
+      // Chair poses normally rest on knees. Give both wrists a tabletop rest,
+      // including between turns, and ease the playing hand out toward the piece.
+      for(let i=0;i<2;i++){
+        const {solve,wrist,finger}=rig.hands[i];
+        const side=(i?1:-1)*.206,forward=seat.index<2?.335:.415;
+        handPoint.set(seat.x+dx*forward-dz*side,(finger?.89:.947)+(i?gesture:0),
+          seat.z+dz*forward+dx*side);
+        if(i&&reach){
+          const w=ease(reach.weight);
+          handPoint.x+=(reach.x-handPoint.x)*w;
+          handPoint.z+=(reach.z-handPoint.z)*w;
+          handPoint.y+=(Math.max(.951,reach.y)-handPoint.y)*w;
         }
-        const {hand,spine}=arms.get(person);
-        if(spine)spine.rotation.x+=.24*r.weight;
-        hand(new T.Vector3(r.x,r.y,r.z),r.weight);
-        return;
+        solve(handPoint);
+        // Level the fingers independently of forearm angle for shorter rigs.
+        if(!finger)continue;
+        wrist.getWorldPosition(handPoint);
+        finger.getWorldPosition(tip).sub(handPoint).normalize();
+        direction.set(dx+dz*side,-.1,dz-dx*side).normalize();
+        turn.setFromUnitVectors(tip,direction);
+        wrist.parent.getWorldQuaternion(parent);
+        wrist.quaternion.premultiply(turn.multiply(parent).premultiply(parent.invert()));
       }
     },
     info:()=>[...live].map(([table,e])=>({table,revision:e.state.revision,seat:e.seat,moving:now-e.start<e.duration}))

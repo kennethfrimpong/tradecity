@@ -416,7 +416,6 @@ function spawnHref(arrival){
 }
 function playHref(){
   const url=new URL(spawnHref('games-terrace'));
-  url.searchParams.set('choose-account','1');
   return url.href;
 }
 const heroPhotoChoices=[

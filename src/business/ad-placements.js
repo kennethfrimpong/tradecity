@@ -10,7 +10,7 @@ const formats=[['all','All formats'],['wide','Billboards'],['portrait','Lightbox
 const format=board=>!board.width?'game':aspectFor(board)<1?'portrait':'wide';
 
 export async function adPlacements(target) {
-  const [{placements},stats]=await Promise.all([api('/ad-placements'),api('/admin/engagement?days=7').catch(()=>null)]);
+  const [{placements},stats]=await Promise.all([api('/admin/ad-placements'),api('/admin/engagement?days=7').catch(()=>null)]);
   const records=new Map(placements.map(row=>[row.id,row]));
   const views=new Map(stats?.entities.filter(row=>row.kind==='ad_impression').map(row=>[row.entity,row.count]));
   const inventory=analyticsPlacements.filter(board=>records.has(board.id));
@@ -48,6 +48,7 @@ export async function adPlacements(target) {
     const w=Math.round(1200*Math.min(1,ratio)),height=Math.round(1200/Math.max(1,ratio));
     const canvas=h('canvas',{'aria-label':'Artwork preview',role:'img'});
     const enabled=h('input',{type:'checkbox',checked:item.enabled});
+    const countries=h('input',{value:(item.countries??[]).join(', '),placeholder:'Worldwide',maxLength:1000});
     const headline=h('input',{value:item.headline,maxLength:48,placeholder:'Brand or headline'});
     const byline=h('input',{value:item.byline,maxLength:76,placeholder:'Optional supporting line'});
     const palette=h('select',Object.entries(kinds).map(([value,label])=>h('option',{value,selected:value===item.palette},label)));
@@ -57,7 +58,7 @@ export async function adPlacements(target) {
     const input=h('input',{type:'file',accept:'image/jpeg,image/png,image/webp','aria-label':'Upload artwork',onchange(){load(input.files[0]);}});
     const remove=h('button.secondary',{type:'button',onclick(){input.value='';file=image=null;loading=false;serial++;error.textContent='';update();}},'Remove image');
     let file=null,image=null,loading=false,serial=0;
-    const data=()=>({enabled:enabled.checked,headline:headline.value.trim(),byline:byline.value.trim(),palette:palette.value,
+    const data=()=>({countries:countries.value.trim().toUpperCase().split(/[,\s]+/).filter(Boolean),enabled:enabled.checked,headline:headline.value.trim(),byline:byline.value.trim(),palette:palette.value,
       revision:item.revision,removeImage:item.hasImage&&!image});
     function update(changed=true){
       dirty ||= changed;
@@ -68,7 +69,7 @@ export async function adPlacements(target) {
       submit.disabled=loading||!dirty;
       reset.disabled=!dirty;
       state.textContent=!draft.enabled?'Paused':dirty?'Unsaved preview':status(item);
-      note.textContent=isArt?'The image fills as much space as possible without cropping. The headline is fallback text.':
+      note.textContent=isArt&&board.id.startsWith('ludo-')?'Square centre crop. Keep text near the top or bottom, clear of the playing pieces.':isArt?'The image fills as much space as possible without cropping. The headline is fallback text.':
         draft.headline?'Text design':'No custom ad. The original board or empty sponsor slot will return.';
       drawArtwork(canvas,board,{...draft,enabled:true},image);
       canvas.hidden=!isArt&&!draft.headline&&!board.width;
@@ -102,7 +103,7 @@ export async function adPlacements(target) {
     const drop=h('div.ad-upload',{ondragover:e=>e.preventDefault(),ondrop:e=>{
       e.preventDefault();if(!saving)load(e.dataTransfer.files[0]);
     }},field('Upload or drop artwork',input,'JPEG, PNG or WebP · 2 MB max'),remove);
-    const fields=h('fieldset',drop,error,field('Headline',headline),field('Supporting line',byline),field('Palette',palette),
+    const fields=h('fieldset',drop,error,field('Countries',countries,'Leave blank for worldwide, or enter country codes such as GH, NG, GB.'),field('Headline',headline),field('Supporting line',byline),field('Palette',palette),
       h('label.ad-toggle',enabled,' Show in game'),h('div.ad-actions',reset,submit));
     const form=h('form',{oninput:e=>{if(e.target!==input)update();},onsubmit:async event=>{
       event.preventDefault();
@@ -121,7 +122,9 @@ export async function adPlacements(target) {
     }},fields);
     clear(editor,h('header.ops-panel-head',h('h2',board.name),state),
       h('div.ad-workspace',h('div.ad-proof',h('div.ad-stage',canvas,h('span','No sponsor')),h('strong',w+' × '+height+' px recommended'),
-      h('small',count(board.id)+' impressions in 7 days'),note),form));
+      h('small',count(board.id)+' session views in 7 days · all versions'),
+      h('small','Current artwork · '+((stats?.campaigns??[]).filter(r=>r.entity===item.id&&r.revision===item.revision)
+        .map(r=>r.country+' '+number(r.views)).join(' · ')||'No views yet')),note),form));
     update(false);
     if(item.hasImage)void load(artworkUrl(item));
   }

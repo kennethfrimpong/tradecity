@@ -4,6 +4,7 @@ import {buildHaven} from './nkuto-interior.js';
 import {havenGuide} from './nkuto-guide.js';
 import {actor} from './visit-people.js';
 import {dressStreetPerson} from './street-wardrobe.js';
+import {uiIcon} from './ui-icons.js';
 import {h} from './business/kit.js';
 import './nkuto-flagship.css';
 
@@ -12,6 +13,7 @@ import './nkuto-flagship.css';
 export function flagshipStore(scene,retail,browse,chime){
   const art=buildHaven();
   const root=new T.Group();
+  root.userData.staticShop=true;
   root.name='Nkuto Haven • East Gallery';
   root.position.set(haven.x,.033,haven.z);root.rotation.y=-Math.PI/2;
   root.add(art.room,art.cart);scene.add(root);
@@ -25,30 +27,27 @@ export function flagshipStore(scene,retail,browse,chime){
 
   // Customers browse opposite sides from the outset, each with a different
   // route and dwell time. The regular mall visitors can also visit the till.
-  const shoppers=[];
+  const shoppers=[],pending=[art.ready,guide.ready];
   for(const [i,side] of [-1,1].entries()){
-    actor(root,i?'browser':'reader','Idle',{relaxedStanding:true}).then(a=>{
+    pending.push(actor(root,i?'browser':'reader','Idle',{relaxedStanding:true}).then(a=>{
       dressStreetPerson(a,{top:i?'#24716d':'#cf8242',bottom:i?'#332937':'#4a2725',
         hair:i?'crop':'puff',accessories:[i?'glasses':'earrings']});
       a.group.position.set(side*3.83,0,i?-1.75:2.55);
       a.group.rotation.y=-side*Math.PI/2;
       shoppers.push({a,side,stop:i,wait:3.8+2*i,route:i?[-1.75,2.9,.7,-3.1]:[2.55,-2.22,.8,3.46]});
-    });
+    }));
   }
-  const action=(label,onclick)=>h('button',{type:'button',onclick},label);
-  const cart=action('Bring cart',()=>setCart(!following));
-  const bag=action('Bag',()=>browse(undefined,true));
-  const all=action('Browse all',()=>browse());
-  const decline=action('I’ll browse',()=>setCart(false));
-  const line=h('span','Nhyira · Can I bring you a cart?');
-  const hud=h('aside.haven-service',{hidden:true,'aria-label':'Nkuto Haven shopping'},line,cart,decline,all,bag);
+  const action=(icon,label,onclick)=>h('button',{type:'button',onclick},uiIcon(icon),h('span',label));
+  const cart=action('trolley','Park cart',()=>setCart(!following));
+  const bag=action('shoppingBag','Bag',()=>browse(undefined,true));
+  const all=action('catalogue','Browse all',()=>browse());
+  const hud=h('aside.haven-service',{hidden:true,'aria-label':'Nkuto Haven shopping'},all,cart,bag);
   document.body.append(hud);
-  let following=false,inside=false,offered=false,near;
+  let following=false,inside=false,near;
   function setCart(want){
-    following=want;offered=true;
+    following=want;
     guide.set(want?'follow':'park');
-    cart.textContent=want?'Park cart':'Call Nhyira';
-    line.hidden=decline.hidden=true;all.hidden=bag.hidden=false;
+    cart.lastElementChild.textContent=want?'Park cart':'Call Nhyira';
   }
   function tickShoppers(dt,visitor){
     for(const c of shoppers){
@@ -65,13 +64,13 @@ export function flagshipStore(scene,retail,browse,chime){
     }
   }
   return {
+    ready:Promise.allSettled(pending),
     get inside(){return inside;},
     near:()=>near,
     pad(keys,previous){
       if(hud.hidden)return false;
       const edge=i=>keys[i]&&!previous[i];
       if(edge(5))setCart(!following);
-      else if(!offered&&edge(1))setCart(false);
       else if(edge(3))browse(undefined,true);
       else if(edge(2))browse();
       else return false;
@@ -84,8 +83,7 @@ export function flagshipStore(scene,retail,browse,chime){
       const entered=!!here?.flagship&&!here.real;
       if(entered&&!inside){
         chime();
-        guide.set('welcome');offered=false;following=false;
-        cart.textContent='Yes, please';line.hidden=decline.hidden=false;all.hidden=bag.hidden=true;
+        setCart(true);
       }else if(!entered&&inside)setCart(false);
       inside=entered;hud.hidden=!inside||!free;near=null;
       if(!root.visible)return;
@@ -93,7 +91,7 @@ export function flagshipStore(scene,retail,browse,chime){
       guide.tick(Math.min(.06,dt),v,Math.PI/2-p.yaw);
       if(!inside||!free)return;
       const label='Bag · '+retail.bag.count();
-      if(bag.dataset.count!==label){bag.dataset.count=label;bag.textContent=label;}
+      if(bag.dataset.count!==label){bag.dataset.count=label;bag.lastElementChild.textContent=label;}
       let best=Infinity;
       for(const {bay,point:[x,z],island} of shelfPoints){
         const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz);

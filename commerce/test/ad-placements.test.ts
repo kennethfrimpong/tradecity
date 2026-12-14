@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { testApp } from './helpers.ts';
+import { testApp, ORIGIN } from './helpers.ts';
 
 it('requires an admin and accepts only one of two edits at the same revision', async ()=>{
   const context=await testApp();
@@ -63,5 +63,36 @@ it('makes new retail signs and existing district boards editable from Studio',as
       const res=await admin.put(path+id,{enabled:true,headline:'New collection',byline:'Marina',palette:'forest',revision:0});
       assert.equal(res.status,200,id);
     }
+  }finally{await context.close();}
+});
+
+it('filters by viewer country and counts only eligible revisions once per session',async()=>{
+  const context=await testApp();
+  try{
+    const admin=await context.signIn('regional@example.com',{admin:true});
+    const entity='ludo-yard-green',path='/api/admin/ad-placements/'+entity;
+    const edit={enabled:true,headline:'In Accra',byline:'',palette:'forest',revision:0,countries:['gh','GH']};
+    assert.equal((await admin.put(path,{...edit,countries:['Ghana']})).status,400);
+    const created=await admin.put(path,edit);
+    assert.deepEqual(created.body.placement.countries,['GH']);
+    const session=crypto.randomUUID();
+    async function visit(country:string,revision:number){
+      const headers={origin:ORIGIN,host:'localhost:5173','x-tradecity-country':country,'content-type':'application/json'};
+      const listing=await context.app.request('/api/ad-placements',{headers});
+      const result=await context.app.request('/api/engagement',{headers,method:'POST',
+        body:JSON.stringify({session,events:[{kind:'ad_impression',entity,revision}]})});
+      assert.equal(result.status,204);
+      return (await listing.json()).placements.find((p:{id:string})=>p.id===entity);
+    }
+    assert.equal((await visit('NG',1)).headline,'');
+    assert.equal((await visit('',1)).enabled,false);
+    assert.equal((await visit('GH',0)).headline,edit.headline);
+    const report=async()=>(await admin.get('/api/admin/engagement?days=7')).body.campaigns;
+    assert.deepEqual(await report(),[]);
+    await visit('GH',1);await visit('GH',1);
+    assert.deepEqual(await report(),[{entity,revision:1,country:'GH',views:1}]);
+    await admin.put(path,{...edit,countries:[],revision:1});
+    assert.equal((await visit('NG',2)).enabled,true);
+    assert.equal((await report()).length,2);
   }finally{await context.close();}
 });

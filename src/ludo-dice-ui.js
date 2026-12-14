@@ -12,6 +12,7 @@ const pips=face=>pipLayouts[face].map(index=>h('i',{style:`grid-area:${1+Math.fl
 
 export function flickTray({request,enabled,last,animate}) {
   const tray=h('div.ludo-tray');
+  const throwing=animate&&last?.launch&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
   const die=h('div.ludo-flight',{'aria-hidden':'true'},
     faceTransforms.slice(1).map((transform,index)=>h('div.ludo-flight-face',{style:`transform:${transform}`},pips(index+1))));
   const label=h('span',enabled?'Flick the die or tap':'Waiting for roll');
@@ -58,7 +59,7 @@ export function flickTray({request,enabled,last,animate}) {
     cancel(event);request(flick);
   };
   button.onpointercancel=button.onlostpointercapture=cancel;
-  if(animate&&last?.launch&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+  if(throwing){
     const {seed,flick}=last.launch;
     const {frames,duration}=diceToss(seed,flick,true);
     const poses=frames.map(([x,y,z,a,b,c,w])=>{

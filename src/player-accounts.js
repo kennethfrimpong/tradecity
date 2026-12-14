@@ -9,7 +9,8 @@ export async function playerAccount() {
 
 export function accountLook(profile,look) {
   const saved=savedPlayerProfile();
-  return {name:profile.name,look,extras:saved?.look===look?saved.extras:undefined,plate:profile.plate,token:profile.token};
+  look=profile.look??look;
+  return {name:profile.name,look,extras:profile.extras??(saved?.look===look?saved.extras:undefined),plate:profile.plate,token:profile.token};
 }
 
 export function showPlayerAccount(dialog,{look,finish,back,account}) {

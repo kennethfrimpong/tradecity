@@ -132,8 +132,15 @@ export function ludoMoves(state) {
   return state.tokens[state.turn].flatMap((progress, index, pieces) => {
     if (progress === goal || (progress < 0 && state.die !== 6)) return [];
     const destination = progress < 0 ? 0 : progress + state.die;
-    if (destination > goal || (destination !== goal && pieces.includes(destination))) return [];
-    return [{ index, destination }];
+    const moves=[];
+    if(destination<=goal&&(destination===goal||!pieces.includes(destination)))moves.push({index,destination});
+    // A backward move must end on an opponent, entirely on the common track.
+    const back=progress-state.die,cell=(back+state.turn*13)%52;
+    if(progress<homeAt&&back>=0&&!safe.has(cell)&&!pieces.includes(back)&&
+      state.tokens.some((row,seat)=>seat!==state.turn&&row.some(p=>p>=0&&p<homeAt&&(p+seat*13)%52===cell))){
+      moves.push({index,destination:back,reverse:true});
+    }
+    return moves;
   });
 }
 
@@ -149,7 +156,7 @@ function nextLudo(state) {
 export function ludoDuration(last){
   if(!last)return 0;
   if(last.index===undefined)return (last.launch?.duration??1150)+230;
-  const travel=last.from===-1?530:245*(last.to-last.from);
+  const travel=last.from===-1?530:245*Math.abs(last.to-last.from);
   return travel+(last.captured?560:0)+155;
 }
 function moveLudo(state, move, roll) {
@@ -167,7 +174,7 @@ function moveLudo(state, move, roll) {
     }
     return true;
   }
-  const choice = move.kind === 'token' && ludoMoves(state).find(option => option.index === move.index);
+  const choice = move.kind === 'token' && ludoMoves(state).find(option => option.index === move.index && Boolean(option.reverse)===(move.reverse===true));
   if (!choice) return false;
   const { index, destination } = choice;
   const owner = state.turn;
@@ -215,7 +222,7 @@ export function tableSnapshot(state) {
   const { positions,chess, ...visible } = state;
   if(chess)return {...visible,board:chess.board().flat(),check:chess.inCheck(),legal:state.winner===null?chessMoves(chess):[]};
   return { ...visible, legal: state.winner !== null ? [] :
-    state.game === 'oware' ? owareMoves(state) : ludoMoves(state).map(choice => choice.index) };
+    state.game === 'oware' ? owareMoves(state) : [...new Set(ludoMoves(state).map(choice => choice.index))] };
 }
 
 const chessValue = {p:1,n:3.2,b:3.3,r:5,q:9,k:0};
@@ -293,7 +300,8 @@ export function npcTableMove(state, random = Math.random) {
   if (state.game === 'oware') return owareBot(state,level,random);
   if (state.die === null) return {kind:'roll'};
   const choices = ludoMoves(state);
-  if (level === 'easy') return {kind:'token',index:choices[Math.floor(random()*choices.length)]?.index};
+  const token=choice=>({kind:'token',index:choice?.index,...(choice?.reverse?{reverse:true}:{})});
+  if (level === 'easy') return token(choices[Math.floor(random()*choices.length)]);
   const ranked = rankBotMoves(choices, ({destination}) => {
     if (destination === goal) return 10;
     if (destination === 0) return 5;
@@ -313,5 +321,5 @@ export function npcTableMove(state, random = Math.random) {
     });
     return rank;
   },random);
-  return {kind:'token',index:ranked[0]?.index};
+  return token(ranked[0]);
 }

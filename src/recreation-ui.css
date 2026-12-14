@@ -71,16 +71,17 @@
 .rec-color-2 {--piece:#28603f;--tint:#d3e6bf}
 .rec-color-3 {--piece:#2c577f;--tint:#d2e1eb}
 .ludo-swatch{display:inline-block;width:.7em;height:.7em;margin-right:.35em;border-radius:50%;background:var(--piece);vertical-align:-.04em}
-.ludo-board {position:relative;aspect-ratio:1;width:min(100%,410px,max(228px,calc(100dvh - 325px)));margin:auto;background:#dfc69b;
-  border:7px solid #573625;border-radius:10px;box-shadow:inset 0 0 0 1px #f9e6b8,0 4px 0 #38261d,0 8px 18px #2a1e1d38;isolation:isolate}
-.ludo-yard,.ludo-cell,.ludo-position,.ludo-star,.ludo-goal {position:absolute;left:calc(var(--x)*100%/15);top:calc(var(--y)*100%/15);width:calc(100%/15);height:calc(100%/15);display:grid;place-items:center}
-.ludo-yard {width:40%;height:40%;border:1px solid #38291f;background:
-  repeating-linear-gradient(135deg,var(--tint) 0 7px,transparent 7px 8px,var(--tint) 8px 13px),var(--piece);
-  box-shadow:inset 0 0 0 clamp(3px,1vw,7px) var(--piece),inset 0 0 0 clamp(5px,1.4vw,11px) var(--tint),inset 0 0 0 clamp(6px,1.6vw,13px) var(--piece)}
-.ludo-cell {background:#f8edd3;border:1px solid #b69b75}
-.ludo-home {background:var(--tint)}
-.ludo-star {font-size:clamp(.6rem,3vw,.95rem);color:#6d502d}
-.ludo-goal {width:20%;height:20%;background:conic-gradient(from -45deg,#f8e0a0 25%,#d3e6bf 0 50%,#d2e1eb 0 75%,#f6dbcf 0);border:1px solid #907451;color:#382d25}
+.ludo-board {position:relative;aspect-ratio:1;width:min(100%,410px,max(228px,calc(100dvh - 325px)));margin:auto;
+  background:repeating-linear-gradient(3deg,#fff4bb25 0 1px,transparent 1px 4px),linear-gradient(130deg,#f6d15b,#d89924 40%,#ffda63 75%,#da9521);
+  border:9px solid transparent;border-radius:3px;box-shadow:inset 0 0 0 1px #fff6b3,0 3px 0 #8e5017,0 6px 12px #28170847;isolation:isolate}
+.ludo-print {position:absolute;inset:0;width:100%;height:100%;outline:1px solid #1d2224;pointer-events:none}
+.ludo-yard,.ludo-position,.ludo-goal {position:absolute;left:calc(var(--x)*100%/15);top:calc(var(--y)*100%/15);width:calc(100%/15);height:calc(100%/15);display:grid;place-items:center}
+.ludo-yard {width:40%;height:40%}
+.ludo-goal {width:20%;height:20%;pointer-events:none}
+.ludo-goal img {width:55%;height:55%}
+.ludo-position .ludo-token{--piece:var(--ink);filter:drop-shadow(0 1px 1.5px #000b)}
+.ludo-position .rec-color-1 .ludo-pawn{color:#181108;text-shadow:none}
+.ludo-position .ludo-pawn{box-shadow:inset 0 1px 1px #ffedb293,0 0 0 1px #fff9}
 .ludo-position {margin-left:calc(var(--stack)*2px);margin-top:calc(var(--stack)*2px);pointer-events:none}
 .ludo-position:has(button) {z-index:2}
 .ludo-token {width:86%;height:92%;min-width:0;min-height:0;position:relative;isolation:isolate;display:grid;place-items:center;
@@ -168,3 +169,23 @@ button.ludo-token {pointer-events:auto;cursor:pointer;outline:2px solid #49331c;
 #table-watch-dialog .rec-score time{display:block;color:#62523e;font-size:.82rem;font-variant-numeric:tabular-nums}
 #table-watch-dialog :is(.chess-square,.oware-pit,.dame-square):disabled{cursor:default}
 .rec-watcher-count{font-size:.72rem;color:#f2dec0;white-space:nowrap}
+
+.ludo-board button.ludo-token{outline:2px solid white;box-shadow:0 0 0 4px #1a143c,0 0 9px 6px #ffe077;touch-action:manipulation}
+.ludo-board button.ludo-token[aria-pressed=true]{background:#ffda43;transform:scale(1.12)}
+.ludo-board :is(.ludo-step,.ludo-end){
+  position:absolute;left:calc(var(--x)*100%/15);top:calc(var(--y)*100%/15);width:calc(100%/15);height:calc(100%/15);
+  z-index:3;display:grid;place-items:center;pointer-events:none;color:#17132e;background:#ffda67db;box-shadow:inset 0 0 0 1px #795719;
+  font:800 clamp(10px,2.2vw,15px) system-ui;
+}
+.ludo-board .ludo-step[data-reverse=true]{background:#ffc0bdca}
+.ludo-board button.ludo-end{pointer-events:auto;min-width:0;min-height:0;padding:0;border:2px solid white;box-shadow:0 0 0 2px #141328;background:#10604a;color:white;cursor:pointer;border-radius:25%}
+.ludo-board button.ludo-end[data-reverse=true]{background:#9f1946}
+.ludo-board button.ludo-end:focus-visible{outline:3px solid #318eff;outline-offset:2px}
+.ludo-board .ludo-end::after{content:'';position:absolute;inset:-13%}
+.rec-dialog[data-board-game=oware][data-table-view=true]{width:min(1090px,97vw);margin-inline:auto}
+.rec-dialog[data-board-game=oware] .rec-play-area,.rec-dialog[data-board-game=oware] .oware-board{width:100%;max-width:none;box-sizing:border-box}
+@media(max-width:650px){
+ .rec-dialog[data-board-game=oware] .rec-content.rec-match{padding-inline:4px}
+ .rec-dialog[data-board-game=oware] .oware-board{padding-inline:3px;gap:3px}
+ .rec-dialog[data-board-game=oware] .oware-pit{aspect-ratio:.84}
+}

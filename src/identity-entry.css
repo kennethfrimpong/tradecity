@@ -1,0 +1,26 @@
+#player-setup.identity-entry[open] {
+  width:min(430px,94vw);max-height:94dvh;margin:auto;padding:clamp(16px,5vw,28px);
+  border:1px solid #ffffff36;border-radius:22px;box-shadow:0 20px 80px #09081b88;
+  background:#1c1c2b;color:#fff;text-align:center;font:650 16px/1.4 var(--tc-body);
+}
+#player-setup.identity-entry::backdrop{background:linear-gradient(#100b3166,#100b24cf),url('./assets/cities/home/hero-mall-twilight.webp') center/cover}
+#player-setup.identity-entry :is(h1,h3){font:800 clamp(21px,5.6vw,26px)/1.16 var(--tc-display);color:white;letter-spacing:-.045em;overflow-wrap:anywhere;margin:0}
+#player-setup.identity-entry p{font:600 15px/1.45 var(--tc-body);color:#d5d4e5;margin:9px 0 18px;text-wrap:balance}
+#player-setup.identity-entry .identity-looks{display:flex;align-items:center;justify-content:center;gap:3%;margin:5px 0 24px}
+#player-setup.identity-entry .identity-character{flex:none;position:relative;padding:0;border:none;box-shadow:none;border-radius:50%;overflow:hidden;background:#4a4057;width:14%;aspect-ratio:1;min-height:0;min-width:0}
+#player-setup.identity-entry .identity-character[aria-pressed=true]{width:25%;outline:3px solid #ffd643;outline-offset:3px}
+.identity-character :is(img,canvas){position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.identity-character canvas{background:radial-gradient(#a78a76,#534862)}
+#player-setup.identity-entry :is(form,label,.world-vote-auth){display:grid;gap:7px;text-align:left;font:700 15px var(--tc-body);color:white;margin:0}
+#player-setup.identity-entry [hidden]{display:none}
+#player-setup.identity-entry :is(input,.identity-field){display:flex;align-items:center;gap:3px;font:800 17px var(--tc-body);width:100%;min-width:0;border:2px solid #59586f;border-radius:10px;background:#10101d;color:white;padding:10px 13px;min-height:50px;box-sizing:border-box}
+#player-setup.identity-entry .identity-field input{border:0;padding:0;min-height:0;outline:none;box-shadow:none}
+.identity-entry .identity-field:focus-within{outline:2px solid #ffda55}
+.identity-status{font-size:13px;min-height:20px;color:#9ce6cd}
+.identity-status[data-bad=true]{color:#ffacbc}
+#player-setup.identity-entry .district-primary{width:100%;min-height:50px;border:none;border-radius:10px;background:#ffda55;color:#161327;box-shadow:0 4px #ed4675;margin:6px 0 12px;font:800 16px var(--tc-body)}
+#player-setup.identity-entry .district-primary:disabled{opacity:.77}
+.identity-actions{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+#player-setup.identity-entry :is(.identity-link,.player-secondary){min-height:44px;padding:0;color:#f3efff;background:none;box-shadow:none;border:0;font:750 14px var(--tc-body);text-decoration:underline;text-underline-offset:4px}
+#player-setup.identity-entry button:focus-visible{outline:3px solid #84ddff;outline-offset:3px}
+@media(max-height:500px){#player-setup.identity-entry .identity-looks{display:none}}

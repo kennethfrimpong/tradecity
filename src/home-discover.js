@@ -1,6 +1,5 @@
 import './home-discover.css';
 import {watchLobbyPad} from './controller-setup.js';
-import flyover from './assets/cities/home/host-city.mp4';
 import {monsters} from './hide-seek-layout.js';
 const posters=import.meta.glob('./assets/hunters/stalk-*.webp',{eager:true,query:'?url',import:'default'});
 const clips=import.meta.glob('./assets/hunters/stalk-*.mp4',{eager:true,query:'?url',import:'default'});
@@ -52,10 +51,9 @@ export function discoverTiles({image,spawnHref,arrow},layout=defaultLayout){
     const title=hero?s.title:s.shipping?s.name:s.title;
     const label=hero?'Featured · '+s.name:s.shipping?'Store spotlight':s.name;
     const cta=!hero&&s.shipping?s.shipping:s.cta;
-    return `<${tag} class="discover-card ${hero?'feature':i!=null?'spotlight':''}" ${target}
+    return `<${tag} class="discover-card ${key==='host'?'waterfront':''} ${hero?'feature':i!=null?'spotlight':''}" ${target}
       ${i!=null?'data-slide="'+i+'"':''} ${i?'inert aria-hidden="true"':''}>
       <img src="${photo}" alt="" decoding="async" fetchpriority="${hero&&!i?'high':'auto'}">
-      ${key==='host'?'<video aria-hidden="true" preload="none" loop muted playsinline></video>':''}
       <span class="discover-category">${label}</span><strong>${title}</strong>
       ${hero&&s.place?`<span class="discover-detail">${s.place}</span>`:''}
       <span class="discover-cta">${cta}${arrow}</span></${tag}>`;
@@ -89,7 +87,7 @@ export function runDiscover(root){
   function syncClips(){
     for(const video of videos){
       if(!visible.has(video)||document.hidden||stopped||video.closest('[inert]')){video.pause();continue;}
-      if(!video.src)video.src=video.dataset.clip||flyover;
+      if(!video.src)video.src=video.dataset.clip;
       video.muted=true;
       if(video.paused)video.play().catch(()=>{});
     }

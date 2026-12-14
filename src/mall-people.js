@@ -42,7 +42,7 @@ const visits=[
       ['Esi','customer','quick','#9e5978','#514b42','braids'],
       ['Kobina','neighbor','long','#5b735a','#3d4558','crop'],
     ];
-    const starts = [[-43, 45.6], [-30.1, 51.5], [-24.25, 53.4], [-47.9, 46.3], [-48, 42.4], [-31.6, 42.7], [-18.1, 46.5], [-25.8, 61], [-42.8, 41.88], [-27.4, 42.0], [-57.1, 52.5]];
+    const starts = [[-43, 45.6], [-30.1, 51.5], [-24.25, 53.4], [-47.9, 46.3], [-48, 42.4], [-31.6, 42.7], [-18.1, 46.5], [-25.8, 59.6], [-42.8, 42.65], [-27.4, 42.65], [-57.1, 52.5], [-18, 55]];
     return [...people[index % 4], [wingShops[floor + index % 4].id, wingShops[floor + (index + 2) % 6].id], starts[index]];
   }),
 ];
@@ -75,11 +75,11 @@ function shoppingStops(shop){
     const {x, side, face} = shop;
     return {
       shop, level, zone:'arcade', y,
-      browse:at('display',[x + 2.8,face + side * 2.86],[x + 4.1,face + side * 1.48]),
+      browse:at('display',[x + 4.25,face + side * 2.98],[x + 5.24,face + side * 1.48]),
       checkout:at('till',shop.point,shop.look),
       leave:at('concourse',[x,face - side * 1.25],[x,face - side * 2.7]),
-      clerk:[x + .32,y + .004,face + side * 5.32], heading:side > 0 ? 0 : Math.PI,
-      handover:new THREE.Vector3(x + .32,y + 1.23,face + side * 4.03), pitch:.06,
+      clerk:[shop.look[0],y + .004,shop.look[1]], heading:side > 0 ? 0 : Math.PI,
+      handover:new THREE.Vector3(x + .32,y + 1.23,face + side * 5.13), pitch:.06,
     };
   }
   if(shop.centre){

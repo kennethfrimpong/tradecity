@@ -5,8 +5,8 @@ import { activityChart, section, table } from './operations.js';
 const fmt = new Intl.NumberFormat('en-GB');
 
 export async function engagement(target, days) {
-  const [{ entities, series }, { places }, { vendors }, inventory] = await Promise.all([
-    api('/admin/engagement?days=' + days), import('../district.js'), api('/admin/vendors'), api('/ad-placements').catch(()=>null),
+  const [{ entities, series, players, traffic, campaigns:breakdown=[] }, { places }, { vendors }, inventory] = await Promise.all([
+    api('/admin/engagement?days=' + days), import('../district.js'), api('/admin/vendors'), api('/admin/ad-placements').catch(()=>null),
   ]);
   const realNames = new Map(vendors.map(vendor => [vendor.slot_id, vendor.display_name]));
   const stores = new Map(places.filter(place => place.products?.length).map(shop =>
@@ -39,7 +39,10 @@ export async function engagement(target, days) {
     allStores.map(row => [row.label, fmt.format(row.visits), fmt.format(row.counters)]));
   const adRows = () => table('Billboard activity', ['Placement', 'Current creative', 'Impressions'],
     allAds.map(row => [row.label, row.creative, fmt.format(row.impressions)]));
-  for (const [label, rows, pressed] of [['Stores', storeRows, true], ['Ad boards', adRows, false]]) {
+  const creativeRows=()=>table('Impressions by country and artwork', ['Placement','Version','Country','Impressions'],
+    breakdown.map(row=>[ads.get(row.entity)?.label??row.entity,row.revision<0?'Legacy':String(row.revision),
+      row.country==='ZZ'?'Unknown':row.country,fmt.format(row.views)]));
+  for (const [label, rows, pressed] of [['Stores', storeRows, true], ['Ad spaces', adRows, false], ['Ad countries',creativeRows,false]]) {
     tabs.append(h('button.secondary', { type: 'button', 'aria-pressed': String(pressed), onclick: event => {
       for (const button of tabs.children) button.setAttribute('aria-pressed', String(button === event.currentTarget));
       clear(report, rows());
@@ -47,11 +50,17 @@ export async function engagement(target, days) {
   }
   clear(report, storeRows());
   clear(target,
+    players&&h('div.ops-metrics.ops-engagement-metrics',
+      card('Signed-in players',players.accounts,'Distinct accounts entering the city'),
+      card('Guest browsers',players.guests,'Estimated from browser storage, not people'),
+      card('Returning guests',players.returning,'Guest browsers on multiple days'),
+      card('Usernames claimed',players.claims,'First claims in the entry flow')),
+    traffic&&activityChart(traffic,'Daily city entries',[['accounts','Signed in'],['guests','Guest browsers'],['claims','Claims']]),
     h('div.ops-metrics.ops-engagement-metrics',
       card('Store visits', allStores.reduce((sum, shop) => sum + shop.visits, 0), 'At least one second in the shop'),
       card('Counters opened', allStores.reduce((sum, shop) => sum + shop.counters, 0), 'Per store and browser session'),
       card('Ad impressions', allAds.reduce((sum, board) => sum + board.impressions, 0), 'On screen for at least one second')),
     activityChart(series,'Daily activity',[['store_visit','Visits'],['counter_open','Counters'],['ad_impression','Ad views']]),
     section('Performance by location', tabs,
-      h('p.ops-engagement-note', 'Each metric counts once per location per browser session. Ad totals include all creatives shown during the period.'), report));
+      h('p.ops-engagement-note', 'Ad views count once per placement and version per session. Totals include previous artwork.'), report));
 }
