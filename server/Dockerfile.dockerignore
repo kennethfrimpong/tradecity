@@ -5,6 +5,8 @@
 !server/package-lock.json
 !server/rooms.mjs
 !server/arena-matches.mjs
+!server/wura-service.mjs
+!src/wura-tables.js
 !src/arena-stations.js
 !src/game-directory.js
 !src/arcade-motion.js
