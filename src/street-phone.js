@@ -6,7 +6,7 @@ import './street-phone.css';
 
 const vehicleItems=catalog.filter(item=>item.kind==='vehicle');
 
-export function createStreetPhone({dialog,player,garage,track,handsetOptions}) {
+export function createStreetPhone({dialog,player,garage,track,openVehicles,handsetOptions}) {
   const screen=h('div.phone-screen');
   const status=h('p.phone-status',{role:'status'});
   const handset=createHandset({dialog,player,rides:screen,status,renderRides:showGarage,...handsetOptions});
@@ -22,12 +22,12 @@ export function createStreetPhone({dialog,player,garage,track,handsetOptions}) {
         return h('button.handset-action',{type:'button','aria-pressed':selected===vehicle.item,
           onclick:()=>{selected=vehicle.item;showGarage();}},item?.name??'Vehicle',
         h('small',` · ${Math.round(Math.hypot(player.x-vehicle.x,player.z-vehicle.z))} m`));
-      }):h('p','Your parked vehicles will appear here. Visit a vehicle stand or browse the Boutique.'),
+      }):h('p','Your parked vehicles will appear here. Visit a vehicle stand to find a ride.'),
       map,spot?h('button.handset-action.handset-primary',{type:'button',onclick:()=>{
         if(track(spot))dialog.close();
         else status.textContent='Walk closer to a road or path to start directions.';
       }},'Get directions'):null,
-      h('a.handset-action',{href:'?city=tradecity&boutique=1&item=street-bicycle'},'Shop vehicles'));
+      h('button.handset-action',{type:'button',onclick:()=>{dialog.close();openVehicles();}},'Browse vehicles'));
     if(map){
       const {ctx,X,Z}=drawDistrictMap(map,{width:300,height:246});
       for(const [point,color] of [[player,'#f7f2df'],[spot,'#ffe05b']]){

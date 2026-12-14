@@ -4,7 +4,7 @@ import {animalFeatures} from './pet-sculpt.js';
 export {petInfo,petOutfits,playablePets} from './pet-avatar-catalog.js';
 
 export async function petAvatar(scene,name){
-  if(name==='Bella'||name==='Max'){
+  if(['Bella','Max'].includes(name)){
     const {chihuahuaAvatar}=await import('./chihuahua-avatar.js');
     return chihuahuaAvatar(scene,name);
   }
@@ -13,7 +13,9 @@ export async function petAvatar(scene,name){
   try{
     actor.body.traverse(part=>{if(part.isMesh)part.visible=false;});
     const suit=uniform(actor,name);
-    const features=animalFeatures(actor,name);
+    const face=['Milo','Luna','Daisy'].includes(name)
+      ?await (await import('./playable-cat.js')).catFace(name):null;
+    const features=animalFeatures(actor,name,face);
     const {dispose,animate}=actor;
     let yaw=actor.group.rotation.y;
     actor.pet=name;actor.model='pet:'+name;

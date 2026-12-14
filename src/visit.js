@@ -82,7 +82,8 @@ import { EMOTE_REACH } from '../server/protocol.mjs';
 import './recreation-mobile.css';
 // Real stores replace demo shops before the street is built; started now so it overlaps loading.
 const storesReady = loadRealStores();
-const boutiqueReady = api('/boutique').catch(() => null);
+let wardrobeReady = api('/boutique').catch(() => null);
+let openWardrobe;
 const visitParams = new URLSearchParams(location.search);
 const invitedSeat=spawn.id==='shop-ama'&&/^[0-7]$/.test(visitParams.get('dine'))?Number(visitParams.get('dine')):null;
 const entryPreview = visitParams.get('entry-preview') === '1';
@@ -154,11 +155,12 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
           <h2>Shopping</h2>
           ${wooSandboxEnabled ? '<button type="button" id="woo-sandbox-button" class="visit-sound" aria-haspopup="dialog" aria-controls="shop-counter" disabled>' + wooSandboxName + '</button>' : ''}
           <button type="button" id="my-orders-button" class="visit-sound" aria-haspopup="dialog" aria-controls="my-orders" disabled>My orders</button>
-          <a href="?city=tradecity&boutique=1" class="visit-sound">Boutique</a>
+
         </section>
         <section class="hud-menu-group" aria-label="Player and help">
           <h2>Player &amp; help</h2>
-          <button type="button" id="player-profile-button" class="visit-sound" aria-haspopup="dialog" aria-controls="player-setup" hidden>My player</button>
+          <button type="button" id="wardrobe-button" class="visit-sound" aria-haspopup="dialog" disabled>Wardrobe</button>
+          <button type="button" id="player-profile-button"  class="visit-sound" aria-haspopup="dialog" aria-controls="player-setup" hidden>My player</button>
           <button type="button" id="play-guide-button" class="visit-sound" aria-haspopup="dialog" aria-controls="player-setup" disabled>How to play</button>
           <button type="button" id="controller-button" class="visit-sound" aria-haspopup="dialog" aria-controls="player-setup">Controller</button>
         </section>
@@ -1071,7 +1073,7 @@ function boardAction(){
     return {point:bike,y:1.05,label:bike.item?'Ride '+item.name:'Buy '+item.name+' · '+item.cost,
       run:()=>{
         if(modalOpen()||transitionSeat)return;
-        if(!bike.item){location.assign('?city=tradecity&boutique=1&item='+item.id);return;}
+        if(!bike.item){openWardrobe?.(item.id);return;}
         atlas?.manual();bikes.mount(world.player,bike);
       },source:bikePrompt};
   }
@@ -2017,10 +2019,10 @@ async function run(profile, openVoice) {
   world = await buildVisitWorld(scene, Math.min(renderer.capabilities.getMaxAnisotropy(), 6));
   mountShopReachSigns(scene);
   assistant=shopAssistant(scene,world,player);
-  const boutique = await boutiqueReady;
-  if (profile?.look || boutique?.equipped?.outfit) {
+  const boutique = await wardrobeReady??{};
+  if (profile?.look || profile?.extras || boutique?.equipped?.outfit) {
     const original = world.player;
-    world.player = await createDressedPlayer(scene, profile?.look ?? 0, boutique?.equipped?.outfit);
+    world.player = await createDressedPlayer(scene, profile?.look ?? 0, boutique?.equipped?.outfit,profile?.extras);
     original.dispose();
   }
   world.setQuality(quality.settings);
@@ -2079,13 +2081,15 @@ async function run(profile, openVoice) {
   physics.step();
   let party, pavilion, roomTheme, hostedCity;
   let lastMinute=-1,wasHunt=false;
-  if (boutique?.equipped?.pet || boutique?.equipped?.escort) {
+  function refreshParty() {
+    if(!party&&!boutique.equipped?.pet&&!boutique.equipped?.escort)return;
     import('./boutique-party.js').then(async ({ createBoutiqueParty })=>{
-      party=createBoutiqueParty(scene,physics,player,world.findRoute);
+      party??=createBoutiqueParty(scene,physics,player,world.findRoute);
       await party.set(boutique.equipped);
       document.querySelector('#assistant-map').hidden=boutique.equipped.escort!=='street-assistant';
     }).catch(()=>{});
   }
+  refreshParty();
   const hostedLabel=document.querySelector('#hosted-theme');
   async function setRoomTheme(theme) {
     if(theme===roomTheme)return;
@@ -2218,7 +2222,39 @@ async function run(profile, openVoice) {
     },
     sound:()=>audio.enabled,
   });
-  phone=createStreetPhone({dialog:phoneDialog,player,garage:bikes.owned,
+  openWardrobe=item=>{
+    setHudMenu(false);
+    atlas.manual();
+    resetInputs();
+    showWardrobe(setupDialog,{profile:profile??guestPlayerProfile(),collection:item?{item}:null,
+      onEquip(next,kind){
+        Object.assign(boutique,next);
+        if(kind!=='outfit')refreshParty();
+        else if(social.changeCollection)social.changeCollection(next);
+        else replaceLocalPlayer();
+      },
+      finish(next){
+        profile=next;
+        if(social.changeProfile)social.changeProfile(next);
+        else replaceLocalPlayer();
+      }});
+  };
+  let revision=0;
+  async function replaceLocalPlayer(){
+    const request=++revision;
+    const next=await createDressedPlayer(scene,profile?.look??0,boutique.equipped?.outfit,profile?.extras);
+    if(request!==revision)return next.dispose();
+    const prev=world.player;
+    next.group.position.copy(prev.group.position);
+    next.group.quaternion.copy(prev.group.quaternion);
+    next.group.visible=prev.group.visible;
+    world.player=next;
+    prev.dispose();
+  }
+  const wardrobeButton=document.querySelector('#wardrobe-button');
+  wardrobeButton.disabled=false;
+  wardrobeButton.onclick=()=>openWardrobe();
+  phone=createStreetPhone({dialog:phoneDialog,player,garage:bikes.owned,openVehicles:()=>openWardrobe('street-bicycle'),
     track:spot=>atlas.routeToPoint({id:spot.item,name:vehicleOffer(spot.type).name,point:[spot.x,spot.z],y:spot.y}),
     handsetOptions:{shortcuts:document.querySelector('#handset-shortcuts'),openApp:openPhone,clock:()=>localTime.textContent,currentRoom:()=>social.room?.(),
       joinRoom:(code,done)=>social.joinRoom?social.joinRoom(code,done):done('Join the shared street first.'),
@@ -2267,7 +2303,7 @@ async function run(profile, openVoice) {
         api('/auth/me').then(me => { if (!me?.user?.phone && !me?.user?.email) leave.textContent = 'Start over as someone new'; })
           .catch(() => { leave.textContent = 'Start over as someone new'; });
         setupDialog.replaceChildren(title, h('div.player-actions',
-          h('button.player-secondary', { onclick: () => showWardrobe(setupDialog, { profile, finish(next) { profile = next; social.changeProfile(next); } }) }, 'Change outfit'),
+          h('button.player-secondary', { onclick: () => openWardrobe() }, 'Wardrobe'),
           h('button.player-secondary',{onclick:()=>showPlayerAccount(setupDialog,{look:profile.look,
             finish(next){profile=next;social.changeProfile(next);setupDialog.close();}})},'Account & nameplate'),
           leave,
@@ -2500,7 +2536,7 @@ async function startVisit() {
   const openVoice=visitParams.get('voice')==='1';
   if(account?.profile?.name){enter(accountLook(account.profile,profile?.look??0),openVoice);return;}
   if(sharedStreet && (visitParams.get('choose-account')==='1' || visitParams.get('enter')!=='1')){
-    showArrival(setupDialog,enter,{returning:profile,account});
+    showArrival(setupDialog,enter,{returning:profile,account,onEquip:state=>{wardrobeReady=Promise.resolve(state);}});
   }else if(visitParams.get('enter')==='1'){
     const guest=profile??guestPlayerProfile();
     savePlayerProfile(guest);

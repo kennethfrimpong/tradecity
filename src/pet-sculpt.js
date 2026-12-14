@@ -93,7 +93,7 @@ function builder(){
   return {oval,tube,finish,add};
 }
 
-export function animalFeatures(avatar,name){
+export function animalFeatures(avatar,name,customFace){
   const cat=['Milo','Luna','Daisy'].includes(name),bunny=name==='Coco',beagle=name==='Charlie',squirrel=name==='Rocky';
   const [fur,mark,bib,iris]=coats[name];
   const face=new T.Group(),tail=new T.Group(),ears=[],eyes=[];
@@ -101,6 +101,8 @@ export function animalFeatures(avatar,name){
   face.position.set(0,1.632,.048);
   const {oval,tube,finish,add}=builder();
   const base=rgb(fur),patch=rgb(mark),white=rgb(bib),amber=rgb(0xe39349);
+  if(customFace)face.add(customFace);
+  else {
   function pigment(x,y,z){
     if(name==='Daisy'){
       if(x<-.12&&y>.28+x*.6)return patch;
@@ -218,8 +220,11 @@ export function animalFeatures(avatar,name){
     }
     oval(0x352529,[0,.17,0],[.091,.052,.097]);
   }
-  finish(face);fitStreetProp(avatar.body,'Head',face);
+  finish(face);
+  }
+  fitStreetProp(avatar.body,'Head',face);
   tail.position.set(0,.955,-.126);
+  if(customFace)tail.scale.setScalar(.77);
   if(bunny)oval(cream,[0,.01,-.042],[.105,.108,.105],0,950);
   else if(squirrel){
     oval(fur,[0,.193,-.16],[.136,.303,.145],0,1750);
@@ -255,7 +260,8 @@ export function animalFeatures(avatar,name){
     const run=Math.min(speed*.3,1);
     lag=T.MathUtils.damp(lag,T.MathUtils.clamp(turn*.08,-.55,.55),7,dt);
     const blink=1-.965*Math.max(0,1-Math.abs((time+name.charCodeAt(1)*.51)%3.7-3.41)*13);
-    for(let i=0;i<2;i++){
+    if(customFace)customFace.morphTargetInfluences[0]=1-blink;
+    else for(let i=0;i<2;i++){
       eyes[i].scale.y=blink;
       const twitch=Math.pow(Math.max(0,Math.cos(time*2.44+i*3.2)),18);
       ears[i].rotation.z=sides[i]*(.027*Math.sin(time*2)+.14*twitch+run*(bunny?.24:.086)*Math.cos(time*14+i*.55));

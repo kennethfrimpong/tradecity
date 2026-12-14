@@ -454,6 +454,7 @@ async function worker() {
       player.name=typeof message.name==='string' && /^Guest \d{4}$/.test(message.name) ? message.name : 'Guest '+randomInt(1000,10000);
       player.plate='guest';
     }
+    if ('extras' in message) player.extras=Number.isInteger(message.extras)&&message.extras>=0&&message.extras<12?message.extras:null;
     if (Number.isInteger(message.look)) player.look=Math.abs(message.look)%LOOKS;
     return true;
   }
@@ -495,10 +496,10 @@ async function worker() {
   }
   function roster(room) {
     room.dirty = true;   // a newcomer needs everyone's position, even people standing still
-    const message = JSON.stringify({ t: 'roster', players: [...room.players.values()].filter(p => p.name).map(p => [p.id, p.name, p.look, p.outfit ?? null, p.away, p.plate]) });
+    const message = JSON.stringify({ t: 'roster', players: [...room.players.values()].filter(p => p.name).map(p => [p.id, p.name, p.look, p.outfit ?? null, p.away, p.plate,p.extras??null]) });
     for (const p of room.players.values()) {
       if(!p.hunt?.practice||!huntActive(p)){send(p.socket,message);continue;}
-      const players=[...p.hunt.players.keys()].map(a=>[a.id,a.name,a.look,a.outfit??null,false,a.plate]);
+      const players=[...p.hunt.players.keys()].map(a=>[a.id,a.name,a.look,a.outfit??null,false,a.plate,a.extras??null]);
       send(p.socket,{t:'roster',players});
     }
   }
@@ -572,8 +573,8 @@ async function worker() {
     if (command === 'capture') {
       if (player.transfer) return { error: 'Another move is already underway.' };
       player.transfer = ticket;
-      const { connection, name, plate, look, outfit, at, country, zone, joinedAt, account } = player;
-      return { player: { connection, name, plate, look, outfit, at, country, zone, joinedAt, account } };
+      const { connection, name, plate, look, outfit, extras, at, country, zone, joinedAt, account } = player;
+      return { player: { connection, name, plate, look, outfit, extras, at, country, zone, joinedAt, account } };
     }
     if (command === 'handoff' || command === 'cancel' || command === 'finish') {
       if (player.transfer !== ticket) return { error: 'This transfer expired.' };

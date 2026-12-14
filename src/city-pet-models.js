@@ -517,6 +517,7 @@ function rigPetModel(pet,geometry,material,strands,sourceBones,shape) {
   geometry.computeBoundingBox();
   floorOffset=PET_FLOOR-geometry.boundingBox.min.y;
   if(!native)addFaceShapes(skin,cat,pet.scale);
+  if(pet.faceOnly)return {skin};
   if(strands){
     petFur=addDogGroom(model,skin,strands);
     petFur.geometry.morphTargetsRelative=true;

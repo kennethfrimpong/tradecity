@@ -3,7 +3,8 @@ import { readVoicePreferences } from './voice-preferences.js';
 import * as THREE from 'three';
 import marketScreenshot from './assets/cities/accra-market-welcome.webp';
 import { clear, h } from './business/kit.js';
-import { createDressedPlayer, playerCharacters, playerLooks } from './player-looks.js';
+import {createCollection} from './wardrobe-collection.js';
+import { defaultExtras,styleExtras,createDressedPlayer, playerCharacters, playerLooks } from './player-looks.js';
 import { characterPortrait } from './character-portraits.js';
 import './player-setup.css';
 import './ui-theme.js'; // light, dark or Auto: a player preference, applied before panels open
@@ -26,7 +27,7 @@ function show(dialog, className, ...content) {
   dialog.querySelector('h1')?.focus({ preventScroll: true });
 }
 
-export function showArrival(dialog, enter, { returning, account } = {}) {
+export function showArrival(dialog, enter, { returning, account, onEquip } = {}) {
   const guest = returning??guestPlayerProfile();
   const finish = profile => {
     stopWatching();
@@ -61,13 +62,12 @@ export function showArrival(dialog, enter, { returning, account } = {}) {
         returning ? h('p', [playerCharacters.find(([id]) => id === look?.[0])?.[1], look?.[1]].filter(Boolean).join(' · ') || 'Your saved TradeCity profile') : null,
         button('district-primary','Continue as guest',explore),
         button('player-secondary','Create account / Sign in',()=>showPlayerAccount(dialog,{look:guest.look,finish:player=>{dialog.close();finish(player);},back:arrival,account})),
-        h('div.player-actions', button('player-text','Change outfit',()=>{
-          showWardrobe(dialog,{profile:guest,finish,back:arrival,first:true});
+        h('div.player-actions', button('player-text','Wardrobe',()=>{
+          showWardrobe(dialog,{profile:guest,finish,onEquip,back:arrival,first:true});
         }), button('player-text', 'How to play', () => showPlayGuide(dialog, { online: true, start: explore, back: arrival }))),
         voiceEntry,
         h('details.arrival-options', h('summary', 'More options'),
-          h('div.player-actions', button('player-text', 'Controller', () => showControllerSetup(dialog, { back: arrival, enter: explore })),
-            h('a.player-text', { href: '?city=tradecity&boutique=1' }, 'Boutique')))));
+          h('div.player-actions', button('player-text', 'Controller', () => showControllerSetup(dialog, { back: arrival, enter: explore }))))));
   };
   arrival();
   const stopWatching=watchControllerMenu(dialog,()=>{
@@ -111,25 +111,42 @@ function avatarPreview(canvas, status) {
   const light = new THREE.DirectionalLight(0xffedd9, 2.8);
   light.position.set(3, 4, -4);
   scene.add(light, new THREE.HemisphereLight(0xffffff, 0x866f95, 2));
-  renderer.setSize(260, 300, false);
+  renderer.setPixelRatio(Math.min(2,devicePixelRatio));
+  renderer.setSize(320, 370, false);
+  let angle=-.15,drag=null;
+  function turn(amount){
+    angle+=amount;
+    if(current){current.group.rotation.y=angle;renderer.render(scene,camera);}
+  }
+  canvas.addEventListener('pointerdown',event=>{drag=event.clientX;canvas.setPointerCapture(event.pointerId);});
+  canvas.addEventListener('lostpointercapture',()=>{drag=null;});
+  canvas.addEventListener('pointermove',event=>{
+    if(drag===null)return;
+    turn((event.clientX-drag)*.015);drag=event.clientX;
+  });
+  canvas.addEventListener('keydown',event=>{
+    if(['ArrowLeft','ArrowRight'].includes(event.key)){
+      event.preventDefault();turn(event.key==='ArrowLeft'?-.25:.25);
+    }
+  });
   let current, revision = 0, walking = false, lastTime = 0;
   const draw = dt => {
     current?.animate(dt, walking ? 2.65 : 0);
     renderer.render(scene, camera);
   };
   return {
-    async show(look) {
+    async show(look,garment,extras) {
       const request = ++revision;
       status.hidden = false;
       status.textContent = 'Loading outfit…';
       try {
-        const next = await createDressedPlayer(scene, look);
+        const next = await createDressedPlayer(scene, look,garment,extras);
         if (request !== revision) return next.dispose();
         current?.dispose();
         current = next;
         // Animals plant their feet in the world; in the preview the ground moves under them instead.
         if ('treadmill' in current) current.treadmill = true;
-        current.group.rotation.y = -.27;
+        current.group.rotation.y = angle;
         draw(1 / 60);
         status.hidden = true;
       } catch { if (request === revision) status.textContent = '3D preview unavailable'; }
@@ -154,14 +171,14 @@ function avatarPreview(canvas, status) {
   };
 }
 
-export function showWardrobe(dialog, { profile, finish, back, first = false }) {
+export function showWardrobe(dialog, { profile, finish, back, first = false, collection, onEquip }) {
   const options = playerCharacters.flatMap(([character, label, kind]) => {
     const looks = playerLooks.flatMap(([model, outfit], id) => model === character ? [{ id, outfit }] : []);
     return [{ character, label, kind, looks }];
   });
   let selected = options.find(option => option.looks.some(look => look.id === profile.look)) ?? options[0];
   let look = selected.looks.some(option => option.id === profile.look) ? profile.look : selected.looks[0].id;
-  const canvas = h('canvas', { 'aria-label': 'Your selected character and outfit' });
+  const canvas = h('canvas', {tabIndex:0,'aria-label':'Drag or use arrow keys to turn your character'});
   const status = h('span.wardrobe-status', { role: 'status' }, 'Loading outfit…');
   const preview = avatarPreview(canvas, status);
   const stage = h('div.wardrobe-stage', canvas, status);
@@ -186,12 +203,27 @@ export function showWardrobe(dialog, { profile, finish, back, first = false }) {
     return frame;
   };
 
+  let extras=profile.extras??defaultExtras(look),section=collection?'Collection':'Character';
+  const isPet=()=>Boolean(playerLooks[look]?.[2]?.pet);
+  let previewKey;
+  function showAvatar(item){
+    const garment=isPet()?null:item??library.outfit;
+    const key=[look,garment,extras].join('/');
+    if(key===previewKey)return;
+    previewKey=key;
+    preview.show(look,garment,extras);
+  }
+  const accessories=h('div.wardrobe-choices');
+  const library=createCollection({initial:collection,stage,preview,showAvatar,isPet,onEquip,update:drawChoices});
+  const nav=h('nav.wardrobe-nav',{'aria-label':'Wardrobe sections'});
+  const fields=h('div.wardrobe-fields');
+  const save=h('button.district-primary',{type:'submit'},first?'Enter the street':'Save character');
   function drawChoices() {
     clear(characters, options.map(option => h('button.wardrobe-chip.wardrobe-choice', {
       type: 'button', 'aria-pressed': String(option === selected), onclick: () => {
         if (option === selected) return;
         selected = option;
-        look = option.looks[0].id;
+        look = option.looks[0].id;extras=defaultExtras(look);
         drawChoices();
         characters.querySelector('[aria-pressed="true"]').focus();
       },
@@ -199,17 +231,29 @@ export function showWardrobe(dialog, { profile, finish, back, first = false }) {
     clear(outfits, selected.looks.map(option => {
       const swatch = picture(option.id, true);
       return h('button.wardrobe-chip.wardrobe-choice', { type: 'button', 'aria-pressed': String(option.id === look), onclick: () => {
-        look = option.id;
+        if(look===option.id)return;
+        look = option.id;extras=defaultExtras(look);
         drawChoices();
         outfits.querySelector('[aria-pressed="true"]').focus();
       } }, swatch, option.outfit);
     }));
-    preview.show(look);
+    clear(accessories,styleExtras.map((name,i)=>h('button.wardrobe-chip',{
+      type:'button','aria-pressed':String(Boolean(extras&(1<<i))),disabled:i>=2&&Boolean(library.outfit),
+      onclick:()=>{
+        extras=extras&(1<<i)?extras&~(1<<i):(i>=2?extras&3:extras)|(1<<i);
+        drawChoices();accessories.children[i].focus();
+      }
+    },name[0].toUpperCase()+name.slice(1))));
+    if(section==='Character')clear(fields,characters);
+    if(section==='Style')clear(fields,h('h2','Base outfit'),outfits,
+      isPet()?h('p','This character has a fitted outfit.'):library.outfit?h('p','Unequip your premium outfit in Collection to show the base outfit and bags.'):null,
+      isPet()?null:[h('h2','Accessories'),accessories]);
+    showAvatar();
   }
 
   function dispose() {
     dialog.removeEventListener('close', dispose);
-    preview.dispose();
+    library.dispose();preview.dispose();
   }
   const cancel = () => { dispose(); (back ?? close(dialog))(); };
   function usePlayer(player) {
@@ -217,16 +261,31 @@ export function showWardrobe(dialog, { profile, finish, back, first = false }) {
     dialog.close();
     finish(player);
   }
-  const form = h('form.wardrobe-controls', { onsubmit: event => {
+  function switchSection(next){
+    library.leave();
+    section=next;
+    fields.classList.toggle('is-collection',next==='Collection');
+    fields.scrollTop=0;
+    save.textContent=next==='Collection'?'Back to character':first?'Enter the street':'Save character';
+    walking=false;preview.walk(false);walk.textContent='Preview walk';walk.setAttribute('aria-pressed','false');
+    for(const tab of nav.children)tab.setAttribute('aria-pressed',String(tab.textContent===section));
+    if(section==='Collection'){clear(fields,library.panel);library.enter();}
+    else {
+      drawChoices();
+      fields.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
+    }
+  }
+  for(const label of ['Character','Style','Collection']){
+    nav.append(button('wardrobe-chip',label,()=>switchSection(label)));
+  }
+  const form=h('form.wardrobe-controls',{onsubmit:event=>{
     event.preventDefault();
+    if(section==='Collection'){switchSection('Character');return;}
     dispose();
-    usePlayer({ ...(profile.name?profile:guestPlayerProfile()),look });
-  } },
-  h('div.wardrobe-field', h('h2', 'Character'), characters),
-  h('div.wardrobe-field', h('h2', 'Outfit'), outfits),
-  h('div.player-actions', h('button.district-primary', { type: 'submit' }, first ? 'Enter the street' : 'Save character')));
-  show(dialog, 'wardrobe-panel', h('header.player-panel-header', title('Make it yours'), button('player-secondary', back ? 'Back' : 'Close', cancel)),
-    h('div.wardrobe-layout', stage, form));
+    usePlayer({...(profile.name?profile:guestPlayerProfile()),look,extras});
+  }},nav,fields,h('div.player-actions',save));
+  show(dialog,'wardrobe-panel',h('header.player-panel-header',title('Wardrobe'),button('player-secondary',back?'Back':'Close',cancel)),
+    h('div.wardrobe-layout',stage,form));
+  switchSection(section);
   dialog.addEventListener('close', dispose);
-  drawChoices();
 }

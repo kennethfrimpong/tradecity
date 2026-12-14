@@ -7,7 +7,7 @@ export function savedPlayerProfile() {
   try {
     const profile = JSON.parse(localStorage.getItem(profileKey));
     if (Number.isInteger(profile?.look) && playerLooks[profile.look]) {
-      return { name: /^Guest \d{4}$/.test(profile.name??'')?profile.name:guestName(), look:profile.look, plate:'guest' };
+      return { name: /^Guest \d{4}$/.test(profile.name??'')?profile.name:guestName(), look:profile.look, extras:profile.extras, plate:'guest' };
     }
   } catch {}
   return null;
@@ -15,7 +15,7 @@ export function savedPlayerProfile() {
 
 export function savePlayerProfile(profile) {
   const name=profile.plate==='guest'?profile.name:savedPlayerProfile()?.name??guestName();
-  try { localStorage.setItem(profileKey, JSON.stringify({name,look:profile.look})); } catch {}
+  try { localStorage.setItem(profileKey, JSON.stringify({name,look:profile.look,extras:profile.extras})); } catch {}
 }
 
 export function clearPlayerProfile() {

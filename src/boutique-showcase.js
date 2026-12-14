@@ -91,6 +91,14 @@ export function startShowcase(canvas, unavailable) {
     }
   });
   return {
+    dispose(){
+      revision++;
+      resize.disconnect();
+      renderer.setAnimationLoop(null);
+      actors.forEach(actor=>actor.dispose());
+      disc.geometry.dispose();disc.material.dispose();key.shadow.dispose();
+      renderer.dispose();renderer.forceContextLoss();
+    },
     async show(next, editions, selectedEdition) {
       const current=++revision;
       const stage=new THREE.Group();

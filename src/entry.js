@@ -8,7 +8,11 @@ else if(query.has('atlas')){
   history.replaceState(history.state,'',homeUrl());
   await import('./home-prototypes.js');
 }
-else if(query.has('boutique'))await import('./boutique.js');
+else if(query.has('boutique')||query.has('wardrobe')){
+  // Support existing bookmarks and pending payment returns inside the home dialog.
+  await import('./home-prototypes.js');
+  document.querySelector('.home-profile-actions button')?.click();
+}
 else if(query.has('prototypes'))await import('./main.js');
 else if(findCity(query.get('city'))||query.has('room')||query.has('order')){
   document.querySelector('.game-discovery')?.setAttribute('hidden','');

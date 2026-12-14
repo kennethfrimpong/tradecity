@@ -9,11 +9,11 @@ export const playablePets=['Bella','Max','Milo','Luna','Charlie','Daisy','Coco',
 export const petOutfits={
   Bella:{label:'Rose gingham',outfit:{dress:'gingham',chain:'rose-gem'}},
   Max:{label:'Midnight plaid',outfit:{dress:'windowpane',scarf:'brick'}},
-  Milo:{label:'Indigo & cap',outfit:{dress:'indigo',head:'cap',chain:'brass'}},
-  Luna:{label:'Midnight Crown',outfit:{dress:'midnight',head:'dark-curls',face:'rose-gloss',chain:'rose-gem'}},
+  Milo:{label:'Forest stripes',outfit:{}},
+  Luna:{label:'Violet stripes',outfit:{}},
   // No hat on the beagle (the cap floats over its ears) or wig on the rabbit (it hides the face).
   Charlie:{label:'Oxblood varsity',outfit:{dress:'oxblood',scarf:'jade',chain:'silver'}},
-  Daisy:{label:'Golden Hour',outfit:{dress:'champagne',head:'honey',face:'soft-glam',chain:'brass'}},
+  Daisy:{label:'Citrus stripes',outfit:{}},
   Coco:{label:'Lilac hoodie',outfit:{dress:'lilac',scarf:'brick',chain:'sapphire'}},
   Rocky:{label:'Indigo & locs',outfit:{dress:'indigo',head:'locs',scarf:'brick',chain:'brass'}},
 };

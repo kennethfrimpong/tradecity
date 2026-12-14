@@ -1,3 +1,4 @@
+import { savedPlayerProfile } from './player-profile.js';
 import { api, h, signInCard } from './business/kit.js';
 import { nameplates } from './nameplate-styles.js';
 import './player-accounts.css';
@@ -7,7 +8,8 @@ export async function playerAccount() {
 }
 
 export function accountLook(profile,look) {
-  return {name:profile.name,look,plate:profile.plate,token:profile.token};
+  const saved=savedPlayerProfile();
+  return {name:profile.name,look,extras:saved?.look===look?saved.extras:undefined,plate:profile.plate,token:profile.token};
 }
 
 export function showPlayerAccount(dialog,{look,finish,back,account}) {

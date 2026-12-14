@@ -32,11 +32,12 @@ export function setupOnlineStreet({ scene, world, physics, player, tablePose, wa
   let name = profile?.name ?? 'Guest', profileToken=profile?.token ?? null;
   const storedLook = Number(localStorage.getItem('tradecity.look'));
   let look = profile?.look ?? (playerLooks[storedLook] ? storedLook : 0);
+  let extras=profile?.extras;
   let outfitRevision = 0;
 
   function wear(outfit) {
     const current = ++outfitRevision;
-    createDressedPlayer(scene, outfit, boutique?.equipped?.outfit).then(next => {
+    createDressedPlayer(scene, outfit, boutique?.equipped?.outfit,extras).then(next => {
       if (current !== outfitRevision) return next.dispose();
       const previous = world.player;
       next.group.position.copy(previous.group.position);
@@ -48,7 +49,7 @@ export function setupOnlineStreet({ scene, world, physics, player, tablePose, wa
   }
   if (!profile && look !== 0) wear(look);
 
-  const wardrobeToken = boutique?.roomToken;
+  let wardrobeToken = boutique?.roomToken;
   let recreationId;
   try {
     recreationId=localStorage.getItem('tradecity.recreation-id')??crypto.randomUUID();
@@ -100,10 +101,10 @@ export function setupOnlineStreet({ scene, world, physics, player, tablePose, wa
   function roster(list) {
     const present = new Set(list.map(([id]) => id));
     for (const id of others.keys()) if (!present.has(id)) forget(id);
-    for (const [id, who, look, premium, away, plate] of list) {
+    for (const [id, who, look, premium, away, plate, accessories] of list) {
       if (id === me) {name=who;continue;}
       const known = others.get(id);
-      if (known && known.look === look && known.premium === premium) {
+      if (known && known.look === look && known.premium === premium && known.accessories===accessories) {
         known.away=away;
         if(known.name!==who||known.plate!==plate){
           known.name=who;known.plate=plate;
@@ -115,9 +116,9 @@ export function setupOnlineStreet({ scene, world, physics, player, tablePose, wa
         continue;
       }
       if (known) forget(id);
-      const other = { name: who, plate, look, premium, away, avatar: null, tag: null, frames: [], yaw: 0 };
+      const other = { name: who, plate, look, premium, away, accessories, avatar: null, tag: null, frames: [], yaw: 0 };
       others.set(id, other);
-      createDressedPlayer(scene, look, premium).catch(error => {
+      createDressedPlayer(scene, look, premium, accessories).catch(error => {
         console.warn('Using default outfit for remote player',error);
         return createDressedPlayer(scene,0);
       }).then(avatar => {
@@ -213,7 +214,7 @@ export function setupOnlineStreet({ scene, world, physics, player, tablePose, wa
     else { status = 'connecting'; socket = candidate; }
     candidate.onopen = () => {
       retry = 1000;
-      if (!ticket) candidate.send(JSON.stringify({ t: 'hi', name, look, profile:profileToken, wardrobe: wardrobeToken, recreationId, zone: Intl.DateTimeFormat().resolvedOptions().timeZone }));
+      if (!ticket) candidate.send(JSON.stringify({ t: 'hi', name, look, extras, profile:profileToken, wardrobe: wardrobeToken, recreationId, zone: Intl.DateTimeFormat().resolvedOptions().timeZone }));
       lastSent = '';
     };
     candidate.onmessage = ({ data }) => {
@@ -366,12 +367,20 @@ export function setupOnlineStreet({ scene, world, physics, player, tablePose, wa
       const frame = other.frames.at(-1);
       return (frame?.[6] >> 1) === 1 && Math.hypot(frame[1] - seat.x, frame[2] - seat.y, frame[3] - seat.z) < .32;
     }),
+    changeCollection(state) {
+      wardrobeToken=state.roomToken;
+      wear(look);
+      if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({t:'wardrobe',token:wardrobeToken}));
+    },
     changeProfile(profile) {
-      if (look !== profile.look) wear(profile.look);
+      if (look !== profile.look || extras!==profile.extras) {
+        extras=profile.extras;
+        wear(profile.look);
+      }
       name = profile.name;
       look = profile.look;
       profileToken=profile.token??null;
-      if (status==='connected' && socket?.readyState===WebSocket.OPEN) socket.send(JSON.stringify({t:'player-profile',look,profile:profileToken}));
+      if (status==='connected' && socket?.readyState===WebSocket.OPEN) socket.send(JSON.stringify({t:'player-profile',look,extras:extras??null,profile:profileToken}));
     },
     tick(dt, speed) {
       if(hideSeek?.blocksVoice())voice.talk(false);

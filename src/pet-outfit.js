@@ -6,10 +6,10 @@ import {pawColor} from './pet-sculpt.js';
 export const suits={
   Bella:[0xe68893,0xffeacc,0x6d3659,0xfac853],
   Max:[0x174c99,0xffe5bb,0x1c2844,0xe87438],
-  Milo:[0x29375c,0x388575,0x263142,0xf5bd5a],
-  Luna:[0x443061,0x78538b,0x2c1c3e,0xf2bc6d],
+  Milo:[0x1a514f,0x1a514f,0x1b283e,0xffe3b6],
+  Luna:[0x684783,0x684783,0x352749,0xffe3b6],
   Charlie:[0x872f3f,0xf3e0c4,0x373342,0x2e9775],
-  Daisy:[0xc68637,0xffefcd,0x654031,0xfce293],
+  Daisy:[0xce4a25,0xce4a25,0x284967,0xffe3b6],
   Coco:[0x9d80ba,0xead9eb,0x483963,0x7bd1d5],
   Rocky:[0x283b64,0xc45832,0x263351,0xf9be67]
 };
@@ -32,6 +32,7 @@ export function uniform(actor,name){
     let previous;
     for(const [origin,w,d,color,bone,second,mix] of rows){
       const center=typeof origin==='number'?v(0,origin,.01):origin;
+      if(jersey&&typeof origin==='number'&&origin>1.445)center.y-=.046*T.MathUtils.smoothstep(origin,1.445,1.55);
       const base=positions.length/3;
       for(let i=0;i<n;i++){
         const a=tau*i/n,cs=Math.cos(a),sn=Math.sin(a);
@@ -54,9 +55,10 @@ export function uniform(actor,name){
     g.dispose();
   }
   const hip='Hips',chest='Spine1',mid='Spine',xz=[v(1,0,0),v(0,0,1)];
-  const hoodie=['Milo','Coco','Rocky'].includes(name);
-  const flared=['Bella','Luna','Daisy'].includes(name);
-  const varsity=!hoodie&&!flared;
+  const jersey=['Milo','Luna','Daisy'].includes(name);
+  const hoodie=['Coco','Rocky'].includes(name);
+  const flared=['Bella'].includes(name);
+  const varsity=!jersey&&!hoodie&&!flared;
   strip([
     [.84,.09,.071,pants,hip],[.886,.181,.133,pants,hip],[.949,.196,.137,pants,hip],
     [.956,.2,.144,coat,hip],[.978,.204,.15,trim,hip],[.988,.204,.149,coat,hip],
@@ -97,7 +99,7 @@ export function uniform(actor,name){
     seam(chest,[[-.134,1.448,.099],[-.076,1.366,.171],[0,1.324,.184],[.076,1.366,.171],[.134,1.448,.099]],trim,.003);
     ball(chest,[0,1.315,.186],trim,[.018,.022,.009]);
     ball(chest,[0,1.315,.193],sleeve,[.012,.016,.006]);
-  }else{
+  }else if(varsity){
     for(const y of [1.075,1.15,1.225,1.30,1.375,1.45])
       ball(y<1.24?mid:chest,[0,y,y<1.24?.17:y>1.4?.157:.181],stripe,[.009,.009,.006]);
     for(const s of [-1,1])seam(mid,[[s*.125,1.18,.14],[s*.138,1.137,.13],[s*.152,1.088,.113]],trim,.007);
@@ -122,17 +124,21 @@ export function uniform(actor,name){
       ];
       strip(rows.map(([t,r,color])=>{
         if(arm){
-          r*=.88;
+          r*=jersey?.815:.88;
           if(flared&&t>.32)color=coat;
           if(hoodie&&t<1.78)color=coat;
           if(varsity&&t>.34&&t<.66)color=coat;
         }else if(flared)r*=.82;
+        else if(jersey)r*=.91;
         return [along(t),r,r*(arm?.94:1.10),color,upper,lower,T.MathUtils.smoothstep(t,.75,1.25)];
       }),[x,z],14);
       if(arm){
-        const paw=pawColor(name),center=end.clone().lerp(at(side+'HandFinger1'),.49);
-        ball(last,center,paw,[.056,.067,.072]);
-        for(let j=-1;j<=1;j++)ball(last,center.clone().add(v(0,j*.027,.052)),paw,[.04,.025,.036]);
+        const paw=name==='Luna'?0x29262d:pawColor(name),center=end.clone().lerp(at(side+'HandFinger1'),.49);
+        ball(last,center,paw,jersey?[.05,.059,.066]:[.056,.067,.072]);
+        for(let j=-1;j<=1;j++){
+          const toe=jersey?center.clone().lerp(end,-.69).add(v(0,j*.03,.028-.01*Math.abs(j))):center.clone().add(v(0,j*.027,.052));
+          ball(last,toe,paw,jersey?[.034,.023,.036]:[.04,.025,.036]);
+        }
         ball(last,center.clone().add(v(side==='Left'?-.043:.043,.02,.024)),paw,[.024,.03,.035]);
       }else{
         const foot=end.clone();foot.z+=.036;
@@ -151,10 +157,13 @@ export function uniform(actor,name){
   if(joints.some(i=>i==null))throw new Error('Missing a pet wardrobe joint');
   const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.81,side:T.DoubleSide});
   // A filtered knit follows the undeformed garment through every pose.
-  material.customProgramCacheKey=()=> 'tc-knit-1';
+  material.customProgramCacheKey=()=> jersey?'tc-stripe-1':'tc-knit-1';
   material.onBeforeCompile=shader=>{
     shader.vertexShader='varying vec3 vKnit;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vKnit=position;');
     shader.fragmentShader='varying vec3 vKnit;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      ${jersey?`float stripeY=mod(vKnit.y-1.061,.145);
+      if(vKnit.y>1.05 && vKnit.y<1.415 && abs(vKnit.x)<.235 && length(vKnit-vec3(.103,1.37,.16))>.04)
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.83,.66,.42),1.-smoothstep(.013,.017,abs(stripeY-.02)));`:''}
       float fold = sin(vKnit.y*58.+sin(vKnit.x*22.)+vKnit.z*8.);
       float rib = (1.-smoothstep(.9,3.,fwidth(vKnit.x)*510.))*sin(vKnit.x*510.+cos(vKnit.y*167.));
       diffuseColor.rgb *= 0.98 + .065*rib + .044*fold;

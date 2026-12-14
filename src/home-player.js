@@ -27,7 +27,14 @@ export function mountHomePlayer(dock, dialog, enterWithVoice) {
   const image = characterPortrait(profile?.look) ?? characterPortrait(0);
   const wardrobe = async () => {
     const { showWardrobe } = await import('./player-setup.js');
-    showWardrobe(dialog,{profile:profile??{name:'',look:0},finish:refresh,back:()=>dialog.close()});
+    const url=new URL(location.href);
+    let collection;
+    if(url.searchParams.has('wardrobe')||url.searchParams.has('boutique')){
+      collection={item:url.searchParams.get('item'),receipt:url.searchParams.get('receipt')};
+      for(const key of ['city','wardrobe','boutique','receipt','item','reference','trxref'])url.searchParams.delete(key);
+      history.replaceState(history.state,'',url);
+    }
+    showWardrobe(dialog,{collection,profile:profile??{name:'',look:0},finish:refresh,back:()=>dialog.close()});
   };
   const action=(icon,label,run,attributes)=>button([icon==='wardrobe'?playerIcon(icon):uiIcon(icon),h('span',label)],run,{'aria-haspopup':'dialog',...attributes});
   const portrait=h('div.home-portrait',{'aria-hidden':'true'},image?h('img',{src:image,alt:'',decoding:'async'}):null);
@@ -36,7 +43,7 @@ export function mountHomePlayer(dock, dialog, enterWithVoice) {
     h('strong',profile?.name??'Guest'),
     profile?h('small.home-outfit',playerOutfit(profile)):null);
   const actions=h('div.home-profile-actions',
-    action('wardrobe',profile?'Wardrobe':'Character',wardrobe,profile?{}:{'aria-label':'Create character'}),
+    action('wardrobe','Wardrobe',wardrobe),
     action('waves','Voice',showVoice));
   dock.replaceChildren(h('button.home-profile-identity', {
     type:'button', onclick:showProfile, 'aria-haspopup':'dialog', 'aria-label':'Profile options',
@@ -50,7 +57,7 @@ export function mountHomePlayer(dock, dialog, enterWithVoice) {
           h('strong',profile?.name??'Guest'),
           profile?h('small.home-outfit',playerOutfit(profile)):null)),
       h('div.home-profile-sheet-actions',
-        action('wardrobe',profile?'Wardrobe':'Create character',wardrobe),
+        action('wardrobe','Wardrobe',wardrobe),
         action('profile','Account & nameplate',()=>showPlayerAccount(dialog,{look:profile?.look??0,finish:()=>{dialog.close();refresh();},back:showProfile})),
         action('waves','Nearby voice',showVoice),
         profile?action('exit','Sign out',signOut):null));
