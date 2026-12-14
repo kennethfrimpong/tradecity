@@ -3,18 +3,19 @@ import {guideOpen,openGuide} from './controller-guide.js';
 import {axis} from './controller-bindings.js';
 
 export function createVisitGamepad(actions) {
-  let active, previous = [], guided=false;
+  let active, previous = [], guided=false, rescan=false;
   const state = { x: 0, z: 0, lookX: 0, lookY: 0, sprint: false };
   function release(){
-    if(active){actions.voice(false);actions.disconnect?.();}
+    if(active){rescan=true;actions.voice(false);actions.disconnect?.();}
     active=null;previous=[];guided=false;
     Object.assign(state,{x:0,z:0,lookX:0,lookY:0,sprint:false});
   }
   function tick() {
     if(document.hidden||!document.hasFocus()){release();return;}
     const pad = activePad();
-    if(pad?.index!==active?.index||pad?.id!==active?.id){
+    if(rescan||pad?.index!==active?.index||pad?.id!==active?.id){
       release();
+      rescan=false;
       controllerChange(pad);
       if(pad)previous=pad.buttons.map(button=>button.pressed);
     }

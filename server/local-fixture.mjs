@@ -7,7 +7,7 @@ import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-export async function localRooms({capacity=12,workers=2,seats=24,queue=20}={}){
+export async function localRooms({capacity=12,workers=2,seats=24,queue=20,roomKey}={}){
   const listener=createServer();
   listener.listen(0,'127.0.0.1');
   await once(listener,'listening');
@@ -16,7 +16,7 @@ export async function localRooms({capacity=12,workers=2,seats=24,queue=20}={}){
   const cwd=await mkdtemp(join(tmpdir(),'tradecity-test-'));
   const http='http://127.0.0.1:'+port;
   const child=spawn(process.execPath,[fileURLToPath(new URL('./rooms.mjs',import.meta.url))],{cwd,
-    env:{HOME:cwd,TMPDIR:cwd,PORT:String(port),WORKERS:String(workers),ROOMS_BIND_HOST:'127.0.0.1',
+    env:{HOME:cwd,TMPDIR:cwd,BOUTIQUE_ROOM_KEY:roomKey,PORT:String(port),WORKERS:String(workers),ROOMS_BIND_HOST:'127.0.0.1',
       CAPACITY:String(seats),ROOMS_MAX_PLAYERS:String(capacity),ROOMS_QUEUE_LIMIT:String(queue)},
     stdio:['ignore','pipe','pipe']});
   let errors='';

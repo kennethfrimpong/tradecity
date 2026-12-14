@@ -15,6 +15,7 @@ export function createEngagement() {
     if (session) sessionStorage.setItem(key, session);
   } catch {}
   const seen = new Set(), queue = [];
+  const activities=new Set();
   const dwell = new Map();
   let sampleAt = 0, nextSend = 0, sending = false;
   const point = new Vector3(), projected = new Vector3(), ray = new Ray();
@@ -24,6 +25,8 @@ export function createEngagement() {
   function record(kind, entity) {
     const id=eventId(kind,entity);
     if (!session || seen.has(id)) return;
+    if(kind==='store_visit')activities.add('shopping');
+    if(kind==='counter_open')activities.add('counter');
     seen.add(id);
     queue.push({kind,entity,revision:kind==='ad_impression'?revisionFor(entity):undefined});
   }
@@ -119,5 +122,5 @@ export function createEngagement() {
     if (!session || !queue.length) return;
     navigator.sendBeacon?.(endpoint, new Blob([JSON.stringify({ session, events: queue.slice(0, 16) })], { type: 'application/json' }));
   });
-  return { tick, openCounter: id => record('counter_open', id) };
+  return { tick, activities:()=>activities, openCounter: id => record('counter_open', id) };
 }

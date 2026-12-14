@@ -38,6 +38,10 @@ export async function expireOrders(deps: Deps): Promise<number> {
 
 export async function tidy(deps: Deps) {
   const cutoff=new Date(deps.now().getTime()-89*86400000).toISOString().slice(0,10);
+  await deps.sql`delete from city_journeys where visit in
+    (select visit from city_journeys where started<${new Date(cutoff)} order by started limit 10000)`;
+  await deps.sql`delete from city_visits where seq in
+    (select seq from city_visits where started<${new Date(cutoff)} order by started limit 10000)`;
   await deps.sql`delete from client_health where day < ${cutoff}`;
   const old = new Date(deps.now().getTime() - 2 * 86_400_000);
   await deps.sql`delete from meal_treats where (order_id is null and expires_at <= ${deps.now()}) or expires_at < ${old}`;

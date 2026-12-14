@@ -115,9 +115,9 @@ export function createParkEventUI({localPieces,watchMatch,button,dialog,strip,co
   // 8-ball plays on its own full-screen layer (2D table or the 3D table in the park).
   let lastPad=0;
   let pool3d=null, golfView,sport,ground,gallery,laps=3;
-  let galleryLens,arena;
+  let galleryLens,arena,galleryGame;
   function releaseGallery(){
-    gallery?.dispose();gallery=null;
+    gallery?.dispose();gallery=null;galleryGame=null;
     if(!galleryLens)return;
     const {camera,up,zoom,near,far}=galleryLens;
     camera.up.copy(up);camera.near=near;camera.far=far;camera.zoom=zoom;
@@ -412,7 +412,7 @@ export function createParkEventUI({localPieces,watchMatch,button,dialog,strip,co
     if(station&&!active&&!offline){
       onOpen();dialog.showModal();
       arena=arenaSession({station,dialog,send,room,connected,release:releaseGallery,resultMusic,
-        launch(link){gallery=playStation(worldScene,dialog,station,golfServices.sportBus,resultMusic,link);if(!link)teach(station.kind);}});
+        launch(link){galleryGame=link?.state.seat<0?null:station.kind;gallery=playStation(worldScene,dialog,station,golfServices.sportBus,resultMusic,link);if(!link)teach(station.kind);}});
       return;
     }
     const closeGame=nearby();
@@ -617,6 +617,7 @@ export function createParkEventUI({localPieces,watchMatch,button,dialog,strip,co
       if(!spot||!Number.isFinite(spot.x))return null;
       return {...spot,next:poolWalkStep(tableId,[x,z],[spot.x,spot.z])};
     },
+    playingActivity:()=>galleryGame||((offline||active?.phase==='playing')?(selected==='mini-golf'?'golf':selected):null),
     oceanView:()=>gallery?.ocean,
     racing:()=>Boolean(dialog.open&&sport&&selected==='kart'&&playState()),
     raceActors:()=>ground.raceActors,

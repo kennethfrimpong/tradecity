@@ -11,15 +11,6 @@ const guestUntil='tradecity.guestUntil';
 export function recentlyChoseGuest(){
   try{return Number(sessionStorage.getItem(guestUntil))>Date.now();}catch{return false;}
 }
-export function recordArrival(){
-  try{
-    const key='tradecity.visitor';
-    const visitor=localStorage.getItem(key)||crypto.randomUUID();
-    localStorage.setItem(key,visitor);
-    api('/player/arrival',{method:'POST',body:{visitor}}).catch(()=>{});
-  }catch{}
-}
-
 // A small independent scene, torn down before the world renderer starts.
 function portrait(canvas,look){
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');

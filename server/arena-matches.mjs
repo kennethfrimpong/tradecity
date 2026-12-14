@@ -82,8 +82,8 @@ export function createArenaMatches({send,now=Date.now}){
         hit:r.hit,delay:s.delay>0,turn:s.turn,strike:[s.strike,s.guest.strike]};
     }
     if(r.boats)state.boats=r.boats;
-    for(const [seat,a] of seats.entries())emit(a.player,{...state,seat,token:a.token});
-    for(const p of r.spectators)emit(p,{...state,seat:-1});
+    for(const [seat,a] of seats.entries())emit(a.player,{...state,seat,token:a.token,rttMs:a.player?.rttMs});
+    for(const p of r.spectators)emit(p,{...state,seat:-1,rttMs:p.rttMs});
     r.sent=time;
   }
   function finish(r,time){
@@ -136,7 +136,8 @@ export function createArenaMatches({send,now=Date.now}){
         r={id:randomUUID(),phase:'lobby',kind:m.kind,room,seats:[],spectators:new Set(),expiry:time+240000};
         map.set(m.kind,r);
       }
-      const previous=r.seats.find(a=>!a.player&&a.until>time&&a.token===m.token);
+      // Choosing to observe must never turn into claiming a stored playing seat.
+      const previous=!m.watch&&r.phase==='playing'&&r.seats.find(a=>!a.player&&!a.leftMatch&&a.until>time&&a.token===m.token);
       if(previous){previous.player=p;previous.until=0;previous.seq=-1;previous.token=randomUUID();}
       else if(r.phase==='playing'||r.seats.length>=maxSeats(r.kind)){
         if(!m.watch)return note(p,'Match in progress. Watch this round or try again later.');
@@ -162,9 +163,10 @@ export function createArenaMatches({send,now=Date.now}){
       a.input={x:m.x,y:m.y,gas:m.gas===true,brake:m.brake===true};a.lastInput=time;
       if(r.table&&m.hit===true)r.table.fire(.55,0,seat===1);
     }else if(r.kind==='beat'){
-      const i=Math.floor((time-r.start)/pulseInterval);
+      const elapsed=time-r.start-Math.min(110,Math.max(0,(p.rttMs||0)*.5));
+      const i=Math.floor(elapsed/pulseInterval);
       if(m.op!=='tap'||m.turn!==i||i>=5||a.turn>i)return;
-      const at=time-r.start-i*pulseInterval-Math.min(110,Math.max(0,(p.rttMs||0)*.5));
+      const at=elapsed-i*pulseInterval;
       const error=Math.abs(pulsePosition(i,at));
       a.seq=m.seq;
       a.turn=i+1;a.score+=error<.077?10:error<.19?3:0;publish(r,time);
@@ -191,7 +193,7 @@ export function createArenaMatches({send,now=Date.now}){
         continue;
       }
       if(r.kind==='beat'){
-        if(time>=r.start+5*pulseInterval)finish(r,time);
+        if(time>=r.start+5*pulseInterval+Math.min(110,Math.max(0,...r.seats.map(a=>(a.player?.rttMs||0)/2))))finish(r,time);
         else if(time-r.sent>=600)publish(r,time);
         continue;
       }

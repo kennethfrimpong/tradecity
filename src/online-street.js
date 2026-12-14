@@ -15,6 +15,7 @@ import { setupProximityVoice } from './proximity-voice.js';
 import { createAwayRest } from './away-rest.js';
 import { normalizeRoomCode, roomName as friendlyRoomName } from '../server/room-names.mjs';
 import { api } from './business/kit.js';
+import {visitId,receivedProof} from './visit-path.js';
 import { decodeSnapshot, encodePosition } from '../server/protocol.mjs';
 
 const DELAY = 150;        // ms behind the newest snapshot, so motion stays smooth through jitter
@@ -58,7 +59,7 @@ export function setupOnlineStreet({ scene, world, physics, player, tablePose, wa
   } catch {}
   const others = new Map();   // id → { name, look, avatar, tag, frames: [[time, x, y, z, yaw, speed, jump]], yaw }
   let chairsEnabled=false;
-  let waiting=0;
+  let waiting=0,roundTrip=null;
   let socket, incoming, reconnect, resumeTicket, presenceState='active', lastActivity=0, me = null, room = null, roomName = '', code = '', joinedCity, capacity = 0, autoCapacity = 0, status = 'connecting', retry = reconnectDelay(), sendIn = 0, lastSent = '';
 
   const voice = setupProximityVoice({ ...voiceControls, player, send: message => {
@@ -218,7 +219,7 @@ export function setupOnlineStreet({ scene, world, physics, player, tablePose, wa
     if (ticket || codeSwitch) incoming = candidate;
     else { status = 'connecting'; socket = candidate; }
     candidate.onopen = () => {
-      if (!ticket) candidate.send(JSON.stringify({ t: 'hi', name, look, extras, profile:profileToken, wardrobe: wardrobeToken, recreationId, zone: Intl.DateTimeFormat().resolvedOptions().timeZone }));
+      if (!ticket) candidate.send(JSON.stringify({ t: 'hi', name, look, extras, visit:visitId(), profile:profileToken, wardrobe: wardrobeToken, recreationId, zone: Intl.DateTimeFormat().resolvedOptions().timeZone }));
       lastSent = '';
     };
     candidate.onmessage = ({ data }) => {
@@ -238,7 +239,7 @@ export function setupOnlineStreet({ scene, world, physics, player, tablePose, wa
         return;
       }
       if (message.t === 'welcome') {
-        waiting=0;retry.reset();
+        waiting=0;roundTrip=null;retry.reset();
         welcomed = true;
         clearTimeout(codeTimeout);
         if (candidate === incoming) { closeSocket(socket); incoming = null; socket = candidate; }
@@ -270,6 +271,8 @@ export function setupOnlineStreet({ scene, world, physics, player, tablePose, wa
         if(joiningCode||joiningCity||(joiningInvite&&!recovering))onRoomReady?.();
         if(joiningCode) (onResult ?? onRoomJoin)?.(null);
       }
+      else if(candidate===socket&&message.t==='room-activity-proof')receivedProof(message.proof);
+      else if(candidate===socket&&message.t==='room-latency')roundTrip=message.ms;
       else if (candidate === socket && message.t==='paid-city-settings' && joinedCity && message.city?.code===joinedCity.code) {
         joinedCity=message.city;
         roomName=joinedCity.name??roomName;
@@ -496,6 +499,7 @@ export function setupOnlineStreet({ scene, world, physics, player, tablePose, wa
     },
     sendActivity(message) {
       if(status!=='connected' || socket?.readyState!==WebSocket.OPEN)return false;
+      if(message.t==='park-arena'&&message.op==='join')publishPosition(0);
       socket.send(JSON.stringify(message));return true;
     },
     sendMaze(message) {
@@ -506,6 +510,7 @@ export function setupOnlineStreet({ scene, world, physics, player, tablePose, wa
       if(status==='connected' && socket?.readyState===WebSocket.OPEN){socket.send(JSON.stringify(message));return true;}
       return false;
     },
+    latency:()=>status==='connected'?roundTrip:null,
     room: () => status === 'connected' ? { name: roomName, code, city:joinedCity, players: others.size + 1, capacity } : null,
     info: () => ({ status, me, room, roomName, code, capacity, autoCapacity, name, look, voice: voice.info(), others: [...others.values()].map(o => ({ name: o.name, look: o.look, visible: Boolean(o.avatar?.group.visible), at: o.avatar?.group.position.toArray().map(round), away: Boolean(o.away), sleeping: Boolean(o.rest?.sleeping) })) }),
   };

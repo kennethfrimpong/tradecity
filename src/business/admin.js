@@ -21,6 +21,7 @@ const main = h('main.ops-main', { id: 'ops-main' });
 const MODE_LABEL = { managed: 'TradeCity collects', split: 'Split (subaccount)', own: 'Own Paystack' };
 const pages = {
   overview: ['Overview', '▤', 'Commerce activity, queues and service health.'],
+  audience: ['Audience', '◉', 'Where people enter the city and what they do during their visit.'],
   people: ['People', '◎', 'Commerce accounts, store access and open sessions.'],
   homepage: ['Homepage', '▤', 'Choose the storefronts and activities visitors see worldwide or in one country.'],
   features: ['Features', '◇', 'Set feature availability and messages shown to players.'],
@@ -59,7 +60,7 @@ async function start() {
         button.setAttribute('aria-expanded', String(button.getAttribute('aria-expanded') !== 'true'));
       } }, 'Sections')),
   h('nav.ops-nav', { id: 'ops-navigation', 'aria-label': 'Studio navigation' }, nav('overview'),
-    h('div.ops-nav-group', h('span', 'Platform'), nav('people'), nav('rooms'), nav('voice'), nav('features'), nav('system')),
+    h('div.ops-nav-group', h('span', 'Platform'), nav('audience'), nav('people'), nav('rooms'), nav('voice'), nav('features'), nav('system')),
     h('div.ops-nav-group', h('span', 'Commerce'), nav('stores'), nav('analytics'), nav('homepage'), nav('ads'), nav('orders'), me.preview?nav('kitchen'):null, nav('money'), nav('applications'))),
   h('footer.ops-account', h('span.ops-avatar', { 'aria-hidden': 'true' }, (me.user.name ?? signedIn).slice(0, 2).toUpperCase()),
     h('div', h('strong', 'Administrator'), h('small', { title: signedIn }, signedIn))));
@@ -106,6 +107,7 @@ function show(next, moveFocus = false) {
   if (moveFocus) { window.scrollTo(0, 0); title.focus({ preventScroll: true }); }
   const loaders = {
     overview: () => overview(target, { days, go, openOrder }),
+    audience: async () => (await import('./audience.js')).audience(target),
     people: () => people(target, peopleFilter, { openOrder, openStore: openVendor }),
     rooms: () => rooms(target),
     voice: () => voiceModeration(target),

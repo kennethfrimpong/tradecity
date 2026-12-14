@@ -23,3 +23,11 @@ The eight arcade and outdoor modes share one open session per game per room. Peo
 The room worker processes turns, deadlines, timing, fixed-step table and boat motion, scores and results. The browser sends control inputs, including the final aim position in target games. These eight modes are unranked. Keep public competition disabled until there is more evidence about device timing, input validation and latency fairness.
 
 Regression coverage lives in `server/arena-matches.test.mjs`. Before a ranked rollout, test mixed real phones, physical controllers, packet loss and 60, 120 and 220 ms network delays. Check spectators, seat reclamation, rematches, competing groups and tied results.
+
+## 14 December 2026 local validation
+
+The room server probes latency when a connection opens. Pulse uses server-measured latency with a maximum one-way allowance of 110 ms. The optional FPS display includes round-trip time. Reconnecting spectators keep their role and players outside a tie for first place get a loss.
+
+The loopback test in `server/arena-latency.test.mjs` ran two players and one spectator through 60, 120 and 220 ms simulated round trips. The test checks shared scores, a signed activity receipt, player seat recovery, spectator reconnection and the final standings. Separate deterministic tests cover all five beats at each delay, stale clock updates, duplicate input and tied results.
+
+Public ranking remains out of scope. Real device testing with a DualSense, cellular handoffs, sustained packet loss, voice and asymmetric delays is still outstanding.

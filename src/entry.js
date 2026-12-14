@@ -1,4 +1,5 @@
 import './languages.js';
+import {trackStep} from './visit-path.js';
 import { findCity,homeUrl,selectedCity } from './cities.js';
 
 const query=new URLSearchParams(location.search);
@@ -18,4 +19,8 @@ else if(findCity(query.get('city'))||query.has('room')||query.has('order')){
   document.querySelector('.game-discovery')?.setAttribute('hidden','');
   await selectedCity.load();
 }
-else await import('./home-prototypes.js');
+else {
+  trackStep('home');
+  await import('./home-prototypes.js');
+  window.addEventListener('pageshow',event=>{if(event.persisted)trackStep('home');});
+}

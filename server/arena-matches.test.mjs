@@ -130,3 +130,28 @@ test('arena seats exclude other active sessions and reject stale or invalid moti
   assert.equal(a.arena.seats[0].seq,8);
   assert.equal(a.arena.seats[0].input.x,.5);
 });
+
+for(const ms of [60,120,220]){
+  test('Pulse credits all five beats once at '+ms+' ms RTT',()=>{
+    const {a,b,start,step,send,last}=fixture('beat');
+    a.rttMs=ms;start();
+    step(ms/2);
+    for(let i=0;i<5;i++){
+      step(1300);send(a,'tap',{turn:i});send(a,'tap',{turn:i});step(pulseInterval-1300);
+    }
+    assert.equal(last(b).phase,'finished');
+    assert.deepEqual(last(b).scores,[50,0]);
+  });
+}
+
+test('a spectator cannot accidentally consume a saved playing seat',()=>{
+  const {a,b,c,start,last,send,engine}=fixture('beat');
+  start();const {token,id}=last(b);
+  engine.leave(b,true);
+  send(c,'join',{invite:id,token,watch:true});
+  assert.equal(last(c).seat,-1);assert.equal(last(c).token,undefined);
+  assert.equal(last(a).offline[1],true);
+  send(b,'join',{invite:id,token});
+  assert.equal(last(b).seat,1);
+  assert.notEqual(last(b).token,token);
+});

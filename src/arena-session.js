@@ -1,3 +1,4 @@
+import {matchClock,arenaResult} from './arena-network.js';
 import {h} from './business/kit.js';
 import {roomCodeLink} from './room-code.js';
 import {flourish} from './finish-flourish.js';
@@ -11,16 +12,17 @@ const params=new URLSearchParams(location.search);
 export function arenaSession({station,dialog,send,room,connected,release,launch,resultMusic}){
   const {kind,name,arrival}=station;
   const key='tradecity.match.'+kind;
-  let state,active=false,solo=false,offset=0,seq=0,lastDrive=-Infinity,queued=false,notice='',waiting=false;
+  let state,active=false,solo=false,watching=false,seq=0,lastDrive=-Infinity,queued=false,notice='',waiting=false;
   let banner,players,clock,curtain,retry,finished,disposed=false;
-  let invite=params.get('match')||'';
-  const now=()=>performance.now()+offset;
+  let invite=params.get('arrival')===arrival?params.get('match')||'':'';
+  const timeline=matchClock(),now=timeline.now;
   const tx=(op,data={})=>send({t:'park-arena',op,kind,id:state?.id,round:state?.round,seq:++seq,...data});
   const remember=token=>{try{if(token)sessionStorage.setItem(key,token);else sessionStorage.removeItem(key);}catch{}};
   function join(watch=false){
-    if(waiting||!connected)return;
+    if(waiting||!connected||disposed||solo||state)return;
+    watching=watch;
     let token;try{token=sessionStorage.getItem(key);}catch{}
-    waiting=tx('join',{invite,watch,token});
+    waiting=tx('join',{invite,watch,token:watch?undefined:token});
     clearTimeout(retry);
     retry=setTimeout(()=>{
       if(!waiting||disposed)return;
@@ -55,8 +57,8 @@ export function arenaSession({station,dialog,send,room,connected,release,launch,
       button(over?'Play again':'Start match',()=>tx('start'),true,count<2):null;
     const status=notice||(!connected?'Connect to a room to play with friends.':state&&!host?'Waiting for the host':state&&count<2?(over?'Leave to open a new lobby.':'Invite a friend to join.'):'');
     const top=over?state.results[0]:null;
-    const tied=over&&!top.dnf&&state.results.some(row=>row!==top&&!row.dnf&&(kind==='boat'?row.time===top.time:row.score===top.score));
-    const title=over?top.dnf?'No finishers':tied?'Draw':state.names[top.i]+' wins':name;
+    const result=over&&arenaResult(kind,state.results,state.seat);
+    const title=over?top.dnf?'No finishers':result.draw?'Draw':state.names[top.i]+' wins':name;
     dialog.replaceChildren(h('section.arena-sheet',
       h('header',h('small',over?name:state?'Room  '+(room()?.code||''):'1 – '+capacity+' players'),exit),
       h('h2',{id:'park-event-title'},title),h('p',desc),
@@ -68,7 +70,7 @@ export function arenaSession({station,dialog,send,room,connected,release,launch,
     if(over&&finished!==state.round){
       finished=state.round;
       if(state.seat>=0){
-        const outcome=tied?'draw':!top.dnf&&top.i===state.seat?'win':'loss';
+        const {outcome}=result;
         flourish(dialog,outcome);resultMusic?.(outcome);
       }
     }
@@ -112,8 +114,8 @@ export function arenaSession({station,dialog,send,room,connected,release,launch,
     waiting=false;clearTimeout(retry);notice='';
     const was=state;state=msg;
     if(msg.token)remember(msg.token);
-    const diff=msg.time-performance.now();
-    offset=was?.round===msg.round&&active?offset*.9+diff*.1:diff;
+    watching=msg.seat<0;
+    timeline.sync(msg.time,msg.rttMs,!active||was?.round!==msg.round);
     if(msg.phase!=='playing'){
       if(active){release();active=false;}
       draw();return;
@@ -125,7 +127,7 @@ export function arenaSession({station,dialog,send,room,connected,release,launch,
       curtain=h('strong.arena-count');
       dialog.append(banner,curtain);dialog.focus();
     }
-    set(players,msg.names.map((name,i)=>(msg.offline[i]?'… ':i===msg.seat?'You · ':name.slice(0,13)+' · ')+msg.scores[i]).join('     '));
+    set(players,msg.names.map((name,i)=>(msg.offline[i]?name.slice(0,13)+' (offline) · ':i===msg.seat?'You · ':name.slice(0,13)+' · ')+msg.scores[i]).join('     '));
     paint();
   }
   draw();
@@ -133,12 +135,20 @@ export function arenaSession({station,dialog,send,room,connected,release,launch,
   return {receive,paint,connection(ready){
     connected=ready;
     if(solo)return;
-    if(!ready&&state){invite=state.id;release();active=false;state=null;waiting=false;notice='Reconnecting…';}
-    if(ready&&invite&&!state){clearTimeout(retry);waiting=false;retry=setTimeout(()=>join(),450);}
+    if(!ready){
+      clearTimeout(retry);waiting=false;
+      if(state){
+        watching=state.seat<0;
+        invite=state.phase==='finished'?'':state.id;
+        release();active=false;state=null;
+      }
+      notice='Reconnecting…';
+    }else notice='';
+    if(ready&&invite&&!state){clearTimeout(retry);waiting=false;retry=setTimeout(()=>join(watching),450);}
     draw();
   },dispose(){
     disposed=true;clearTimeout(retry);
-    if(state){tx('leave');remember(null);}
+    if(state){tx('leave');if(state.seat>=0)remember(null);}
     delete dialog.dataset.sport;dialog.replaceChildren();
   }};
 }

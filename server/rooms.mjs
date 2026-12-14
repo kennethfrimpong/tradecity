@@ -677,6 +677,21 @@ async function worker() {
     load(true);
   }
 
+  // A room receipt only attests to observed play. A connected socket or an
+  // initial spawn packet by itself does not qualify.
+  function confirmActivity(player,position){
+    if(!player.visit||Date.now()-player.joinedAt<3000)return;
+    const previous=player.activityPose;
+    const walked=position&&previous&&position[4]>0&&
+      Math.hypot(position[0]-previous[0],position[2]-previous[2])>=.16;
+    const playing=player.terraceTable?.phase==='playing'||player.parkEvent?.phase==='playing'||
+      player.arena?.phase==='playing'&&!player.arena.spectators.has(player)||player.mazeRun||huntActive(player);
+    if(!walked&&!playing)return;
+    const at=Date.now();
+    const signature=createHmac('sha256',boutiqueKey).update('activity/v1/'+player.visit+'/'+at).digest('base64url');
+    player.visit=null;
+    send(player.socket,{t:'room-activity-proof',proof:at+'.'+signature});
+  }
   function markActive(player) {
     if(!activity(player,Date.now()))return;
     send(player.socket,{t:'room-presence',state:'active'});
@@ -709,6 +724,7 @@ async function worker() {
       if (player.inTaxi) return;
       const position = player.name && decodePosition(data);
       if (!position) return;
+      if(player.visit)confirmActivity(player,position);
       if(movementCounts(player.activityPose,position)){
         player.activityPose=position;
         markActive(player);
@@ -731,8 +747,10 @@ async function worker() {
     let message;
     try { message = JSON.parse(data); } catch { return; }
     if(!message||typeof message.t!=='string'||message.t.length>64)return;
+    if(player.visit)confirmActivity(player);
     if (message?.t === 'hi' && !player.name) {
       if (!applyPlayerProfile(player,message)) return;
+      if(boutiqueKey?.length>=32&&typeof message.visit==='string'&&/^[a-f0-9-]{36}$/.test(message.visit))player.visit=message.visit;
       if(typeof message.recreationId==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(message.recreationId))
         player.recreationId=message.recreationId;
       player.outfit = wardrobe(message.wardrobe);
@@ -869,12 +887,25 @@ async function worker() {
   }
 
   const wss = new WebSocketServer({ noServer: true, path: '/rooms', maxPayload: voiceEnabled ? 8192 : 1024, perMessageDeflate: false });
+  function measureRoundTrip(socket,player){
+    player.pingAt=performance.now();
+    player.probe=randomBytes(8);
+    socket.ping(player.probe);
+  }
   function attach(socket, player) {
     socket.player = player;
     const intro=setTimeout(()=>{if(!player.name)socket.close(4008,'Join timed out');},10000);
     socket.once('close',()=>clearTimeout(intro));
     socket.on('message', (data, binary) => receive(player, data, binary));
-    socket.on('pong', () => { player.alive = true; if (player.pingAt !== null) player.rttMs = Math.round(performance.now() - player.pingAt); });
+    socket.on('pong', payload=>{
+      if(!player.probe||!payload.equals(player.probe))return;
+      player.alive=true;
+      player.probe=null;
+      player.rttMs=Math.round(performance.now()-player.pingAt);
+      send(socket,{t:'room-latency',ms:player.rttMs});
+    });
+    // Short rounds can finish before the first regular heartbeat.
+    measureRoundTrip(socket,player);
     socket.on('close', code => {
       const {room, resume} = player;
       if(code===1006 && resume && !player.transfer && room.players.has(player.id)){
@@ -971,8 +1002,7 @@ async function worker() {
       const { player } = socket;
       if (!player.alive) { socket.terminate(); continue; }
       player.alive = false;
-      player.pingAt = performance.now();
-      socket.ping();
+      measureRoundTrip(socket,player);
     }
   }, 20000);
   process.on('SIGTERM', () => { for (const socket of wss.clients) socket.close(1001, 'restarting'); setTimeout(() => process.exit(0), 300); });

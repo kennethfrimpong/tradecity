@@ -90,17 +90,6 @@ export const playerProfileRoutes: Route = (app,deps) => {
     return c.body(null,204);
   });
 
-  app.post('/player/arrival',async c=>{
-    const user=c.get('user');
-    const input=z.object({visitor:z.uuid()}).parse(await c.req.json());
-    await limit(sql,deps,'arrival:'+hash(clientIp(c)),120,60_000);
-    const verified=user&&accountEmail(config,user);
-    const actor=hash(verified?'user:'+user!.id:'visitor:'+input.visitor);
-    await sql`insert into player_activity(day,actor,kind)
-      values(${day()},${actor},${verified?'account':'guest'}) on conflict do nothing`;
-    return c.body(null,204);
-  });
-
   app.get('/player/profile',async c=>{
     const user=c.get('user');
     if(!user||(config.preview&&!accountEmail(config,user)))return c.json({available,profile:null});

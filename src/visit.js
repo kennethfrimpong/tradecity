@@ -1,6 +1,8 @@
+import {trackStep} from './visit-path.js';
+import {cityVisit} from './city-visit.js';
 import {clientHealth} from './client-health.js';
 import {onGuestWin} from './match-presentation.js';
-import {showArrival, recentlyChoseGuest, recordArrival} from './identity-entry.js';
+import {showArrival, recentlyChoseGuest} from './identity-entry.js';
 import {skinHunter} from './night-cast.js';
 import {compactHunter,groundLie,groundSit,isRestPose} from './hide-seek-layout.js';
 import {laneCount} from './sports-layout.js';
@@ -175,7 +177,7 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
             <button type="button" id="visit-music" class="visit-sound" aria-label="Music" aria-pressed="true">Music <b>On</b></button>
             <button type="button" id="visit-speech-bubbles" class="visit-sound" aria-label="NPC speech bubbles" aria-pressed="true">NPC speech bubbles <b>On</b></button>
             <button type="button" id="visit-quality" class="visit-sound" aria-label="Graphics quality">Graphics quality <b></b></button>
-            <button type="button" id="visit-fps-toggle" class="visit-sound" aria-pressed="false">FPS counter <b>Off</b></button>
+            <button type="button" id="visit-fps-toggle" class="visit-sound" aria-pressed="false">FPS &amp; ping <b>Off</b></button>
             <a class="visit-sound" href="./credits.txt" target="_blank" rel="noopener">Credits</a>
           </div>
         </details>
@@ -265,7 +267,15 @@ const loader=(()=>{
       retry.onclick=()=>location.reload();step.after(retry);
       requestAnimationFrame(()=>retry.focus());
     },
-    done(){finished=true;set(1);root.classList.add('is-done');setTimeout(()=>root.remove(),520);},
+    done(){
+      if(!finished&&sharedStreet)cityVisit(()=>{
+        const table=terrace.info();
+        return [parkEvents.playingActivity(),table.solo||table.online?.phase==='playing'?table.selected:null,
+          maze.info().phase==='running'?'maze':null,hideSeek.active()?'hunt':null,
+          dining.seated?'dining':null,bikes.active()?'riding':null,friendsDialog.open?'friends':null,
+          ...engagement.activities()];
+      });
+      finished=true;set(1);root.classList.add('is-done');setTimeout(()=>root.remove(),520);},
   };
 })();
 
@@ -492,7 +502,8 @@ function countDrawnFrame(timestamp) {
   fpsStarted ??= timestamp;
   const elapsed = timestamp - fpsStarted;
   if (elapsed >= 500) {
-    fpsCounter.textContent = Math.round(fpsFrames * 1000 / elapsed) + ' FPS';
+    const latency=social.latency?.();
+    fpsCounter.textContent=Math.round(fpsFrames*1000/elapsed)+' FPS'+(latency==null?'':' · '+latency+' ms');
     const raceFps=parkEventDialog.querySelector('.race-fps');
     if(raceFps)raceFps.textContent=fpsCounter.textContent;
     fpsStarted = timestamp;
@@ -2365,7 +2376,6 @@ async function run(profile, openVoice, health) {
           profile=next;
           social.changeProfile(next);
           if(next.plate!=='guest'){
-            recordArrival();
             onGuestWin(null);
           }
         }
@@ -2601,9 +2611,10 @@ async function signOutOfPreview() {
 
 let canClaimName=false;
 async function startVisit() {
+  if(sharedStreet)trackStep('entry');
   const enter = (profile, openVoice) => {
     if(sharedStreet){
-      recordArrival();
+      trackStep('loading');
       if(profile?.plate!=='guest')wardrobeReady=api('/boutique').catch(()=>null);
     }
     const health=clientHealth(canvas,mobile,()=>insideMall(player.x,player.z)?'mall':'street');
