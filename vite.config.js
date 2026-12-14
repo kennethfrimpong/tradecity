@@ -26,6 +26,11 @@ export default defineConfig({
   build: { rollupOptions: { input: {
     main: 'index.html', treat: 'treat.html', vendor: 'vendor.html', admin: 'admin.html', homePreview: 'home-preview.html',
     catalogPreview: 'catalog-preview.html', petPreview: 'pet-preview.html',
+    'virtual-shopping': 'virtual-shopping/index.html',
+    'virtual-mall': 'virtual-mall/index.html',
+    'restaurants': 'restaurants/index.html',
+    'businesses': 'businesses/index.html',
+    'advertise': 'advertise/index.html',
     shops: 'shops/index.html', games: 'games/index.html', oware: 'games/oware/index.html', ludo: 'games/ludo/index.html',
     checkers: 'games/checkers/index.html', chess: 'games/chess/index.html',
     dominoes: 'games/dominoes/index.html', dots: 'games/dots-and-boxes/index.html',

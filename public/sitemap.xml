@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://tradecity.app/</loc></url>
+  <url><loc>https://tradecity.app/virtual-shopping/</loc></url>
+  <url><loc>https://tradecity.app/virtual-mall/</loc></url>
+  <url><loc>https://tradecity.app/restaurants/</loc></url>
+  <url><loc>https://tradecity.app/businesses/</loc></url>
+  <url><loc>https://tradecity.app/advertise/</loc></url>
   <url><loc>https://tradecity.app/shops/</loc></url>
   <url><loc>https://tradecity.app/games/</loc></url>
   <url><loc>https://tradecity.app/games/oware/</loc></url>

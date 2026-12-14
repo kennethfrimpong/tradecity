@@ -14,6 +14,8 @@ const source=`Compare plans|Comparar planes|Comparer les offres|Comparar planos|
 All # games and rules|Los # juegos y sus reglas|Les # jeux et leurs règles|Todos os # jogos e regras|Alle # Spiele und Regeln|सभी # खेल और नियम|全部 # 款游戏及规则
 Shop, host|Compra, invita|Achète, invite|Compre, convide|Einkaufen, einladen|खरीदें, बुलाएँ|逛街、聚会
 and play.|y juega.|et joue.|e jogue.|und spielen.|और खेलें।|一起玩。
+Virtual shopping|Compras virtuales|Shopping virtuel|Compras virtuais|Virtuelles Shopping|वर्चुअल शॉपिंग|虚拟购物
+Real businesses|Negocios reales|Commerces réels|Lojas reais|Echte Geschäfte|असली दुकानें|实体商家
 Real stores|Tiendas reales|Vraies boutiques|Lojas reais|Echte Läden|असली दुकानें|真实商店
 , friends and|, amigos y|, amis et|, amigos e|, Freunde und|, दोस्त और|、好友和
 games|juegos|jeux|jogos|Spiele|खेल|游戏
@@ -34,10 +36,10 @@ Shea butter, oils & balms · Ships worldwide|Karité, aceites y bálsamos · Env
 Visit showroom|Ver tienda|Voir la boutique|Ver loja|Zum Laden|दुकान देखें|进店看看
 Ships worldwide|Envío mundial|Envoi mondial|Envio mundial|Weltweiter Versand|दुनिया भर में डिलीवरी|全球配送
 Store spotlight|Tienda destacada|À découvrir|Loja em destaque|Ladentipp|खास दुकान|精选商铺
-Delivers in Accra|Entrega en Acra|Livraison à Accra|Entrega em Acra|Lieferung in Accra|अक्रा में डिलीवरी|阿克拉配送
+Dine together|Comer juntos|À table ensemble|Comer juntos|Gemeinsam essen|साथ खाना खाएँ|一起用餐
 Featured · Waakye Wura|Destacado · Waakye Wura|À la une · Waakye Wura|Destaque · Waakye Wura|Tipp · Waakye Wura|खास · Waakye Wura|推荐 · Waakye Wura
-Jollof, delivered for real.|Jollof a domicilio.|Jollof à domicile.|Jollof em casa.|Jollof nach Hause.|घर पर जोलोफ़।|正宗乔洛夫饭送到家。
-Grilled chicken & jollof · Accra delivery|Pollo asado y jollof · Entrega en Acra|Poulet grillé et jollof · Livraison à Accra|Frango grelhado e jollof · Entrega em Acra|Grillhähnchen & Jollof · Lieferung in Accra|ग्रिल्ड चिकन और जोलोफ़ · अक्रा में डिलीवरी|烤鸡与乔洛夫饭 · 阿克拉配送
+Share a table for jollof.|Comparte un plato de jollof.|À table autour d’un jollof.|Partilhe um prato de jollof.|Gemeinsam Jollof essen.|साथ बैठकर जोलोफ़ खाएँ।|一起品尝西非香饭。
+Waakye & grilled chicken · Demo orders|Waakye y pollo asado · Pedidos de prueba|Waakye et poulet grillé · Commandes test|Waakye e frango grelhado · Pedidos de teste|Waakye und Grillhähnchen · Testbestellungen|वाचे और ग्रिल्ड चिकन · डेमो ऑर्डर|红豆饭和烤鸡 · 模拟订单
 Visit kitchen|Ver cocina|Voir la cuisine|Ver cozinha|Zur Küche|रसोई देखें|看看厨房
 Host your own city|Crea tu ciudad|Crée ta ville|Crie sua cidade|Deine Stadt|अपना शहर बनाएँ|创建专属城市
 From|Desde|Dès|A partir de|Ab|न्यूनतम|起价

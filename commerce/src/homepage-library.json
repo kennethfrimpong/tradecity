@@ -3,7 +3,7 @@
   "backgrounds":{"milky":"Milky Way","velvet":"Velvet","lagoon":"Lagoon","marigold":"Marigold","junction":"Junction","ink":"City grid"},
   "cards":{
     "haven":{"name":"Nkuto Haven","photo":"store-haven","arrival":"shop-skin-gourmet","title":"Step inside Nkuto Haven.","place":"Shea butter, oils & balms · Ships worldwide","cta":"Visit showroom","shipping":"Ships worldwide"},
-    "wura":{"name":"Waakye Wura","photo":"store-wura","arrival":"shop-ama","title":"Jollof, delivered for real.","place":"Grilled chicken & jollof · Accra delivery","cta":"Visit kitchen","shipping":"Delivers in Accra"},
+    "wura":{"name":"Waakye Wura","photo":"store-wura","arrival":"shop-ama","title":"Share a table for jollof.","place":"Waakye & grilled chicken · Demo orders","cta":"Visit kitchen","shipping":"Dine together"},
     "market":{"name":"Market Lane","photo":"hero-market-lane","arrival":"market","title":"Haggle at the stalls","place":"Produce, textiles and local traders","cta":"Visit the market"},
     "mall":{"name":"Mango Junction Mall","photo":"hero-mall-atrium","arrival":"mall-garden","title":"Meet inside the mall","place":"Walk through the galleries and explore the shops","cta":"Visit the mall"},
     "palm":{"name":"Palm Court","photo":"palm-court","arrival":"palm-court","title":"Visit Palm Court","place":"Find food counters, a barber and repairs","cta":"Visit Palm Court"},

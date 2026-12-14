@@ -515,7 +515,7 @@ function shopLobby(){
   return `<section class="home-design home-live home-lobby is-discover" data-backdrop="${defaultBackdrop}">
     <header class="home-lobby-top"><div class="home-brand-row">${brand}${audioSettings()}</div><div class="home-profile"></div></header>
     <div class="home-lobby-head">
-      <div class="lobby-intro"><h1>Shop, host <span>and play.</span></h1><p><a href="/shops/">Real stores</a>, friends and <a href="/games/">games</a> in one city.</p></div>
+      <div class="lobby-intro"><h1>Shop, host <span>and play.</span></h1><p><a href="/virtual-shopping/">Virtual shopping</a> · <a href="/businesses/">Real businesses</a> · <a href="/games/">Games</a></p></div>
       <div class="home-lobby-actions">
         <a class="home-primary" href="${playHref()}">Play now${icon('arrow')}</a>
         <button type="button" class="home-lobby-secondary" data-action="visit-shop" aria-haspopup="dialog">Visit shop</button>
@@ -617,7 +617,7 @@ function render(){
     ?module.mountPetPreview(main.querySelector('.home-lobby-tile.is-pets'),{paused:()=>dialog.open||playerDialog.open||friendsDialog.open})
     :module.stopPetPreview()).catch(()=>{});
   document.title=state.concept==='lobby'
-    ? liveHome ? 'TradeCity | Shop real businesses, meet friends and play together' : 'TradeCity Lobby Preview'
+    ? liveHome ? 'TradeCity | A virtual city with real businesses' : 'TradeCity Lobby Preview'
     : liveHome ? `TradeCity · ${city.label}` : `${concepts.find(item=>item.id===state.concept).name} · TradeCity`;
   scheduleRotation();
 }
