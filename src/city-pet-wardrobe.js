@@ -9,6 +9,8 @@ const v=(x,y,z)=>new THREE.Vector3(x,y,z);
 
 export const wardrobe=[
   {id:'dress',label:'Dresses',items:[
+    {id:'gingham',label:'Rose gingham',color:'#ffe7d4',accent:'#982c46'},
+    {id:'windowpane',label:'Midnight plaid',color:'#142e50',accent:'#d7aa60'},
     {id:'oxblood',label:'Oxblood jacquard',color:'#903b48',accent:'#e5bb7e'},
     {id:'indigo',label:'Indigo day dress',color:'#365672',accent:'#ebddbb'},
     {id:'floral',label:'Floral collar dress',color:'#d9c9ad',accent:'#945e48'},
@@ -60,6 +62,18 @@ const cloths=new Map();
 
 function textilePattern(ctx,item) {
   const {id,accent}=item;
+  if(id==='gingham'||id==='windowpane'){
+    const rose=id==='gingham';
+    for(let i=0;i<256;i+=64){
+      ctx.fillStyle=rose?'#bc183e92':'#3e719b80';
+      ctx.fillRect(i,0,32,256);ctx.fillRect(0,i,256,32);
+      ctx.fillStyle=rose?'#85153280':'#e8b564bf';
+      ctx.fillRect(i+15,0,2,256);ctx.fillRect(0,i+15,256,2);
+      ctx.fillStyle='#ffe9cb99';
+      ctx.fillRect(i+20,0,1,256);ctx.fillRect(0,i+20,256,1);
+    }
+    return;
+  }
   if(id==='floral'){
     for(let row=-1;row<6;row++)for(let col=-1;col<6;col++){
       const x=col*57+(row%2)*25,y=row*49;
@@ -141,7 +155,26 @@ const dressCuts={
   lilac:{hem:-.40,flare:.018},cobalt:{hem:-.47,flare:.042},midnight:{hem:-.47,flare:.038},
 };
 
+// Two-piece sets follow the same bone weights as the original Chihuahua.
+// Keep the sleeves above the elbow and the shorts above the knee when seated.
+function fitDaywear(group,fit,item) {
+  const {body,frame,shoulder,fullIndex}=fit;
+  const rose=item.id==='gingham';
+  const upper=f=>Math.min(shoulder+.116-.067*f.front-f.level,f.level-.055,
+    Math.max((.49-f.arm)*.32,f.level-shoulder+.22),(.3-f.head)*.24);
+  const lower=f=>Math.min(.09-f.level,f.level+.32,(.28-f.tail)*.32,(.38-f.arm)*.32);
+  const textile=woven(item);
+  const shorts=new THREE.MeshStandardMaterial({color:rose?'#8b2544':'#b18a5d',roughness:.92,side:THREE.DoubleSide});
+  for(const [region,material,offset] of [[upper,textile.cloth,.011],[lower,shorts,.009]]){
+    const geometry=conformSurface(body,fit.facts(),region,{offset,fullIndex,
+      centerX:frame.centerX,centerZ:frame.centerZ,uvScale:[2.8,3.3]});
+    group.add(skinnedGarment(geometry,bindingMaterial(material,item.accent,.018),body));
+  }
+  return {region:f=>Math.max(upper(f),lower(f))};
+}
+
 function fitDress(group,fit,item) {
+  if(item.id==='gingham'||item.id==='windowpane')return fitDaywear(group,fit,item);
   const textile=woven(item),{body,cat,frame,shoulder}=fit;
   const facts=fit.facts();
   const cut=dressCuts[item.id]??{hem:-.42,flare:.03};
@@ -224,16 +257,21 @@ function fitChain(group,fit,item,scarf,dress) {
   const curve=new THREE.CatmullRomCurve3(Array.from({length:96},(_,i)=>chainPoint(i*TAU/96)),true);
   const tangent=new THREE.Vector3(),xAxis=new THREE.Vector3(1,0,0);
   const tightness=cat?55:49;
+  const chain=new THREE.InstancedMesh(new THREE.TorusGeometry(.0071,.0019,7,14),metal,tightness);
+  const link=new THREE.Object3D();
+  link.scale.x=1.32;
   for(let i=0;i<tightness;i++){
     const t=i/tightness;
-    const link=mesh(new THREE.TorusGeometry(.0071,.0019,7,14),metal);
-    link.scale.x=1.32;
+
     curve.getPointAt(t,link.position);
     curve.getTangentAt(t,tangent);
     link.quaternion.setFromUnitVectors(xAxis,tangent);
     link.rotateX(i%2?1.10:.26);
-    group.add(link);
+    link.updateMatrix();
+    chain.setMatrixAt(i,link.matrix);
   }
+
+  group.add(chain);
   if(item.id==='silver')return null;
   const pendant=new THREE.Group();
   pendant.position.copy(neckPoint(0,lowest-.016,.014+(scarf?.032:dress?.018:.010)));

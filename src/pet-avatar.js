@@ -4,6 +4,10 @@ import {animalFeatures} from './pet-sculpt.js';
 export {petInfo,petOutfits,playablePets} from './pet-avatar-catalog.js';
 
 export async function petAvatar(scene,name){
+  if(name==='Bella'||name==='Max'){
+    const {chihuahuaAvatar}=await import('./chihuahua-avatar.js');
+    return chihuahuaAvatar(scene,name);
+  }
   if(!Object.hasOwn(suits,name))throw new Error('Unknown pet '+name);
   const actor=await playerAvatar(scene,'visitor');
   try{

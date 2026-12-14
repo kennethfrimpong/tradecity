@@ -7,8 +7,8 @@ export const playablePets=['Bella','Max','Milo','Luna','Charlie','Daisy','Coco',
 
 // Labels identify the playable looks. The separate pet studio uses the original outfit presets.
 export const petOutfits={
-  Bella:{label:'Rose Bow',outfit:{dress:'floral',head:'bow-bob',chain:'rose-gem'}},
-  Max:{label:'Cobalt & locs',outfit:{dress:'cobalt',head:'locs',scarf:'brick',chain:'silver'}},
+  Bella:{label:'Rose gingham',outfit:{dress:'gingham',chain:'rose-gem'}},
+  Max:{label:'Midnight plaid',outfit:{dress:'windowpane',scarf:'brick'}},
   Milo:{label:'Indigo & cap',outfit:{dress:'indigo',head:'cap',chain:'brass'}},
   Luna:{label:'Midnight Crown',outfit:{dress:'midnight',head:'dark-curls',face:'rose-gloss',chain:'rose-gem'}},
   // No hat on the beagle (the cap floats over its ears) or wig on the rabbit (it hides the face).
