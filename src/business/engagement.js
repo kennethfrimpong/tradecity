@@ -5,8 +5,9 @@ import { activityChart, section, table } from './operations.js';
 const fmt = new Intl.NumberFormat('en-GB');
 
 export async function engagement(target, days) {
-  const [{ entities, series, players, traffic, campaigns:breakdown=[] }, { places }, { vendors }, inventory] = await Promise.all([
+  const [{ entities, series, players, traffic, campaigns:breakdown=[] }, { places }, { vendors }, inventory, health] = await Promise.all([
     api('/admin/engagement?days=' + days), import('../district.js'), api('/admin/vendors'), api('/admin/ad-placements').catch(()=>null),
+    api('/admin/client-health?days='+days).catch(()=>null),
   ]);
   const realNames = new Map(vendors.map(vendor => [vendor.slot_id, vendor.display_name]));
   const stores = new Map(places.filter(place => place.products?.length).map(shop =>
@@ -42,7 +43,14 @@ export async function engagement(target, days) {
   const creativeRows=()=>table('Impressions by country and artwork', ['Placement','Version','Country','Impressions'],
     breakdown.map(row=>[ads.get(row.entity)?.label??row.entity,row.revision<0?'Legacy':String(row.revision),
       row.country==='ZZ'?'Unknown':row.country,fmt.format(row.views)]));
-  for (const [label, rows, pressed] of [['Stores', storeRows, true], ['Ad spaces', adRows, false], ['Ad countries',creativeRows,false]]) {
+  const performanceRows=()=>section('Player experience',null,
+    h('p.ops-engagement-note','Samples are browser reports. Slow frames took over 50 ms. Load time starts after choosing a character.'),
+    !health?h('p','Diagnostics unavailable.'):!health.rows.length?h('p','No reports yet.'):
+    table('City performance',['Device','Area','Event','Reports','Average','Slow frames'],
+      health.rows.map(r=>[r.device,r.scene,r.kind,fmt.format(r.samples),
+        r.kind==='load'?(r.ms/r.samples/1000).toFixed(1)+' s':r.frames?(1000*r.frames/r.ms).toFixed(1)+' fps':'—',
+        r.frames?(100*r.slow/r.frames).toFixed(1)+'%':'—'])));
+  for (const [label, rows, pressed] of [['Stores', storeRows, true], ['Ad spaces', adRows, false], ['Ad countries',creativeRows,false],['Player experience',performanceRows,false]]) {
     tabs.append(h('button.secondary', { type: 'button', 'aria-pressed': String(pressed), onclick: event => {
       for (const button of tabs.children) button.setAttribute('aria-pressed', String(button === event.currentTarget));
       clear(report, rows());

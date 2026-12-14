@@ -25,3 +25,23 @@ export function spreadArrival(spot, physics, random = Math.random, closeToStart 
   }
   return faceTable(start);
 }
+
+// The first two shoppers enter on opposite sides of the aisle. Keep the
+// centre clear for the guide. Never move someone who has already walked away.
+export function shopEntry(spot,slot,physics,random=Math.random){
+  if(!spot.shop?.flagship||!Number.isInteger(slot)||slot<0||slot>=6)return null;
+  const origin={x:spot.x,y:spot.y??0,z:spot.z};
+  const row=Math.floor(slot/2);
+  const candidate={
+    x:spot.x+row*1.02+(random()-.5)*.16,
+    y:origin.y,
+    z:spot.z+(slot%2?1:-1)*(.52+random()*.045)
+  };
+  const point=physics.followerSpawn(candidate,radius,height);
+  if(!point||Math.abs(point.y-origin.y)>.18||
+     Math.hypot(candidate.x-point.x,candidate.z-point.z)>.18||
+     !physics.clearFollowerPath(origin,point,radius,height))return null;
+  // Face slightly inwards so the neighbouring shopper is in the field of view.
+  const yaw=Math.PI/2+(slot%2?-1:1)*.32;
+  return {...point,yaw,facing:yaw};
+}

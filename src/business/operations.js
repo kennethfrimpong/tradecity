@@ -138,7 +138,15 @@ export async function system(target) {
   const serviceRows = healthRows(commerce, room);
   const roomStats = room ? h('div.ops-system-grid', [
     ['Players online', number(room.players)], ['Active rooms', number(room.rooms)], ['Workers reporting', number(room.workers)],
-    ['Connections since restart', number(room.joined)], ['Peak tick time', `${number(room.tickMs)} ms`], ['Peak event-loop lag', `${number(room.lagMs)} ms`],
+    ['Connections since restart', number(room.joined)], ['Latest peak worker tick', `${number(room.tickMs)} ms`], ['Latest peak worker lag', `${number(room.lagMs)} ms`],
+    ...(room.admission?[
+      ['Connections used',number(room.admission.occupied)+' / '+number(room.admission.limit)],
+      ['Waiting for a seat',number(room.admission.waiting)+' / '+number(room.admission.queueLimit)],
+      ['Admission refusals',number(room.admission.rejected)],
+      ['Queue passes issued',number(room.admission.admitted)],
+      ['Outstanding passes',number(room.admission.held)],
+      ['Movement snapshots skipped',number(room.skippedSnapshots)]
+    ]:[]),
   ].map(([label, value]) => h('div.ops-system-stat', h('small', label), h('strong', value)))) : h('p.empty', 'Room metrics are unavailable in this connection.');
   clear(target, h('div.ops-system-layout', section('Service checks', null, serviceRows), section('Multiplayer snapshot', null, roomStats)),
     Array.isArray(room?.each) && room.each.length ? section('Room workers', null, table('Room workers', ['Worker', 'Players', 'Rooms', 'Tick', 'Lag', 'Memory'],

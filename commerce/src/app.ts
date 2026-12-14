@@ -36,7 +36,7 @@ export function createApp(deps: Deps, routes: Route[] = []): Hono<AppEnv> {
       const issue = error.issues[0];
       return c.json({ error: 'invalid', message: `${issue.path.join('.') || 'input'}: ${issue.message}`, field: issue.path.join('.') }, 400);
     }
-    deps.log('unhandled error', { path: c.req.path, error: String((error as Error).stack || error) });
+    deps.log('unhandled error', { method: c.req.method, category: error instanceof TypeError ? 'type' : 'internal' });
     return c.json({ error: 'server_error', message: 'Something went wrong on our side. Please try again.' }, 500);
   });
 

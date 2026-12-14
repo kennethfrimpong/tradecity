@@ -116,3 +116,17 @@ test('watching an empty station or a full lobby does not create a match or spect
   assert.ok(!c.arena);
   assert.equal(room.arenas.get('hockey').spectators.size,0);
 });
+
+test('arena seats exclude other active sessions and reject stale or invalid motion without advancing input',()=>{
+  const {a,b,c,send,start}=fixture('hockey');
+  for(const key of ['terraceTable','mazeRun','mazeLobby','parkEvent']){
+    c[key]={};send(c,'join');assert.equal(c.arena,undefined);delete c[key];
+  }
+  start();
+  const before=b.socket.length;
+  send(a,'join');assert.equal(b.socket.length,before);
+  send(a,'drive',{x:2,y:0,seq:100});
+  send(a,'drive',{x:.5,y:0,seq:8});
+  assert.equal(a.arena.seats[0].seq,8);
+  assert.equal(a.arena.seats[0].input.x,.5);
+});

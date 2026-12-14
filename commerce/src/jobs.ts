@@ -37,6 +37,8 @@ export async function expireOrders(deps: Deps): Promise<number> {
 }
 
 export async function tidy(deps: Deps) {
+  const cutoff=new Date(deps.now().getTime()-89*86400000).toISOString().slice(0,10);
+  await deps.sql`delete from client_health where day < ${cutoff}`;
   const old = new Date(deps.now().getTime() - 2 * 86_400_000);
   await deps.sql`delete from meal_treats where (order_id is null and expires_at <= ${deps.now()}) or expires_at < ${old}`;
   await deps.sql`delete from rate_events where at < ${old}`;
@@ -53,7 +55,7 @@ export function startJobs(deps: Deps): () => void {
       await expireOrders(deps);
       if (ticks % 5 === 0) await reconcile(deps);
       if (ticks % 60 === 0) await tidy(deps);
-    } catch (error) { deps.log('jobs failed', { error: String((error as Error).message) }); }
+    } catch { deps.log('jobs failed'); }
     finally { running = false; ticks++; }
   }, 60_000);
   return () => clearInterval(timer);

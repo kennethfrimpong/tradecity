@@ -20,7 +20,7 @@ export function activePad() {
   return mappedPad(pads.find(pad=>deviceKey(pad)===wanted)??pads[0]);
 }
 const deviceKey = pad => pad.id + '/' + pad.index;
-const isDualSense=pad=>Boolean(pad && /dualsense|054c.*(?:0ce6|0df2)|wireless controller.*0ce6/i.test(pad.id));
+const isDualSense=pad=>family(pad)==='dualsense';
 
 export function controllerGlyph(action, pad) {
   const kind=family(pad),index={confirm:0,back:1,talk:2,map:3,voice:4,sprint:7,menu:9}[action];
@@ -164,6 +164,7 @@ export function controllerMenuInput(panel, buttons, previous, back) {
   const next=buttons[12]&&!previous[12]||buttons[14]&&!previous[14] ? -1 :
     buttons[13]&&!previous[13]||buttons[15]&&!previous[15] ? 1 : 0;
   if(next&&controls.length){
+    if(focused>=0&&moveFocus(panel,Number(right)-Number(left),left||right?0:next,controls))return;
     const index=focused<0?(next>0?0:controls.length-1):(focused+next+controls.length)%controls.length;
     controls[index].focus();
   }
@@ -175,13 +176,16 @@ export function controllerMenuInput(panel, buttons, previous, back) {
 }
 
 export function watchControllerMenu(dialog, back) {
-  let previous=[], stopped=false;
+  let previous=[], stopped=false, device='';
   const step=()=>{
     if(stopped||!dialog.open)return;
+    if(document.hidden||!document.hasFocus()){device='';requestAnimationFrame(step);return;}
     const pad=activePad();controllerChange(pad);
     const buttons=pad?.buttons.map(button=>button.pressed)??[];
     const [x=0,y=0]=pad?.axes??[];
     buttons[12]||=y<-.62;buttons[13]||=y>.62;buttons[14]||=x<-.62;buttons[15]||=x>.62;
+    const current=pad?deviceKey(pad):'';
+    if(device!==current){device=current;previous=buttons;}
     if(pad&&buttons[8]&&!previous[8]&&!guideOpen())openGuide(pad);
     controllerMenuInput(dialog,buttons,previous,back);
     previous=buttons;
@@ -224,14 +228,14 @@ function isPadTarget(item){
 
 // A directional press should reach the next visible card, skipping inert
 // carousel slides. No layout reads until a navigation button is pressed.
-function moveFocus(root,dx,dy){
+function moveFocus(root,dx,dy,controls){
   const active=document.activeElement;
   const first=root.querySelector('.home-primary');
   if(!root.contains(active)){first?.focus();return;}
   const from=active.getBoundingClientRect();
   let best=Infinity,next;
-  for(const item of root.querySelectorAll('button:not(:disabled),a[href],summary')){
-    if(item===active||!isPadTarget(item))continue;
+  for(const item of controls??root.querySelectorAll('button:not(:disabled),a[href],summary')){
+    if(item===active||(!controls&&!isPadTarget(item)))continue;
     const box=item.getBoundingClientRect();
     if(!box.width||!box.height)continue;
     const x=box.left-from.left+(box.width-from.width)/2;
@@ -245,6 +249,7 @@ function moveFocus(root,dx,dy){
     if(score<best){best=score;next=item;}
   }
   next?.focus();
+  return Boolean(next);
 }
 
 export function watchLobbyPad(root){

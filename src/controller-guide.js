@@ -41,7 +41,9 @@ if(typeof window!=='undefined'){
   window.addEventListener('pointerdown',pointer,true);
   window.addEventListener('keydown',pointer,true);
 }
-export function guideOpen(){return !!guide?.open||performance.now()<suppressUntil;}
+// close() clears .open before its close event runs. A game tick in that gap
+// must not consume the same Cross/A press and also activate a shop or game.
+export function guideOpen(){return !!guide?.isConnected||performance.now()<suppressUntil;}
 export function dismissGuide(){if(guide?.open)guide.close();}
 export function openGuide(pad){
   if(!pad||guide?.open)return;
@@ -53,6 +55,7 @@ export function openGuide(pad){
   const modes=Object.keys(contexts);
   const sport=document.querySelector('#park-event-dialog[open]')?.dataset.sport;
   const initial=document.documentElement.hasAttribute('data-hide-seek')?'City Hunter':
+    document.querySelector('.haven-service:not([hidden])')?'Nkuto Haven':
     document.querySelector('.golf-hud:not([hidden])')?'Golf':sport==='kart'?'Karting':sport==='bowling'?'Bowling':
     sport==='gallery'?(document.querySelector('.sport-scene .mode')?'Speedboat':'Arcade'):'On foot';
   let mode=modes.indexOf(initial);
@@ -84,7 +87,7 @@ export function openGuide(pad){
     controls.forEach((button,i)=>{
       const physical=positions[i],action=map.indexOf(physical);
       const stick=physical===10||physical===11;
-      const label=action===11&&modes[mode]==='On foot'?'Camera':action===10||action===11?'Unassigned':actions[action];
+      const label=action===11&&['On foot','Nkuto Haven'].includes(modes[mode])?'Camera':action===10||action===11?'Unassigned':actions[action];
       button.querySelector('b').textContent=stick?actions[physical]:label;
       button.querySelector('small').textContent=stick?'Press · '+label:'';
       button.setAttribute('aria-pressed',String(action===pending));
@@ -114,7 +117,8 @@ export function openGuide(pad){
   },{once:true});
   const cycle=()=>{
     if(!panel.open)return;
-    const current=navigator.getGamepads?.()[raw.index];
+    let current;
+    try{current=navigator.getGamepads?.()[raw.index];}catch{panel.close();return;}
     if(!current||current.id!==raw.id||current.connected===false){panel.close();return;}
     const b=Array.from(current.buttons,button=>button.pressed);
     for(const [i,node] of nodes.entries()){
@@ -126,6 +130,7 @@ export function openGuide(pad){
       const key=x+','+y;
       if(stick.dataset.at!==key){stick.dataset.at=key;stick.setAttribute('transform','translate('+key+')');}
     });
+    if(document.hidden||!document.hasFocus()){previous=b;stop=requestAnimationFrame(cycle);return;}
     const fresh=b.findIndex((v,i)=>i<16&&v&&!previous[i]);
     const [x=0,y=0]=current.axes;
     if(pending<0){

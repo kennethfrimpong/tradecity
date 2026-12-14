@@ -1,3 +1,4 @@
+import { reconnectDelay } from './reconnect-delay.js';
 import {skinHunter} from './night-cast.js';
 import {isRestPose} from './hide-seek-layout.js';
 // The shared street on TradeCity's own room server (server/rooms.mjs). Turned on by `?online` in
@@ -28,7 +29,7 @@ export function roomsUrl() {
   return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/rooms`;
 }
 
-export function setupOnlineStreet({ scene, world, physics, player, tablePose, watchingTable, profile, voiceControls, awayRest, onInvitation, onRoomJoin, onRoomReady, onPresence, onTheme, onCity, onEmote, boutique, maze, terrace, parkEvents, hideSeek, fameWall, chairMessage, dining }) {
+export function setupOnlineStreet({ scene, world, physics, player, tablePose, watchingTable, profile, voiceControls, awayRest, onInitialSeat, onInvitation, onRoomJoin, onRoomReady, onPresence, onTheme, onCity, onEmote, boutique, maze, terrace, parkEvents, hideSeek, fameWall, chairMessage, dining }) {
   let name = profile?.name ?? 'Guest', profileToken=profile?.token ?? null;
   const storedLook = Number(localStorage.getItem('tradecity.look'));
   let look = profile?.look ?? (playerLooks[storedLook] ? storedLook : 0);
@@ -57,7 +58,8 @@ export function setupOnlineStreet({ scene, world, physics, player, tablePose, wa
   } catch {}
   const others = new Map();   // id → { name, look, avatar, tag, frames: [[time, x, y, z, yaw, speed, jump]], yaw }
   let chairsEnabled=false;
-  let socket, incoming, reconnect, resumeTicket, presenceState='active', lastActivity=0, me = null, room = null, roomName = '', code = '', joinedCity, capacity = 0, autoCapacity = 0, status = 'connecting', retry = 1000, sendIn = 0, lastSent = '';
+  let waiting=0;
+  let socket, incoming, reconnect, resumeTicket, presenceState='active', lastActivity=0, me = null, room = null, roomName = '', code = '', joinedCity, capacity = 0, autoCapacity = 0, status = 'connecting', retry = reconnectDelay(), sendIn = 0, lastSent = '';
 
   const voice = setupProximityVoice({ ...voiceControls, player, send: message => {
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
@@ -171,11 +173,10 @@ export function setupOnlineStreet({ scene, world, physics, player, tablePose, wa
     else if (status === 'removed') { resumeTicket=null; setPresence('active'); }
     else {
       if(code!==1006)resumeTicket=null;
-      reconnect=setTimeout(()=>connect(null,null,null,resumeTicket),retry);
-      retry=Math.min(15000,retry*2);
+      reconnect=setTimeout(()=>connect(null,null,null,resumeTicket),retry.next());
     }
   }
-  async function connect(ticket, requestedCode, onResult, recovering) {
+  async function connect(ticket, requestedCode, onResult, recovering, pass) {
     const roomEntry=studioRoom&&!requestedCode;
     if(roomEntry&&studioSocket===undefined){
       const roomCode=studioRoom;
@@ -205,6 +206,10 @@ export function setupOnlineStreet({ scene, world, physics, player, tablePose, wa
     if (joiningCode) url.searchParams.set('code', joiningCode);
     const hosting = !ticket && !joiningCity && !joiningCode && !joiningInvite && host;
     if (hosting) url.searchParams.set('host', hosting);
+    // A full city can hold this connection outside the simulation. Don't
+    // replace a working session while attempting an in-place room switch.
+    if(!ticket&&!recovering&&!(requestedCode&&status==='connected'))url.searchParams.set('wait','1');
+    if(pass)url.searchParams.set('admit',pass);
     const candidate = new WebSocket(url);
     candidate.binaryType = 'arraybuffer';
     let welcomed = false;
@@ -213,14 +218,27 @@ export function setupOnlineStreet({ scene, world, physics, player, tablePose, wa
     if (ticket || codeSwitch) incoming = candidate;
     else { status = 'connecting'; socket = candidate; }
     candidate.onopen = () => {
-      retry = 1000;
       if (!ticket) candidate.send(JSON.stringify({ t: 'hi', name, look, extras, profile:profileToken, wardrobe: wardrobeToken, recreationId, zone: Intl.DateTimeFormat().resolvedOptions().timeZone }));
       lastSent = '';
     };
     candidate.onmessage = ({ data }) => {
       if (data instanceof ArrayBuffer) { const list = decodeSnapshot(data); if (candidate === socket && list) snapshot(list); return; }
       let message; try { message = JSON.parse(data); } catch { return; }
+      if(candidate===socket&&!welcomed&&message.t==='queue'){
+        clearTimeout(codeTimeout);
+        waiting=message.rank;
+        status='queued';
+        return;
+      }
+      if(candidate===socket&&!welcomed&&message.t==='admit'){
+        clearTimeout(codeTimeout);
+        waiting=0;
+        closeSocket(candidate);
+        connect(ticket,requestedCode,onResult,recovering,message.pass);
+        return;
+      }
       if (message.t === 'welcome') {
+        waiting=0;retry.reset();
         welcomed = true;
         clearTimeout(codeTimeout);
         if (candidate === incoming) { closeSocket(socket); incoming = null; socket = candidate; }
@@ -239,6 +257,7 @@ export function setupOnlineStreet({ scene, world, physics, player, tablePose, wa
         else if (requestedCode||ticket) {privateCity=null;studioRoom=null;studioSocket=undefined;}
         onCity?.(joinedCity);
         code = message.code ?? ''; capacity = message.cap; autoCapacity = message.autoCap ?? capacity; status = 'connected'; lastSent = '';
+        onInitialSeat?.(message.entrySlot);onInitialSeat=null;
         setPresence('active');
         publishPosition(0);
         voice.welcome(message);
@@ -276,6 +295,11 @@ export function setupOnlineStreet({ scene, world, physics, player, tablePose, wa
     };
     candidate.onclose = event => {
       clearTimeout(codeTimeout);
+      if(candidate===socket&&status==='queued'){
+        waiting=0;status='offline';
+        reconnect=setTimeout(()=>connect(ticket,requestedCode,onResult,recovering),retry.next());
+        return;
+      }
       if (candidate===socket && (event.code===4006 || (joiningCity && !welcomed))) {
         voice.disconnect();status='code-error';me=room=null;
         for (const id of [...others.keys()]) forget(id);
@@ -323,13 +347,20 @@ export function setupOnlineStreet({ scene, world, physics, player, tablePose, wa
     closeSocket(incoming); incoming = null;
     closeSocket(socket);
   }
-  window.addEventListener('pagehide', disconnect, { once: true });
+  window.addEventListener('pagehide', disconnect);
+  window.addEventListener('pageshow',event=>{
+    if(event.persisted&&status!=='removed'&&status!=='idle'){
+      const previousCode=code;
+      disconnect();
+      connect(null,privateCity||studioRoom?null:previousCode||null);
+    }
+  });
 
   const round = n => Math.round(n * 100) / 100;
   function publishPosition(speed) {
     const at=[round(player.x),round(player.y ?? 0),round(player.z),round(-player.facing),round(speed),player.pose ?? 0];
     const key=at.join();
-    if(key!==lastSent || Math.random()<.05){socket.send(encodePosition(...at));lastSent=key;}
+    if(socket?.readyState===1&&socket.bufferedAmount<16384&&(key!==lastSent || Math.random()<.05)){socket.send(encodePosition(...at));lastSent=key;}
   }
   return {
     invite() {
@@ -449,7 +480,8 @@ export function setupOnlineStreet({ scene, world, physics, player, tablePose, wa
         other.tag.visible = !watchingTable?.() && teammate && other.tag.material.opacity > .01;
       }
     },
-    caption: () => status === 'removed' ? 'Disconnected by a moderator' : '',
+    caption: () => status==='queued'?'City busy · Queue position '+waiting:
+      status==='offline'?'Reconnecting…':status==='removed'?'Disconnected by a moderator':'',
     dinerName:id=>others.get(id)?.name,
     sportAvatar:id=>others.get(id)?.avatar,
     huntView(id){

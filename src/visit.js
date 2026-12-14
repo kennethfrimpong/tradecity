@@ -1,3 +1,4 @@
+import {clientHealth} from './client-health.js';
 import {onGuestWin} from './match-presentation.js';
 import {showArrival, recentlyChoseGuest, recordArrival} from './identity-entry.js';
 import {skinHunter} from './night-cast.js';
@@ -57,7 +58,7 @@ import { inCourseWing,onLakeside } from './lakeside-golf-rules.js';
 import { angleBetween,easePlayerVelocity,settleBlockedVelocity,turnPlayer } from './player-motion.js';
 import {createHost} from './wura-host.js';
 import {places as supperPlaces,tableEntry} from './wura-tables.js';
-import { spreadArrival } from './visit-arrival.js';
+import { spreadArrival, shopEntry } from './visit-arrival.js';
 import { createEntryEffect, nextEntryEffect } from './entry-effects.js';
 import { createAwayRest } from './away-rest.js';
 import { mountShopReachSigns } from './shop-reach-signs.js';
@@ -128,7 +129,7 @@ app.innerHTML = `<main class="visit" aria-label="${selectedCity.district} busine
       <button type="button" class="visit-order-status" hidden aria-haspopup="dialog" aria-controls="my-orders"></button>
       <span class="visit-service-note" role="status" hidden></span>
       <span class="visit-online-count" id="hosted-theme" hidden></span>
-      <span id="visit-connection" class="visit-online-count" hidden></span>
+      <span id="visit-connection" role="status" aria-live="polite" class="visit-online-count" hidden></span>
       <span id="visit-fps" class="visit-online-count visit-fps" hidden></span>
     </div>
     <button class="park-event-strip" type="button" id="park-event-strip" aria-controls="park-event-dialog" hidden></button>
@@ -252,6 +253,18 @@ const loader=(()=>{
   return {
     step(text,f){step.textContent=text;set(f);},
     destination(text){place.textContent=text;},
+    failed(){
+      finished=true;
+      root.setAttribute('role','alert');
+      root.querySelector('.loader-voice').remove();
+      root.querySelector('.loader-bar').remove();
+      step.textContent='The city couldn’t load. Try reloading or use a browser with WebGL enabled.';
+      for(const child of root.parentElement.children)if(child!==root)child.inert=true;
+      const retry=document.createElement('button');
+      retry.className='loader-retry';retry.textContent='Reload city';
+      retry.onclick=()=>location.reload();step.after(retry);
+      requestAnimationFrame(()=>retry.focus());
+    },
     done(){finished=true;set(1);root.classList.add('is-done');setTimeout(()=>root.remove(),520);},
   };
 })();
@@ -1881,9 +1894,9 @@ window.addEventListener('keydown', event => {
   }
 });
 window.addEventListener('keyup', event => keys.delete(event.key.toLowerCase()));
-window.addEventListener('blur', resetInputs);
+window.addEventListener('blur', ()=>{resetInputs();gamepad.release();});
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) resetInputs();
+  if (document.hidden){resetInputs();gamepad.release();}
 });
 orderButton.addEventListener('click', orderHere);
 talkButton.addEventListener('click',speak);
@@ -1979,7 +1992,7 @@ for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
   joystick.addEventListener(name, stopStick);
 }
 
-async function run(profile, openVoice) {
+async function run(profile, openVoice, health) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -1992,7 +2005,7 @@ async function run(profile, openVoice) {
   const quality=createQuality({phone:mobile,apply:()=>{fit();world?.setQuality(quality.settings);showQuality();}});
   function showQuality(){
     const name=qualityModes.find(([id])=>id===quality.mode)[1];
-    qualityButton.querySelector('b').textContent=quality.mode==='auto'&&quality.level==='balanced'?'Auto · balanced':name;
+    qualityButton.querySelector('b').textContent=quality.mode==='auto'&&['balanced','light'].includes(quality.level)?'Auto · '+quality.level:name;
   }
   qualityButton.addEventListener('click',()=>{
     const ids=qualityModes.map(([id])=>id);
@@ -2314,8 +2327,17 @@ async function run(profile, openVoice) {
   // The friends preview and `?online` use TradeCity's own room server (server/rooms.mjs).
   if(sharedStreet){
     peopleButton.hidden=true;
+    const entryX=player.x,entryZ=player.z;
+    function onInitialSeat(slot){
+      if(!directHaven||Math.hypot(player.x-entryX,player.z-entryZ)>.12||player.pose)return;
+      const point=shopEntry(spawn,slot,physics);
+      if(!point)return;
+      Object.assign(player,point);
+      capsule.place(player.x,player.y,player.z);
+      updateCamera(1/60,true);
+    }
     import('./online-street.js').then(({setupOnlineStreet})=>{
-      social=setupOnlineStreet({scene,world,physics,player,tablePose:boardWorld.pieces.pose,watchingTable:()=>watchDialog.open||dining.seated,profile,onEmote(avatar,id,look){
+      social=setupOnlineStreet({scene,world,physics,player,onInitialSeat,tablePose:boardWorld.pieces.pose,watchingTable:()=>watchDialog.open||dining.seated,profile,onEmote(avatar,id,look){
         const sound=showEmote(avatar,id,look),at=avatar.group.position;
         if(sound)audio.cueAt(sound,at.x,at.z,{reach:EMOTE_REACH});
       },boutique,awayRest,maze,terrace,parkEvents,hideSeek,fameWall,chairMessage,dining,onTheme:setRoomTheme,onCity:setHostedCity,onInvitation(message){
@@ -2404,13 +2426,14 @@ async function run(profile, openVoice) {
   guideButton.disabled = false;
   lastHint = null; locationLabel.textContent = '';
   updateHint();
-  updateHint();
   if (gamePageButton && !gamePageButton.hidden && !modalOpen()) gamePageButton.click();
 
   let previous = 0;
   let accumulated = 0;
   let gaitSpeed = 0;
+  document.addEventListener('visibilitychange',()=>{previous=accumulated=0;});
   renderer.setAnimationLoop(timestamp => {
+    if(document.hidden||gameAds?.transitioning()){previous=accumulated=0;health.reset();return;}
     // Battery saver draws at most 30 frames a second.
     const ocean=parkEvents.oceanView();
     const racing=parkEvents.racing()||!!ocean;
@@ -2418,7 +2441,7 @@ async function run(profile, openVoice) {
     if(cap&&previous&&timestamp-previous<1000/cap-3)return;
     const dt = previous ? Math.min(.12, (timestamp - previous) / 1000) : fixedStep;
     previous = timestamp;
-    if (document.hidden||gameAds?.transitioning()) return;
+
     restingPlayer?.restore();
     if(racing!==Boolean(raceView)){
       raceView=racing?raceResolution():null;
@@ -2442,7 +2465,8 @@ async function run(profile, openVoice) {
       parkEvents.renderSport(camera,dt);
       if(ocean)renderer.render(ocean,camera);
       else world.renderRace(renderer,camera,parkEvents.raceActors());
-      countDrawnFrame(timestamp);
+      if(!revealFrames)health.frame(timestamp,ocean?'sea':racing?'kart':hunting?'hunt':null);
+    countDrawnFrame(timestamp);
       return;
     }
     if(!modalOpen()&&!hunting)atlas.update();
@@ -2521,6 +2545,7 @@ async function run(profile, openVoice) {
     renderer.render(scene, camera);
     retail.showroom?.render(renderer,dt);
     if(revealFrames>0&&--revealFrames===0)loader.done();
+    if(!revealFrames)health.frame(timestamp,ocean?'sea':racing?'kart':hunting?'hunt':null);
     countDrawnFrame(timestamp);
   });
 
@@ -2581,9 +2606,11 @@ async function startVisit() {
       recordArrival();
       if(profile?.plate!=='guest')wardrobeReady=api('/boutique').catch(()=>null);
     }
-    return run(profile, openVoice).catch(error => {
+    const health=clientHealth(canvas,mobile,()=>insideMall(player.x,player.z)?'mall':'street');
+    return run(profile, openVoice, health).catch(error => {
+      health.error('load-failed');loader.failed();
       console.error('TradeCity could not open the 3D visit:', error);
-      hint.textContent = 'The 3D scene could not load. Reload the preview to try again.';
+      hint.textContent = 'The city couldn’t load. Please reload.';
     });
   };
   const profile = savedPlayerProfile();

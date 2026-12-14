@@ -6,3 +6,5 @@ tradecity.zip
 .env.local
 .env.woo-sandbox.local
 tools/out/
+
+__pycache__/

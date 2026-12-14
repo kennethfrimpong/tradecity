@@ -1,0 +1,9 @@
+[Unit]
+Description=Back up TradeCity commerce database and media
+After=docker.service
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/usr/bin/python3 -B /opt/tradecity/ops/release.py backup
+TimeoutStartSec=30min

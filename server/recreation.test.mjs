@@ -145,3 +145,23 @@ test('a flag only wins when the opponent still has mating material', async () =>
   assert.equal(flagged('4k3/8/8/8/8/8/P7/2n1K3 w - - 0 1'),1);
   assert.equal(flagged('4k3/8/8/8/8/8/8/2r1K3 w - - 0 1'),1);
 });
+
+test('two Oware players see the same sow, then reject duplicate and early turns',()=>{
+  const {x,z}=parkGameTables.find(t=>t.id==='oware');
+  const {players:[a,b],send}=fixture([[x,0,z],[x+1,0,z]]);
+  let time=0;
+  const games=createTerraceGames(send,{now:()=>time});
+  for(const player of [a,b])games.receive(player,{t:'table-join',game:'oware'});
+  games.receive(a,{t:'table-start'});
+  const play=(player,revision,index)=>games.receive(player,{t:'table-move',kind:'pit',revision,index});
+  play(a,0,0);
+  const one=last(b,'table-state').round;
+  assert.deepEqual(one,last(a,'table-state').round);
+  assert.equal(one.revision,1);
+  play(a,0,0);play(b,1,one.legal[0]);
+  assert.equal(last(a,'table-state').round.revision,1);
+  time+=8000;
+  play(b,1,one.legal[0]);
+  assert.equal(last(a,'table-state').round.revision,2);
+  assert.deepEqual(last(a,'table-state').round,last(b,'table-state').round);
+});

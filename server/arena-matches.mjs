@@ -127,8 +127,8 @@ export function createArenaMatches({send,now=Date.now}){
     let r=p.arena;
     if(m.op==='leave'){if(r&&r.id===m.id)leave(p);return;}
     if(m.op==='join'){
-      if(r)return publish(r,time);
-      if(p.parkEvent||p.table||typeof m.kind!=='string'||!present(p,m.kind))return note(p,'Move to the game station first.');
+      if(r)return;
+      if(p.parkEvent||p.terraceTable||p.mazeRun||p.mazeLobby||typeof m.kind!=='string'||!present(p,m.kind))return note(p,'Move to the game station first.');
       r=map.get(m.kind);
       if(m.invite&&r?.id!==m.invite)return note(p,'This invitation has expired.');
       if(m.watch&&r?.phase!=='playing')return note(p,'No live match yet.');
@@ -156,9 +156,9 @@ export function createArenaMatches({send,now=Date.now}){
       return start(r,time);
     }
     if(r.phase!=='playing'||r.settle||m.round!==r.round||time<r.start||!Number.isSafeInteger(m.seq)||m.seq<=a.seq)return;
-    a.seq=m.seq;
     if(r.table||r.boats){
       if(m.op!=='drive'||!valid(m.x)||!valid(m.y)||time-(a.lastInput??0)<38)return;
+      a.seq=m.seq;
       a.input={x:m.x,y:m.y,gas:m.gas===true,brake:m.brake===true};a.lastInput=time;
       if(r.table&&m.hit===true)r.table.fire(.55,0,seat===1);
     }else if(r.kind==='beat'){
@@ -166,9 +166,10 @@ export function createArenaMatches({send,now=Date.now}){
       if(m.op!=='tap'||m.turn!==i||i>=5||a.turn>i)return;
       const at=time-r.start-i*pulseInterval-Math.min(110,Math.max(0,(p.rttMs||0)*.5));
       const error=Math.abs(pulsePosition(i,at));
+      a.seq=m.seq;
       a.turn=i+1;a.score+=error<.077?10:error<.19?3:0;publish(r,time);
     }else if(m.op==='play'&&r.current===seat&&time>=r.ready&&time<r.ready+30000&&m.turn===r.turn){
-      if(scoreAttempt(r,a,m,time,false))publish(r,time);
+      if(scoreAttempt(r,a,m,time,false)){a.seq=m.seq;publish(r,time);}
     }
   }
   function tick(room,time=now()){

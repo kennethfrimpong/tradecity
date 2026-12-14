@@ -18,6 +18,7 @@ import { boardReaction, boardSound } from '../src/recreation-sound.js';
 //   server → game   JSON {t:'welcome', id, room, cap}
 //                   JSON {t:'roster', players:[[id, name, look], …]}   when someone joins or leaves
 //                   binary snapshot, every TICK ms        see protocol.mjs
+import { admission } from './admission.mjs';
 import cluster from 'node:cluster';
 import http from 'node:http';
 import { createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
@@ -88,6 +89,7 @@ if (cluster.isPrimary) primary(); else worker();
 
 // ── The primary: hands out connections, gathers figures for /health. ──────────────────────────
 function primary() {
+  const gate=admission();
   const started = Date.now();
   const workers = new Map();   // worker id → { proc, players, seats, stats }
   const pending = new Map();
@@ -158,7 +160,8 @@ function primary() {
     });
     proc.on('message', message => {
       const w = workers.get(proc.id);
-      if (w && message?.t === 'load') { w.players = message.players; w.seats = message.seats; w.stats = message.stats; w.rooms = message.rooms ?? w.rooms; }
+      if(message?.t==='released')gate.release(message.lease,proc.id);
+      if (w && message?.t === 'load') { w.lastReport=Date.now(); w.players = message.players; w.seats = message.seats; w.stats = message.stats; w.rooms = message.rooms ?? w.rooms; }
       if (message?.t === 'room-ended') operations?.roomClosed(message.room, message.at);
       if (message?.t === 'moderated' && pending.get(message.request)?.worker === proc.id) pending.get(message.request).done(message.result);
       if (message?.t === 'voice-report') void saveVoiceReport(proc,message);
@@ -200,6 +203,7 @@ function primary() {
   for (let i = 0; i < WORKERS; i++) fork();
   // A worker that dies takes its rooms with it; the players' games reconnect on their own.
   cluster.on('exit', (proc, code, signal) => {
+    gate.lost(proc.id);
     workers.delete(proc.id);
     for (const [code, claim] of roomCodes) if (claim.worker === proc.id) roomCodes.delete(code);
     for (const [key, worker] of hostedRooms) if (worker === proc.id) hostedRooms.delete(key);
@@ -211,10 +215,11 @@ function primary() {
     if (!stopping) { console.error(`worker ${proc.id} exited (${signal || code}), starting another`); setTimeout(fork, 1000); }
   });
 
+  const ready=w=>w?.proc.isConnected()&&Date.now()-w.lastReport<5000;
   function pick() {
     let best = null;
     for (const w of workers.values()) {
-      if (!w.proc.isConnected()) continue;
+      if (!ready(w)) continue;
       // Prefer a worker with a free seat in an open room, the fuller the better; otherwise the emptiest.
       const score = w.seats > 0 ? 1e6 + w.players : -w.players;
       if (!best || score > best.score) best = { w, score };
@@ -252,6 +257,9 @@ function primary() {
     const cityCode = url.searchParams.get('privateCity');
     const headers = { 'sec-websocket-key': request.headers['sec-websocket-key'], 'sec-websocket-version': request.headers['sec-websocket-version'],
       upgrade: request.headers.upgrade, 'x-tradecity-country': request.headers['x-tradecity-country'] };
+    if(request.headers.upgrade?.toLowerCase()!=='websocket'||!/^([A-Za-z0-9+/]{22})==$/.test(headers['sec-websocket-key']??'')){socket.destroy();return;}
+    const lease=gate.take(request,socket,head,url);
+    if(!lease)return;
     if (cityCode !== null) {
       const allowed=studioCode.test(cityCode)?Boolean(DIRECTORY_URL&&REGION_KEY.length>=32):
         Boolean(REGION==='global'&&FEATURES_URL&&boutiqueKey&&paidCityCode.test(cityCode));
@@ -264,11 +272,11 @@ function primary() {
         const city=await loadPaidCity(cityCode);
         if (!city || socket.destroyed) { socket.destroy(); return; }
         const worker=workers.get(paidRoomWorkers.get(cityCode)?.worker) ?? [...workers.values()]
-          .filter(w=>w.proc.isConnected()).sort((a,b)=>a.players-b.players)[0];
-        if (!worker?.proc.isConnected()) { socket.destroy(); return; }
+          .filter(ready).sort((a,b)=>a.players-b.players)[0];
+        if (!ready(worker)) { socket.destroy(); return; }
         const revision=randomUUID();
         paidRoomWorkers.set(cityCode,{worker:worker.proc.id,revision});
-        worker.proc.send({t:'upgrade',city,revision,headers,head:head.toString('base64')},socket,error=>{if(error)socket.destroy();});
+        gate.handoff(lease,worker.proc,socket,{t:'upgrade',city,revision,headers,head:head.toString('base64')});
       } catch { socket.destroy(); }
       return;
     }
@@ -286,7 +294,7 @@ function primary() {
     const transfer = ticket && transfers.get(ticket);
     if (ticket && (!transfer || transfer.used || !transfer.target.proc.isConnected())) { socket.destroy(); return; }
     const w = transfer ? transfer.target : claim ? workers.get(claim.worker) : codeRoom ? workers.get(codeRoom.worker) : workers.get(hostedRooms.get(hostKey)) ?? pick();
-    if (!w) { socket.destroy(); return; }
+    if (!ready(w)) { socket.destroy(); return; }
     if (transfer) transfer.used = true;
     else if (claim) invitations.delete(invitedBy);
     else if (host) { hostClaims.set(host.claim, host.expires); hostedRooms.set(hostKey, w.proc.id); }
@@ -296,8 +304,8 @@ function primary() {
       w.players++;
     }
     socket.pause();
-    w.proc.send({ t: 'upgrade', headers, head: head.toString('base64'),
-      ticket: transfer ? ticket : null, invite: claim ? invitedBy : null, codeRoom: codeRoom?.room, host: host ? { key: hostKey, theme: host.theme } : null, moved: transfer?.player }, socket, error => { if (error) socket.destroy(); });
+    gate.handoff(lease,w.proc,socket,{ t: 'upgrade', headers, head: head.toString('base64'),
+      ticket: transfer ? ticket : null, invite: claim ? invitedBy : null, codeRoom: codeRoom?.room, host: host ? { key: hostKey, theme: host.theme } : null, moved: transfer?.player });
   });
   server.listen(PORT, process.env.ROOMS_BIND_HOST || undefined, () => console.log(`tradecity rooms on :${PORT}, ${WORKERS} workers, ${AUTO_CAPACITY} automatic, ${CAPACITY} total per room`));
   let checkingPaidRooms=false;
@@ -360,10 +368,10 @@ function primary() {
 
   // Every second the workers get the whole server's figures, so any of them can answer /health.
   setInterval(() => {
-    const all = [...workers.values()].filter(w => w.stats);
+    const all = [...workers.values()].filter(ready);
     const sum = key => all.reduce((n, w) => n + w.stats[key], 0);
     health = {
-      region:REGION, customCapacity:MAX_CUSTOM_CAPACITY, at: Date.now(), ok: all.length === WORKERS, workers: all.length, rooms: sum('rooms'), players: sum('players'),
+      admission:gate.stats(), skippedSnapshots:sum('skippedSnapshots'), region:REGION, customCapacity:MAX_CUSTOM_CAPACITY, at: Date.now(), ok: all.length === WORKERS, workers: all.length, rooms: sum('rooms'), players: sum('players'),
       capacity: CAPACITY, autoCapacity: AUTO_CAPACITY, automaticOpenSeats: all.reduce((total, worker) => total + worker.seats, 0),
       joined: sum('joined'), dropped: sum('dropped'),
       tickMs: Math.max(0, ...all.map(w => w.stats.tickMs)), lagMs: Math.max(0, ...all.map(w => w.stats.lagMs)),
@@ -376,7 +384,7 @@ function primary() {
   }, 1000);
 
   for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => {
-    stopping = true; server.close(); operations?.close();
+    stopping = true; gate.close(); server.close(); operations?.close();
     for (const w of workers.values()) w.proc.kill('SIGTERM');
     setTimeout(() => process.exit(0), 2500).unref();
     cluster.on('exit', () => { if (!Object.keys(cluster.workers).length) process.exit(0); });
@@ -432,7 +440,7 @@ async function worker() {
   let nextPlayer = 1, nextRoom = 1, access = defaultAccess;
   const canUseVoice = room => voiceEnabled && Boolean(boutiqueKey && FEATURES_URL) && access.nearbyVoice.enabled && room?.city?.voice!==false;
   const prefix = `w${cluster.worker.id}r`;
-  const stats = { joined: 0, dropped: 0, tickMs: 0, lagMs: 0, roomStarts:0, countryJoins:{} };
+  const stats = { skippedSnapshots:0, joined: 0, dropped: 0, tickMs: 0, lagMs: 0, roomStarts:0, countryJoins:{} };
   const voice = voiceWorker(send, (player, target, name, reason, targetAccount, details) => process.send({
     t: 'voice-report', returnTo: { room: player.room.id, player: player.id },
     report: { reporter:player.voice.id, reporterAccount:player.voice.account, reporterName:player.name, target,targetAccount,name,reason,details,room:player.room.id },
@@ -480,6 +488,13 @@ async function worker() {
     return true;
   }
   function send(socket, message) {
+    // Drop stale movement first. Preserve reliable events for short stalls.
+    if(socket.bufferedAmount>1024*1024){socket.terminate();return;}
+    if(message instanceof ArrayBuffer && socket.bufferedAmount>65536){
+      stats.skippedSnapshots++;
+      if(socket.player?.room)socket.player.room.dirty=true;
+      return;
+    }
     if (socket.readyState === 1) socket.send(typeof message === 'string' || message instanceof ArrayBuffer ? message : JSON.stringify(message));
   }
   // An emote (or a pet's bark or meow) goes to the players near the sender, at most about one a second.
@@ -527,7 +542,9 @@ async function worker() {
 
   function welcome(player) {
     const {room,socket}=player, cap=capacityOf(room);
-    send(socket,{ t:'welcome',id:player.id,room:room.id,roomName:displayName(room),code:room.code,city:room.city,
+    const entrySlot=room.entrySlot??0;
+    room.entrySlot=(entrySlot+1)%6;
+    send(socket,{ t:'welcome',entrySlot,id:player.id,room:room.id,roomName:displayName(room),code:room.code,city:room.city,
       resume:player.resume,cap,autoCap:room.city?cap:AUTO_CAPACITY,theme:room.host?.theme,voice:canUseVoice(room),
       maze:true,terrace:true,chairs:true,dining:true,parkEvents:true,hideSeek:true,fame:true,voiceAccount:Boolean(boutiqueKey&&FEATURES_URL) });
   }
@@ -713,6 +730,7 @@ async function worker() {
     }
     let message;
     try { message = JSON.parse(data); } catch { return; }
+    if(!message||typeof message.t!=='string'||message.t.length>64)return;
     if (message?.t === 'hi' && !player.name) {
       if (!applyPlayerProfile(player,message)) return;
       if(typeof message.recreationId==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(message.recreationId))
@@ -745,7 +763,7 @@ async function worker() {
     else if (typeof message?.t === 'string' && message.t.startsWith('chair-') && player.name && !huntActive(player)) { markActive(player); chairs.receive(player,message); }
     else if (typeof message?.t === 'string' && message.t.startsWith('table-') && player.name && !huntActive(player) && !player.parkEvent) { markActive(player); terrace.receive(player,message); }
     else if (typeof message?.t === 'string' && message.t.startsWith('park-') && player.name && !huntActive(player)) {markActive(player);recreation.receive(player,message);}
-    else if (typeof message?.t === 'string' && message.t.startsWith('maze-') && player.name && !huntActive(player) && !player.parkEvent) {markActive(player);maze.receive(player,message);}
+    else if (typeof message?.t === 'string' && message.t.startsWith('maze-') && player.name && !huntActive(player) && !player.parkEvent && !player.terraceTable) {markActive(player);maze.receive(player,message);}
     else if (typeof message?.t === 'string' && message.t.startsWith('voice-') && canUseVoice(player.room)){
       if(message.t==='voice-talk' && message.active===true && player.voice)markActive(player);
       voice.receive(player, message);
@@ -853,6 +871,8 @@ async function worker() {
   const wss = new WebSocketServer({ noServer: true, path: '/rooms', maxPayload: voiceEnabled ? 8192 : 1024, perMessageDeflate: false });
   function attach(socket, player) {
     socket.player = player;
+    const intro=setTimeout(()=>{if(!player.name)socket.close(4008,'Join timed out');},10000);
+    socket.once('close',()=>clearTimeout(intro));
     socket.on('message', (data, binary) => receive(player, data, binary));
     socket.on('pong', () => { player.alive = true; if (player.pingAt !== null) player.rttMs = Math.round(performance.now() - player.pingAt); });
     socket.on('close', code => {
@@ -867,6 +887,7 @@ async function worker() {
   }
   process.on('message', (message, socket) => {
     if (message?.t === 'upgrade' && socket) {
+      socket.once('close',()=>{if(process.connected)process.send({t:'released',lease:message.lease});});
       const reserved = message.ticket || message.invite;
       const target = message.city
         ? [...rooms.values()].find(room=>room.city?.code===message.city.code) ?? newRoom(null,message.city)

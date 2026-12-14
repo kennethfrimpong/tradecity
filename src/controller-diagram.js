@@ -3,7 +3,8 @@
 const left=[6,4,8,12,14,15,13,10],right=[7,5,9,3,2,1,0,11];
 export const positions=[...left,...right];
 export const contexts={
-  'On foot':['Interact / jump','Sit · back','Talk','Map','Voice chat','Accept cart','—','Run','Controls','Menu','Move','Look','Phone','Navigate','Navigate','Navigate'],
+  'On foot':['Interact / jump','Sit · back','Talk','Map','Voice chat','—','—','Run','Controls','Menu','Move','Look','Phone','Navigate','Navigate','Navigate'],
+  'Nkuto Haven':['Inspect / jump','Back','Browse all','Bag','Voice chat','Park / call cart','—','Run','Controls','Menu','Move','Look','Phone','Navigate','Navigate','Navigate'],
   'City Hunter':['Capture','Crouch','Power','Climb','Voice chat','Rally','—','Run','Controls','Round menu','Move','Look','Phone','Navigate','Navigate','Navigate'],
   'Karting':['Accelerate','Exit','Brake','Camera','Reset kart','—','Brake','Accelerate','Controls','—','Steer','—','—','—','Steer left','Steer right'],
   'Golf':['Swing','Return','Go to ball','Course view','Previous club','Next club','—','Swing','Controls','Leave round','Aim / power','Zoom','Power +','Power −','Aim left','Aim right'],

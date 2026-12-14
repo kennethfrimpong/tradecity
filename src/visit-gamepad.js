@@ -1,22 +1,24 @@
 import { activePad, controllerChange, controllerGlyph, controllerMenuInput } from './controller-setup.js';
 import {guideOpen,openGuide} from './controller-guide.js';
-const deadZone = .17;
-const axis = value => Math.abs(value ?? 0) <= deadZone ? 0 : Math.sign(value) * (Math.abs(value) - deadZone) / (1 - deadZone);
+import {axis} from './controller-bindings.js';
 
 export function createVisitGamepad(actions) {
   let active, previous = [], guided=false;
   const state = { x: 0, z: 0, lookX: 0, lookY: 0, sprint: false };
+  function release(){
+    if(active){actions.voice(false);actions.disconnect?.();}
+    active=null;previous=[];guided=false;
+    Object.assign(state,{x:0,z:0,lookX:0,lookY:0,sprint:false});
+  }
   function tick() {
+    if(document.hidden||!document.hasFocus()){release();return;}
     const pad = activePad();
-    if(pad?.index!==active?.index||pad?.id!==active?.id)controllerChange(pad);
-    if (!pad) {
-      if (active){actions.voice(false);actions.disconnect?.();}
-      active = null;
-      previous = [];
-      Object.assign(state, { x: 0, z: 0, lookX: 0, lookY: 0, sprint: false });
-      return;
+    if(pad?.index!==active?.index||pad?.id!==active?.id){
+      release();
+      controllerChange(pad);
+      if(pad)previous=pad.buttons.map(button=>button.pressed);
     }
-    if(active?.index!==pad.index||active?.id!==pad.id)previous=pad.buttons.map(button=>button.pressed);
+    if(!pad)return;
     active = pad;
     const buttons = pad.buttons.map(button => button.pressed);
     if(buttons[8]&&!previous[8]&&!guideOpen())openGuide(pad);
@@ -26,7 +28,12 @@ export function createVisitGamepad(actions) {
       Object.assign(state,{x:0,z:0,lookX:0,lookY:0,sprint:false});
       return;
     }
-    guided=false;
+    if(guided){
+      // On slow devices the first frame back may arrive after the grace period.
+      previous=buttons;
+      guided=buttons.some(Boolean);
+      return;
+    }
     const coach=document.querySelector('.coach[open]');
     if(coach){
       controllerMenuInput(coach,buttons,previous,()=>coach.close());
@@ -62,8 +69,8 @@ export function createVisitGamepad(actions) {
   function bump() {
     const motor = active?.vibrationActuator;
     if (motor?.playEffect && (!motor.effects || motor.effects.includes('dual-rumble'))) {
-      motor.playEffect('dual-rumble', { duration: 55, strongMagnitude: .12, weakMagnitude: .23 }).catch(() => {});
+      try{Promise.resolve(motor.playEffect('dual-rumble', { duration: 55, strongMagnitude: .12, weakMagnitude: .23 })).catch(()=>{});}catch{}
     }
   }
-  return { state, tick, bump, glyph:action=>active?controllerGlyph(action,active):null };
+  return { state, tick, release, bump, glyph:action=>active?controllerGlyph(action,active):null };
 }

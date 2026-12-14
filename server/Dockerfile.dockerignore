@@ -64,3 +64,4 @@
 !src/city-roads.js
 !src/market-walk.js
 !server/city-cover.json
+!server/admission.mjs

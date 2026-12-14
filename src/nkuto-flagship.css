@@ -13,7 +13,7 @@
 .haven-service .ui-icon{width:17px;height:17px}
 .haven-service button:hover,.haven-service button:focus-visible{color:white;background:#422916}
 .haven-service button:focus-visible{outline:3px solid #f7c656}
-@media(max-width:680px){
-  .haven-service:not([hidden]){top:calc(env(safe-area-inset-top,0px) + 68px);width:max-content;font-size:12px}
+@media(max-width:960px),(pointer:coarse){
+  .haven-service:not([hidden]){top:max(var(--room-end,104px),calc(env(safe-area-inset-top,0px) + 68px));width:max-content;font-size:12px}
   .haven-service button{padding:6px clamp(6px,2.6vw,12px);gap:5px}
 }

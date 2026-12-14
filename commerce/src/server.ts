@@ -1,3 +1,4 @@
+import { operationalLog } from './operational-log.ts';
 // Starts the commerce API: config, database (migrated), providers, routes, background jobs.
 import { serve } from '@hono/node-server';
 import { createApp, type Deps } from './app.ts';
@@ -12,7 +13,7 @@ import { routes } from './routes.ts';
 const config = loadConfig();
 const db = await openDatabase(config);
 await migrate(db.sql, console.log);
-const log = (message: string, detail?: Record<string, unknown>) => console.log(JSON.stringify({ at: new Date().toISOString(), message, ...detail }));
+const log = (message: string, detail?: Record<string, unknown>) => console.log(operationalLog(message,detail));
 const mutedMail = { async send() {} };
 const loginMail = config.preview && !config.previewEmailAccounts ? mutedMail : mailDriver(config.email);
 const deps: Deps = {

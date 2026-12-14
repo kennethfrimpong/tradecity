@@ -43,6 +43,14 @@ export function flagshipStore(scene,retail,browse,chime){
   const all=action('catalogue','Browse all',()=>browse());
   const hud=h('aside.haven-service',{hidden:true,'aria-label':'Nkuto Haven shopping'},all,cart,bag);
   document.body.append(hud);
+  const location=document.querySelector('.visit-location');
+  if(location){
+    // The room, order, queue and FPS badges reflow with the language and safe area.
+    const observer=new ResizeObserver(()=>{
+      hud.style.setProperty('--room-end',Math.ceil(location.getBoundingClientRect().bottom+10)+'px');
+    });
+    observer.observe(location);
+  }
   let following=false,inside=false,near;
   function setCart(want){
     following=want;
@@ -85,7 +93,10 @@ export function flagshipStore(scene,retail,browse,chime){
         chime();
         setCart(true);
       }else if(!entered&&inside)setCart(false);
-      inside=entered;hud.hidden=!inside||!free;near=null;
+      inside=entered;
+      const hide=!inside||!free;
+      if(hud.hidden!==hide)hud.hidden=hide;
+      near=null;
       if(!root.visible)return;
       tickShoppers(dt,v);
       guide.tick(Math.min(.06,dt),v,Math.PI/2-p.yaw);

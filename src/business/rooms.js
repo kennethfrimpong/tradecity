@@ -70,6 +70,10 @@ function capacityPanel(data) {
   const target = h('input', { type: 'number', min: 0, max: 100000, value: Math.max(data.projectedPeak ?? 0, data.observedPeak + data.capacity) });
   const output = h('output', { 'aria-live': 'polite' });
   function estimate() {
+    if(data.admission && target.valueAsNumber>data.admission.limit){
+      output.textContent=count(target.valueAsNumber-data.admission.limit)+' over the node limit. Add server capacity before opening more rooms.';
+      return;
+    }
     const additional = Math.ceil(Math.max(0, target.valueAsNumber - data.players - open) / automatic);
     output.textContent = Number.isFinite(additional) ? `${count(additional)} additional ${additional === 1 ? 'room' : 'rooms'}` : 'Enter a player count';
   }
@@ -77,6 +81,9 @@ function capacityPanel(data) {
   estimate();
   return section('Room capacity', null,
     h('div.ops-system-grid', stat('Seats per room', count(data.capacity)), stat('Automatic seats per room', count(automatic)), stat('Open automatic seats', count(open)), stat('Observed peak players', count(data.observedPeak))),
+    data.admission&&h('div.ops-system-grid',
+      stat('Node limit',count(data.admission.limit)),stat('Waiting',count(data.admission.waiting)),
+      stat('Unclaimed passes',count(data.admission.held)),stat('Refused since restart',count(data.admission.rejected))),
     h('div.ops-capacity', h('p.muted', `${count(data.samples)} one-minute samples collected since ${clock(data.since)}.`),
       h('p', data.projectedPeak === null ? 'A 30-minute estimate appears after 10 samples.' : `30-minute trend estimate: ${count(data.projectedPeak)} concurrent players.`),
       field('Target concurrent players', target), output,
