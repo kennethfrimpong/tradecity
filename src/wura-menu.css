@@ -149,3 +149,19 @@
     & .wura-tools span {display:none}
   }
 }
+#shop-counter.wura-open[open] {
+  & .ww-mode {border-radius:18px}
+  & .ww-mode button {flex-direction:column;gap:1px;border-radius:14px;font-size:14px;line-height:1.15;min-height:52px;font-weight:750}
+  & .ww-mode button span {display:block;font-size:12px;font-weight:500;margin-top:3px}
+  & .ww-mode button:last-child[aria-pressed=true] {background:#135243}
+  & .ww-gift {display:flex;gap:6px;align-items:center;justify-content:space-between;color:#114839;
+    border:1px solid #90b8a8;background:#eff6f0;padding:9px 15px}
+  & .ww-gift span {font-size:12px;font-weight:500}
+}
+#shop-counter.ww-direct.real-counter[open] {
+  & .ww-match {display:block;letter-spacing:.2em;text-align:center;color:#154b34;background:#e1eee4;border-radius:12px;font-size:24px;padding:10px}
+  & .real-actions {flex-wrap:wrap}
+  & .real-actions:has(> :nth-child(3)) {display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  & .real-actions:has(> :nth-child(3)) button {padding:10px;font-size:14px}
+  & .real-actions:has(> :nth-child(3)) button:first-child {grid-row:2;grid-column:1/-1;background:transparent;border-color:transparent}
+}

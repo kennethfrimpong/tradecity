@@ -1,3 +1,4 @@
+import { kitchen } from './test-kitchen.js';
 import { adPlacements } from './ad-placements.js';
 import { engagement } from './engagement.js';
 // TradeCity admin: onboarding vendors by hand into shops in the street, how each gets paid,
@@ -44,6 +45,7 @@ async function start() {
   if (!me.user) return signInCard(app, { title: 'TradeCity admin', intro: 'Sign in with your admin phone number or email.', onSignedIn: start });
   if (!me.user.isAdmin) return clear(app, h('section.signin.board', signInBrand(), h('h1', 'Admin access required'), h('p', 'Sign in with an administrator account.'),
     h('button.secondary', { onclick: signOut }, 'Sign out')));
+  if(me.preview)pages.kitchen=['Test kitchen','◷','Simulated orders only. Accept, prepare and hand off each ticket.'];
   const nav = key => h('a.ops-nav-link', { href: `#${key}`, dataset: { tab: key }, onclick: event => {
     event.preventDefault(); go(key);
   } }, h('span.ops-nav-icon', { 'aria-hidden': 'true' }, pages[key][1]), pages[key][0]);
@@ -58,7 +60,7 @@ async function start() {
       } }, 'Sections')),
   h('nav.ops-nav', { id: 'ops-navigation', 'aria-label': 'Studio navigation' }, nav('overview'),
     h('div.ops-nav-group', h('span', 'Platform'), nav('people'), nav('rooms'), nav('voice'), nav('features'), nav('system')),
-    h('div.ops-nav-group', h('span', 'Commerce'), nav('stores'), nav('analytics'), nav('homepage'), nav('ads'), nav('orders'), nav('money'), nav('applications'))),
+    h('div.ops-nav-group', h('span', 'Commerce'), nav('stores'), nav('analytics'), nav('homepage'), nav('ads'), nav('orders'), me.preview?nav('kitchen'):null, nav('money'), nav('applications'))),
   h('footer.ops-account', h('span.ops-avatar', { 'aria-hidden': 'true' }, (me.user.name ?? signedIn).slice(0, 2).toUpperCase()),
     h('div', h('strong', 'Administrator'), h('small', { title: signedIn }, signedIn))));
   const topbar = h('header.ops-topbar',
@@ -113,6 +115,7 @@ function show(next, moveFocus = false) {
     analytics: () => engagement(target, days),
     ads: () => adPlacements(target),
     orders: () => ordersTab(target),
+    kitchen: () => kitchen(target,openOrder),
     money: () => moneyTab(target),
     applications: () => applicationsTab(target),
     system: () => system(target),

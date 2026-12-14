@@ -1,6 +1,7 @@
 // Orders from three sides: the shopper (checkout, paying, their orders), the vendor (taking
 // orders through to collected or delivered, and their sales), and the admin (every order,
 // payouts to managed vendors, commission statements for own-Paystack vendors).
+import { treatRoutes, forCheckout, redeem } from './treats.ts';
 import { z } from 'zod';
 import type { Context } from 'hono';
 import type { AppEnv, Deps, Route } from '../app.ts';
@@ -52,16 +53,18 @@ async function orderView(deps: Deps, where: { code: string; userId?: number; ven
   const items = await sql`select product_id as "productId", name, unit, price_pesewas as price, qty from order_items where order_id = ${o.id} order by name`;
   const events = await sql`select to_status as status, actor, note, at from order_events where order_id = ${o.id} order by at, id`;
   const [refundRow] = await sql`select r.status from refunds r join payments p on p.id = r.payment_id where p.order_id = ${o.id} order by r.id desc limit 1`;
+  const privateGift = o.is_treat && where.userId !== undefined;
   return {
-    code: o.code, status: o.status as Status, store: o.store, slot: o.slot_id, vendorId: o.vendor_id,
-    fulfilment: o.fulfilment, zone: o.zone_name, address: o.address, contactPhone: o.contact_phone, note: o.note,
+    treat: o.is_treat, code: o.code, status: o.status as Status, store: o.store, slot: o.slot_id, vendorId: o.vendor_id,
+    fulfilment: o.fulfilment, zone: privateGift ? null : o.zone_name, address: privateGift ? null : o.address,
+    contactPhone: privateGift ? null : o.contact_phone, note: privateGift ? null : o.note,
     pickup: o.fulfilment === 'pickup' ? { address: o.pickup_address, notes: o.pickup_notes } : null,
     items, subtotal: o.subtotal_pesewas, deliveryFee: o.delivery_fee_pesewas, total: o.total_pesewas,
     commission: o.commission_pesewas, fees: o.fees_pesewas, vendorShare: o.vendor_share_pesewas, payoutMode: o.payout_mode,
     refund: refundRow?.status ?? null,
     shopper: { name: o.shopper_name, phone: o.shopper_phone, email: o.shopper_email },
     createdAt: o.created_at, paidAt: o.paid_at, expiresAt: o.status === 'pending_payment' ? o.expires_at : null,
-    events,
+    events: privateGift ? events.map(e=>({...e,note:null})) : events,
   };
 }
 
@@ -76,18 +79,29 @@ const LISTS: Record<string, Status[]> = {
 export const orderRoutes: Route = (app, deps: Deps) => {
   const { sql } = deps;
 
+  treatRoutes(contactPhone)(app,deps);
+
   // ── Shopper ─────────────────────────────────────────────────────────────────────────────
   app.post('/orders', async c => {
     const user = requireUser(c);
-    const input = checkoutInput.parse(await c.req.json());
+    const raw = await c.req.json();
+    const gift = raw?.treatId === undefined ? null : redeem.parse(raw);
+    const treat = gift ? await forCheckout(deps,user.id,gift.treatId) : null;
+    const input = checkoutInput.parse(treat ? {
+      ...treat.details, vendorId:treat.vendorId, items:treat.items, expectedTotal:gift!.expectedTotal
+    } : raw);
     await limit(sql, deps, `order:${user.id}`, 10, 3_600_000);
     await limit(sql, deps, `order-ip:${clientIp(c)}`, 30, 3_600_000);
-    const phone = contactPhone(input.contactPhone), now = deps.now();
+    const now = deps.now();
     const [store] = await storeViews(sql, now, { vendorId: input.vendorId, live: true });
     if (!store) throw notFound('That store isn’t taking orders on TradeCity right now.');
     if (!store.acceptingOrders) throw conflict('not_accepting', `${store.name} isn’t taking orders right now.`);
     if (!store.open) throw conflict('closed', `${store.name} is closed right now.`);
 
+    // The preview kitchen never needs a real customer address or phone.
+    const sample = deps.config.preview && store.slot === 'ama';
+    const phone = contactPhone(sample ? '0200000000' : input.contactPhone);
+    if (sample && input.fulfilment==='delivery') input.address='12 Sample Street';
     let zone: { id: number; name: string; fee: number } | null = null;
     if (input.fulfilment === 'pickup' && !store.pickup.enabled) throw badRequest('no_pickup', `${store.name} doesn’t offer pickup.`);
     if (input.fulfilment === 'delivery') {
@@ -110,6 +124,9 @@ export const orderRoutes: Route = (app, deps: Deps) => {
 
     const [vendor] = await sql<{ payout_mode: string; commission_bps: number; fee_bearer: string }[]>`select payout_mode, commission_bps, fee_bearer from vendors where id = ${store.vendorId}`;
     const deliveryFee = zone?.fee ?? 0, total = subtotal + deliveryFee, commission = commissionOf(subtotal, vendor.commission_bps);
+    if (treat && (store.slot !== 'ama' || !/^waakye wura\b/i.test(store.name) || treat.fee !== deliveryFee ||
+      items.some(({product},i) => treat.items[i].price !== product.price || treat.items[i].name !== product.name)))
+      throw conflict('meal_changed','The menu or delivery fee changed. Cancel this treat and start again.');
     if (input.expectedTotal !== undefined && input.expectedTotal !== total)
       throw conflict('total_changed', 'The price or delivery fee changed. Refresh the menu and check your order again.');
     const order = await sql.begin(async tx => {
@@ -124,10 +141,17 @@ export const orderRoutes: Route = (app, deps: Deps) => {
           and status in ${tx(OPEN)} and (status <> 'pending_payment' or expires_at > ${now})`;
         if (work.count >= policy.max_open_orders) throw conflict('store_busy', `${store.name} has reached its order limit. Please check back shortly.`);
       }
+      if (gift) {
+        const [locked] = await tx`select recipient_id from meal_treats where id=${gift.treatId} and sender_id=${user.id}
+          and recipient_id is not null and expires_at>${deps.now()} and order_id is null for update`;
+        if (!locked) throw conflict('treat_closed','This invitation is no longer available.');
+        const [restricted] = await tx`select 1 from vendor_voice_blocks where vendor_id=${store.vendorId} and shopper_id=${locked.recipient_id}`;
+        if (restricted) throw forbidden('This treat is unavailable.');
+      }
       let created: OrderRow | undefined;
       for (let attempt = 0; !created && attempt < 5; attempt++) {
         [created] = await tx<OrderRow[]>`insert into orders ${tx({
-          code: 'TC-' + readableCode(), user_id: user.id, vendor_id: store.vendorId, status: 'pending_payment', fulfilment: input.fulfilment,
+          code: 'TC-' + readableCode(), is_treat: Boolean(gift), user_id: user.id, vendor_id: store.vendorId, status: 'pending_payment', fulfilment: input.fulfilment,
           zone_id: zone?.id ?? null, zone_name: zone?.name ?? null, address: input.fulfilment === 'delivery' ? input.address : null,
           contact_phone: phone, note: input.note || null, subtotal_pesewas: subtotal, delivery_fee_pesewas: deliveryFee, total_pesewas: total,
           payout_mode: vendor.payout_mode, commission_bps: vendor.commission_bps, commission_pesewas: commission, fee_bearer: vendor.fee_bearer,
@@ -135,6 +159,7 @@ export const orderRoutes: Route = (app, deps: Deps) => {
         })} on conflict (code) do nothing returning *`;
       }
       if (!created) throw new Error('could not make a unique order code');
+      if (gift) await tx`update meal_treats set order_id=${created.id},private_details=null,token_enc='' where id=${gift.treatId}`;
       await tx`insert into vendor_customer_visits (vendor_id,shopper_id,name,last_seen)
         values (${store.vendorId},${user.id},${user.name??'Shopper #'+user.id},${now})
         on conflict (vendor_id,shopper_id) do update set last_seen=excluded.last_seen`;
@@ -283,6 +308,21 @@ export const orderRoutes: Route = (app, deps: Deps) => {
     return c.json(await sales(vendorId));
   });
 
+  // Stream only confirmed test tickets to the protected Studio kitchen.
+  if (deps.config.preview && !deps.config.production) {
+    app.get('/admin/test-kitchen',async c=>{
+      requireAdmin(c);
+      const [store]=await sql`select id from vendors where slug='wura-preview' and slot_id='ama'`;
+      if(!store)throw notFound('The test kitchen has not been provisioned yet.');
+      const orders=await sql`select o.code,o.status,o.is_treat as treat,o.fulfilment,o.total_pesewas as total,
+        o.delivery_fee_pesewas as fee,o.paid_at as "paidAt",o.zone_name as zone,o.address,o.contact_phone as phone,o.note,
+        (select json_agg(json_build_object('name',name,'qty',qty) order by name) from order_items where order_id=o.id) as items
+        from orders o where o.vendor_id=${store.id} and o.paid_at is not null
+        and (o.status in ('paid','accepted','ready','out_for_delivery') or o.updated_at>${new Date(deps.now().getTime()-86400000)})
+        order by o.paid_at asc`;
+      return c.json({orders});
+    });
+  }
   // ── Admin ───────────────────────────────────────────────────────────────────────────────
   app.get('/admin/orders', async c => {
     requireAdmin(c);

@@ -38,6 +38,7 @@ export async function expireOrders(deps: Deps): Promise<number> {
 
 export async function tidy(deps: Deps) {
   const old = new Date(deps.now().getTime() - 2 * 86_400_000);
+  await deps.sql`delete from meal_treats where (order_id is null and expires_at <= ${deps.now()}) or expires_at < ${old}`;
   await deps.sql`delete from rate_events where at < ${old}`;
   await deps.sql`delete from login_codes where created_at < ${old}`;
   await deps.sql`delete from sessions where expires_at < ${deps.now()}`;

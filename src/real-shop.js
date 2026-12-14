@@ -3,6 +3,7 @@
 // and pays through Paystack. Real orders never touch the play wallet. "My orders" follows
 // them afterwards. Vendor text is always set as text, never as HTML.
 import './real-shop.css';
+import { senderPanel } from './meal-invite.js';
 import { mealNotice } from './wura-packs.js';
 import { kioskShelf, kioskState, productGroup, warmKiosk } from './store-kiosk.js';
 import { uploadedThumbnail } from './store-photos.js';
@@ -43,7 +44,7 @@ function paystackPopup() {
 
 export function createRealCounter(dialog, viewOrder, shopHelp, cue = () => {}) {
   const pending = new Map();
-  let store,view,shelf,catalog,identity,returnToMenu;
+  let store,view,shelf,catalog,identity,returnToMenu,treat;
   const active = () => pending.get(store?.vendorId);
   const redraw = attempt => { if (active() === attempt && view === 'paying') draw(); };
   const basket = () => { if (!baskets.has(store.vendorId)) baskets.set(store.vendorId, new Map()); return baskets.get(store.vendorId); };
@@ -92,10 +93,12 @@ export function createRealCounter(dialog, viewOrder, shopHelp, cue = () => {}) {
       if(returnToMenu)return returnToMenu();
       view = 'browse'; draw();
     } }));
+    // A different tab may have switched accounts since the last checkout.
+    me=null;
     whoAmI().then(user => {
       if (dialog.open && dialog.contains(body)) user ? details(body, footer, user) : signIn(body, footer);
     }).catch(e => clear(body, h('p.real-error', e.message)));
-    return [head(store.name, 'Checkout'), help, body, footer];
+    return [head(store.name, treat?'Treat a friend':'Checkout'), help, body, footer];
   }
 
   // Signing in shouldn't hide what you're about to buy.
@@ -143,6 +146,8 @@ export function createRealCounter(dialog, viewOrder, shopHelp, cue = () => {}) {
   }
 
   function details(body, footer, user) {
+    if(treat) return senderPanel({body,footer,preview,store,items:lines().map(l=>({productId:l.id,qty:l.qty})),
+      summary:basketSummary(),submit:placeOrder,back:returnToMenu});
     const zones = store.delivery.enabled ? store.delivery.zones : [];
     const ways = [store.pickup.enabled && 'pickup', zones.length && 'delivery'].filter(Boolean);
     let way = ways[0];
@@ -171,22 +176,12 @@ export function createRealCounter(dialog, viewOrder, shopHelp, cue = () => {}) {
         w === 'pickup' ? 'Pickup' : 'Delivery'))) : null;
     const form = h('form.real-form', { id: 'real-checkout-form', onsubmit: async e => {
       e.preventDefault();
-      if (active()) return;
-      const attempt = { vendorId: store.vendorId, error: '', busy: true };
-      pending.set(attempt.vendorId, attempt);
-      view = 'paying';
       const items = lines().map(l => ({ productId: l.id, qty: l.qty }));
-      draw();
-      try {
-        const r = await api('/orders', { method: 'POST', body: {
-          vendorId: attempt.vendorId, items, expectedTotal: subtotal()+fee(), fulfilment: way,
-          zoneId: way === 'delivery' ? Number(zone.value) : undefined, address: way === 'delivery' ? address.value : undefined,
-          contactPhone: phone.value, note: note.value || undefined,
-        } });
-        attempt.code = r.code;
-        await startPaying(attempt, r);
-      } catch (err) { attempt.error = err.message; if(active()===attempt&&dialog.open)cue('order-failed'); }
-      finally { attempt.busy = false; redraw(attempt); }
+      await placeOrder({
+        vendorId: store.vendorId, items, expectedTotal: subtotal()+fee(), fulfilment: way,
+        zoneId: way === 'delivery' ? Number(zone.value) : undefined, address: way === 'delivery' ? address.value : undefined,
+        contactPhone: phone.value, note: note.value || undefined,
+      });
     } }, h('h2', 'Pickup or delivery'), choice, where, h('label', preview ? 'Sample contact phone' : 'Contact phone', phone),
       service ? h('label', 'When would you like it?', note)
         : h('details.real-note-field', h('summary', 'Add a note'), h('label', 'Note for the store', note)),
@@ -196,6 +191,20 @@ export function createRealCounter(dialog, viewOrder, shopHelp, cue = () => {}) {
     clear(body, form);
     footer.append(pay);
     refresh();
+  }
+
+  async function placeOrder(payload) {
+    if (active()) return;
+    const attempt = { vendorId: store.vendorId, error: '', busy: true };
+    pending.set(attempt.vendorId, attempt);
+    view = 'paying';
+    draw();
+    try {
+      const r = await api('/orders', { method: 'POST', body: payload });
+      attempt.code = r.code;
+      await startPaying(attempt, r);
+    } catch (err) { attempt.error = err.message; if(active()===attempt&&dialog.open)cue('order-failed'); }
+    finally { attempt.busy = false; redraw(attempt); }
   }
 
   // Paystack's popup on the real service; on this machine's stand-in, its own test page.
@@ -282,9 +291,9 @@ export function createRealCounter(dialog, viewOrder, shopHelp, cue = () => {}) {
     return [head(`Order ${o.code}`, placed ? 'Order placed' : 'Order status'), content(
       h('div.real-receipt-meta', h('strong', o.store), chip(o.status)),
       h('ul.real-summary', o.items.map(i => h('li', h('span', `${i.qty} × ${i.name}`), h('span', cedis(i.price * i.qty)))),
-        o.deliveryFee ? h('li', h('span', `Delivery · ${o.zone}`), h('span', cedis(o.deliveryFee))) : null,
+        o.deliveryFee ? h('li', h('span', `Delivery${o.zone?' · '+o.zone:''}`), h('span', cedis(o.deliveryFee))) : null,
         h('li.total', h('span', preview ? 'Test total' : 'Total paid'), h('span', cedis(o.total)))),
-      placed ? h('p.real-hint', o.fulfilment === 'pickup' ? `Pickup${o.pickup?.address ? ` at ${o.pickup.address}` : ' at the store'}` : `Delivery to ${o.address}`) : null),
+      placed ? h('p.real-hint', o.treat?'Your friend can track this meal from the invitation.':o.fulfilment === 'pickup' ? `Pickup${o.pickup?.address ? ` at ${o.pickup.address}` : ' at the store'}` : `Delivery to ${o.address}`) : null),
     actions(secondary(returnToMenu ? (dialog.closest('.at-supper')?'Back to table':'Back to restaurant') : 'Back to street', { 'data-close': '' }), h('button.district-primary', { onclick: () => {
       dialog.close();
       viewOrder(o.code);
@@ -300,7 +309,8 @@ export function createRealCounter(dialog, viewOrder, shopHelp, cue = () => {}) {
   });
   return {
     prepare(shop) { warmKiosk(realShelf(shop)); },
-    open(shop, items, branding, returnMenu) {
+    open(shop, items, branding, returnMenu, gift=false) {
+      treat=gift;
       returnToMenu=returnMenu;
       store={...shop.real,serviceArea:shopServiceArea(shop)};shelf=realShelf(shop);catalog=kioskState();identity=branding;
       dialog.classList.add('real-counter','store-kiosk');
@@ -357,9 +367,9 @@ export function createMyOrders(dialog, onClose) {
     if (!changed(request, o)) return;
     clear(dialog, head(o.store), h('p', h('b', o.code), ' ', chip(o.status)),
       h('ul.real-summary', o.items.map(i => h('li', h('span', `${i.qty} × ${i.name}`), h('span', cedis(i.price * i.qty)))),
-        o.deliveryFee ? h('li', h('span', `Delivery · ${o.zone}`), h('span', cedis(o.deliveryFee))) : null,
+        o.deliveryFee ? h('li', h('span', `Delivery${o.zone?' · '+o.zone:''}`), h('span', cedis(o.deliveryFee))) : null,
         h('li.total', h('span', 'Total'), h('span', cedis(o.total)))),
-      o.fulfilment === 'pickup' ? h('p.real-hint', 'Pickup', o.pickup?.address ? ` at ${o.pickup.address}` : '', o.pickup?.notes ? `. ${o.pickup.notes}` : '') : h('p.real-hint', `Delivery to ${o.address}`),
+      o.treat ? h('p.real-hint','Treat for a friend · '+o.fulfilment) : o.fulfilment === 'pickup' ? h('p.real-hint', 'Pickup', o.pickup?.address ? ` at ${o.pickup.address}` : '', o.pickup?.notes ? `. ${o.pickup.notes}` : '') : h('p.real-hint', `Delivery to ${o.address}`),
       o.refund ? h('p.real-hint', `Refund: ${o.refund === 'processed' ? 'sent back to you' : o.refund}`) : null,
       h('ol.real-timeline', o.events.map(e => h('li', h('b', SHOPPER_STATUS[e.status] ?? e.status), h('small', new Date(e.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))))),
       h('footer.atlas-foot', h('button', { onclick: () => navigate() }, 'All orders'), h('span')));

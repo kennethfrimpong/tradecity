@@ -52,12 +52,12 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp,cue) {
     dialog.replaceChildren(h('p','Opening the menu…'),closeButton());
     try{
       const {tastingMenu}=await import('./wura-menu.js');
-      if(dialog.open&&token===session)haven=tastingMenu(dialog,practice,cue,{table,store:shop.real,restore,checkout(items){
+      if(dialog.open&&token===session)haven=tastingMenu(dialog,practice,cue,{table,store:shop.real,restore,checkout(items,treat=false){
         if(token!==session||!shop.real)return;
         endVisit();view='real';
         real.open(shop,items,identity,()=>{
           real.close();view='brand';dialog.classList.add('store-kiosk');openMenu(table,items);
-        });
+        },treat);
       }});
     }catch(error){
       if(token!==session||!dialog.open)return;

@@ -14,8 +14,11 @@ export function personalCheck({table,store,checkout,restore,atTable,changeMode,c
   const draft=new Map(restore?.map(({productId,qty})=>[productId,qty]));
   const area=h('div.ww-check'),summary=h('div.ww-bill'),amount=h('p.wura-note',{role:'status'});
   const bar=h('div.ww-mode');
-  const seat=btn('Table service',()=>changeMode(true)),order=btn('Pickup & delivery',()=>changeMode(false));
-  if(table)bar.append(seat,order);
+  const seat=btn('Dine in-game',()=>changeMode(true)),order=btn('Order in real life',()=>changeMode(false));
+  seat.append(h('span','Play money'));
+  order.append(h('span',!store?'Offline':store.preview?'Test · No charge':'Pickup & delivery'));
+  if(table)bar.append(seat);
+  bar.append(order);
   function review(){
     const bill=checkFor(item,drink);
     if(!bill)return;
@@ -73,17 +76,21 @@ export function personalCheck({table,store,checkout,restore,atTable,changeMode,c
     more.disabled=qty>=Math.min(20,product.stock??20);
     const lines=store.products.filter(p=>draft.has(p.id));
     const total=lines.reduce((n,p)=>n+p.price*draft.get(p.id),0);
+    const selection=()=>lines.map(p=>({productId:p.id,qty:draft.get(p.id)}));
     const go=btn((store.preview?'Test checkout':'Checkout')+'  ·  '+cedis(total),()=>{
-      checkout(lines.map(p=>({productId:p.id,qty:draft.get(p.id)})));
+      checkout(selection());
     },'.wura-order');
     const ready=store.open&&store.acceptingOrders&&feature('ordering').enabled&&
       (store.pickup.enabled||store.delivery.enabled&&store.delivery.zones.length);
     go.disabled=!lines.length||!ready;go.hidden=!lines.length;
+    const treat=btn('Treat a friend',()=>checkout(lines.length?selection():[{productId:product.id,qty:1}],true),'.ww-gift');
+    treat.disabled=!ready||(!lines.length&&product.stock===0);
+    treat.append(h('span',lines.length?'Send this basket':'Send this item'));
     less.hidden=!qty;
     if(!qty)more.className='wura-add';
     summary.replaceChildren(h('div.ww-row',less,h('b',qty?qty+' in my order':product.stock===0?'Sold out':cedis(product.price)),more),
-      ...lines.map(p=>line(draft.get(p.id)+' × '+p.name,cedis(p.price*draft.get(p.id)))),go,
-      h('p.wura-note',!ready?'The kitchen is not taking orders right now.':store.preview?'Test order only. No money will be charged.':'Your own order · Check collection options and fees before payment.'));
+      ...lines.map(p=>line(draft.get(p.id)+' × '+p.name,cedis(p.price*draft.get(p.id)))),go,treat,
+      h('p.wura-note',!ready?'The kitchen is not taking orders right now.':store.preview?'Test kitchen · No charge or actual delivery.':'Your own order · Check collection options and fees before payment.'));
   }
   return {area,bar,set(index){if(item!==index)drink=false;item=index;draw();}};
 }

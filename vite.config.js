@@ -24,7 +24,7 @@ export default defineConfig({
   plugins:[phonePreview(),rapierWasmFile(),wooSandbox()],
   base: './',
   build: { rollupOptions: { input: {
-    main: 'index.html', vendor: 'vendor.html', admin: 'admin.html', homePreview: 'home-preview.html',
+    main: 'index.html', treat: 'treat.html', vendor: 'vendor.html', admin: 'admin.html', homePreview: 'home-preview.html',
     catalogPreview: 'catalog-preview.html', petPreview: 'pet-preview.html',
     shops: 'shops/index.html', games: 'games/index.html', oware: 'games/oware/index.html', ludo: 'games/ludo/index.html',
     checkers: 'games/checkers/index.html', chess: 'games/chess/index.html',
