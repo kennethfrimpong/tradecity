@@ -49,7 +49,10 @@ $order=new class{
     function payment_complete($r){$this->paid++;}
 };
 $gateway=(object)['enabled'=>'yes','testmode'=>false,'split_payment'=>false,'secret_key'=>'sk_live_'.'fixture'];
-require __DIR__.'/nkuto-checkout/nkuto-checkout.php';
+if(in_array('--universal',$argv,true)){
+    require __DIR__.'/tradecity-commerce/tradecity-commerce.php';
+    class_alias('TC_Store','TC_Haven');
+}else require __DIR__.'/nkuto-checkout/nkuto-checkout.php';
 $start=new ReflectionMethod('TC_Haven','begin_payment');
 $r=$start->invoke(null,$order,$gateway);
 check($r['state']==='pending'&&$r['accessCode']==='fixture-001','start');

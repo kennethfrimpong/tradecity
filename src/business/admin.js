@@ -1,3 +1,4 @@
+import {wooEditor} from './woo.js';
 import { kitchen } from './test-kitchen.js';
 import { adPlacements } from './ad-placements.js';
 import { engagement } from './engagement.js';
@@ -23,6 +24,7 @@ const pages = {
   overview: ['Overview', '▤', 'Commerce activity, queues and service health.'],
   audience: ['Audience', '◉', 'Where people enter the city and what they do during their visit.'],
   people: ['People', '◎', 'Commerce accounts, store access and open sessions.'],
+  woo: ['WooCommerce', '▣', 'Connect a merchant, check inventory and publish a collection.'],
   homepage: ['Homepage', '▤', 'Choose the storefronts and activities visitors see worldwide or in one country.'],
   features: ['Features', '◇', 'Set feature availability and messages shown to players.'],
   rooms: ['Rooms', '▧', 'Inspect live rosters, moderate connections and plan room capacity.'],
@@ -64,7 +66,7 @@ async function start() {
       } }, 'Sections')),
   h('nav.ops-nav', { id: 'ops-navigation', 'aria-label': 'Studio navigation' }, nav('overview'),
     h('div.ops-nav-group', h('span', 'Platform'), nav('audience'), nav('people'), nav('usernames'), nav('rooms'), nav('voice'), nav('features'), nav('system')),
-    h('div.ops-nav-group', h('span', 'Commerce'), nav('stores'), nav('analytics'), nav('homepage'), nav('ads'), nav('bookings'), nav('sms'), nav('orders'), me.preview?nav('kitchen'):null, nav('money'), nav('applications'))),
+    h('div.ops-nav-group', h('span', 'Commerce'), nav('stores'), nav('analytics'), nav('homepage'), nav('woo'), nav('ads'), nav('bookings'), nav('sms'), nav('orders'), me.preview?nav('kitchen'):null, nav('money'), nav('applications'))),
   h('footer.ops-account', h('span.ops-avatar', { 'aria-hidden': 'true' }, (me.user.name ?? signedIn).slice(0, 2).toUpperCase()),
     h('div', h('strong', 'Administrator'), h('small', { title: signedIn }, signedIn))));
   const topbar = h('header.ops-topbar',
@@ -115,6 +117,7 @@ function show(next, moveFocus = false) {
     people: () => people(target, peopleFilter, { openOrder, openStore: openVendor }),
     rooms: () => rooms(target),
     voice: () => voiceModeration(target),
+    woo: () => wooEditor(target),
     homepage: () => homepageEditor(target),
     features: () => platformFeatures(target),
     stores: () => vendorsTab(target),

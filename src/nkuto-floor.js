@@ -18,18 +18,24 @@ export const bays=[
   const side=i<5?-1:1;
   return {id,title,form,index,side,product:stock.get(id),x:side*5.76,z:5.6-(i%5)*2.8};
 }).filter(b=>b.product);
-export function createBag(){
+export function createBag(initial=bays){
+  const entries=new Map(initial.map(b=>[b.id,b]));
   const cart=new Map();
   return {
-    lines:()=>bays.filter(b=>cart.has(b.id)).map(b=>({...b,qty:cart.get(b.id)})),
+    replace(list){
+      const next=new Set(list.map(b=>b.id));
+      for(const [id,b] of entries)if(!next.has(id))entries.set(id,{...b,product:{...b.product,unavailable:true,status:'Unavailable'}});
+      for(const b of list)entries.set(b.id,b);
+    },
+    lines:()=>[...cart].map(([id,qty])=>({...entries.get(id),qty})),
     change(id,delta){
-      const product=stock.get(id);
-      if(!product||product.unavailable||!Number.isFinite(product.price)||!Number.isSafeInteger(delta))return;
+      const product=entries.get(id)?.product;
+      if(!product||(delta>0&&(product.unavailable||(!cart.has(id)&&cart.size>=10)))||!Number.isFinite(product.price)||!Number.isSafeInteger(delta))return;
       const qty=Math.min(20,(cart.get(id)||0)+delta);
       if(qty>0)cart.set(id,qty);else cart.delete(id);
     },
     count:(id)=>id?cart.get(id)||0:[...cart.values()].reduce((a,b)=>a+b,0),
-    total:()=>[...cart].reduce((sum,[id,n])=>sum+stock.get(id).price*n,0),
+    total:()=>[...cart].reduce((sum,[id,n])=>sum+entries.get(id).product.price*n,0),
   };
 }
 

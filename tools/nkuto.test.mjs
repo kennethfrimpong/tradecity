@@ -69,3 +69,28 @@ test('all high-detail models have finite geometry centred in the same inspection
     });
   }
 });
+test('an item removed during a visit stays removable and cannot be increased',()=>{
+  const bag=createBag([]);
+  const item={id:'wc-74',product:{price:27,unavailable:false}};
+  bag.replace([item]);bag.change(item.id,2);
+  bag.replace([{id:item.id,product:{price:30}}]);
+  assert.equal(bag.total(),60);
+  bag.replace([]);
+  assert.ok(bag.lines()[0].product.unavailable);
+  bag.change(item.id,1);
+  assert.equal(bag.count(),2);
+  bag.change(item.id,-2);
+  assert.equal(bag.count(),0);
+});
+test('all four standard packaging templates fit the inspection camera',async t=>{
+  const {packaging}=await import('../src/woo-packaging.js');
+  const ctx=new Proxy({},{get:()=>()=>{}});
+  const previous=globalThis.document;
+  globalThis.document={createElement:()=>({getContext:()=>ctx})};
+  t.after(()=>{if(previous)globalThis.document=previous;else delete globalThis.document;});
+  for(const form of ['jar','bottle','box','pouch']){
+    const model=packaging({form,product:{name:'Test item'}},'Test shop');
+    const size=new Box3().setFromObject(model).getSize(new Vector3());
+    assert.ok(size.x>0&&size.y>0&&size.z>0&&size.length()<2);
+  }
+});

@@ -1,3 +1,4 @@
+import {refreshDue} from "./woo.ts";
 // Background work, every minute: expire orders nobody paid for (asking Paystack first, so a
 // payment that's still landing isn't lost), re-check payments whose webhook never came, and
 // clear out old sign-in codes and rate-limit records.
@@ -57,6 +58,7 @@ export function startJobs(deps: Deps): () => void {
     running = true;
     try {
       await expireOrders(deps);
+      await refreshDue(deps);
       if (ticks % 5 === 0) await reconcile(deps);
       if (ticks % 60 === 0) await tidy(deps);
     } catch { deps.log('jobs failed'); }

@@ -135,6 +135,18 @@ export function buildHaven(){
   }
 
   const targets=[];
+  const labels=[];
+  const priceText=b=>b.product.status|| (b.product.unavailable?'Sold out':nkutoPrice(b.product.price));
+  function refreshPrices(){
+    for(const label of labels){
+      const price=priceText(label.b);
+      if(price===label.price)continue;
+      const map=label.tag.map,ctx=map.image.getContext('2d');
+      ctx.fillStyle='#f6e9cd';ctx.fillRect(0,0,768,160);
+      ctx.fillStyle='#3b2114';ctx.font='500 74px Georgia, serif';ctx.textAlign='center';ctx.fillText(price,384,104,712);
+      map.needsUpdate=true;label.price=price;
+    }
+  }
   bays.forEach((b,i)=>{
     const g=new T.Group();room.add(g);g.rotation.y=-b.side*pi/2;g.position.set(b.side*6.05,0,b.z);
     box(g,wood,0,2,0,2.78,4,.28);
@@ -147,8 +159,9 @@ export function buildHaven(){
     box(g,walnut,0,.42,.28,2.6,.82,.51);
     for(let j=-16;j<=16;j++)box(g,wood,j*.075,.43,.548,.053,.64,.035);
     wall(g,type(b.title),0,3.548,.164,2.25,.46);
-    const price=b.product.unavailable?'Sold out':nkutoPrice(b.product.price);
+    const price=priceText(b);
     const tag=type(price,'', '#f6e9cd','#3b2114');
+    labels.push({tag,b,price});
     for(const [row,y] of [.83,1.465,2.1,2.735].entries()){
       box(g,row===1?brass:ivory,0,y,.38,2.45,.084,.49);
       box(g,lamp,0,y-.05,.54,2.3,.017,.023);
@@ -307,7 +320,7 @@ export function buildHaven(){
   function fill(lines){
     contents.clear();
     let n=0;
-    for(const {id,qty} of lines)for(let i=0;i<qty&&n<12;i++,n++){
+    for(const {id,qty} of lines)if(bays.some(b=>b.id===id))for(let i=0;i<qty&&n<12;i++,n++){
       stock(contents,id,((n%3)-1)*.148,.55+Math.floor(n/6)*.17,-.59-(Math.floor(n/3)%2)*.314,.202,n*.35);
     }
   }
@@ -350,5 +363,5 @@ export function buildHaven(){
     environment.dispose();
   }
   const ready=Promise.allSettled([packaging.ready,...pictures]);
-  return {ready,scene,room,targets,cart,wheels,held,hold,releaseHeld,fill,renderProduct,dispose};
+  return {refreshPrices,ready,scene,room,targets,cart,wheels,held,hold,releaseHeld,fill,renderProduct,dispose};
 }

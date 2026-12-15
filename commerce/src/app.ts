@@ -18,6 +18,7 @@ export interface Deps {
   loginMail: Mailer;
   paystack: PaystackFactory;
   nkutoFetch?:typeof fetch;
+  wooFetch?:typeof fetch;
   shopifyFetch?:typeof fetch;
   testPayment?: (reference: string) => Promise<boolean>;
   now: () => Date;

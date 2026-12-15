@@ -1,3 +1,4 @@
+import {vendorWoo} from './woo.js';
 import {applicationForm,merchantReport} from './merchant-tools.js';
 import { vendorDesk } from './vendor-voice.js';
 // TradeCity for vendors: the orders coming in from the street, the products on sale, the
@@ -364,7 +365,7 @@ async function storeTab() {
       s.delivery.zones.length ? zones : h('p.empty', 'No delivery areas yet.'),
       h('div.grid2', field('Minimum order (GHS)', minOrder, 'Leave empty for none'), field('Text new orders to', notify, 'A Ghana number')),
       h('div', saveOrdering)),
-    owner ? profileSection() : null,
+    owner ? profileSection() : null, owner ? vendorWoo(vendorId) : null,
     team,
     h('h2.section-head', 'Getting paid'),
     h('section.board.stack', h('p', MODES[s.payoutMode]),

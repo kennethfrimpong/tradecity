@@ -51,6 +51,7 @@ export function flagshipStore(scene,retail,browse,chime){
     });
     observer.observe(location);
   }
+  let refreshAt=0;
   let following=false,inside=false,near;
   function setCart(want){
     following=want;
@@ -93,6 +94,10 @@ export function flagshipStore(scene,retail,browse,chime){
         chime();
         setCart(true);
       }else if(!entered&&inside)setCart(false);
+      if(entered&&performance.now()>refreshAt){
+        refreshAt=performance.now()+20000;
+        retail.refreshHaven?.();
+      }
       inside=entered;
       const hide=!inside||!free;
       if(hud.hidden!==hide)hud.hidden=hide;

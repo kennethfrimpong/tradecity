@@ -1,4 +1,5 @@
 // No address, phone or merchant payment credentials are stored in TradeCity.
+import {connectedShop,wooRequest} from './woo.ts';
 import {request} from 'node:https';
 import {createHmac} from 'node:crypto';
 import {bodyLimit} from 'hono/body-limit';
@@ -25,9 +26,10 @@ function localMerchant(body:string,headers:Record<string,string>):Promise<Respon
   });
 }
 
-const sku=z.enum(['big-jar-500g','nkuto-balance-350g','nkuto-glo-350g','nkuto-tea-tree-and-honey-350g',
+const legacySku=z.enum(['big-jar-500g','nkuto-balance-350g','nkuto-glo-350g','nkuto-tea-tree-and-honey-350g',
   'nkuto-haven-sweet-almond-vitamin-e','nkuto-haven-oil-blends','nkuto-haven-luxe-shimmer',
   'nkuto-haven-lip-therapy-set','nkuto-haven-mini-box','nkuto-haven-box']);
+const sku=z.union([legacySku,z.string().regex(/^wc-[1-9]\d{0,9}$/)]);
 const region=z.enum(['AA','AH','AF','BO','BE','CP','EP','NE','NP','OT','SV','UE','UW','TV','WP','WN']);
 const field=(max:number)=>z.string().trim().min(1).max(max).regex(/^[^<>\p{Cc}]+$/u);
 const money=z.number().int().nonnegative().max(100000000);
@@ -44,8 +46,8 @@ const checkout=cart.extend({account:z.number().int().positive(),first:field(50),
 const receipt=z.object({order:z.number().int().positive(),currency:z.literal('GHS'),total:money,method,
   state:z.enum(['pending','on-hold','processing','completed']),accessCode:z.string().regex(/^[a-zA-Z0-9._=-]{6,160}$/).optional()});
 const quote=z.object({currency:z.literal('GHS'),quote:z.string().regex(/^[0-9a-f]{64}$/),
-  items:z.array(line.extend({price:money})),shipping:money,serviceFee:money,total:money,rate,methods:z.array(method).min(1)});
-const down=()=>new HttpError(503,'checkout_unavailable','We couldn’t reach Nkuto Haven. Your bag is saved for this visit.');
+  items:z.array(line.extend({price:money,eta:z.string().max(200).optional()})),shipping:money,serviceFee:money,total:money,rate,methods:z.array(method).min(1)});
+const down=()=>new HttpError(503,'checkout_unavailable','We couldn’t reach the store. Your bag is saved for this visit.');
 const failure:Record<string,string>={
   unavailable:'One or more items are unavailable. Check your bag.',
   shipping:'This address has no eligible shipping or payment method. Try another location.',
@@ -59,16 +61,23 @@ export const nkutoRoutes:Route=(app,deps)=>{
   const {nkuto}=deps.config;
   app.get('/nkuto/availability',c=>c.json({available:!!nkuto,sandbox:nkuto?.sandbox??false}));
   app.use('/nkuto/*',bodyLimit({maxSize:6000}));
-  for(const action of ['quote','order','status'] as const)app.post('/nkuto/'+action,async c=>{
+  app.get('/shops/woo/:slot/availability',async c=>c.json({available:!!await connectedShop(deps,c.req.param('slot')),sandbox:false}));
+  for(const prefix of ['/nkuto/','/shops/woo/:slot/'])
+  for(const action of ['quote','order','status'] as const)app.post(prefix+action,async c=>{
+    const legacy=prefix==='/nkuto/';
+    const slot=legacy?'skin-gourmet':c.req.param('slot')!;
+    const live=await connectedShop(deps,slot);
+    const nkuto=live??(legacy?deps.config.nkuto:null);
     if(!nkuto)throw down();
     const user=requireUser(c),email=accountEmail(deps.config,user);
-    if(!email)throw forbidden('Verify your email to order from Nkuto Haven.');
+    if(!email)throw forbidden('Verify your email to order from this store.');
     const raw=await c.req.json().catch(()=>null);
     const status=action==='status'?z.object({attempt:z.string().uuid()}).strict().parse(raw):null;
     const order=action==='order'?checkout.parse(raw):null;
     if(order&&order.account!==user.id)throw conflict('account_changed','Your account changed. Review the order again.');
     if(order&&(order.method==='cheque')!==nkuto.sandbox)throw badRequest('invalid','Choose an available payment method.');
     const {account:_,...input}=order??{account:user.id,...(status??cart.parse(raw))};
+    if(!live&&'lines' in input)for(const l of input.lines)legacySku.parse(l.sku);
     await limit(deps.sql,deps,'nkuto-ip:'+clientIp(c),180,3600000);
     await limit(deps.sql,deps,'nkuto-'+action+':'+user.id,order?10:status?90:40,3600000);
     const sign=(value:string)=>createHmac('sha256',nkuto.secret).update(value).digest('hex');
@@ -78,7 +87,7 @@ export const nkutoRoutes:Route=(app,deps)=>{
     let response,data;
     try{
       const headers={'content-type':'application/json','x-tc-time':timestamp,'x-tc-signature':sign(timestamp+'.'+body)};
-      response=nkuto.privateOrigin?await localMerchant(body,headers):
+      response='row' in nkuto?await wooRequest(deps,nkuto.row,body,headers):nkuto.privateOrigin?await localMerchant(body,headers):
         await (deps.nkutoFetch??fetch)(nkuto.url,{method:'POST',redirect:'error',headers,body,signal:AbortSignal.timeout(35000)});
       data=await response.json() as Record<string,unknown>;
     }catch{throw down();}

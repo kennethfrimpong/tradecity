@@ -1,13 +1,13 @@
 import { shelfPrice } from './merchant-prices.js';
 import {shopAction} from './city-visit.js';
-import { createBag } from './nkuto-floor.js';
+import {collectionFor,refreshCollection} from './woo-collection.js';
 import { displayPhoto } from './district.js';
 import { playPrice as money } from '../commerce/src/lib/usd.ts';
 import { progress } from './progress.js';
 import { createRealCounter } from './real-shop.js';
 import { accraBrands } from './accra-brand-catalog.js';
 import {contactForm} from './business/launch.js';
-import { clear, h } from './business/kit.js';
+import { api, clear, h } from './business/kit.js';
 import { catalogImage, catalogThumbnail } from './accra-brand-media.js';
 import { kioskShelf,kioskState,productGroup,warmKiosk } from './store-kiosk.js';
 import { warmShopImages } from './store-photos.js';
@@ -34,7 +34,28 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp,cue) {
     if(e.key==='Escape'&&dialog.classList.contains('ww-direct')){e.preventDefault();dialog.close();}
   });
   const baskets=new Map();
-  const bag=createBag();
+  const flagship=collectionFor('skin-gourmet'),bag=flagship.bag;
+  let connected=[];
+  const directory=()=>api('/shops/woo').then(data=>{connected=data.shops||[];}).catch(()=>{});
+  directory();
+  function openConnected(store){
+    const token=++session;
+    const collection=collectionFor(store.id);
+    shop=store;view='woo';
+    dialog.classList.add('store-kiosk','nh-direct');
+    for(const sibling of dialog.parentElement.children){
+      if(sibling===dialog||sibling.inert||sibling.tagName==='DIALOG')continue;
+      sibling.inert=true;sibling.dataset.supperInert='';
+    }
+    const close=h('button',{type:'button',onclick:()=>dialog.close()},'Close');
+    clear(dialog,h('p','Opening collection…'),close);
+    dialog.show();
+    Promise.all([import('./nkuto-showroom.js'),refreshCollection(collection)]).then(([{showroom}])=>{
+      if(!dialog.open||token!==session)return;
+      if(!collection.loaded)throw new Error();
+      haven=showroom(dialog,collection.bag,storeFloor,cue,'catalog',collection);
+    }).catch(()=>{if(dialog.open&&token===session)clear(dialog,h('p','Store temporarily unavailable.'),close);});
+  }
   let haven,storeFloor,session=0;
   function endVisit(){
     session++;haven?.dispose();haven=null;
@@ -43,9 +64,9 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp,cue) {
     if(haven||shop?.id!=='skin-gourmet'||shop.real)return;
     const token=++session;
     try{
-      const {showroom}=await import('./nkuto-showroom.js');
+      const [{showroom}]=await Promise.all([import('./nkuto-showroom.js'),refreshCollection(flagship,storeFloor)]);
       if(!dialog.open||token!==session)return;
-      haven=showroom(dialog,bag,storeFloor,cue,id);
+      haven=showroom(dialog,bag,storeFloor,cue,id,flagship);
     }catch(error){
       if(token!==session)return;
       console.error('Unable to open Nkuto Haven',error);
@@ -168,6 +189,7 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp,cue) {
     endVisit();if(view==='receipt')baskets.delete(shop.id);if(view==='real')real.close();dialog.classList.remove('store-kiosk','ww-direct','nh-direct');onClose();});
   return {
     get bag(){return bag;},
+    refreshHaven(){return refreshCollection(flagship,storeFloor);},
     attachHaven(floor){storeFloor=floor;},
     get showroom(){return dialog.open?haven:null;},
     prepare(store) {
@@ -177,6 +199,8 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp,cue) {
     },
     open(store,{add,assistedBasket,practicePlate,productId,inspect,table}={}){
       endVisit();
+      const linked=connected.find(row=>row.slot===store.id&&(!row.vendor||row.vendor===store.real?.vendorId));
+      if(linked&&store.id!=='skin-gourmet')return openConnected(store);
       if(accraBrands[store.id]?.comingSoon){
         shop=store;view='soon';
         clear(dialog,h('header.atlas-head',h('h1',store.name),
