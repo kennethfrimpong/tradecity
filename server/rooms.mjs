@@ -153,13 +153,15 @@ function primary() {
   function fork() {
     const proc = cluster.fork();
     workers.set(proc.id, { proc, players: 0, seats: 0, stats: null, rooms: [] });
-    proc.on('online', () => {
-      proc.send({ t: 'feature-policy', access });
-      proc.send({ t:'voice-account-policy', restrictions:accountRestrictions });
-      for (const [user, until] of voice?.restrictions() ?? []) proc.send({ t: 'voice-restrict', user, until });
-    });
     proc.on('message', message => {
       const w = workers.get(proc.id);
+      // Cluster 'online' fires before imports and dice warmup. Send the current
+      // snapshot on the first ready report, before routing any sockets here.
+      if (w && message?.t === 'load' && !w.lastReport && proc.isConnected()) {
+        proc.send({ t: 'feature-policy', access });
+        proc.send({ t:'voice-account-policy', restrictions:accountRestrictions });
+        for (const [user, until] of voice?.restrictions() ?? []) proc.send({ t: 'voice-restrict', user, until });
+      }
       if(message?.t==='released')gate.release(message.lease,proc.id);
       if (w && message?.t === 'load') { w.lastReport=Date.now(); w.players = message.players; w.seats = message.seats; w.stats = message.stats; w.rooms = message.rooms ?? w.rooms; }
       if (message?.t === 'room-ended') operations?.roomClosed(message.room, message.at);
@@ -976,7 +978,7 @@ async function worker() {
           send(player.socket,{t:'paid-city-settings',city:room.city});
           if(before!==canUseVoice(room)){
             if(!canUseVoice(room))player.voice=null;
-            send(player.socket,{t:'voice-policy',voiceAudience:access.nearbyVoice.audience,enabled:canUseVoice(room)});
+            send(player.socket,{t:'voice-policy',roomVoiceOff:room.city?.voice===false,voiceAudience:access.nearbyVoice.audience,enabled:canUseVoice(room)});
           }
         }
       }
@@ -1006,7 +1008,7 @@ async function worker() {
         for(const room of rooms.values())if(canUseVoice(room))voice.refresh(room);
         for (const room of rooms.values()) for (const player of room.players.values()) {
           if (!canUseVoice(room)) player.voice = null;
-          send(player.socket, { t: 'voice-policy', voiceAudience:access.nearbyVoice.audience, enabled: canUseVoice(room), message: access.nearbyVoice.message });
+          send(player.socket, { t: 'voice-policy', roomVoiceOff:room.city?.voice===false, voiceAudience:access.nearbyVoice.audience, enabled: canUseVoice(room), message: access.nearbyVoice.message });
         }
       }
     } else if (message?.t === 'voice-account-policy') {

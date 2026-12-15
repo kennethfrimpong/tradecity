@@ -29,7 +29,7 @@ const summaries={chess:'Play a 10-minute game with a five-second increment, or p
 const rulesCopy={
   chess:'Choose a piece to see its legal moves. Checkmate wins. The board handles special moves, promotion and drawn positions. Each player has 10 minutes, with 5 seconds added after each move in a shared match. Running out of time loses, unless your opponent has too little left to checkmate.',
   oware:'Pick a pit in your row. Sow one seed per pit. If the final seed leaves two or three in an opposing pit, capture those seeds and adjacent qualifying pits behind it. Feed an empty opposing row when you can; if you can’t, the game ends and each side keeps the seeds on its own row. A capture that would empty the opponent’s row is skipped. Win with 25 seeds. A position repeated three times ends the game the same way.',
-  ludo:'Roll a six to leave the yard and roll again on a six. Three sixes in a row end the turn. Land on an opponent to send their piece back, except on starred squares. Stack your pieces to block opponents. Starting squares are open to capture. Reach home with an exact roll. Tap Roll dice. A single move plays automatically. Circles preview the destinations. Tap a piece to move. At a fork, go forward or capture across the lane. After ten seconds the computer chooses. Move backwards only to capture an opponent by exact count on the common track.',
+  ludo:'Roll a six to leave the yard and roll again on a six. Three sixes in a row end the turn. Land on an opponent to send their piece back, except on starred squares. Stack your pieces to block opponents. Starting squares are open to capture. Reach home with an exact roll. Tap Roll dice. A single move plays automatically. Follow the dots. Tap a numbered destination to move there, or choose a piece. At a fork, go forward or capture across the lane. After ten seconds the computer chooses. Move backwards only to capture an opponent by exact count on the common track.',
 };
 const pieceName={k:'king',q:'queen',r:'rook',b:'bishop',n:'knight',p:'pawn'};
 const letter=index=>'abcdefgh'[index];
@@ -135,36 +135,57 @@ export function ludoBoard(round, seat, playing, move, animate) {
   const paths=h('div.ludo-path');
   const options=playing&&seat===round.turn?ludoMoves(round):[];
   const describe=m=>m.reverse?'Reverse':m.side!=null?'Capture':'Forward';
-  function mark(m){
-    const point=ludoCell(seat,m.destination,m.index);
-    const key=point.join('-');
-    const shared=paths.querySelector('[data-end="'+key+'"]');
-    if(shared){shared.textContent+='·'+(m.index+1);return;}
-    paths.append(cell('span.ludo-end',point,{dataset:{end:key,take:Boolean(m.reverse||m.side!=null)}},String(m.index+1)));
-  }
-  options.forEach(mark);
   let pending;
+  function go(m){
+    clearTimeout(pending);
+    if(paths.isConnected)move('token',m.index,!!m.reverse,m.side);
+  }
+  function showRoutes(choices){
+    const steps=new Map(),ends=new Map();
+    for(const m of choices){
+      const from=round.tokens[seat][m.index];
+      const route=ludoRoute({...m,from,to:m.destination});
+      for(const p of route.slice(1,-1)){
+        const point=ludoCell(seat,p,m.index);
+        steps.set(point.join('-'),cell('i.ludo-step',point,{dataset:{reverse:!!m.reverse},'aria-hidden':'true'}));
+      }
+      const key=ludoCell(seat,m.destination,m.index).join('-');
+      if(!ends.has(key))ends.set(key,[]);
+      ends.get(key).push(m);
+    }
+    for(const key of ends.keys())steps.delete(key);
+    paths.replaceChildren(...steps.values());
+    for(const [key,moves] of ends){
+      const first=moves[0],point=ludoCell(seat,first.destination,first.index);
+      const numbers=[...new Set(moves.map(m=>m.index+1))];
+      const title=moves.map(m=>describe(m)+' · piece '+(m.index+1)).join(' or ');
+      const choose=()=>{
+        // Identical moves from a stack are interchangeable. Two different
+        // origins can also reach the same capture, so let the player decide.
+        if(moves.every(m=>round.tokens[seat][m.index]===round.tokens[seat][first.index]))return go(first);
+        const tray=paths.closest('.rec-match')?.querySelector('.ludo-moves');
+        if(!tray)return;
+        clearTimeout(pending);
+        tray.replaceChildren(...moves.map(m=>control(describe(m)+' '+(m.index+1),()=>go(m))));
+      };
+      paths.append(cell('button.ludo-end',point,{type:'button',title,'aria-label':title,onclick:choose,
+        dataset:{end:key,take:!!(first.reverse||first.side!=null),count:numbers.length}},numbers.length>2?numbers.map(n=>h('span',n)):numbers.join('·')));
+    }
+  }
+  showRoutes(options);
   function select(index){
     clearTimeout(pending);
-    paths.replaceChildren();
     const board=paths.parentElement;
     const tray=board.closest('.rec-match')?.querySelector('.ludo-moves');
     for(const el of board.querySelectorAll('button.ludo-token'))
       el.setAttribute('aria-pressed',String(el.dataset.move==='token'+index));
     const choices=options.filter(m=>m.index===index);
-    const go=m=>{
-      clearTimeout(pending);
-      if(!board.isConnected)return;
-      move('token',index,!!m.reverse,m.side);
-    };
-    choices.forEach(mark);
     if(choices.length===1){go(choices[0]);return;}
     if(!choices.length||!tray)return;
+    showRoutes(choices);
     const from=round.tokens[seat][index], fork=choices.find(m=>m.side!=null);
     const node=board.querySelector('[data-move=token'+index+']').parentElement;
     board.querySelectorAll('.ludo-position').forEach(el=>el.getAnimations().forEach(a=>a.cancel()));
-    for(let p=from+1;p<choices[0].destination;p++)
-      paths.prepend(cell('i.ludo-step',ludoCell(seat,p,index),{},String(p-from)));
     if(fork&&!choices.some(m=>m.reverse)&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
       const [x,y]=ludoCell(seat,from,index);
       const frames=Array.from({length:fork.side-from+1},(_,i)=>{
@@ -355,7 +376,7 @@ export function createTerraceUI({localPieces,watchMatch,button, dialog, player, 
     const name=i=>i===seat?'You':players[i];
     const status=round.turn===seat?'Your turn':name(round.turn)+' is playing';
     const last=round.last;
-    const hint=selected==='ludo'&&round.turn===seat&&round.die?forcedLudoMove(round)?'Moving your piece…':'Tap a piece · circles show destinations':isChess?[round.result??(round.check?'Check':null),last?.san].filter(Boolean).join(' · '):last?.skipped?`${name(last.seat)} rolled ${last.roll} and passed.`:
+    const hint=selected==='ludo'&&round.turn===seat&&round.die?forcedLudoMove(round)?'Moving your piece…':'Tap a circle or a piece':isChess?[round.result??(round.check?'Check':null),last?.san].filter(Boolean).join(' · '):last?.skipped?`${name(last.seat)} rolled ${last.roll} and passed.`:
       last?.captured?`${name(last.seat)} captured ${last.captured}${isOware?' seeds':' pieces'}.`:
       last?.home?`${name(last.seat)} brought a piece home.`:'';
     const values=players.map((_,index)=>isChess?round.clock

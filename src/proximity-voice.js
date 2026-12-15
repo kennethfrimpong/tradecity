@@ -29,7 +29,7 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
   const preferences = readVoicePreferences();
   let { audience, mode } = preferences;
   let volume = preferences.volume / 100;
-  let capable = false, myId, ice, context, mic, pendingMic, micRevision=0;
+  let capable = false, roomVoiceOff = false, myId, ice, context, mic, pendingMic, micRevision=0;
   let speaking=false, wanted=preferences.enabled, joinTimer, nearby=[];
   let welcomeRevision=0, lastMeter=0;
   let audibleTalkers = new Set();
@@ -268,10 +268,15 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
     drawMic();
     const playbackBlocked=context?.state!=='running'||[...peers.values()].some(peer=>peer.playbackBlocked);
     const connectionFailed=[...peers.values()].some(peer=>peer.failed||peer.pc.connectionState==='failed');
+    const unavailable=!myId ? 'Waiting for the street connection…'
+      : roomVoiceOff ? 'The host has turned off voice in this room.'
+      : !window.isSecureContext ? 'Open TradeCity over HTTPS for voice.'
+      : !window.RTCPeerConnection||!AudioOutput ? 'Open in Safari or Chrome to use voice.'
+      : 'The voice service is unavailable. Try again shortly.';
     const status=!enabled.enabled ? enabled.message || 'Nearby voice is paused.' :
       note || (active
         ? playbackBlocked ? 'Resume audio to hear other players.' : connectionFailed ? 'Reconnecting to nearby players…' : ''
-        : !capable ? myId ? !window.isSecureContext?'Open TradeCity over HTTPS for voice.':!window.RTCPeerConnection||!AudioOutput?'Open in Safari or Chrome to use voice.':'Voice is off for this room. Check room settings or rejoin.' : 'Waiting for the street connection…' : '');
+        : !capable ? unavailable : '');
     if(message.textContent!==status)message.textContent=status;
     const micMode=selection(modeOptions);
     const help=micMode==='off'?'Mic off. You can still hear others.':
@@ -656,6 +661,7 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
     welcome(message) {
       applyAudience(message);
       reset();checkingAccount=false;
+      roomVoiceOff=message.city?.voice===false;
       capable=Boolean(message.voice && window.RTCPeerConnection && AudioOutput);
       myId=message.id;accountRequired=Boolean(message.voiceAccount);
       render();
@@ -687,10 +693,11 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
         }
         case 'voice-policy':
           applyAudience(message);
+          roomVoiceOff=message.roomVoiceOff===true;
           capable = Boolean(message.enabled && window.RTCPeerConnection && AudioOutput);
           if (!capable) { ++welcomeRevision;checkingAccount=false;reset(); }
           else if(wanted)void restoreSession(++welcomeRevision);
-          note = capable ? '' : message.message || 'Nearby voice is paused.';
+          note = message.enabled || roomVoiceOff ? '' : message.message || 'Nearby voice is paused.';
           render(); break;
         case 'voice-error': wanted = false; reset(); note = message.error; render(); break;
         case 'voice-note': note = message.message; render(); break;

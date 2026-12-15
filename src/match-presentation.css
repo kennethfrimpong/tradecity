@@ -92,7 +92,7 @@
 .rec-match .ludo-tray {min-height:72px;flex:1;min-width:0;padding:0;box-shadow:inset 0 3px 9px #0b211991;border:3px solid #87674a;isolation:isolate}
 .rec-match .ludo-roll {display:grid;place-items:center;width:100%;min-height:68px;padding:0 8px;background:none;color:#fdf1cf;font-weight:750;font-size:13px;cursor:pointer;user-select:none;border:0;-webkit-touch-callout:none}
 .rec-match .ludo-roll:disabled{cursor:default}
-.rec-match [data-ready] .ludo-roll span{padding:9px 15px;margin-left:54px;border-radius:7px;background:#ffda69;color:#201935;box-shadow:0 3px #aa7825;font-size:15px}
+.rec-match [data-ready] .ludo-roll span{padding:8px 15px;margin:0;border-radius:7px;background:#ffda69;color:#201935;box-shadow:0 3px #aa7825;font-size:15px}
 .rec-match .ludo-roll:active span{transform:translateY(2px);box-shadow:none}
 .rec-match .ludo-roll:focus-visible{outline:3px solid white;outline-offset:-4px}
 @media(prefers-reduced-motion:no-preference){
@@ -104,7 +104,6 @@
 .rec-match .ludo-flight-face i{box-shadow:inset 0 1px 1px #0008}
 .rec-match .ludo-controls:has(.ludo-flight)>.ludo-die{display:none}
 .rec-match .ludo-controls:has(.ludo-moves) .ludo-tray{display:none}
-.rec-match .ludo-tray[data-ready]::before{content:'';position:absolute;pointer-events:none;height:15px;width:36px;transform:translate(-58px,16px);background:#091f19a6;filter:blur(4px);border-radius:50%}
 .ludo-yard :is(.house-banner,.game-sponsor.with-art){
   position:absolute;inset:var(--edge);height:auto;max-height:none;display:block;overflow:hidden;
   border-radius:0;pointer-events:none;outline:1px solid #10171990;background:#171823;

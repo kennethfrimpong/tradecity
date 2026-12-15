@@ -29,7 +29,7 @@ export function rollTray({request,enabled,last,animate}) {
   if(enabled){
     tray.append(die);
     tray.dataset.ready='true';
-    die.style.transform='translateX(-58px) rotateX(-18deg) rotateY(24deg) rotateZ(-14deg)';
+    die.style.transform='rotateX(-18deg) rotateY(24deg) rotateZ(-14deg)';
   }
   if(throwing){
     const {seed,flick}=last.launch;

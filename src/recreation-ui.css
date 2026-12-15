@@ -179,8 +179,6 @@ button.ludo-token {pointer-events:auto;cursor:pointer;outline:2px solid #49331c;
 }
 .ludo-board .ludo-step[data-reverse=true]{background:#ffc0bdca}
 .ludo-board button.ludo-end{pointer-events:auto;min-width:0;min-height:0;padding:0;border:2px solid white;box-shadow:0 0 0 2px #141328;background:#10604a;color:white;cursor:pointer;border-radius:25%}
-.ludo-board button.ludo-end[data-reverse=false]{border-radius:50%;background:#103c34;box-shadow:0 0 0 2px #103c34,inset 0 0 0 2px #103c34,inset 0 0 0 5px #84ffb5}
-.ludo-board button.ludo-end[data-reverse=true]{background:#9f1946}
 .ludo-board button.ludo-end:focus-visible{outline:3px solid #318eff;outline-offset:2px}
 .ludo-board .ludo-end::after{content:'';position:absolute;inset:-13%}
 .rec-dialog[data-board-game=oware][data-table-view=true]{width:min(1090px,97vw);margin-inline:auto}

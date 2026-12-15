@@ -7,7 +7,7 @@ import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-export async function localRooms({capacity=12,workers=2,seats=24,queue=20,roomKey}={}){
+export async function localRooms({capacity=12,workers=2,seats=24,queue=20,roomKey,featuresUrl}={}){
   const listener=createServer();
   listener.listen(0,'127.0.0.1');
   await once(listener,'listening');
@@ -17,6 +17,8 @@ export async function localRooms({capacity=12,workers=2,seats=24,queue=20,roomKe
   const http='http://127.0.0.1:'+port;
   const child=spawn(process.execPath,[fileURLToPath(new URL('./rooms.mjs',import.meta.url))],{cwd,
     env:{HOME:cwd,TMPDIR:cwd,BOUTIQUE_ROOM_KEY:roomKey,PORT:String(port),WORKERS:String(workers),ROOMS_BIND_HOST:'127.0.0.1',
+      ...(featuresUrl?{ROOMS_FEATURES_URL:featuresUrl,ROOMS_VOICE_SECRET:'v'.repeat(32),
+        ROOMS_VOICE_TURN_SECRET:'t'.repeat(32),ROOMS_VOICE_TURN_URL:'turn:relay.example.test:3478'}:{}),
       CAPACITY:String(seats),ROOMS_MAX_PLAYERS:String(capacity),ROOMS_QUEUE_LIMIT:String(queue)},
     stdio:['ignore','pipe','pipe']});
   let errors='';
