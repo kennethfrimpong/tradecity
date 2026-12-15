@@ -1,3 +1,4 @@
+import {shopAction} from './city-visit.js';
 import * as T from 'three';
 import {h} from './business/kit.js';
 import {controllerMenuInput} from './controller-setup.js';
@@ -20,7 +21,7 @@ const facts={
 
 const cash=amount=>'GH₵ '+amount.toLocaleString('en-GH');
 const button=(text,fn,cls='')=>h('button'+cls,{type:'button',onclick:fn},text);
-const merchantLink=product=>h('a.nh-merchant',{href:product.url,target:'_blank',rel:'noopener noreferrer'},'Shop on Nkuto Haven ↗');
+const merchantLink=product=>h('a.nh-merchant',{onclick:()=>shopAction('nkuto-link'),href:product.url,target:'_blank',rel:'noopener noreferrer'},'Shop on Nkuto Haven ↗');
 const reduce=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
 const clamp=T.MathUtils.clamp;
 
@@ -75,10 +76,11 @@ export function showroom(dialog,bag,art,cue,id){
   }
   function inspect(b){
     if(!b)return;
+    shopAction('nkuto-item');
     screen('item');selected=b;pickedAt=elapsed;spin=0;lean=.12;art.hold(b.id);
     const p=b.product;
     const add=button('',()=>{
-      bag.change(p.id,1);updateBag();label();cue?.('tap');
+      bag.change(p.id,1);shopAction('nkuto-bag');updateBag();label();cue?.('tap');
       notify(b.title+' added · '+bag.count()+' in your bag');
     },'.nh-yes');
     function label(){
@@ -110,7 +112,7 @@ export function showroom(dialog,bag,art,cue,id){
     screen('bag');
     const rows=bag.lines().map(({product:p,id,qty})=>{
       const adjust=delta=>{
-        bag.change(id,delta);updateBag();showBag();
+        bag.change(id,delta);if(delta>0)shopAction('nkuto-bag');updateBag();showBag();
         panel.querySelector('[data-qty="'+id+'"]')?.querySelector(delta>0?'button:last-child':'button')?.focus({preventScroll:true});
       };
       const remove=button('−',()=>adjust(-1)),add=button('+',()=>adjust(1));

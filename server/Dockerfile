@@ -14,7 +14,11 @@ COPY src/wall-of-fame-data.js src/npc-difficulty.js src/park-ball-physics.js src
 COPY server/ride-stops.mjs /server/
 RUN printf '{"type":"module"}\n' > /src/package.json && ln -s /app/node_modules /src/node_modules
 RUN mkdir /ops && chown node:node /ops
+# An archive built with umask 077 can carry owner-only source files.
+# Normalise only build inputs and verify access as the runtime user.
+RUN chmod -R a+rX package.json package-lock.json *.mjs city-cover.json /src /server
 USER node
+RUN test -r package.json && node --check rooms.mjs
 ENV NODE_ENV=production PORT=2567
 EXPOSE 2567 2568
 CMD ["node", "--max-old-space-size=192", "rooms.mjs"]

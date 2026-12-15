@@ -1,5 +1,9 @@
 import {visitId,activityProof} from './visit-path.js';
 
+// Shop screens publish fixed action names only while a visit is being measured.
+let recordShop;
+export function shopAction(action){recordShop?.(action);}
+
 // Count one rendered visit, independently of reconnects, profile changes or tabs.
 // Only send fixed activity labels, never a position, room code or invite URL.
 export function cityVisit(sample){
@@ -11,33 +15,43 @@ export function cityVisit(sample){
     localStorage.setItem('tradecity.visitor',visitor);ephemeral=false;
   }catch{}
   const entry={visitor,visit:visitId()??crypto.randomUUID(),ephemeral,automation:!!navigator.webdriver};
-  const seen=new Set();
+  const seen=new Set(),shops=new Set();
   const post=(path,body)=>fetch('/api/player/'+path,{method:'POST',headers:{'content-type':'application/json'},
     body:JSON.stringify(body),keepalive:true,referrerPolicy:'no-referrer'}).then(r=>r.ok).catch(()=>false);
   let ready=false,busy=false,sent=0,next=0,proved=false;
+  recordShop=action=>{
+    if(shops.has(action))return;
+    shops.add(action);
+    if(ready)next=0;
+  };
+  function sampleNow(){
+    for(const activity of sample())if(activity)seen.add(activity);
+  }
   async function report(final=false){
     if(!ready){
       if(busy)return;
       busy=true;ready=await post('arrival',entry);busy=false;
-      next=performance.now()+(ready?4500:30000);return;
+      next=performance.now()+(ready?(shops.size?0:4500):30000);
+      if(ready&&document.hidden)void report(true);
+      return;
     }
-    const activities=[...seen];
+    const activities=[...seen],actions=[...shops],size=activities.length+actions.length;
     const proof=proved?undefined:activityProof();
-    if(!final&&!proof&&activities.length===sent)return;
+    if(!final&&!proof&&size===sent)return;
     busy=true;
     next=performance.now()+12000;
-    if(await post('visit-progress',{...entry,activities,proof})){
-      sent=Math.max(sent,activities.length);if(proof)proved=true;
+    if(await post('visit-progress',{...entry,activities,shops:actions,proof})){
+      sent=Math.max(sent,size);if(proof)proved=true;
     }
     busy=false;
   }
   function tick(){
     if(document.hidden)return;
-    for(const activity of sample())if(activity)seen.add(activity);
+    sampleNow();
     if(!busy&&performance.now()>next)void report();
   }
   void report();
   const timer=setInterval(tick,1500);
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)void report(true);});
-  window.addEventListener('pagehide',event=>{if(!event.persisted)clearInterval(timer);});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){sampleNow();void report(true);}});
+  window.addEventListener('pagehide',event=>{if(!event.persisted){clearInterval(timer);recordShop=undefined;}});
 }

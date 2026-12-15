@@ -1,3 +1,4 @@
+import {shopAction} from './city-visit.js';
 // Buying from a real store in the street: the counter shows the vendor's own products, photos
 // and prices; checkout signs the shopper in (SMS or email code), takes pickup or delivery,
 // and pays through Paystack. Real orders never touch the play wallet. "My orders" follows
@@ -45,6 +46,7 @@ function paystackPopup() {
 export function createRealCounter(dialog, viewOrder, shopHelp, cue = () => {}) {
   const pending = new Map();
   let store,view,shelf,catalog,identity,returnToMenu,treat;
+  let wura=false;
   const active = () => pending.get(store?.vendorId);
   const redraw = attempt => { if (active() === attempt && view === 'paying') draw(); };
   const basket = () => { if (!baskets.has(store.vendorId)) baskets.set(store.vendorId, new Map()); return baskets.get(store.vendorId); };
@@ -70,7 +72,9 @@ export function createRealCounter(dialog, viewOrder, shopHelp, cue = () => {}) {
     const cart = basket();
     const card = (p,loading) => {
       const qty = cart.get(p.id) ?? 0, max = Math.min(20, p.stock ?? 20), soldOut = p.stock === 0;
-      const change = d => () => { const n = Math.max(0, Math.min(max, qty + d)); n ? cart.set(p.id, n) : cart.delete(p.id); draw(false); dialog.querySelector(`[data-p="${p.id}${d}"]`)?.focus(); };
+      const change = d => () => {
+        if(wura&&d>0)shopAction(store.preview?'wura-demo-bag':'wura-bag');
+        const n = Math.max(0, Math.min(max, qty + d)); n ? cart.set(p.id, n) : cart.delete(p.id); draw(false); dialog.querySelector(`[data-p="${p.id}${d}"]`)?.focus(); };
       return h('article.kiosk-item-card', { dataset: { inBasket: qty > 0, soldOut } }, qty ? h('span.kiosk-in-basket', { 'aria-label': `${qty} in basket` }, qty) : null, p.photo ? h('img', {loading,decoding:'async',src:shelf.photo(p),alt:''}) : null,
         h('div.kiosk-item-text',h('strong',p.name),p.unit?h('small',p.unit):null,p.description?h('small',p.description):null,h('b',cedis(p.price)),
           soldOut?h('small.kiosk-stock',{dataset:{level:'out'}},'Sold out'):p.stock!==null&&p.stock<=5?h('small.kiosk-stock',{dataset:{level:'low'}},`${p.stock} left`):null,
@@ -87,6 +91,7 @@ export function createRealCounter(dialog, viewOrder, shopHelp, cue = () => {}) {
 
   // One page: sign in if needed, then how to get it, a contact number, and the total.
   function checkout() {
+    if(wura)shopAction(store.preview?'wura-demo-checkout':'wura-checkout');
     const body = content(h('p.real-hint', 'Loading checkout…'));
     const help=shopHelp?.link(store);
     const footer = actions(secondary(returnToMenu?'Edit order':'Back to shop', { onclick: () => {
@@ -310,6 +315,8 @@ export function createRealCounter(dialog, viewOrder, shopHelp, cue = () => {}) {
   return {
     prepare(shop) { warmKiosk(realShelf(shop)); },
     open(shop, items, branding, returnMenu, gift=false) {
+      wura=shop.id==='ama'&&/^waakye wura(\b|$)/i.test(shop.real.name);
+      if(wura)shopAction('wura-menu');
       treat=gift;
       returnToMenu=returnMenu;
       store={...shop.real,serviceArea:shopServiceArea(shop)};shelf=realShelf(shop);catalog=kioskState();identity=branding;

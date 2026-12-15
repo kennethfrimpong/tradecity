@@ -1,3 +1,4 @@
+import {shopAction} from './city-visit.js';
 import {h,cedis} from './business/kit.js';
 import {feature} from './platform-features.js';
 import {progress} from './progress.js';
@@ -67,6 +68,7 @@ export function personalCheck({table,store,checkout,restore,atTable,changeMode,c
     }
     const product=store.products[item],qty=draft.get(product.id)||0;
     const change=n=>{
+      if(n>0)shopAction(store.preview?'wura-demo-bag':'wura-bag');
       const count=(draft.get(product.id)||0)+n;
       if(count>0)draft.set(product.id,count);else draft.delete(product.id);
       draw();

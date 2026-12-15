@@ -10,6 +10,9 @@ import regions from './regions.json' with {type:'json'};
 
 const dayMs=86400000;
 const activities=z.enum(['shopping','counter','dining','friends','riding','maze','hunt','oware','ludo','chess','dame','dominoes','dots','kite-calabash','eight-ball','golf','kart','bowling','pilolo','hockey','tennis','football','hoops','darts','beat','archery','boat']);
+// Fixed shop actions only. Never accept product names, order IDs or URLs.
+const shopActions=z.enum(['nkuto-open','nkuto-item','nkuto-bag','nkuto-link',
+  'wura-menu','wura-bag','wura-checkout','wura-demo-bag','wura-demo-checkout']);
 const suspected=(ua:string|undefined,automation:boolean)=>automation||
   /(?:bot\b|crawler|spider|headlesschrome|lighthouse|facebookexternalhit|slurp\b)/i.test(ua??'');
 const entry=z.object({automation:z.boolean().default(false),visitor:z.uuid(),visit:z.uuid().optional(),ephemeral:z.boolean().default(false)});
@@ -18,7 +21,7 @@ const query=z.object({
   country:z.string().regex(/^[A-Z]{2}$/).optional(),region:z.string().max(40).optional(),
   kind:z.enum(['guest','account','unknown']).optional(),unique:z.boolean().default(false),
   before:z.string().regex(/^\d{1,18}$/).optional(),visitor:z.string().regex(/^[a-f0-9]{16}$/).optional(),
-  activeOnly:z.boolean().default(false),details:z.boolean().default(false)
+  action:shopActions.optional(),report:z.enum(['overview','insights']).optional(),activeOnly:z.boolean().default(false),details:z.boolean().default(false)
 });
 const date=(d:Date)=>d.toISOString().slice(0,10);
 
@@ -71,7 +74,7 @@ export const audienceRoutes:Route=(app,deps)=>{
   });
 
   app.post('/player/visit-progress',bounded,async c=>{
-    const input=entry.extend({visit:z.uuid(),proof:z.string().max(80).optional(),activities:z.array(activities).max(28)}).parse(await c.req.json());
+    const input=entry.extend({visit:z.uuid(),proof:z.string().max(80).optional(),activities:z.array(activities).max(28),shops:z.array(shopActions).max(shopActions.options.length).default([])}).parse(await c.req.json());
     const at=now(),user=c.get('user');
     const profile=accountEmail(config,user)?user!.id:null;
     const visit=hash('entry:'+input.visit);
@@ -80,6 +83,10 @@ export const audienceRoutes:Route=(app,deps)=>{
     const age=at.getTime()-Number(issued);
     const confirmed=!!(secret&&secret.length>=32&&signature&&age>=-5000&&age<=120000&&
       sameText(signature,createHmac('sha256',secret).update('activity/v1/'+input.visit+'/'+issued).digest('base64url')));
+    // A client without the session response may not know this is a preview.
+    // Never credit preview baskets or checkouts to the live store.
+    const actions=input.shops.map(action=>config.preview&&(action==='wura-bag'||action==='wura-checkout')
+      ?action.replace('wura-','wura-demo-'):action);
     const guest=hash(input.ephemeral?'anonymous':'visitor:'+input.visitor);
     await limit(sql,deps,'progress:'+hash(clientIp(c)),600,60000);
     await sql`with prior as (
@@ -87,7 +94,7 @@ export const audienceRoutes:Route=(app,deps)=>{
       where visit=${visit} and (actor=${guest} or profile_id=${profile}) and started>=${new Date(at.getTime()-dayMs)} for update
     ), added as (
       select distinct item from prior cross join lateral
-        unnest(string_to_array(${input.activities.join(',')},',')) item where not item=any(prior.activities)
+        unnest(string_to_array(${[...input.activities,...actions].join(',')},',')) item where not item=any(prior.activities)
     ), saved as (
       update city_visits v set last_seen=greatest(v.last_seen,${at}),
         confirmed=v.confirmed or ${confirmed},activities=v.activities || array(select item from added)
@@ -131,20 +138,59 @@ export const audienceRoutes:Route=(app,deps)=>{
         const kind=p.kind?tx`and kind=${p.kind}`:tx``;
         const times=tx`started>=${new Date(from)} and started<${new Date(Date.parse(to)+dayMs)}`;
         if(p.details){
+          const action=p.action?tx`and cardinality(activities)>0 and activities @> array[${p.action}]::text[]`:tx``;
           const active=p.activeOnly?tx`and confirmed`:tx``;
           const cursor=p.before?tx`and seq<${p.before}::bigint`:tx``;
           const person=p.visitor?tx`and left(actor,16)=${p.visitor}`:tx``;
           const page=p.unique?tx`
-            select max(seq) seq,count(*)::int visits from city_visits where ${times} ${where} ${kind} ${person} ${active}
+            select max(seq) seq,count(*)::int visits from city_visits where ${times} ${where} ${kind} ${person} ${active} ${action}
               and kind!='unknown' group by actor ${p.before?tx`having max(seq)<${p.before}::bigint`:tx``}
               order by max(seq) desc limit 31`:
-            tx`select seq,1 visits from city_visits where ${times} ${where} ${kind} ${person} ${active} ${cursor} order by seq desc limit 31`;
+            tx`select seq,1 visits from city_visits where ${times} ${where} ${kind} ${person} ${active} ${action} ${cursor} order by seq desc limit 31`;
           const rows=await tx`select v.seq::text as cursor,left(v.actor,16) as visitor,v.kind,v.country,
             v.started,v.confirmed,j.homepage,v.last_seen as "lastSeen",v.activities,pp.display_name as name,list.visits
             from (${page}) list join city_visits v using(seq)
             left join city_journeys j on j.visit=v.visit
             left join player_profiles pp on pp.user_id=v.profile_id order by v.seq desc`;
           return {rows:rows.slice(0,30),next:rows.length>30?rows[29].cursor:null};
+        }
+        // Older Studio clients expect journey counts alongside the summary.
+        // The new overview skips both history queries until the tab opens.
+        let journey;
+        if(p.report!=='overview'){
+          // Compare selected visitors with their first recorded day anywhere.
+          // A same-day reload or border crossing never counts as another day.
+          const [retention]=!p.report?[]:await tx`with visitors as (
+            select actor,min(day) as first_local,max(day) as last_local
+            from city_audience where day between ${from} and ${to} and kind!='unknown' ${where} ${kind}
+            group by actor
+          )
+          select count(*)::int as visitors,
+            count(*) filter(where (
+              select day from city_audience a where a.actor=v.actor and day<>'infinity'::date
+                order by day limit 1
+            ) < ${from}::date)::int as "returning",
+            count(*) filter(where last_local>first_local)::int as "multipleDays"
+          from visitors v`;
+          // Group by the start of the journey even when the city loads after
+          // midnight. Direct links have their own denominator.
+          const [flow]=p.kind?[]:await tx`select
+            count(*) filter(where homepage and not suspected)::int home,
+            count(*) filter(where homepage and not setup and not loading and not rendered and not suspected)::int as "homeOnly",
+            count(*) filter(where setup and not loading and not rendered and not suspected)::int as "setupOnly",
+            count(*) filter(where loading and not rendered and not suspected)::int as "loadingOnly",
+            count(*) filter(where rendered and not suspected)::int rendered,
+            count(*) filter(where not homepage and rendered and not suspected)::int direct,
+            count(*) filter(where suspected)::int suspected,
+            count(*) filter(where homepage and (setup or loading or rendered) and not suspected)::int as engaged,
+            count(*) filter(where homepage and (loading or rendered) and not suspected)::int as loads,
+            count(*) filter(where homepage and rendered and not suspected and v.confirmed)::int as active
+            from (select * from city_journeys where ${times} ${where}) j
+            left join city_visits v on v.visit=j.visit and v.confirmed`;
+          const {engaged,loads,active,...rest}=flow??{};
+          journey=flow?rest:undefined;
+          const funnel=flow?{home:flow.home,engaged,loads,arrived:flow.rendered-flow.direct,active}:undefined;
+          if(p.report==='insights')return {journey,funnel,retention,from,to,at};
         }
         const period=p.lifetime?tx`day='infinity'::date`:tx`day between ${from} and ${to}`;
         // Deduplicate across countries as well as across days. Adding the
@@ -164,20 +210,13 @@ export const audienceRoutes:Route=(app,deps)=>{
         const daily=p.lifetime?[]:await tx`select to_char(day,'YYYY-MM-DD') as day,
           sum(entries)::int visits,count(distinct actor) filter(where kind!='unknown')::int as visitors
           from city_audience where ${period} ${where} ${kind} group by day order by day`;
-        const [journey]=p.kind?[]:await tx`select
-          count(*) filter(where homepage and not suspected)::int home,
-          count(*) filter(where homepage and not setup and not loading and not rendered and not suspected)::int as "homeOnly",
-          count(*) filter(where setup and not loading and not rendered and not suspected)::int as "setupOnly",
-          count(*) filter(where loading and not rendered and not suspected)::int as "loadingOnly",
-          count(*) filter(where rendered and not suspected)::int rendered,
-          count(*) filter(where not homepage and rendered and not suspected)::int direct,
-          count(*) filter(where suspected)::int suspected
-          from city_journeys where ${times} ${where}`;
         const [totals]=await tx`select
           (select count(*)::int from users where not (${config.preview} and coalesce(email,'') like 'shopper-%@example.test')) registered,
           (select min(day) from player_activity where kind!='claim') since,
           (select min(started) from city_visits) as "logSince"`;
-        return {summary,journey,daily,countries:countries.filter(r=>r.country&&r.country!=='--'),popular,totals,from,to,at};
+        const shops=popular.filter(r=>shopActions.safeParse(r.activity).success);
+        return {summary,journey,daily,countries:countries.filter(r=>r.country&&r.country!=='--'),
+          popular:popular.filter(r=>!shops.includes(r)),shops,totals,from,to,at};
       });
       if(cache.size>=80)cache.delete(cache.keys().next().value!);
       cache.set(key,{until:at.getTime()+30000,data});

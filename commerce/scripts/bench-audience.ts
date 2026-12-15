@@ -17,10 +17,10 @@ try {
   await t.sql`insert into city_journeys(visit,started,country,homepage,loading,rendered,suspected) select visit,started,country,true,true,true,false from city_visits`;
   await t.sql`analyze city_journeys`;
   await t.sql`analyze city_visits`;await t.sql`analyze city_audience`;
-  for(const filter of [{},{},{lifetime:true},{lifetime:true,details:true,unique:true},{details:true},{details:true,unique:true},{country:'GH',details:true,unique:true}]){
+  for(const filter of [{report:'overview'},{report:'overview'},{report:'overview',lifetime:true},{report:'insights'},{report:'insights',lifetime:true},{report:'insights',country:'GH'},{lifetime:true,details:true,unique:true},{details:true},{details:true,unique:true},{country:'GH',details:true,unique:true}]){
     const start=performance.now();
     const r=await admin.post('/api/admin/audience',filter);
     if(r.status!==200)throw Error(JSON.stringify(r.body));
-    console.log(filter,Math.round(performance.now()-start)+' ms',r.body.summary??r.body.rows.length);
+    console.log(filter,Math.round(performance.now()-start)+' ms',r.body.summary??r.body.retention??r.body.rows.length);
   }
 }finally{await t.close();}

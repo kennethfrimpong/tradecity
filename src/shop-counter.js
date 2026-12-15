@@ -1,3 +1,4 @@
+import {shopAction} from './city-visit.js';
 import { createBag } from './nkuto-floor.js';
 import { displayPhoto } from './district.js';
 import { money } from './menu.js';
@@ -72,6 +73,7 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp,cue) {
   let shop,view,practice,catalog,identity,receiptNumber=0;
   const closeButton = () => h('button.district-close',{type:'button','data-close':'','aria-label':'Close shop'},'×');
   function showProduct(product, opener) {
+    if(shop.id==='skin-gourmet')shopAction('nkuto-item');
     session++;
     const title=h('h1',{tabIndex:-1},product.name);
     const gallery=h('div.brand-gallery', product.images.map((source,index)=>{
@@ -83,7 +85,7 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp,cue) {
         product.unavailable?h('p','Sold out'):null),gallery,h('footer.atlas-foot.brand-catalog-actions',
         h('button',{type:'button',onclick:()=>{brandCatalog();dialog.querySelector(`[data-gallery="${opener}"]`)?.focus();}},'Back to products'),
         shop.id==='skin-gourmet'?h('button',{type:'button',onclick:()=>enterHaven(product.id)},'View in 3D'):null,
-        !product.unavailable&&product.url?.startsWith('https://')?h('a',{href:product.url,target:'_blank',rel:'noopener noreferrer'},'View on '+new URL(product.url).hostname+' ↗'):null));
+        !product.unavailable&&product.url?.startsWith('https://')?h('a',{onclick:()=>{if(shop.id==='skin-gourmet')shopAction('nkuto-link');},href:product.url,target:'_blank',rel:'noopener noreferrer'},'View on '+new URL(product.url).hostname+' ↗'):null));
     dialog.scrollTop=0;
     title.focus();
   }
@@ -106,7 +108,7 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp,cue) {
       h('header.atlas-head',shopHeading(identity,h('small',shop.category),title,shopReachBadge(shopServiceArea(shop))),closeButton()),
       shop.id==='skin-gourmet'&&storeFloor?h('button.district-primary.nh-enter',{type:'button',onclick:()=>enterHaven()},'Shopping bag ('+bag.count()+')'):null,
       h('p.brand-catalog-note','Catalog preview. ',merchant
-        ?h('a',{href:merchant.href,target:'_blank',rel:'noopener noreferrer'},'Shop on '+merchant.hostname+' ↗')
+        ?h('a',{onclick:()=>{if(shop.id==='skin-gourmet')shopAction('nkuto-link');},href:merchant.href,target:'_blank',rel:'noopener noreferrer'},'Shop on '+merchant.hostname+' ↗')
         :'In-app ordering opens when this merchant is ready.'),
       shelf,practice ? h('footer.atlas-foot.brand-catalog-actions',h('button',{type:'button','data-plating':''},'Build a practice plate')):null);
     title.focus();
@@ -181,6 +183,7 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp,cue) {
           }
           dialog.show();
         }else dialog.showModal();
+        if(shop.id==='skin-gourmet')shopAction('nkuto-open');
         if(shop.id==='ama')openMenu(table);
         else if(storeFloor&&shop.flagship)enterHaven(productId??(inspect?undefined:'catalog'));
         else if(index>=0)showProduct(accraBrands[shop.id].catalog[index],index);

@@ -1,3 +1,4 @@
+import {shopAction} from './city-visit.js';
 import * as T from 'three';
 import {controllerMenuInput} from './controller-setup.js';
 import {personalCheck} from './wura-check.js';
@@ -25,6 +26,7 @@ export function tastingMenu(dialog,practice,cue,{table,store,checkout,restore}={
   let items,packs,selected=published?.find(p=>p.id===restore?.[0]?.productId);
   function changeMode(next){
     seated=next;
+    if(!seated)shopAction('wura-menu');
     items=seated?menu:published??menu;
     packs=items.filter(p=>p.name!=='Water'&&(!p.id||p.photoKey));
     selected=(seated&&table?.check?.lines[0])||items.find(p=>p.name===selected?.name)||packs.find(p=>p.name.includes('Gold')&&!p.unavailable)||items[0];

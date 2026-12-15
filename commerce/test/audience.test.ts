@@ -104,7 +104,9 @@ test('homepage, loading, direct arrivals, flagged automation and signed room act
       assert.equal(r.status,204);
     }
     const result=(await admin.post('/api/admin/audience',{})).body;
-    assert.deepEqual(result.journey,{home:2,homeOnly:1,setupOnly:1,loadingOnly:1,rendered:2,direct:1,suspected:1});
+    const insights=(await admin.post('/api/admin/audience',{report:'insights'})).body;
+    assert.deepEqual(insights.funnel,{home:2,engaged:1,loads:1,arrived:1,active:1});
+    assert.deepEqual(insights.journey,{home:2,homeOnly:1,setupOnly:1,loadingOnly:1,rendered:2,direct:1,suspected:1});
     assert.equal(result.summary.confirmed,1);assert.equal(result.summary.activeUsers,1);
     assert.equal(result.summary.visits,2);assert.equal(result.summary.guests,1);
     assert.equal(result.popular[0].visits,2);
@@ -113,4 +115,72 @@ test('homepage, loading, direct arrivals, flagged automation and signed room act
     if(previous===undefined)delete process.env.BOUTIQUE_ROOM_KEY;else process.env.BOUTIQUE_ROOM_KEY=previous;
     await t.close();
   }
+});
+
+test('returns use first worldwide day and distinct local days, even after visit pruning',async()=>{
+  const t=await testApp();
+  try{
+    const first=crypto.randomUUID(),other=crypto.randomUUID();
+    const visit=(visitor:string,country:string,ephemeral=false)=>t.person().post('/api/player/arrival',
+      {visitor,visit:crypto.randomUUID(),ephemeral},{'x-tradecity-country':country});
+    await visit(first,'GH');
+    t.advance(91*86400000);
+    await (await import('../src/jobs.ts')).tidy(t.deps);
+    await visit(first,'NG');
+    await visit(first,'NG');
+    await visit(other,'NG');
+    await visit(other,'GH');
+    await visit(crypto.randomUUID(),'NG',true);
+    const from=t.deps.now().toISOString().slice(0,10);
+    t.advance(86400000);
+    await visit(other,'NG');
+    const admin=await t.signIn('owner@example.test',{admin:true});
+    const insight=async (filter:object)=>(await admin.post('/api/admin/audience',{report:'insights',...filter})).body;
+    assert.deepEqual((await insight({country:'NG'})).retention,{visitors:2,returning:1,multipleDays:1});
+    assert.deepEqual((await insight({from,to:from})).retention,{visitors:2,returning:1,multipleDays:0});
+    assert.deepEqual((await insight({country:'GH',lifetime:true})).retention,{visitors:1,returning:0,multipleDays:0});
+    const unknown=await insight({kind:'unknown'});
+    assert.equal(unknown.retention.visitors,0);assert.equal(unknown.funnel,undefined);
+    const lean=(await admin.post('/api/admin/audience',{report:'overview'})).body;
+    assert.equal(lean.summary.visits,6);assert.equal(lean.journey,undefined);assert.equal(lean.retention,undefined);
+  }finally{await t.close();}
+});
+
+test('shop actions are bounded, idempotent, scoped to visits and separate from games and payments',async()=>{
+  const t=await testApp();
+  try{
+    const admin=await t.signIn('owner@example.test',{admin:true});
+    const guest=t.person(),visitor=crypto.randomUUID();
+    const progress=async (visit:string,shops:string[])=>guest.post('/api/player/visit-progress',{visitor,visit,activities:['ludo'],shops});
+    const action='nkuto-link';
+    for(const [country,automation] of [['GH',false],['NG',false],['GH',true]] as const){
+      const visit=crypto.randomUUID();
+      await guest.post('/api/player/arrival',{visitor,visit,automation},{'x-tradecity-country':country});
+      for(let i=0;i<2;i++)assert.equal((await progress(visit,['nkuto-open',action,action,'wura-demo-checkout'])).status,204);
+      assert.equal((await progress(visit,['secret@example.test'])).status,400);
+    }
+    await guest.post('/api/player/arrival',{visitor,visit:crypto.randomUUID()});
+    const overview=(await admin.post('/api/admin/audience',{report:'overview'})).body;
+    assert.deepEqual(overview.popular,[{activity:'ludo',visits:2}]);
+    assert.deepEqual(overview.shops,[action,'nkuto-open','wura-demo-checkout'].map(activity=>({activity,visits:2})));
+    const logs=async (p:object)=>(await admin.post('/api/admin/audience',{details:true,action,...p})).body.rows;
+    assert.equal((await logs({})).length,2);
+    assert.equal((await logs({country:'GH'})).length,1);
+    assert.equal((await logs({unique:true}))[0].visits,2);
+    assert.equal((await logs({action:'wura-checkout'})).length,0);
+    assert.equal((await logs({activeOnly:true})).length,0);
+    assert.equal((await admin.post('/api/admin/audience',{details:true,action:'fake'})).status,400);
+  }finally{await t.close();}
+});
+
+test('preview commerce always records test checkout even if the browser missed the mode response',async()=>{
+  const t=await testApp({TRADECITY_PREVIEW:'on',PAYSTACK_BASE_URL:'http://standin:8788',PAYSTACK_SECRET_KEY:'sk_test_tradecity_preview'});
+  try{
+    const guest=t.person(),entry={visitor:crypto.randomUUID(),visit:crypto.randomUUID()};
+    assert.equal((await guest.post('/api/player/arrival',entry)).status,204);
+    const r=await guest.post('/api/player/visit-progress',{...entry,activities:[],shops:['wura-bag','wura-checkout','wura-demo-checkout']});
+    assert.equal(r.status,204);
+    const rows=await t.sql`select activity,visits::int from city_interest order by activity`;
+    assert.deepEqual([...rows],[{activity:'wura-demo-bag',visits:1},{activity:'wura-demo-checkout',visits:1}]);
+  }finally{await t.close();}
 });

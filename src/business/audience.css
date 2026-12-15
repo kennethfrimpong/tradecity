@@ -40,3 +40,59 @@
 .aud-note summary{cursor:pointer;width:fit-content}
 @media(max-width:1120px){.aud-summary,.aud-reach{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:700px){.aud-reach{grid-template-columns:repeat(2,minmax(0,1fr))}.aud-report .aud-summary .ops-metric:first-child{grid-column:1/-1}}
+.aud-views,.aud-filter{display:flex;align-items:center;gap:16px;flex-wrap:wrap;border-bottom:1px solid var(--ops-border)}
+.aud-views button,.aud-actions button{color:inherit;font:inherit;background:transparent;cursor:pointer;border:0}
+.aud-views button{min-height:42px;padding:8px 3px;font-weight:650;color:var(--ops-muted);border-bottom:3px solid transparent}
+.aud-views button[aria-pressed=true]{color:inherit;border-color:#8774f3}
+.aud-filter{padding:12px 16px}
+.aud-report:empty,.aud-log:empty{display:none}
+.aud-report>.ops-switch{justify-self:start}
+.aud-flow,.aud-return,.aud-actions{padding:16px;font-variant-numeric:tabular-nums}
+.aud-lede{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+.aud-lede strong{font-size:clamp(24px,2.3vw,34px);line-height:1.1;letter-spacing:-.04em}
+.aud-lede span,.aud-step small,.aud-return small{color:var(--ops-muted);font-size:13px}
+.aud-step,.aud-return>div:nth-child(n+3){display:grid;grid-template-columns:1fr auto 4em;align-items:center;gap:12px;min-height:34px}
+.aud-step{grid-template-columns:8em 1fr auto 4em}
+.aud-step small,.aud-return small{text-align:right}
+.aud-flow i,.aud-actions i,.aud-split{display:block;background:var(--ui-surface-2);height:9px;overflow:hidden;border-radius:5px}
+.aud-flow i b,.aud-actions i b,.aud-split i{display:block;height:100%;background:#7664de;border-radius:5px}
+.aud-flow .aud-step:last-child b,.aud-shops section:last-child i b{background:#21977f}
+.aud-split{height:14px;background:#21977f;margin-bottom:12px}
+.aud-split i{border-radius:0}
+.aud-return>div:nth-child(3) span::before,.aud-return>div:nth-child(4) span::before{content:'';display:inline-block;width:10px;height:10px;border-radius:50%;background:#7664de;margin-right:8px}
+.aud-return>div:nth-child(4) span::before{background:#21977f}
+.aud-shops{grid-template-columns:repeat(2,minmax(0,1fr))}
+.aud-actions{padding:6px 12px 12px}
+.aud-actions button{display:grid;width:100%;grid-template-columns:1fr auto 1em;text-align:left;align-items:center;gap:7px;padding:10px 6px;border-radius:6px}
+.aud-actions i{grid-column:1/-1;height:6px}
+.aud-actions button:enabled:hover{background:var(--ui-surface-2)}
+.aud-actions button:disabled{cursor:default;color:var(--ops-muted);opacity:1}
+@media(max-width:850px){.aud-shops{grid-template-columns:1fr}}
+@media(max-width:580px){
+  .aud-views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 10px}
+  .aud-step{grid-template-columns:7.5em 1fr auto 4em;gap:6px;font-size:12px}
+  .aud-step small{font-size:11px}
+  .aud-lede{flex-wrap:wrap;gap:6px}
+  .aud-log .ops-panel-head{flex-wrap:wrap}
+}
+.admin-studio .aud-log .table td:last-child{white-space:normal;min-width:170px;max-width:360px}
+@media(max-width:700px){
+  .ops-main:has(.aud-controls) .ops-page-head{align-items:center;margin-bottom:10px}
+  .ops-main:has(.aud-controls) .ops-page-head p{display:none}
+  .ops-view:has(.aud-controls){gap:12px}
+  .aud-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .aud-controls select,.aud-controls input{width:100%;padding-inline:7px}
+  .aud-controls label,.aud-controls button{min-width:0}
+  .aud-controls label{gap:3px}
+  .aud-controls small{width:auto;margin:0;font-size:11px}
+  .aud-filter{gap:10px 16px}
+  .aud-filter strong{order:-1;flex:1 0 100%}
+  .admin-studio .aud-log .table thead{position:absolute;clip-path:inset(100%);height:1px;width:1px;overflow:hidden}
+  .admin-studio .aud-log .table tbody tr{display:grid;gap:4px;padding:12px 14px;border-top:1px solid var(--ops-border)}
+  .admin-studio .aud-log .table tbody tr td{display:grid;grid-template-columns:6em minmax(0,1fr);align-items:baseline;gap:10px;padding:2px 0;white-space:normal;border:none;overflow-wrap:anywhere}
+  .aud-log td::before{content:attr(data-label);color:var(--ops-muted);font-size:11px}
+  .aud-log td button{text-align:left;justify-self:start}
+}
+@media(min-width:370px) and (max-width:580px){
+  .aud-views{grid-template-columns:repeat(4,auto);font-size:12px;gap:5px}
+}

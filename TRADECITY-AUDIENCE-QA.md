@@ -42,3 +42,23 @@ Run `cd commerce && node scripts/bench-audience.ts` for a disposable 100,000-vis
 - A separate phone-sized Chrome check traced one shared journey from the homepage to the entry screen, loading, the rendered city and a shopping report at Nkuto Haven. Analytics writes were intercepted locally. Server receipts and API handling were tested separately with temporary services.
 - Pulse, spectator recovery and score corrections are covered in [the multiplayer roadmap](MULTIPLAYER-ROADMAP.md). The tested physics preloading change was discarded after six runs per build showed no consistent benefit.
 - No production migration was applied. Real traffic, a physical phone and a DualSense still need deployment testing.
+
+## 15 December 2026 · Audience follow-up
+
+The 14 December release delivered the initial audience dashboard. This follow-up is local. Migration 023 adds indexes on historical identity dates and recorded activities. It creates no new identifiers. Deploy the commerce API with the migration before serving the new client. Existing visits have no store-specific actions to backfill.
+
+### Using Studio
+
+- **Overview** shows the map, daily visits and top activities. Select a country on the map or list. The selection carries across tabs along with dates, region and type. Refresh preserves those settings. Results may be cached for 30 seconds.
+- **Entry & returns** shows progression from the homepage to active play. Select All visitors to include visitors who left before their identity was known. Each step includes visits reaching a later step even if a report went missing. The denominator is homepage journeys excluding suspected bots. Direct arrivals appear separately. The last stage requires a room receipt linked to the same journey.
+- **New and returning** compares each visitor in the selection with their first recorded UTC day worldwide. Returning means their first day predates the selected period. Visited on 2+ days counts distinct visitors seen on multiple days within the selection, including newcomers. Reloading on the same day cannot inflate this measure. These are estimates of accounts and guest browsers. Unidentified visitors are excluded.
+- **Shopping** counts visits with each action once. Select a row to open the matching visit log. Nkuto Haven counts opening the collection or a shelf, inspecting an item, adding to the bag and clicking a store link. Waakye Wura tracks the ordering menu, additions to orders and checkout starts. In-game dining stays separate. Test baskets and checkout starts have dedicated rows. A checkout or link click does not establish payment. Check Orders for confirmed purchases handled in TradeCity.
+- **Visit log** supports visits, unique visitors and visitors with server activity. The detailed rows, entry paths and returns analysis cover at most the latest 90 UTC days. All-time summaries and store action totals can exceed the retained log. Select a name to inspect that visitor within the current filters.
+
+### Local checks
+
+The disposable 100,000-visit benchmark measured a 33 ms seven-day overview, a 1 ms cached repeat, an 89 ms all-time overview and 42 ms for seven-day entry and return analysis. The 90-day analysis took 143 ms. Results vary with hardware, time of day and traffic. The overview no longer requests visit details or computes return history on initial load.
+
+Chrome with synthetic data at 1280 × 850 and 390 × 844 checked all four tabs, country selection, drill-down, refresh and grouped visitors. A separate phone-width check opened the actual shop screens with stubbed inventory, rendering hooks and payment services. It observed the four Nkuto Haven actions and three Waakye Wura demo actions. No live order or merchant navigation was involved.
+
+The container builds now repair restrictive source permissions and run a read and syntax check as the node user. A local file-mode rehearsal checked both sets of inputs under restrictive permissions while keeping sample uploads and environment files private. Docker Desktop was stopped, so image builds still need verification.

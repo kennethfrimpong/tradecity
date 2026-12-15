@@ -63,12 +63,79 @@ export function countryMap(data,metric,selected,choose){
   return h('div.aud-geo',h('div.aud-map',world,h('footer',detail,h('small','Map data · Natural Earth'))),ranks);
 }
 
-export async function audience(target){
+const shopLabels={
+  'nkuto-open':'Opened shop','nkuto-item':'Viewed a product','nkuto-bag':'Added to bag','nkuto-link':'Clicked store link',
+  'wura-menu':'Opened ordering menu','wura-bag':'Added to order','wura-checkout':'Started checkout',
+  'wura-demo-bag':'Added to test order','wura-demo-checkout':'Started test checkout'
+};
+const actionName=key=>(key.startsWith('nkuto-')?'Nkuto Haven':'Waakye Wura')+' · '+shopLabels[key];
+const pct=(value,total)=>total?(100*value/total).toLocaleString('en-GB',{maximumFractionDigits:1})+'%':'—';
+
+function entryReport({funnel:f,journey:j,retention:r,from,to},lifetime){
+  const scope=lifetime?'Last 90 days':stamp(from)+(from===to?'':' – '+stamp(to));
+  const help=h('details.aud-note',h('summary','How visits are counted'),
+    h('p','Each homepage visit counts through the furthest stage reported. Direct arrivals skip the homepage. A missing step can mean a visitor left, lost connection or is still loading.'),
+    h('p','Active means the room server observed movement or participation after three seconds. Some browsers block reporting. Browser automation signals and crawler names can miss bots or flag real people.'));
+  const rows=f?[['Homepage',f.home],['Started entry',f.engaged],['Loading city',f.loads],['City ready',f.arrived],['Room activity',f.active]]:[];
+  const flow=section('Homepage to active play',h('small',scope),
+    f?.home?h('div.aud-flow',
+      h('div.aud-lede',h('strong',pct(f.active,f.home)),h('span',number(f.active)+' of '+number(f.home)+' homepage visits reached active play')),
+      rows.map(([name,n])=>h('div.aud-step',h('span',name),h('i',h('b',{style:'width:'+100*n/f.home+'%'})),h('strong',number(n)),h('small',pct(n,f.home))))):
+      h('p.empty',f?'No homepage visits in this period.':'Select All visitors to include people who left before signing in or entering as guests.'),
+    j?h('p.aud-note',number(j.direct)+' direct city arrivals and '+number(j.suspected)+' suspected automated sessions excluded from this chart.'):null,help);
+  const fact=(label,n)=>h('div',h('span',label),h('b',number(n)),h('small',pct(n,r.visitors)));
+  const returns=section('New and returning',h('small',scope),
+    r.visitors?h('div.aud-return',
+      h('div.aud-lede',h('strong',pct(r.returning,r.visitors)),h('span','of visitors had been here before this period')),
+      h('div.aud-split',h('i',{style:'width:'+100*(r.visitors-r.returning)/r.visitors+'%'})),
+      fact('First seen',r.visitors-r.returning),fact('Returning',r.returning),
+      from!==to?fact('Visited on 2+ days',r.multipleDays):null):
+      h('p.empty','No signed-in visitors or persistent guest browsers in this selection.'),
+    h('p.aud-note','First seen uses worldwide history. A visitor can be new and still visit on several days in this period. Unidentified visits are excluded.'));
+  const reach=(label,value)=>h('div',h('small',label),h('strong',number(value)));
+  return [h('div.aud-lower',flow,returns),j?section('Where sessions stopped',h('small',scope),
+    h('div.aud-reach',reach('Homepage only',j.homeOnly),reach('Setup only',j.setupOnly),reach('Loading only',j.loadingOnly),
+      reach('City loaded',j.rendered),reach('Of those, direct',j.direct),reach('Suspected bots',j.suspected)),
+    h('p.aud-note','Includes direct visits. Sessions in progress can still advance. Dates use the first report in UTC.')):null];
+}
+
+function shopReport(shops,drill,lifetime){
+  const values=new Map(shops.map(r=>[r.activity,r.visits]));
+  function store(title,keys,note){
+    const peak=Math.max(1,...keys.map(key=>values.get(key)||0));
+    return section(title,h('small','Visits'),
+      h('div.aud-actions',keys.map(key=>{
+        const count=values.get(key)||0;
+        return h('button',{type:'button',disabled:!count,onclick:()=>drill(key)},
+          h('span',shopLabels[key]),h('b',number(count)),h('span',{'aria-hidden':'true'},count?'↗':''),
+          h('i',h('b',{style:'width:'+100*count/peak+'%'})));
+      })),h('p.aud-note',note));
+  }
+  return [h('div.aud-lower.aud-shops',
+    store('Nkuto Haven',['nkuto-open','nkuto-item','nkuto-bag','nkuto-link'],'Visitors can follow a product link without using the bag. Payment takes place on the merchant site.'),
+    store('Waakye Wura',['wura-menu','wura-bag','wura-checkout','wura-demo-bag','wura-demo-checkout'],'In-game dining is excluded. Treat a friend can skip the bag. Test orders have no real charge.')),
+    h('p.aud-note','Each action counts once per city visit. Select a row to see matching visits. These actions show shopping interest only. See Orders for payments.'+(lifetime?' Visit details cover the last 90 days.':''))];
+}
+
+export async function audience(target,refreshButton){
+  let page='overview',action='';
   let period='7',from=day(6),to=day(0),region='',code='',kind='',mode='visits',visitor='',serial=0,logSerial=0;
   const controls=h('div.aud-controls'),report=h('div.aud-report'),log=h('div.aud-log');
   const read=body=>api('/admin/audience',{method:'POST',body,signal:AbortSignal.timeout(9000)});
   const filters=()=>({from,to,lifetime:period==='all',region:region||undefined,country:code||undefined,kind:kind||undefined});
-  clear(target,controls,report,log);
+  const views=h('div.aud-views',{role:'group','aria-label':'Audience reports'});
+  const tabs=[['overview','Overview'],['insights','Entry & returns'],['shops','Shopping'],['log','Visit log']];
+  for(const [key,label] of tabs)views.append(h('button',{type:'button',dataset:{page:key},onclick:()=>navigate(key)},label));
+  clear(target,controls,views,report,log);
+  function navigate(value,key=''){
+    page=value;action=key;if(key)mode='visits';
+    refresh();
+    if(key)views.scrollIntoView({block:'nearest'});
+  }
+  refreshButton?.addEventListener('click',()=>{
+    if(period!=='custom'){from=day(period==='all'?89:Number(period)-1);to=day(0);}
+    refresh();
+  });
   function choose(value){code=code===value?'':value;refresh();}
   function toolbar(){
     const field=(label,value,change)=>h('label',label,h('input',{type:'date',value,min:day(89),max:day(0),
@@ -83,14 +150,15 @@ export async function audience(target){
         kind=v;if(v==='unknown')mode='visits';refresh();
       }),
       code?h('button.secondary',{onclick:()=>choose(code)},country(code)+' ×'):null,
-      h('small',period==='all'?'All recorded history':stamp(from)+' – '+stamp(to)+' UTC'));
+      h('small',period==='all'?(page==='insights'||page==='log'?'Last 90 days · UTC':'All recorded history'):
+        stamp(from)+(from===to?'':' – '+stamp(to))+' UTC'));
   }
   function changeMode(value){mode=value;visitor='';refresh();}
   async function renderLog(stack=[undefined]){
     const id=++logSerial;
     const grouped=mode!=='visits'&&!visitor;
     try{
-      const {rows,next}=await read({...filters(),details:true,unique:grouped,activeOnly:mode==='active'&&!visitor||undefined,before:stack.at(-1),visitor:visitor||undefined});
+      const {rows,next}=await read({...filters(),details:true,unique:grouped,activeOnly:mode==='active'&&!visitor||undefined,before:stack.at(-1),visitor:visitor||undefined,action:action||undefined});
       if(id!==logSerial)return;
       const list=rows.map(r=>{
         const label=r.name||({guest:'Guest',account:'Account',unknown:'Unidentified'})[r.kind];
@@ -98,22 +166,45 @@ export async function audience(target){
           visitor=r.visitor;renderLog();
         });
         return [name,r.kind==='account'?'Signed in':r.kind==='guest'?'Guest':'Unknown',country(r.country),
-          r.homepage?'Homepage':'Direct',r.confirmed?'Room activity':'City loaded',stamp(r.started,true),grouped?number(r.visits):stamp(r.lastSeen,true),r.activities.map(a=>labels[a]).join(', ')||'—'];
+          r.homepage?'Homepage':'Direct',r.confirmed?'Room activity':'City loaded',stamp(r.started,true),grouped?number(r.visits):stamp(r.lastSeen,true),r.activities.map(a=>shopLabels[a]?actionName(a):labels[a]??a).join(', ')||'—'];
       });
+      const headings=['Visitor','Type','Country','Entry','Stage',grouped?'Latest visit':'Entered',grouped?'Visits':'Last seen',grouped?'Latest activities':'Activities'];
+      const history=table('Audience history',headings,list,'No matching visits recorded.');
+      for(const row of history.querySelectorAll('tbody tr')){
+        for(const cell of row.cells)cell.dataset.label=headings[cell.cellIndex];
+      }
       clear(log,section(visitor?'Visitor history':grouped?mode==='active'?'Active visitors':'Unique visitors':'Visit log',
         visitor?rowLink('Back to list',()=>{visitor='';renderLog();}):null,
+        action?h('div.aud-filter',rowLink('‹ Shopping',()=>navigate('shops')),h('strong',actionName(action)),
+          rowLink('Clear filter',()=>navigate('log'))):null,
         h('p.aud-note',(period==='all'?'Details cover the last 90 days. ':'')+(grouped?'Country and activity reflect the latest visit. ':'')+'Times in UTC. Last seen is the latest report received.'),
-        table('Audience history',['Visitor','Type','Country','Entry','Stage',grouped?'Latest visit':'Entered',grouped?'Visits':'Last seen',grouped?'Latest activities':'Activities'],list,'No matching visits recorded.'),
+        history,
         pagination({page:stack.length,hasNext:!!next},rows.length,page=>renderLog(page>stack.length?[...stack,next]:stack.slice(0,-1)))));
     }catch(error){if(id===logSerial)clear(log,h('p.empty',{role:'alert'},error.message));}
   }
   async function refresh(){
     const id=++serial;
+    for(const button of views.children)button.setAttribute('aria-pressed',String(button.dataset.page===page));
     visitor='';logSerial++;toolbar();clear(log);report.setAttribute('aria-busy','true');
+    const switcher=kind!=='unknown'?toggle([['visits','Visits'],['unique','Unique visitors'],['active','Active']],mode,changeMode):null;
     try{
-      const [data,health]=await Promise.all([read(filters()),fetch('/_ops/rooms',{cache:'no-store',signal:AbortSignal.timeout(3000)})
+      if(page==='log'){
+        clear(report,switcher);
+        await renderLog();
+        return;
+      }
+      if(page==='insights'){
+        const data=await read({...filters(),report:'insights'});
+        if(id===serial)clear(report,entryReport(data,period==='all'));
+        return;
+      }
+      const [data,health]=await Promise.all([read({...filters(),report:'overview'}),page==='shops'?null:fetch('/_ops/rooms',{cache:'no-store',signal:AbortSignal.timeout(3000)})
         .then(r=>r.ok?r.json():null).catch(()=>null)]);
       if(id!==serial)return;
+      if(page==='shops'){
+        clear(report,shopReport(data.shops??[],key=>navigate('log',key),period==='all'));
+        return;
+      }
       const {summary:s,countries,popular,totals}=data;
       const trend=[];
       if(period!=='all'&&from<to&&data.daily?.length){
@@ -127,18 +218,6 @@ export async function audience(target){
       const max=popular[0]?.visits||1;
       const bars=h('div.aud-bars',popular.map(r=>h('div',h('span',labels[r.activity]??r.activity),
         h('i',h('b',{style:'width:'+100*r.visits/max+'%'})),h('strong',number(r.visits)))));
-      const switcher=kind!=='unknown'?toggle([['visits','Visits'],['unique','Unique visitors'],['active','Active']],mode,changeMode):null;
-      const journey=data.journey;
-      const reach=(label,value)=>h('div',h('small',label),h('strong',number(value)));
-      const evidence=section('How far visitors got',h('small',period==='all'?'Entry paths · last 90 days':area),
-        journey?h('div.aud-reach',reach('Homepage only',journey.homeOnly),reach('Setup only',journey.setupOnly),
-          reach('Loading only',journey.loadingOnly),
-          reach('City loaded',journey.rendered),reach('Direct to city',journey.direct),reach('Suspected bots',journey.suspected)):null,
-        h('p.aud-note',number(s.confirmed)+(period==='all'?' visits with server activity all time. ':' visits with server activity. '),
-          journey?number(journey.home)+' homepage visits. Direct arrivals are included in city loads. Suspected bots are excluded.':'Choose All visitors for homepage and loading counts.'),
-        h('details.aud-note',h('summary','How these numbers work'),
-          h('p','A city visit starts when the 3D scene is ready. Active means the room server observed movement or participation after three seconds. Shopping and local practice can happen without that signal.'),
-          h('p','A guest browser is an estimate. Some browsers block reporting. Automated browser signals and known crawler names flag suspicious visits. Activity alone cannot prove someone is human.')));
       clear(report,
         h('div.ops-metrics.aud-summary',metric('City visits',s.visits,'Includes repeat entries'),metric('Unique visitors',s.accounts+s.guests,'Accounts + guest browsers'),
           metric('Active visitors',s.activeUsers,'Room activity observed'),
@@ -146,7 +225,7 @@ export async function audience(target){
         section(area,switcher,countryMap(countries,mode,code,choose),
           h('p.aud-note',s.unknown?number(s.unknown)+' unidentified visits excluded from unique counts. ':'',
             'Country is approximate. Visitors may use more than one browser or visit from multiple countries.')),
-        evidence,
+
         h('div.aud-lower',section('What people do',h('small','Visits'),popular.length?bars:h('p.empty','No activities reported yet.'),
           h('p.aud-note','Each activity counts once per visit. A visit can include several activities.')),
           section('Worldwide',null,h('div.aud-facts',
@@ -156,7 +235,6 @@ export async function audience(target){
             h('div','Retained visit log from',h('strong',totals.logSince?stamp(totals.logSince):'—'))),
           h('p.aud-note','Earlier daily counts contribute to global unique totals. Country and activity history start with detailed reporting.'))));
       if(trend.length)report.append(activityChart(trend,'Daily visits · '+area,[['visits','Visits']]));
-      await renderLog();
     }catch(error){if(id===serial)clear(report,h('p.empty',{role:'alert'},error.message));}
     finally{if(id===serial)report.removeAttribute('aria-busy');}
   }

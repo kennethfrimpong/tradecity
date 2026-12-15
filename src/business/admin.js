@@ -100,14 +100,15 @@ function show(next, moveFocus = false) {
   const target = h('div.ops-view', h('div.ops-loading', { role: 'status' }, 'Loading…'));
   view = target;
   const title = h('h1', { tabIndex: -1 }, pages[tab][0]);
+  const refreshButton=h('button.secondary',{type:'button',onclick:tab==='audience'?undefined:()=>show(tab)},'Refresh');
   clear(main, h('div.ops-page-head', h('div', title, h('p', pages[tab][2])),
     h('div.ops-page-actions', ['overview', 'analytics'].includes(tab) ? select('Reporting period', days, [[7, 'Last 7 days'], [30, 'Last 30 days'], [90, 'Last 90 days']], value => {
       days = Number(value); show(tab);
-    }) : null, h('button.secondary', { type: 'button', onclick: () => show(tab) }, 'Refresh'))), target);
+    }) : null, refreshButton)), target);
   if (moveFocus) { window.scrollTo(0, 0); title.focus({ preventScroll: true }); }
   const loaders = {
     overview: () => overview(target, { days, go, openOrder }),
-    audience: async () => (await import('./audience.js')).audience(target),
+    audience: async () => (await import('./audience.js')).audience(target,refreshButton),
     people: () => people(target, peopleFilter, { openOrder, openStore: openVendor }),
     rooms: () => rooms(target),
     voice: () => voiceModeration(target),
