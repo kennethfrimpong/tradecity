@@ -1,3 +1,5 @@
+import {openingSoon} from './accra-brand-catalog.js';
+import {openingFrontage} from './opening-frontage.js';
 import * as THREE from 'three';
 import { marketStalls } from './range-market-layout.js';
 import { marketMerchant } from './district.js';
@@ -98,6 +100,8 @@ export function buildRangeMarket(b,m){
       b.box(-22.274,2.29,zz,.043,.15,.282,cloth,flat);
       b.ellipsoid(-22.274,2.214,zz,.022,.064,.141,cloth,flat);
     }
+    if(openingSoon(slot))openingFrontage(b,{x:-21.26,y:1.08,z,width:5.22,height:1.28,base:1.08,yaw:-Math.PI/2,
+      colour:paint,trim:cream,metal:cedar,brand:slot});
     b.block(-21.74,z,1.15,5.32,2.16,3.58,true);
   }
 }

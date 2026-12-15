@@ -8,6 +8,7 @@ export interface Config {
   shopify?:{domain:string;vendor:number;token:string;collection:string;checkoutHost:string};
   port: number;
   production: boolean;
+  openingSoon: Set<string>;
   preview: boolean;
   legacyPreview?:boolean;
   previewEmailAccounts: boolean;
@@ -80,6 +81,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     h5AdsPublisher: env.GOOGLE_H5_ADS === 'on' && publisher && /^ca-pub-\d{16}$/.test(publisher) ? publisher : null,
     port: Number(env.PORT) || 8787,
     production,
+    openingSoon: new Set(['ama','sips-munchies']),
     preview,
     legacyPreview:preview&&!production&&env.LEGACY_STUDIO_DEMO==='on',
     previewEmailAccounts,

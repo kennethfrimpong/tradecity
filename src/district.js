@@ -39,6 +39,10 @@ export const places = [
 ];
 export const marketMerchant=slot=>slot==='ama'?waakyeShop:mallShops.find(shop=>shop.id===slot);
 export function currentShop(x,z,height=0) {
+  const shop=shopAtPoint(x,z,height);
+  return accraBrands[shop?.id]?.comingSoon?null:shop;
+}
+function shopAtPoint(x,z,height) {
   if(z>210&&Math.abs(height)<.6){
     const kiosk=marketWalk.find(k=>Math.abs(x-k.x)<4.4&&(z-k.z)*k.face>=1.8&&(z-k.z)*k.face<5.4);
     if(kiosk)return marketMerchant(kiosk.slot)??businesses.find(shop=>shop.id===kiosk.slot)??terraceShops.find(shop=>shop.id===kiosk.slot);

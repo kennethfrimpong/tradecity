@@ -34,6 +34,7 @@ export const nkutoHaven = {
 };
 
 export const waakyeWura = {
+  comingSoon:true,
   name: 'Waakye Wura', currency: 'GHS', category: 'Waakye & rice meals', color: '#c81025',
   serviceArea: { scope: 'city', name: 'Accra' },
   accent: '#ffffff', logo: 'waakye-wura-logo',
@@ -66,4 +67,5 @@ export const sipsAndMunchies = {
 };
 
 export const accraBrands = {'skin-gourmet':nkutoHaven, ama:waakyeWura, 'sips-munchies':sipsAndMunchies};
+export const openingSoon = slot => accraBrands[slot]?.comingSoon === true;
 export const catalogProducts = brand => brand.catalog.map(({name, unit, price}) => [name, unit, price ?? 0]);

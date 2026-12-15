@@ -1,3 +1,4 @@
+import {openingFrontage} from './opening-frontage.js';
 import {mallLighting} from './mall-lighting.js';
 import { parkWalkBounds } from './park-link.js';
 import * as THREE from 'three';
@@ -16,7 +17,7 @@ const flat={shadow:false};
 const finish=color=>new THREE.MeshStandardMaterial({color,roughness:.72});
 
 const floorBoards=[
-  ['G   GROUND FLOOR','SIPS & MUNCHIES  /  NKUTO HAVEN  /  BOOKS  /  TECH'],
+  ['G   GROUND FLOOR','SIPS (OPENING SOON)  /  NKUTO HAVEN  /  BOOKS  /  TECH'],
   ['1   FIRST FLOOR','FASHION  /  TEXTILES  /  LIVING  /  SPORT'],
   ['2   FOOD COURT','GRILLS  /  PIZZA  /  COFFEE  /  GROCERIES'],
 ];
@@ -396,6 +397,12 @@ export function buildArcade(b,m,scene,paintedSign) {
     const type=brand||display==='fashion'||display==='home'||display==='coffee'?'Fraunces,serif':display==='tech'||display==='beauty'?'"DM Sans",sans-serif':'"Barlow Condensed",sans-serif';
     plaque([name,category],face-wing*.097,y+3.11,z,6.89,.59,color,sign,type);
     box(face-wing*.03,y+2.735,z,.13,.018,7.05,shopLight,flat);
+    if(brand?.comingSoon){
+      openingFrontage(b,{x:face-wing*.05,y,z,width:3.72,height:2.72,yaw:sign,
+        colour:tint,trim:brass,metal:bronze,brand:shop.id});
+      for(const side of [-1,1])box(face+wing*.07,y+1.37,z+side*2.65,.03,2.74,1.65,tint,flat);
+      continue;
+    }
     if(brand){
       const trim=finish(brand.accent);
       for(const s of [-1,1]) {

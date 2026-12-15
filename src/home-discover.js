@@ -1,3 +1,4 @@
+import {openingSoon} from './accra-brand-catalog.js';
 import './home-discover.css';
 import {watchLobbyPad} from './controller-setup.js';
 import {monsters} from './hide-seek-layout.js';
@@ -31,6 +32,9 @@ export function loadEdition(){
 }
 
 export function discoverTiles({image,spawnHref,arrow},layout=defaultLayout){
+  // Saved regional editions can still include the restaurant while it is closed.
+  const openCard=id=>id==='wura'&&openingSoon('ama')?'market':id;
+  layout={...layout,lead:[...new Set(layout.lead.map(openCard))],tiles:layout.tiles.map(openCard)};
   const count=layout.lead.length;
   function tile(key,i,hero=false){
     const s=cards[key];

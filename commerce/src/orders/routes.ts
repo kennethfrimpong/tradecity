@@ -96,7 +96,7 @@ export const orderRoutes: Route = (app, deps: Deps) => {
     await limit(sql, deps, `order-ip:${clientIp(c)}`, 30, 3_600_000);
     const now = deps.now();
     const [store] = await storeViews(sql, now, { vendorId: input.vendorId, live: true });
-    if (!store||store.slot==='sips-munchies') throw notFound('That store isn’t taking orders on TradeCity right now.');
+    if (!store||deps.config.openingSoon.has(store.slot??'')) throw notFound('That store isn’t taking orders on TradeCity right now.');
     if (raw.expectedCurrency !== undefined && raw.expectedCurrency !== store.currency)
       throw conflict('currency_changed','The store currency changed. Reopen the store before checking out.');
     if (!store.acceptingOrders) throw conflict('not_accepting', `${store.name} isn’t taking orders right now.`);

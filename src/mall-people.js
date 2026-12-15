@@ -1,3 +1,4 @@
+import {openingSoon} from './accra-brand-catalog.js';
 import * as THREE from 'three';
 import { arm } from './character-poses.js';
 import { exchangeShops, inGardenDistrict } from './garden-layout.js';
@@ -13,7 +14,7 @@ import { PITCHES, crowdReactions, talker } from './district-talk.js';
 import { brandImage } from './accra-brand-media.js';
 import { isNkutoShop, nkutoCounterExchanges } from './nkuto-dialogue.js';
 
-const shops=[...mallShops,...exchangeShops];
+const shops=[...mallShops,...exchangeShops].filter(s=>!openingSoon(s.id));
 const staffModels=['agent','hawker','neighbor','ama','customer','agent','neighbor','hawker','ama','hawker','agent','neighbor','customer','reader','hawker'];
 const galleryClerks=['Nii','Efua','Dede','Kojo','Abena','Fiifi'];
 const uniforms=['#447477','#be8960','#7f6950','#546364','#763949','#a18461','#4d6566','#386b9e','#d0ad63','#91465d','#685346','#416768','#c08463','#695884','#9da283'];
@@ -136,6 +137,7 @@ export async function mallPeople(scene,speech){
       const person=await actor(scene,model,'Idle',{gait});
       const accessories=index%3===0?['satchel']:index%3===1?['earrings']:['backpack'];
       dressStreetPerson(person,{top,bottom,hair,print:index%4===1?1:0,hairColor:0x8d623c,accessories});
+      itinerary=itinerary.map(id=>openingSoon(id)?(itinerary.includes('books')?'tech':'books'):id);
       const layout=stops.get(itinerary[0]);
       const mode=index===1||index===9||index===12?'checkout':'browse';
       const first=layout[mode];

@@ -85,7 +85,8 @@ const stopWords = new Set(['a','an','at','buy','can','do','find','for','get','ho
 const contains=(list,word)=>list.some(term=>term===word || (word.length>=3 && term.startsWith(word)));
 
 const describe = place=>{
-  const area=areaInfo[place.id], own=ownDetails[place.id];
+  const closed=accraBrands[place.slot??place.id]?.comingSoon;
+  const area=areaInfo[place.id], own=closed?{purpose:'Opening soon',arrival:'This shop is being prepared.',activity:'Opening soon'}:ownDetails[place.id];
   const kind=(place.id.startsWith('park-')&&place.category==='Park recreation')||[garden.id,parkPlace.id,gamesPlace.id,'mall-garden','mall-stage'].includes(place.id)?'activities':area?'area':
     place.mall && !place.products?'stairs':place.food || place.id==='ama' || place.id==='fanmilk'?'food':
     place.category==='Transport'?'transit':place.side && !place.mall || place.id==='momo' || place.kind==='bank' || place.kind==='salon'?'services':'shops';

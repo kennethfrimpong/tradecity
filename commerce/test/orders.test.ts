@@ -340,8 +340,18 @@ describe('Waakye Wura personal checkout', () => {
       });
       const guest = t.person(), other = t.person();
       for (const diner of [guest, other]) assert.equal((await diner.post('/api/auth/guest')).status, 200);
+      // Public launches hide the counter. Explicitly reopen it in this isolated fixture.
+      assert.equal((await guest.get('/api/stores')).body.stores.length,0);
+      t.deps.config.openingSoon.delete('ama');
       const store = (await guest.get('/api/stores')).body.stores[0];
       const silver = store.products.find((p: { name:string }) => p.name === 'Waakye Silver Pack');
+      t.deps.config.openingSoon.add('ama');
+      const stale = await guest.post('/api/orders', {
+        vendorId:store.vendorId, items:[{ productId:silver.id, qty:1 }],
+        fulfilment:'pickup', contactPhone:'0200000000', expectedTotal:3600,
+      });
+      assert.equal(stale.status,404);
+      t.deps.config.openingSoon.delete('ama');
       const order = await guest.post('/api/orders', {
         vendorId:store.vendorId, items:[{ productId:silver.id, qty:1 }],
         fulfilment:'pickup', contactPhone:'0200000000', expectedTotal:3600,
@@ -359,6 +369,7 @@ describe('Waakye Wura personal checkout', () => {
     const t = await testApp();
     try {
       const admin = await t.signIn('0200000001', { admin: true });
+      t.deps.config.openingSoon.delete('ama');
       const store = await liveStore(t, admin, { name: 'Waakye Wura', owner:'0245550081', slot:'ama', commissionBps:500,
         payout:{mode:'managed',method:'momo',accountName:'Kitchen',accountNumber:'0245550081',provider:'MTN'},
         products:[{name:'Waakye Gold Pack',price:7000,stock:2},{name:'Water',price:800,stock:1}],delivery:true });

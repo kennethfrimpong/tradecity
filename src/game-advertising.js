@@ -50,7 +50,7 @@ const samples={
   'ludo-yard-red':['DriverGuide · Learn the road rules on iPhone and Android · driverguide.app',new URL('./assets/ludo-driverguide.webp',import.meta.url)],
   'ludo-yard-yellow':['SI Pets · Mac pets with clipboards · sipets.app',new URL('./assets/ludo-sipets.webp',import.meta.url)],
   'ludo-yard-green':['Nkuto Haven · Shea skincare · Worldwide shipping',new URL('./assets/ludo-nkuto.webp',import.meta.url)],
-  'ludo-yard-blue':['Waakye Wura · Rice, beans and shito · Accra delivery',new URL('./assets/ludo-waakye.webp',import.meta.url)]
+  'ludo-yard-blue':['Waakye Wura · Opening soon',new URL('./assets/ludo-waakye.webp',import.meta.url)]
 };
 
 export const houseImage=id=>samples[id]?String(samples[id][1]):null;

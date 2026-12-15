@@ -38,7 +38,7 @@ export function mountManagedAdBoards(scene) {
             const skin=board.design==='weft';
             ctx.fillStyle=skin?'#172d23':'#511515';ctx.fillRect(0,0,w,h);ctx.drawImage(image,w-h,0,h,h);
             ctx.fillStyle='#fff4d6';ctx.font='bold '+h*.121+'px system-ui';ctx.fillText(skin?'Nkuto Haven':'Waakye Wura',w*.03,h*.45,w-h-w*.06);
-            ctx.font=h*.064+'px system-ui';ctx.fillText(skin?'Ghanaian shea care':'Rice, beans & shito',w*.03,h*.62,w-h-w*.06);
+            ctx.font=h*.064+'px system-ui';ctx.fillText(skin?'Ghanaian shea care':'Opening soon',w*.03,h*.62,w-h-w*.06);
           }else drawArtwork(canvas,board,creative,image);
           map.needsUpdate=true;
           if(!house)creative.imageShown=true;

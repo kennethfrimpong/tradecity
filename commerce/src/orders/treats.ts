@@ -15,7 +15,7 @@ const gone = () => notFound('This invitation has expired, was cancelled or has a
 
 async function kitchen(deps:Deps, vendorId:number) {
   const [store] = await storeViews(deps.sql, deps.now(), {vendorId,live:true});
-  if (!store || store.slot!=='ama' || !/^Waakye Wura\b/i.test(store.name) || !store.open || !store.acceptingOrders)
+  if (!store || deps.config.openingSoon.has('ama') || store.slot!=='ama' || !/^Waakye Wura\b/i.test(store.name) || !store.open || !store.acceptingOrders)
     throw conflict('closed','The kitchen isn’t taking orders right now.');
   return store;
 }

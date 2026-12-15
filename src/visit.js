@@ -1,3 +1,4 @@
+import {openingSoon} from './accra-brand-catalog.js';
 import {advertise} from './match-offers.js';
 import {measuredBoards} from './ad-board-layout.js';
 import { nkutoPrice } from './merchant-prices.js';
@@ -93,7 +94,8 @@ const storesReady = loadRealStores();
 let wardrobeReady = api('/boutique').catch(() => null);
 let openWardrobe;
 const visitParams = new URLSearchParams(location.search);
-const invitedSeat=spawn.id==='shop-ama'&&/^[0-7]$/.test(visitParams.get('dine'))?Number(visitParams.get('dine')):null;
+const restaurantOpen=!openingSoon(waakyeShop.id);
+const invitedSeat=restaurantOpen&&spawn.id==='shop-ama'&&/^[0-7]$/.test(visitParams.get('dine'))?Number(visitParams.get('dine')):null;
 const entryPreview = visitParams.get('entry-preview') === '1';
 const sandboxArrival = wooSandboxEnabled && visitParams.get('woo-sandbox') === '1';
 const sharedStreet = !entryPreview && !sandboxArrival && (import.meta.env.VITE_PREVIEW_MULTIPLAYER === '1' || visitParams.has('online') || visitParams.get('enter') === '1');
@@ -1343,8 +1345,8 @@ let lastHint = null;
 const mobile = () => matchMedia('(pointer: coarse), (max-width: 700px)').matches;
 const clamp = THREE.MathUtils.clamp;
 const lerp = THREE.MathUtils.lerp;
-const counterRange = () => Math.abs(player.x - counter.x) < 2.08 && Math.abs(player.z - counter.z) < .91;
-const inRoom = () => player.z < doorway.z - .09 && player.z > -7.86 && player.x > -5.14 && player.x < 5.61;
+const counterRange = () => restaurantOpen && Math.abs(player.x - counter.x) < 2.08 && Math.abs(player.z - counter.z) < .91;
+const inRoom = () => restaurantOpen && player.z < doorway.z - .09 && player.z > -7.86 && player.x > -5.14 && player.x < 5.61;
 
 function resetInputs() {
   keys.clear();
@@ -1409,7 +1411,7 @@ function updateHint() {
   const onBike = Boolean(bikes?.active());
   const seat = !seated && !transitionSeat && !onBike && nearbySeat();
   updateChallenge();
-  dining.update(!transitionSeat&&!onBike&&!hideSeek.active()&&!atCounter&&!convo&&!player.manualPose&&(!seated||dining.seated));
+  dining.update(restaurantOpen&&!transitionSeat&&!onBike&&!hideSeek.active()&&!atCounter&&!convo&&!player.manualPose&&(!seated||dining.seated));
   sitButton.hidden = dining.visible || (!seated && !(seat && player.grounded));
   const sitLabel = seated ? 'Stand' : seat ? `Sit on ${seat.label}` : 'Sit';
   if (sitButton.textContent !== sitLabel) sitButton.textContent = sitLabel;
@@ -2561,7 +2563,7 @@ async function run(profile, openVoice, health) {
     if((localAway||player.manualPose) && !restingPlayer)restingPlayer=createAwayRest(world.player,{clearance:awayRest.clearance});
     restingPlayer?.update(dt,localAway||player.manualPose,world.player.group.visible&&player.grounded&&(player.manualPose||player.pose===0&&!hunting)&&gaitSpeed<.2&&!seated&&!transitionSeat&&!liftControl.busy(),player.manualPose);
     world.kitchenSteam(dt,player);
-    if(!loadingService&&Math.abs(player.x)<10&&Math.abs(player.z+2)<11){
+    if(restaurantOpen&&!loadingService&&Math.abs(player.x)<10&&Math.abs(player.z+2)<11){
       loadingService=true;
       import('./wura-service-view.js').then(({tableService})=>{
         service=tableService(scene,audio,id=>social.sportAvatar?.(id),()=>world.player);

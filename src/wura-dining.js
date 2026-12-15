@@ -1,3 +1,5 @@
+import {openingSoon} from './accra-brand-catalog.js';
+import {openingFrontage} from './opening-frontage.js';
 import * as T from 'three';
 import {waakyeDoorway as door,waakyeShop} from './district.js';
 import {shopServiceArea} from './shop-reach.js';
@@ -100,6 +102,13 @@ export function buildWura(b,scene,logo){
     trim(x,3.2,3.58,.041,.032,1.62,glow);
   }
   lamp(.45,3.06,3.64,13,6.4);
+  if(openingSoon(waakyeShop.id)){
+    openingFrontage(b,{x:(door.left+door.right)/2,z:door.z+.04,width:door.right-door.left,height:3.52,
+      colour:oxblood,trim:brass,metal:espresso,brand:waakyeShop.id});
+    // Back the display windows so the closed restaurant never appears to be serving.
+    for(const [x,w] of [[-3.08,2.88],[3.76,2.48]])trim(x,1.96,door.z-.05,w,3.16,.025,oxblood);
+    return ()=>{};
+  }
   // Delivery plaque sits flush with the window apron, out of the sightline.
   trim(3.76,.66,2.95,2.14,.42,.064,oxblood);
   const area=shopServiceArea(waakyeShop);

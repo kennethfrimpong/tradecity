@@ -1,3 +1,5 @@
+import {openingSoon} from './accra-brand-catalog.js';
+import {openingFrontage} from './opening-frontage.js';
 import {marketWalk} from './market-walk.js';
 import {commerceRoads,southRoads} from './city-roads.js';
 import {buildGallery} from './arena-gallery.js';
@@ -263,6 +265,7 @@ function boulevard(b,m){
     for(let i=-4;i<=4;i++){
       b.box(x+i,2.43,front+face*.61,.997,.14,1.34,i%2?m.paint:trim,{rotation:[.15*face,0,0]});
       b.box(x+i,2.21,front+face*1.22,.997,.27,.05,i%2?m.paint:trim);
+      if(openingSoon(slot))continue;
       const productX=x+i*.87,pz=front+face*.275;
       const pack=[ochre,linen,trim,jade][(i+4)%4];
       if(slot==='kente-threads'){
@@ -287,6 +290,12 @@ function boulevard(b,m){
         b.cylinder(productX,1.435,pz,.122,.122,.027,linen,flat,12);
         b.box(productX,1.49,pz,.023,.14,.023,orange);
       }
+    }
+    if(openingSoon(slot)){
+      openingFrontage(b,{x,y:1.06,z:front+face*.11,width:8.42,height:1.32,base:1.06,yaw:face===1?0:Math.PI,
+        colour:trim,trim:ochre,metal:night,brand:slot});
+      sign(b,name.toUpperCase(),x,2.87,z+face*2.72,8.6,.68,'#11272b','#fff1af',face===1);
+      continue;
     }
     for(const dx of [-4.2,-1.4,1.4,4.2])b.box(x+dx,1.63,front+face*.11,.075,1.62,.056,m.iron);
     b.box(x,1.91,front+face*.14,7.96,.042,.069,m.lamp);

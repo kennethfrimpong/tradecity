@@ -87,7 +87,7 @@ export const storeRoutes: Route = (app, deps: Deps) => {
     c.header('Cache-Control','private, no-store');
     const stores = await storeViews(sql, deps.now(), { live: true, country:adCountry(c.req.header('x-tradecity-country')) });
     // Own-mode and split details are nobody's business but the vendor's.
-    return c.json({ stores: stores.map(({ payoutMode, status, ...store }) =>
+    return c.json({ stores: stores.filter(s=>!deps.config.openingSoon.has(s.slot??'')).map(({ payoutMode, status, ...store }) =>
       deps.config.shopify?.vendor===store.vendorId&&store.slot&&!['ama','skin-gourmet'].includes(store.slot)
         ?{...store,shopify:true}:store) });
   });

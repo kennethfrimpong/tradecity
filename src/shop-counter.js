@@ -174,11 +174,11 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp,cue) {
     },
     open(store,{add,assistedBasket,practicePlate,productId,inspect,table}={}){
       endVisit();
-      if(store.id==='sips-munchies'){
+      if(accraBrands[store.id]?.comingSoon){
         shop=store;view='soon';
         clear(dialog,h('header.atlas-head',h('h1',store.name),
           h('button.district-close',{type:'button',onclick:()=>dialog.close(),'aria-label':'Close'},'×')),
-          h('section.store-interest',h('h2','Coming soon'),h('p','This counter isn’t taking orders yet.')));
+          h('section.store-interest',h('h2','Opening soon'),h('p','This counter isn’t taking orders yet.')));
         dialog.showModal();return;
       }
       identity=shopIdentity(store);
