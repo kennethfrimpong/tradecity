@@ -4,7 +4,7 @@ const signs=[
   {x:2.7,z:19.84,width:2.60,faces:[['↑ MANGO JUNCTION MALL','PARK WALK VIA GROUND FLOOR'],['↑ JUNCTION ROAD','→ MARKET LANE']]},
   {x:10.6,z:43.35,width:1.95,faces:[['↑ PARK WALK','ACCRA PARK  ·  COMMONS'],['↑ GROUND FLOOR','MALL SHOPS  ·  STREET EXIT']]},
   {x:11.30,z:77,width:1.58,faces:[['→ THE COMMONS','FOUNTAIN  ·  SEATING'],['← THE COMMONS','FOUNTAIN  ·  SEATING']]},
-  {x:25.9,z:109.4,width:2.30,faces:[['← GAMES TERRACE','↑ HEDGE MAZE'],['← PARK WALK','↑ GARDEN EXCHANGE']]},
+  {x:23.1,z:109.4,width:2.30,faces:[['← GAMES TERRACE','↑ HEDGE MAZE'],['← PARK WALK','↑ GARDEN EXCHANGE']]},
 ];
 
 export function buildStreetDirections(b,paintedSign) {

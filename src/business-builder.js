@@ -1,3 +1,5 @@
+import { shelfPrice } from './merchant-prices.js';
+import { playPrice } from '../commerce/src/lib/usd.ts';
 // Builds the high-street businesses: shell, shopfront, sliding doors and a furnished interior
 // for each one, plus the staff and seated customers inside. Layout follows how quick-service
 // restaurants and shops are laid out (queue and counter, backlit menu boards, kiosks, a
@@ -61,7 +63,7 @@ export function drawLogo(ctx, s, x, y, r) {
       ctx.beginPath(); ctx.arc(0, -4 * k, 20 * k, Math.PI, 0); ctx.stroke(); break;
     case 'bank':
       ctx.font = `900 ${70 * k}px Unbounded, Arial Black, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('₵', 0, 4 * k); break;
+      ctx.fillText('$', 0, 4 * k); break;
     case 'fashion':
       ctx.beginPath(); ctx.arc(0, -20 * k, 8 * k, Math.PI, Math.PI * 2.4); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(0, -10 * k); ctx.lineTo(34 * k, 18 * k); ctx.lineTo(-34 * k, 18 * k); ctx.closePath(); ctx.stroke(); break;
@@ -118,11 +120,11 @@ function menuMaterial(s, items, title, light = false) {
       ctx.fillStyle = s.accent; ctx.beginPath(); ctx.arc(64, y, 36, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = light ? '#C98B3D' : '#E7A24A'; ctx.beginPath(); ctx.ellipse(64, y + 6, 26, 15, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = light ? '#1B1817' : '#FFFFFF'; ctx.font = '800 34px Manrope, Arial, sans-serif'; ctx.textAlign = 'left';
-      ctx.fillText(name, 120, y - 12, W - 330);
+      ctx.fillText(name, 120, y - 12, W - 390);
       ctx.fillStyle = light ? '#6B625A' : '#BDB5AE'; ctx.font = '700 22px Manrope, Arial, sans-serif';
-      ctx.fillText(unit, 120, y + 22, W - 330);
+      ctx.fillText(unit, 120, y + 22, W - 390);
       ctx.fillStyle = s.brand === '#26211F' ? '#FFFFFF' : s.brand; ctx.font = '900 40px Unbounded, Arial Black, sans-serif'; ctx.textAlign = 'right';
-      ctx.fillText('₵' + (Number.isInteger(price) ? price : price.toFixed(2)), W - 30, y);
+      ctx.fillText(shelfPrice(s,price), W - 30, y, 220);
     });
   }, { glow: light ? .12 : .55 });
 }
@@ -726,14 +728,14 @@ export function buildHighStreet(b, m, scene) {
 
 // ---- Street advertising ------------------------------------------------------
 export const ADS = {
-  chale: { bg: '#FF7A1A', fg: '#FFFFFF', accent: '#26211F', kind: 'chicken', title: 'CHALE, IT’S CRUNCHY', line: '2-piece & fries · ₵45', small: 'Chale Chicken · Junction Road' },
-  akwaaba: { bg: '#0FA3A3', fg: '#FFF6E4', accent: '#FF6B4A', kind: 'burger', title: 'THE BIG AKWAABA', line: 'Double patty · ₵55', small: 'Akwaaba Burger · open till late' },
-  kasa: { bg: '#7B3FE4', fg: '#FFFFFF', accent: '#FFD43B', kind: 'phone', title: '10 GB FOR ₵20', line: 'Data that keeps up with you', small: 'Kasa Mobile · dial *505#' },
+  chale: { bg: '#FF7A1A', fg: '#FFFFFF', accent: '#26211F', kind: 'chicken', title: 'CHALE, IT’S CRUNCHY', line: '2-piece & fries · ' + playPrice(45), small: 'Chale Chicken · Junction Road' },
+  akwaaba: { bg: '#0FA3A3', fg: '#FFF6E4', accent: '#FF6B4A', kind: 'burger', title: 'THE BIG AKWAABA', line: 'Double patty · ' + playPrice(55), small: 'Akwaaba Burger · open till late' },
+  kasa: { bg: '#7B3FE4', fg: '#FFFFFF', accent: '#FFD43B', kind: 'phone', title: '10 GB FOR ' + playPrice(20), line: 'Data that keeps up with you', small: 'Kasa Mobile · dial *505#' },
   bank: { bg: '#123A6B', fg: '#FFFFFF', accent: '#E8B33A', kind: 'bank', title: 'SAVE SMALL, GROW BIG', line: 'Open an account in 10 minutes', small: 'Cedi Trust Bank' },
-  mall: { bg: '#14112B', fg: '#FFFFFF', accent: '#FFD43B', kind: 'chopbar', title: 'FOOD COURT, LEVEL 2', line: 'Mango Junction Mall', small: 'Lunch from ₵18' },
-  frozy: { bg: '#2DD4E8', fg: '#14112B', accent: '#FFFFFF', kind: 'grocery', title: 'COOL DOWN WITH FROZY', line: 'Ice cream from the cart · ₵5', small: 'Look for the bell' },
+  mall: { bg: '#14112B', fg: '#FFFFFF', accent: '#FFD43B', kind: 'chopbar', title: 'FOOD COURT, LEVEL 2', line: 'Mango Junction Mall', small: 'Lunch from ' + playPrice(18) },
+  frozy: { bg: '#2DD4E8', fg: '#14112B', accent: '#FFFFFF', kind: 'grocery', title: 'COOL DOWN WITH FROZY', line: 'Ice cream from the cart · ' + playPrice(5), small: 'Look for the bell' },
   everyday: { bg: '#E2322F', fg: '#FFFFFF', accent: '#FFD43B', kind: 'grocery', title: 'FRESH EVERY DAY', line: 'Rice, oil, tins & more', small: 'Everyday Supermarket' },
-  glow: { bg: '#9B4DCA', fg: '#FFFFFF', accent: '#FFC2E0', kind: 'salon', title: 'BRAIDS FROM ₵250', line: 'Walk-ins welcome', small: 'Glow Beauty Salon' },
+  glow: { bg: '#9B4DCA', fg: '#FFFFFF', accent: '#FFC2E0', kind: 'salon', title: 'BRAIDS FROM ' + playPrice(250), line: 'Walk-ins welcome', small: 'Glow Beauty Salon' },
   pharmacy: { bg: '#1F9D55', fg: '#FFFFFF', accent: '#FFFFFF', kind: 'pharmacy', title: 'ASK YOUR PHARMACIST', line: 'Free blood pressure checks', small: 'Nkwa Pharmacy' },
 };
 const adCache = new Map();

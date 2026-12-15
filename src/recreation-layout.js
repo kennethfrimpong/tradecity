@@ -15,8 +15,6 @@ export const events = {
     summary:'Choose your distance. Brake before the bend and accelerate out of it.',keywords:'go kart go-karts racing motorsport circuit gallery walk'},
   bowling:{name:'Bowling',venue:'Sunset Lanes',point:laneSeat(5),look:[laneX(5),268],maxPlayers:4,
     summary:'Bowl ten frames. Curve the ball into the pocket and chase a perfect 300.',keywords:'bowling ten pin tenpin lanes gallery walk'},
-  'kite-calabash':{...pavilionPlaces['kite-calabash'],summary:'Match suits or numbers, shop the open market, and empty your hand first.',
-    maxPlayers:4,solo:false,keywords:'cards card game deck shedding'},
   dots:{...pavilionPlaces.dots,summary:'Draw a line and claim the most boxes. Closing a box earns another turn.',
     solo:false,keywords:'dots and boxes pencil grid lines'},
   'eight-ball':{...pavilionPlaces['eight-ball'],summary:'Play solids or stripes, clear your group and call a pocket for the 8.',

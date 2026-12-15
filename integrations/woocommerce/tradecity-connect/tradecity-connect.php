@@ -2,7 +2,7 @@
 /**
  * Plugin Name: TradeCity Connect
  * Description: Publish a selected WooCommerce catalog and report the status of TradeCity orders.
- * Version: 0.1.0
+ * Version: 0.2.0
  * Requires at least: 6.5
  * Requires PHP: 8.1
  * Requires Plugins: woocommerce
@@ -66,11 +66,11 @@ final class TradeCity_Connect {
 					$input = wp_unslash( $_POST['tradecity_products'] ?? '' );
 					if ( is_string( $input ) && preg_match( '/\A[\d,\s]{0,1200}\z/', $input ) ) {
 						$ids = array_unique( array_filter( array_map( 'absint', preg_split( '/[\s,]+/', $input ) ) ) );
-						$ids = array_values( array_filter( $ids, static function ( $id ) {
-							$product = wc_get_product( $id );
-							return $product && $product->is_type( [ 'simple', 'variable' ] ) && 'publish' === $product->get_status();
-						} ) );
-						update_option( self::CATALOG, array_slice( $ids, 0, 50 ), false );
+						if ( count( $ids ) > 50 || array_diff( $ids, array_filter( $ids, [ self::class, 'shareable' ] ) ) ) {
+							$message = 'Catalog unchanged. Choose up to 50 public, visible, unprotected simple or variable products.';
+							break;
+						}
+						update_option( self::CATALOG, array_values( $ids ), false );
 						$message = 'Catalog saved.';
 					} else {
 						$message = 'Enter product IDs separated by commas.';
@@ -93,16 +93,40 @@ final class TradeCity_Connect {
 				<button class="button button-primary" name="tradecity_action" value="<?php echo $connected ? 'disconnect' : 'pair'; ?>">
 					<?php echo esc_html( $connected ? 'Disconnect TradeCity' : 'Generate pairing code' ); ?>
 				</button>
+			</form>
+			<form method="post">
+				<?php wp_nonce_field( 'tradecity_connect_settings' ); ?>
+				<h2>Shared catalog</h2>
+				<p>Choose up to 50 products. Use the parent ID for a variable product. Clear the list to unpublish everything.</p>
 				<p><label for="tradecity_products">WooCommerce product IDs to publish, separated by commas</label></p>
 				<input class="regular-text" id="tradecity_products" name="tradecity_products" value="<?php echo esc_attr( implode( ', ', get_option( self::CATALOG, [] ) ) ); ?>">
 				<button class="button" name="tradecity_action" value="catalog">Save catalog</button>
 			</form>
+			<?php if ( get_option( self::CATALOG, [] ) ) : ?>
+				<table class="widefat striped">
+					<caption class="screen-reader-text">Products selected for TradeCity</caption>
+					<thead><tr><th>ID</th><th>Product</th><th>Visibility</th><th>Stock</th></tr></thead>
+					<tbody>
+					<?php foreach ( get_option( self::CATALOG, [] ) as $id ) :
+						$product = wc_get_product( $id );
+						$listed = self::shareable( $id );
+						?>
+						<tr>
+							<td><?php echo esc_html( $id ); ?></td>
+							<td><?php echo esc_html( $product ? $product->get_name() : 'Removed' ); ?></td>
+							<td><?php echo esc_html( $listed ? ( $connected ? 'Shared' : 'Ready to share' ) : 'Excluded' ); ?></td>
+							<td><?php echo esc_html( $product ? str_replace( [ 'instock', 'outofstock', 'onbackorder' ], [ 'In stock', 'Out of stock', 'Backorder' ], $product->get_stock_status() ) : '—' ); ?></td>
+						</tr>
+					<?php endforeach; ?>
+					</tbody>
+				</table>
+			<?php endif; ?>
 		</div>
 		<?php
 	}
 
 	private static function token( WP_REST_Request $request, string $header = 'authorization' ): string {
-		return preg_match( '/\ABearer ([a-f0-9]{48}|[a-f0-9]{64})\z/', $request->get_header( $header ), $match ) ? $match[1] : '';
+		return preg_match( '/\ABearer ([a-f0-9]{48}|[a-f0-9]{64})\z/', (string) $request->get_header( $header ), $match ) ? $match[1] : '';
 	}
 
 	private static function transport_allowed(): bool {
@@ -160,12 +184,19 @@ final class TradeCity_Connect {
 		return self::valid_token( self::token( $request ) );
 	}
 
+	private static function shareable( int $id ): bool {
+		$product = wc_get_product( $id );
+		return $product && $product->is_type( [ 'simple', 'variable' ] )
+			&& 'publish' === $product->get_status() && 'hidden' !== $product->get_catalog_visibility()
+			&& '' === (string) get_post_field( 'post_password', $id, 'raw' ) && $product->is_visible();
+	}
+
 	public static function catalog(): WP_REST_Response {
 		$products = [];
 		$variants = [];
 		foreach ( get_option( self::CATALOG, [] ) as $id ) {
 			$product = wc_get_product( $id );
-			if ( ! $product || 'publish' !== $product->get_status() || ! $product->is_visible() ) {
+			if ( ! self::shareable( $id ) ) {
 				continue;
 			}
 			$products[] = $product->get_id();
@@ -178,15 +209,22 @@ final class TradeCity_Connect {
 
 	public static function mark_order( WC_Order $order, WP_REST_Request $request ): void {
 		$token = self::token( $request, 'x-tradecity-connector' );
-		if ( ! $token ) {
+		if ( null === $request->get_header( 'x-tradecity-connector' ) ) {
 			return;
 		}
 		if ( ! self::valid_token( $token ) ) {
 			throw new \Automattic\WooCommerce\StoreApi\Exceptions\RouteException( 'tradecity_disconnected', 'TradeCity must reconnect before checkout.', 403 );
 		}
-		$allowed = self::catalog()->get_data()['products'];
+		$allowed = self::catalog()->get_data();
 		foreach ( $order->get_items() as $item ) {
-			if ( ! in_array( $item->get_product_id(), $allowed, true ) ) {
+			$parent = $item->get_product_id();
+			$variant = $item->get_variation_id();
+			$product = $item->get_product();
+			if ( ! in_array( $parent, $allowed['products'], true ) || ! $product
+				|| ! $product->is_purchasable() || ! $product->is_in_stock()
+				|| ( ! $variant && ! $product->is_type( 'simple' ) )
+				|| ( $variant && ( ! in_array( $variant, $allowed['variations'], true )
+					|| $product->get_parent_id() !== $parent || ! $product->variation_is_visible() ) ) ) {
 				throw new \Automattic\WooCommerce\StoreApi\Exceptions\RouteException( 'tradecity_product_unavailable', 'Remove the unavailable product from your TradeCity basket.', 409 );
 			}
 		}

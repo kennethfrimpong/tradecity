@@ -45,5 +45,6 @@ export function mountManagedAdBoards(scene) {
   sync();
   onCreativeChange(sync);
   void refreshCreatives();
+  document.addEventListener('visibilitychange',refreshCreatives);
   setInterval(refreshCreatives,30_000);
 }

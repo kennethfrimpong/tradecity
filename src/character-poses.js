@@ -39,7 +39,7 @@ export function arm(person,side,pole,scale) {
 }
 
 export function leg(person,side,pole) {
-  return limb(person,side+'UpLeg',side+'Leg',side+'Foot',pole??new THREE.Vector3(side==='Right'?.14:-.14,0,-1));
+  return limb(person,side+'UpLeg',side+'Leg',side+'Foot',pole??new THREE.Vector3(side==='Right'?.14:-.14,0,-1),person.unit??1);
 }
 
 export function walkingContacts(person) {

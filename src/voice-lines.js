@@ -70,7 +70,7 @@ export const VOICES = {
 const SCRIPT = {
   // Vendors on Junction Road
   'abena-hello': ['abena', '[warmly] Akwaaba. Cash in or cash out?'],
-  'abena-advance': ['abena', '[kindly] Running low? Here’s sixty cedis from your mobile money.'],
+  'abena-advance': ['abena', '[kindly] Running low? I’ve topped up your wallet from your mobile money.'],
   'abena-lunch': ['abena', '[delighted] Ei, lunch! Thank you, keep the change.'],
   'yaw-hello': ['yaw', '[cheerfully] Cold Frozy here! Vanilla or chocolate?'],
   'yaw-call': ['yaw', '[calling out loudly, outdoors] Frozy! Ice cold Frozy!'],

@@ -121,3 +121,11 @@ test('golf admission follows the raised tee but rejects a different floor',()=>{
   assert.ok(atEvent('golf',x,z,y));
   assert.ok(!atEvent('golf',x,z,y+2));
 });
+
+test('tennis is playable with coarse left, neutral and right controls',()=>{
+  let hits=0;
+  const game=arcadeMotion('tennis',cue=>{if(cue==='hit')hits++;});
+  for(let i=0;i<10800&&!game.done;i++)game.step(1/120,Math.round(game.p.x*2)*.55);
+  assert.ok(hits>=10);
+  assert.ok(game.score>0);
+});

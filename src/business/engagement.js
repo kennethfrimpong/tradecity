@@ -5,18 +5,22 @@ import { activityChart, section, table } from './operations.js';
 const fmt = new Intl.NumberFormat('en-GB');
 
 export async function engagement(target, days) {
-  const [{ entities, series, players, traffic, campaigns:breakdown=[] }, { places }, { vendors }, inventory, health] = await Promise.all([
+  const [{ entities, series, players, traffic, campaigns:breakdown=[],merchants=[] }, { places }, { vendors }, inventory, health] = await Promise.all([
     api('/admin/engagement?days=' + days), import('../district.js'), api('/admin/vendors'), api('/admin/ad-placements').catch(()=>null),
     api('/admin/client-health?days='+days).catch(()=>null),
   ]);
-  const realNames = new Map(vendors.map(vendor => [vendor.slot_id, vendor.display_name]));
+  const names=new Map(vendors.map(v=>[v.id,v.display_name]));
+  const merchantRows=()=>table('Store audiences by merchant',['Merchant','Country','Visits','Counter opens'],
+    merchants.map(row=>[names.get(row.id)??'Former merchant',row.country==='ZZ'?'Unknown':row.country,fmt.format(row.visits),fmt.format(row.counters)]));
   const stores = new Map(places.filter(place => place.products?.length).map(shop =>
-    [shop.id, { label: realNames.get(shop.id) ?? shop.name, visits: 0, counters: 0 }]));
+    [shop.id, { label: shop.name, visits: 0, counters: 0 }]));
   const campaigns=new Map(inventory?.placements.map(item=>[item.id,item]));
   function creative(board){
     if(!inventory)return 'Unavailable';
     const item=campaigns.get(board.id);
     if(item&&!item.enabled)return 'Paused';
+    if(item?.endsAt&&Date.parse(item.endsAt)<=Date.now())return 'Ended';
+    if(item?.startsAt&&Date.parse(item.startsAt)>Date.now())return 'Scheduled';
     if(item?.hasImage)return item.headline||'Uploaded image';
     return item?.headline||board.creative||'House design';
   }
@@ -36,7 +40,7 @@ export async function engagement(target, days) {
     h('span.ops-metric-label', label), h('strong', fmt.format(value)), h('small', hint));
   const tabs = h('div.ops-engagement-tabs', { 'aria-label': 'Analytics breakdown' });
   const report = h('div');
-  const storeRows = () => table('Store traffic', ['Store', 'Visits', 'Counter opens'],
+  const storeRows = () => table('Traffic by location', ['Location', 'Visits', 'Counter opens'],
     allStores.map(row => [row.label, fmt.format(row.visits), fmt.format(row.counters)]));
   const adRows = () => table('Billboard activity', ['Placement', 'Current creative', 'Impressions'],
     allAds.map(row => [row.label, row.creative, fmt.format(row.impressions)]));
@@ -50,7 +54,7 @@ export async function engagement(target, days) {
       health.rows.map(r=>[r.device,r.scene,r.kind,fmt.format(r.samples),
         r.kind==='load'?(r.ms/r.samples/1000).toFixed(1)+' s':r.frames?(1000*r.frames/r.ms).toFixed(1)+' fps':'—',
         r.frames?(100*r.slow/r.frames).toFixed(1)+'%':'—'])));
-  for (const [label, rows, pressed] of [['Stores', storeRows, true], ['Ad spaces', adRows, false], ['Ad countries',creativeRows,false],['Player experience',performanceRows,false]]) {
+  for (const [label, rows, pressed] of [['Locations', storeRows, true],['Merchants',merchantRows,false], ['Ad spaces', adRows, false], ['Ad countries',creativeRows,false],['Player experience',performanceRows,false]]) {
     tabs.append(h('button.secondary', { type: 'button', 'aria-pressed': String(pressed), onclick: event => {
       for (const button of tabs.children) button.setAttribute('aria-pressed', String(button === event.currentTarget));
       clear(report, rows());

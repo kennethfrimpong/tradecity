@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 export interface Config {
+  shopify?:{domain:string;vendor:number;token:string;collection:string;checkoutHost:string};
   port: number;
   production: boolean;
   preview: boolean;
@@ -60,8 +61,21 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     }
     adminAccess = { host, issuer, audience };
   }
+  let shopify:Config['shopify'];
+  if(env.SHOPIFY_PREVIEW_DOMAIN){
+    const domain=env.SHOPIFY_PREVIEW_DOMAIN;
+    const checkoutHost=env.SHOPIFY_PREVIEW_CHECKOUT_HOST||domain;
+    const vendor=Number(env.SHOPIFY_PREVIEW_VENDOR);
+    const token=env.SHOPIFY_PREVIEW_STOREFRONT_TOKEN;
+    const collection=env.SHOPIFY_PREVIEW_COLLECTION;
+    if(!preview||!Number.isSafeInteger(vendor)||vendor<=0||!token||!collection||
+      !/^[a-z0-9-]+$/.test(collection)||!/^[a-z0-9-]+\.myshopify\.com$/.test(domain)||
+      !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(checkoutHost))throw Error('Check Shopify preview configuration');
+    shopify={domain,checkoutHost,vendor,collection,token};
+  }
   const publisher = env.GOOGLE_H5_PUBLISHER_ID?.trim();
   return {
+    shopify,
     h5AdsPublisher: env.GOOGLE_H5_ADS === 'on' && publisher && /^ca-pub-\d{16}$/.test(publisher) ? publisher : null,
     port: Number(env.PORT) || 8787,
     production,

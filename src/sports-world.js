@@ -57,8 +57,8 @@ function rig(avatar){
   if(!avatar?.body?.getObjectByName('RightHand'))return null;
   if(!rigCache.has(avatar)){
     const bone=id=>avatar.body.getObjectByName(id);
-    rigCache.set(avatar,{right:arm(avatar,'Right'),left:arm(avatar,'Left'),hand:bone('RightHand'),
-      foot:leg(avatar,'Right'),plant:leg(avatar,'Left'),head:bone('Head'),spine:bone('Spine1'),hips:bone('Hips')});
+    rigCache.set(avatar,{right:arm(avatar,'Right',undefined,avatar.unit),left:arm(avatar,'Left',undefined,avatar.unit),hand:bone('RightHand'),
+      foot:leg(avatar,'Right'),plant:leg(avatar,'Left'),head:bone('Head'),spine:bone('Spine1')??bone('Spine'),hips:bone('Hips')});
   }
   return rigCache.get(avatar);
 }
@@ -224,7 +224,7 @@ function deliveryPose(person,lane,ball,t,dt,rolling){
   g.position.copy(lane.localToWorld(vec(-.31,.001,distance)));
   g.rotation.y=Math.PI-.12+step*.12;person.animate(dt,t>0&&t<2.2?1.73:0);
   const r=rig(person);if(!r)return;
-  r.hips.position.y-=.25*bend;
+  r.hips.position.y-=.25*bend/(person.unit??1);
   r.spine.rotateX(.09+.34*bend);
   const target=v=>lane.localToWorld(v);
   const plant=smooth(t,1.96,2.43);

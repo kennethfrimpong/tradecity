@@ -5,7 +5,7 @@ import {createSportsGround} from './sports-world.js';
 import {laneAt} from './sports-layout.js';
 import { npcLevelLabel, npcLevels, npcRankingMode } from './npc-difficulty.js';
 import { calibrateNpcMatch, npcDifficultyPicker, npcMatchNote, npcMatchSettings } from './npc-difficulty-ui.js';
-import { ballPanel, dotsPanel, kiteCalabashPanel, newGameStats } from './park-new-game-ui.js';
+import { ballPanel, dotsPanel, newGameStats } from './park-new-game-ui.js';
 import { createPoolPlay } from './park-pool-play.js';
 import { createPiloloVisuals } from './pilolo-visuals.js';
 import { matchFeedback } from './game-sound-cues.js';
@@ -31,7 +31,6 @@ import './park-events-ui.css';
 const action=(text,onclick,style='',disabled=false,key)=>h('button',{className:style==='primary'?'rec-primary':'rec-control',
   type:'button',onclick,disabled,dataset:key?{eventKey:key}:undefined},text);
 const instructions={
-  'kite-calabash':'Match the active suit or the number on top. On your turn you may draw one card from the deck or the open market and pass. Play matching numbers together in a double sale. The second suit wins and the effect fires once. A 3 gives another turn, a 6 reverses play (another turn head-to-head), and an 8 adds a card to the next hand. Market Day lets you choose the suit. Empty your hand first.',
   dots:'Draw one line between two dots. If you close a box, it counts for you and you draw again. The most boxes wins.',
   'eight-ball':'Tap the cloth or use the aim slider, set power, then shoot. On an open table the first legal pot after the break assigns solids or stripes. Hit your group first. A foul gives the next player ball in hand. Clear your group, then call and sink the 8. An early 8 or a wrong-pocket 8 loses.',
   'mini-golf':'Aim and putt across three greens. Bank off the rails and go around barriers. The shaded ridge slopes toward the lower rail. Each hole is capped at seven putts. Fewest strokes wins.',
@@ -305,7 +304,7 @@ export function createParkEventUI({localPieces,watchMatch,button,dialog,strip,co
       `Best capture: ${view.last.points} piece${view.last.points===1?'':'s'}`:`${view.last.points} of ${view.last.best} possible`):null;
     const surface=selected==='dame'?damePanel(view,seat,selectDame,move,(path,redraw=true)=>{selectDame=path;if(redraw)draw();},animate):
       selected==='dominoes'?dominoPanel(view,seat,move,selectDomino,(tile,redraw=true)=>{selectDomino=tile;if(redraw)draw();},animate):
-      selected==='kite-calabash'?kiteCalabashPanel(view,seat,move,animate):selected==='dots'?dotsPanel(view,seat,move):
+      selected==='dots'?dotsPanel(view,seat,move):
       shotPace(selected)?ballPanel(view,seat,move,aim,animate,inMotion):
       h('p',`${view.score[0]} of ${view.sticks.length} found${playing?' · Return to the Great Lawn sign once all sticks are collected.':''}`);
     const scores=!isHunt?matchLineup({players:names(),looks:active?.looks,seat,round:view,values:stats,animate,
@@ -372,7 +371,7 @@ export function createParkEventUI({localPieces,watchMatch,button,dialog,strip,co
     dialog.dataset.tableView=String(!poolOn()&&tab==='play'&&(Boolean(tableId)||isGolf(selected))&&(playState()?.winner===null||Date.now()<nextStroke));
     const focused=document.activeElement;
     const focus=focused?.dataset.eventKey;
-    const hand=dialog.querySelector('.market-hand .market-cards,.domino-hand');
+    const hand=dialog.querySelector('.domino-hand');
     const handScroll=hand?.scrollLeft??0;
     const matchOptions=dialog.dataset.tableView==='true'||dialog.dataset.poolView==='true'?[
       ['Rules','book',()=>changeTab('rules')],['Rankings','ranks',()=>changeTab('board')],
@@ -398,7 +397,7 @@ export function createParkEventUI({localPieces,watchMatch,button,dialog,strip,co
       close.title='Close';close.onclick=()=>dialog.close();
     }
     if(focus)Array.from(dialog.querySelectorAll('[data-event-key]')).find(el=>el.dataset.eventKey===focus&&!el.disabled)?.focus({preventScroll:true});
-    const nextHand=dialog.querySelector('.market-hand .market-cards,.domino-hand');
+    const nextHand=dialog.querySelector('.domino-hand');
     if(nextHand&&handScroll)nextHand.scrollLeft=handScroll;
   }
   function nearby(){
@@ -649,7 +648,7 @@ export function createParkEventUI({localPieces,watchMatch,button,dialog,strip,co
       if(station&&!offline&&!active){
         button.hidden=false;button.lastElementChild.textContent='Play '+station.name;return;
       }
-      button.hidden=!close||Boolean(golfView);
+      button.hidden=!close||Boolean(golfView)||!strip.hidden;
       if(close)button.lastElementChild.textContent=close==='bowling'?'Bowl · Lane '+(laneAt(player.x,player.z)+1):(active?.phase==='playing'||offline&&offline.winner===null)?'Resume '+events[selected].name:'Play '+events[close].name;
     },
     connection(ready){

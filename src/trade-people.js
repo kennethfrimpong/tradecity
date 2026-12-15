@@ -1,3 +1,4 @@
+import { shelfPrice } from './merchant-prices.js';
 import * as THREE from 'three';
 import { actor } from './visit-people.js';
 
@@ -322,8 +323,8 @@ export async function marketPeople(scene,speech){
   function bargain(buyer,buyerVoice,trader){
     if(!speech||!hears(trader.person)||trader.engaged)return;
     const [item,,price]=speech.pick(trader.stall.products);
-    const fill=text=>text.replace('{elder}',trader.voice==='f'?'Auntie':'Uncle').replace('{item}',item.toLowerCase()).replace('{price}',price)
-      .replace('{offer}',Math.max(1,Math.round(price*.75))).replace('{deal}',Math.max(1,Math.round(price*.88)));
+    const fill=text=>text.replace('{elder}',trader.voice==='f'?'Auntie':'Uncle').replace('{item}',item.toLowerCase()).replace('{price}',shelfPrice(trader.stall,price))
+      .replace('{offer}',shelfPrice(trader.stall,Math.max(1,Math.round(price*.75)))).replace('{deal}',shelfPrice(trader.stall,Math.max(1,Math.round(price*.88))));
     const lines=speech.pick(BARGAINS).map(fill);
     const line=i=>{
       if(i>=lines.length||trader.engaged)return;

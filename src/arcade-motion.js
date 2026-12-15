@@ -48,19 +48,19 @@ export function arcadeMotion(kind,sound=()=>{},versus=false){
   const p={x:0,y:1,z:0,vx:0,vy:0,vz:0};
   const pads=[-1,1].map(side=>({side,x:0,z:side*1.12,y:1.08}));
   const rods=[1,2,3,5,5,3,2,1].map((count,i)=>({
-    z:(i-3.5)*.331,cpu:[2,4,6,7].includes(i),x:0,kick:0,
+    z:(i-3.5)*.331,cpu:[2,4,6,7].includes(i),x:0,kick:0,angle:0,
     feet:Array.from({length:count},(_,j)=>(j-(count-1)*.5)*(count===5?.28:count===3?.43:.6))
   }));
   const s={rim:basketAt(0,0),p,pads,rods,score:0,cpu:0,turn:0,left:101,visit:1,marks:[],power:0,clock:0,delay:0,
     strike:0,wind:0,done:false,won:false,feedback:'',remaining:0,shot:false,fire,step};
   const guest={side:0,depth:0,strike:0};s.guest=guest;
-  let bounce=0,receiver=-1,spin=0,shotAge=0,start=101,sub=0,idle=0,pinned=0;
+  let exchanges=0,bounce=0,receiver=-1,spin=0,shotAge=0,start=101,sub=0,idle=0,pinned=0;
   function say(text,good){s.feedback=text;s.remaining=.9;sound(good?'point':'miss');}
   function finish(won){s.done=true;s.won=won;}
   function serve(){
-    p.topspin=0;s.delay=.8;receiver=s.turn%2?1:-1;bounce=0;spin=0;idle=0;pinned=0;
+    p.topspin=0;exchanges=0;s.delay=tennis?.9:.8;receiver=s.turn%2?1:-1;bounce=0;spin=0;idle=0;pinned=0;
     Object.assign(p,{x:0,y:tennis?1.32:hockey?.913:.939,z:tennis?-receiver*1.08:0,
-      vx:.63*Math.sin(3+s.turn*1.8),vy:tennis?1.85:0,vz:receiver*(tennis?2.84:1.62)});
+      vx:(tennis?.32:.63)*Math.sin(3+s.turn*1.8),vy:tennis?2.12:0,vz:receiver*(tennis?2.71:1.62)});
   }
   if(table)serve();
   function point(won,reason){
@@ -113,12 +113,22 @@ export function arcadeMotion(kind,sound=()=>{},versus=false){
   }
   function rally(dt,side,depth){
     const [me,bot]=pads;
-    me.x=approach(me.x,side*.87,dt*3.7);
-    if(versus){
-      bot.x=approach(bot.x,-guest.side*.87,dt*3.7);
-      bot.z=1.25-guest.depth*.08;bot.y=1.09+guest.depth*.064;
-    }else bot.x=approach(bot.x,clamp(p.x+.11*Math.sin(4*s.clock),-.83,.83),dt*1.77);
-    me.z=-1.25+depth*.08;me.y=1.09+depth*.064;
+    // The player chooses a lane. Footwork covers the final half-step and
+    // lifts the paddle to bounce height. Drive extends the interception window.
+    for(const pad of pads){
+      const local=pad===me,control=local?s:guest;
+      const manual=local||versus,tilt=local?depth:guest.depth;
+      const input=local?side:-guest.side;
+      const incoming=receiver===pad.side&&pad.side*p.z>-.16;
+      const lead=clamp((1.19-pad.side*p.z)/Math.abs(p.vz),0,.25);
+      const intercept=clamp(p.x+p.vx*lead,-.81,.81);
+      const reach=control.strike>.04?.29:.19;
+      const assist=incoming?clamp(intercept-input*.84,-reach,reach):0;
+      const target=manual?input*.84+assist:intercept+.074*Math.sin(4*s.clock);
+      pad.x=approach(pad.x,clamp(target,-.86,.86),dt*(manual?4.4:1.43));
+      pad.z=pad.side*(1.22-tilt*.06);
+      pad.y=approach(pad.y,incoming&&bounce?clamp(p.y,1,1.53):1.13,dt*3.8);
+    }
     p.vx+=spin*dt;p.vy-=dt*(9.81+(p.topspin||0));p.x+=p.vx*dt;p.z+=p.vz*dt;p.y+=p.vy*dt;
     if(Math.abs(p.z)<.025&&p.y<1.085)return point(receiver<0,'Net');
     if(p.y<=.911&&p.vy<0&&Math.abs(p.x)<.77&&Math.abs(p.z)<1.36){
@@ -128,13 +138,18 @@ export function arcadeMotion(kind,sound=()=>{},versus=false){
     }
     const pad=receiver>0?bot:me,offset=p.x-pad.x;
     const live=receiver<0||versus,angle=receiver<0?depth:guest.depth;
-    const quick=live&&(receiver<0?s:guest).strike>.17;
-    if(bounce&&Math.abs(p.z-pad.z)<(quick?.18:.09)&&Math.hypot(offset,p.y-pad.y)<.19){
-      const speed=live?(quick?4.1:3.15)+angle*.38:3.22+.46*Math.sin(s.clock);
-      const t=(Math.abs(p.z)+.73)/speed;
-      p.topspin=live?angle*1.62:0;
+    const quick=live&&(receiver<0?s:guest).strike>.04;
+    if(bounce&&Math.abs(p.z-pad.z)<(quick?.21:.105)&&Math.hypot(offset,p.y-pad.y)<(quick?.245:.195)){
+      const speed=live?(quick?3.95:3.14)+angle*.2:2.8+Math.min(.75,exchanges*.1);
+      const t=(Math.abs(p.z)+(quick?.84:.68))/speed;
+      // Aim at a legal landing point instead of amplifying a tiny rim
+      // contact into a wild exit velocity. The CPU opens up the angles gradually.
+      const target=live?clamp(-p.x*.44+offset*2.35+(quick?.18*Math.sign(offset):0),-.65,.65):
+        Math.sin(1.87*exchanges+s.turn)*Math.min(.62,.23+.072*exchanges);
+      p.topspin=live?angle*1.28:0;
       p.vz=-receiver*speed;p.vy=(.911-p.y)/t+(9.81+p.topspin)*.5*t;
-      p.vx=offset*8-p.x*.87+(live?0:.65*Math.sin(s.clock*3));spin=offset*angle*5;
+      spin=offset*angle*4;p.vx=(target-p.x)/t-spin*t*.5;
+      exchanges++;
       receiver*=-1;bounce=0;sound('hit');
     }else if(p.y<.73||Math.abs(p.z)>1.6)point(bounce?receiver>0:receiver<0,bounce?'Past the paddle':'Out');
   }

@@ -2,11 +2,23 @@ import { api, h, signInCard } from './business/kit.js';
 import { roomCodeLink } from './room-code.js';
 import './friends.css';
 
+function friendHandle(value) {
+  let raw=value.trim();
+  if(/^https?:/i.test(raw)){
+    try {
+      const link=new URL(raw);
+      if(link.origin!==location.origin)return '';
+      raw=link.searchParams.get('friend')??'';
+    } catch { return ''; }
+  }
+  return /^@?[A-Za-z0-9_]{3,24}$/.test(raw)?raw.replace(/^@/,''):'';
+}
+
 export function openFriends(dialog, { room = () => null, username = '' } = {}) {
   const body = h('div.friends-content');
   const status = h('p.friends-status', { role:'status' });
   const title = h('h2', { id:'friends-title' }, 'Friends');
-  let currentTab = 'friends', busy = false;
+  let currentTab = 'friends', busy = false, firstView=true;
   dialog.setAttribute('aria-labelledby', title.id);
   dialog.replaceChildren(h('header.player-panel-header', title,
     h('button.player-secondary', { type:'button', onclick:() => dialog.close() }, 'Close')), status, body);
@@ -55,13 +67,33 @@ export function openFriends(dialog, { room = () => null, username = '' } = {}) {
       return;
     }
 
-    const lookup = h('input', { required:true, minLength:3, maxLength:24, autocapitalize:'none', autocomplete:'off', value:username, placeholder:'Exact username' });
+    const link=new URL('/',location.origin);
+    link.searchParams.set('friend',profile.handle);
+    const share=action('Copy friend link',async()=>{
+      try {
+        await navigator.clipboard.writeText(link.href);
+        status.textContent='Link copied. Share it with your friend.';
+      } catch {
+        const manual=h('input',{readOnly:true,value:link.href,'aria-label':'Your friend link'});
+        status.replaceChildren(manual);
+        manual.select();
+      }
+    });
+    const identity=h('div.friends-share',h('strong','@'+profile.handle),share,
+      action('Refresh',()=>{username=lookup.value;firstView=true;void refresh();}));
+    const lookup = h('input', { required:true, minLength:3, maxLength:256, autocapitalize:'none', autocomplete:'off', value:username, placeholder:'@username or friend link' });
     const add = form('Add a friend', lookup, 'Send request', () => {
+      const handle=friendHandle(lookup.value);
+      if(!handle){status.textContent='Enter a username or a TradeCity friend link.';return;}
       currentTab = 'requests';
       username = '';
-      return change('/friends/requests','POST',{handle:lookup.value},'Friend request sent.');
+      return change('/friends/requests','POST',{handle},'Friend request sent.');
     });
     const incoming = data.connections.filter(friend => friend.state === 'incoming');
+    if(firstView){
+      if(incoming.length)currentTab='requests';
+      firstView=false;
+    }
     const tabs = h('div.friends-tabs', { role:'group', 'aria-label':'Manage friends' },
       [['friends','Friends'],['requests',`Requests${incoming.length ? ` (${incoming.length})` : ''}`],['blocked','Blocked']].map(([id, label]) =>
         h('button.player-secondary', { type:'button', 'aria-pressed':String(id===currentTab), onclick() {
@@ -93,7 +125,7 @@ export function openFriends(dialog, { room = () => null, username = '' } = {}) {
           h('a.player-secondary', { href:roomCodeLink(start,invite.roomCode) }, 'Join room'));
       }))) : null;
     const placeholder = { friends:'Your friends will appear here.', requests:'No pending requests.', blocked:'No blocked players.' };
-    body.replaceChildren(invites, add, tabs, list.childElementCount ? list : h('p', placeholder[currentTab]),
+    body.replaceChildren(identity, invites, add, tabs, list.childElementCount ? list : h('p', placeholder[currentTab]),
       h('details.friends-settings', h('summary','Friends settings'), settings));
   }
 

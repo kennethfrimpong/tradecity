@@ -1,3 +1,4 @@
+import { verifyCityPayment } from './city-paystack.ts';
 // Paystack's webhooks: TradeCity's account posts to /api/webhooks/paystack, and each
 // own-Paystack vendor's account posts to /api/webhooks/paystack/<their token>. The signature
 // (HMAC-SHA512 with that account's secret key) is checked against the raw body. Even then the
@@ -24,11 +25,21 @@ export const webhookRoutes: Route = (app, deps: Deps) => {
     const ok = Boolean(secret) && paystackSignatureOk(secret!, raw, c.req.header('x-paystack-signature'));
     let event: { event?: string; data?: Record<string, any> } = {};
     try { event = JSON.parse(raw); } catch {}
-    const reference = event.data?.reference ?? event.data?.transaction_reference ?? null;
+    const reference = event.event?.startsWith('refund.')
+      ? event.data?.transaction_reference ?? event.data?.transaction?.reference ?? event.data?.reference ?? null
+      : event.data?.reference ?? event.data?.transaction_reference ?? null;
     await sql`insert into webhook_events (source, event, reference, signature_ok, payload)
       values (${source}, ${event.event ?? null}, ${reference}, ${ok}, ${ok ? sql.json(event as never) : null})`;
     if (!ok) return c.json({ error: 'bad signature' }, 401);
 
+    if (!vendorToken && typeof reference==='string' && /^ps-[0-9a-f-]{36}$/.test(reference)) {
+      if(event.event==='charge.success')await verifyCityPayment(deps,reference);
+      if(event.event==='refund.processed')await sql.begin(async tx=>{
+        const [row]=await tx`update city_quotes set refunded_at=${deps.now()} where id::text=${reference.slice(3)} returning id`;
+        if(row)await tx`update xsolla_payments set refunded_at=${deps.now()} where transaction_id=${reference}`;
+      });
+      return c.json({ok:true});
+    }
     if (event.event === 'charge.success' && reference) {
       // An error here (Paystack unreachable) answers 500, so Paystack sends it again later.
       await confirm(deps, String(reference), 'webhook');

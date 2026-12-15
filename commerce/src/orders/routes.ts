@@ -9,7 +9,8 @@ import { clientIp, limit, parseAddress, requireAdmin, requireMember, requireUser
 import { storeViews } from '../catalogue.ts';
 import type { Tx } from '../db.ts';
 import { badRequest, conflict, forbidden, notFound } from '../lib/errors.ts';
-import { cedis, commissionOf } from '../lib/money.ts';
+import { commissionOf } from '../lib/money.ts';
+import { nativeCurrency, shopPrice } from '../lib/merchant-money.ts';
 import { readableCode } from '../lib/secrets.ts';
 import { confirm, refund, startPayment } from '../payments.ts';
 import { announce, summary } from './messages.ts';
@@ -44,7 +45,7 @@ function contactPhone(input: string): string {
 async function orderView(deps: Deps, where: { code: string; userId?: number; vendorId?: number }) {
   const { sql } = deps;
   const [o] = await sql`
-    select o.*, v.display_name as store, v.slot_id, s.pickup_address, s.pickup_notes, u.phone as shopper_phone, u.email as shopper_email, u.name as shopper_name
+    select o.*, v.display_name as store, coalesce(v.market_slot,v.slot_id) as slot_id, s.pickup_address, s.pickup_notes, u.phone as shopper_phone, u.email as shopper_email, u.name as shopper_name
     from orders o join vendors v on v.id = o.vendor_id join store_settings s on s.vendor_id = v.id join users u on u.id = o.user_id
     where o.code = ${where.code}
       and ${where.userId ? sql`o.user_id = ${where.userId}` : sql`true`}
@@ -55,7 +56,7 @@ async function orderView(deps: Deps, where: { code: string; userId?: number; ven
   const [refundRow] = await sql`select r.status from refunds r join payments p on p.id = r.payment_id where p.order_id = ${o.id} order by r.id desc limit 1`;
   const privateGift = o.is_treat && where.userId !== undefined;
   return {
-    treat: o.is_treat, code: o.code, status: o.status as Status, store: o.store, slot: o.slot_id, vendorId: o.vendor_id,
+    currency: nativeCurrency, treat: o.is_treat, code: o.code, status: o.status as Status, store: o.store, slot: o.slot_id, vendorId: o.vendor_id,
     fulfilment: o.fulfilment, zone: privateGift ? null : o.zone_name, address: privateGift ? null : o.address,
     contactPhone: privateGift ? null : o.contact_phone, note: privateGift ? null : o.note,
     pickup: o.fulfilment === 'pickup' ? { address: o.pickup_address, notes: o.pickup_notes } : null,
@@ -95,6 +96,8 @@ export const orderRoutes: Route = (app, deps: Deps) => {
     const now = deps.now();
     const [store] = await storeViews(sql, now, { vendorId: input.vendorId, live: true });
     if (!store) throw notFound('That store isn’t taking orders on TradeCity right now.');
+    if (raw.expectedCurrency !== undefined && raw.expectedCurrency !== store.currency)
+      throw conflict('currency_changed','The store currency changed. Reopen the store before checking out.');
     if (!store.acceptingOrders) throw conflict('not_accepting', `${store.name} isn’t taking orders right now.`);
     if (!store.open) throw conflict('closed', `${store.name} is closed right now.`);
 
@@ -120,7 +123,7 @@ export const orderRoutes: Route = (app, deps: Deps) => {
       return { product, qty };
     });
     const subtotal = items.reduce((sum, { product, qty }) => sum + product.price * qty, 0);
-    if (subtotal < store.minOrder) throw badRequest('min_order', `${store.name}’s minimum order is ${cedis(store.minOrder)}.`);
+    if (subtotal < store.minOrder) throw badRequest('min_order', `${store.name}’s minimum order is ${shopPrice(store.minOrder)}.`);
 
     const [vendor] = await sql<{ payout_mode: string; commission_bps: number; fee_bearer: string }[]>`select payout_mode, commission_bps, fee_bearer from vendors where id = ${store.vendorId}`;
     const deliveryFee = zone?.fee ?? 0, total = subtotal + deliveryFee, commission = commissionOf(subtotal, vendor.commission_bps);
@@ -171,7 +174,7 @@ export const orderRoutes: Route = (app, deps: Deps) => {
       return created;
     });
     const payment = await startPayment(deps, order.id);
-    return c.json({ code: order.code, total, ...payment }, 201);
+    return c.json({ code: order.code, total, currency: store.currency, ...payment }, 201);
   });
 
   app.post('/orders/:code/pay', async c => {
@@ -211,7 +214,7 @@ export const orderRoutes: Route = (app, deps: Deps) => {
 
   app.get('/orders', async c => {
     const user = requireUser(c);
-    const rows = await sql`select o.code, o.status, o.total_pesewas as total, o.fulfilment, o.created_at as "createdAt", v.display_name as store, v.slot_id as slot
+    const rows = await sql`select o.code, o.status, o.total_pesewas as total, o.fulfilment, o.created_at as "createdAt", v.display_name as store, coalesce(v.market_slot,v.slot_id) as slot
       from orders o join vendors v on v.id = o.vendor_id where o.user_id = ${user.id} and o.status <> 'expired'
       order by o.created_at desc limit 50`;
     return c.json({ orders: rows });
@@ -241,19 +244,34 @@ export const orderRoutes: Route = (app, deps: Deps) => {
   });
 
   // ── Vendor ──────────────────────────────────────────────────────────────────────────────
+  // The desk polls frequently. Restrict the query to the open-order index
+  // and skip basket lines, names and delivery details until a queue opens.
+  async function queueCounts(vendorId:number){
+    const [row]=await sql`select count(*) filter(where status='paid')::int as new,
+      count(*) filter(where status<>'paid')::int as active
+      from orders where vendor_id=${vendorId} and status in ('paid','accepted','ready','out_for_delivery')`;
+    return row;
+  }
+  app.get('/vendor/:vendor/queue',async c=>{
+    const vendorId=id.parse(c.req.param('vendor'));
+    await requireMember(c,vendorId);
+    const [latest]=await sql`select code from orders where vendor_id=${vendorId} and paid_at is not null
+      order by paid_at desc,id desc limit 1`;
+    return c.json({counts:await queueCounts(vendorId),latest:latest?.code??null});
+  });
   app.get('/vendor/:vendor/orders', async c => {
     const vendorId = id.parse(c.req.param('vendor'));
     await requireMember(c, vendorId);
     const list = z.enum(['new', 'active', 'done']).parse(c.req.query('list') ?? 'new');
+    const channel=z.enum(['','pickup','delivery']).parse(c.req.query('fulfilment')??'');
+    const offset=z.coerce.number().int().min(0).max(100000).parse(c.req.query('offset')??0);
     const rows = await sql`select o.code, o.status, o.fulfilment, o.zone_name as zone, o.total_pesewas as total, o.created_at as "createdAt", o.paid_at as "paidAt",
         (select coalesce(sum(qty), 0)::int from order_items where order_id = o.id) as items
       from orders o where o.vendor_id = ${vendorId} and o.status = any(${LISTS[list]})
-      order by ${list === 'done' ? sql`o.updated_at desc` : sql`o.paid_at asc`} limit 100`;
-    const [counts] = await sql`select
-        count(*) filter (where status = 'paid')::int as new,
-        count(*) filter (where status in ('accepted', 'ready', 'out_for_delivery'))::int as active
-      from orders where vendor_id = ${vendorId}`;
-    return c.json({ orders: rows, counts });
+      ${channel?sql`and o.fulfilment=${channel}`:sql``}
+      order by ${list === 'done' ? sql`o.updated_at desc` : sql`o.paid_at asc`},o.id limit 101 offset ${offset}`;
+    const counts=await queueCounts(vendorId);
+    return c.json({ orders: rows.slice(0,100), more:rows.length>100, counts });
   });
   app.get('/vendor/:vendor/orders/:code', async c => {
     const vendorId = id.parse(c.req.param('vendor'));

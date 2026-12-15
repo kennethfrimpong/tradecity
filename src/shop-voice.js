@@ -1,4 +1,4 @@
-import { api, cedis, clear, h } from './business/kit.js';
+import { api, shopPrice, clear, h } from './business/kit.js';
 import { vendorCall } from './vendor-call.js';
 import { voiceAccount, voiceSafety } from './voice-account.js';
 import { savedPlayerProfile } from './player-setup.js';
@@ -128,8 +128,8 @@ export function shopVoice(dialog,prompt,{room,checkout,onStatus}) {
     draft.hidden=!lines.length;
     if(!lines.length){clear(draft);return;}
     clear(draft,h('h3',ready?'Basket ready to review':'Assistant’s basket'),
-      h('ul.voice-service-sorted',lines.map(line=>h('li',line.qty+' × '+line.name+' · '+cedis(line.qty*line.price)))),
-      h('strong','Subtotal '+cedis(lines.reduce((total,line)=>total+line.qty*line.price,0))),
+      h('ul.voice-service-sorted',lines.map(line=>h('li',line.qty+' × '+line.name+' · '+shopPrice(line.qty*line.price)))),
+      h('strong','Subtotal '+shopPrice(lines.reduce((total,line)=>total+line.qty*line.price,0))),
       ready?button('Review and checkout',()=>{
         dialog.close();
         call?.dispose();

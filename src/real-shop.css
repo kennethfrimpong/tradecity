@@ -95,3 +95,14 @@
 .real-tag { display: inline-block; margin-left: 6px; padding: 1px 6px; border: 1.5px solid var(--tc-ink-fixed, #14112B); border-radius: var(--tc-radius-sm, 4px); background: var(--tc-cyan); color: var(--tc-ink-fixed, #14112B); letter-spacing: .08em; }
 
 .real-kicker { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+
+.real-counter .real-inspect-photo,.real-counter .real-inspect-name {
+  border:0;background:none;color:inherit;padding:0;cursor:pointer;text-align:start;
+}
+.real-counter .real-inspect-photo img{display:block;width:100%;aspect-ratio:1.36;max-height:177px;object-fit:cover}
+.real-counter .real-inspect-name{font:800 var(--tc-size-md)/1.25 var(--tc-body);text-decoration:underline;text-underline-offset:3px}
+.real-product-focus{display:flex;gap:24px;align-items:center;flex-wrap:wrap;padding:12px}
+.real-product-focus>*{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
+.real-product-focus img{max-height:48dvh;max-width:100%;object-fit:contain}
+.real-product-focus strong{color:var(--shop-highlight,var(--tc-night));font:800 24px var(--tc-display)}
+.real-product-focus p{line-height:1.5;white-space:pre-wrap;margin-block:12px}

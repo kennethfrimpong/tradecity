@@ -226,6 +226,7 @@ export const authRoutes: Route = (app: Hono<AppEnv>, deps: Deps) => {
   app.get('/auth/me', async c => {
     const user = c.get('user');
     const mode = {
+      ...(deps.config.vendorApplications?{vendorApplications:true}:{}),
       ...(deps.config.preview ? { preview: true } : {}),
       ...(deps.config.previewEmailAccounts ? { emailSignIn: true } : {}),
       ...(access && c.req.header('host') === access.host ? { cloudflareAccess: true } : {}),

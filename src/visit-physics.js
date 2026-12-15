@@ -123,7 +123,7 @@ export async function createVisitPhysics(obstacles,slabs=[],slopes=[],terrains=[
           z: zSpeed * fixedStep,
         },undefined,movementGroups);
         let translated = controller.computedMovement();
-        const onFloor=controller.computedGrounded();
+        let onFloor=controller.computedGrounded();
         // The controller can return a short sideways step (often well under half) on flat
         // ground while it settles against the floor. Retry that step without the downward part.
         const wantX = xSpeed * fixedStep, wantZ = zSpeed * fixedStep, want = Math.hypot(wantX, wantZ);
@@ -133,6 +133,7 @@ export async function createVisitPhysics(obstacles,slabs=[],slopes=[],terrains=[
           if (Math.hypot(retry.x, retry.z) > Math.hypot(translated.x, translated.z) + 1e-4) {
             // Keep a single collision-checked displacement, including step height.
             translated = retry;
+            onFloor=controller.computedGrounded();
           }
         }
         const old = body.translation();

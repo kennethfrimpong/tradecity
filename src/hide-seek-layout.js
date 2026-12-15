@@ -94,6 +94,11 @@ import {mallWing} from './mall-wing-layout.js';
 const interiors=[mall,haven,mallWing,{left:41,right:121,front:224,back:279},
   {left:-5.4,right:5.9,front:-7.6,back:2.6},...businesses.map(b=>b.bounds),
   ...booths.map(({x,z,span})=>({left:x-2.9,right:x+2.9,front:z-span/2,back:z+span/2}))];
+export const hunterSizes=Object.freeze({small:.25,normal:.42,big:1});
+export function hunterScale(size,x,z,climbing=false){
+  const scale=Object.hasOwn(hunterSizes,size)?hunterSizes[size]:1;
+  return scale>hunterSizes.normal&&(climbing||compactHunter(x,z))?hunterSizes.normal:scale;
+}
 export function compactHunter(x,z){
   // The east face of the gallery is a solid wall. Its exterior is the
   // through lane, so the doorway transition must stay on the mall side.

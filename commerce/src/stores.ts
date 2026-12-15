@@ -1,3 +1,4 @@
+import {adCountry} from './ad-placements.ts';
 // Stores: the public list the game loads, photos, and everything a vendor manages from the
 // dashboard (store settings, delivery zones, products, photos, staff). Every vendor route
 // checks that the signed-in person belongs to that vendor.
@@ -83,9 +84,12 @@ export const storeRoutes: Route = (app, deps: Deps) => {
 
   // ── Public ──────────────────────────────────────────────────────────────────────────────
   app.get('/stores', async c => {
-    const stores = await storeViews(sql, deps.now(), { live: true });
+    c.header('Cache-Control','private, no-store');
+    const stores = await storeViews(sql, deps.now(), { live: true, country:adCountry(c.req.header('x-tradecity-country')) });
     // Own-mode and split details are nobody's business but the vendor's.
-    return c.json({ stores: stores.map(({ payoutMode, status, ...store }) => store) });
+    return c.json({ stores: stores.map(({ payoutMode, status, ...store }) =>
+      deps.config.shopify?.vendor===store.vendorId&&store.slot&&!['ama','skin-gourmet'].includes(store.slot)
+        ?{...store,shopify:true}:store) });
   });
 
   app.get('/media/:id', async c => {

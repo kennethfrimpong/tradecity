@@ -72,7 +72,7 @@ export function golfSwing(person, initialClub='iron'){
   for(const g of [woodGroup,ironGroup,putterGroup])g.traverse(o=>{
     if(o.geometry&&![shaftLong,shaftMid,shaftShort].includes(o.geometry))uniqueGeometry.add(o.geometry);
   });
-  const hands=person.riderFit?[]:['Left','Right'].map(side=>arm(person,side));
+  const hands=['Left','Right'].map(side=>arm(person,side,undefined,person.unit));
   const spine=person.body?.getObjectByName('Spine1')??person.body?.getObjectByName('Spine');
   const hips=person.body?.getObjectByName('Hips');
   const head=person.body?.getObjectByName('Head');
@@ -128,7 +128,7 @@ export function golfSwing(person, initialClub='iron'){
         const ball=person.group.worldToLocal(point.copy(options.ball));
         pivot.position.set(ball.x-.05,ball.y+length*Math.cos(planeTilt),ball.z+length*Math.sin(planeTilt));
       }
-      if(!hands.length)return;
+      if(person.riderFit&&spine)spine.rotateX(bend*.58);
       pivot.updateWorldMatrix(true,true);
       hands.forEach((solve,i)=>solve(club.localToWorld(point.set(0,-.035-.071*i,0)),1));
       // Constrain both ends to the actual skeleton, including short avatars and sloped lies.

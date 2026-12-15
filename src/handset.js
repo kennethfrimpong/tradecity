@@ -1,4 +1,4 @@
-import { api, cedis, clear, h } from './business/kit.js';
+import { api, shopPrice, clear, h } from './business/kit.js';
 import { radioShows, stations } from './radio-programming.js';
 import { createStationRadio } from './station-radio.js';
 import { drawDistrictMap } from './district-map.js';
@@ -276,7 +276,7 @@ export function createHandset({dialog,shortcuts,openApp,rides,status,renderRides
       if(!dialog.open || request!==ticket)return;
       clear(list,orders.length?orders.map(order=>h('button.handset-list-row',{type:'button',onclick:()=>{
         dialog.close();openOrder(order.code);
-      }},h('span',h('strong',order.store),h('small',SHOPPER_STATUS[order.status]??order.status)),h('b',cedis(order.total)))):
+      }},h('span',h('strong',order.store),h('small',SHOPPER_STATUS[order.status]??order.status)),h('b',shopPrice(order.total)))):
         h('p','Your orders will appear here.'));
     }catch(error){
       if(dialog.open&&request===ticket)list.textContent=error.status===401?'Your orders will appear here after checkout.':error.message;

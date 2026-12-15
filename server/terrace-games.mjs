@@ -1,7 +1,7 @@
 import { npcLevel } from '../src/npc-difficulty.js';
 import { randomInt } from 'node:crypto';
 import { nearestParkTable } from '../src/accra-park-layout.js';
-import { ludoDuration, owareMoveDuration, expireChessClock, gameNames, newTableGame, npcTableMove, tableMove, tableSeats, tableSnapshot } from '../src/terrace-rules.js';
+import { forcedLudoMove, ludoDuration, owareMoveDuration, expireChessClock, gameNames, newTableGame, npcTableMove, tableMove, tableSeats, tableSnapshot } from '../src/terrace-rules.js';
 import { rankingKey } from './park-events.mjs';
 
 const npcNames = {chess:['Nana Kofi'],oware:['Auntie Esi'],ludo:['Kojo','Abena','Kofi']};
@@ -76,7 +76,8 @@ export function createTerraceGames(send, { now = Date.now, roll = () => randomIn
     const duration=round.game==='ludo'?ludoDuration(round.last):round.game==='oware'?owareMoveDuration(round.last):0;
     table.busyUntil=time+duration;
     const think=round.game==='ludo'?(round.die===null?720:560):round.game==='chess'?1120:700;
-    table.nextMove=table.busyUntil+think;
+    table.forced=round.turn<table.people.length?forcedLudoMove(round):null;
+    table.nextMove=table.busyUntil+(table.forced?320:think);
   }
   const toss=message=>()=>physicalDice?.(message?.flick)??roll();
   function receive(player, message) {
@@ -156,14 +157,14 @@ export function createTerraceGames(send, { now = Date.now, roll = () => randomIn
       }
       const round = table.round;
       if(round&&expireChessClock(round,time)){boardAudio?.(room,table.id,table.game,round);broadcast(table);finish(table);continue;}
-      if (!round || time < table.nextMove || round.winner !== null || round.turn < table.people.length) continue;
+      if (!round || time < table.nextMove || round.winner !== null || (!table.forced && round.turn < table.people.length)) continue;
       if (round.game==='chess' && round.difficulty==='advanced') {
         // Stagger lookahead across rooms sharing this worker.
         if (time<nextAdvancedChessMove)continue;
         nextAdvancedChessMove=time+40;
       }
       table.nextMove = time + 650;
-      if(!tableMove(round, round.turn, npcTableMove(round), toss()))continue;
+      if(!tableMove(round, round.turn, table.forced??npcTableMove(round), toss()))continue;
       pace(table,time);
       boardAudio?.(room,table.id,table.game,round);
       broadcast(table);

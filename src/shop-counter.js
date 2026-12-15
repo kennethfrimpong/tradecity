@@ -1,7 +1,8 @@
+import { shelfPrice } from './merchant-prices.js';
 import {shopAction} from './city-visit.js';
 import { createBag } from './nkuto-floor.js';
 import { displayPhoto } from './district.js';
-import { money } from './menu.js';
+import { playPrice as money } from '../commerce/src/lib/usd.ts';
 import { progress } from './progress.js';
 import { createRealCounter } from './real-shop.js';
 import { accraBrands } from './accra-brand-catalog.js';
@@ -81,7 +82,7 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp,cue) {
       return src?h('img',{loading:index===0?'eager':'lazy',decoding:'async',src,alt:`${product.name}, photo ${index+1}`}):null;
     }));
     dialog.replaceChildren(h('header.atlas-head',shopHeading(identity,h('small',shop.name),title),closeButton()),
-      h('div.kiosk-gallery-copy',h('p',product.unit),h('b',money(product.price)),
+      h('div.kiosk-gallery-copy',h('p',product.unit),h('b',shelfPrice(shop,product.price)),
         product.unavailable?h('p','Sold out'):null),gallery,h('footer.atlas-foot.brand-catalog-actions',
         h('button',{type:'button',onclick:()=>{brandCatalog();dialog.querySelector(`[data-gallery="${opener}"]`)?.focus();}},'Back to products'),
         shop.id==='skin-gourmet'?h('button',{type:'button',onclick:()=>enterHaven(product.id)},'View in 3D'):null,
@@ -98,7 +99,7 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp,cue) {
       return h('article.kiosk-item-card',{dataset:{soldOut:Boolean(product.unavailable)}},
         image&&product.images?h('button.kiosk-item-cover',{type:'button','aria-label':'Photos of '+product.name,'data-gallery':index,onclick:()=>showProduct(product,index)},image):image,
         h('div.kiosk-item-text',h('strong',product.name),h('small',product.unit),
-          product.price===null ? null : h('b',(product.sourceOnly?'From ':'')+money(product.price)),
+          product.price===null ? null : h('b',(product.sourceOnly?'From ':'')+shelfPrice(shop,product.price)),
           product.unavailable ? h('small.kiosk-stock',{dataset:{level:'out'}},'Sold out') : null));
     };
     const shelf=kioskShelf({...shelfOptions,products,photo,state:catalog,card,searchLabel:shop.id==='ama'?'Search the menu':'Search products'});
@@ -130,7 +131,7 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp,cue) {
       ${view==='receipt'?`<p>Demo receipt ${String(receiptNumber).padStart(3,'0')} · ${receipt}</p>`:''}
       <ul class="stock-list">${rows}</ul><footer class="atlas-foot"><div><small>Total · wallet ${money(progress.wallet)}</small><strong>${money(total)}</strong></div>
       ${view==='browse'?`<button data-review class="district-primary" ${total?'':'disabled'}>Review basket</button>`:view==='review'?
-      `<div class="sale-choices"><button data-edit>Edit basket</button><button data-buy class="district-primary" ${progress.canAfford(total)?'':'disabled'}>${progress.canAfford(total)?'Pay '+money(total):'Not enough cedis'}</button></div>`:`<button data-close class="district-primary">${shop.mall||shop.centre?'Back to the mall':shop.side?'Back to Palm Court':shop.street?'Back to the street':'Back to the market'}</button>`}</footer>`;
+      `<div class="sale-choices"><button data-edit>Edit basket</button><button data-buy class="district-primary" ${progress.canAfford(total)?'':'disabled'}>${progress.canAfford(total)?'Pay '+money(total):'Insufficient funds'}</button></div>`:`<button data-close class="district-primary">${shop.mall||shop.centre?'Back to the mall':shop.side?'Back to Palm Court':shop.street?'Back to the street':'Back to the market'}</button>`}</footer>`;
     if(focus)dialog.querySelector('h1').focus();
   }
   dialog.addEventListener('click',e=>{

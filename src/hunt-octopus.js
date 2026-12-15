@@ -53,7 +53,7 @@ export function octopusRig(){
   const axis=new V(0,0,1),tangent=new V(),lateral=new V(),belly=new V(),normal=new V(),point=new V();
   const path=Array.from({length:rings+1},()=>new V());
   let boost=0,last=0,phase=0;
-  function animate(t,speed=0,powered=false){
+  function animate(t,speed=0,powered=false,catchPose){
     const dt=Math.min(.075,Math.max(0,t-last));last=t;
     boost+=((powered?1:0)-boost)*(1-Math.exp(-dt*9));
     const run=Math.min(1,speed/6);
@@ -78,6 +78,18 @@ export function octopusRig(){
           (.11+.29*run)*Math.max(0,Math.sin(wave-8*u))*u+
           (raised?2.12+.51*Math.cos(wave):front?.67*(1-boost):.14)*curl**1.47-(raised?.74:0)*curl**8;
         path[i].set(r*dx-dz*lateral,height,r*dz+dx*lateral);
+        if(front&&catchPose){
+          // Use the actual first pair of arms, including both rows of suckers.
+          // The last quarter curves around the waist from opposite sides.
+          const {grip,distance,y,size}=catchPose;
+          const f=Math.min(1,u/.73),wrap=Math.max(0,(u-.73)/.27)*2.67;
+          const x=side*(.31/size*Math.cos(wrap)+.52*Math.sin(f*Math.PI));
+          const Y=1.27+(y-1.27)*f*f*(3-2*f)+side*(.12+.055*wrap);
+          const z=-.32-(distance-.32)*f-.32/size*Math.sin(wrap);
+          path[i].x+=(x-path[i].x)*grip;
+          path[i].y+=(Y-path[i].y)*grip;
+          path[i].z+=(z-path[i].z)*grip;
+        }
       }
       for(let i=0;i<=rings;i++){
         const u=i/rings,radius=.362*(1-u)**1.04+.009;

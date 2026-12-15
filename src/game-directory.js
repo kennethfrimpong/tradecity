@@ -20,11 +20,10 @@ export const gameGroups=[
     ['Lakeside Golf','park-golf','mini-golf','Lakeside Golf Club'],
     ['8-Ball Pool','terrace-eight-ball-a','8-ball-pool','Parkside Billiards'],
   ]],
-  ['Boards & cards',[
+  ['Board games',[
     ['Oware (Mancala)','terrace-oware-a','oware'],['Chess','terrace-chess-a','chess'],
     ['Ludo','terrace-ludo-a','ludo'],['Checkers (Dame)','terrace-dame-a','checkers'],
     ['Dominoes','terrace-dominoes-a','dominoes'],['Dots and Boxes','terrace-dots-a','dots-and-boxes'],
-    ['Kite & Calabash','terrace-kite-calabash-a','kite-and-calabash'],
   ]],
   ['Around the city',[
     ['Hedge Maze','hedge-maze','hedge-maze'],['Pilolo','park-pilolo','pilolo'],['City Hunter · Hide & Seek','market-hide-seek','hide-and-seek'],

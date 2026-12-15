@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {compactHunter,hunterWalls} from './hide-seek-layout.js';
+import {hunterScale,hunterWalls} from './hide-seek-layout.js';
 import {beastRig} from './hunt-beasts.js';
 import {octopusRig} from './hunt-octopus.js';
 
@@ -49,7 +49,7 @@ export function skinHunter(avatar,hunter,speed){
   }
   const alpha=rig.time==null?1:1-Math.exp(-dt*17);
   rig.carrier.quaternion.slerp(rig.target,alpha);
-  const scale=frame?.lean>0?.43:compactHunter(x,z)?.42:1;
+  const scale=hunterScale(hunter.size,x,z,frame?.lean>0);
   rig.carrier.scale.setScalar(THREE.MathUtils.lerp(rig.carrier.scale.x,scale,alpha));
   rig.carrier.position.y=frame?-.06:0;
   rig.y=y;rig.time=now;

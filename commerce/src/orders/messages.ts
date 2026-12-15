@@ -1,6 +1,6 @@
 // What shoppers and vendors are told as an order moves along. Short enough for one SMS.
 import type { Deps } from '../app.ts';
-import { cedis } from '../lib/money.ts';
+import { shopPrice } from '../lib/merchant-money.ts';
 import type { Status } from './state.ts';
 
 export interface OrderSummary {
@@ -9,15 +9,15 @@ export interface OrderSummary {
 }
 
 const toShopper: Partial<Record<Status, (o: OrderSummary) => string>> = {
-  paid: o => `TradeCity: payment received for order ${o.code} at ${o.store} (${cedis(o.total)}). We'll text you when they accept it.`,
+  paid: o => `TradeCity: payment received for order ${o.code} at ${o.store} (${shopPrice(o.total)}). We'll text you when they accept it.`,
   accepted: o => `TradeCity: ${o.store} has accepted order ${o.code}. ${o.fulfilment === 'pickup' ? 'We’ll tell you when it’s ready to collect.' : 'We’ll tell you when it’s on its way.'}`,
   ready: o => `TradeCity: order ${o.code} is ready to collect at ${o.store}${o.pickupAddress ? `, ${o.pickupAddress}` : ''}. Show this code when you pick it up.`,
   out_for_delivery: o => `TradeCity: order ${o.code} from ${o.store} is on its way to you.`,
-  declined: o => `TradeCity: sorry, ${o.store} couldn't take order ${o.code}. Your ${cedis(o.total)} refund has started; it can take a few days to reach you.`,
-  cancelled: o => `TradeCity: order ${o.code} at ${o.store} was cancelled. If you paid, your ${cedis(o.total)} refund has started.`,
+  declined: o => `TradeCity: sorry, ${o.store} couldn't take order ${o.code}. Your ${shopPrice(o.total)} refund has started; it can take a few days to reach you.`,
+  cancelled: o => `TradeCity: order ${o.code} at ${o.store} was cancelled. If you paid, your ${shopPrice(o.total)} refund has started.`,
 };
 const toVendor: Partial<Record<Status, (o: OrderSummary, origin: string) => string>> = {
-  paid: (o, origin) => `New TradeCity order ${o.code}: ${o.items} item${o.items === 1 ? '' : 's'}, ${cedis(o.total)}, ${o.fulfilment}. Open ${origin}/vendor.html to accept it.`,
+  paid: (o, origin) => `New TradeCity order ${o.code}: ${o.items} item${o.items === 1 ? '' : 's'}, ${shopPrice(o.total)}, ${o.fulfilment}. Open ${origin}/vendor.html to accept it.`,
 };
 
 // Never throws: a failed text shouldn't undo an order.

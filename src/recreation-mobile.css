@@ -1,4 +1,4 @@
-@media (max-width:720px), (pointer:coarse) and (max-height:540px) {
+@media (max-width:720px), (pointer:coarse) and (max-height:540px), (orientation:landscape) and (max-height:540px) {
   .rec-dialog {
     box-sizing:border-box;position:fixed;inset:auto 0 max(6px,env(safe-area-inset-bottom)) 0;
     width:min(520px,calc(100% - 12px));
@@ -94,7 +94,7 @@
   .match-lineup[data-count="4"] .match-player-value { text-align:left;font-size:.6rem; }
   .ludo-controls { flex-wrap:nowrap; }
   .ludo-tray { min-height:48px;flex:1; }
-  .ludo-flick { min-height:44px;width:100%; }
+  .ludo-roll { min-height:44px;width:100%; }
   .ludo-controls:has(.ludo-moves) .ludo-tray:not(:has(.ludo-flight)) { display:none; }
   .ludo-moves { flex:1;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px; }
   .ludo-moves .rec-control { padding:4px 2px;font-size:.68rem; }
@@ -192,6 +192,30 @@ body:has(:is(#terrace-dialog,#park-event-dialog)[open][data-table-view=true]) :i
 :is(#terrace-dialog,#park-event-dialog)[data-table-view=true]::backdrop{background:transparent}
 @media(max-width:720px) and (orientation:portrait){
   :is(#terrace-dialog,#park-event-dialog)[data-table-view=true] {max-height:76dvh;overflow-y:auto}
-  #terrace-dialog[data-table-view=true] .ludo-board {width:min(100%,max(240px,calc(76dvh - 358px)))}
+  #terrace-dialog[data-table-view=true] .ludo-board {width:min(100%,max(240px,calc(85dvh - 333px)))}
   #terrace-dialog[data-table-view=true] .chess-board {width:min(100%,max(240px,calc(76dvh - 250px)))}
+}
+
+@media(max-width:720px),(max-height:540px) {
+  #terrace-dialog[data-table-view=true] .rec-head .rec-table-caption,
+  #terrace-dialog[data-table-view=true]:has(.rec-game-menu) .rec-content.rec-match > button.rec-control {display:none}
+}
+@media(max-width:720px) and (orientation:portrait){
+  #terrace-dialog[data-table-view=true][data-board-game=ludo]{max-height:85dvh}
+}
+@media(max-height:540px) and (orientation:landscape) {
+  #terrace-dialog[data-table-view=true] .rec-head {padding:4px 12px;min-height:0}
+  #terrace-dialog[data-table-view=true] .rec-title p {display:none}
+  #terrace-dialog[data-table-view=true] .rec-title h1 {font-size:20px}
+  #terrace-dialog[data-table-view=true] .rec-content.rec-match {padding:6px 10px;gap:6px}
+  #terrace-dialog[data-table-view=true] :is(.dame-grid,.chess-board,.ludo-board) {
+    width:min(100%,calc(100dvh - 96px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+  }
+}
+@media(max-width:720px),(max-height:540px){
+  #terrace-dialog .match-lineup[data-count="4"] .match-player-info small{display:none}
+}
+@media(max-width:660px){
+  body:has(:is(#maze-strip,#park-event-strip):not([hidden])) .visit-hud .visit-place-line{display:none}
+  #maze-strip.run-progress,#park-event-strip.park-event-strip{top:calc(env(safe-area-inset-top) + 99px);min-height:44px}
 }

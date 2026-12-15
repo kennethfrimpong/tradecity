@@ -23,3 +23,9 @@ For a restore drill copy a completed archive to an isolated host with PostgreSQL
 Set ROOMS_MAX_PLAYERS and ROOMS_QUEUE_LIMIT in the room service environment. Defaults are 1000 occupied connections per node and 200 waiting connections. Set the queue to zero to decline excess joins immediately. Waiting clients have no game session. A place expires after five minutes and a released seat is reserved for twelve seconds. Older clients receive HTTP 503 when full. Each room still has its own capacity. Regional nodes have independent limits.
 
 Run `node server/capacity-check.mjs` for repeatable, local-only measurements. Review Studio System and Rooms for queue depth, rejection, lag and snapshot drops. Track growth against measured capacity, especially before enabling large custom rooms.
+
+### Isolated recovery rehearsal on onerun
+
+The installed timers run a local health check every minute and an on-host backup daily between 03:10 and 03:20 UTC. Use `systemctl list-timers tradecity-health.timer tradecity-backup.timer` for the current schedule and `journalctl -u tradecity-health.service -u tradecity-backup.service` to inspect failures. A successful local health check alone cannot detect a public routing outage.
+
+From `/opt/tradecity/ops`, run `bash restore-drill.sh YYYYMMDD-HHMMSS-ffffff` with the directory name of a completed backup. The script checks digests, starts an isolated disposable database using the installed image, restores the dump, counts migrations, orders and visits, and checks for a nonempty file for each media record. It never connects to the running database. The 512 MiB database and 128 MiB upload scratch limits are for the current small dataset. Move larger rehearsals to a suitably sized isolated host. Keep the off-host backup and alerting steps above on the operations checklist.

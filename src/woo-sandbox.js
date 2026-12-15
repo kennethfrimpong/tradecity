@@ -1,3 +1,4 @@
+import { merchantPrice } from '../commerce/src/lib/merchant-money.ts';
 import { clear, h } from './business/kit.js';
 
 export const wooSandboxName = 'WooCommerce Test Store';
@@ -18,9 +19,7 @@ function testAddress(country) {
 }
 
 function money(amount, { currency_code, currency_minor_unit }) {
-  return new Intl.NumberFormat('en-GH', { style: 'currency', currency: currency_code }).format(
-    Number(amount) / 10 ** currency_minor_unit,
-  );
+  return merchantPrice(Number(amount) / 10 ** currency_minor_unit, currency_code);
 }
 
 function description(value) {

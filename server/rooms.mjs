@@ -64,7 +64,7 @@ const paidCityCode = /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{10}$/;
 const capacityOf = room => room.city?.kind==='custom' ? room.city.capacity : room.city ? 24 : CAPACITY;
 const displayName = room => room.city?.name ?? roomName(room.id);
 
-const defaultAccess = { multiplayer: { enabled: true, message: '' }, nearbyVoice: { enabled: true, message: '' } };
+const defaultAccess = { multiplayer: { enabled: true, message: '' }, nearbyVoice: { enabled: false, message: '', audience: 'friends' } };
 const round = v => Math.round(v * 100) / 100;
 const boutiqueKey = process.env.BOUTIQUE_ROOM_KEY;
 const themes = new Set(['garden-reception', 'palm-after-dark']);
@@ -226,18 +226,27 @@ function primary() {
     }
     return best?.w;
   }
+  let lastPolicy=0;
   async function fetchPolicy() {
     try {
       const response = await fetch(FEATURES_URL, { signal: AbortSignal.timeout(2500) });
       if (!response.ok) return;
       const { features } = await response.json();
       const next = Object.fromEntries(Object.keys(defaultAccess).map(key => [key, {
+        ...(key==='nearbyVoice'?{audience:features[key].audience==='adults'?'adults':'friends'}:{}),
         enabled: features[key].enabled === true, message: String(features[key].message ?? '').slice(0, 220),
       }]));
+      lastPolicy=Date.now();
       if (JSON.stringify(next) === JSON.stringify(access)) return;
       access = next;
       for (const { proc } of workers.values()) if (proc.isConnected()) proc.send({ t: 'feature-policy', access });
-    } catch {}
+    } catch {} finally {
+      // Pause voice if we can no longer refresh the operator's policy.
+      if(access.nearbyVoice.enabled && Date.now()-lastPolicy>20000){
+        access={...access,nearbyVoice:defaultAccess.nearbyVoice};
+        for(const {proc} of workers.values())if(proc.isConnected())proc.send({t:'feature-policy',access});
+      }
+    }
   }
   if (FEATURES_URL) { fetchPolicy(); setInterval(fetchPolicy, 5000); }
   const server = http.createServer({ headersTimeout: 10_000, requestTimeout: 15_000, maxHeaderSize: 8192 }, (request, response) => {
@@ -444,7 +453,7 @@ async function worker() {
   const voice = voiceWorker(send, (player, target, name, reason, targetAccount, details) => process.send({
     t: 'voice-report', returnTo: { room: player.room.id, player: player.id },
     report: { reporter:player.voice.id, reporterAccount:player.voice.account, reporterName:player.name, target,targetAccount,name,reason,details,room:player.room.id },
-  }), boutiqueKey && FEATURES_URL ? token=>checkBoutique(token,'voice-account') : null);
+  }), boutiqueKey && FEATURES_URL ? token=>checkBoutique(token,'voice-account') : null, ()=>access.nearbyVoice.audience==='adults');
 
   const clean = name => String(name ?? '').replace(/[^\p{L}\p{M}\p{N} '._-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16) || 'Visitor';
   function applyPlayerProfile(player, message) {
@@ -545,7 +554,7 @@ async function worker() {
     const entrySlot=room.entrySlot??0;
     room.entrySlot=(entrySlot+1)%6;
     send(socket,{ t:'welcome',entrySlot,id:player.id,room:room.id,roomName:displayName(room),code:room.code,city:room.city,
-      resume:player.resume,cap,autoCap:room.city?cap:AUTO_CAPACITY,theme:room.host?.theme,voice:canUseVoice(room),
+      resume:player.resume,cap,autoCap:room.city?cap:AUTO_CAPACITY,theme:room.host?.theme,voice:canUseVoice(room),voiceAudience:access.nearbyVoice.audience,
       maze:true,terrace:true,chairs:true,dining:true,parkEvents:true,hideSeek:true,fame:true,voiceAccount:Boolean(boutiqueKey&&FEATURES_URL) });
   }
 
@@ -952,7 +961,7 @@ async function worker() {
           send(player.socket,{t:'paid-city-settings',city:room.city});
           if(before!==canUseVoice(room)){
             if(!canUseVoice(room))player.voice=null;
-            send(player.socket,{t:'voice-policy',enabled:canUseVoice(room)});
+            send(player.socket,{t:'voice-policy',voiceAudience:access.nearbyVoice.audience,enabled:canUseVoice(room)});
           }
         }
       }
@@ -974,14 +983,15 @@ async function worker() {
         if(player)send(player.socket,{t:'maze-board',...message.board,placement:message.placement,saved:message.saved});
       }
     } else if (message?.t === 'feature-policy') {
-      const oldVoice = canUseVoice();
+      const oldVoice = canUseVoice(), oldAudience=access.nearbyVoice.audience;
       access = message.access;
       if (!access.multiplayer.enabled) {
         for (const peer of wss.clients) peer.close(4010, 'Shared street paused');
-      } else if (oldVoice !== canUseVoice()) {
+      } else if (oldVoice !== canUseVoice() || oldAudience!==access.nearbyVoice.audience) {
+        for(const room of rooms.values())if(canUseVoice(room))voice.refresh(room);
         for (const room of rooms.values()) for (const player of room.players.values()) {
           if (!canUseVoice(room)) player.voice = null;
-          send(player.socket, { t: 'voice-policy', enabled: canUseVoice(room), message: access.nearbyVoice.message });
+          send(player.socket, { t: 'voice-policy', voiceAudience:access.nearbyVoice.audience, enabled: canUseVoice(room), message: access.nearbyVoice.message });
         }
       }
     } else if (message?.t === 'voice-account-policy') {

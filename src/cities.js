@@ -12,7 +12,7 @@ import { shopArrivals } from './shop-arrivals.js';
 // Each city owns its world entry point, local settings and legal arrival points.
 export const cities=[{
   id:'tradecity',aliases:['accra'],name:'TradeCity Accra',label:'Accra',country:'Ghana',district:'Mango Junction',coordinates:[-.187,5.56],
-  get timeZone(){return Intl.DateTimeFormat().resolvedOptions().timeZone},locale:'en-GH',currency:'GHS',symbol:'₵',
+  get timeZone(){return Intl.DateTimeFormat().resolvedOptions().timeZone},locale:'en-US',currency:'USD',symbol:'$',
   load:()=>import('./visit.js'),
   drawMap:drawDistrictMap,
   arrivals:[

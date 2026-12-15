@@ -2,6 +2,7 @@
 // "subunit"), currency GHS. One client per secret key: TradeCity's own, or an own-mode vendor's.
 // Docs: https://paystack.com/docs/api/
 export interface InitializeParams {
+  currency?: 'GHS' | 'USD'; // USD is supported only by the isolated payment stand-in.
   email: string;
   amount: number;
   reference: string;
@@ -53,8 +54,10 @@ export function paystackClient(baseUrl: string): PaystackFactory {
     }
     return {
       async initialize(p) {
+        if (p.currency === 'USD' && baseUrl !== 'http://standin:8788')
+          throw new Error('USD simulation requires the preview stand-in');
         const data = await call<{ access_code: string; authorization_url: string }>('POST', '/transaction/initialize', {
-          email: p.email, amount: p.amount, currency: 'GHS', reference: p.reference, callback_url: p.callbackUrl,
+          email: p.email, amount: p.amount, currency: p.currency ?? 'GHS', reference: p.reference, callback_url: p.callbackUrl,
           channels: ['mobile_money', 'card'], subaccount: p.subaccount, transaction_charge: p.transactionCharge,
           bearer: p.bearer, metadata: p.metadata,
         });

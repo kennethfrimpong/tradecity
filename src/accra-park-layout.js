@@ -141,7 +141,6 @@ export const parkGameSections=[
   {id:'dominoes',name:'Dominoes',z:132.7,color:'#76534c',seats:4},
 ];
 export const parkPavilionGames=[
-  {id:'kite-calabash',name:'Kite & Calabash',color:'#9e7239',seats:4,spots:[[31.95,104.7],[37.25,105.10]]},
   {id:'dots',name:'Dots and Boxes',color:'#625c83',seats:2,spots:[[41.55,107.5],[46.1,107.5]]},
   {id:'eight-ball',name:'8-Ball',color:'#4c7a6a',seats:2,spots:[[8.4,104.9],[14.65,104.9]]},
 ];

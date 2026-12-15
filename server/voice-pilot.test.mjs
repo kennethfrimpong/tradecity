@@ -15,7 +15,8 @@ test('nearby voice pairs accepted friends or verified adults who choose the publ
   const player = id => ({ id, name:`Player ${id}`, socket:id, room, at:[0,0,10] });
   const first=player(1), second=player(2), third=player(3), guest=player(4);
   for (const entry of [first,second,third,guest]) room.players.set(entry.id,entry);
-  const voice = voiceWorker((socket, message)=>messages.push({socket,...message}), ()=>{}, token=>identities.get(token));
+  let publicAllowed=false;
+  const voice = voiceWorker((socket, message)=>messages.push({socket,...message}), ()=>{}, token=>identities.get(token),()=>publicAllowed);
   const join = (entry, identity, audience='all') => voice.receive(entry,{t:'voice-join',identity,audience});
   const pairs = (friends,blocks=[]) => {
     voice.relationships([1,2,3],{friends,blocks});
@@ -33,7 +34,15 @@ test('nearby voice pairs accepted friends or verified adults who choose the publ
   assert.deepEqual(first.voice.peers,[2]);
   assert.deepEqual(second.voice.peers,[1]);
   voice.receive(third,{t:'voice-audience',audience:'all'});
+  assert.deepEqual(first.voice.peers,[2]);
+  publicAllowed=true;
+  voice.refresh(room);
   assert.deepEqual(first.voice.peers,[2,3]);
+  publicAllowed=false;
+  voice.refresh(room);
+  assert.deepEqual(first.voice.peers,[2]);
+  assert.deepEqual(third.voice.peers,[]);
+  publicAllowed=true;
   pairs([[1,2]],[[2,1],[1,3]]);
   assert.deepEqual(first.voice.peers,[]);
   assert.deepEqual(second.voice.peers,[]);

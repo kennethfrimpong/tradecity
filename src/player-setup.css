@@ -220,3 +220,6 @@
 @media(max-height:720px){
   .wardrobe-panel .wardrobe-controls{min-height:360px}
 }
+.wardrobe-receipts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.wardrobe-receipts:empty{display:none}
+.wardrobe-receipts button{min-height:42px}

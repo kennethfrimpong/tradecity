@@ -1,3 +1,4 @@
+import { playPrice } from '../commerce/src/lib/usd.ts';
 // What people on the street say to each other, to the phone and to you. Phase 1 is text in
 // speech bubbles with a muffled murmur under it; recorded voices come later (voice-lines.js).
 // Ghanaian English with a little Pidgin and Twi, as you'd hear it on any busy Accra road.
@@ -17,7 +18,7 @@ export const CHATS = [
   ['The trotro mate cheated me again.', 'How much?', 'He kept my change. One cedi!'],
   ['Everything is going up oo.', 'Rice alone is a hundred and forty now.', 'We go survive.'],
   ['Where did you buy that dress?', 'Kente Threads, just down the road.', 'It’s fine paa!'],
-  ['My data is finished again.', 'Kasa Mobile has ten gig for twenty cedis.', 'Ah, let me go now.'],
+  ['My data is finished again.', 'Kasa Mobile has ten gig for '+playPrice(20)+'.', 'Ah, let me go now.'],
   ['Are you coming for the wedding on Saturday?', 'Of course! My kaba is ready.', 'Then we’ll see there.'],
   ['Your braids are nice!', 'Thank you, I did them at Glow.', 'I must book them too.'],
   ['I’m hungry, chale.', 'Mama Esi’s fufu is the best on this road.', 'Then let’s go. My treat.'],
@@ -123,9 +124,9 @@ export const TRADER_CALLS = {
 // A customer and a trader agreeing a price: [ask, price, push, deal]. {item}, {price} and
 // {offer} are filled in from the stall.
 export const BARGAINS = [
-  ['How much for the {item}?', '{price} cedis, my dear.', 'Ah, {offer}?', 'Okay, take it. {deal}.'],
+  ['How much for the {item}?', '{price}, my dear.', 'Ah, {offer}?', 'Okay, take it. {deal}.'],
   ['{elder}, the {item}, how much?', '{price}.', 'Ei! Reduce it small.', 'For you, {deal}. Last price.'],
-  ['How much is this {item}?', 'Just {price} cedis.', 'I’ll give you {offer}.', 'Hmm. Bring {deal}, let me pack it.'],
+  ['How much is this {item}?', 'Just {price}.', 'I’ll give you {offer}.', 'Hmm. Bring {deal}, let me pack it.'],
 ];
 
 // Food stall staff handing food over.
@@ -135,7 +136,7 @@ export const HANDOVER = ['Here you go, enjoy!', 'Your food is ready.', 'Hot and 
 const WELCOME = {
   burger: ['You’re welcome! What can we get you?', 'Welcome to Akwaaba! Big Akwaaba today?'],
   chicken: ['Chale! Bucket or two-piece?', 'You’re welcome! Hot and spicy today.'],
-  phone: ['Hello! Data, phones or repairs?', 'You’re welcome! Ten gig for twenty cedis.'],
+  phone: ['Hello! Data, phones or repairs?', 'You’re welcome! Ten gig for '+playPrice(20)+'.'],
   pharmacy: ['Hello, how can I help you?', 'You’re welcome. Ask me anything.'],
   bakery: ['Bread is fresh from the oven!', 'You’re welcome! Meat pie is hot now.'],
   grocery: ['Welcome! Baskets are by the door.', 'You’re welcome, everything is fresh today.'],

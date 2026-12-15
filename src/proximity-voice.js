@@ -70,6 +70,16 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
   const audienceOptions=options('audience','Audience',[
     ['all','Verified adults nearby','nearby'],['friends','Friends only','friends'],
   ],audience);
+  function applyAudience(message){
+    const everyone=audienceOptions.querySelector('[value="all"]');
+    everyone.disabled=message.voiceAudience!=='adults';
+    everyone.closest('label').hidden=everyone.disabled;
+    if(everyone.disabled){
+      audience='friends';
+      audienceOptions.querySelector('[value="friends"]').checked=true;
+    }
+  }
+  applyAudience({});
   const modeOptions=options('microphone','Microphone',[
     ['hold','Hold','push-to-talk','Hold to talk'],['open','Open mic','mic'],
     ['tap','Toggle','toggle','Tap to toggle'],['off','Listen','headphones','Listen only'],
@@ -100,7 +110,11 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
   volumeInput.setAttribute('aria-label','Voice volume');
   const level=h('output',{'aria-hidden':'true'},Math.round(volume*100)+'%');
   volumeField.append(h('span.voice-inline',uiIcon('volume')),h('span.voice-range',volumeInput,level));
-  controls.append(audienceOptions,modeOptions,modeHelp,volumeField);
+  const addFriends=action('Add friends',()=>{
+    dialog.close();
+    requestAnimationFrame(()=>document.querySelector('#friends-button')?.click());
+  },'voice-add-friends','friends');
+  controls.append(audienceOptions,modeOptions,modeHelp,volumeField,addFriends);
   controls.onchange=renderControls;
   volumeInput.oninput=()=>{
     setSoundLevel('voice', volumeInput.value);
@@ -640,6 +654,7 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
     mute:muteOpenMic,
     bindTalk,
     welcome(message) {
+      applyAudience(message);
       reset();checkingAccount=false;
       capable=Boolean(message.voice && window.RTCPeerConnection && AudioOutput);
       myId=message.id;accountRequired=Boolean(message.voiceAccount);
@@ -671,6 +686,7 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
           break;
         }
         case 'voice-policy':
+          applyAudience(message);
           capable = Boolean(message.enabled && window.RTCPeerConnection && AudioOutput);
           if (!capable) { ++welcomeRevision;checkingAccount=false;reset(); }
           else if(wanted)void restoreSession(++welcomeRevision);

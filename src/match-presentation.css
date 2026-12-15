@@ -42,8 +42,8 @@
 .rec-dialog[data-table-view="true"] .dame-grid,.rec-dialog[data-table-view="true"] .chess-board,.rec-dialog[data-table-view="true"] .ludo-board{width:min(100%,51dvh);margin-inline:auto}
 @media(prefers-reduced-motion:reduce){.match-finale{display:none}.match-player[data-reaction="true"] .match-face{animation:none}}
 .ludo-tray{display:grid;position:relative;place-items:center;padding:5px;min-height:64px;border:2px solid #80674c;border-radius:8px;background:repeating-linear-gradient(45deg,#304e42,#304e42 3px,#315146 3px,#315146 6px);perspective:260px}
-.ludo-flick{touch-action:none;background:#f8e8c4;border:1px solid #ded0a9;border-radius:7px;padding:7px 11px;min-height:35px;color:#24352f;font:inherit}
-.ludo-flick:disabled{background:transparent;border-color:transparent;color:#fff0ce}
+.ludo-roll{touch-action:manipulation;background:#f8e8c4;border:1px solid #ded0a9;border-radius:7px;padding:7px 11px;min-height:35px;color:#24352f;font:inherit}
+.ludo-roll:disabled{background:transparent;border-color:transparent;color:#fff0ce}
 .ludo-flight{transform-style:preserve-3d;position:absolute;top:50%;left:50%;width:28px;height:28px;z-index:1;pointer-events:none}
 .ludo-flight-face{position:absolute;inset:0;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);place-items:center;padding:4px;background:#fbf0d4;border:1px solid #a88757;border-radius:4px;backface-visibility:hidden}
 .ludo-flight-face i{width:4px;height:4px;border-radius:100%;background:#362b22}
@@ -90,9 +90,15 @@
 .game-sponsor.with-art img{display:block;max-height:76px;width:100%;object-fit:contain;aspect-ratio:5}
 .game-sponsor.with-art small{position:absolute;left:0;bottom:0;background:#14151bcc;color:#fff;padding:2px 5px;font-size:9px}
 .rec-match .ludo-tray {min-height:72px;flex:1;min-width:0;padding:0;box-shadow:inset 0 3px 9px #0b211991;border:3px solid #87674a;isolation:isolate}
-.rec-match .ludo-flick {display:grid;place-items:center;width:100%;min-height:68px;padding:0 8px;background:none;color:#fdf1cf;font-weight:750;font-size:13px;cursor:grab;user-select:none;border:0;-webkit-touch-callout:none}
-.rec-match [data-ready] .ludo-flick span {padding-left:65px}
-.rec-match .ludo-tray[data-dragging] .ludo-flick{cursor:grabbing;opacity:.56}
+.rec-match .ludo-roll {display:grid;place-items:center;width:100%;min-height:68px;padding:0 8px;background:none;color:#fdf1cf;font-weight:750;font-size:13px;cursor:pointer;user-select:none;border:0;-webkit-touch-callout:none}
+.rec-match .ludo-roll:disabled{cursor:default}
+.rec-match [data-ready] .ludo-roll span{padding:9px 15px;margin-left:54px;border-radius:7px;background:#ffda69;color:#201935;box-shadow:0 3px #aa7825;font-size:15px}
+.rec-match .ludo-roll:active span{transform:translateY(2px);box-shadow:none}
+.rec-match .ludo-roll:focus-visible{outline:3px solid white;outline-offset:-4px}
+@media(prefers-reduced-motion:no-preference){
+  .rec-match .ludo-roll:active + .ludo-flight{scale:1.08}
+  .rec-match [data-ready] .ludo-flight{transition:scale .12s}
+}
 .rec-match .ludo-flight{margin:-14px;filter:none}
 .rec-match .ludo-flight-face{box-sizing:border-box;box-shadow:inset 0 -3px 4px #49230725}
 .rec-match .ludo-flight-face i{box-shadow:inset 0 1px 1px #0008}

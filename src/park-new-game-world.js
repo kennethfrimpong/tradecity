@@ -53,7 +53,6 @@ export function buildNewParkGames(b,m,paintedSign){
   }
   for(const x of [8.4,14.65])box(x,2.92,104.95,1.55,.045,.08,ivory,flat);
   board('Parkside Billiards','8-BALL  ·  TABLES A & B',11.53,102.39,3.65,0,1.91);
-  board('Kite & Calabash','PROMENADE  ·  TABLES A & B',34.28,103.65,2.32);
   board('Dots and Boxes','PROMENADE  ·  TABLES A & B',43.9,106.02,2.38);
   for(const table of parkGameTables.filter(game=>game.annex)){
     const {x,z,id,station}=table;

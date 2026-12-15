@@ -1,3 +1,4 @@
+import { playPrice } from '../commerce/src/lib/usd.ts';
 import * as THREE from 'three';
 
 // TradeCity's own street brands, painted on canvas so no real logos end up in the world.
@@ -29,14 +30,14 @@ function frozy(kind){
     ctx.fillStyle=NIGHT;ctx.fillRect(0,h-78,w,78);
     ctx.lineWidth=14;ctx.strokeStyle=NIGHT;ctx.strokeRect(7,7,w-14,h-14);
     shaded(ctx,'FROZY',w/2,(h-78)/2+6,150,WHITE);
-    ctx.font='800 40px Manrope, sans-serif';ctx.fillStyle=SUN;ctx.fillText('COLD ICE  ·  ₵5',w/2,h-40);
+    ctx.font='800 40px Manrope, sans-serif';ctx.fillStyle=SUN;ctx.fillText('COLD ICE  ·  ' + playPrice(5),w/2,h-40);
   });
 }
 function cashMark(){
   return canvasBoard(512,256,(ctx,w,h)=>{
     ctx.fillStyle=NIGHT;ctx.beginPath();ctx.ellipse(w/2,h/2,w/2-8,h/2-8,0,0,Math.PI*2);ctx.fill();
     ctx.fillStyle=WHITE;ctx.beginPath();ctx.ellipse(w/2,h/2,w/2-26,h/2-26,0,0,Math.PI*2);ctx.fill();
-    shaded(ctx,'₵',w/2,h/2+4,150,MAGENTA,w*.5);
+    shaded(ctx,'$',w/2,h/2+4,150,MAGENTA,w*.5);
   });
 }
 

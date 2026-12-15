@@ -40,7 +40,7 @@ test('all three Chess difficulty levels select legal moves without mutating the 
 
 test('NPC levels preserve legal actions and only apply to computer matches',()=>{
   for(const level of npcLevels){
-    for(const game of ['dame','dominoes','kite-calabash','dots','eight-ball','mini-golf']){
+    for(const game of ['dame','dominoes','dots','eight-ball','mini-golf']){
       const state=startEvent(game,'npc',0,()=>.38,2,level);
       state.turn=1;
       assert.ok(playEvent(state,1,npcAction(state,()=>.38),()=>.38),game+' '+level);

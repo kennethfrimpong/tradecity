@@ -1,30 +1,7 @@
 .lakeside-golf { position:fixed; inset:0; z-index:22; pointer-events:none; color:#fcf5e5; font:650 13px/1.3 var(--tc-body); }
-.lakeside-top,.lakeside-panel { position:absolute; background:#172518ed; border:1px solid #d6d8a568; border-radius:10px; box-shadow:0 6px 20px #10181052; pointer-events:auto; }
-.lakeside-top { top:16px; left:50%; padding:8px 10px; transform:translateX(-50%); display:flex; align-items:center; gap:16px; max-width:calc(100% - 24px); }
-.lakeside-hole { min-width:min(34vw,225px); }
-.lakeside-hole strong,.lakeside-hole span { display:block; }
-.lakeside-hole span { color:#d5dcbc; margin-top:2px; }
-.lakeside-panel { bottom:max(14px,env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); padding:9px; width:min(420px,calc(100% - 24px)); }
-.lakeside-actions { display:flex; gap:6px; align-items:center; }
-.lakeside-panel .lakeside-actions { margin-top:6px; }
-.lakeside-panel .lakeside-swing { flex:1; background:#edcc76; color:#1d2619; border-color:#edcc76; font-weight:850; }
-.lakeside-golf button,.lakeside-card summary {
-  background:#263c28; color:inherit; border:1px solid #a7b38983; border-radius:6px; min-height:38px; padding:6px 9px;
-  font:inherit; cursor:pointer;
-}
-.lakeside-card summary { display:flex; align-items:center; }
-.lakeside-card ul { position:absolute; bottom:calc(100% + 7px); right:0; min-width:190px; margin:0; padding:10px; list-style:none; border-radius:8px; background:#172518f9; border:1px solid #a7b38983; }
-.lakeside-card li { display:flex; justify-content:space-between; gap:8px; }
 .lakeside-golf button:disabled { opacity:.48; cursor:default; }
 .lakeside-golf :focus-visible { outline:2px solid #efcf79; outline-offset:2px; }
 body[data-lakeside-round] :is(.nearby-action,.visit-stage-note,.visit-move-tools) { visibility:hidden; }
-@media (pointer:coarse),(max-width:680px) {
-  .lakeside-top { top:max(65px,calc(env(safe-area-inset-top) + 56px)); gap:7px; width:min(370px,calc(100% - 18px)); }
-  .lakeside-top .lakeside-actions { align-self:stretch; }
-  .lakeside-top button { min-height:44px; }
-  .lakeside-panel { bottom:max(14px,env(safe-area-inset-bottom)); right:8px; left:auto; transform:none; width:min(290px,calc(100% - 112px)); }
-  .lakeside-panel button,.lakeside-card summary { min-height:42px; padding-inline:6px; }
-}
 .lakeside-cart { position:fixed; right:max(16px,env(safe-area-inset-right)); bottom:max(24%,150px); z-index:23; padding:10px 16px; min-height:44px; color:#fff8df; background:#263c28; border:1px solid #d6d8a5; border-radius:7px; font:650 14px var(--tc-body); cursor:pointer; }
 
 body[data-range-practice] :is(#visit-controls,.minimap,.nearby-action,.visit-move-tools){visibility:hidden}
@@ -52,60 +29,8 @@ body[data-range-practice] :is(#visit-controls,.minimap,.nearby-action,.visit-mov
 .golf-bag small,.golf-settings small { color:#d2ddbc; font-size:11px; }
 .lakeside-golf button[aria-pressed=true] { background:#f3d588; color:#18271c; }
 .golf-bag button[aria-pressed=true] small { color:#3d4933; }
-.golf-readings { display:flex; justify-content:space-between; gap:4px; align-items:center; padding:0 2px 7px; font-variant-numeric:tabular-nums; }
-.golf-wind { color:#c2e9d5; }
-.golf-settings summary { cursor:pointer; padding:6px 0 0; }
 .golf-settings>div { display:flex; flex-wrap:wrap; gap:4px; margin:6px 0; }
 .golf-settings small { display:block; line-height:1.45; }
-.golf-meter { position:relative; margin:8px 2px; height:8px; border-radius:4px; background:#51614d; }
-.golf-meter i,.golf-meter b { position:absolute; height:100%; border-radius:3px; }
-.golf-meter i { left:68%; width:14%; background:#e9b94f; }
-.golf-meter b { width:4px; background:white; }
-@media(max-width:680px){
-  .lakeside-top { box-sizing:border-box; }
-  .lakeside-top .lakeside-hole { min-width:0; flex:1; }
-  .lakeside-panel { box-sizing:border-box; width:min(350px,calc(100% - 18px)); bottom:max(7px,env(safe-area-inset-bottom)); }
-  .lakeside-golf .golf-bag button { min-height:42px; }
-}
-
-.golf-caddie {bottom:calc(max(24%,150px) + 50px);}
-
-@media (pointer:coarse),(max-width:700px){
-  body[data-golf-activity=shot] :is(#visit-controls,.minimap) { visibility:hidden; }
-  body:is([data-golf-activity=walking],[data-golf-activity=driving]) .lakeside-panel {
-    bottom:calc(max(14px,env(safe-area-inset-bottom)) + clamp(118px,34vw,150px) + 8px);
-  }
-  body:is([data-golf-activity=walking],[data-golf-activity=driving]) .lakeside-panel :is(.golf-bag,.golf-settings,.golf-readings,.lakeside-swing) { display:none; }
-  body[data-golf-activity=driving] .lakeside-panel { display:none; }
-  .golf-settings summary { min-height:36px; display:flex; align-items:center; }
-}
-@media (pointer:fine) and (min-width:701px){
-  .lakeside-panel { left:auto; right:18px; transform:none; width:min(380px,38vw); }
-}
-@media (max-width:420px){
-  .lakeside-top { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px 9px; }
-  .lakeside-top .lakeside-hole { display:contents; }
-  .lakeside-hole strong { grid-column:1; align-self:center; line-height:1.35; text-wrap:balance; }
-  .lakeside-hole span { grid-column:1 / -1; grid-row:2; margin:0; }
-  .lakeside-top .lakeside-actions { grid-column:2; grid-row:1; }
-}
-
-/* Keep the room code available while the hole header takes over the location. */
-@media(pointer:coarse),(max-width:700px){
-  body[data-lakeside-round] .visit-hud[data-compact] .visit-place-line {display:none}
-  body[data-lakeside-round] .lakeside-top{top:calc(env(safe-area-inset-top) + 69px)}
-  .lakeside-panel .golf-settings[open] > div{display:flex;gap:5px}
-  .lakeside-panel .golf-settings[open] button{flex:auto;min-width:42px}
-  .lakeside-panel:has(.golf-settings[open]){max-height:50dvh;overflow:auto}
-  .lakeside-golf .golf-settings summary{min-height:44px;padding:0}
-  .lakeside-golf .lakeside-hole span{overflow-wrap:anywhere}
-}
-@media(max-height:510px) and (orientation:landscape){
-  .lakeside-golf .lakeside-top{left:max(12px,env(safe-area-inset-left));top:auto;bottom:max(10px,env(safe-area-inset-bottom));transform:none;width:min(37vw,295px);display:grid;gap:6px}
-  .lakeside-golf .lakeside-panel{right:max(10px,env(safe-area-inset-right));left:auto;transform:none;width:min(42vw,320px);max-height:calc(100dvh - 80px);overflow:auto}
-  .lakeside-golf .lakeside-panel button{font-size:12px;padding-inline:4px}
-  body[data-golf-activity=walking] .lakeside-top,body[data-golf-activity=driving] .lakeside-top{bottom:138px}
-}
 .lakeside-golf .golf-trims:not([hidden]){display:grid;grid-template-columns:44px 44px 1fr 44px 44px;align-items:center;gap:4px;margin-top:6px}
 .lakeside-golf .golf-trims button{font-size:22px;line-height:1;padding:0;min-height:42px}
 .lakeside-golf .scout-mark{position:absolute;left:0;top:0;margin:-13px 0 0 12px;padding:4px 8px;border-radius:6px;color:white;background:#112919e8;pointer-events:none}
@@ -114,17 +39,84 @@ body[data-range-practice] :is(#visit-controls,.minimap,.nearby-action,.visit-mov
 .scout-mark:first-child::before{left:54px;background:white}
 .golf-forecast{text-align:center;color:#f6db95;font-variant-numeric:tabular-nums}
 .golf-forecast[data-warning=true]{color:#ffaf93}
-.lakeside-golf .golf-readings button{padding:3px 8px;min-height:34px}
-@media(max-height:540px){.lakeside-golf .golf-trims:not([hidden]){grid-template-columns:36px 36px 1fr 36px 36px}.lakeside-golf .golf-trims button{min-height:35px}}
 
-.lakeside-golf .golf-nav,.golf-zoom:not([hidden]){display:flex;gap:6px;margin-bottom:8px;align-items:center}
-.golf-nav button{flex:1;min-height:42px}
-.lakeside-golf .golf-map{background:#a6e6e1;color:#143339;border-color:#d4fffa}
-.lakeside-golf .golf-return.is-away{background:#cdee94;color:#132918;border-color:#daf7ab}
-.golf-zoom button{min-width:44px;flex:1}
-.golf-zoom output{min-width:50px;text-align:center}
-.golf-shortcuts{display:block;color:#ccdec8;margin-top:7px}
-.lakeside-top{box-sizing:border-box;top:max(14px,env(safe-area-inset-top));width:max-content}
-@media(max-width:700px){.lakeside-top{width:calc(100% - 18px)}.lakeside-panel .golf-shortcuts{display:none}}
-@media(max-height:580px){.lakeside-panel .golf-shortcuts{display:none}.golf-nav button,.golf-zoom button{min-height:34px}.lakeside-panel .golf-nav{margin-bottom:4px}}
-@media(max-height:510px) and (orientation:landscape){.lakeside-golf .lakeside-panel{max-height:calc(100dvh - 18px)}}
+body[data-golf-activity=shot] :is(#visit-controls,.minimap,#visit-speech,#visit-hint,.visit-hud){display:none!important}
+.lakeside-golf{
+  --ink:#081d24;--glass:rgb(5 24 32 / .89);--mint:#97f4d8;--gold:#ffdb77;
+  --edge:max(18px,env(safe-area-inset-right),env(safe-area-inset-left));
+  --base:max(26px,env(safe-area-inset-bottom));--dial:clamp(96px,14vmin,122px);
+  font:700 14px/1.25 var(--tc-body);font-variant-numeric:tabular-nums;color:white;
+}
+body[data-golf-activity=shot] .lakeside-golf{background:linear-gradient(0deg,#0612228c,transparent 23%,transparent 82%,#07162655)}
+.lakeside-golf :is(button,summary){pointer-events:auto;cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:center;gap:6px;color:inherit;background:var(--glass);border:1px solid #ffffff4f;border-radius:14px;font:inherit;padding:0 12px;touch-action:manipulation}
+.lakeside-golf :is(button,summary):active{scale:.94}
+.lakeside-golf svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.lakeside-golf [hidden]{display:none!important}
+.round-strip{position:absolute;top:max(var(--edge),env(safe-area-inset-top));left:var(--edge);display:flex;align-items:center;gap:10px;padding:6px 6px 6px 12px;background:var(--glass);border-radius:16px;max-width:calc(100% - 2 * var(--edge));box-sizing:border-box;border:1px solid #ffffff38;pointer-events:auto}
+.round-strip>svg{color:var(--gold);width:27px;height:27px}
+.lakeside-hole{flex:1;display:grid;gap:3px}
+.lakeside-hole strong{font-weight:850;letter-spacing:.01em}
+.lakeside-hole span{font-size:12px;color:#c2e4e4}
+.golf-round-menu summary{border:0;background:#ffffff15;width:44px;padding:0;list-style:none;letter-spacing:2px}
+.golf-round-menu summary::-webkit-details-marker,.golf-settings summary::-webkit-details-marker{display:none}
+.golf-round-menu>div,.club-sheet{box-sizing:border-box;position:absolute;display:grid;gap:12px;padding:14px;border-radius:18px;background:#071c25f7;border:1px solid #a5cdc553;box-shadow:0 8px 22px #06121459;pointer-events:auto;overflow:auto}
+.golf-round-menu>div{top:calc(100% + 7px);left:0;width:min(300px,86vw);max-height:calc(100dvh - 115px);z-index:4}
+.golf-round-menu ul{list-style:none;margin:0;padding:0}
+.golf-round-menu li{display:flex;justify-content:space-between;gap:8px;padding:5px 0}
+.golf-wind-dial{position:absolute;right:var(--edge);top:var(--edge);display:flex;align-items:center;gap:8px;background:var(--glass);padding:7px 14px 7px 7px;border-radius:32px}
+.golf-wind-dial svg{width:28px;height:28px;box-sizing:border-box;padding:4px;border-radius:50%;background:#ffffff14;color:var(--mint);fill:currentColor;transition:transform .16s}
+.golf-nav{position:absolute;left:var(--edge);bottom:calc(var(--base) + 100px);display:flex;gap:9px}
+.lakeside-golf .golf-map{color:#d9fff8;border-radius:26px;padding:0 14px;font-size:13px}
+.golf-map svg{color:var(--mint);width:19px}
+.lakeside-golf .golf-return{background:var(--mint);color:var(--ink)}
+.club-dock{position:absolute;bottom:var(--base);left:var(--edge);display:flex;align-items:center;gap:12px}
+.lakeside-golf .golf-tools{display:grid;place-content:center;justify-items:center;gap:2px;padding:0;width:74px;height:74px;border-radius:50%;background:var(--glass);box-shadow:inset 0 0 0 4px #07141e77,0 3px 12px #08171d57}
+.golf-tools svg{color:var(--mint);width:27px;height:27px}
+.golf-tools strong{font-size:16px}
+.golf-tools[aria-expanded=true]{border:2px solid var(--mint)}
+.shot-data{display:grid;grid-template-columns:auto auto;gap:2px 8px;align-items:end;text-shadow:0 1px 6px #000,0 1px 2px #0009}
+.shot-data strong{font-size:clamp(24px,4vmin,34px);line-height:1.05;letter-spacing:-.05em;grid-column:1/-1}
+.shot-data span{font-size:13px}
+.shot-data[data-warning=true] span:first-of-type{color:#ffbe92}
+.swing-dial{position:absolute;bottom:var(--base);right:var(--edge);height:var(--dial);width:var(--dial);display:grid;place-items:center;border-radius:50%;background:var(--glass);box-shadow:0 4px 15px #00121c66,0 0 0 1px #effffc91}
+.swing-dial::before,.golf-meter{content:'';position:absolute;inset:4px;border-radius:50%}
+.swing-dial::before{background:conic-gradient(var(--mint) var(--power),#ffffff26 0)}
+.lakeside-golf .lakeside-swing{z-index:1;position:absolute;inset:8px;display:flex;flex-direction:column;gap:4px;padding:0;border-radius:50%;border:4px solid var(--ink);background:linear-gradient(150deg,#fff2ac,#ffca53);color:#132528;font-size:clamp(13px,1.8vmin,16px);font-weight:850;box-shadow:inset 0 2px 0 #ffffffa1}
+.lakeside-swing svg{width:27px;height:27px}
+.golf-meter{inset:-8px;background:conic-gradient(from 225deg,#45595e 0deg 183.6deg,var(--gold) 183.6deg 221.4deg,#45595e 221.4deg 270deg,#13242c 270deg)}
+.golf-meter b{position:absolute;inset:-4px;border-radius:50%;background:linear-gradient(90deg,transparent calc(50% - 2px),white 0 calc(50% + 2px),transparent 0) center top/100% 18px no-repeat}
+.golf-meter.on-target{box-shadow:0 0 15px #ffdf78}
+.swing-dial:has(.on-target) .lakeside-swing{background:#fff4b8}
+.lakeside-golf[data-timing] .swing-dial:after{content:'Strike on gold';position:absolute;right:-5px;bottom:calc(100% + 20px);width:max-content;background:var(--glass);border-radius:20px;padding:6px 14px}
+.club-sheet{left:var(--edge);bottom:calc(var(--base) + 90px);width:min(354px,100% - 2 * var(--edge));max-height:calc(100dvh - var(--base) - 110px);z-index:2}
+.golf-bag button{padding:4px;display:grid;gap:0;border-radius:9px}
+.golf-settings summary{min-height:44px;padding:0}
+.golf-settings button{font-size:12px;padding:0 7px}
+.golf-readings{text-align:center;color:#d0f4ee}
+.golf-zoom{position:absolute;display:flex;align-items:center;gap:6px;right:var(--edge);bottom:var(--base);background:var(--glass);padding:4px;border-radius:18px}
+.golf-zoom output{text-align:center;min-width:44px}
+.golf-zoom button{min-width:44px}
+.golf-shortcuts{position:absolute;bottom:var(--base);left:50%;transform:translateX(-50%);padding:7px 14px;background:var(--glass);border-radius:25px;white-space:nowrap}
+.lakeside-golf:not([data-tools]) .club-sheet,.lakeside-golf:not([data-hud=aim]) :is(.club-dock,.swing-dial,.golf-shortcuts),
+.lakeside-golf:not([data-hud=walk]) .golf-return,.lakeside-golf:is([data-hud=flight],[data-timing],[data-tools]) .golf-nav,
+.lakeside-golf:not([data-hud=aim],[data-hud=map]) .golf-wind-dial,body[data-golf-activity=driving] .golf-nav{display:none}
+.lakeside-golf[data-hud=map] .golf-nav{bottom:var(--base)}
+body:not([data-golf-activity=shot]) .round-strip{top:max(70px,calc(env(safe-area-inset-top) + 60px))}
+body:not([data-golf-activity=shot]) .golf-nav{bottom:max(160px,calc(env(safe-area-inset-bottom) + 150px));left:50%;transform:translateX(-50%);white-space:nowrap}
+@media(max-width:940px),(pointer:coarse){.golf-shortcuts{display:none}}
+@media(max-width:580px){
+  .lakeside-golf{--edge:max(12px,env(safe-area-inset-left),env(safe-area-inset-right));--base:max(20px,env(safe-area-inset-bottom))}
+  .round-strip{width:calc(100% - 2 * var(--edge));gap:6px;padding-left:9px}
+  .lakeside-hole span{font-size:11px}
+  .golf-wind-dial{top:calc(max(var(--edge),env(safe-area-inset-top)) + 70px);font-size:12px}
+  .golf-nav{bottom:calc(var(--base) + 84px)}
+  .golf-zoom{bottom:calc(var(--base) + 54px)}
+  .golf-zoom button{padding-inline:8px}
+}
+@media(max-height:500px) and (orientation:landscape){
+  .lakeside-golf{--base:max(15px,env(safe-area-inset-bottom));--edge:max(15px,env(safe-area-inset-left),env(safe-area-inset-right));--dial:88px}
+  .club-sheet{max-height:calc(100dvh - 125px);gap:6px}
+  .golf-nav{bottom:calc(var(--base) + 86px)}
+  body:not([data-golf-activity=shot]) .golf-nav{bottom:16px}
+}
+.golf-round-menu:not([open])>div{display:none}

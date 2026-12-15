@@ -10,7 +10,7 @@ COPY server/wura-service.mjs server/city-cover.json server/arena-matches.mjs ./
 COPY src/arena-stations.js src/game-directory.js src/arcade-motion.js src/east-field.js src/regatta-motion.js /src/
 COPY src/market-walk.js src/city-roads.js src/sports-layout.js src/palm-circuit.js src/sunset-lanes.js /src/
 COPY src/accra-brand-catalog.js src/east-business-catalog.js src/east-junction-layout.js src/high-street.js src/mall-layout.js src/mall-wing-layout.js src/garden-layout.js /src/
-COPY src/wall-of-fame-data.js src/npc-difficulty.js src/park-ball-physics.js src/park-pool-rules.js src/park-golf-rules.js src/lakeside-golf-rules.js src/kite-calabash-rules.js src/dots-rules.js src/ludo-dice-physics.js src/accra-park-layout.js src/recreation-sound.js src/terrace-rules.js src/recreation-layout.js src/park-table-rules.js src/park-event-rules.js src/hide-seek-layout.js src/palm-court-layout.js /src/
+COPY src/wall-of-fame-data.js src/npc-difficulty.js src/park-ball-physics.js src/park-pool-rules.js src/park-golf-rules.js src/lakeside-golf-rules.js src/dots-rules.js src/ludo-dice-physics.js src/accra-park-layout.js src/recreation-sound.js src/terrace-rules.js src/recreation-layout.js src/park-table-rules.js src/park-event-rules.js src/hide-seek-layout.js src/palm-court-layout.js /src/
 COPY server/ride-stops.mjs /server/
 RUN printf '{"type":"module"}\n' > /src/package.json && ln -s /app/node_modules /src/node_modules
 RUN mkdir /ops && chown node:node /ops

@@ -14,7 +14,6 @@ const stamps={
  dame:['#8fdab2','M8 16c0-10 32-10 32 0s-32 10-32 0ZM8 16v15c0 10 32 10 32 0V16M8 23c0 10 32 10 32 0',''],
  dominoes:['#90cffa','M13 4h22v40H13zM13 24h22','19 10 1.5 29 18 1.5 19 30 1.5 29 30 1.5 19 38 1.5 29 38 1.5'],
  dots:['#ffb2d3','M9 9h30v30H9zM10 25h29M25 10v29','9 9 2 39 39 2 9 39 2 39 9 2 25 25 2 9 25 2 25 9 2 39 25 2 25 39 2'],
- 'kite-calabash':['#d6a6fb','M5 13l20-8 10 29-20 7zM19 7l24 6-8 29-23-6zM23 22l7-5 3 9-7 5z'],
  maze:['#9cdf97','M8 8h32v32H8zM17 8v15h7v9M32 40V16h-7M8 32h8M32 24h8'],
  pilolo:['#ffe767','M12 42 31 13l6 4-19 27zM11 8v13m-6-6h12M36 3v6m-3-3h6M35 31v8m-4-4h8'],
  seek:['#ab98ea','M5 24Q24 0 43 24Q24 48 5 24Z M13 8l2 4M35 8l-2 4M24 4v5','24 24 7 24 24 2'],
@@ -46,7 +45,7 @@ export function gameShelf(root){
       const arcade=arrival.startsWith('arena-'),seek=arrival==='market-hide-seek';
       const id=arrival.replace(/^(park-|terrace-|arena-)/,'').replace(/-a$/,'').replace('market-hide-seek','seek').replace('hedge-maze','maze');
       const [play,guide]=li.querySelectorAll('a');
-      const meta=arcade?'1–'+maxSeats(id)+' players':seek?'2–8 players':venue?.split(' · ')[1]||({golf:'1–4 players','kite-calabash':'2–4 players',maze:'Solo or teams',chess:'2 players',oware:'2 players',dots:'2 players',dame:'2 players','eight-ball':'1–2 players'}[id]||'With friends');
+      const meta=arcade?'1–'+maxSeats(id)+' players':seek?'2–8 players':venue?.split(' · ')[1]||({golf:'1–4 players',maze:'Solo or teams',chess:'2 players',oware:'2 players',dots:'2 players',dame:'2 players','eight-ball':'1–2 players'}[id]||'With friends');
       play.setAttribute('aria-label','Play '+name+', '+meta);
       play.innerHTML=stamp(id)+'<span>'+name+'<small>'+meta+'</small></span>';
       guide.className='shelf-rules';guide.title='Rules for '+name;

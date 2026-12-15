@@ -1,4 +1,4 @@
-import { api, cedis, clear, clock, h, sheet, statusChip, toast } from './kit.js';
+import { api, shopPrice, clear, clock, h, sheet, statusChip, toast } from './kit.js';
 
 const number = value => value?.toLocaleString('en-GB') ?? '—';
 const date = (value, options) => new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', ...options }).format(new Date(value));
@@ -65,7 +65,7 @@ export function activityChart(data, title='Commerce activity', charts=[['gross',
   } }, text));
 
   function render() {
-    const format = active === 'gross' ? cedis : number;
+    const format = active === 'gross' ? shopPrice : number;
     const maximum = Math.max(0, ...data.map(day => day[active]));
     const unit = active === 'gross' ? 100 : 1;
     const top = Math.max(unit, Math.ceil(maximum / (unit * 4)) * unit) * 4;
@@ -84,7 +84,7 @@ export function activityChart(data, title='Commerce activity', charts=[['gross',
         h('div.ops-chart-grid', h('div.ops-gridlines', ticks.map(() => h('i'))), h('div.ops-chart-bars', points))),
       h('div.ops-chart-dates', [0, Math.floor((data.length - 1) / 2), data.length - 1].map(index => h('span', shortDate(data[index].day)))),
       h('details.ops-chart-data', h('summary', 'View daily data'), table(title, ['Date',...charts.map(([,name])=>name)],
-        data.map(day => [fullDate(day.day), ...charts.map(([key])=>(key==='gross'?cedis:number)(day[key]))]))));
+        data.map(day => [fullDate(day.day), ...charts.map(([key])=>(key==='gross'?shopPrice:number)(day[key]))]))));
   }
   render();
   return section(title, toggle, graph);
@@ -120,13 +120,13 @@ export async function overview(target, { days, go, openOrder }) {
     h('div.ops-metrics',
       metric('Players online', number(room?.players), room ? `${number(room.rooms)} active rooms · ${date(data.at, { hour: '2-digit', minute: '2-digit' })} UTC` : 'Room data unavailable', () => go('system')),
       metric('Paid orders', number(orderCount), changeLabel(orderCount, total(data.previous, 'orders')), () => go('orders')),
-      metric('Gross collected', cedis(gross), 'Before refunds · includes delivery', () => go('money')),
+      metric('Gross collected', shopPrice(gross), 'Before refunds · includes delivery', () => go('money')),
       metric('Commerce accounts', number(data.accounts), `${number(data.newAccounts)} created in this period`, () => go('people'))),
     h('div.ops-overview-grid',
       h('div.ops-main-column', activityChart(data.trend), section('Recent orders', openButton('All orders', () => go('orders')),
         table('Recent orders', ['Order', 'Store', 'Status', 'Total', 'Placed'], data.recent.map(order => [
           h('div.ops-cell-stack', rowLink(order.code, () => openOrder(order.code)), h('small.ops-mobile-store', order.store)),
-          order.store, statusChip(order.status), cedis(order.total), clock(order.createdAt),
+          order.store, statusChip(order.status), shopPrice(order.total), clock(order.createdAt),
         ]), 'Orders appear here as shoppers check out.'))),
       h('div.ops-right-column', attention(data, go), section('Platform health', openButton('System details', () => go('system')), healthRows(true, room)),
         section('Marketplace', openButton('Stores', () => go('stores')), h('div.ops-store-count', h('strong', number(data.liveStores)),
@@ -197,7 +197,7 @@ async function openPerson(id, openOrder, openStore) {
       rowLink(store.name, () => { dialog.close(); openStore(store.id); }), store.role,
     ]), 'This account has no store assignments.'),
     h('h3', 'Recent orders'), table('Account orders', ['Order', 'Status', 'Total'], orders.map(order => [
-      rowLink(order.code, () => { dialog.close(); openOrder(order.code); }), statusChip(order.status), cedis(order.total),
+      rowLink(order.code, () => { dialog.close(); openOrder(order.code); }), statusChip(order.status), shopPrice(order.total),
     ]), 'This account has no orders.'));
   } catch (error) { dialog.close(); toast(error.message, 'error'); }
 }

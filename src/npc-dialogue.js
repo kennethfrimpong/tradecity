@@ -1,3 +1,4 @@
+import { playPrice } from '../commerce/src/lib/usd.ts';
 // Fixed spoken lines live here so the conversation and the recording queue share the same text.
 export const localNotes = {
   market: [
@@ -79,7 +80,7 @@ export const buskerLines = {
 const OPINIONS = {
   'akwaaba-burger': 'Akwaaba Burger. The Big Akwaaba is heavy, eh, and they have AC.',
   'chale-chicken': 'Chale Chicken! The spicy wings, chale. Go and thank me later.',
-  'kasa-mobile': 'Kasa Mobile, if your data is finished. Ten gig for twenty cedis.',
+  'kasa-mobile': 'Kasa Mobile, if your data is finished. Ten gig for '+playPrice(20)+'.',
   'nkwa-pharmacy': 'Nkwa Pharmacy. Mrs Owusu will sort you out for anything.',
   'sweet-bread': 'Sweet Bread. Their sugar bread is soft paa, get it in the morning.',
   'everyday-supermarket': 'Everyday Supermarket has everything, and the prices are okay.',

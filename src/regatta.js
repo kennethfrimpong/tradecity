@@ -63,6 +63,9 @@ export function regatta(scene,dialog,audio,resultMusic,match){
   dialog.innerHTML='<section class="sport-scene"><div class="sport-top"><div><strong id="park-event-title">East Beach</strong><span></span><label>Grip <progress max="1"></progress></label></div><button class="mode">Free ride</button><button>Leave</button></div><div class="sport-call"></div><div class="sport-bottom"><div class="sport-help"></div><div class="sport-keys"><button>‹</button><button>›</button><button>Brake</button><button class="go">Gas</button></div></div></section>';
   const [mode,exit,...buttons]=dialog.querySelectorAll('button'),find=q=>dialog.querySelector(q);
   exit.onclick=()=>dialog.close();
+  dialog.firstChild.dataset.activity='boat';
+  buttons[0].setAttribute('aria-label','Steer left');buttons[1].setAttribute('aria-label','Steer right');
+  buttons.forEach((button,i)=>button.dataset.drive=['left','right','brake','gas'][i]);
   const codes=['ArrowLeft','ArrowRight','ArrowDown','ArrowUp'];
   let s=newRun(),running=false,delay=0,ending=false,padX=0,padGas=false,padBrake=false,padGlyph=false;
   const change=free=>{
@@ -210,11 +213,11 @@ export function regatta(scene,dialog,audio,resultMusic,match){
     const portrait=camera.aspect<.8;
     const back=fall?5.8:(portrait?7.35:8.05)+.071*s.v;
     const X=fall?s.fallX:s.x,Z=fall?s.fallZ:s.z;
-    const drift=running?s.turn*1.58:1.95+.94*Math.sin(t*.57);
+    const drift=(portrait?.35:1)*(running?s.turn*1.58:1.95+.94*Math.sin(t*.57));
     eye.set(X-c*back+d*drift,(fall?2.25:3.17+s.v*.044)+s.y*.43,Z-d*back-c*drift);
     chase.lerp(eye,first?1:1-Math.exp(-dt*8));camera.position.copy(chase);first=false;
     camera.clearViewOffset();camera.far=1450;camera.fov=(camera.aspect<.8?73:57)+s.v*.24;
-    pan+=((shark.visible&&a.phase==='stalk'?(portrait?3.1:1.24)*a.side:0)-pan)*(1-Math.exp(-dt*3.8));
+    pan+=((shark.visible&&a.phase==='stalk'?(portrait?.62:1.24)*a.side:0)-pan)*(1-Math.exp(-dt*3.8));
     camera.lookAt(focus.set(X+c*(fall?0:4)-d*pan,.62+s.y*.34,Z+d*(fall?0:4)+c*pan));camera.updateProjectionMatrix();
   },dispose(){
     running=false;engine();abort.abort();sea.dispose();foam.dispose();

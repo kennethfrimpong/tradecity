@@ -1,3 +1,4 @@
+import {cityPaystack,cityPaystackRoutes,verifyCityPayment} from './city-paystack.ts';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Route } from './app.ts';
@@ -13,35 +14,43 @@ const settings = z.object({
   meetingSpot: z.enum(['mall-crossing','games-terrace','maze-gate','garden-pavilion','palm-court']),
 });
 const reservation = z.discriminatedUnion('kind',[
-  z.object({kind:z.literal('private-city'),pass:z.string().regex(/^\d{1,20}$/),settings}),
+  z.object({kind:z.literal('private-city'),pass:z.string().regex(/^(?:\d{1,20}|ps-[0-9a-f-]{36})$/),settings}),
   z.object({kind:z.literal('clubhouse'),settings}),
 ]);
 
-async function clubhouseThrough(sql:Sql|Tx, userId:number) {
+async function clubhouseThrough(sql:Sql|Tx, userId:number, mode:boolean|null) {
   const [row]=await sql<{paid_through:Date|null}[]>`select max(paid_through) as paid_through from xsolla_payments
-    where user_id=${userId} and product='clubhouse' and paid_at is not null and refunded_at is null`;
+    where paystack_test is not distinct from ${mode} and user_id=${userId} and product='clubhouse' and paid_at is not null and refunded_at is null`;
   return row?.paid_through ?? null;
 }
 
 export const paidCityRoutes:Route=(app,deps)=>{
   const {sql,config,now}=deps;
-  const provider=xsollaSettings(config);
+  cityPaystackRoutes(app,deps);
+  const paystack=cityPaystack(config);
+  const mode=paystack?.sandbox??null;
+  const provider=paystack??xsollaSettings(config);
   const requireHosting=()=>{if (!provider) throw new HttpError(503,'hosting_unavailable','Hosting is unavailable.');};
-  app.get('/cities/status',c=>c.json({enabled:Boolean(provider),sandbox:provider?.sandbox ?? false}));
+  app.get('/cities/status',c=>c.json({enabled:Boolean(provider),...(paystack?{provider:'paystack'}:{}),sandbox:provider?.sandbox ?? false}));
   app.get('/cities/me',async c=>{
     requireHosting();
     const user=requireUser(c), checkout=z.uuid().optional().parse(c.req.query('checkout'));
+    if(checkout&&paystack){
+      await limit(sql,deps,'city-verify:'+user.id,45,60000);
+      await verifyCityPayment(deps,'ps-'+checkout,user.id);
+    }
     const at=now();
     const [passes,cities,through,cancellations,payments]=await Promise.all([
       sql`select p.transaction_id as id from xsolla_payments p left join paid_cities c on p.transaction_id=c.pass_id
-        where p.user_id=${user.id} and p.product='private-city' and p.paid_at is not null and p.refunded_at is null and c.id is null order by p.paid_at`,
+        where p.paystack_test is not distinct from ${mode} and p.user_id=${user.id} and p.product='private-city' and p.paid_at is not null and p.refunded_at is null and c.id is null order by p.paid_at`,
       sql`select c.id,c.code,c.kind,c.settings,c.expires_at as "expiresAt",c.ended_at as "endedAt"
         from paid_cities c left join xsolla_payments p on c.pass_id=p.transaction_id
-        where c.owner_id=${user.id} and (c.kind='clubhouse' or (p.refunded_at is null and c.ended_at is null and c.expires_at>${at}))
+        where c.owner_id=${user.id} and (c.kind='clubhouse' or (p.paystack_test is not distinct from ${mode} and p.refunded_at is null and c.ended_at is null and c.expires_at>${at}))
         order by c.opens_at desc`,
-      clubhouseThrough(sql,user.id),
+      clubhouseThrough(sql,user.id,mode),
       sql`select 1 from xsolla_payments p join xsolla_subscription_cancellations x on x.subscription_id=p.subscription_id
-        where p.user_id=${user.id} and p.paid_through>${at} and p.refunded_at is null`,
+        where p.paystack_test is not distinct from ${mode} and p.user_id=${user.id} and p.paid_through>${at} and p.refunded_at is null`,
+      checkout&&paystack?sql<{refunded_at:Date|null;paid_at:Date|null}[]>`select refunded_at,paid_at from xsolla_payments where paystack_test is not distinct from ${mode} and transaction_id=${'ps-'+checkout} and user_id=${user.id}`:
       checkout ? sql<{refunded_at:Date|null;paid_at:Date|null}[]>`select p.refunded_at,p.paid_at
         from xsolla_checkouts c join xsolla_payments p on p.checkout_id=c.id where c.id=${checkout} and c.user_id=${user.id}` : [],
     ]);
@@ -60,7 +69,7 @@ export const paidCityRoutes:Route=(app,deps)=>{
       await tx`select id from users where id=${user.id} for update`;
       const data=tx.json(input.settings);
       if (input.kind==='private-city') {
-        const [pass]=await tx`select transaction_id from xsolla_payments where transaction_id=${input.pass}
+        const [pass]=await tx`select transaction_id from xsolla_payments where paystack_test is not distinct from ${mode} and transaction_id=${input.pass}
           and user_id=${user.id} and product='private-city' and paid_at is not null and refunded_at is null`;
         if (!pass) throw forbidden('This pass is unavailable.');
         const expires=new Date(at.getTime()+86_400_000);
@@ -70,7 +79,7 @@ export const paidCityRoutes:Route=(app,deps)=>{
         if (!created) throw conflict('pass_used','This pass has already been used.');
         return created;
       }
-      const through=await clubhouseThrough(tx,user.id);
+      const through=await clubhouseThrough(tx,user.id,mode);
       if (!through || through<=at) throw forbidden('An active Clubhouse subscription is required.');
       const [existing]=await tx`update paid_cities set settings=${data},ended_at=null
         where owner_id=${user.id} and kind='clubhouse' returning id,code,kind,settings`;
@@ -97,9 +106,9 @@ export const paidCityRoutes:Route=(app,deps)=>{
     const roomCode=code.parse(c.req.param('code'));
     const [record]=await sql<{owner_id:number;kind:string;settings:z.infer<typeof settings>;expires_at:Date|null;ended_at:Date|null;refunded_at:Date|null}[]>`
       select c.owner_id,c.kind,c.settings,c.expires_at,c.ended_at,p.refunded_at from paid_cities c
-        left join xsolla_payments p on p.transaction_id=c.pass_id where c.code=${roomCode}`;
+        left join xsolla_payments p on p.transaction_id=c.pass_id where c.code=${roomCode} and (c.kind='clubhouse' or p.paystack_test is not distinct from ${mode})`;
     if (!record || record.ended_at || record.refunded_at) throw notFound('This city is closed.');
-    const expiresAt=record.kind==='clubhouse' ? await clubhouseThrough(sql,record.owner_id) : record.expires_at;
+    const expiresAt=record.kind==='clubhouse' ? await clubhouseThrough(sql,record.owner_id,mode) : record.expires_at;
     if (!expiresAt || expiresAt<=now()) throw notFound('This city has expired.');
     return c.json({code:roomCode,kind:record.kind,settings:record.settings,expiresAt});
   });

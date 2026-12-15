@@ -1,3 +1,4 @@
+import { nkutoPrice } from './merchant-prices.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {brandImage,catalogImage} from './accra-brand-media.js';
@@ -146,7 +147,7 @@ export function buildHaven(){
     box(g,walnut,0,.42,.28,2.6,.82,.51);
     for(let j=-16;j<=16;j++)box(g,wood,j*.075,.43,.548,.053,.64,.035);
     wall(g,type(b.title),0,3.548,.164,2.25,.46);
-    const price=b.product.unavailable?'Sold out':'GH₵ '+b.product.price;
+    const price=b.product.unavailable?'Sold out':nkutoPrice(b.product.price);
     const tag=type(price,'', '#f6e9cd','#3b2114');
     for(const [row,y] of [.83,1.465,2.1,2.735].entries()){
       box(g,row===1?brass:ivory,0,y,.38,2.45,.084,.49);

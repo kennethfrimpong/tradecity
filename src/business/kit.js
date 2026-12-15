@@ -43,18 +43,8 @@ export const signInBrand = () => h('p.kicker', h('img', { src: tradeCityMark, al
   style: 'display:inline-block;vertical-align:middle;margin-inline-end:.5em' }), 'TRADECITY');
 
 // ── Money and time ─────────────────────────────────────────────────────────────────────────
-export function cedis(pesewas) {
-  if (pesewas === null || pesewas === undefined) return '—';
-  const sign = pesewas < 0 ? '-' : '', p = Math.abs(pesewas);
-  return `${sign}₵${Math.floor(p / 100).toLocaleString('en-GH')}${p % 100 ? '.' + String(p % 100).padStart(2, '0') : ''}`;
-}
-// "12", "12.5", "₵1,200.50" → pesewas; null if it isn't an amount.
-export function toPesewas(text) {
-  const clean = String(text).replace(/[₵,\s]/g, '');
-  if (!/^\d+(\.\d{1,2})?$/.test(clean)) return null;
-  return Math.round(parseFloat(clean) * 100);
-}
-export const forInput = pesewas => pesewas === null || pesewas === undefined ? '' : (pesewas / 100).toFixed(pesewas % 100 ? 2 : 0);
+export {usd, parseUsd} from '../../commerce/src/lib/usd.ts';
+export {shopPrice, toPesewas, forInput} from '../../commerce/src/lib/merchant-money.ts';
 export function ago(when) {
   const s = Math.max(0, (Date.now() - new Date(when).getTime()) / 1000);
   if (s < 60) return 'just now';

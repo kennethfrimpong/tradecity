@@ -1,0 +1,19 @@
+.shopify-preview { overflow-wrap: anywhere; }
+.shopify-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 20px;
+}
+.shopify-grid article { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.shopify-grid img { display: block; width: 100%; aspect-ratio: 4/3; object-fit: contain; background: var(--tc-paper); }
+.shopify-grid h3 { margin: 0; font: 700 18px/1.25 var(--tc-body); }
+.shopify-grid summary { cursor: pointer; }
+.shopify-grid select {
+  min-height: 44px; width: 100%; margin-top: auto; padding-inline: 8px;
+  font: 600 16px var(--tc-body); color: var(--tc-night); background: var(--tc-white);
+}
+.shopify-line { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding-block: 14px; border-bottom: 1px solid currentColor; }
+.shopify-line button { min-width: 44px; }
+#shop-counter .shopify-preview h2 + p { margin-block: 8px 16px; line-height: 1.45; }
+#shop-counter .shopify-preview p[role="status"] { margin-top: 14px; line-height: 1.45; }
+#shop-counter .shopify-preview .shopify-line { line-height: 1.5; }

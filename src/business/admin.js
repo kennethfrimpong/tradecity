@@ -8,7 +8,7 @@ import '../ui-system.css';
 import { themeLabel } from '../ui-theme.js';
 import { tradeCityMark } from '../tradecity-mark.js';
 import './admin.css';
-import { api, ask, busy, cedis, clear, clock, field, forInput, h, sheet, STATUS, statusChip, toast, toPesewas, signInBrand, signInCard } from './kit.js';
+import { api, ask, busy, shopPrice, clear, clock, field, forInput, h, sheet, STATUS, statusChip, toast, toPesewas, signInBrand, signInCard } from './kit.js';
 import { openButton, overview, pagination, people, rowLink, search, section, select, system, table } from './operations.js';
 import { rooms } from './rooms.js';
 import {homepageEditor} from './homepage.js';
@@ -31,7 +31,7 @@ const pages = {
   analytics: ['Analytics', '▥', 'See store visits, counter activity and ad-board impressions.'],
   stores: ['Stores', '▦', 'Vendor onboarding, shop assignments and storefront status.'],
   orders: ['Orders', '□', 'Track fulfilment, payment and refund status across stores.'],
-  money: ['Money', '₵', 'Review vendor balances, payouts and commission statements.'],
+  money: ['Money', '$', 'Review vendor balances, payouts and commission statements.'],
   applications: ['Applications', '◇', 'Review requests to open a TradeCity store.'],
   system: ['System', '◈', 'Service availability and multiplayer server metrics.'],
 };
@@ -46,6 +46,7 @@ async function start() {
   if (!me.user) return signInCard(app, { title: 'TradeCity admin', intro: 'Sign in with your admin phone number or email.', onSignedIn: start });
   if (!me.user.isAdmin) return clear(app, h('section.signin.board', signInBrand(), h('h1', 'Admin access required'), h('p', 'Sign in with an administrator account.'),
     h('button.secondary', { onclick: signOut }, 'Sign out')));
+  if(me.preview)pages.bookings=['Ad bookings','▦','Set test rates and review merchant campaigns.'];
   if(me.preview)pages.kitchen=['Test kitchen','◷','Simulated orders only. Accept, prepare and hand off each ticket.'];
   const nav = key => h('a.ops-nav-link', { href: `#${key}`, dataset: { tab: key }, onclick: event => {
     event.preventDefault(); go(key);
@@ -61,7 +62,7 @@ async function start() {
       } }, 'Sections')),
   h('nav.ops-nav', { id: 'ops-navigation', 'aria-label': 'Studio navigation' }, nav('overview'),
     h('div.ops-nav-group', h('span', 'Platform'), nav('audience'), nav('people'), nav('rooms'), nav('voice'), nav('features'), nav('system')),
-    h('div.ops-nav-group', h('span', 'Commerce'), nav('stores'), nav('analytics'), nav('homepage'), nav('ads'), nav('orders'), me.preview?nav('kitchen'):null, nav('money'), nav('applications'))),
+    h('div.ops-nav-group', h('span', 'Commerce'), nav('stores'), nav('analytics'), nav('homepage'), nav('ads'), me.preview?nav('bookings'):null, nav('orders'), me.preview?nav('kitchen'):null, nav('money'), nav('applications'))),
   h('footer.ops-account', h('span.ops-avatar', { 'aria-hidden': 'true' }, (me.user.name ?? signedIn).slice(0, 2).toUpperCase()),
     h('div', h('strong', 'Administrator'), h('small', { title: signedIn }, signedIn))));
   const topbar = h('header.ops-topbar',
@@ -117,6 +118,7 @@ function show(next, moveFocus = false) {
     stores: () => vendorsTab(target),
     analytics: () => engagement(target, days),
     ads: () => adPlacements(target),
+    bookings: async () => (await import('./campaigns.js')).campaigns(target),
     orders: () => ordersTab(target),
     kitchen: () => kitchen(target,openOrder),
     money: () => moneyTab(target),
@@ -136,11 +138,28 @@ async function shopSlots() {
     .map(p => ({ id: p.id, name: p.name, category: p.category, location: p.location })).sort((a, b) => a.name.localeCompare(b.name));
   return slots;
 }
-async function slotSelect(current, vendorId) {
-  const taken = new Map(vendors.filter(v => v.slot_id && v.id !== vendorId).map(v => [v.slot_id, v.display_name]));
-  return h('select', h('option', { value: '' }, '— Not in the street yet —'), (await shopSlots()).map(s =>
-    h('option', { value: s.id, selected: s.id === current, disabled: taken.has(s.id) },
-      [s.name, s.category, s.location, taken.get(s.id)].filter(Boolean).join(' · '))));
+async function slotSelect(current, vendorId, country) {
+  const taken = new Map();
+  const options=await shopSlots();
+  const field=h('select');
+  function draw(value){
+    taken.clear();
+    for(const v of vendors)if(v.id!==vendorId&&v.slot_id&&(v.market_country||'')===country.value)taken.set(v.slot_id,v.display_name);
+    if(country.value)for(const id of ['ama','skin-gourmet'])taken.set(id,'Branded interior · worldwide only');
+    clear(field,h('option',{value:''},'Unassigned'),options.map(s=>h('option',{
+      value:s.id,selected:s.id===value&&!taken.has(s.id),disabled:taken.has(s.id)
+    },[s.name,s.category,s.location,taken.get(s.id)].filter(Boolean).join(' · '))));
+    field.required=!!country.value;
+  }
+  draw(current);
+  country.onchange=()=>draw(field.value);
+  return field;
+}
+async function marketSelect(current){
+  const countries=Object.values((await import('../../commerce/src/regions.json')).default).flat();
+  const names=new Intl.DisplayNames(['en'],{type:'region'});
+  return h('select',h('option',{value:''},'Worldwide fallback'),
+    countries.sort((a,b)=>names.of(a).localeCompare(names.of(b))).map(code=>h('option',{value:code,selected:current===code},names.of(code))));
 }
 const slotName = id => slots?.find(s => s.id === id)?.name ?? id;
 
@@ -156,7 +175,7 @@ async function vendorsTab(target = view) {
       select('Store status', status, [['', 'All statuses'], ['live', 'Live'], ['draft', 'Draft'], ['paused', 'Paused']], value => { storeFilter.status = value; render(); }));
     clear(target, section('Store directory', h('button.primary', { onclick: newVendor }, 'Onboard vendor'), filters,
       table('Store directory', ['Store', 'Status', 'Shop assignment', 'Products', 'Orders', 'Payout'], matching.map(v => [
-        rowLink(v.display_name, () => openVendor(v.id)), statusChip(v.status), slotName(v.slot_id) ?? 'Unassigned', v.products, v.orders,
+        rowLink(v.display_name, () => openVendor(v.id)), statusChip(v.status), v.slot_id?(slotName(v.slot_id)+' · '+(v.market_country||'World')):'Unassigned', v.products, v.orders,
         payoutReady(v) ? MODE_LABEL[v.payout_mode] : 'Setup needed',
       ]), 'No stores match these filters.')));
   }
@@ -189,16 +208,17 @@ function vendorForm(v = {}) {
 
 async function newVendor() {
   const { fields, values } = vendorForm();
-  const slot = await slotSelect(null);
+  const market=await marketSelect();
+  const slot = await slotSelect(null,null,market);
   const owner = h('input', { type: 'text', required: true, placeholder: '024 123 4567 or owner@example.com' });
   const save = h('button.primary', { type: 'submit' }, me.preview ? 'Create preview vendor' : 'Create and invite owner');
   const dialog = sheet('Onboard a vendor', h('form.stack', { onsubmit: async e => {
     e.preventDefault();
     await busy(save, async () => {
-      const r = await api('/admin/vendors', { method: 'POST', body: { ...values(), slot: slot.value || null, owner: owner.value } });
+      const r = await api('/admin/vendors', { method: 'POST', body: { ...values(), market:market.value||null, slot: slot.value || null, owner: owner.value } });
       dialog.close(); toast(me.preview ? 'Preview vendor created.' : 'Vendor created and the owner invited.'); show(tab); openVendor(r.id);
     });
-  } }, fields, field('Shop in the street', slot), field('Owner', owner, me.preview ? 'This sets the account on the test store.' : 'They get a text or email inviting them to sign in at vendor.html.'),
+  } }, fields, field('Storefront audience',market,'A live local shop takes priority over the worldwide shop. Delivery areas are separate.'),field('Shop in the street', slot), field('Owner', owner, me.preview ? 'This sets the account on the test store.' : 'They get a text or email inviting them to sign in at vendor.html.'),
     h('p.muted', 'The store starts as a draft. Set up payouts next, then take it live once it has products.'), h('div.actions', save)));
 }
 
@@ -211,7 +231,8 @@ async function openVendor(vendorId) {
     if (!v) return dialog.close();
     dialog.querySelector('header h2').textContent = v.display_name;
     const { fields, values } = vendorForm(v);
-    const slot = await slotSelect(v.slot_id, v.id);
+    const market=await marketSelect(v.market_country);
+    const slot = await slotSelect(v.slot_id, v.id,market);
     const save = h('button.secondary', { type: 'submit' }, 'Save details');
     const setStatus = status => h(`button.${status === 'live' ? 'primary' : 'secondary'}`, { disabled: v.status === status, onclick: async e => busy(e.currentTarget, async () => {
       await api(`/admin/vendors/${v.id}`, { method: 'PATCH', body: { status } }); toast(`${v.display_name} is ${status}.`); await draw(); show(tab);
@@ -224,8 +245,8 @@ async function openVendor(vendorId) {
       h('h3', { style: 'margin-top:20px' }, 'Details'),
       h('form.stack', { onsubmit: async e => {
         e.preventDefault();
-        await busy(save, async () => { await api(`/admin/vendors/${v.id}`, { method: 'PATCH', body: { ...values(), slot: slot.value || null } }); toast('Saved.'); await draw(); show(tab); });
-      } }, fields, field('Shop in the street', slot), h('div', save)),
+        await busy(save, async () => { await api(`/admin/vendors/${v.id}`, { method: 'PATCH', body: { ...values(), market:market.value||null, slot: slot.value || null } }); toast('Saved.'); await draw(); show(tab); });
+      } }, fields, field('Storefront audience',market,'A live local shop takes priority over the worldwide shop. Delivery areas are separate.'),field('Shop in the street', slot), h('div', save)),
       h('h3', { style: 'margin-top:20px' }, 'Team'),
       h('ul.lines', v.members.map(m => h('li', h('span', m.phone ?? m.email), h('span', m.role)))));
   }
@@ -307,7 +328,7 @@ async function ordersTab(target) {
       clear(results, table('Order directory', ['Order', 'Store', 'Status', 'Fulfilment', 'Total', 'Commission', 'Placed'], result.orders.map(o => [
         rowLink(o.code, () => openOrder(o.code)), o.store,
         h('div.ops-cell-stack', statusChip(o.status), o.refund ? h('small.muted', `Refund ${o.refund}`) : null),
-        o.fulfilment === 'pickup' ? 'Pickup' : 'Delivery', cedis(o.total), cedis(o.commission), clock(o.createdAt),
+        o.fulfilment === 'pickup' ? 'Pickup' : 'Delivery', shopPrice(o.total), shopPrice(o.commission), clock(o.createdAt),
       ]), 'No orders match these filters.'), pagination(result, result.orders.length, page => apply({ page })));
     } catch (error) {
       if (request === revision) clear(results, h('p.empty', { role: 'alert' }, error.message));
@@ -347,10 +368,10 @@ async function openOrder(code) {
       }).catch(() => {}) }, 'Retry refund'));
     clear(body,
       h('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:12px' }, statusChip(o.status), h('small.muted', `${o.store} · ${MODE_LABEL[o.payoutMode]}`)),
-      h('ul.lines', o.items.map(i => h('li', h('span', `${i.qty} × ${i.name}`), h('span', cedis(i.price * i.qty)))),
-        o.deliveryFee ? h('li', h('span', `Delivery · ${o.zone}`), h('span', cedis(o.deliveryFee))) : null,
-        h('li.total', h('span', 'Total'), h('span', cedis(o.total)))),
-      h('p.muted', { style: 'margin-top:8px' }, `Commission ${cedis(o.commission)} · Paystack fee ${cedis(o.fees)} · vendor ${cedis(o.vendorShare)}${o.refund ? ` · refund ${o.refund}` : ''}`),
+      h('ul.lines', o.items.map(i => h('li', h('span', `${i.qty} × ${i.name}`), h('span', shopPrice(i.price * i.qty)))),
+        o.deliveryFee ? h('li', h('span', `Delivery · ${o.zone}`), h('span', shopPrice(o.deliveryFee))) : null,
+        h('li.total', h('span', 'Total'), h('span', shopPrice(o.total)))),
+      h('p.muted', { style: 'margin-top:8px' }, `Commission ${shopPrice(o.commission)} · Paystack fee ${shopPrice(o.fees)} · vendor ${shopPrice(o.vendorShare)}${o.refund ? ` · refund ${o.refund}` : ''}`),
       h('div.contact', h('b', o.fulfilment === 'pickup' ? 'Pickup' : `Delivery to ${o.zone}`), o.address ? h('span', o.address) : null,
         h('span', [o.shopper.name, o.shopper.phone ?? o.shopper.email].filter(Boolean).join(' · ')), h('span', 'Contact: ', h('a', { href: `tel:${o.contactPhone}` }, o.contactPhone)),
         o.note ? h('span', h('i', `“${o.note}”`)) : null),
@@ -367,12 +388,12 @@ async function moneyTab(target) {
   const owed = balances.filter(b => b.payoutMode === 'managed'), due = balances.filter(b => b.payoutMode === 'own');
   const stat = (label, value) => h('div.stat', h('small', label), h('b', value));
   clear(target,
-    h('div.stats', stat('Owed to managed vendors', cedis(owed.reduce((s, b) => s + b.owed, 0))), stat('Commission due from own-Paystack vendors', cedis(due.reduce((s, b) => s + b.commissionDue, 0)))),
+    h('div.stats', stat('Owed to managed vendors', shopPrice(owed.reduce((s, b) => s + b.owed, 0))), stat('Commission due from own-Paystack vendors', shopPrice(due.reduce((s, b) => s + b.commissionDue, 0)))),
     section('Managed vendor balances', null, table('Managed vendor balances', ['Vendor', 'Payout method', 'Owed'], owed.map(b => [
-      rowLink(b.name, () => vendorMoney(b)), b.payoutDetails?.provider ?? 'Setup needed', cedis(b.owed),
+      rowLink(b.name, () => vendorMoney(b)), b.payoutDetails?.provider ?? 'Setup needed', shopPrice(b.owed),
     ]), 'No managed vendors.')),
     section('Commission statements', null, table('Commission statements', ['Vendor', 'Commission due'], due.map(b => [
-      rowLink(b.name, () => vendorMoney(b)), cedis(b.commissionDue),
+      rowLink(b.name, () => vendorMoney(b)), shopPrice(b.commissionDue),
     ]), 'No vendors with their own Paystack account.')));
 }
 
@@ -381,22 +402,22 @@ async function vendorMoney(b) {
   const dialog = sheet(b.name, body);
   async function draw() {
     const s = await api(`/admin/vendors/${b.id}/sales`);
-    const parts = [h('p', `${s.orders} orders · shoppers paid ${cedis(s.gross)} · commission ${cedis(s.commission)}`)];
+    const parts = [h('p', `${s.orders} orders · shoppers paid ${shopPrice(s.gross)} · commission ${shopPrice(s.commission)}`)];
     if (b.payoutMode === 'managed') {
       const amount = h('input', { type: 'text', inputMode: 'decimal', value: forInput(Math.max(0, s.managed.owed)) });
       const method = h('select', ['momo', 'bank', 'cash'].map(m => h('option', { value: m, selected: m === (b.payoutDetails?.method ?? 'momo') }, m)));
       const reference = h('input', { type: 'text', placeholder: 'Transaction ID' });
       const save = h('button.primary', { type: 'submit' }, 'Record payout');
-      parts.push(h('p', h('b', `Owed now: ${cedis(s.managed.owed)}`), ` (earned ${cedis(s.managed.earned)}, paid ${cedis(s.managed.paidOut)})`),
+      parts.push(h('p', h('b', `Owed now: ${shopPrice(s.managed.owed)}`), ` (earned ${shopPrice(s.managed.earned)}, paid ${shopPrice(s.managed.paidOut)})`),
         h('form.stack', { onsubmit: async e => {
           e.preventDefault();
           const pesewas = toPesewas(amount.value);
           if (!pesewas) return toast('Enter the amount you sent.', 'error');
           await busy(save, async () => { await api(`/admin/vendors/${b.id}/payouts`, { method: 'POST', body: { amount: pesewas, method: method.value, reference: reference.value || undefined } }); toast('Payout recorded.'); await draw(); show(tab); }).catch(() => {});
-        } }, h('p.muted', 'Send the money first (MoMo or bank), then record it here.'), h('div.grid2', field('Amount (₵)', amount), field('Method', method)), field('Reference', reference), h('div', save)),
-        s.managed.payouts.length ? h('ul.lines', { style: 'margin-top:12px' }, s.managed.payouts.map(p => h('li', h('span', `${clock(p.paidAt)} · ${p.method}${p.reference ? ' · ' + p.reference : ''}`), h('b', cedis(p.amount))))) : null);
+        } }, h('p.muted', 'Send the money first (MoMo or bank), then record it here.'), h('div.grid2', field('Amount sent (GHS)', amount), field('Method', method)), field('Reference', reference), h('div', save)),
+        s.managed.payouts.length ? h('ul.lines', { style: 'margin-top:12px' }, s.managed.payouts.map(p => h('li', h('span', `${clock(p.paidAt)} · ${p.method}${p.reference ? ' · ' + p.reference : ''}`), h('b', shopPrice(p.amount))))) : null);
     } else {
-      parts.push(s.statements.length ? h('ul.lines', s.statements.map(st => h('li', h('span', h('b', st.period), ` · ${cedis(st.amount)}`),
+      parts.push(s.statements.length ? h('ul.lines', s.statements.map(st => h('li', h('span', h('b', st.period), ` · ${shopPrice(st.amount)}`),
         h('select', { 'aria-label': `Statement status for ${st.period}`, onchange: async e => busy(e.target, async () => { await api(`/admin/vendors/${b.id}/statements/${st.period}`, { method: 'PUT', body: { status: e.target.value } }); toast('Statement updated.'); show(tab); }).catch(() => {}) },
           ['open', 'invoiced', 'paid'].map(x => h('option', { value: x, selected: st.status === x }, x)))))) : h('p.empty', 'No sales yet.'));
     }
@@ -415,8 +436,10 @@ async function applicationsTab(target) {
       h('div.muted', [a.category, a.location, a.contact_phone, a.contact_email].filter(Boolean).join(' · ')),
       a.about ? h('p', a.about) : null,
       a.status === 'new' ? h('div.actions', ['approved', 'rejected'].map(status => h(`button.${status === 'approved' ? 'primary' : 'secondary'}`, { onclick: async e => busy(e.currentTarget, async () => {
-        await api(`/admin/applications/${a.id}`, { method: 'PATCH', body: { status } }); show(tab);
-      }).catch(() => {}) }, status === 'approved' ? 'Approve' : 'Reject'))) : null))) : h('p.empty', 'No applications.')));
+        const result=await api(`/admin/applications/${a.id}`, { method: 'PATCH', body: { status } });
+        show(tab);
+        if(result.vendorId)openVendor(result.vendorId);
+      }).catch(() => {}) }, status === 'approved' ? 'Approve & create draft' : 'Reject'))) : null))) : h('p.empty', 'No applications.')));
 }
 
 start().catch(error => { clear(app, h('section.signin.board', h('h1', 'Something went wrong'), h('p', error.message), h('button.primary', { onclick: () => location.reload() }, 'Try again'))); });

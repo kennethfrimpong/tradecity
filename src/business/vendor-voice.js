@@ -1,4 +1,4 @@
-import { api, cedis, clear, h } from './kit.js';
+import { api, shopPrice, clear, h } from './kit.js';
 import { callMicrophone, vendorCall } from '../vendor-call.js';
 import { voiceSafety } from '../voice-account.js';
 
@@ -159,7 +159,7 @@ export function vendorDesk(root,vendor,announce) {
     }
     void api('/vendor/'+vendor).then(({store})=>{
       for(const product of store.products)if(product.stock!==0)products.set(product.id,product);
-      clear(select,[...products.values()].map(product=>h('option',{value:product.id},product.name+' · '+cedis(product.price))));
+      clear(select,[...products.values()].map(product=>h('option',{value:product.id},product.name+' · '+shopPrice(product.price))));
       draw();
     }).catch(error=>{status.textContent=error.message;});
     draw();

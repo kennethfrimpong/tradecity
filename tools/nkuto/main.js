@@ -1,3 +1,4 @@
+import { nkutoPrice } from '../../src/merchant-prices.js';
 import * as T from 'three';
 import {showroom} from '../../src/nkuto-showroom.js';
 import {bays,createBag} from '../../src/nkuto-floor.js';
@@ -27,7 +28,7 @@ document.querySelector('#enter').onclick=()=>enter();
 for(const b of bays){
   const btn=document.createElement('button'),photo=new Image();
   photo.src=catalogThumbnail(b.product.images[0]);photo.alt='';
-  btn.append(photo,b.title+' · '+(b.product.unavailable?'Sold out':'GH₵ '+b.product.price));
+  btn.append(photo,b.title+' · '+(b.product.unavailable?'Sold out':nkutoPrice(b.product.price)));
   btn.onclick=()=>enter(b.id);
   document.querySelector('#list').append(btn);
 }

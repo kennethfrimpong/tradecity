@@ -35,3 +35,34 @@ test('Ludo generates one authoritative toss for two submissions at the same revi
   assert.equal(replay.face,last.roll);
   assert.ok(replay.frames.length>20);
 });
+
+test('automatic moves preserve a choice of pieces and reverse captures',async()=>{
+  const {forcedLudoMove,newTableGame}=await import('../src/terrace-rules.js');
+  const s=newTableGame('ludo',4);
+  assert.equal(forcedLudoMove(s),null);
+  s.die=6;
+  assert.equal(forcedLudoMove(s).index,0);
+  s.tokens[0]=[10,-1,-1,-1];
+  assert.equal(forcedLudoMove(s),null);
+  s.die=3;
+  assert.equal(forcedLudoMove(s).index,0);
+  s.tokens[1][0]=46;
+  assert.equal(forcedLudoMove(s),null);
+});
+
+test('the room moves a forced piece once, after the die settles',()=>{
+  const layout=parkGameTables.find(t=>t.tableId==='ludo-c');
+  const room={players:new Map()};
+  const p={id:1,name:'Player',at:[layout.x,0,layout.z],room,socket:[],chair:{table:layout.tableId,practice:true}};
+  room.players.set(p.id,p);
+  const game=createTerraceGames((socket,packet)=>socket.push(structuredClone(packet)),{physicalDice:()=>6});
+  game.receive(p,{t:'table-practice',game:'ludo',table:layout.tableId});
+  game.receive(p,{t:'table-move',kind:'roll',revision:0});
+  const {round,nextMove}=p.terraceTable;
+  game.tick(room,nextMove-1);
+  assert.equal(round.revision,1);
+  game.tick(room,nextMove);
+  game.tick(room,nextMove+1);
+  assert.equal(round.revision,2);
+  assert.deepEqual(round.tokens[0],[0,-1,-1,-1]);
+});

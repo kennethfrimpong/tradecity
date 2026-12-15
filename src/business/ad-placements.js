@@ -4,7 +4,8 @@ import { api,busy,clear,field,h,toast } from './kit.js';
 import './ad-placements.css';
 
 const kinds={forest:'Forest and gold',indigo:'Indigo and ivory',clay:'Clay and sand'};
-const status=item=>!item.enabled?'Paused':hasCreative(item)?'Live':'Default';
+const status=item=>!item.enabled?'Paused':item.endsAt&&Date.parse(item.endsAt)<=Date.now()?'Ended':
+  item.startsAt&&Date.parse(item.startsAt)>Date.now()?'Scheduled':hasCreative(item)?'Live':'Default';
 const number=n=>n.toLocaleString();
 const formats=[['all','All formats'],['wide','Billboards'],['portrait','Lightboxes'],['game','Game sponsors']];
 const format=board=>!board.width?'game':aspectFor(board)<1?'portrait':'wide';
@@ -48,6 +49,9 @@ export async function adPlacements(target) {
     const w=Math.round(1200*Math.min(1,ratio)),height=Math.round(1200/Math.max(1,ratio));
     const canvas=h('canvas',{'aria-label':'Artwork preview',role:'img'});
     const enabled=h('input',{type:'checkbox',checked:item.enabled});
+    const dateField=value=>h('input',{type:'datetime-local',value:value?value.slice(0,16):''});
+    const start=dateField(item.startsAt),end=dateField(item.endsAt);
+    const utc=input=>input.value?new Date(input.value+'Z').toISOString():null;
     const countries=h('input',{value:(item.countries??[]).join(', '),placeholder:'Worldwide',maxLength:1000});
     const headline=h('input',{value:item.headline,maxLength:48,placeholder:'Brand or headline'});
     const byline=h('input',{value:item.byline,maxLength:76,placeholder:'Optional supporting line'});
@@ -58,7 +62,7 @@ export async function adPlacements(target) {
     const input=h('input',{type:'file',accept:'image/jpeg,image/png,image/webp','aria-label':'Upload artwork',onchange(){load(input.files[0]);}});
     const remove=h('button.secondary',{type:'button',onclick(){input.value='';file=image=null;loading=false;serial++;error.textContent='';update();}},'Remove image');
     let file=null,image=null,loading=false,serial=0;
-    const data=()=>({countries:countries.value.trim().toUpperCase().split(/[,\s]+/).filter(Boolean),enabled:enabled.checked,headline:headline.value.trim(),byline:byline.value.trim(),palette:palette.value,
+    const data=()=>({startsAt:utc(start),endsAt:utc(end),countries:countries.value.trim().toUpperCase().split(/[,\s]+/).filter(Boolean),enabled:enabled.checked,headline:headline.value.trim(),byline:byline.value.trim(),palette:palette.value,
       revision:item.revision,removeImage:item.hasImage&&!image});
     function update(changed=true){
       dirty ||= changed;
@@ -103,7 +107,7 @@ export async function adPlacements(target) {
     const drop=h('div.ad-upload',{ondragover:e=>e.preventDefault(),ondrop:e=>{
       e.preventDefault();if(!saving)load(e.dataTransfer.files[0]);
     }},field('Upload or drop artwork',input,'JPEG, PNG or WebP · 2 MB max'),remove);
-    const fields=h('fieldset',drop,error,field('Countries',countries,'Leave blank for worldwide, or enter country codes such as GH, NG, GB.'),field('Headline',headline),field('Supporting line',byline),field('Palette',palette),
+    const fields=h('fieldset',drop,error,field('Countries',countries,'Leave blank for worldwide, or enter country codes such as GH, NG, GB.'),h('div.grid2',field('Starts · UTC',start,'Blank starts immediately.'),field('Ends · UTC',end,'Blank runs until paused.')),field('Headline',headline),field('Supporting line',byline),field('Palette',palette),
       h('label.ad-toggle',enabled,' Show in game'),h('div.ad-actions',reset,submit));
     const form=h('form',{oninput:e=>{if(e.target!==input)update();},onsubmit:async event=>{
       event.preventDefault();
@@ -111,6 +115,7 @@ export async function adPlacements(target) {
       saving=fields.disabled=true;
       try{
         const body=data();
+        if(body.startsAt&&body.endsAt&&body.endsAt<=body.startsAt)throw Error('Choose an end after the start.');
         let form;
         if(file){form=new FormData();form.set('creative',JSON.stringify(body));form.set('image',file);}
         const {placement}=await busy(submit,()=>api('/admin/ad-placements/'+encodeURIComponent(item.id),

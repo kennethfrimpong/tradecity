@@ -4,11 +4,10 @@ import './first-play.css';
 export const lessons={
   chess:['Chess','Select a piece to see its legal squares.'],
   oware:['Oware','Choose a pit on your side to sow its seeds.'],
-  ludo:['Ludo','Flick the die or use Roll, then pick a highlighted token.'],
+  ludo:['Ludo','Tap Roll dice. Single moves play automatically. For a choice, tap a piece and its destination.'],
   dame:['Checkers','Pick a piece. Available captures take priority.'],
   dominoes:['Dominoes','Choose a tile that matches either end.'],
   dots:['Dots and Boxes','Connect two dots. Complete a box to go again.'],
-  'kite-calabash':['Kite & Calabash','Choose a card matching the suit or number on top.'],
   'eight-ball':['8-Ball Pool','Use the guide to line up a shot, then set its power.'],
   golf:['Lakeside Golf','Choose a club and drag across the course to aim.'],
   kart:['Palm Circuit','Steer on the left. Hold Gas on the right or use Auto gas. On a keyboard use WASD.'],

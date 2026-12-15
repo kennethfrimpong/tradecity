@@ -153,6 +153,15 @@ function nextLudo(state) {
 }
 
 // A replay and the next legal action share one clock, including captures.
+// All unplayed pieces in the yard lead to the same position. A reverse
+// capture is a separate decision, even when just one piece can move.
+export function forcedLudoMove(state){
+  if(state.game!=='ludo'||!state.die||state.winner!==null)return null;
+  const choices=ludoMoves(state), first=choices[0];
+  if(!first||choices.some(m=>m.destination!==first.destination||m.reverse!==first.reverse))return null;
+  return {kind:'token',index:first.index,reverse:!!first.reverse};
+}
+
 export function ludoDuration(last){
   if(!last)return 0;
   if(last.index===undefined)return (last.launch?.duration??1150)+230;

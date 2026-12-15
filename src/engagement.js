@@ -1,3 +1,4 @@
+import {onMerchantActivity} from './merchant-activity.js';
 import { Ray, Vector3 } from 'three';
 import { hasCreative } from './ad-artwork.js';
 import { creativeFor } from './game-advertising.js';
@@ -22,15 +23,17 @@ export function createEngagement() {
 
   const revisionFor=id=>creativeFor(id)?.revision??0;
   const eventId=(kind,entity)=>kind+':'+entity+(kind==='ad_impression'?':'+revisionFor(entity):'');
-  function record(kind, entity) {
-    const id=eventId(kind,entity);
+  function record(kind, entity, vendorId, productId) {
+    const id=eventId(kind,entity)+(productId?':'+productId:'');
     if (!session || seen.has(id)) return;
     if(kind==='store_visit')activities.add('shopping');
     if(kind==='counter_open')activities.add('counter');
     seen.add(id);
-    queue.push({kind,entity,revision:kind==='ad_impression'?revisionFor(entity):undefined});
+    if(navigator.globalPrivacyControl||navigator.doNotTrack==='1'||navigator.webdriver)return;
+    queue.push({kind,entity,vendorId,productId,revision:kind==='ad_impression'?revisionFor(entity):undefined});
   }
 
+  onMerchantActivity(record);
   function send(now) {
     if (!queue.length || sending || now < nextSend) return;
     const batch = queue.slice(0, 16);

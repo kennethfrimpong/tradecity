@@ -1,10 +1,11 @@
+import {captureReplay} from './hunter-finish.js';
 import {teach} from './first-play.js';
 import * as THREE from 'three';
 import { gameLobby,resultAction, resultPresenter } from './match-presentation.js';
 import { h } from './business/kit.js';
 import { activityInvite,recreationHeader } from './terrace-ui.js';
 import {contactEffect} from './hunter-contact.js';
-import { captures,wallRun,wallFrame,monsters,hideGate,hideRoles,hideTime,huntBounds,huntProps,nearHideGate,seekCapacity,seekTime } from './hide-seek-layout.js';
+import { captures,hunterScale,hunterSizes,wallRun,wallFrame,monsters,hideGate,hideRoles,hideTime,huntBounds,huntProps,nearHideGate,seekCapacity,seekTime } from './hide-seek-layout.js';
 import './hide-seek-ui.css';
 import crab from './assets/hunters/ironclaw.webp';
 import spider from './assets/hunters/nightweaver.webp';
@@ -53,7 +54,7 @@ function marketProps(scene,world,physics){
   };
 }
 
-export function createHideSeekUI({button,dialog,hud,blind,player,send,room,onOpen,onClose,canOpen,place,transition,noise,crouch,pose,resultMusic,cue}){
+export function createHideSeekUI({avatar,button,dialog,hud,blind,player,send,room,onOpen,onClose,canOpen,place,transition,noise,crouch,pose,resultMusic,cue}){
   const result=resultPresenter(resultMusic);
   const placements=new Map();
   let state=null,lobby=null,connected=false,tagReady=false,offset=0,message='',tab='play',rankRole='seeker',board=null,boardTimer;
@@ -61,7 +62,7 @@ export function createHideSeekUI({button,dialog,hud,blind,player,send,room,onOpe
   let applyMarket,choice=Object.hasOwn(monsters,featured)?featured:'animal',trail,trailAt=0,signal='';
   const edge=h('div.hunt-edge',{'aria-hidden':'true',hidden:true});
   document.body.append(edge);
-  let fx,nextPulse=0,urgent='',urgentUntil=0;
+  let replay,fx,nextPulse=0,urgent='',urgentUntil=0;
   function pulse(now,me){
     const visible=state.phase==='seeking'&&!watching()&&now<trailAt&&trail?.band!=null;
     edge.hidden=!visible;
@@ -106,13 +107,38 @@ export function createHideSeekUI({button,dialog,hud,blind,player,send,room,onOpe
   const crouchButton=h('button.seek-crouch',{type:'button',onclick:()=>crouch()},'Crouch');
   const options=h('button.seek-options',{type:'button',onclick:open,'aria-label':'City Hunter options'},'⋯');
   crouchButton.setAttribute('aria-pressed','false');
-  hud.append(h('div.seek-status',roleLabel,countdown,remaining,options,timeline),warning,h('div.seek-controls',crouchButton,sit,lie,climb,call,power,tagButton));
+  const sizes=Object.keys(hunterSizes);
+  const sizeButtons=sizes.map(size=>h('button',{type:'button',onclick:()=>resize(size)},size[0].toUpperCase()+size.slice(1)));
+  const scaleTray=h('div.seek-sizes',{role:'group','aria-label':'Hunter size'},sizeButtons);
+  function resize(size){
+    const me=hunter();
+    if(!me||run||state.phase!=='seeking')return;
+    request('size',{size:size??sizes[(sizes.indexOf(me.size??'big')+1)%sizes.length]});
+  }
+  // Keep the capture target in the same thumb position as contextual actions appear.
+  for(const [button,name,key,path] of [
+    [tagButton,'capture','E','M3 9V4h5m8 0h5v5m0 6v5h-5M8 20H3v-5 M12 7l5 5-5 5-5-5Z'],
+    [power,'power','F','M4 5l7 7-7 7m8-14 7 7-7 7'],
+    [climb,'climb','Q','M6 21V3m12 18V3M6 6h12M6 12h12M6 18h12'],
+    [call,'call','R','M12 9v12M9 12l3-3 3 3M6 14a8 8 0 0 1 12 0M3 9a11 11 0 0 1 18 0'],
+    [crouchButton,'duck','C','M13 4a2 2 0 1 0 4 0 2 2 0 1 0-4 0M13 8l-6 6 8 1 3 6M12 9l3 3h6M7 14l-2 6h6'],
+    [sit,'sit','','M7 5a2 2 0 1 0 4 0 2 2 0 1 0-4 0M8 10v8h7l6-5M8 10l5 4h4M3 21h17'],
+    [lie,'lie','','M3 11a2 2 0 1 0 4 0 2 2 0 1 0-4 0M9 14l5-4 7 4M2 18h20']
+  ]){
+    button.dataset.slot=name;
+    if(key)button.dataset.key=key;
+    const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    const glyph=document.createElementNS(icon.namespaceURI,'path');
+    icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');
+    glyph.setAttribute('d',path);icon.append(glyph);
+    button.replaceChildren(icon,h('span',button.textContent));
+  }
+  hud.append(h('div.seek-status',roleLabel,countdown,remaining,options,timeline),warning,scaleTray,h('div.seek-controls',crouchButton,sit,lie,climb,call,power,tagButton));
   const request=(event,fields={})=>send({t:'seek-'+event,...fields});
   const active=()=>state?.phase==='hiding'||state?.phase==='seeking';
   const watching=()=>active()&&state.role==='watching';
-  const locked=()=>!!run||watching()||state?.phase==='hiding'&&state.role==='seeker';
+  const locked=()=>!!replay||!!run||watching()||state?.phase==='hiding'&&state.role==='seeker';
   const near=()=>nearHideGate(player.x,player.z,player.y);
-  const touch=matchMedia('(pointer:coarse)').matches;
   function tag(){if(state?.phase==='seeking'&&state.role==='seeker'&&tagReady)request('tag');}
   function rank(){
     board=null;clearTimeout(boardTimer);
@@ -157,7 +183,7 @@ export function createHideSeekUI({button,dialog,hud,blind,player,send,room,onOpe
       h('p','Search the whole city. Start with a district clue. Within 48 m, follow the red edge and faster beeps. With a clear path, tap the capture button, E or Cross. The spider casts a web, the octopus reaches out and the crab snaps. Use F or Square for your speed or reach power.'),
       Object.entries(monsters).map(([kind,m])=>h('section',h('img',{src:portraits[kind],alt:'',width:98,height:71}),h('div',h('strong',m.name+' · '+m.animal),h('p',m.power+' — '+m.tip)))),
       h('h3','The walls are a shortcut'),
-      h('p','Near a clear outside wall at Sunset Arena, the mall or on the high street, tap Climb (Q or Triangle). You’ll cross to the far end and land automatically. You can’t tag until you land. Indoors you shrink and have less reach.'),
+      h('p','Near a clear outside wall at Sunset Arena, the mall or on the high street, tap Climb (Q or Triangle). You’ll cross to the far end and land automatically. You can’t tag until you land. Tap a size or cycle with V or L2. Big can capture at range. Normal fits indoors and Small stays low. Both tag up close. Big automatically fits through doors and grows again outside.'),
       h('p','Hiders hear a heartbeat within 24 m. If the hunter strikes, dodge sideways or get behind cover. Direct contact is instant. Use Rally (R or R1) to call the other seeker towards you. Only your teammate hears the call.'),
       h('h3','One life each'),
       h('p','Tag every hider to win. One survivor at the buzzer wins for all hiders. Caught players watch four seconds behind with voice muted.'),
@@ -217,11 +243,13 @@ export function createHideSeekUI({button,dialog,hud,blind,player,send,room,onOpe
       applyMarket?.(active());
       transition(active());
     }
-    hud.hidden=!active();
+    hud.hidden=!!replay||!active();
     if(state)hud.dataset.phase=state.phase;
     blind.hidden=!(state?.phase==='hiding'&&state.role==='seeker');
     if(state)roleLabel.textContent=label[state.role];
-    tagButton.hidden=!(active()&&state.role==='seeker'&&tagReady);
+    hud.dataset.role=state?.role??'';
+    tagButton.hidden=scaleTray.hidden=!(state?.role==='seeker'&&state.phase==='seeking');
+    tagButton.disabled=!tagReady;
     sit.hidden=lie.hidden=crouchButton.hidden=!active()||locked()||state.role!=='hider';
     power.hidden=!active()||state.phase!=='seeking'||state.role!=='seeker';
     if(!previous||!active()||watching()){fx?.clear();edge.hidden=true;nextPulse=urgentUntil=0;trail=null;trailAt=0;warning.textContent='';}
@@ -232,7 +260,20 @@ export function createHideSeekUI({button,dialog,hud,blind,player,send,room,onOpe
   button.onclick=open;
   dialog.addEventListener('close',onClose);
   return {
-    active,watching,locked,tag,hunter,options:open,blocksVoice:()=>locked(),
+    renderCapture(renderer,aspect){
+      if(!replay)return false;
+      const frame=replay.render(renderer,aspect);
+      if(frame!==false)return frame;
+      replay.dispose();replay=null;hud.hidden=!active();
+      if(state?.phase==='finished')open();
+      return false;
+    },
+    active,watching,locked,tag,hunter,resize,options:open,
+    tension(){
+      if(!active()||watching())return 0;
+      const now=Date.now()+offset;
+      return now<urgentUntil?1:now<trailAt&&trail?.band!=null?(trail.band+1)/5:0;
+    },blocksVoice:()=>locked(),
     pace(){const h=hunter();return h?(h.powered?monsters[h.creature].speed:6.1):0;},
     climb(){if(!climb.hidden&&!climb.disabled)request('climb');},
     rally(){if(!call.hidden&&!call.disabled)request('rally');},
@@ -253,17 +294,29 @@ export function createHideSeekUI({button,dialog,hud,blind,player,send,room,onOpe
       const now=Date.now()+offset,me=hunter();
       fx?.update();
       if(me){
-        const name=captures[me.creature].action;
-        if(tagButton.dataset.action!==name){tagButton.dataset.action=name;tagButton.textContent=name;}
+        const selected=me.size??'big';
+        const capped=selected==='big'&&hunterScale(selected,player.x,player.z,!!run)<1;
+        const effective=capped?'normal':selected;
+        const key=selected+effective+!!run;
+        if(scaleTray.dataset.state!==key){
+          scaleTray.dataset.state=key;
+          sizeButtons.forEach((b,i)=>{
+            b.setAttribute('aria-pressed',String(sizes[i]===effective));
+            b.disabled=!!run;
+          });
+          sizeButtons[1].textContent=capped?'Auto':'Normal';
+        }
+        const name='Capture';
+        if(tagButton.dataset.action!==name){tagButton.dataset.action=name;tagButton.lastElementChild.textContent=name;}
         const spec=monsters[me.creature],cd=Math.ceil(((me.powerAt||0)-spec.delay+spec.cooldown-now)/1000);
-        const title=cd>0?spec.power+' · '+cd+'s':spec.power+(touch?'':'  [F]');
-        if(power.textContent!==title)power.textContent=title;
+        const title=cd>0?cd+'s':'Boost';
+        if(power.lastElementChild.textContent!==title)power.lastElementChild.textContent=title;
         power.disabled=cd>0||!!run;
         const live=state.phase==='seeking';
         call.hidden=!live||state.hunters.length<2;
         call.disabled=now<callReady;
-        const status=call.disabled?'Rally · '+Math.ceil((callReady-now)/1000)+'s':'Rally';
-        if(call.dataset.status!==status){call.dataset.status=status;call.textContent=status;}
+        const status=call.disabled?Math.ceil((callReady-now)/1000)+'s':'Rally';
+        if(call.dataset.status!==status){call.dataset.status=status;call.lastElementChild.textContent=status;}
         climb.hidden=!live||!!run||!wallRun(player.x,player.y,player.z,now);
         climb.disabled=now<climbReady||now<me.powerUntil;
         if(run){
@@ -280,6 +333,7 @@ export function createHideSeekUI({button,dialog,hud,blind,player,send,room,onOpe
       }
       const direction=pulse(now,me);
       if(now<urgentUntil)text=urgent;
+      if(!text&&me&&tagReady)text='In range · Capture';
       if(!text)text=direction||(me&&trail?.zone&&now<trailAt?'Last signal · '+trail.zone:'');
       if(text!==warning.textContent)warning.textContent=text;
       const left=state.until-(Date.now()+offset);
@@ -292,7 +346,7 @@ export function createHideSeekUI({button,dialog,hud,blind,player,send,room,onOpe
         state.remaining+` hider${state.remaining===1?'':'s'} left`;
       if(remaining.textContent!==cue)remaining.textContent=cue;
       const pressed=crouchButton.getAttribute('aria-pressed')==='true',low=Boolean(player.crouched);
-      if(pressed!==low){crouchButton.setAttribute('aria-pressed',low?'true':'false');crouchButton.textContent=low?'Stand':'Crouch';}
+      if(pressed!==low){crouchButton.setAttribute('aria-pressed',low?'true':'false');crouchButton.lastElementChild.textContent=low?'Stand':'Crouch';}
     },
     receive(event){
       if(event.t==='seek-rally'&&hunter()){
@@ -311,6 +365,14 @@ export function createHideSeekUI({button,dialog,hud,blind,player,send,room,onOpe
         if(active()&&!watching()){trail=event;trailAt=Date.now()+offset+(event.zone?4800:950);}
         return;
       }
+      if(event.t==='seek-captured'&&active()&&!watching()){
+        replay?.dispose();replay=null;
+        try{
+          replay=captureReplay(event,avatar?.(event.target,state.self),cue);
+          hud.hidden=true;fx?.clear();edge.hidden=true;
+        }catch(error){console.warn('Capture replay unavailable',error);}
+        return;
+      }
       if(event.t==='seek-cast'){
         if(!active()||watching())return;
         fx?.start(event);
@@ -322,7 +384,7 @@ export function createHideSeekUI({button,dialog,hud,blind,player,send,room,onOpe
       if(event.t==='seek-evaded'){urgent='Missed · Keep moving';urgentUntil=Date.now()+offset+1050;return;}
       if(event.t==='seek-place')return place(event.x,event.z,event.spawn,event.y??0);
       if(event.t==='seek-sound'){if(active())noise(event);return;}
-      if(event.t==='seek-tag-ready'){tagReady=event.enabled;tagButton.hidden=!tagReady||!active();return;}
+      if(event.t==='seek-tag-ready'){tagReady=event.enabled;tagButton.disabled=!tagReady;return;}
       if(event.t==='seek-lobby')lobby=event.info;
       if(event.t==='seek-note')message=event.reason;
       if(event.t==='seek-board'){
@@ -332,6 +394,9 @@ export function createHideSeekUI({button,dialog,hud,blind,player,send,room,onOpe
       }
       if(event.t==='seek-state'){
         const previous=active();
+        const nextForm=event.hunters?.find(item=>item.id===event.self);
+        if(nextForm&&hunter()&&nextForm.size!==hunter().size)cue?.(nextForm.size==='big'?'seek-grow':'seek-shift');
+        if(state?.phase==='hiding'&&event.phase==='seeking')cue?.('seek-start');
         if(state?.phase==='seeking'&&event.phase==='seeking'){
           if(state.role==='hider'&&event.role==='watching')cue?.('tagged');
           if(state.role==='seeker'&&event.remaining<state.remaining)cue?.('tag-hit');
@@ -345,11 +410,12 @@ export function createHideSeekUI({button,dialog,hud,blind,player,send,room,onOpe
         message=event.reason??'';
         setLive(previous);
         if(active()&&!previous&&dialog.open)dialog.close();
-        if(event.phase==='finished'&&previous)open();
+        if(event.phase==='finished'&&previous&&!replay)open();
       }
       draw();
     },
     connection(ready){
+      replay?.dispose();replay=null;
       const previous=active();connected=ready;
       state=null;lobby=null;tagReady=false;
       if(previous)message='The room connection ended.';

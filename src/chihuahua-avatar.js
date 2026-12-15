@@ -35,9 +35,11 @@ export async function chihuahuaAvatar(scene,name) {
 
   // Name the joints other code reads off any avatar (camera checks, debug snapshots).
   const bones=made.skin.skeleton.bones;
-  bones[0].name='Hips';bones[3].name='Head';bones[16].name='LeftFoot';bones[19].name='RightFoot';
+  bones[0].name='Hips';bones[3].name='Head';
   bones[1].name='Spine';bones[4].name='Jaw';
   for (const [index, side] of ['Right', 'Left'].entries()) {
+    // Fore and hind chains share the same side after the half turn.
+    for (const [joint, name] of ['UpLeg', 'Leg', 'Foot'].entries()) bones[14 + index * 3 + joint].name = side + name;
     for (const [joint, name] of ['Arm', 'ForeArm', 'Hand'].entries()) bones[8 + index * 3 + joint].name = side + name;
   }
   const emotes = createAvatarEmotes(group, model, unit);

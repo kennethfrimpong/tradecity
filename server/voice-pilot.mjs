@@ -33,7 +33,7 @@ function area([x, y, z]) {
   return businessAt(x, z)?.id ?? 'street';
 }
 
-export function voiceWorker(send, report, accountFor) {
+export function voiceWorker(send, report, accountFor, allowsPublic = () => false) {
   const restricted = new Map();
   let accountRestrictions=new Map();
   let socialAccounts=new Set(), friendPairs=new Set(), blockPairs=new Set(), socialUntil=0;
@@ -51,7 +51,7 @@ export function voiceWorker(send, report, accountFor) {
     if (!socialAccounts.has(first) || !socialAccounts.has(second) || first===second) return false;
     const key=pairKey(first,second);
     return !blockPairs.has(key) && (friendPairs.has(key) ||
-      (!a.voice.friendsOnly && !b.voice.friendsOnly && a.voice.adult && b.voice.adult));
+      (allowsPublic() && !a.voice.friendsOnly && !b.voice.friendsOnly && a.voice.adult && b.voice.adult));
   };
   function refresh(room) {
     for (const p of room.players.values()) {

@@ -1,3 +1,4 @@
+import type { Sql, Tx } from './db.ts';
 import { createHmac } from 'node:crypto';
 import { z } from 'zod';
 import type { Route } from './app.ts';
@@ -13,7 +14,7 @@ const displayName = z.string().trim().normalize('NFC').min(2).max(16)
   .refine(value=>!/^guest(?:\b|[_-])/iu.test(value),'Guest names are reserved.');
 
 const outfit=z.object({look:z.number().int().min(0).max(24),extras:z.number().int().min(0).max(15).optional()});
-type Profile = { handle?:string; avatar_look?:number|null; accessories?:number|null; display_name: string|null; name_changed_at: Date|null; nameplate: string; premium_nameplate: boolean };
+type Profile = { preview_nameplate?:string|null; handle?:string; avatar_look?:number|null; accessories?:number|null; display_name: string|null; name_changed_at: Date|null; nameplate: string; premium_nameplate: boolean };
 export const accountSignInAvailable = (config:Config) =>
   (!config.preview || config.previewEmailAccounts) && config.email.driver==='smtp' && Boolean(config.email.smtpUrl);
 
@@ -36,10 +37,17 @@ export const playerProfileRoutes: Route = (app,deps) => {
     return {name,plate,premium,nextNameChangeAt,token,handle:row?.handle??null,look:row?.avatar_look??null,extras:row?.accessories??null};
   };
 
+  // A preview reward must never upgrade the permanent account flag.
+  async function previewPlate(id:number,db:Sql|Tx){
+    if(!config.preview)return false;
+    const [grant]=await db`select 1 from boutique_ownership where user_id=${id} and item='premium-nameplate'`;
+    return Boolean(grant);
+  }
+
   async function read(id:number){
     const [row]=await sql<Profile[]>`select p.*,f.handle from users u
       left join player_profiles p on p.user_id=u.id left join friend_profiles f on f.user_id=u.id where u.id=${id}`;
-    return describe(id,row);
+    return describe(id,!row?.premium_nameplate&&await previewPlate(id,sql)?{...row,premium_nameplate:true,nameplate:row?.preview_nameplate??'regular'}:row);
   }
 
   app.post('/player/availability',async c=>{
@@ -106,17 +114,18 @@ export const playerProfileRoutes: Route = (app,deps) => {
       await tx`select id from users where id=${id} for update`;
       const [prior]=await tx<Profile[]>`select * from player_profiles where user_id=${id}`;
       const changed=input.name!==prior?.display_name;
-      if(!prior?.premium_nameplate){
+      const reward=!prior?.premium_nameplate&&await previewPlate(id,tx);
+      if(!prior?.premium_nameplate&&!reward){
         if(input.plate!=='regular')throw forbidden('This nameplate requires Premium.');
         if(changed&&prior?.name_changed_at&&at.getTime()<prior.name_changed_at.getTime()+month){
           throw conflict('name_change_wait','Free accounts can change their display name once every 30 days.');
         }
       }
-      const [updated]=await tx<Profile[]>`insert into player_profiles(user_id,display_name,name_changed_at,nameplate,premium_nameplate)
-        values(${id},${input.name},${changed?at:prior?.name_changed_at??null},${input.plate},${prior?.premium_nameplate??false})
-        on conflict(user_id) do update set display_name=excluded.display_name,name_changed_at=excluded.name_changed_at,nameplate=excluded.nameplate
+      const [updated]=await tx<Profile[]>`insert into player_profiles(user_id,display_name,name_changed_at,nameplate,premium_nameplate,preview_nameplate)
+        values(${id},${input.name},${changed?at:prior?.name_changed_at??null},${reward?'regular':input.plate},${prior?.premium_nameplate??false},${reward?input.plate:null})
+        on conflict(user_id) do update set display_name=excluded.display_name,name_changed_at=excluded.name_changed_at,nameplate=excluded.nameplate,preview_nameplate=excluded.preview_nameplate
         returning *`;
-      return updated;
+      return reward?{...updated,premium_nameplate:true,nameplate:input.plate}:updated;
     });
     return c.json({profile:describe(id,profile)});
   });

@@ -1,3 +1,4 @@
+import {createHuntScore} from './hunt-score.js';
 import { onSoundLevels, soundLevels } from './sound-levels.js';
 import manifest from './sound-manifest.json';
 import { LINES } from './voice-lines.js';
@@ -50,7 +51,7 @@ const PILOLO_RECORDINGS={lift:'pilolo-camera-lift',reveal:'pilolo-area-reveal',c
 const TONES = { radio: [280, 3000], speaker: [90, 8000], pa: [110, 5200], shop: [140, 4600], performance: [55, 12000] };
 
 export function createVisitSound() {
-  let context, output, beds, sfx, world, muffle, noise, fallback, musicBus;
+  let huntScore, context, output, beds, sfx, world, muffle, noise, fallback, musicBus;
   let environment = soundLevels().environment / 100;
   onSoundLevels(levels => { environment = levels.environment / 100; mix(); });
   let enabled = false, indoor = false, zone = 'street', night = 0, started = false, adMuted = false;
@@ -189,6 +190,7 @@ export function createVisitSound() {
     beds.connect(output);
     sfx.connect(output);
     musicBus.connect(output);
+    huntScore=createHuntScore(context,musicBus);
     world.connect(muffle).connect(output);
     return true;
   }
@@ -493,10 +495,10 @@ export function createVisitSound() {
     return whiteBuffer;
   }
   const gameTimbres={
-    'kite-calabash':[2920,.084,.19],dots:[1850,.095,.12],
+    dots:[1850,.095,.12],
     'eight-ball':[1840,.055,.28],'mini-golf':[1280,.058,.22],golf:[2200,.085,.28],
   };
-  // Table-game taps (kite & calabash, dots, mini-golf) have no recorded takes: they are always
+  // Table-game taps (dots, mini-golf) have no recorded takes: they are always
   // synthesised, from white noise that exists whether or not the recorded beds loaded.
   function gameCue(game,last) {
     if (!enabled || context?.state !== 'running' || !gameTimbres[game]) return;
@@ -869,6 +871,7 @@ export function createVisitSound() {
       key: 'radio' + t.id, x: t.x, z: t.z, tone: 'radio', reach: t.trotro ? 24 : 18, level: t.trotro ? .5 : .4,
       style: t.trotro ? 'highlife' : 'afrobeats', variant: t.id % 3,
     }));
+    huntScore(Boolean(s.hunting&&musicOn),s.huntTension);
     music(s.hunting ? [] : [...(s.music ?? []), ...radios]);
     recordedBed();
   }

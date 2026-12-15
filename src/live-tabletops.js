@@ -68,7 +68,7 @@ export function createTabletops(scene,player){
   }
   const idle={chess:tableSnapshot(newTableGame('chess',2)),ludo:newTableGame('ludo',4),
     dame:initDame('multiplayer'),oware:newTableGame('oware',2),dominoes:{chain:[[3,4],[4,1],[1,5]]},
-    dots:{edges:[],owners:[]},'kite-calabash':{market:[1,10,18],top:24}};
+    dots:{edges:[],owners:[]}};
   const batch=pieceBatch(scene),live=new Map(),arms=new WeakMap();
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
   let dirty=true,previous='',now=0;
@@ -205,22 +205,6 @@ export function createTabletops(scene,player){
         put('box',ink,x,.843+lift,z,.003,.002,.05);
         [left,right].forEach((n,k)=>pipSets[n-1]?.forEach(j=>put('disc',ink,x+(k?.026:-.026)*(odd?-1:1)+(j%3-1)*.013,.844+lift,z+(Math.floor(j/3)-1)*.013,.008,.003,.008)));
       });
-    }else if(t.id==='kite-calabash'){
-      const card=(id,x,z,y,back=false)=>{
-        put('box',ivory,x,y,z,.121,.009,.168);
-        put('box',back?'#503966':(colors[Math.floor(id/8)]??'#713989'),x,y+.005,z,.108,.002,.155);
-        if(!back)for(let i=0;i<id%8+1;i++)put('disc',ivory,x+(i%2-.5)*.036,y+.007,z+(Math.floor(i/2)-1.5)*.029,.019,.003,.019);
-      };
-      const deal=moving&&last.card!=null;
-      const source=spot?[(spot.x-t.x)*.45,(spot.z-t.z)*.45]:[0,0];
-      card(deal?entry.prior.top:state.top,-.09,-.1,.902);
-      card(0,.09,-.1,.916,true);
-      state.market.forEach((id,i)=>{if(id!=null)card(id,(i-1)*.16,.126,.898);});
-      if(deal||moving&&last.drew){
-        const market=last.slot>=0;
-        const [x,z,lift]=deal?jump(source,[-.09,-.1],u):jump(market?[(last.slot-1)*.16,.126]:[.09,-.1],source,u);
-        card(deal?state.top:market?entry.prior.market[last.slot]:0,x,z,.925+lift,!deal&&!market);
-      }
     }
   }
   return {receive,reset(){live.clear();dirty=true;},

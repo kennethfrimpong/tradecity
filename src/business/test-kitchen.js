@@ -1,4 +1,4 @@
-import {api, h, clear, cedis, STATUS, busy, clock} from './kit.js';
+import {api, h, clear, shopPrice, STATUS, busy, clock} from './kit.js';
 
 const nextStep=o=>({
   paid:['Accept order','accepted'],
@@ -26,7 +26,7 @@ export async function kitchen(target,openOrder){
       h('ul',o.items.map(p=>h('li',h('b',p.qty+' × '),p.name))),
       o.note?h('p',o.note):null,
       h('p',o.address?o.address+' · ':null,o.phone),
-      h('div',h('strong',cedis(o.total)),h('button.secondary',{onclick:()=>openOrder(o.code)},'Details')),
+      h('div',h('strong',shopPrice(o.total)),h('button.secondary',{onclick:()=>openOrder(o.code)},'Details')),
       step?h('button.primary',{onclick:e=>move(e.currentTarget,o,step[1])},step[0]):null);
   }
   async function refresh(){
@@ -46,7 +46,7 @@ export async function kitchen(target,openOrder){
         return h('section',h('h2',name,h('span',rows.length)),rows.length?rows.map(card):h('p','No tickets'));
       }));
       const closed=orders.filter(o=>!nextStep(o)).reverse();
-      clear(recent,closed.length?closed.map(o=>h('button.secondary',{onclick:()=>openOrder(o.code)},o.code+' · '+STATUS[o.status]+' · '+cedis(o.total))):h('p','No completed orders in the last 24 hours.'));
+      clear(recent,closed.length?closed.map(o=>h('button.secondary',{onclick:()=>openOrder(o.code)},o.code+' · '+STATUS[o.status]+' · '+shopPrice(o.total))):h('p','No completed orders in the last 24 hours.'));
     }catch(err){status.textContent=err.message;}
     finally{if(target.isConnected&&version===latest)timer=setTimeout(refresh,5000);}
   }

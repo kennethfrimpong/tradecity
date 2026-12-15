@@ -143,7 +143,7 @@ export function createMazeUI({button,dialog,strip,player,send,room,onOpen,onClos
       }
     }
     const run=currentState(), near=atMazeStart(x,z), finish=atMazeFinish(x,z);
-    button.hidden=!((near||finish)&&Math.abs(y)<.55);
+    button.hidden=run.phase==='running'||!((near||finish)&&Math.abs(y)<.55);
     markers?.(run.phase==='running'?run.marks:null,practice?.mask??run.mask??0);
     const label=finish?'Maze results':'Hedge maze';
     if(button.lastElementChild.textContent!==label)button.lastElementChild.textContent=label;

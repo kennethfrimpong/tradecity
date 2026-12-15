@@ -1,10 +1,11 @@
+import { nkutoPrice } from './merchant-prices.js';
 import {trackStep} from './visit-path.js';
 import {cityVisit} from './city-visit.js';
 import {clientHealth} from './client-health.js';
 import {onGuestWin} from './match-presentation.js';
 import {showArrival, recentlyChoseGuest} from './identity-entry.js';
 import {skinHunter} from './night-cast.js';
-import {compactHunter,groundLie,groundSit,isRestPose} from './hide-seek-layout.js';
+import {inHideArena,hunterScale,groundLie,groundSit,isRestPose} from './hide-seek-layout.js';
 import {laneCount} from './sports-layout.js';
 import {arcadeGames,outdoorGames} from './game-directory.js';
 import { createFameWall } from './wall-of-fame-ui.js';
@@ -313,7 +314,7 @@ const mazeDialog = document.querySelector('#park-maze-dialog');
 const gamePageButton = visitParams.get('play') === '1' ? new Map([
   ['terrace-oware-a', terraceButton], ['terrace-ludo-a', terraceButton], ['terrace-chess-a', terraceButton],
   ['terrace-dame-a', parkEventButton], ['terrace-dominoes-a', parkEventButton],
-  ['terrace-dots-a', parkEventButton], ['terrace-kite-calabash-a', parkEventButton],
+  ['terrace-dots-a', parkEventButton],
   ['terrace-eight-ball-a', parkEventButton], ['park-mini-golf', parkEventButton], ['park-golf', parkEventButton],
   ...[...arcadeGames,...outdoorGames].map(({arrival})=>[arrival,parkEventButton]),
   ...Array.from({length:laneCount},(_,i)=>['park-bowling-'+(i+1),parkEventButton]),
@@ -1265,6 +1266,7 @@ const parkEvents=createParkEventUI({localPieces,watchMatch,
   cue:audio.feedback,
 });
 const hideSeek=createHideSeekUI({
+  avatar:(id,self)=>id===self?world.player:social?.sportAvatar?.(id),
   button:seekButton,dialog:seekDialog,hud:document.querySelector('#seek-hud'),blind:document.querySelector('#seek-blind'),
   player,send:message=>social.sendActivity?.(message),room:()=>social.room?.(),onOpen:openRecreation,onClose:resumeWalk,canOpen:()=>!modalOpen(),
   noise:event=>audio.huntNoise(event),crouch:toggleCrouch,pose:groundPose,resultMusic:audio.resultMusic,cue:audio.feedback,
@@ -1415,7 +1417,7 @@ function updateHint() {
   const pick=shop?.flagship&&!shop.real&&flagship?.near();
   // Keep E available when the store toolbar owns the Browse action.
   shopButton.classList.toggle('haven-browse',!!flagship?.inside&&!pick);
-  const shopLabel=pick?['Inspect',pick.title+' · '+(pick.product.unavailable?'Sold out':'GH₵ '+pick.product.price)]:shop?.food?['Order at',shop.name]:['Browse',shop?.name];
+  const shopLabel=pick?['Inspect',pick.title+' · '+(pick.product.unavailable?'Sold out':nkutoPrice(pick.product.price))]:shop?.food?['Order at',shop.name]:['Browse',shop?.name];
   if (shop) actionLabel(shopButton,...shopLabel);
   const time=performance.now();
   const activity=gardenWalk.update(time);
@@ -1605,6 +1607,11 @@ function move(dt) {
 
   const oldX = player.x;
   const oldZ = player.z;
+  // Slide along a playable boundary instead of waiting for a server rewind.
+  if(hideSeek.active()&&inHideArena(oldX,oldZ)){
+    if(!inHideArena(oldX+player.vx*fixedStep,oldZ))player.vx=0;
+    if(!inHideArena(oldX+player.vx*fixedStep,oldZ+player.vz*fixedStep))player.vz=0;
+  }
   const motion = capsule.move(player.vx, player.vz);
   player.x = motion.x;
   player.z = motion.z;
@@ -1756,21 +1763,23 @@ function updateCamera(dt, first = false) {
   const cos = Math.cos(seatedYaw);
   const indoors = inRoom() || insideMall(view.x,view.z) || Boolean(businessAt(view.x,view.z));
   const onBike = view===player && Boolean(bikes?.active());
-  const hunting=(hideSeek.hunter()||hideSeek.watching())&&!compactHunter(view.x,view.z);
-  const desiredDistance = hunting ? (mobile()?9.6:8.2) : onBike ? 4.9 : seated?.spot.tableId ? 2.2 : seated ? 1.34 : shoulder ? (indoors?1.45:1.88) : indoors ? (mobile() ? 2.6 : 2.82) : (mobile() ? 4.05 : 4.25);
+  const form=hideSeek.hunter(hideSeek.watching()?hideSeek.seeker():undefined);
+  const bodyScale=form?hunterScale(form.size,view.x,view.z,!!form.wall):0;
+  const hunting=bodyScale===1;
+  const desiredDistance = hunting ? (mobile()?9.6:8.2) : form&&!indoors ? (bodyScale>.3?5.5:4.25) : onBike ? 4.9 : seated?.spot.tableId ? 2.2 : seated ? 1.34 : shoulder ? (indoors?1.45:1.88) : indoors ? (mobile() ? 2.6 : 2.82) : (mobile() ? 4.05 : 4.25);
 
   // Ease framing across thresholds. The wall ray below can still shorten
   // the boom immediately to avoid showing the back of a wall.
-  const targetOffset=hunting?.05:playingTable?.74:shoulder?.53:indoors?.21:.42;
-  walkReach=walking&&!first?THREE.MathUtils.damp(walkReach,desiredDistance,7,dt):desiredDistance;
-  walkOffset=walking&&!first?THREE.MathUtils.damp(walkOffset,targetOffset,9,dt):targetOffset;
+  const targetOffset=form?.05:playingTable?.74:shoulder?.53:indoors?.21:.42;
+  walkReach=(walking||form)&&!first?THREE.MathUtils.damp(walkReach,desiredDistance,7,dt):desiredDistance;
+  walkOffset=(walking||form)&&!first?THREE.MathUtils.damp(walkOffset,targetOffset,9,dt):targetOffset;
   const restDistance=walkReach,side=walkOffset;
   const seatLower = view===player&&player.crouched?.49:player.pose === 2 ? .58 : player.pose === 1 ? .28 : 0;
   cameraElevation = THREE.MathUtils.damp(cameraElevation,view.y - seatLower,10,dt);
 
   const rise = onBike ? .55 : 0;
-  anchor.set(view.x + cos * side, (hunting?3.85:1.47) + rise + cameraElevation, view.z + sin * side);
-  focusPoint.set(view.x + sin * 1.77 + cos * side, (hunting?1.68:playingTable?1.79:1.51) + cameraElevation, view.z - cos * 1.77 + sin * side);
+  anchor.set(view.x + cos * side, (hunting?3.85:form?1.7:1.47) + rise + cameraElevation, view.z + sin * side);
+  focusPoint.set(view.x + sin * 1.77 + cos * side, (hunting?1.68:form?.85:playingTable?1.79:1.51) + cameraElevation, view.z - cos * 1.77 + sin * side);
   const boom = pitch => {
     camDirection.set(-sin * Math.cos(pitch), Math.sin(pitch), cos * Math.cos(pitch));
     ray.set(anchor, camDirection);
@@ -1794,7 +1803,7 @@ function updateCamera(dt, first = false) {
     }
   }
   seatLift = first ? liftTarget : THREE.MathUtils.damp(seatLift, liftTarget, 5, dt);
-  const distance = boom(Math.min(1.25, view.pitch + seatLift + (hunting?.17:0)));
+  const distance = boom(Math.min(1.25, view.pitch + seatLift + (form?.17:0)));
   cameraDistance = first || distance < cameraDistance ? distance : lerp(cameraDistance, distance, 1 - Math.exp(-dt * 9));
   camera.position.copy(anchor).addScaledVector(camDirection, cameraDistance);
   if(walking&&cameraDistance<.72)world.player.group.visible=false;
@@ -1840,6 +1849,7 @@ const gamepad = createVisitGamepad({
     if(!modalOpen()&&hideSeek.active()){
       if(buttons[2]&&!previous[2])hideSeek.ability();
       if(buttons[3]&&!previous[3])hideSeek.climb();
+      if(buttons[6]&&!previous[6])hideSeek.resize();
       if(buttons[5]&&!previous[5])hideSeek.rally();
       if(buttons[9]&&!previous[9])hideSeek.options();
     }
@@ -1879,6 +1889,7 @@ window.addEventListener('keydown', event => {
   if(hideSeek.active()&&!event.repeat&&(key==='q'||key==='r')){
     event.preventDefault();if(key==='q')hideSeek.climb();else hideSeek.rally();return;
   }
+  if(hideSeek.active()&&key==='v'&&!event.repeat){event.preventDefault();hideSeek.resize();return;}
   if(hideSeek.active()&&key==='f'&&!event.repeat){event.preventDefault();hideSeek.ability();return;}
   if(event.code==='KeyZ'&&!event.repeat&&!event.target.closest?.('input,textarea,select,[contenteditable]')){
     event.preventDefault();changeCamera();return;
@@ -2546,13 +2557,13 @@ async function run(profile, openVoice, health) {
     camera.getWorldDirection(listenDirection);
     const streetSound=world.soundState();
     audio.ride(bikes.active()?{type:bikes.type(),speed:bikes.speed()}:null,dt);
-    audio.update(dt,{x:player.x,y:player.y,z:player.z,fx:listenDirection.x,fz:listenDirection.z,hour:hunting?20.45:gameHour,lift:liftPhase==='ride'||liftPhase==='call',...streetSound,hunting,
+    audio.update(dt,{x:player.x,y:player.y,z:player.z,fx:listenDirection.x,fz:listenDirection.z,hour:hunting?20.45:gameHour,lift:liftPhase==='ride'||liftPhase==='call',...streetSound,hunting,huntTension:hideSeek.tension(),
     music:hunting||phone.radioPlaying()?[]:[...musicAround({x:player.x,z:player.z,y:player.y,kitchen:inRoom()},gameHour),...world.music()]});
     if(!sayLayer.hidden)drawBubbles(camera);
     entry.tick(timestamp);
     parkEvents.renderSport(camera,dt);
     if(camera.position.z>237&&camera.position.x<20)world.trackLight(camera.position.x,camera.position.z,camera.position.y);
-    renderer.render(scene, camera);
+    if(!hideSeek.renderCapture(renderer,camera.aspect))renderer.render(scene, camera);
     retail.showroom?.render(renderer,dt);
     if(revealFrames>0&&--revealFrames===0)loader.done();
     if(!revealFrames)health.frame(timestamp,ocean?'sea':racing?'kart':hunting?'hunt':null);

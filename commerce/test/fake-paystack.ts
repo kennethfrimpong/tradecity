@@ -3,7 +3,7 @@
 import type { Paystack, PaystackFactory, Verified } from '../src/paystack/client.ts';
 
 export interface FakeTransaction {
-  key: string; reference: string; email: string; amount: number; status: Verified['status'];
+  currency: string; key: string; reference: string; email: string; amount: number; status: Verified['status'];
   subaccount?: string; transactionCharge?: number; bearer?: string; fees: number; refunded: number;
 }
 
@@ -15,7 +15,7 @@ export function fakePaystack() {
     const client: Paystack = {
       async initialize(p) {
         if (transactions.has(p.reference)) throw new Error('Duplicate Transaction Reference');
-        transactions.set(p.reference, { key, reference: p.reference, email: p.email, amount: p.amount, status: 'ongoing',
+        transactions.set(p.reference, { currency:p.currency??'GHS', key, reference: p.reference, email: p.email, amount: p.amount, status: 'ongoing',
           subaccount: p.subaccount, transactionCharge: p.transactionCharge, bearer: p.bearer, fees: 0, refunded: 0 });
         return { accessCode: 'ac_' + p.reference, authorizationUrl: 'https://checkout.paystack.test/' + p.reference };
       },
@@ -23,7 +23,7 @@ export function fakePaystack() {
         verifyCalls++;
         const t = transactions.get(reference);
         if (!t || t.key !== key) return null;
-        return { status: t.status, reference, amount: t.amount, currency: 'GHS', fees: t.fees, channel: 'mobile_money', paidAt: t.status === 'success' ? new Date().toISOString() : null, raw: { ...t } };
+        return { status: t.status, reference, amount: t.amount, currency: t.currency, fees: t.fees, channel: 'mobile_money', paidAt: t.status === 'success' ? new Date().toISOString() : null, raw: { ...t } };
       },
       async refund(reference, amount) {
         const t = transactions.get(reference);

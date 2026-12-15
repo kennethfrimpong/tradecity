@@ -418,7 +418,7 @@
 .rec-dialog { --game-accent: var(--tc-magenta); --game-on-accent: var(--tc-ink-fixed); }
 :is([data-board-game="chess"], [data-board-game="dots"], [data-game="chess"], [data-game="dots"]) { --game-accent: var(--tc-violet); --game-on-accent: var(--tc-white); }
 :is([data-board-game="oware"], [data-board-game="pilolo"], [data-board-game="fame"], [data-game="oware"], [data-game="pilolo"]) { --game-accent: var(--tc-sun); }
-:is([data-board-game="ludo"], [data-board-game="kite-calabash"], [data-game="ludo"], [data-game="kite-calabash"]) { --game-accent: var(--tc-magenta); }
+:is([data-board-game="ludo"], [data-game="ludo"]) { --game-accent: var(--tc-magenta); }
 :is([data-board-game="dominoes"], [data-board-game="eight-ball"], [data-game="dominoes"], [data-game="eight-ball"]) { --game-accent: var(--tc-cyan); }
 :is([data-board-game="dame"], [data-game="dame"], [data-game="seek"], #seek-dialog) { --game-accent: var(--tc-orange); }
 :is([data-board-game="mini-golf"], [data-game="mini-golf"], [data-game="maze"], [data-game="golf"], [data-board-game="golf"]) { --game-accent: var(--tc-mint); }

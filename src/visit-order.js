@@ -79,7 +79,7 @@ export function createVisitOrder(dialog, onClose, feedback) {
         <button type="button" class="ticket-link" data-ticket="edit">Edit meal</button>
         ${progress.canAfford(subtotal(reviewedMeal))
           ? `<button type="button" class="ticket-primary" data-ticket="confirm">Pay ${money(subtotal(reviewedMeal))}</button>`
-          : '<button type="button" class="ticket-primary" disabled>Not enough cedis</button>'}
+          : '<button type="button" class="ticket-primary" disabled>Insufficient funds</button>'}
       </footer>`;
   }
 

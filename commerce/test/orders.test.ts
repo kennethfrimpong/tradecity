@@ -57,6 +57,17 @@ describe('orders and payments', () => {
   });
   after(async () => { await t.close(); });
 
+  it('limits proximity voice to friends by default and only allows admin changes', async () => {
+    const path = '/api/admin/features/nearbyVoice';
+    const options = { enabled: true, message: '', audience: 'adults' };
+    assert.equal((await shopper.get('/api/features')).body.features.nearbyVoice.audience,'friends');
+    assert.equal((await shopper.put(path,options)).status,403);
+    assert.equal((await admin.put(path,{...options,audience:'everyone'})).status,400);
+    assert.equal((await admin.put(path,options)).body.features.nearbyVoice.audience,'adults');
+    assert.equal((await admin.put(path,{...options,enabled:false})).body.features.nearbyVoice.enabled,false);
+    assert.equal((await admin.put(path,{enabled:true,message:''})).body.features.nearbyVoice.audience,'friends');
+  });
+
   it('pauses new orders and applies an open-order limit without hiding existing orders', async () => {
     const store = await liveStore(t, admin, { name: 'Capacity test', slot: 'capacity-test', owner: '0245550004', commissionBps: 500,
       payout: { mode: 'managed', method: 'momo', accountName: 'Capacity test', accountNumber: '0245550004', provider: 'MTN' },
@@ -81,6 +92,17 @@ describe('orders and payments', () => {
     } finally { await admin.put(path, { enabled: true, message: '' }); }
   });
 
+  it('rejects an order quoted in a different currency before payment', async () => {
+    const before=t.paystack.transactions.size;
+    const result=await other.post('/api/orders',{
+      vendorId:afia.vendorId,fulfilment:'pickup',contactPhone:'027 111 2222',
+      items:[{productId:afia.products[0],qty:1}],expectedCurrency:'USD',
+    });
+    assert.equal(result.status,409);
+    assert.equal(result.body.error,'currency_changed');
+    assert.equal(t.paystack.transactions.size,before);
+  });
+
   it('checks out at server prices, takes stock and starts a Paystack payment', async () => {
     const res = await shopper.post('/api/orders', {
       vendorId: afia.vendorId, fulfilment: 'pickup', contactPhone: '027 111 2222',
@@ -88,10 +110,12 @@ describe('orders and payments', () => {
     });
     assert.equal(res.status, 201, JSON.stringify(res.body));
     assert.match(res.body.code, /^TC-[2-9A-HJ-NP-Z]{6}$/);
+    assert.equal(res.body.currency, 'GHS');
     assert.equal(res.body.total, 2 * 800 + 1200);
     assert.ok(res.body.accessCode);
     const tx = t.paystack.transactions.get(res.body.reference)!;
     assert.equal(tx.key, 'sk_test_tradecity');
+    assert.equal(tx.currency, 'GHS');
     assert.equal(tx.amount, 2800);
     assert.equal(tx.email, `u${shopper.user.id}@example.com`);
     assert.equal(tx.subaccount, undefined);
@@ -109,7 +133,7 @@ describe('orders and payments', () => {
     assert.equal(done.body.order.commission, 140);                       // 5% of ₵28
     assert.equal(done.body.order.fees, Math.round(2800 * .0195));
     assert.equal(done.body.order.vendorShare, 2800 - 140 - 55);          // vendor bears the fee
-    assert.match(smsTo('+233245550001').at(-1)!.text, new RegExp(`New TradeCity order ${res.body.code}: 3 items, ₵28, pickup`));
+    assert.match(smsTo('+233245550001').at(-1)!.text, new RegExp(String.raw`New TradeCity order ${res.body.code}: 3 items, GHS 28\.00, pickup`));
     assert.match(smsTo('+233271112222').at(-1)!.text, /payment received/);
   });
 
@@ -207,6 +231,7 @@ describe('orders and payments', () => {
     const lost = await shopper.post('/api/orders', { vendorId: afia.vendorId, fulfilment: 'pickup', contactPhone: '0271112222', items: [{ productId: afia.products[0], qty: 3 }] });
     const landing = await shopper.post('/api/orders', { vendorId: afia.vendorId, fulfilment: 'pickup', contactPhone: '0271112222', items: [{ productId: afia.products[1], qty: 1 }] });
     assert.equal((await t.sql`select stock from products where id = ${afia.products[0]}`)[0].stock, 0);
+    assert.equal(landing.status,201,JSON.stringify(landing.body));
     t.paystack.pay(landing.body.reference);           // paid, but no webhook or verify ever came
     t.advance(31 * 60_000);
     await expireOrders(t.deps);
@@ -231,6 +256,16 @@ describe('orders and payments', () => {
     const step = (to: string, who = afia.owner, vendorId = afia.vendorId) => who.post(`/api/vendor/${vendorId}/orders/${res.body.code}/status`, { to });
     const list = await afia.owner.get(`/api/vendor/${afia.vendorId}/orders?list=new`);
     assert.ok(list.body.orders.some((o: any) => o.code === res.body.code));
+    const base='/api/vendor/'+afia.vendorId;
+    const pickup=await afia.owner.get(base+'/orders?list=new&fulfilment=pickup');
+    const deliveries=await afia.owner.get(base+'/orders?list=new&fulfilment=delivery');
+    assert.ok(pickup.body.orders.some((o:any)=>o.code===res.body.code));
+    assert.ok(!deliveries.body.orders.some((o:any)=>o.code===res.body.code));
+    const queue=await afia.owner.get(base+'/queue');
+    assert.equal(queue.body.latest,res.body.code);
+    assert.deepEqual(queue.body.counts,list.body.counts);
+    assert.equal((await efe.owner.get(base+'/queue')).status,403);
+    const before=(await afia.owner.get(base+'/insights')).body.orders;
     assert.equal((await step('completed')).status, 409);
     assert.equal((await step('accepted', efe.owner, efe.vendorId)).status, 404);    // Efe can't touch Afia's order
     assert.equal((await step('accepted', efe.owner)).status, 403);
@@ -241,6 +276,11 @@ describe('orders and payments', () => {
     assert.equal((await step('completed')).status, 200);
     const view = await buyer.get(`/api/orders/${res.body.code}`);
     assert.deepEqual(view.body.order.events.map((e: any) => e.status), ['pending_payment', 'paid', 'accepted', 'ready', 'completed']);
+    const after=(await afia.owner.get(base+'/insights')).body.orders;
+    const items=(await afia.owner.get(base+'/insights')).body.products;
+    assert.ok(items.some((p:any)=>p.name==='Tomatoes'&&p.units>0));
+    assert.equal(after.completed,before.completed+1);
+    assert.equal(after.outstanding,before.outstanding-1);
     // Nobody else can read it.
     assert.equal((await other.get(`/api/orders/${res.body.code}`)).status, 404);
   });
@@ -252,7 +292,7 @@ describe('orders and payments', () => {
     const declined = await afia.owner.post(`/api/vendor/${afia.vendorId}/orders/${res.body.code}/status`, { to: 'declined', note: 'Out of tomatoes today' });
     assert.equal(declined.body.status, 'refunded');
     assert.equal(t.paystack.transactions.get(res.body.reference)!.refunded, 2400);
-    assert.match(smsTo('+233271113333').at(-1)!.text, /couldn't take order .* ₵24 refund has started/);
+    assert.match(smsTo('+233271113333').at(-1)!.text, /couldn't take order .* GHS 24\.00 refund has started/);
     const view = await buyer.get(`/api/orders/${res.body.code}`);
     assert.equal(view.body.order.status, 'refunded');
     assert.equal(view.body.order.refund, 'pending');

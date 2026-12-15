@@ -95,3 +95,61 @@
 #park-event-dialog[data-sport=gallery] .sport-keys button {height:52px}
 
 #park-event-dialog .race-fps:not(:empty){margin-left:.6em;font-size:.72em;color:#fff;font-variant-numeric:tabular-nums}
+
+/* Use the edges for movement and preserve the playing surface between them. */
+#park-event-dialog .sport-scene{--glass:rgb(11 20 34 / .84);--rim:rgb(244 247 255 / .62)}
+.sport-scene :is(.sport-top div,.sport-score,.sport-help:not(:empty)){
+  background:var(--glass);border-radius:8px;font-weight:650;
+}
+.sport-scene .sport-top div{border-left:3px solid #ffda55;gap:1px;padding:9px 12px}
+#park-event-dialog .sport-scene :is(.sport-top,.race-tools) button{
+  min-height:44px;border-radius:9px;background:var(--glass);box-shadow:none;font-size:14px;padding:0 12px;
+}
+#park-event-dialog .sport-scene .auto[aria-pressed=true]{background:#80ecda;color:#14192b}
+#park-event-dialog .sport-scene .sport-keys button{
+  display:grid;place-items:center;min-width:0;margin:0;padding:0 10px;
+  font:800 16px/1.1 "DM Sans Variable",system-ui;
+  border:1px solid var(--rim);border-radius:32px;
+  box-shadow:inset 0 0 0 3px #05081138,0 4px 16px #020c1936;
+  background:var(--glass);height:clamp(52px,9dvh,72px);
+}
+#park-event-dialog .sport-scene .sport-keys button[hidden]{display:none}
+#park-event-dialog .sport-scene .sport-keys button.go{background:#ffda55;color:#14192b;min-width:76px;border-color:#fff7c3}
+#park-event-dialog .sport-scene .sport-keys button[data-drive=brake]{background:#8b2529e6;color:white}
+#park-event-dialog .sport-scene .sport-keys button:is([data-drive=left],[data-drive=right]){
+  display:flex;align-items:center;justify-content:center;width:clamp(54px,17vw,72px);height:clamp(54px,17vw,72px);font-size:0;border-radius:50%;
+}
+#park-event-dialog .sport-keys :is([data-drive=left],[data-drive=right])::before{
+  content:"";width:12px;height:12px;border:solid currentColor;border-width:0 4px 4px 0;transform:translateX(2px) rotate(135deg)
+}
+#park-event-dialog .sport-keys [data-drive=right]::before{transform:translateX(-2px) rotate(-45deg)}
+#park-event-dialog .sport-scene .sport-keys button:is(:active,.held){background:#96f1dd;color:#102a2c;transform:scale(.94)}
+#park-event-dialog .sport-scene .sport-keys button:focus-visible{outline:3px solid white;outline-offset:3px}
+#park-event-dialog .sport-scene .sport-keys .lineup{border-radius:26px;background:var(--glass)}
+#park-event-dialog .sport-scene .sport-keys .lineup button{width:44px;height:44px;font-size:25px}
+#park-event-dialog .sport-scene .sport-keys button.roll{height:100%;border-radius:24px}
+#park-event-dialog .sport-scene[data-activity=beat] .sport-keys{justify-content:center}
+#park-event-dialog .sport-scene[data-activity=beat] .sport-keys button.go{width:min(60vw,260px)}
+#park-event-dialog[data-sport=gallery] .sport-scene .sport-help{
+  position:static;max-width:min(100%,340px);padding:6px 11px;margin-bottom:12px;
+}
+#park-event-dialog .sport-scene .sport-help:empty{display:none}
+@media(max-height:490px){
+  #park-event-dialog[data-sport=gallery] .sport-scene .sport-help{
+    position:fixed;top:max(9px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);max-width:35vw;font-size:12px
+  }
+  #park-event-dialog .sport-scene .sport-bottom{bottom:max(10px,env(safe-area-inset-bottom))}
+}
+@media(max-width:360px){
+  #park-event-dialog .sport-scene .sport-keys button.go{min-width:58px}
+  #park-event-dialog .sport-scene .sport-keys button{font-size:14px}
+  #park-event-dialog .sport-scene .sport-keys:not([hidden]){gap:5px}
+}
+#park-event-dialog .sport-scene[data-activity]:not([data-activity=beat]) .sport-keys {justify-content:flex-start;gap:9px}
+#park-event-dialog .sport-scene[data-activity]:not([data-activity=beat]) .sport-keys button.go {order:2;min-width:78px}
+#park-event-dialog .sport-scene[data-activity]:not([data-activity=boat]) .sport-keys button.go,
+#park-event-dialog .sport-scene[data-activity=boat] .sport-keys [data-drive=brake]{margin-left:auto}
+#park-event-dialog .sport-scene[data-activity=beat] .sport-keys button.go{margin:auto}
+@media(max-width:350px){
+  #park-event-dialog .sport-scene[data-activity=boat] .sport-keys button.go{min-width:56px}
+}

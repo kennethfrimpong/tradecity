@@ -1,3 +1,4 @@
+import { merchantPrice } from '../commerce/src/lib/merchant-money.ts';
 import '@fontsource-variable/dm-sans';
 import '@fontsource-variable/fraunces';
 import './catalog-preview.css';
@@ -45,9 +46,7 @@ const modal = h('dialog.product-dialog', {'aria-labelledby':'product-title'});
 const skip = h('a.skip-link', {href:'#storefront'}, 'Skip to shop');
 root.append(skip, chrome, main, announcement, modal);
 
-const price = value => value === null ? 'Price coming soon' : new Intl.NumberFormat('en-GH', {
-  style:'currency', currency:'GHS', currencyDisplay:'narrowSymbol', maximumFractionDigits:0,
-}).format(value).replace('GH₵', '₵');
+const price = value => value === null ? 'Price coming soon' : merchantPrice(value, brand().currency);
 const productPrice = product => (product.sourceOnly ? 'From ' : '') + price(product.price);
 const keyOf = product => product.id ?? product.name;
 const brand = () => accraBrands[store];

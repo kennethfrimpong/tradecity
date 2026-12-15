@@ -151,3 +151,8 @@
   }
 }
 @media (pointer:coarse) { .voice-talk-hold[data-key]::after { content:none; } }
+
+.voice-choices .voice-option[hidden]{display:none}
+.voice-choices[data-kind=audience]:has([hidden]) .voice-segment{grid-template-columns:1fr}
+.voice-add-friends{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;background:#28433b;color:white;border:1px solid #608474;border-radius:8px;font:inherit}
+.voice-add-friends svg{width:18px;height:18px}

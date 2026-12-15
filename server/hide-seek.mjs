@@ -2,7 +2,7 @@ import { groundAt } from '../src/lakeside-golf-rules.js';
 import { lift } from '../src/mall-layout.js';
 import { courtyard } from '../src/palm-court-layout.js';
 import cityCover from './city-cover.json' with {type:'json'};
-import { captures,huntRadius,compactHunter,wallRun,wallFrame,monsters,groundLie,isRestPose,crouchPose, hideGame, hideRoles, hideTime, hiderStarts, huntCover, huntShutters, inHideArena,
+import { captures,huntRadius,hunterScale,hunterSizes,wallRun,wallFrame,monsters,groundLie,isRestPose,crouchPose, hideGame, hideRoles, hideTime, hiderStarts, huntCover, huntShutters, inHideArena,
   nearHideGate, seekCapacity, seekTime, seekerStart, segmentBlocked, spectatorStart } from '../src/hide-seek-layout.js';
 import { rankingKey } from './park-events.mjs';
 
@@ -42,11 +42,13 @@ const seekerOf=(round,p)=>round.seekers?.has(p)??p===round.seeker;
 const powering=(state,time)=>state.powerAt<=time&&state.powerUntil>time;
 const eye=at=>at[1]+(at[6]??((at[5]>>1)===groundLie?.34:isRestPose(at[5]>>1)?.84:(at[5]>>1)===crouchPose?.99:1.52));
 const distance=(a,b)=>Math.hypot(a[0]-b[0],a[2]-b[2]);
+const scaleOf=p=>hunterScale(p.hunt.players.get(p)?.size,p.at[0],p.at[2]);
+const shortReach=p=>scaleOf(p)===hunterSizes.small?1.25:1.65;
 function eyesAt(p){
   const at=p.at,shape=p.hunt?.players.get(p)?.creature;
   if(!seekerOf(p.hunt,p)||!at||!Object.hasOwn(monsters,shape))return at;
   // Use the animal’s head height, never its camera or its moving limbs.
-  return [...at.slice(0,6),monsters[shape].eye*(compactHunter(at[0],at[2])?.42:1)];
+  return [...at.slice(0,6),monsters[shape].eye*scaleOf(p)];
 }
 // NPCs only exist inside their owner's unranked round. Re-plan around walls
 // at most once a second. A bounded local search keeps work per hunt finite.
@@ -71,6 +73,65 @@ function botStep(start,goal){
   }
   return step;
 }
+// Explore connected ground, never teleport to a point behind a solid wall.
+// A short occlusion ray favours a recess close to the bot over a distant
+// building that happens to hide an otherwise exposed road.
+function escapeRoute(start,viewer,bearing,panic){
+  const away=panic?Math.atan2(start[2]-viewer[2],start[0]-viewer[0]):bearing;
+  const queue=[{at:start,x:0,z:0,depth:0}],seen=new Set([0]);
+  const originDistance=distance(start,viewer),forwardX=Math.cos(away),forwardZ=Math.sin(away);
+  const preference=Math.floor(bearing*100000);
+  let best=null,score=-Infinity;
+  for(let i=0;i<queue.length&&i<400;i++){
+    const node=queue[i];
+    for(const [dx,dz] of [[1,0],[0,1],[-1,0],[0,-1],[1,-1],[-1,1],[1,1],[-1,-1]]){
+      const x=node.x+dx,z=node.z+dz,k=x*1024+z;
+      if(seen.has(k))continue;
+      const X=start[0]+x*1.3,Z=start[2]+z*1.3;
+      const at=[X,groundAt(X,Z),Z,0,0,crouchPose<<1];
+      if(!inHideArena(X,Z)||!clearRun(node.at,at))continue;
+      seen.add(k);
+      const next={at,x,z,parent:node,depth:node.depth+1};
+      queue.push(next);
+      const dist=distance(viewer,at);
+      if(next.depth<3||dist<Math.max(.01,Math.min(5,originDistance)))continue;
+      const near=[X+(viewer[0]-X)*3/dist,eye(at),Z+(viewer[2]-Z)*3/dist];
+      const snug=blockedPath([X,eye(at),Z],near);
+      const hidden=snug&&!canSeeHuntPlayer(viewer,at,600);
+      // Vary the choice among safe pockets per round. Keep pursuit routes
+      // biased away from the hunter, even if a nearer hiding spot exists.
+      const variation=hidden&&!panic?((Math.imul(k^preference,0x9e3779b1)>>>24)/32):0;
+      const value=(hidden?50:0)+variation+x*forwardX+z*forwardZ-next.depth*.36;
+      if(value>score){best=next;score=value;}
+    }
+  }
+  const route=[];
+  while(best?.parent){route.push(best.at);best=best.parent;}
+  return route;
+}
+function hideStep(p,state,viewer,time){
+  const a=p.at,d=distance(a,viewer);
+  // A distant stationary hider only needs a periodic exposure check.
+  if(state.route?.length===0&&!state.step&&d>25&&time<state.checkAt)return false;
+  state.checkAt=time+400;
+  const seen=canSeeHuntPlayer(viewer,[...a.slice(0,5),crouchPose<<1],600);
+  if((seen&&d<22)||d<4)state.panicUntil=time+3200;
+  const panic=time<state.panicUntil;
+  const route=state.route;
+  if(route?.length&&distance(a,route.at(-1))<.12)route.pop();
+  if(!route?.length&&!seen&&d>4&&route){
+    state.step=null;
+    return false;
+  }
+  if(!route||time>=state.nextScan&&(!route.length||panic&&seen)){
+    state.route=escapeRoute(a,viewer,p.bearing,panic);
+    state.nextScan=time+1400;
+  }
+  // Smooth stair-step grid paths only where a direct walk is clear.
+  while(state.route.length>1&&clearRun(a,state.route.at(-2)))state.route.pop();
+  state.step=state.route.at(-1);
+  return panic;
+}
 function practiceTick(round,time){
   const owner=round.host;
   const dt=Math.min(.16,Math.max(0,(time-round.lastStep)/1000));
@@ -81,25 +142,19 @@ function practiceTick(round,time){
     if(hunting&&round.phase==='hiding')continue;
     const a=p.at;
     const visible=canSeeHuntPlayer(eyesAt(p),owner.at,17);
-    const flee=!hunting&&round.phase==='seeking'&&visible&&distance(a,owner.at)<8;
+    const flee=!hunting&&hideStep(p,state,eyesAt(owner),time);
     if(hunting){
       if(visible||!state.goal||time>state.nextScan){
         state.goal=owner.at.slice();state.nextScan=time+3700;if(visible&&clearRun(a,state.goal))state.step=state.goal;
       }
-    }else if(!state.goal||flee&&time>state.nextScan){
-      state.step=null;
-      const angle=flee?Math.atan2(a[2]-owner.at[2],a[0]-owner.at[0]):p.bearing;
-      state.goal=[a[0]+Math.cos(angle)*9,0,a[2]+Math.sin(angle)*9];
-      state.nextScan=time+1700;
-    }
-    if(!hunting&&!flee&&round.phase==='seeking'){
+    }else if(!state.step){
       if(a[4]||a[5]!==crouchPose<<1)round.room.dirty=true;
       a[4]=0;a[5]=crouchPose<<1;continue;
     }
-    if(!state.step||time>=state.rethink||distance(a,state.step)<.12&&distance(a,state.goal)>.12&&state.moving){
+    if(hunting&&(!state.step||time>=state.rethink||distance(a,state.step)<.12&&distance(a,state.goal)>.12&&state.moving)){
       state.step=botStep(a,state.goal)??a.slice();state.rethink=time+1000;
     }
-    const b=state.step,d=distance(a,b),speed=hunting?(powering(state,time)?monsters[state.creature].speed:visible?4.45:3.1):flee?3.95:2.4;
+    const b=state.step,d=distance(a,b),speed=hunting?(powering(state,time)?monsters[state.creature].speed:visible?4.45:3.1):flee?4.85:3.65;
     if(d<.12){
       state.moving=false;
       a[4]=0;a[5]=hunting?0:crouchPose<<1;
@@ -168,8 +223,8 @@ export function createHideSeek({send,record,requestBoard,onIsolation,now=Date.no
     for(const p of round.players.keys()){
       const live=isPlaying(round),role=live?huntScope(p):seekerOf(round,p)?'seeker':'hider';
       const hunters=Array.from(round.seekers??[],hunter=>{
-        const {creature,powerAt,powerUntil}=round.players.get(hunter)??{};
-        return {id:hunter.id,creature,powerAt,powerUntil};
+        const {creature,size,powerAt,powerUntil}=round.players.get(hunter)??{};
+        return {id:hunter.id,creature,size,powerAt,powerUntil};
       });
       push(p,{t:'seek-state',practice:!!round.practice,phase:round.phase,role,remaining,time:now(),until:round.until,host:round.host===p,
         round:round.number, hunter:round.seeker?.id,hunters,self:p.id, total:round.players.size, result:round.result,
@@ -180,7 +235,7 @@ export function createHideSeek({send,record,requestBoard,onIsolation,now=Date.no
     const [x,z]=point;
     p.at=[x,0,z,0,0,1];
     const state=p.hunt.players.get(p);
-    state.updated=now();state.credit=1.1;state.placing=true;
+    state.fallSince=null;state.updated=now();state.credit=1.1;state.placing=true;
     p.room.dirty=true;
     push(p,{t:'seek-place',x,z,spawn:true});
   }
@@ -203,7 +258,7 @@ export function createHideSeek({send,record,requestBoard,onIsolation,now=Date.no
     for(const p of ordered){
       const choice=round.players.get(p).choice;
       const creature=choice&&choice!=='animal'?choice:seekerOf(round,p)?available.shift():undefined;
-      round.players.set(p,{creature,choice,tagged:false,lastNoise:0,lastShutter:0,corrected:0});
+      round.players.set(p,{creature,choice,size:'big',tagged:false,lastNoise:0,lastShutter:0,corrected:0});
     }
     publish(round);
     let hider=0;
@@ -237,7 +292,7 @@ export function createHideSeek({send,record,requestBoard,onIsolation,now=Date.no
     round.room.dirty=true;onIsolation?.(round.room);roster(round.room);
   }
   function reachOf(seeker,state,time){
-    if(compactHunter(seeker.at[0],seeker.at[2]))return 1.65;
+    if(scaleOf(seeker)<1)return shortReach(seeker);
     return powering(state,time)?monsters[state.creature].reach:2.18;
   }
   function canCapture(seeker,target,reach){
@@ -247,13 +302,16 @@ export function createHideSeek({send,record,requestBoard,onIsolation,now=Date.no
   function nearest(round,seeker,time=now()){
     const state=round.players.get(seeker);
     if(!seeker?.at||state.run||state.cast||time<state.recover)return null;
-    const reach=compactHunter(seeker.at[0],seeker.at[2])?1.65:
+    const reach=scaleOf(seeker)<1?shortReach(seeker):
       state.powerAt>time?2.18:captures[state.creature].reach;
     return activeHiders(round).map(([p])=>p).filter(p=>p.at&&canCapture(seeker,p,reach))
       .sort((a,b)=>distance(seeker.at,a.at)-distance(seeker.at,b.at))[0]??null;
   }
   function caught(round,seeker,target,time){
     const status=round.players.get(target);
+    // Only the two participants receive the presentation cue. No coordinates.
+    for(const p of [seeker,target])push(p,{t:'seek-captured',kind:round.players.get(seeker).creature,
+      incoming:p===target,target:target.id,scale:scaleOf(seeker)});
     status.tagged=true;status.taggedAt=time;
     setTag(round,seeker,false);
     if(!activeHiders(round).length)closeRound(round,'seeker',time,!round.practice);
@@ -285,7 +343,7 @@ export function createHideSeek({send,record,requestBoard,onIsolation,now=Date.no
     const status=round.players.get(target);
     if(!status||status.tagged||!target.at||state.run||distance(origin,seeker.at)>3.7||
       distance(spot,target.at)>1.78||Math.abs(spot[1]-target.at[1])>1.1||
-      !canCapture(seeker,target,compactHunter(seeker.at[0],seeker.at[2])?1.65:captures[state.creature].reach+.35)||
+      !canCapture(seeker,target,scaleOf(seeker)<1?shortReach(seeker):captures[state.creature].reach+.35)||
       !canSeeHuntPlayer(origin,target.at,captures[state.creature].reach+.35)){
       push(seeker,{t:'seek-evaded'});return;
     }
@@ -387,6 +445,14 @@ export function createHideSeek({send,record,requestBoard,onIsolation,now=Date.no
     }
     if(round.phase==='seeking'&&seekerOf(round,p)&&time<round.until){
       const state=round.players.get(p);
+      if(m.t==='seek-size'){
+        if(state.run||state.cast||time<state.resizeAt||typeof m.size!=='string'||
+            !Object.hasOwn(hunterSizes,m.size)||state.size===m.size)return;
+        state.size=m.size;state.resizeAt=time+500;
+        setTag(round,p,false);
+        publish(round);
+        return;
+      }
       if(m.t==='seek-climb'){
         if(state.run||state.cast||time<state.nextRun||time<state.powerUntil)return;
         const run=wallRun(...p.at.slice(0,3),time);
@@ -465,13 +531,24 @@ export function createHideSeek({send,record,requestBoard,onIsolation,now=Date.no
     const move=[x,y,z,yaw,Math.min(speed,crouched?1.65:5.1),(rest?pose:crouched?crouchPose:0)<<1];
     const crosses=travel>0&&travel<=allowed+.01&&[Math.max(old[1],y)+.32,minHeight].some(height=>
       blockedPath([old[0],height,old[2]],[x,height,z],.012));
-    if(!inHideArena(x,z)||!supported(x,y,z)||Math.abs(y-old[1])>Math.min(1,.22+travel*.8)||travel>allowed+.001||crosses){
+    const floor=supported(x,y,z),drop=old[1]-y;
+    // Rapier falls at up to 6.2 m/s. A ledge descent can span many packets
+    // without touching a floor. It must keep descending and cannot pass a slab.
+    const descending=drop>0&&old[1]>.03&&y>=-.12&&
+      drop<=.085+6.3*Math.min(.55,Math.max(.016,(time-state.updated)/1000))&&
+      (state.fallSince!=null||supported(old[0],old[1],old[2]))&&
+      (floor||time-(state.fallSince??time)<2400)&&
+      !blockedPath([x,old[1]+.015,z],[x,y+.015,z],.012);
+    const grounded=floor&&Math.abs(drop)<=Math.min(1,.22+travel*.8)&&
+      (state.fallSince==null||drop>=0);
+    if(!inHideArena(x,z)||!(grounded||descending)||travel>allowed+.001||crosses){
       if(time-state.corrected>420){
         state.corrected=time;
         push(p,{t:'seek-place',x:old[0],y:old[1],z:old[2]});
       }
       return null;
     }
+    state.fallSince=floor?null:state.fallSince??time;
     state.updated=time;state.credit=Math.max(0,allowed-travel);
     if(round.phase==='seeking')noise(p,state,time,Math.min(6,travel/Math.max(.04,(time-(state.lastStep??time-100))/1000)),old,move);
     state.lastStep=time;

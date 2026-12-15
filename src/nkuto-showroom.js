@@ -1,3 +1,4 @@
+import { nkutoPrice } from './merchant-prices.js';
 import {shopAction} from './city-visit.js';
 import * as T from 'three';
 import {h} from './business/kit.js';
@@ -19,7 +20,7 @@ const facts={
   'nkuto-haven-lip-therapy-set':'A two-piece set with lip balm and scrub.',
 };
 
-const cash=amount=>'GH₵ '+amount.toLocaleString('en-GH');
+
 const button=(text,fn,cls='')=>h('button'+cls,{type:'button',onclick:fn},text);
 const merchantLink=product=>h('a.nh-merchant',{onclick:()=>shopAction('nkuto-link'),href:product.url,target:'_blank',rel:'noopener noreferrer'},'Shop on Nkuto Haven ↗');
 const reduce=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -54,7 +55,7 @@ export function showroom(dialog,bag,art,cue,id){
         return h('button.nh-card',{type:'button',dataset:{bay:b.id},onclick:()=>{
           scroll=list.scrollTop;focusId=b.id;inspect(b);
         }},h('img',{alt:'',src:catalogThumbnail(p.images[0]),decoding:'async'}),
-          h('strong',b.title),h('span',p.unit),h('b',p.unavailable?'Sold out':cash(p.price)));
+          h('strong',b.title),h('span',p.unit),h('b',p.unavailable?'Sold out':nkutoPrice(p.price)));
       });
       list.replaceChildren(...cards);
       list.scrollTop=scroll;
@@ -101,7 +102,7 @@ export function showroom(dialog,bag,art,cue,id){
     const itemNav=h('div.nh-item-nav',left,toggle,right);
     const info=h('section.nh-sheet.nh-detail',
       h('div.nh-heading',h('small','SHELF '+String(bays.indexOf(b)+1).padStart(2,'0')+'   /   '+bays.length),button('Back',walk)),
-      h('h2',p.name),h('div.nh-spec',p.unit,h('strong',cash(p.price))),
+      h('h2',p.name),h('div.nh-spec',p.unit,h('strong',nkutoPrice(p.price))),
       h('p',facts[p.id]),h('small','Ships worldwide · Confirm price and stock with the store.'),
       h('div.nh-cta',add,button('View bag',showBag)),p.unavailable?null:merchantLink(p));
     panel.append(image,info,itemNav,h('span.nh-drag','Drag to rotate'));
@@ -118,13 +119,13 @@ export function showroom(dialog,bag,art,cue,id){
       const remove=button('−',()=>adjust(-1)),add=button('+',()=>adjust(1));
       remove.setAttribute('aria-label','Remove one '+p.name);add.setAttribute('aria-label','Add one '+p.name);add.disabled=qty>=20;
       return h('div.nh-line',h('img',{src:catalogThumbnail(p.images[0]),alt:''}),
-        h('div',h('b',p.name),h('p',cash(p.price*qty)),merchantLink(p)),
+        h('div',h('b',p.name),h('p',nkutoPrice(p.price*qty)),merchantLink(p)),
         h('div.nh-qty',{dataset:{qty:id}},remove,h('span',qty),add));
     });
     const done=button('Back to store',()=>dialog.close(),'.nh-yes');
     panel.append(h('section.nh-sheet',h('div.nh-heading',h('h2','Shopping bag'),button('Back',walk)),
       rows.length?rows:h('p','Pick up an item at a shelf to add it here.'),
-      h('div.nh-spec','Estimated subtotal',h('strong',cash(bag.total()))),
+      h('div.nh-spec','Estimated subtotal',h('strong',nkutoPrice(bag.total()))),
       h('p','Your bag stays in this session. Open each product on Nkuto Haven to choose quantities and complete your order there. Shipping is calculated by the store.'),done));
     done.focus({preventScroll:true});
   }

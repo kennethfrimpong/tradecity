@@ -1,4 +1,4 @@
-import { selectedCity } from './cities.js';
+import { merchantPrice } from '../commerce/src/lib/merchant-money.ts';
 import { waakyeWura } from './accra-brand-catalog.js';
 export const prototypes = {
   street: {
@@ -80,7 +80,7 @@ export const deliverySteps = [
   { title: 'Delivered', detail: 'Your demo meal has arrived.' },
 ];
 
-export const money = amount => selectedCity.symbol+amount.toLocaleString(selectedCity.locale);
+export const money = amount => merchantPrice(amount, waakyeWura.currency);
 
 export function freshMeal(kitchenId) {
   return { kitchenId, portion: 'regular', heat: 'none', sides: new Set() };

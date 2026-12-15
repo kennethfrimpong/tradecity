@@ -6,7 +6,7 @@
 // It holds everything in memory and never talks to the real Paystack.
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 
-type Tx = { reference: string; amount: number; status: 'abandoned' | 'success' | 'failed'; callback: string | null; paidAt: string | null; fees: number | null };
+type Tx = { currency: 'USD'|'GHS'; reference: string; amount: number; status: 'abandoned' | 'success' | 'failed'; callback: string | null; paidAt: string | null; fees: number | null };
 const transactions = new Map<string, Tx>();
 const checkoutOrigin = process.env.CHECKOUT_ORIGIN || 'http://127.0.0.1:8788';
 let subaccounts = 0, refunds = 0;
@@ -29,7 +29,8 @@ createServer(async (req, res) => {
     if (req.method === 'POST' && path === '/transaction/initialize') {
       const b = await json(req);
       if (transactions.has(b.reference)) return fail(res, 400, 'Duplicate Transaction Reference');
-      transactions.set(b.reference, { reference: b.reference, amount: b.amount, status: 'abandoned', callback: b.callback_url ?? null, paidAt: null, fees: null });
+      if (!['USD','GHS'].includes(b.currency)) return fail(res,400,'Invalid currency');
+      transactions.set(b.reference, { currency:b.currency, reference: b.reference, amount: b.amount, status: 'abandoned', callback: b.callback_url ?? null, paidAt: null, fees: null });
       const code = `dev_${b.reference}`;
       return ok(res, { access_code: code, authorization_url: `${checkoutOrigin}/checkout/${encodeURIComponent(b.reference)}`, reference: b.reference });
     }
@@ -37,7 +38,7 @@ createServer(async (req, res) => {
     if (req.method === 'GET' && m) {
       const tx = transactions.get(decodeURIComponent(m[1]));
       if (!tx) return fail(res, 400, 'Transaction reference not found');
-      return ok(res, { status: tx.status, reference: tx.reference, amount: tx.amount, currency: 'GHS', fees: tx.fees, channel: tx.status === 'success' ? 'mobile_money' : null, paid_at: tx.paidAt });
+      return ok(res, { status: tx.status, reference: tx.reference, amount: tx.amount, currency: tx.currency, fees: tx.fees, channel: tx.status === 'success' ? 'mobile_money' : null, paid_at: tx.paidAt });
     }
     if (req.method === 'POST' && path === '/refund') { await json(req); return ok(res, { id: ++refunds, status: 'pending' }); }
     if (req.method === 'GET' && path === '/bank') return ok(res, banks[url.searchParams.get('type') as keyof typeof banks] ?? []);
@@ -53,7 +54,7 @@ createServer(async (req, res) => {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
       return res.end(`<!doctype html><meta name="viewport" content="width=device-width"><title>Test checkout</title>
         <body style="font:16px system-ui;max-width:360px;margin:40px auto;padding:0 16px"><h1>Test checkout</h1>
-        <p>Pretend payment of <b>GHS ${(tx.amount / 100).toFixed(2)}</b> for ${escape(tx.reference)}. No money moves.</p>
+        <p>Pretend payment of <b>${tx.currency} ${(tx.amount / 100).toFixed(2)}</b> for ${escape(tx.reference)}. No money moves.</p>
         <form method="post"><button style="font:inherit;padding:12px 20px">Pay (test)</button></form></body>`);
     }
     m = path.match(/^\/dev\/pay\/(.+)$/);

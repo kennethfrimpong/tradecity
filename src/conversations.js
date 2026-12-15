@@ -1,3 +1,5 @@
+import { shelfPrice } from './merchant-prices.js';
+import { playPrice } from '../commerce/src/lib/usd.ts';
 // Talking to anyone in Mango Junction: a few lines from them, two to four replies from you.
 // Shoppers introduce themselves, give directions (and point) and recommend places; clerks talk
 // about their shop. Both remember you between visits (localStorage). Text for now, with the
@@ -13,8 +15,6 @@ import {
   buskerLines, localByTime, localNotes, vendorHelp, OPINIONS, TRADER, FIRST, AGAIN, MOODS, MORE, BYES, BUSINESS,
   CLERK_BYE, TRADER_BYE, TRADER_DELAY, LOCAL_ROUTE, SHOP_COUNTER, SHOP_HOURS, STALL_PAY, STALL_BROWSE,
 } from './npc-dialogue.js';
-// Real stores price to the pesewa: 12.5 reads as 12.50.
-const cedisText = n => Number.isInteger(n) ? String(n) : n.toFixed(2);
 
 // Junction Road shopper names, by the voice they speak with. None of the named characters' names,
 // nor Palm Court's or the mall's regulars.
@@ -126,7 +126,7 @@ function busker(ctx, seen, pick, end) {
   const node = say => ({ say, replies: [
     { text: 'What are you playing?', next: () => node(buskerLines[ctx.playing()] ?? buskerLines.original) },
     { text: 'Play something else', next: () => { ctx.song(); return node(pick(buskerLines.next)); } },
-    { text: 'Here’s ₵5 for you', next: () => node(ctx.tip(5) ? pick(buskerLines.tip) : buskerLines.noTip) },
+    { text: 'Here’s '+playPrice(5)+' for you', next: () => node(ctx.tip(5) ? pick(buskerLines.tip) : buskerLines.noTip) },
     { text: 'See you', next: () => end(pick(buskerLines.goodbye)) },
   ] });
   return node(seen ? buskerLines.return : buskerLines.hello);
@@ -206,7 +206,7 @@ function clerk(ctx, seen, pick, end) {
     { key: 'buy', text: 'I’d like to buy something', next: () => ctx.browse() ? null : menu(SHOP_COUNTER) },
     { key: 'best', text: 'What do you recommend?', next: () => {
       const [item, , price] = pick(shop.products);
-      return {...menu(price ? `Our ${item[0].toLowerCase() + item.slice(1)} is the best around. ${cedisText(price)} cedis.` : `${item}? I can do that for you today.`),product:item};
+      return {...menu(price ? `Our ${item[0].toLowerCase() + item.slice(1)} is the best around. ${shelfPrice(shop,price)}.` : `${item}? I can do that for you today.`),product:item};
     } },
     { key: 'hours', text: 'When are you open?', next: () => menu(opens === undefined ? SHOP_HOURS
       : opens === 0 && closes === 24 ? 'You can come by any time.' :
@@ -255,16 +255,16 @@ function trader(ctx, seen, pick, end) {
   function quote(i) {
     const [item, unit, list] = shop.products[i];
     // A real stall sells at the price the trader set in TradeCity: no haggling, pay on the phone.
-    if (shop.real) return { say: `${item}, ${unit.toLowerCase() || 'each'}: ${cedisText(list)} cedis. My prices are fixed here, pay on your phone.`, replies: [
+    if (shop.real) return { say: `${item}, ${unit.toLowerCase() || 'each'}: ${shelfPrice(shop,list)}. My prices are fixed here, pay on your phone.`, replies: [
       { text: 'Okay, let me buy', next: () => ctx.browse() ? null : end(STALL_BROWSE) },
       { text: 'Let me think about it', next: () => menu(pick(TRADER_DELAY.slice(0, 2))) },
     ] };
     const price = regular ? cut(list, .06 * regular) : list;
-    const say = regular ? `For you, my regular customer, ${price} cedis. ${unit}.` : `${item}? ${price} cedis, ${unit.toLowerCase()}.`;
+    const say = regular ? `For you, my regular customer, ${playPrice(price)}. ${unit}.` : `${item}? ${playPrice(price)}, ${unit.toLowerCase()}.`;
     return offer(i, price, 0, say);
   }
   function offer(i, price, pushes, say) {
-    const replies = [{ text: `Deal, ${price} cedis!`, next: () => {
+    const replies = [{ text: `Deal, ${playPrice(price)}!`, next: () => {
       ctx.deal(i, price);
       return ctx.browse() ? null : end(STALL_PAY);
     } }];
@@ -273,10 +273,10 @@ function trader(ctx, seen, pick, end) {
     return { say, replies };
   }
   function push(i, price, pushes) {
-    if (pushes === 1) { const p = cut(price, .15); return offer(i, p, pushes, pick([`Ah, you want to kill me? Okay, ${p} cedis.`, `For you, ${p}. Only for you oo.`, `Hmm. ${p}, and I’m losing money.`])); }
-    if (pushes === 2 && Math.random() < .55) { const p = cut(price, .08); return offer(i, p, pushes, pick([`Okay okay, ${p}. My last price!`, `Ei, you’re a hard customer. ${p}.`])); }
-    if (pushes === 2) return offer(i, price, pushes, pick([`No, no. ${price} is my last price, my dear.`, `${price}! I can’t go lower than that.`]));
-    return offer(i, price, 3, pick([`Ha! You want it for free? ${price}, take it or leave it.`, `My dear, I won’t make any profit oo! ${price}.`]));
+    if (pushes === 1) { const p = cut(price, .15); return offer(i, p, pushes, pick([`Ah, you want to kill me? Okay, ${playPrice(p)}.`, `For you, ${playPrice(p)}. Only for you oo.`, `Hmm. ${playPrice(p)}, and I’m losing money.`])); }
+    if (pushes === 2 && Math.random() < .55) { const p = cut(price, .08); return offer(i, p, pushes, pick([`Okay okay, ${playPrice(p)}. My last price!`, `Ei, you’re a hard customer. ${playPrice(p)}.`])); }
+    if (pushes === 2) return offer(i, price, pushes, pick([`No, no. ${playPrice(price)} is my last price, my dear.`, `${playPrice(price)}! I can’t go lower than that.`]));
+    return offer(i, price, 3, pick([`Ha! You want it for free? ${playPrice(price)}, take it or leave it.`, `My dear, I won’t make any profit oo! ${playPrice(price)}.`]));
   }
   const hello = seen ? talk.back : pick(talk.hello);
   return menu(hello);

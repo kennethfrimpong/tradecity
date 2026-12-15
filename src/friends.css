@@ -52,3 +52,8 @@
 .friends-dialog .signin.board label.field{gap:7px}
 .friends-dialog .signin.board input{width:100%;box-sizing:border-box;font-size:16px;padding:11px 13px}
 .friends-dialog .signin.board button.primary{background:var(--tc-sun,#ffd43b);color:#16132d;min-height:46px;font-weight:800}
+
+.friends-share{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.friends-share strong{margin-right:auto;overflow-wrap:anywhere}
+.friends-share button{min-height:42px;font-size:14px}
+.friends-status input{width:100%;box-sizing:border-box}

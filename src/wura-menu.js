@@ -1,3 +1,5 @@
+import { merchantPrice } from '../commerce/src/lib/merchant-money.ts';
+import {merchantActivity} from './merchant-activity.js';
 import {shopAction} from './city-visit.js';
 import * as T from 'three';
 import {controllerMenuInput} from './controller-setup.js';
@@ -10,14 +12,16 @@ import {h} from './business/kit.js';
 import {meal,discardMeal} from './wura-food.js';
 import './wura-menu.css';
 
-const cash=n=>'GH₵ '+n.toLocaleString('en-GH');
+
 const button=(text,onclick,cls='')=>h('button'+cls,{type:'button',onclick},text);
-const price=p=>p.unavailable?'Sold out':p.price==null?'See menu':(p.sourceOnly?'From ':'')+cash(p.price);
+
 
 
 // The published packs are fixed. A guest can request ingredients and see the
 // smallest matching packs, but we never invent a surcharge or remove an inclusion.
 export function tastingMenu(dialog,practice,cue,{table,store,checkout,restore}={}){
+  const price=p=>p.unavailable?'Sold out':p.price==null?'See menu':
+    (p.sourceOnly?'From ':'')+merchantPrice(p.price,store?.currency??waakyeWura.currency);
   let seated=Boolean(table&&!restore);
   const published=store?.products.map(p=>{
     const same=menu.find(m=>m.name===p.name);
@@ -26,7 +30,7 @@ export function tastingMenu(dialog,practice,cue,{table,store,checkout,restore}={
   let items,packs,selected=published?.find(p=>p.id===restore?.[0]?.productId);
   function changeMode(next){
     seated=next;
-    if(!seated)shopAction('wura-menu');
+    if(!seated){shopAction('wura-menu');merchantActivity(store,'counter_open');}
     items=seated?menu:published??menu;
     packs=items.filter(p=>p.name!=='Water'&&(!p.id||p.photoKey));
     selected=(seated&&table?.check?.lines[0])||items.find(p=>p.name===selected?.name)||packs.find(p=>p.name.includes('Gold')&&!p.unavailable)||items[0];
@@ -42,6 +46,7 @@ export function tastingMenu(dialog,practice,cue,{table,store,checkout,restore}={
   const preview=h('img.wura-photo',{alt:''}),copy=h('section.wura-desc',{'aria-live':'polite'});
   const expand=button('Enlarge',()=>{
     const full=host.classList.toggle('inspect');
+    if(full&&!seated&&selected?.id)merchantActivity(store,'product_view',selected.id);
     expand.textContent=full?'Back to menu':'Enlarge';
     expand.setAttribute('aria-expanded',String(full));
     sheet.hidden=full;
@@ -102,7 +107,7 @@ export function tastingMenu(dialog,practice,cue,{table,store,checkout,restore}={
   }
   function list(){
     const subset=tab==='All'?items:matchingDishes(items,tab,requested);
-    const options=subset.map(p=>h('button',{type:'button',dataset:{dish:p.name},onclick:()=>{cue?.('tap');choose(p);}},
+    const options=subset.map(p=>h('button',{type:'button',dataset:{dish:p.name},onclick:()=>{cue?.('tap');if(!seated&&p.id)merchantActivity(store,'product_view',p.id);choose(p);}},
       h('img',{src:p.id?p.photo||catalogThumbnail(p.photoKey||waakyeWura.logo):catalogThumbnail(p.photo),alt:''}),h('span',p.name.replace('Waakye ','').replace(' Pack','')),h('b',price(p))));
     grid.replaceChildren(...options);
     grid.scrollLeft=0;

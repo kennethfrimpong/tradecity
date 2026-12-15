@@ -133,7 +133,7 @@ export function beastRig(kind){
     diff.subVectors(b,a);o.scale.y=diff.length()+.033;
     o.quaternion.setFromUnitVectors(up,diff.normalize());
   }
-  function animate(t,speed,powered){
+  function animate(t,speed,powered,catchPose){
     const dt=Math.max(.001,Math.min(.068,t-(last??t-.016)));
     group.updateWorldMatrix(true,false);
     position.setFromMatrixPosition(group.matrixWorld);
@@ -157,6 +157,12 @@ export function beastRig(kind){
       jaw.rotation.x=.38+.22*Math.cos(3*t+side)+burst*(.3+.57*Math.sin(t*19+side));
       arm.rotation.x=.095*Math.cos(phase*6.283+side)+.25*burst;
       arm.rotation.y=side*(-.044+.093*Math.cos(t*2.2)+.356*burst);
+      if(catchPose){
+        const f=catchPose.grip;
+        arm.rotation.y=side*(.16+.50*f);
+        arm.rotation.x=-.18*f;
+        jaw.rotation.x=.87-.77*f;
+      }
     }
     for(const l of legs){
       const {side,j,toe,home,goal,start,parts}=l;

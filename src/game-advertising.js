@@ -2,7 +2,7 @@ import { h } from './business/kit.js';
 
 import { adPalettes, artworkUrl, hasCreative } from './ad-artwork.js';
 
-let rows=new Map(), refreshAt=0, loading;
+let rows=new Map(), refreshAt=0, loading, boundaryTimer;
 const subscribers=new Set();
 export const creativeFor=id=>rows.get(id);
 export function onCreativeChange(callback) {
@@ -14,8 +14,24 @@ export function refreshCreatives() {
   if(loading)return loading;
   loading=fetch('/api/ad-placements').then(async response=>{
     if(!response.ok)return;
-    const {placements}=await response.json();
+    const {placements,nextChangeMs,serverTime}=await response.json();
     if(!Array.isArray(placements))return;
+    clearTimeout(boundaryTimer);
+    // Use time relative to the server so a phone's time zone or clock skew
+    // cannot stretch a campaign. Retire expired images even while offline.
+    if(Number.isFinite(nextChangeMs)&&nextChangeMs>0&&nextChangeMs<=180_000){
+      const cutoff=Date.parse(serverTime)+nextChangeMs;
+      boundaryTimer=setTimeout(()=>{
+        let changed=false;
+        for(const [id,row] of rows)if(row.enabled&&row.endsAt&&Date.parse(row.endsAt)<=cutoff){
+          rows.set(id,{id,enabled:false,revision:-1});
+          changed=true;
+        }
+        refreshAt=0;
+        if(changed)for(const callback of subscribers)callback();
+        void refreshCreatives();
+      },nextChangeMs+25);
+    }
     const updated=new Map(placements.map(row=>{
       const previous=rows.get(row.id);
       return [row.id,previous?.revision===row.revision?previous:row];

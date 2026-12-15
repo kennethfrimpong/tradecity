@@ -199,13 +199,16 @@ export function playStation(scene,dialog,station,audio,resultMusic,match){
   }):[];
   const held=new Set(),abort=new AbortController();
   let side=0,depth=0;
-  const help={hockey:'Drag around your half · Rush into the puck',tennis:'Line up after the bounce · Up for topspin, down for cut',
+  const help={hockey:'Drag around your half · Rush into the puck',tennis:'Slide to line up · Auto return · Drive for speed',
     football:'Slide your rows · Kick with the highlighted row',hoops:'Swipe up or hold Shoot · Moving hoop from shot 3',beat:'Tap on the centre beat',
     darts:'Hold, steady and release · Finish on a double'}[k];
   dialog.dataset.sport='gallery';
   dialog.innerHTML='<section class="sport-scene"><div class="sport-top"><div><strong id="park-event-title"></strong><span></span></div><button>Leave</button></div><div class="sport-bottom"><div class="sport-help"></div><div class="sport-keys"><button>‹</button><button class="go"></button><button>›</button></div></div></section>';
   dialog.querySelector('strong').textContent=name;
   const [exit,left,action,right]=dialog.querySelectorAll('button');
+  left.setAttribute('aria-label','Move left');right.setAttribute('aria-label','Move right');
+  left.dataset.drive='left';right.dataset.drive='right';
+  dialog.firstChild.dataset.activity=k;
   const info=dialog.querySelector('span'),hint=dialog.querySelector('.sport-help');
   const keyboard=matchMedia('(pointer:fine)').matches;
   hint.textContent=help+(keyboard?(beat?' · Space':' · WASD / arrows + Space'):'');
@@ -267,7 +270,7 @@ export function playStation(scene,dialog,station,audio,resultMusic,match){
         const remote=view.pads[i];
         for(const axis of ['x','y','z'])pad[axis]+=(remote[axis]-pad[axis])*blend;
         if(i===frame.seat){
-          pad.x+=(side*(i?-1:1)*(tennis?.87:.64)-pad.x)*.78;
+          if(!tennis)pad.x+=(side*(i?-1:1)*.64-pad.x)*.78;
           if(!tennis)pad.z+=((i?-1:1)*Math.max(-1.16,Math.min(-.14,-.73+.44*depth+(view.strike[i]>.25?.45:0)))-pad.z)*.78;
         }
       }
@@ -409,7 +412,7 @@ export function playStation(scene,dialog,station,audio,resultMusic,match){
         while(bank>=1/120){
           bank-=1/120;
           if(darts)s.hold=pressed===null?0:s.clock-pressed;
-          const rate=k==='hockey'?61:darts?122:74;
+          const rate=tennis?44:k==='hockey'?61:darts?122:74;
           side=limit(side+(held.has('ArrowLeft')-held.has('ArrowRight'))/rate);
           depth=limit(depth+(held.has('ArrowUp')-held.has('ArrowDown'))/rate);
           s.power=pressed===null?0:1-Math.abs((s.clock-pressed)*1.23%2-1);

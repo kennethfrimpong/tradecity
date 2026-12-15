@@ -1049,5 +1049,11 @@ window.addEventListener('pageshow',event=>{if(event.persisted&&liveHome)render()
 if(new URLSearchParams(location.search).get('home')==='gallery')showDialog('concepts');
 if(liveHome){
   const params=new URLSearchParams(location.search);
-  if(params.get('hosting')==='1')showCityHosting(friendsDialog,params.get('checkout') ?? '');
+  const friend=params.get('friend');
+  if(friend && /^[A-Za-z0-9_]{3,24}$/.test(friend)){
+    const clean=new URL(location.href);
+    clean.searchParams.delete('friend');
+    history.replaceState(history.state,'',clean);
+    openFriends(friendsDialog,{username:friend});
+  }else if(params.get('hosting')==='1')showCityHosting(friendsDialog,params.get('checkout') ?? '');
 }

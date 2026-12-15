@@ -1,9 +1,9 @@
-import {api,cedis,clear,h} from './business/kit.js';
+import {api,shopPrice,clear,h} from './business/kit.js';
 import {mealNotice} from './wura-packs.js';
 
 export const postTreat=(path,body)=>api('/orders/treats/'+path,{method:'POST',body});
 const hint=text=>h('p.real-hint',text);
-const row=(name,value)=>h('li',h('span',name),h('b',cedis(value)));
+const row=(name,value)=>h('li',h('span',name),h('b',shopPrice(value)));
 
 export function senderPanel({body,footer,preview,store,items,summary,submit,back}){
   const current=()=>body.isConnected&&body.closest('dialog')?.open;
@@ -51,7 +51,7 @@ export function senderPanel({body,footer,preview,store,items,summary,submit,back
       clear(body,h('h2','Your friend accepted'),note,bill,
         hint('They chose '+t.fulfilment+'. Confirm this code with your friend before paying.'),
         h('strong.ww-match',t.matchCode),hint(mealNotice),problem);
-      clear(footer,cancel,action((preview?'Test pay ':'Pay ')+cedis(total),()=>submit({treatId:t.id,expectedTotal:total})));
+      clear(footer,cancel,action((preview?'Test pay ':'Pay ')+shopPrice(total),()=>submit({treatId:t.id,expectedCurrency:store.currency,expectedTotal:total})));
       return;
     }
     const link=new URL('/treat.html',location.origin);

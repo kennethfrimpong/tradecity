@@ -31,7 +31,7 @@ export function createLakesideGolfView(scene,player,goTo,leave,golfer,services){
   const readyToAim=()=>addressing||aerial;
   function choose(id){
     if(id==='putter'&&lie==='sand')return;
-    club=id;dirty=true;refresh();
+    club=id;dirty=true;setTools(false);refresh();
   }
   let addressing=false,aerial=false,assisted=false,gaugeStart=null,windup=null,replay=null,dirty=true;
   try{assisted=localStorage.getItem('tc.golf.oneTap')==='yes';}catch{}
@@ -39,7 +39,7 @@ export function createLakesideGolfView(scene,player,goTo,leave,golfer,services){
   const group=new THREE.Group();scene.add(group);
   const art=shotArt(group),geo=new THREE.SphereGeometry(ballRadius,16,12);
   const balls=['#fff9ea','#ffc950','#dba4fc','#76eee0'].map(color=>{
-    const ball=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color,roughness:.33}));group.add(ball);return ball;
+    const ball=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color,roughness:.33,emissive:color,emissiveIntensity:.36}));group.add(ball);return ball;
   });
   const holeLabel=h('strong'),phase=h('span',{role:'status'}),windLabel=h('span.golf-wind'),readout=h('output'),scores=h('ul');
   const bag=h('div.golf-bag',{'aria-label':'Club bag'},Object.entries(golfClubs).map(([id,c])=>{
@@ -73,8 +73,21 @@ export function createLakesideGolfView(scene,player,goTo,leave,golfer,services){
   const shape=button('Straight',()=>{curve=cycle(curve);dirty=true;refresh();});
   const rotation=button('Neutral spin',()=>{spin=cycle(spin);dirty=true;refresh();});
   const assist=button('One-tap swing',()=>{assisted=!assisted;gaugeStart=null;try{localStorage.setItem('tc.golf.oneTap',assisted?'yes':'no');}catch{}refresh();});
-  const meter=h('div.golf-meter',{'aria-hidden':'true'},h('i'),h('b'));
-  const swing=button('Start swing',begin);swing.className='lakeside-swing';
+  const meter=h('div.golf-meter',{'aria-hidden':'true'},h('b'));
+  const icon=path=>{
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    const line=document.createElementNS(svg.namespaceURI,'path');
+    line.setAttribute('d',path);svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.append(line);return svg;
+  };
+  const flag=icon('M7 20V3l11 4-11 4M4 21h7');
+  const mapIcon=icon('M2 5l7-2 6 3 7-2v15l-7 2-6-3-7 2zM9 3v15m6 3V6');
+  const clubIcon=icon('M19 2L9 19 Q8 22 4 21Q1 20 3 17L10 17M16 8l3-6');
+  const swingIcon=icon('M4 15a8 8 0 1 1 16 0M8 21h8M12 17v4M9 11l2 2 4-5');
+  const powerText=h('strong'),yardage=h('span'),bearing=h('span');
+  const stats=h('div.shot-data',powerText,yardage,bearing);
+  const clubText=h('strong');
+
+  const swing=button('Swing',begin);swing.className='lakeside-swing';
   const trim=(text,label,fn)=>{const b=button(text,fn);b.setAttribute('aria-label',label);return b;};
   const scoutTools=h('div.golf-zoom',trim('−','Zoom out',()=>zoomBy(.8)),zoomLevel,trim('+','Zoom in',()=>zoomBy(1.25)),zoom);
   overview.className='golf-map';approach.className='golf-return';
@@ -91,10 +104,39 @@ export function createLakesideGolfView(scene,player,goTo,leave,golfer,services){
     mark.hidden=cursor.z>1||cursor.z< -1||Math.abs(cursor.x)>.96||Math.abs(cursor.y)>.96;
     if(!mark.hidden)mark.style.transform='translate('+Math.round((1+cursor.x)*innerWidth/2)+'px,'+Math.round((1-cursor.y)*innerHeight/2)+'px)';
   }
+  const compact=matchMedia('(max-width: 700px), (max-height: 540px), (pointer:coarse)');
+  const menu=h('details.golf-round-menu',h('summary',{'aria-label':'Round options'},'•••'),
+    h('div',button('Walk course',()=>{menu.open=false;approach.click();}),h('strong','Scorecard'),h('ul'),button('Leave round',leave)));
+  const more=button('Club',()=>setTools(!element.hasAttribute('data-tools')));
+  more.className='golf-tools';
+  more.setAttribute('aria-label','Choose club and adjust shot');
+  more.setAttribute('aria-expanded','false');
+  function setTools(open){
+    element.toggleAttribute('data-tools',open);
+    more.setAttribute('aria-expanded',String(open));
+    if(!open)setting.open=false;
+  }
+  menu.addEventListener('toggle',()=>{if(menu.open)setTools(false);});
+  window.addEventListener('pointerdown',e=>{
+    if(!menu.contains(e.target))menu.open=false;
+    if(!element.contains(e.target))setTools(false);
+  },{...events,capture:true});
   const element=h('section.lakeside-golf',{'aria-label':'Lakeside Golf controls'},ballMark,pinMark,
-    h('div.lakeside-top',h('div.lakeside-hole',holeLabel,phase),h('div.lakeside-actions',button('Leave round',leave))),
-    h('div.lakeside-panel',h('div.golf-nav',approach,overview),scoutTools,h('div.golf-readings',readout,windLabel),bag,trims,meter,
-      h('div.lakeside-actions',swing,h('details.lakeside-card',h('summary','Scorecard'),scores)),keysHint,setting));
+    h('div.round-strip',flag,h('div.lakeside-hole',holeLabel,phase),menu),
+    h('div.golf-wind-dial',icon('M12 2l7 18-7-4-7 4z'),windLabel),
+    h('div.golf-nav',overview,approach),scoutTools,
+    h('div.club-dock',more,stats),h('div.swing-dial',swing,meter),
+    h('div.club-sheet',h('div.golf-readings',readout),bag,trims,setting),keysHint);
+  function updateReadings(){
+    powerText.textContent=power+'%';
+    bearing.textContent=angle+'°';
+    yardage.textContent=forecast.textContent.replace('Est. ','');
+    stats.dataset.warning=forecast.dataset.warning;
+    readout.textContent=golfClubs[club].name+' · '+power+'% · '+angle+'°';
+    element.style.setProperty('--power',power+'%');
+    const w=view?.wind?.[view?.hole];
+    if(w)windLabel.previousElementSibling.style.transform='rotate('+(w.angle-(lakesideHoles[view.hole].direction<0?180-angle:angle))+'deg)';
+  }
   document.body.append(element);document.body.dataset.lakesideRound='true';
   const cameraRig={position:new THREE.Vector3(),target:new THREE.Vector3(),up:new THREE.Vector3(0,1,0),golf:true,fov:55,far:520};
   const dest=new THREE.Vector3(),look=new THREE.Vector3();let cameraActive=false;
@@ -103,23 +145,29 @@ export function createLakesideGolfView(scene,player,goTo,leave,golfer,services){
     return stance(ballPoint(hole,...view.positions[seat]),Math.cos(angle*rad)*hole.direction,Math.sin(angle*rad));
   }
   function refresh(){
-    scoutTools.hidden=!aerial;zoomBy(1);zoom.textContent=detail?'Ball + pin':'Green';overview.textContent=aerial?'Back':'Course view';overview.setAttribute('aria-pressed',String(aerial));
+    element.toggleAttribute('data-aerial',aerial);
+    element.toggleAttribute('data-timing',gaugeStart!==null);
+    if(aerial||gaugeStart!==null||!addressing)setTools(false);
+    clubText.textContent=golfClubs[club].short;
+    more.replaceChildren(clubIcon,clubText);
+    scoutTools.hidden=!aerial;zoomBy(1);zoom.textContent=detail?'Ball + pin':'Green';overview.textContent=aerial?'Back':'Course view';overview.prepend(mapIcon);overview.setAttribute('aria-pressed',String(aerial));
     approach.textContent=addressing?'Walk course':'Go to ball';
     approach.classList.toggle('is-away',!addressing);
     const pt=bag.querySelector('[data-club=putter]');
     pt.disabled=lie==='sand';pt.title=pt.disabled?'Use a wedge in sand':'Putter';
-    swing.textContent=gaugeStart!==null?'Strike':club==='putter'?'Putt':assisted?'Swing':'Start swing';
+    swing.textContent=gaugeStart!==null?'Strike':club==='putter'?'Putt':'Swing';
+    swing.prepend(swingIcon);
     assist.setAttribute('aria-pressed',String(assisted));
     shape.textContent=curve===0?'Straight':curve>0?'Fade':'Draw';
     rotation.textContent=spin===0?'Neutral spin':spin>0?'Backspin':'Topspin';
     for(const b of bag.children)b.setAttribute('aria-pressed',String(b.dataset.club===club));
-    readout.textContent=golfClubs[club].name+' · '+power+'% · '+angle+'°';
+    updateReadings();
     meter.hidden=gaugeStart===null;
   }
   function timing(now){return (1-Math.cos((now-gaugeStart)/1100*2*Math.PI))*.5;}
   function begin(){
     if(!ready||windup||!addressing||services.driving()||services.paused())return;
-    aerial=false;
+    aerial=false;setTools(false);
     const now=performance.now();
     const timed=!assisted&&club!=='putter';
     if(timed&&gaugeStart===null){gaugeStart=now;refresh();return;}
@@ -195,12 +243,14 @@ export function createLakesideGolfView(scene,player,goTo,leave,golfer,services){
       angle=Math.round(Math.atan2(dz,dx)/rad*10)/10;lie=golfSurface(hole,x,z);club=golfClubFor(dist,lie);
       power=clamp(Math.round(dist/((golfClubs[club].carry+golfClubs[club].roll)*(lie==='sand'||lie==='rough'?.69:1))*100),1,100);
       const w=state.wind?.[state.hole];services.setWind(w);
-      windLabel.textContent=w?'Wind '+['E','SE','S','SW','W','NW','N','NE'][(Math.round(w.angle/45)+8)%8]+' '+w.speed+' m/s':'Calm';
+      windLabel.textContent=w?['E','SE','S','SW','W','NW','N','NE'][(Math.round(w.angle/45)+8)%8]+' '+w.speed+' m/s':'Calm';
       holeLabel.textContent=hole.name+' · '+(state.hole+1)+'/3 · Par '+hole.par;
       scores.replaceChildren(...state.cards.map((card,i)=>{
         const relative=card.reduce((sum,v,j)=>sum+v-lakesideHoles[j].par,0);
         return h('li',h('b',names[i]??'Player'),h('span',card.map((v,j)=>scoreName(v-lakesideHoles[j].par)).join(' · ')+(card.length?' · ':'')+fmt(relative)));
       }));
+      menu.querySelector('ul').replaceChildren(...Array.from(scores.children,row=>row.cloneNode(true)));
+      menu.open=false;setTools(false);
       if(state.last&&options.animate){
         const last=state.last,holeInfo=lakesideHoles[last.hole],sim=simulateGolfShot(holeInfo,last.start,last,true);
         const pre=state.mode==='npc'&&last.seat===1?(1000+(last.approach??0)):0;
@@ -250,6 +300,12 @@ export function createLakesideGolfView(scene,player,goTo,leave,golfer,services){
     if((driving||distance>3.2)&&addressing){addressing=false;gaugeStart=null;refresh();}
     const mode=driving?'driving':addressing||playing||windup||aerial?'shot':'walking';
     if(document.body.dataset.golfActivity!==mode)document.body.dataset.golfActivity=mode;
+    const hud=playing||windup?'flight':aerial?'map':!ready?'waiting':addressing?'aim':'walk';
+    if(element.dataset.hud!==hud){
+      element.dataset.hud=hud;
+      menu.querySelector('button').hidden=hud!=='aim';
+      if(hud!=='aim')setTools(false);
+    }
     approach.disabled=!ready||!!windup;swing.disabled=!ready||!addressing||!!windup;
 
     overview.disabled=!!playing||!!windup||driving;
@@ -262,7 +318,11 @@ export function createLakesideGolfView(scene,player,goTo,leave,golfer,services){
     const msg=playing?(now-playing.start<playing.pre?(playing.pre-(now-playing.start)>1000?'Akua walks to the ball':'Akua addresses the ball'):'Shot in play'):windup?'Swinging':
       (view.turn===seat?'':(names[view.turn]??'Opponent')+' · ')+golfSurface(activeHole,...active)+' · '+remaining.toFixed(remaining<10?1:0)+' m to pin · '+(height>=0?'↑':'↓')+Math.abs(height).toFixed(1)+' m · '+view.strokes[view.turn]+(view.strokes[view.turn]===1?' stroke':' strokes');
     const status=(playing?'':notice)+msg;if(phase.textContent!==status)phase.textContent=status;
-    if(gaugeStart!==null)meter.lastChild.style.left=timing(now)*100+'%';
+    if(gaugeStart!==null){
+      const t=timing(now);
+      meter.lastChild.style.transform='rotate('+(-135+270*t)+'deg)';
+      meter.classList.toggle('on-target',Math.abs(t-.75)<.07);
+    }
     balls.forEach((b,i)=>{
       b.visible=i<view.positions.length&&!view.done[i]&&(!playing||playing.last.hole===view.hole);
       if(b.visible)b.position.copy(ballPoint(hole,...view.positions[i]));
@@ -275,6 +335,7 @@ export function createLakesideGolfView(scene,player,goTo,leave,golfer,services){
       const end=sim.frames.at(-1),travel=Math.hypot(end[0]-start[0],end[2]-start[1]);
       forecast.textContent=sim.penalty?(sim.surface==='water'?'Water':'Out of bounds'):'Est. '+travel.toFixed(travel<15?1:0)+' m';
       forecast.dataset.warning=String(sim.penalty);
+      updateReadings();
     }
     art.tick(now);
     const shot=playing?.last;
@@ -295,6 +356,18 @@ export function createLakesideGolfView(scene,player,goTo,leave,golfer,services){
       if(!reduced.matches)art.trail(playing.hole,frames,playing.index,focus);
       dx=Math.cos(shot.angle*rad)*playing.hole.direction;dz=Math.sin(shot.angle*rad);
     }else art.clearTrail();
+    // Maintain a readable projected diameter. The collider and simulated trajectory stay regulation size.
+    const visibleBall=playing?.last.seat??seat;
+    for(let i=0;i<balls.length;i++){
+      const ball=balls[i];
+      if(!ball.visible)continue;
+      const d=services.camera.position.distanceTo(ball.position);
+      const pixels=compact.matches?12:8;
+      const desired=d*Math.tan((services.camera.fov||55)*rad/2)*pixels/Math.max(1,innerHeight);
+      const scale=i===visibleBall&&!aerial&&(playing||!view.done[i])?clamp(desired/ballRadius,1,compact.matches?5:3):1;
+      ball.scale.setScalar(scale);
+      ball.position.y+=(scale-1)*ballRadius;
+    }
     const portrait=innerWidth<innerHeight*.85;
     cameraRig.fov=portrait&&!aerial?62:55;
     pinMark.hidden=ballMark.hidden=true;

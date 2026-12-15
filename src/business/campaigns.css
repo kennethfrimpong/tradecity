@@ -1,0 +1,26 @@
+.flight-root{margin-block:16px 24px;display:grid;gap:18px;min-width:0}
+.flight-root .stack{display:grid;gap:10px;min-width:0}
+.flight-root :is(h2,p){margin:0}
+.flight-root .board{padding:18px}
+.flight-compose,.flight-form,.flight-card{display:grid;gap:16px;min-width:0}
+.flight-compose{grid-template-columns:minmax(190px,2fr) minmax(0,3fr)}
+.flight-form{grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}
+.flight-form :is(input,select){width:100%;min-height:44px;max-width:100%;min-width:0;font-size:16px}
+.flight-form .field{min-width:0}
+.flight-actions,.flight-list{display:flex;flex-wrap:wrap;align-items:center;gap:10px;grid-column:1/-1}
+.flight-actions:empty,.flight-list:empty{display:none}
+.flight-actions>strong{margin-right:auto}
+.flight-preview{display:grid;gap:12px;align-content:center;text-align:center;background:var(--ui-surface-2);padding:12px}
+.flight-root :is(img,canvas){display:block;width:100%;object-fit:contain;max-height:290px}
+.flight-card{grid-template-columns:minmax(110px,22%) minmax(0,1fr) auto;align-items:center;overflow-wrap:anywhere}
+.flight-card :is(img,canvas){max-height:142px}
+.flight-card>div:last-child{text-align:end}
+@media(max-width:780px){
+  .flight-compose,.flight-card{grid-template-columns:minmax(0,1fr)}
+  .flight-card>div:last-child{display:flex;align-items:center;flex-wrap:wrap;text-align:start}
+  .flight-preview canvas{max-height:160px}
+}
+@media(max-width:520px){
+  .flight-form{grid-template-columns:minmax(0,1fr)}
+  .flight-root .board{padding:14px}
+}

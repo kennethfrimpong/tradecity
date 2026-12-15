@@ -176,7 +176,7 @@ export function createStreetRides(send, markActive) {
       }
       if(ride.phase==='moving'){
         if(travel(ride,dt,!ride.driver||(ride.throttle&&now-ride.inputAt<600),room)){
-          finish(ride,'Arrived at '+rideStops[ride.to].name+' · '+(rideFare(ride.from,ride.to)/100).toFixed(2)+' cedis demo fare',true);
+          finish(ride,'Arrived at '+rideStops[ride.to].name+' · Demo ride complete',true);
           continue;
         }
       }

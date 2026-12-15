@@ -1,3 +1,4 @@
+import {applicationForm,merchantReport} from './merchant-tools.js';
 import { vendorDesk } from './vendor-voice.js';
 // TradeCity for vendors: the orders coming in from the street, the products on sale, the
 // store's hours, pickup and delivery, and sales. Works on a phone at the counter.
@@ -7,7 +8,7 @@ import { themeLabel } from '../ui-theme.js';
 import { tradeCityMark } from '../tradecity-mark.js';
 import { uploadedThumbnail } from '../store-photos.js';
 import './vendor-dashboard.css';
-import { api, ago, ask, busy, cedis, clear, clock, field, forInput, h, sheet, STATUS, statusChip, toast, toggle, toPesewas, signInBrand, signInCard } from './kit.js';
+import { api, ago, ask, busy, shopPrice, clear, clock, field, forInput, h, sheet, STATUS, statusChip, toast, toggle, toPesewas, signInBrand, signInCard } from './kit.js';
 
 const app = document.getElementById('app');
 document.body.classList.add('vendor-dashboard');
@@ -17,7 +18,7 @@ const MODES = {
   split: 'Paystack pays your share straight to your account; TradeCity’s commission is taken at payment.',
   own: 'Payments go into your own Paystack account. TradeCity sends a monthly statement for its commission.',
 };
-let me, vendorId, info, tab = 'orders', list = 'new', counts = { new: 0, active: 0 }, heardNew = null, timer = null;
+let me, vendorId, info, tab = 'orders', list = 'new', counts = { new: 0, active: 0 }, heardNew = undefined, timer = null;
 let closeDesk, renderVersion=0;
 const catalog={query:'',filter:'all'};
 const main = h('main');
@@ -25,13 +26,18 @@ const main = h('main');
 // ── Start ──────────────────────────────────────────────────────────────────────────────────
 async function start() {
   me = await api('/auth/me');
+  const apply=me.vendorApplications&&!me.vendors.length;
+  if(apply&&me.user&&(!me.preview||me.emailSignIn&&me.user.email&&!me.user.email.endsWith('@example.test'))){
+    return applicationForm(app,me,signOut,start);
+  }
   if (me.preview && !me.vendors.length) {
     const button = h('button.primary', { onclick: () => busy(button, async () => {
       await api('/auth/preview', { method: 'POST', body: { role: 'vendor' } });
       await start();
     }).catch(() => {}) }, 'Open demo store');
     return clear(app, h('section.signin.board', signInBrand(), h('h1', 'Try the vendor dashboard'),
-      h('p', 'This shared demo store receives orders placed in the preview. Use sample details.'), button));
+      h('p', 'This shared demo store receives orders placed in the preview. Use sample details.'),button,
+      apply&&me.emailSignIn?h('button.secondary',{onclick:()=>signInCard(app,{title:'Apply for a store',emailOnly:true,intro:'Verify the email that will own this shop.',onSignedIn:start})},'Apply for a store'):null));
   }
   if (!me.user) return signInCard(app, { title: 'Your store on TradeCity', intro: 'Sign in with the phone number or email TradeCity has for your store.', onSignedIn: start });
   const wanted = Number(new URLSearchParams(location.search).get('vendor'));
@@ -55,7 +61,7 @@ function frame() {
       me.vendors.map(v => h('option', { value: v.id, selected: v.id === vendorId }, v.name)))
     : h('span.store', info.store.name);
   const tabs = h('nav.tabs', { 'aria-label': 'Sections' },
-    [['orders', 'Orders'], ['products', 'Products'], ['store', 'Store'], ['voice', 'Voice desk'], ['sales', 'Sales']].map(([key, label]) =>
+    [['orders', 'Orders'], ['products', 'Products'], ['store', 'Store'], ['voice', 'Voice desk'], ['sales', 'Sales'], ['insights','Insights']].map(([key, label]) =>
       h('button', { dataset: { tab: key }, onclick: () => show(key) }, label, key === 'orders' ? h('span.badge', { hidden: true }) : null)));
   clear(app, h('header.topbar', h('div.vendor-topbar-inner',
     h('div.vendor-brand', h('img.vendor-brand-mark', { src: tradeCityMark, alt: '', width: 29, height: 29 }),
@@ -69,7 +75,7 @@ const chipSlot = h('span'), notice = h('div.vendor-notice');
 function paintStatus() {
   const live = info.store.status === 'live', paused = info.store.status === 'paused';
   clear(chipSlot, statusChip(live ? 'live' : paused ? 'paused' : 'draft'));
-  clear(notice, me.preview ? h('div.callout.warn', 'Shared demo store · Simulated payments') : live ? null : h('div.callout.warn',
+  clear(notice, me.preview && live ? h('div.callout.warn', 'Preview store · Simulated payments') : live ? null : h('div.callout.warn',
     paused ? 'Your store is paused: shoppers can’t order right now. Contact TradeCity to reopen.' : 'Your store isn’t live in the street yet. Add your products and store details; TradeCity will switch it on.'));
 }
 function show(next) {
@@ -79,7 +85,7 @@ function show(next) {
   clear(main,h('p.muted',{role:'status'},'Loading…'));
   if (next !== 'store') loadInfo().then(paintStatus, () => {});
   for (const b of app.querySelectorAll('.tabs button')) b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false');
-  const task=({ orders: ordersTab, products: productsTab, store: storeTab, voice: () => { closeDesk=vendorDesk(main,vendorId,text=>{chime();toast(text);}); }, sales: salesTab })[tab]();
+  const task=({ orders: ordersTab, products: productsTab, store: storeTab, voice: () => { closeDesk=vendorDesk(main,vendorId,text=>{chime();toast(text);}); }, sales: salesTab, insights:()=>merchantReport(main,vendorId,me.preview&&me.emailSignIn&&info.role==='owner'&&me.user.email&&!me.user.email.endsWith('@example.test')) })[tab]();
   const version=renderVersion;
   task?.catch(error=>{
     if(version===renderVersion)clear(main,h('p.empty',{role:'alert'},error.message),h('button.secondary',{onclick:()=>show(next)},'Try again'));
@@ -100,34 +106,46 @@ function chime() {
     o.connect(g).connect(audio.destination); o.start(now + i * .14); o.stop(now + i * .14 + .55);
   }
 }
+let pollVersion=0;
 async function poll() {
+  const version=++pollVersion;
   clearTimeout(timer);
   try {
-    const r = await api(`/vendor/${vendorId}/orders?list=new`);
-    counts = r.counts;
-    if (heardNew !== null && counts.new > heardNew) { chime(); toast(`New order! ${counts.new} waiting.`); if (tab === 'orders') ordersTab(); }
-    heardNew = counts.new;
+    const r = await api(`/vendor/${vendorId}/queue`);
+    if(version!==pollVersion)return;
+    const arrived=heardNew!==undefined&&r.latest&&r.latest!==heardNew&&r.counts.new>0;
+    const changed=counts.new!==r.counts.new||counts.active!==r.counts.active;
+    counts=r.counts;
+    heardNew=r.latest;
+    if(arrived){chime();toast(`New order! ${counts.new} waiting.`);}
+    if((changed||arrived)&&tab==='orders')void ordersTab().catch(error=>toast(error.message,'error'));
     const badge = app.querySelector('.tabs .badge');
     if (badge) { badge.textContent = counts.new; badge.hidden = !counts.new; }
     document.title = counts.new ? `(${counts.new}) New orders · TradeCity` : 'TradeCity for vendors';
   } catch (error) { if (error.status === 401) return location.reload(); }
-  timer = setTimeout(poll, 10_000);
+  if(version===pollVersion)timer = setTimeout(poll, 10_000);
 }
 
 // ── Orders ─────────────────────────────────────────────────────────────────────────────────
+let fulfilment='',offset=0;
 async function ordersTab() {
   if(tab!=='orders')return;
   const version=++renderVersion;
-  const r = await api(`/vendor/${vendorId}/orders?list=${list}`);
+  const r = await api(`/vendor/${vendorId}/orders?list=${list}&fulfilment=${fulfilment}&offset=${offset}`);
   if(version!==renderVersion)return;
   counts = r.counts;
   const seg = h('div.segmented', { role: 'group', 'aria-label': 'Which orders' },
     [['new', `New${counts.new ? ` (${counts.new})` : ''}`], ['active', `In progress${counts.active ? ` (${counts.active})` : ''}`], ['done', 'Done']].map(([key, label]) =>
-      h('button', { 'aria-pressed': String(list === key), onclick: () => { list = key; ordersTab(); } }, label)));
+      h('button', { 'aria-pressed': String(list === key), onclick: () => { list = key; offset=0; ordersTab(); } }, label)));
   const empty = { new: 'No new orders right now. They’ll appear here with a chime.', active: 'Nothing in progress.', done: 'No finished orders yet.' }[list];
-  clear(main, seg, r.orders.length ? h('div.cards', r.orders.map(o =>
+  const channel=h('select',{'aria-label':'Fulfilment',onchange:e=>{fulfilment=e.target.value;offset=0;ordersTab();}},
+    [['','All orders'],['pickup','Pickup'],['delivery','Delivery']].map(([value,label])=>h('option',{value,selected:value===fulfilment},label)));
+  const nav=h('div.vendor-queue-tools',channel,
+    offset?h('button.secondary',{onclick:()=>{offset=Math.max(0,offset-100);ordersTab();}},'Previous'):null,
+    r.more?h('button.secondary',{onclick:()=>{offset+=100;ordersTab();}},'Next 100'):null);
+  clear(main, seg, nav, r.orders.length ? h('div.cards', r.orders.map(o =>
     h(`button.card${o.status === 'paid' ? '.new' : ''}`, { onclick: () => openOrder(o.code) },
-      h('div.row', h('strong', o.code), h('b', cedis(o.total))),
+      h('div.row', h('strong', o.code), h('b', shopPrice(o.total))),
       h('div.row', h('span', `${o.items} item${o.items === 1 ? '' : 's'} · ${o.fulfilment === 'pickup' ? 'Pickup' : `Delivery${o.zone ? ' · ' + o.zone : ''}`}`), statusChip(o.status)),
       h('small.muted', `Paid ${o.paidAt ? ago(o.paidAt) : '—'}`)))) : h('p.empty', empty));
 }
@@ -155,10 +173,10 @@ async function openOrder(code) {
     }[o.status] ?? [];
     clear(body,
       h('div.row', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:12px' }, statusChip(o.status), h('small.muted', `Placed ${clock(o.createdAt)}`)),
-      h('ul.lines', o.items.map(i => h('li', h('span', `${i.qty} × ${i.name}${i.unit ? ` (${i.unit})` : ''}`), h('span', cedis(i.price * i.qty)))),
-        o.deliveryFee ? h('li', h('span', `Delivery · ${o.zone}`), h('span', cedis(o.deliveryFee))) : null,
-        h('li.total', h('span', 'Total paid'), h('span', cedis(o.total)))),
-      o.vendorShare !== null ? h('p.muted', { style: 'margin-top:8px' }, `You receive ${cedis(o.vendorShare)} (TradeCity commission ${cedis(o.commission)}${o.fees ? `, Paystack fee ${cedis(o.fees)}` : ''}).`) : null,
+      h('ul.lines', o.items.map(i => h('li', h('span', `${i.qty} × ${i.name}${i.unit ? ` (${i.unit})` : ''}`), h('span', shopPrice(i.price * i.qty)))),
+        o.deliveryFee ? h('li', h('span', `Delivery · ${o.zone}`), h('span', shopPrice(o.deliveryFee))) : null,
+        h('li.total', h('span', 'Total paid'), h('span', shopPrice(o.total)))),
+      o.vendorShare !== null ? h('p.muted', { style: 'margin-top:8px' }, `You receive ${shopPrice(o.vendorShare)} (TradeCity commission ${shopPrice(o.commission)}${o.fees ? `, Paystack fee ${shopPrice(o.fees)}` : ''}).`) : null,
       h('div.contact',
         h('b', o.fulfilment === 'pickup' ? 'Pickup at your store' : `Deliver to ${o.zone}`),
         o.address ? h('span', o.address) : null,
@@ -195,7 +213,7 @@ async function productsTab() {
     clear(matches,visible.length ? h('div.cards', visible.map(p => h(`button.card.product${p.active ? '' : '.off'}`, { onclick: () => editProduct(p) },
       p.photoUrl ? h('img', { loading: 'lazy', decoding: 'async', src: uploadedThumbnail(p.photoUrl), alt: '' }) : h('span.noimg'),
       h('div', h('strong', p.name), h('div.muted', [p.unit, p.stock === null ? null : `${p.stock} in stock`, p.active ? null : 'hidden'].filter(Boolean).join(' · '))),
-      h('b', cedis(p.price))))) : products.length?
+      h('b', shopPrice(p.price))))) : products.length?
       h('p.empty','No matching products. ',h('button.link',{onclick:()=>{search.value='';filter.value='all';refresh();}},'Clear filters')):
       h('p.empty','Add a product to put it on your shop’s menu board.'));
   }
@@ -238,7 +256,7 @@ function editProduct(p) {
   const form = h('form.stack', { onsubmit: async e => {
     e.preventDefault();
     const pesewas = toPesewas(price.value);
-    if (!pesewas) return toast('Enter the price in cedis, like 12 or 12.50.', 'error');
+    if (!pesewas) return toast('Enter the price in GHS, like 12 or 12.50.', 'error');
     const body = { name: name.value, unit: unit.value, price: pesewas, stock: tracked.checked ? Number(stock.value || 0) : null, kind: kind.value,
       description: description.value || null, active: active.checked, photo };
     await busy(save, async () => {
@@ -248,7 +266,7 @@ function editProduct(p) {
     });
   } },
     h('div.photo-pick', preview, field('Photo', pick, 'A clear photo sells. It’s resized for you.')),
-    field('Name', name), h('div.grid2', field('Price (₵)', price), field('Size or unit', unit)),
+    field('Name', name), h('div.grid2', field('Price (GHS)', price), field('Size or unit', unit)),
     h('div.grid2', h('div.stack', h('label.toggle', tracked, h('span', 'Track stock')), stock), field('Type', kind)),
     field('Description (optional)', description),
     h('label.toggle', active, h('span', 'On sale (shown in the street)')),
@@ -320,7 +338,7 @@ async function storeTab() {
   const notify = h('input', { type: 'tel', value: info.notifyPhone ?? '', placeholder: '024 123 4567' });
   const saveOrdering = h('button.secondary', { onclick: async e => {
     const min = minOrder.value.trim() ? toPesewas(minOrder.value) : 0;
-    if (min === null) return toast('Enter the minimum order in cedis.', 'error');
+    if (min === null) return toast('Enter the minimum order in GHS.', 'error');
     await busy(e.currentTarget, async () => {
       await settings({ pickupEnabled: pickupOn.checked, pickupAddress: pickupAddress.value || null, pickupNotes: pickupNotes.value || null,
         deliveryEnabled: deliveryOn.checked, minOrder: min, notifyPhone: notify.value || null });
@@ -331,7 +349,7 @@ async function storeTab() {
   const team=owner?await teamSection():null;
   if(version!==renderVersion)return;
   const zones = h('div.cards', s.delivery.zones.map(z => h('button.card', { onclick: () => editZone(z) },
-    h('div.row', h('strong', z.name), h('b', cedis(z.fee))), h('small.muted', [z.eta, z.active ? null : 'off'].filter(Boolean).join(' · ') || ' '))));
+    h('div.row', h('strong', z.name), h('b', shopPrice(z.fee))), h('small.muted', [z.eta, z.active ? null : 'off'].filter(Boolean).join(' · ') || ' '))));
 
   clear(main,
     h('section.board.stack', h('h2', 'Orders'), accepting, h('p.muted', s.open ? 'Open now by your hours.' : 'Closed now by your hours — shoppers can browse but not order.')),
@@ -344,7 +362,7 @@ async function storeTab() {
       h('label.toggle', deliveryOn, h('span', 'You deliver')),
       h('div.section-head', h('h3', 'Delivery areas and fees'), h('button.link', { onclick: () => editZone(null) }, '+ Add area')),
       s.delivery.zones.length ? zones : h('p.empty', 'No delivery areas yet.'),
-      h('div.grid2', field('Minimum order (₵)', minOrder, 'Leave empty for none'), field('Text new orders to', notify, 'A Ghana number')),
+      h('div.grid2', field('Minimum order (GHS)', minOrder, 'Leave empty for none'), field('Text new orders to', notify, 'A Ghana number')),
       h('div', saveOrdering)),
     owner ? profileSection() : null,
     team,
@@ -391,14 +409,14 @@ function editZone(z) {
   const dialog = sheet(z ? 'Delivery area' : 'New delivery area', h('form.stack', { onsubmit: async e => {
     e.preventDefault();
     const pesewas = toPesewas(fee.value);
-    if (pesewas === null) return toast('Enter the delivery fee in cedis.', 'error');
+    if (pesewas === null) return toast('Enter the delivery fee in GHS.', 'error');
     const body = { name: name.value, fee: pesewas, eta: eta.value || null, active: active.checked };
     await busy(save, async () => {
       if (z) await api(`/vendor/${vendorId}/zones/${z.id}`, { method: 'PATCH', body });
       else await api(`/vendor/${vendorId}/zones`, { method: 'POST', body });
       dialog.close(); storeTab();
     });
-  } }, field('Area', name), h('div.grid2', field('Delivery fee (₵)', fee), field('How long', eta)), h('label.toggle', active, h('span', 'Delivering here')),
+  } }, field('Area', name), h('div.grid2', field('Delivery fee (GHS)', fee), field('How long', eta)), h('label.toggle', active, h('span', 'Delivering here')),
     h('div.actions', save, z ? h('button.danger', { type: 'button', onclick: async e => busy(e.currentTarget, async () => {
       await api(`/vendor/${vendorId}/zones/${z.id}`, { method: 'DELETE' }); dialog.close(); storeTab();
     }) }, 'Delete') : null)));
@@ -413,16 +431,16 @@ async function salesTab() {
   const stat = (label, value, cls = '') => h(`div.stat${cls}`, h('small', label), h('b', value));
   clear(main,
     h('h2', 'Sales'),
-    h('div.stats', stat('Orders', s.orders), stat('Shoppers paid', cedis(s.gross)), stat('Commission', cedis(s.commission)), stat('Paystack fees', cedis(s.fees)), stat('Yours', cedis(s.share), '.sun')),
+    h('div.stats', stat('Orders', s.orders), stat('Shoppers paid', shopPrice(s.gross)), stat('Commission', shopPrice(s.commission)), stat('Paystack fees', shopPrice(s.fees)), stat('Yours', shopPrice(s.share), '.sun')),
     s.managed.earned || s.managed.payouts.length ? [
       h('h2.section-head', 'Payouts from TradeCity'),
-      h('div.stats', stat('Earned', cedis(s.managed.earned)), stat('Paid to you', cedis(s.managed.paidOut)), stat('Owed to you', cedis(s.managed.owed), '.sun')),
-      s.managed.payouts.length ? h('ul.lines', { style: 'margin-top:12px' }, s.managed.payouts.map(p => h('li', h('span', `${clock(p.paidAt)} · ${p.method}${p.reference ? ' · ' + p.reference : ''}`), h('b', cedis(p.amount))))) : null,
+      h('div.stats', stat('Earned', shopPrice(s.managed.earned)), stat('Paid to you', shopPrice(s.managed.paidOut)), stat('Owed to you', shopPrice(s.managed.owed), '.sun')),
+      s.managed.payouts.length ? h('ul.lines', { style: 'margin-top:12px' }, s.managed.payouts.map(p => h('li', h('span', `${clock(p.paidAt)} · ${p.method}${p.reference ? ' · ' + p.reference : ''}`), h('b', shopPrice(p.amount))))) : null,
     ] : null,
     s.statements.length ? [
       h('h2.section-head', 'Commission statements'),
       h('p.muted', 'Payments went to your own Paystack account. This is TradeCity’s commission on them, month by month.'),
-      h('ul.lines', s.statements.map(st => h('li', h('span', st.period, ' ', h('span.chip', { 'aria-label': 'Statement status' }, { open: 'Open', invoiced: 'Invoiced', paid: 'Paid' }[st.status] ?? st.status)), h('b', cedis(st.amount))))),
+      h('ul.lines', s.statements.map(st => h('li', h('span', st.period, ' ', h('span.chip', { 'aria-label': 'Statement status' }, { open: 'Open', invoiced: 'Invoiced', paid: 'Paid' }[st.status] ?? st.status)), h('b', shopPrice(st.amount))))),
     ] : null,
     info.store.payoutMode === 'split' ? h('p.muted', { style: 'margin-top:14px' }, 'Paystack settles your share straight to your account, usually the next working day.') : null);
 }

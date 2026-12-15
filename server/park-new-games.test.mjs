@@ -3,7 +3,6 @@ import { test } from 'node:test';
 import { createParkEvents } from './park-events.mjs';
 import { createRecreationBoard } from './recreation-board.mjs';
 import { eventSnapshot, playEvent, startEvent } from '../src/park-event-rules.js';
-import { marketBot,marketCard } from '../src/kite-calabash-rules.js';
 import { dotsBot } from '../src/dots-rules.js';
 import { golfBot,golfHoles,maxPutts } from '../src/park-golf-rules.js';
 import { poolBot,poolSpeed,poolSurface,poolTable } from '../src/park-pool-rules.js';
@@ -30,35 +29,6 @@ function fixture(game,total=2){
       return players[0].parkEvent.state;
     }};
 }
-test('four people can play Kite & Calabash while every private card stays with its owner',()=>{
-  const {players,packet,start,send,results}=fixture('kite-calabash',5);
-  const state=start();
-  assert.equal(state.hands.length,4);
-  assert.match(packet(players[4],'park-note').reason,/in use/);
-  for(const [seat,p] of players.slice(0,4).entries()){
-    const update=packet(p).state;
-    assert.equal(update.bag,undefined);
-    assert.equal(update.hands,undefined);
-    assert.equal(update.discard,undefined);
-    assert.deepEqual(update.hand,state.hands[seat]);
-  }
-  const spectator=eventSnapshot(state,null,30000);
-  assert.equal(spectator.hand,undefined);
-  send(players[1],'move',{kind:'card',card:state.hands[0][0],revision:0});
-  assert.equal(state.revision,0);
-  const rng=randomSource(23);
-  for(let i=0;i<150&&state.winner===null;i++){
-    const turn=state.turn,revision=state.revision,command=marketBot(state,turn);
-    send(players[turn],'move',{...command,revision});
-    send(players[turn],'move',{...command,revision});
-    assert.equal(state.revision,revision+1);
-  }
-  assert.notEqual(state.winner,null);
-  assert.equal(results.length,1);
-  assert.equal(new Set([...state.hands.flat(),...state.bag,...state.discard,...state.market.filter(id=>id!==null)]).size,36);
-  assert.ok(marketCard(state.discard.at(-1)));
-});
-
 test('a closed box awards a point and an extra turn, then all boxes decide the winner',()=>{
   const rng=randomSource(17);
   const state=startEvent('dots','npc',0,rng);

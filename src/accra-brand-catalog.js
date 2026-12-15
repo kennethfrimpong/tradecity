@@ -13,7 +13,7 @@ const nkutoGalleries = {
   'nkuto-tea-tree-and-honey-350g': ['2022/01/img_4072.png','2022/01/img_4073.png','2022/01/img_4049.png'],
 };
 export const nkutoHaven = {
-  name: 'Nkuto Haven', category: 'Ghanaian shea skincare', color: '#71502e',
+  name: 'Nkuto Haven', currency: 'GHS', category: 'Ghanaian shea skincare', color: '#71502e',
   serviceArea: { scope: 'global' },
   accent: '#f4c557', logo: 'nkuto-logo-light', logoWide: true, source: nkutoOrigin + '/shop/',
   catalog: [
@@ -34,7 +34,7 @@ export const nkutoHaven = {
 };
 
 export const waakyeWura = {
-  name: 'Waakye Wura', category: 'Waakye & rice meals', color: '#c81025',
+  name: 'Waakye Wura', currency: 'GHS', category: 'Waakye & rice meals', color: '#c81025',
   serviceArea: { scope: 'city', name: 'Accra' },
   accent: '#ffffff', logo: 'waakye-wura-logo',
   catalog: [
@@ -53,7 +53,7 @@ export const waakyeWura = {
 };
 
 export const sipsAndMunchies = {
-  name: 'Sips & Munchies', category: 'Fresh drinks & yogurt', color: '#1b6153',
+  name: 'Sips & Munchies', currency: 'GHS', category: 'Fresh drinks & yogurt', color: '#1b6153',
   accent: '#dbed79',
   catalog: [
     ['Tigernut Juice', 'Chilled bottle'],

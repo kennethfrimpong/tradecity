@@ -11,7 +11,7 @@ export const h5AdRoutes: Route = (app, { config, sql }) => {
         where user_id = ${user.id} and paid_at is not null and refunded_at is null
         union all
         select 1 from boutique_receipts
-        where user_id = ${user.id} and paid_at is not null
+        where user_id = ${user.id} and paid_at is not null and returned_at is null
         union all
         select 1 from orders
         where user_id = ${user.id} and paid_at is not null and status <> 'refunded'

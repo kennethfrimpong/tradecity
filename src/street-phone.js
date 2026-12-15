@@ -1,5 +1,5 @@
 import catalog from '../commerce/src/boutique-catalog.json';
-import { cedis, clear, h } from './business/kit.js';
+import { usd, clear, h } from './business/kit.js';
 import { createHandset } from './handset.js';
 import { drawDistrictMap } from './district-map.js';
 import './street-phone.css';
@@ -41,5 +41,5 @@ export function createStreetPhone({dialog,player,garage,track,openVehicles,hands
 
 export function vehicleOffer(type) {
   const item=vehicleItems.find(entry=>entry.type===type);
-  return item&&{id:item.id,name:item.name,cost:cedis(item.price)};
+  return item&&{id:item.id,name:item.name,cost:usd(item.usdCents)};
 }

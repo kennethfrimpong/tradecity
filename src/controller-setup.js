@@ -80,7 +80,7 @@ export function controllerPanel() {
       ['Sports','Left stick to aim or steer. Hold and release '+mapping.sprint+' to shoot or bowl.'],
       ['Racing',mapping.sprint+' gas · '+mapping.brake+' brake · '+mapping.map+' camera (kart)'],
       ['Golf',mapping.talk+' ball · '+mapping.map+' course · Right stick zoom · Shoulders change club · '+mapping.menu+' leaves the round'],
-      ['City Hunter',mapping.confirm+' tag · '+mapping.back+' crouch · '+mapping.talk+' power · '+mapping.map+' climb · '+mapping.assist+' rally · '+mapping.menu+' round menu'],
+      ['City Hunter',mapping.confirm+' tag · '+mapping.back+' crouch · '+mapping.talk+' power · '+mapping.map+' climb · '+mapping.assist+' rally · '+mapping.brake+' size · '+mapping.menu+' round menu'],
     ].flatMap(([control, effect])=>[h('dt',control),h('dd',effect)]));
   }
   function checks() {

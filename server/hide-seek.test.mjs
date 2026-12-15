@@ -54,6 +54,9 @@ test('tags respect solid cover and crouch height and never work by sending a tar
   a.at=pose(23.65,31);b.at=pose(24.65,31);
   step(230);game.receive(a,{t:'seek-tag',target:c.id});
   assert.equal(room.hunt.players.get(b).tagged,true);
+  assert.equal(last(a,'seek-captured').target,b.id);
+  assert.equal(last(b,'seek-captured').incoming,true);
+  assert.equal(last(c,'seek-captured'),undefined);
   assert.equal(huntVoicePair(a,b),false);
   assert.equal(huntVoicePair(b,c),false);
   assert.equal(huntCanSend(a,b),false);
@@ -273,4 +276,66 @@ test('web can be dodged, has recovery, and only lands on a visible target',()=>{
   b.at=pose(27.45,31);step(3000);cast();step(tell.duration-1);
   assert.equal(a.hunt.phase,'seeking');step(1);
   assert.equal(a.hunt.phase,'finished');
+});
+
+test('sizes are round scoped, authoritative and limited to hunters',()=>{
+  const {game,players:[a,b],join,start,step}=fixture();
+  join(a,b);start();
+  const size=(who,value)=>game.receive(who,{t:'seek-size',size:value});
+  const shown=viewer=>last(viewer,'seek-state').hunters.find(h=>h.id===a.id)?.size;
+  size(a,'small');assert.equal(shown(a),'big');
+  step(hideTime+1);
+  for(const value of [null,[],['small'],'giant','constructor',2])size(a,value);
+  size(b,'small');
+  assert.equal(shown(a),'big');assert.equal(a.hunt.players.get(b).size,'big');
+  size(a,'small');assert.equal(shown(b),'small');
+  size(a,'big');assert.equal(shown(a),'small');
+  step(510);size(a,'normal');assert.equal(shown(b),'normal');
+  step(510);size(a,'big');assert.equal(shown(a),'big');
+});
+
+test('shorter tags and automatic indoor fit leave full reach available only to giants',async()=>{
+  const {hunterScale}=await import('../src/hide-seek-layout.js');
+  assert.equal(hunterScale('big',0,0),.42);
+  assert.equal(hunterScale('small',0,0),.25);
+  assert.equal(hunterScale('normal',...seekerStart),.42);
+  assert.equal(hunterScale('big',...seekerStart),1);
+  const {game,players:[a,b],join,start,step}=fixture();
+  join(a,b);start();step(hideTime+1);
+  b.at=pose(a.at[0]+1.48,a.at[2]);
+  game.receive(a,{t:'seek-size',size:'small'});step(550);
+  assert.equal(last(a,'seek-tag-ready').enabled,false);
+  game.receive(a,{t:'seek-size',size:'normal'});step(550);
+  assert.equal(last(a,'seek-tag-ready').enabled,true);
+});
+
+test('NPC hiders settle out of sight and relocate when the hunter rounds cover',()=>{
+  const {game,players:[a],step}=fixture();
+  game.receive(a,{t:'seek-practice',role:'seeker',kind:'crab'});
+  for(let i=0;i<200;i++)step(100);
+  const bots=[...a.hunt.players.keys()].filter(p=>p.bot);
+  for(const bot of bots){
+    assert.equal(canSeeHuntPlayer([...a.at,2.77],bot.at,600),false);
+    assert.equal(bot.at[5],crouchPose<<1);
+  }
+  const bot=bots[0],old=bot.at.slice();
+  a.at=pose(old[0]+.1,old[2]);
+  step(100);
+  assert.ok(bot.at[4]>4);
+  for(let i=0;i<25;i++)step(100);
+  assert.ok(Math.hypot(bot.at[0]-old[0],bot.at[2]-old[2])>5);
+});
+
+test('a player can step off an upper deck and land, without floating or going back up',()=>{
+  const {players:[a,b],join,start,step,game,now}=fixture();
+  join(a,b);start();step(hideTime);
+  a.at=[-38.5,1.63,230.94,0,0,0];
+  assert.ok(game.position(a,a.at,now()));
+  const at=(y,ms)=>game.position(a,[-37.95,y,230.94,0,2,3],now()+ms);
+  const falling=at(1.43,160);assert.ok(falling);a.at=falling;
+  assert.equal(at(1.43,210),null);
+  assert.equal(at(2.2,255),null);
+  for(const [y,t] of [[1.05,280],[.88,400],[.23,520],[0,640]]){
+    const next=at(y,t);assert.ok(next,'descent to '+y);a.at=next;
+  }
 });
