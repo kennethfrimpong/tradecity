@@ -36,7 +36,7 @@ function realShelf(shop) {
 
 // Paystack's popup script loads only when someone pays.
 let paystackScript;
-function paystackPopup() {
+export function paystackPopup() {
   paystackScript ??= new Promise((done, fail) => {
     const s = h('script', { src: 'https://js.paystack.co/v2/inline.js', async: true, onload: done, onerror: () => { paystackScript = null; fail(new Error('Couldn’t reach Paystack. Check your connection.')); } });
     document.head.append(s);

@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 export interface Config {
+  nkuto?:{url:string;secret:string;sandbox:boolean;privateOrigin?:boolean};
   shopify?:{domain:string;vendor:number;token:string;collection:string;checkoutHost:string};
   port: number;
   production: boolean;
@@ -75,8 +76,21 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(checkoutHost))throw Error('Check Shopify preview configuration');
     shopify={domain,checkoutHost,vendor,collection,token};
   }
+  let nkuto:Config['nkuto'];
+  if(env.NKUTO_CHECKOUT_URL||env.NKUTO_CHECKOUT_SECRET){
+    const url=env.NKUTO_CHECKOUT_URL??'',secret=env.NKUTO_CHECKOUT_SECRET??'';
+    const sandbox=env.NKUTO_CHECKOUT_SANDBOX==='on';
+    // Only the signed merchant route may use live fulfilment on the email-verified public host.
+    const live=env.NKUTO_CHECKOUT_LIVE==='on' && env.PUBLIC_ORIGIN==='https://tradecity.app' &&
+      (production || previewEmailAccounts);
+    const valid=sandbox&&!live?!production&&/^http:\/\/127\.0\.0\.1:\d+\/wp-json\/tc-haven\/v1\/checkout$/.test(url)
+      :!sandbox&&live&&url==='https://nkutohaven.com/wp-json/tc-haven/v1/checkout';
+    if(!valid||secret.trim().length<40||secret!==secret.trim())throw new Error('Check the Nkuto Haven connector configuration.');
+    nkuto={url,secret,sandbox,privateOrigin:live&&env.NKUTO_CHECKOUT_PRIVATE==='on'};
+  }
   const publisher = env.GOOGLE_H5_PUBLISHER_ID?.trim();
   return {
+    nkuto,
     shopify,
     h5AdsPublisher: env.GOOGLE_H5_ADS === 'on' && publisher && /^ca-pub-\d{16}$/.test(publisher) ? publisher : null,
     port: Number(env.PORT) || 8787,

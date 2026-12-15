@@ -1,3 +1,4 @@
+import {havenCheckout} from './nkuto-checkout.js';
 import { nkutoPrice } from './merchant-prices.js';
 import {shopAction} from './city-visit.js';
 import * as T from 'three';
@@ -22,7 +23,7 @@ const facts={
 
 
 const button=(text,fn,cls='')=>h('button'+cls,{type:'button',onclick:fn},text);
-const merchantLink=product=>h('a.nh-merchant',{onclick:()=>shopAction('nkuto-link'),href:product.url,target:'_blank',rel:'noopener noreferrer'},'Shop on Nkuto Haven ↗');
+
 const reduce=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
 const clamp=T.MathUtils.clamp;
 
@@ -37,9 +38,14 @@ export function showroom(dialog,bag,art,cue,id){
   const overlay=h('div.nh-room',surface,panel,status);
   dialog.replaceChildren(overlay);dialog.classList.add('nh-open');
   let inCollection=id==='catalog',filter='all',scroll=0,focusId;
-  const walk=()=>inCollection&&mode!=='catalog'?collection():dialog.close();
+  const walk=()=>{
+    if(mode==='checkout'){
+      if(!panel.querySelector('[aria-busy=true]'))showBag();
+    }else if(inCollection&&mode!=='catalog')collection();
+    else dialog.close();
+  };
   on(dialog,'cancel',e=>{
-    if(inCollection&&mode!=='catalog'){e.preventDefault();collection();}
+    if(mode==='checkout'||inCollection&&mode!=='catalog'){e.preventDefault();walk();}
   });
   function collection(){
     screen('catalog');inCollection=true;
@@ -71,14 +77,14 @@ export function showroom(dialog,bag,art,cue,id){
     surface.tabIndex=name==='item'?0:-1;grab=null;mode=name;overlay.dataset.view=name;panel.replaceChildren();
     status.hidden=true;selected=null;photo=-1;
   }
-  function updateBag(){art.fill(bag.lines());}
+  function updateBag(){art?.fill(bag.lines());}
   function notify(text){
     status.hidden=false;status.textContent=text;toastUntil=elapsed+2.5;
   }
   function inspect(b){
     if(!b)return;
     shopAction('nkuto-item');
-    screen('item');selected=b;pickedAt=elapsed;spin=0;lean=.12;art.hold(b.id);
+    screen('item');selected=b;pickedAt=elapsed;spin=0;lean=.12;art?.hold(b.id);
     const p=b.product;
     const add=button('',()=>{
       bag.change(p.id,1);shopAction('nkuto-bag');updateBag();label();cue?.('tap');
@@ -91,21 +97,23 @@ export function showroom(dialog,bag,art,cue,id){
     label();
     const image=h('img.nh-photo',{hidden:true,alt:p.name});
     const toggle=button('Photos',()=>{
-      photo=(photo+1)%(p.images.length+1);
+      photo=(photo+1)%(p.images.length+(art?1:0));
       if(photo===p.images.length)photo=-1;
       image.hidden=photo<0;
       if(!image.hidden)image.src=catalogImage(p.images[photo]);
-      toggle.textContent=photo<0?'Photos':photo===p.images.length-1?'3D view':'Next photo';
+      toggle.textContent=photo<0?'Photos':art&&photo===p.images.length-1?'3D view':'Next photo';
     });
+    if(!art){toggle.click();toggle.hidden=p.images.length<2;}
     const left=button('‹',()=>step(-1)),right=button('›',()=>step(1));
     left.setAttribute('aria-label','Previous item');right.setAttribute('aria-label','Next item');
     const itemNav=h('div.nh-item-nav',left,toggle,right);
     const info=h('section.nh-sheet.nh-detail',
       h('div.nh-heading',h('small','SHELF '+String(bays.indexOf(b)+1).padStart(2,'0')+'   /   '+bays.length),button('Back',walk)),
       h('h2',p.name),h('div.nh-spec',p.unit,h('strong',nkutoPrice(p.price))),
-      h('p',facts[p.id]),h('small','Ships worldwide · Confirm price and stock with the store.'),
-      h('div.nh-cta',add,button('View bag',showBag)),p.unavailable?null:merchantLink(p));
-    panel.append(image,info,itemNav,h('span.nh-drag','Drag to rotate'));
+      h('p',facts[p.id]),h('small','Price and availability confirmed at checkout.'),
+      h('div.nh-cta',add,button('View bag',showBag)));
+    panel.append(image,info,itemNav);
+    if(art)panel.append(h('span.nh-drag','Drag to rotate'));
     (p.unavailable?toggle:add).focus({preventScroll:true});
   }
   function step(dir){inspect(bays[(bays.indexOf(selected)+dir+bays.length)%bays.length]);}
@@ -119,14 +127,20 @@ export function showroom(dialog,bag,art,cue,id){
       const remove=button('−',()=>adjust(-1)),add=button('+',()=>adjust(1));
       remove.setAttribute('aria-label','Remove one '+p.name);add.setAttribute('aria-label','Add one '+p.name);add.disabled=qty>=20;
       return h('div.nh-line',h('img',{src:catalogThumbnail(p.images[0]),alt:''}),
-        h('div',h('b',p.name),h('p',nkutoPrice(p.price*qty)),merchantLink(p)),
+        h('div',h('b',p.name),h('p',nkutoPrice(p.price*qty))),
         h('div.nh-qty',{dataset:{qty:id}},remove,h('span',qty),add));
     });
-    const done=button('Back to store',()=>dialog.close(),'.nh-yes');
+    let recovering=false;
+    try{recovering=Object.keys(sessionStorage).some(k=>k.startsWith('haven.payment.'));}catch{}
+    const done=button(rows.length?'Checkout':recovering?'Check previous order':'Back to store',()=>{
+      if(!rows.length&&!recovering)return dialog.close();
+      screen('checkout');
+      havenCheckout(panel,bag,showBag,updateBag);
+    },'.nh-yes');
     panel.append(h('section.nh-sheet',h('div.nh-heading',h('h2','Shopping bag'),button('Back',walk)),
       rows.length?rows:h('p','Pick up an item at a shelf to add it here.'),
       h('div.nh-spec','Estimated subtotal',h('strong',nkutoPrice(bag.total()))),
-      h('p','Your bag stays in this session. Open each product on Nkuto Haven to choose quantities and complete your order there. Shipping is calculated by the store.'),done));
+      h('p','Ghana delivery or pickup. Review the final price before placing your order.'),done));
     done.focus({preventScroll:true});
   }
   on(surface,'pointerdown',e=>{
@@ -154,7 +168,7 @@ export function showroom(dialog,bag,art,cue,id){
     if(!w||!h)return;
     elapsed+=Math.min(.05,dt);
     if(elapsed>toastUntil)status.hidden=true;
-    if(mode==='item'&&photo<0){
+    if(art&&mode==='item'&&photo<0){
       spin+=pad.turn*dt*2.45;lean=clamp(lean+pad.tilt*dt*1.5,-.72,1.29);
       const idle=grab||reduce()?0:Math.sin(elapsed*1.19);
       const lift=reduce()?0:Math.pow(Math.max(0,1-(elapsed-pickedAt)/.38),3);
@@ -169,5 +183,5 @@ export function showroom(dialog,bag,art,cue,id){
   const item=bays.find(b=>b.id===id);
   if(inCollection)collection();else if(item)inspect(item);else showBag();
   return {render,gamepad,disconnect(){pad.turn=pad.tilt=0;},
-    dispose(){scope.abort();art.releaseHeld();dialog.classList.remove('nh-open');overlay.remove();}};
+    dispose(){scope.abort();art?.releaseHeld();dialog.classList.remove('nh-open');overlay.remove();}};
 }

@@ -1,4 +1,5 @@
 .visit:has(> #shop-counter.nh-open[open]) > :not(#visit-canvas,dialog,.visit-presence) { visibility:hidden!important; }
+#shop-counter.nh-direct[open]{position:fixed;inset:0;z-index:180}
 #shop-counter.nh-open[open] {
   width:100vw; height:100dvh; max-width:none; max-height:none; padding:0; margin:0;
   inset:0; background:transparent; color:#fff9ee; border:none; border-radius:0; overflow:hidden; box-shadow:none; outline:none;
@@ -132,4 +133,23 @@
     & h2{font-size:22px}
     & .nh-card img{height:94px}
   }
+}
+#shop-counter.nh-open .nh-room .nh-checkout{
+  gap:13px;text-align:left;user-select:text;
+  & form,& fieldset,& label{display:grid;gap:10px;min-width:0;margin:0;padding:0;border:0}
+  & label{font-size:13px;font-weight:650;gap:5px}
+  & .nh-names{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  & :is(input:not([type=checkbox]),select){min-width:0;min-height:45px;padding:9px 11px;border-radius:9px;border:1px solid #ae9573;width:100%;background:#fffcf5;color:#341f14;font-weight:400;line-height:1.3;font-family:inherit;font-size:16px}
+  & :focus-visible{outline:3px solid #95622a;outline-offset:2px}
+  & [role=alert]:empty{display:none}
+  & [role=alert]{color:#96341d}
+  & .nh-summary{display:flex;justify-content:space-between;align-items:baseline;gap:9px;font-size:14px}
+  & .nh-summary b{white-space:nowrap}
+  & h2:focus{outline:0}
+  & .world-vote-auth{display:grid;gap:12px;padding:0;background:none;color:inherit}
+  & .world-vote-auth h3{margin:0;font-size:17px}
+  & .world-vote-auth button[type=submit]{background:#462715;color:white}
+  & .terms-choice{display:block;line-height:1.7;font-weight:500}
+  & .terms-choice input{accent-color:#58321a;width:18px;height:18px;margin:0 7px 0 0;vertical-align:middle}
+  & .terms-choice a{background:none;padding:0;color:inherit;display:inline;box-shadow:none;border:none;min-height:0;font:inherit;text-decoration:underline}
 }

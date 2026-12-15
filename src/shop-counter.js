@@ -27,6 +27,10 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp,cue) {
   // Shops a real vendor has taken over sell for real money (src/real-shop.js).
   const real=createRealCounter(dialog,viewOrder,shopHelp,cue);
   dialog.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&dialog.classList.contains('nh-direct')){
+      e.preventDefault();
+      if(dialog.dispatchEvent(new Event('cancel',{cancelable:true})))dialog.close();
+    }
     if(e.key==='Escape'&&dialog.classList.contains('ww-direct')){e.preventDefault();dialog.close();}
   });
   const baskets=new Map();
@@ -41,7 +45,6 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp,cue) {
     try{
       const {showroom}=await import('./nkuto-showroom.js');
       if(!dialog.open||token!==session)return;
-      if(!storeFloor){brandCatalog();return;}
       haven=showroom(dialog,bag,storeFloor,cue,id);
     }catch(error){
       if(token!==session)return;
@@ -87,7 +90,7 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp,cue) {
         product.unavailable?h('p','Sold out'):null),gallery,h('footer.atlas-foot.brand-catalog-actions',
         h('button',{type:'button',onclick:()=>{brandCatalog();dialog.querySelector(`[data-gallery="${opener}"]`)?.focus();}},'Back to products'),
         shop.id==='skin-gourmet'?h('button',{type:'button',onclick:()=>enterHaven(product.id)},'View in 3D'):null,
-        !product.unavailable&&product.url?.startsWith('https://')?h('a',{onclick:()=>{if(shop.id==='skin-gourmet')shopAction('nkuto-link');},href:product.url,target:'_blank',rel:'noopener noreferrer'},'View on '+new URL(product.url).hostname+' ↗'):null));
+        shop.id!=='skin-gourmet'&&!product.unavailable&&product.url?.startsWith('https://')?h('a',{href:product.url,target:'_blank',rel:'noopener noreferrer'},'View on '+new URL(product.url).hostname+' ↗'):null));
     dialog.scrollTop=0;
     title.focus();
   }
@@ -109,8 +112,8 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp,cue) {
     clear(dialog,
       h('header.atlas-head',shopHeading(identity,h('small',shop.category),title,shopReachBadge(shopServiceArea(shop))),closeButton()),
       shop.id==='skin-gourmet'&&storeFloor?h('button.district-primary.nh-enter',{type:'button',onclick:()=>enterHaven()},'Shopping bag ('+bag.count()+')'):null,
-      h('p.brand-catalog-note','Catalog preview. ',merchant
-        ?h('a',{onclick:()=>{if(shop.id==='skin-gourmet')shopAction('nkuto-link');},href:merchant.href,target:'_blank',rel:'noopener noreferrer'},'Shop on '+merchant.hostname+' ↗')
+      shop.id==='skin-gourmet'?h('p.brand-catalog-note','Checkout is unavailable. Reopen the store to retry.'):h('p.brand-catalog-note','Catalog preview. ',merchant
+        ?h('a',{href:merchant.href,target:'_blank',rel:'noopener noreferrer'},'Shop on '+merchant.hostname+' ↗')
         :'In-app ordering opens when this merchant is ready.'),
       shelf,practice ? h('footer.atlas-foot.brand-catalog-actions',h('button',{type:'button','data-plating':''},'Build a practice plate')):null);
     title.focus();
@@ -162,7 +165,7 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp,cue) {
     for(const node of dialog.parentElement.querySelectorAll('[data-supper-inert]')){
       node.inert=false;delete node.dataset.supperInert;
     }
-    endVisit();if(view==='receipt')baskets.delete(shop.id);if(view==='real')real.close();dialog.classList.remove('store-kiosk','ww-direct');onClose();});
+    endVisit();if(view==='receipt')baskets.delete(shop.id);if(view==='real')real.close();dialog.classList.remove('store-kiosk','ww-direct','nh-direct');onClose();});
   return {
     get bag(){return bag;},
     attachHaven(floor){storeFloor=floor;},
@@ -190,8 +193,8 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp,cue) {
         const index=accraBrands[shop.id].catalog.findIndex(product=>product.id===productId && product.images);
         // InlineJS adds its own payment frame under document.body. A native
         // modal would place that frame behind the dialog and make it inert.
-        if(shop.id==='ama'&&shop.real){
-          dialog.classList.add('ww-direct');
+        if(shop.id==='skin-gourmet'||(shop.id==='ama'&&shop.real)){
+          dialog.classList.add(shop.id==='ama'?'ww-direct':'nh-direct');
           for(const sibling of dialog.parentElement.children){
             if(sibling===dialog||sibling.inert||sibling.tagName==='DIALOG')continue;
             sibling.inert=true;sibling.dataset.supperInert='';
@@ -200,7 +203,7 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp,cue) {
         }else dialog.showModal();
         if(shop.id==='skin-gourmet')shopAction('nkuto-open');
         if(shop.id==='ama')openMenu(table);
-        else if(storeFloor&&shop.flagship)enterHaven(productId??(inspect?undefined:'catalog'));
+        else if(shop.id==='skin-gourmet')enterHaven(productId??(inspect?undefined:'catalog'));
         else if(index>=0)showProduct(accraBrands[shop.id].catalog[index],index);
         else brandCatalog();
         return;

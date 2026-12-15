@@ -1,0 +1,110 @@
+// No address, phone or merchant payment credentials are stored in TradeCity.
+import {request} from 'node:https';
+import {createHmac} from 'node:crypto';
+import {bodyLimit} from 'hono/body-limit';
+import {z} from 'zod';
+import type {Route} from './app.ts';
+import {accountEmail,clientIp,limit,requireUser} from './auth.ts';
+import {badRequest,conflict,forbidden,HttpError} from './lib/errors.ts';
+
+// Both services run on onerun. Pin the connection to its private reverse proxy,
+// retaining SNI, host and certificate verification for nkutohaven.com.
+function localMerchant(body:string,headers:Record<string,string>):Promise<Response>{
+  return new Promise((resolve,reject)=>{
+    const req=request({hostname:'10.0.16.1',servername:'nkutohaven.com',path:'/wp-json/tc-haven/v1/checkout',
+      headers:{...headers,host:'nkutohaven.com'},method:'POST',agent:false,rejectUnauthorized:true,
+      signal:AbortSignal.timeout(35000)},res=>{
+        let text='';
+        res.setEncoding('utf8');
+        res.on('data',chunk=>{text+=chunk;if(text.length>32768)res.destroy(new Error('Invalid merchant response'));});
+        res.on('error',reject);
+        res.on('end',()=>resolve(new Response(text,{status:res.statusCode||503})));
+      });
+    req.on('error',reject);
+    req.end(body);
+  });
+}
+
+const sku=z.enum(['big-jar-500g','nkuto-balance-350g','nkuto-glo-350g','nkuto-tea-tree-and-honey-350g',
+  'nkuto-haven-sweet-almond-vitamin-e','nkuto-haven-oil-blends','nkuto-haven-luxe-shimmer',
+  'nkuto-haven-lip-therapy-set','nkuto-haven-mini-box','nkuto-haven-box']);
+const region=z.enum(['AA','AH','AF','BO','BE','CP','EP','NE','NP','OT','SV','UE','UW','TV','WP','WN']);
+const field=(max:number)=>z.string().trim().min(1).max(max).regex(/^[^<>\p{Cc}]+$/u);
+const money=z.number().int().nonnegative().max(100000000);
+const line=z.object({sku,qty:z.number().int().min(1).max(20)}).strict();
+const cart=z.object({lines:z.array(line).min(1).max(10).refine(a=>new Set(a.map(l=>l.sku)).size===a.length),
+  destination:z.discriminatedUnion('type',[
+    z.object({type:z.literal('pickup')}).strict(),
+    z.object({type:z.literal('delivery'),region,city:field(80),address:field(180)}).strict()
+  ])}).strict();
+const method=z.enum(['paystack','cod','bacs','cheque']);
+const rate=z.string().regex(/^(?:local_pickup|flat_rate|free_shipping):[0-9]+$/);
+const checkout=cart.extend({account:z.number().int().positive(),first:field(50),last:field(50),phone:z.string().regex(/^(?:0|\+233)[235]\d{8}$/),
+  attempt:z.string().uuid(),rate,method,total:money,quote:z.string().regex(/^[0-9a-f]{64}$/)}).strict();
+const receipt=z.object({order:z.number().int().positive(),currency:z.literal('GHS'),total:money,method,
+  state:z.enum(['pending','on-hold','processing','completed']),accessCode:z.string().regex(/^[a-zA-Z0-9._=-]{6,160}$/).optional()});
+const quote=z.object({currency:z.literal('GHS'),quote:z.string().regex(/^[0-9a-f]{64}$/),
+  items:z.array(line.extend({price:money})),shipping:money,serviceFee:money,total:money,rate,methods:z.array(method).min(1)});
+const down=()=>new HttpError(503,'checkout_unavailable','We couldn’t reach Nkuto Haven. Your bag is saved for this visit.');
+const failure:Record<string,string>={
+  unavailable:'One or more items are unavailable. Check your bag.',
+  shipping:'This address has no eligible shipping or payment method. Try another location.',
+  changed:'Your total or availability changed. Review the bag again.',
+  closed:'This payment is closed. Check your email or contact the store if you were charged.',
+  missing:'The store has no record of this attempt yet.',
+  payment_unavailable:'Paystack could not start. Review your bag and try again.',
+  pending:'Your order is being checked. Retry this same order to check its status.',
+};
+export const nkutoRoutes:Route=(app,deps)=>{
+  const {nkuto}=deps.config;
+  app.get('/nkuto/availability',c=>c.json({available:!!nkuto,sandbox:nkuto?.sandbox??false}));
+  app.use('/nkuto/*',bodyLimit({maxSize:6000}));
+  for(const action of ['quote','order','status'] as const)app.post('/nkuto/'+action,async c=>{
+    if(!nkuto)throw down();
+    const user=requireUser(c),email=accountEmail(deps.config,user);
+    if(!email)throw forbidden('Verify your email to order from Nkuto Haven.');
+    const raw=await c.req.json().catch(()=>null);
+    const status=action==='status'?z.object({attempt:z.string().uuid()}).strict().parse(raw):null;
+    const order=action==='order'?checkout.parse(raw):null;
+    if(order&&order.account!==user.id)throw conflict('account_changed','Your account changed. Review the order again.');
+    if(order&&(order.method==='cheque')!==nkuto.sandbox)throw badRequest('invalid','Choose an available payment method.');
+    const {account:_,...input}=order??{account:user.id,...(status??cart.parse(raw))};
+    await limit(deps.sql,deps,'nkuto-ip:'+clientIp(c),180,3600000);
+    await limit(deps.sql,deps,'nkuto-'+action+':'+user.id,order?10:status?90:40,3600000);
+    const sign=(value:string)=>createHmac('sha256',nkuto.secret).update(value).digest('hex');
+    const attempt=order?.attempt??status?.attempt;
+    const body=JSON.stringify({action,...input,...(order?{email}:{}),...(attempt?{attempt:sign('order/'+user.id+'/'+attempt)}:{})});
+    const timestamp=String(Math.floor(Date.now()/1000));
+    let response,data;
+    try{
+      const headers={'content-type':'application/json','x-tc-time':timestamp,'x-tc-signature':sign(timestamp+'.'+body)};
+      response=nkuto.privateOrigin?await localMerchant(body,headers):
+        await (deps.nkutoFetch??fetch)(nkuto.url,{method:'POST',redirect:'error',headers,body,signal:AbortSignal.timeout(35000)});
+      data=await response.json() as Record<string,unknown>;
+    }catch{throw down();}
+    if(!data||typeof data!=='object')throw down();
+    if(!response.ok){
+      const key=String(data.code);
+      if(Object.hasOwn(failure,key))throw conflict(key,failure[key]);
+      throw down();
+    }
+    c.header('Cache-Control','private, no-store');
+    if(order||status){
+      const result=receipt.safeParse(data);
+      if(!result.success)throw down();
+      const r=result.data;
+      if(order&&(r.total!==order.total||r.method!==order.method))throw down();
+      if((r.method==='cheque')!==nkuto.sandbox || (r.method==='paystack'&&r.state==='on-hold') ||
+        (r.state==='pending'&&(r.method!=='paystack'||!r.accessCode)) || (r.state!=='pending'&&r.accessCode))throw down();
+      return c.json(r);
+    }
+    const result=quote.safeParse(data);
+    if(!result.success||!("lines" in input))throw down();
+    const q=result.data;
+    if(q.items.length!==input.lines.length||q.items.some((v,i)=>v.sku!==input.lines[i].sku||v.qty!==input.lines[i].qty)
+      ||q.total!==q.shipping+q.serviceFee+q.items.reduce((sum,v)=>sum+v.price*v.qty,0)
+      ||q.rate.startsWith('local_pickup:')!==(input.destination.type==='pickup')
+      ||q.methods.some(m=>(m==='cheque')!==nkuto.sandbox))throw down();
+    return c.json(q);
+  });
+};
