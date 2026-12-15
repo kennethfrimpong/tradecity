@@ -44,16 +44,18 @@ export function refreshCreatives() {
   return loading;
 }
 
+// Print the same artwork under the pieces on the live 3D table and the play board.
+// Each design keeps its outward corner clear for the four starting pieces.
 const samples={
-  'ludo-yard-red':['Waakye Wura',new URL('./assets/cities/home/store-wura.webp',import.meta.url)],
-  'ludo-yard-yellow':['Mango Junction',new URL('./assets/cities/home/hero-mall-atrium.webp',import.meta.url)],
-  'ludo-yard-green':['Nkuto Haven',new URL('./assets/cities/home/store-haven.webp',import.meta.url)],
-  'ludo-yard-blue':['Private City',new URL('./assets/cities/home/private-waterfront.webp',import.meta.url)]
+  'ludo-yard-red':['DriverGuide · Learn the road rules on iPhone and Android · driverguide.app',new URL('./assets/ludo-driverguide.webp',import.meta.url)],
+  'ludo-yard-yellow':['SI Pets · Mac pets with clipboards · sipets.app',new URL('./assets/ludo-sipets.webp',import.meta.url)],
+  'ludo-yard-green':['Nkuto Haven · Shea skincare · Mango Junction Mall',new URL('./assets/ludo-nkuto.webp',import.meta.url)],
+  'ludo-yard-blue':['Waakye Wura · Rice, beans and shito · Opposite the mall',new URL('./assets/ludo-waakye.webp',import.meta.url)]
 };
 
 export const houseImage=id=>samples[id]?String(samples[id][1]):null;
 function houseBanner(id){
-  return h('div.house-banner',h('img',{src:houseImage(id),alt:'',draggable:false}),h('span',samples[id][0]));
+  return h('div.house-banner',h('img',{src:houseImage(id),alt:samples[id][0],draggable:false}));
 }
 
 export function cornerImage(id){

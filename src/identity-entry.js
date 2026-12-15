@@ -143,15 +143,15 @@ export function showArrival(dialog,enter,{returning,account,voice=false}={}){
   function choose(message=''){
     clearCheck();stage='name';
     const status=h('div.identity-status',{role:'status'});
-    const input=h('input',{id:'entry-handle',value:chosen,required:true,minLength:3,maxLength:16,placeholder:'yourname',autocapitalize:'none',autocomplete:'username',spellcheck:false});
+    const input=h('input',{id:'entry-handle',value:chosen,required:true,minLength:current?1:4,maxLength:16,placeholder:'yourname',autocapitalize:'none',autocomplete:'username',spellcheck:false});
     const submit=h('button.district-primary',{type:'submit'},'Claim my username');
     const note=(text,bad=false)=>{status.textContent=text;status.dataset.bad=String(bad);};
     function check(){
       clearCheck();
       chosen=input.value.trim().toLowerCase();
-      const valid=/^[a-z0-9_]{3,16}$/.test(chosen);
+      const valid=/^[a-z0-9_]{1,16}$/.test(chosen)&&!!(current||chosen.length>=4);
       submit.disabled=!valid;
-      note('3–16 letters, numbers or underscores',!!chosen&&!valid);
+      note('4–16 letters, numbers or underscores',!!chosen&&!valid);
       if(!valid)return;
       const id=epoch;
       delay=setTimeout(async()=>{
@@ -160,7 +160,7 @@ export function showArrival(dialog,enter,{returning,account,voice=false}={}){
           const {available}=await api('/player/availability',{method:'POST',body:{handle:chosen},signal:pending.signal});
           if(epoch!==id)return;
           submit.disabled=!available;
-          note(available?'@'+chosen+' is available':'That name is taken. Try another.',!available);
+          note(available?'@'+chosen+' is available':'That name is unavailable. Try another.',!available);
         }catch{if(epoch===id)note('We’ll check when you claim it.');}
       },350);
     }

@@ -190,7 +190,7 @@ async function openPerson(id, openOrder, openStore) {
     if (!dialog.open) return;
     const { role } = person;
     dialog.querySelector('h2').textContent = person.name ?? (role === 'guest' ? `Guest #${id}` : `Account #${id}`);
-    clear(body, h('dl.ops-detail', [['Role', roleName[role]], ['Email', role === 'guest' ? '—' : person.email ?? '—'],
+    clear(body, h('dl.ops-detail', [['Account ID', String(id)], ['Role', roleName[role]], ['Email', role === 'guest' ? '—' : person.email ?? '—'],
       ['Phone', person.phone ?? '—'], ['Created', fullDate(person.createdAt)], ['Sessions', sessionChip(person.openSessions)]]
       .map(([label, value]) => h('div', h('dt', label), h('dd', value)))),
     h('h3', 'Store access'), table('Store access', ['Store', 'Access'], stores.map(store => [

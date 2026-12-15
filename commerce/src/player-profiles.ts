@@ -4,12 +4,12 @@ import { z } from 'zod';
 import type { Route } from './app.ts';
 import type { Config } from './config.ts';
 import { accountEmail, clientIp, limit, requireUser } from './auth.ts';
-import {handle,reservedHandle as reserved} from './friends.ts';
+import {handle,allowedName,protectName} from './username-rules.ts';
 import { conflict, forbidden } from './lib/errors.ts';
 
 const month = 30 * 86_400_000;
 const nameplate = z.enum(['regular','gold','lagoon','plum']);
-const displayName = z.string().trim().normalize('NFC').min(2).max(16)
+const displayName = z.string().trim().normalize('NFC').min(1).max(16)
   .regex(/^[\p{L}\p{N}][\p{L}\p{M}\p{N} '._-]*$/u,'Use 2–16 letters, numbers, spaces or simple punctuation.')
   .refine(value=>!/^guest(?:\b|[_-])/iu.test(value),'Guest names are reserved.');
 
@@ -54,7 +54,7 @@ export const playerProfileRoutes: Route = (app,deps) => {
     await limit(sql,deps,'handle-check:'+hash(clientIp(c)),90,60_000);
     const input=z.object({handle}).parse(await c.req.json());
     const [found]=await sql`select 1 from friend_profiles where handle=${input.handle}`;
-    return c.json({available:!found&&!reserved.test(input.handle)});
+    return c.json({available:!found&&await allowedName(sql,input.handle,c.get('user')?.id)});
   });
 
   // Never reserve a name on an unverified availability check. Competing claims
@@ -65,13 +65,13 @@ export const playerProfileRoutes: Route = (app,deps) => {
     const {id}=user;
     await limit(sql,deps,'claim:'+id,15,60_000);
     const input=outfit.extend({handle:handle.max(16)}).parse(await c.req.json());
-    if(reserved.test(input.handle))throw conflict('handle_taken','Choose another username.');
     try{
       await sql.begin(async tx=>{
         await tx`select id from users where id=${id} for update`;
         const [existing]=await tx`select handle from friend_profiles where user_id=${id}`;
         if(existing&&existing.handle!==input.handle)throw conflict('already_claimed','This account already has a username.');
         if(!existing){
+          await protectName(tx,id,input.handle);
           await tx`insert into friend_profiles(user_id,handle) values(${id},${input.handle})`;
           await tx`insert into player_activity(day,actor,kind) values(${day()},${hash('user:'+id)},'claim') on conflict do nothing`;
         }
@@ -114,6 +114,11 @@ export const playerProfileRoutes: Route = (app,deps) => {
       await tx`select id from users where id=${id} for update`;
       const [prior]=await tx<Profile[]>`select * from player_profiles where user_id=${id}`;
       const changed=input.name!==prior?.display_name;
+      if(changed){
+        const [friends]=await tx`select handle from friend_profiles where user_id=${id}`;
+        if(input.name.length<2&&friends?.handle!==input.name.toLowerCase())throw conflict('short_name','Use at least two characters for your display name.');
+        await protectName(tx,id,input.name,true);
+      }
       const reward=!prior?.premium_nameplate&&await previewPlate(id,tx);
       if(!prior?.premium_nameplate&&!reward){
         if(input.plate!=='regular')throw forbidden('This nameplate requires Premium.');

@@ -119,7 +119,8 @@ export const ludoTrack = Array.from({ length: 4 }, (_, seat) => redQuarter.map(p
 export const ludoHomes = Array.from({ length: 4 }, (_, seat) =>
   Array.from({ length: 5 }, (_, i) => rotated([i+1,7], seat)));
 export const ludoYards = Array.from({ length: 4 }, (_, seat) =>
-  [[1.5,1.5],[3.5,1.5],[1.5,3.5],[3.5,3.5]].map(point => rotated(point, seat)));
+  // Group the waiting pieces against the outer corner in both board views.
+  [[.16,.16],[1.29,.16],[.16,1.29],[1.29,1.29]].map(point => rotated(point, seat)));
 const safe = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
 // The last ring cell before the start is the fork into home and isn't part of a token's circuit.
 const homeAt = 51, goal = 56;

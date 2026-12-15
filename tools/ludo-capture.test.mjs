@@ -31,3 +31,17 @@ test('reject empty, safe, pre-start and private-lane reverse destinations',()=>{
     assert.equal(s.revision,0);
   }
 });
+
+test('waiting tokens share only the outside corner, including after a capture', async()=>{
+  const {ludoCell}=await import('../src/terrace-rules.js');
+  const points=new Set();
+  for(const [seat,[x,y]] of [[0,0],[14,0],[14,14],[0,14]].entries()){
+    for(let i=0;i<4;i++){
+      const [a,b]=ludoCell(seat,-1,i);
+      assert.ok(Math.abs(x-a)<1.4&&Math.abs(y-b)<1.4);
+      assert.ok(Math.min(a,b,14-a,14-b)>0);
+      points.add(a+','+b);
+    }
+  }
+  assert.equal(points.size,16);
+});

@@ -26,7 +26,7 @@ export function showPlayerAccount(dialog,{look,finish,back,account}) {
 
   function options(profile,readOnly=false){
     const status=h('p.setup-error',{role:'status'});
-    const name=h('input',{value:profile?.name??'',placeholder:'Your display name',required:true,minLength:2,maxLength:16,autocomplete:'nickname'});
+    const name=h('input',{value:profile?.name??'',placeholder:'Your display name',required:true,minLength:profile?.handle?.length===1?1:2,maxLength:16,autocomplete:'nickname'});
     let plate=profile?.plate??'regular';
     const previews=Object.entries(nameplates).filter(([key])=>key!=='guest').map(([key,design])=>{
       const locked=key!=='regular'&&!profile?.premium;

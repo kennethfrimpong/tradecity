@@ -1050,7 +1050,7 @@ if(new URLSearchParams(location.search).get('home')==='gallery')showDialog('conc
 if(liveHome){
   const params=new URLSearchParams(location.search);
   const friend=params.get('friend');
-  if(friend && /^[A-Za-z0-9_]{3,24}$/.test(friend)){
+  if(friend && /^[A-Za-z0-9_]{1,24}$/.test(friend)){
     const clean=new URL(location.href);
     clean.searchParams.delete('friend');
     history.replaceState(history.state,'',clean);

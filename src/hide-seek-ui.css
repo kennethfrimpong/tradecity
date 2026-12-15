@@ -24,9 +24,26 @@
 #seek-dialog .game-lobby-cover{padding:10px 14px}
 #seek-dialog .game-lobby-cover p{max-width:none}
 #seek-dialog .game-lobby-cover span,#seek-dialog .game-lobby-decoration{display:none!important}
-.hunt-edge{position:fixed;z-index:11;inset:0;pointer-events:none;background:radial-gradient(ellipse 36% 36% at var(--hx) var(--hy),#ff583cdd,#ff241651 40%,transparent 100%);animation:hunt-echo ease-in-out infinite}
+.hunt-edge{position:fixed;z-index:14;inset:0;pointer-events:none}
+.hunt-edge::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 44% 48% at var(--hx) var(--hy),#ff3b0bcc,#fc291348 48%,transparent);animation:hunt-echo var(--beat) ease-out infinite}
+.hunt-bearing{position:absolute;inset:max(22px,env(safe-area-inset-top)) max(25px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(25px,env(safe-area-inset-left));filter:drop-shadow(0 1px 3px #100300)}
+.hunt-bearing::after{content:"";position:absolute;left:clamp(6%,var(--hx),94%);top:clamp(5%,var(--hy),95%);width:clamp(64px,24vmin,155px);aspect-ratio:26/8;transform:translate(-50%,-50%) rotate(var(--bearing));background:linear-gradient(#fff4cc,#ff9262 26%,#ff7646 45%,#fff4cd);clip-path:polygon(0 0,100% 0,88% 25%,12% 25%,0 0,35% 50%,50% 63%,65% 50%,50% 100%,35% 50%);animation:hunt-tip var(--beat) ease-out infinite}
+.hunt-edge[data-side^="0."] .hunt-bearing::after{top:calc(79px + 4vmin)}
+.hunt-edge[data-side^="4."] .hunt-bearing::after{top:calc(100% - 66px)}
+/* Offset the bearing from the status strip, touch sticks and size selector. */
+.hunt-edge:is([data-side^="1."],[data-side^="7."]) .hunt-bearing::after{top:max(19%,79px)}
+.hunt-edge:is([data-side^="3."],[data-side^="5."]) .hunt-bearing::after{top:min(76%,calc(100% - 122px))}
+@media (max-width:680px) and (orientation:portrait){
+  .hunt-edge[data-side^="0."][data-side$=".true"] .hunt-bearing::after{top:calc(137px + 4vmin)}
+  .hunt-edge[data-side^="4."] .hunt-bearing::after{top:calc(100% - 24px)}
+  .hunt-edge:is([data-side^="3."],[data-side^="5."]) .hunt-bearing::after{top:min(75%,calc(100% - 184px))}
+}
+@media (max-height:490px){
+  .hunt-edge:is([data-side^="3."],[data-side^="5."]) .hunt-bearing::after{left:clamp(25%,var(--hx),75%);top:74%}
+}
+@keyframes hunt-tip{0%,100%{opacity:1}60%{opacity:.63}}
 @keyframes hunt-echo{0%,100%{opacity:var(--hz)}55%{opacity:.18}}
-@media(prefers-reduced-motion:reduce){.hunt-edge{animation:none;opacity:var(--hz)}}
+@media(prefers-reduced-motion:reduce){.hunt-edge::before{animation:none;opacity:var(--hz)}.hunt-bearing::after{animation:none}}
 
 /* Reserve the middle of the screen for sightlines, including while sprinting. */
 .seek-hud {

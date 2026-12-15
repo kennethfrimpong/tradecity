@@ -61,12 +61,14 @@ export function createHideSeekUI({avatar,button,dialog,hud,blind,player,send,roo
   const featured=new URLSearchParams(location.search).get('hunter');
   let applyMarket,choice=Object.hasOwn(monsters,featured)?featured:'animal',trail,trailAt=0,signal='';
   const edge=h('div.hunt-edge',{'aria-hidden':'true',hidden:true});
+  edge.append(h('i.hunt-bearing'));
   document.body.append(edge);
+  const intervals=[1140,880,650,490,350];
   let replay,fx,nextPulse=0,urgent='',urgentUntil=0;
   function pulse(now,me){
-    const visible=state.phase==='seeking'&&!watching()&&now<trailAt&&trail?.band!=null;
+    const visible=state.phase==='seeking'&&!watching()&&!dialog.open&&!replay&&now<trailAt&&trail?.band!=null;
     edge.hidden=!visible;
-    if(!visible)return '';
+    if(!visible){nextPulse=0;return '';}
     const d=trail.bearing*Math.PI/4-player.yaw;
     const dir=(Math.round(d*4/Math.PI)%8+8)%8;
     const {band}=trail;
@@ -76,12 +78,14 @@ export function createHideSeekUI({avatar,button,dialog,hud,blind,player,send,roo
       const a=dir*Math.PI/4,s=50/Math.max(Math.abs(Math.sin(a)),Math.abs(Math.cos(a)));
       edge.style.setProperty('--hx',50+s*Math.sin(a)+'%');
       edge.style.setProperty('--hy',50-s*Math.cos(a)+'%');
-      edge.style.setProperty('--hz',(.30+band*.12).toFixed(2));
-      edge.style.animationDuration=[1300,1050,810,660,520][band]+'ms';
+      edge.style.setProperty('--bearing',dir*45+'deg');
+      edge.style.setProperty('--hz',(.30+band*.11).toFixed(2));
+      edge.style.setProperty('--beat',intervals[band]+'ms');
+      nextPulse=Math.min(nextPulse,now+intervals[band]);
     }
     if(now>=nextPulse&&!dialog.open&&!document.hidden){
-      cue?.(me?'seek-signal-'+band:'seek-danger');
-      nextPulse=now+[1140,880,650,490,350][band];
+      cue?.(me?'seek-signal-'+band:'seek-danger',{pan:.7*Math.sin(dir*Math.PI/4),band});
+      nextPulse=now+intervals[band];
     }
     const level=trail.vertical>0?' · Above':trail.vertical<0?' · Below':'';
     return (me?(trail.close?'In sight':trail.near?'Nearby':'Signal'):'Hunter close')+'  '+['↑','↗','→','↘','↓','↙','←','↖'][dir]+level;

@@ -11,7 +11,7 @@ function friendHandle(value) {
       raw=link.searchParams.get('friend')??'';
     } catch { return ''; }
   }
-  return /^@?[A-Za-z0-9_]{3,24}$/.test(raw)?raw.replace(/^@/,''):'';
+  return /^@?[A-Za-z0-9_]{1,24}$/.test(raw)?raw.replace(/^@/,''):'';
 }
 
 export function openFriends(dialog, { room = () => null, username = '' } = {}) {
@@ -55,11 +55,11 @@ export function openFriends(dialog, { room = () => null, username = '' } = {}) {
   function render(data) {
     const profile = data.profile;
     const handle = h('input', {
-      required:true, minLength:3, maxLength:24, pattern:'[A-Za-z0-9_]{3,24}',
+      required:true, minLength:1, maxLength:24, pattern:'[A-Za-z0-9_]{1,24}',
       autocapitalize:'none', autocomplete:'off', value:profile?.handle ?? '', placeholder:'your_username',
     });
     const requests = h('input', { type:'checkbox', checked:profile?.allowRequests ?? true });
-    const settings = form('Your username', handle, profile ? 'Save settings' : 'Create username',
+    const settings = form('Your username · 4–24 characters unless reserved', handle, profile ? 'Save settings' : 'Create username',
       () => change('/friends/profile','PUT',{ handle:handle.value, allowRequests:requests.checked },'Friends settings saved.'),
       h('label.friends-checkbox', requests, 'Accept friend requests'));
     if (!profile) {
@@ -81,7 +81,7 @@ export function openFriends(dialog, { room = () => null, username = '' } = {}) {
     });
     const identity=h('div.friends-share',h('strong','@'+profile.handle),share,
       action('Refresh',()=>{username=lookup.value;firstView=true;void refresh();}));
-    const lookup = h('input', { required:true, minLength:3, maxLength:256, autocapitalize:'none', autocomplete:'off', value:username, placeholder:'@username or friend link' });
+    const lookup = h('input', { required:true, minLength:1, maxLength:256, autocapitalize:'none', autocomplete:'off', value:username, placeholder:'@username or friend link' });
     const add = form('Add a friend', lookup, 'Send request', () => {
       const handle=friendHandle(lookup.value);
       if(!handle){status.textContent='Enter a username or a TradeCity friend link.';return;}

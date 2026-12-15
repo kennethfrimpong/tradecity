@@ -47,6 +47,7 @@ async function start() {
   if (!me.user.isAdmin) return clear(app, h('section.signin.board', signInBrand(), h('h1', 'Admin access required'), h('p', 'Sign in with an administrator account.'),
     h('button.secondary', { onclick: signOut }, 'Sign out')));
   pages.bookings=['Enquiries','▦','Follow up on store and ad enquiries.'];
+  pages.usernames=['Usernames','@','Reserve names and prevent impersonation.'];
   pages.sms=['Order SMS','✉','Manage Ghana order updates.'];
   if(me.preview)pages.kitchen=['Test kitchen','◷','Simulated orders only. Accept, prepare and hand off each ticket.'];
   const nav = key => h('a.ops-nav-link', { href: `#${key}`, dataset: { tab: key }, onclick: event => {
@@ -62,7 +63,7 @@ async function start() {
         button.setAttribute('aria-expanded', String(button.getAttribute('aria-expanded') !== 'true'));
       } }, 'Sections')),
   h('nav.ops-nav', { id: 'ops-navigation', 'aria-label': 'Studio navigation' }, nav('overview'),
-    h('div.ops-nav-group', h('span', 'Platform'), nav('audience'), nav('people'), nav('rooms'), nav('voice'), nav('features'), nav('system')),
+    h('div.ops-nav-group', h('span', 'Platform'), nav('audience'), nav('people'), nav('usernames'), nav('rooms'), nav('voice'), nav('features'), nav('system')),
     h('div.ops-nav-group', h('span', 'Commerce'), nav('stores'), nav('analytics'), nav('homepage'), nav('ads'), nav('bookings'), nav('sms'), nav('orders'), me.preview?nav('kitchen'):null, nav('money'), nav('applications'))),
   h('footer.ops-account', h('span.ops-avatar', { 'aria-hidden': 'true' }, (me.user.name ?? signedIn).slice(0, 2).toUpperCase()),
     h('div', h('strong', 'Administrator'), h('small', { title: signedIn }, signedIn))));
@@ -120,6 +121,7 @@ function show(next, moveFocus = false) {
     analytics: () => engagement(target, days),
     ads: () => adPlacements(target),
     bookings: async () => (await import('./launch.js')).inbox(target),
+    usernames: async () => (await import('./usernames.js')).usernames(target),
     sms: async () => (await import('./launch.js')).smsSettings(target),
     orders: () => ordersTab(target),
     kitchen: () => kitchen(target,openOrder),

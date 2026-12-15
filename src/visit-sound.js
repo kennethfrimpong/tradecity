@@ -723,10 +723,10 @@ export function createVisitSound() {
     playResultSound(context,sfx,selectedResultSound(),tone);
     rememberCue('result-'+tone);
   }
-  function feedback(cue) {
+  function feedback(cue,options) {
     if (!enabled || context?.state !== 'running') return;
     if(cue!=='countdown')duckAmbience(.36);
-    playFeedbackSound(context,sfx,cue);
+    playFeedbackSound(context,sfx,cue,options);
     rememberCue('feedback-'+cue);
   }
   // Made songs are kept for a while; the ones nobody has played for longest go first.

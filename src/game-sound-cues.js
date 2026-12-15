@@ -35,15 +35,9 @@ const feedbackSounds = {
   waymark:[[0,71,.16,.12,'triangle'],[.082,78,.25,.085,'sine']],
   'hunter-call':[[0,53,.26,.085,'triangle',66],[.22,64,.39,.065,'triangle',52]],
   'hunter-climb':[[0,49,.14,.08,'triangle',36],[.1,43,.1,.07],[.17,47,.09,.06],[.24,51,.1,.05]],
-  'seek-signal-0':[[0,67,.082,.023,'sine']],
-  'seek-signal-1':[[0,70,.082,.038,'sine']],
-  'seek-signal-2':[[0,73,.075,.054,'sine']],
-  'seek-signal-3':[[0,76,.067,.078,'sine']],
-  'seek-signal-4':[[0,80,.055,.095,'sine']],
   'seek-shift':[[0,57,.23,.062,'triangle',36],[.045,66,.18,.029,'sine',47]],
   'seek-grow':[[0,31,.32,.089,'triangle',49],[.11,40,.32,.061,'sine',29]],
   'seek-start':[[0,50,.84,.094,'triangle',38],[.04,57,.82,.058,'triangle',45],[.23,40,.49,.074,'sine',30]],
-  'seek-danger':[[0,52,.11,.075,'triangle',44],[.12,48,.14,.054,'sine',41]],
   'seek-web':[[0,85,.23,.055,'triangle',49],[.09,79,.18,.056,'sine',37]],
   'seek-snap':[[0,43,.12,.092,'triangle',32],[.09,55,.09,.092,'triangle',35]],
   'seek-victory':[[0,44,.38,.12,'sine',24],[.14,54,.54,.07,'triangle',76],[.54,55,.65,.09,'sine'],[.62,62,.62,.06,'triangle'],[.72,71,.74,.06,'sine']],
@@ -78,11 +72,13 @@ export function saveResultSound(key) {
   } catch { return false; }
 }
 
-function playNotes(context,bus,notes,defaultWave,attack) {
+function playNotes(context,bus,notes,defaultWave,attack,pan=0) {
   if (!notes) return () => {};
   const now = context.currentTime;
   const output = context.createGain();
-  output.connect(bus);
+  const stereo=pan&&context.createStereoPanner?.();
+  if(stereo){stereo.pan.value=pan;output.connect(stereo).connect(bus);}
+  else output.connect(bus);
   const voices = notes.map(([delay,note,duration,level,wave=defaultWave,endNote=note])=>{
     const tone=context.createOscillator(), envelope=context.createGain();
     const start=now+delay, end=start+duration;
@@ -99,7 +95,7 @@ function playNotes(context,bus,notes,defaultWave,attack) {
   let remaining=voices.length;
   for (const {tone,envelope} of voices) tone.onended=()=>{
     tone.disconnect();envelope.disconnect();
-    if(--remaining===0)output.disconnect();
+    if(--remaining===0){output.disconnect();if(stereo)stereo.disconnect();}
   };
   return ()=>{
     const now=context.currentTime;
@@ -122,7 +118,14 @@ export function playPiloloSound(context,bus,cue,count=1) {
   'sine',pickup?.009:cue==='whistle'?.03:.045);
 }
 
-export function playFeedbackSound(context,bus,cue) {
+export function playFeedbackSound(context,bus,cue,{pan=0,band=0}={}) {
+  if(cue.startsWith('seek-signal-')||cue==='seek-danger'){
+    const level=.03+.017*band;
+    const midi=hz=>69+12*Math.log2(hz/440);
+    const notes=cue==='seek-danger'?[0,1].map(i=>[i*.135,midi(112),.16,level*(i?.6:1),'sine',midi(48)]):
+      [[0,midi(375+64*band),.13,level,'sine',midi(555+69*band)]];
+    return playNotes(context,bus,notes,'sine',.012,pan);
+  }
   return playNotes(context,bus,feedbackSounds[cue],'sine',.025);
 }
 
