@@ -13,11 +13,16 @@ for(const preview of [true,false])test('Treat a friend, restaurant privacy and f
     };
     const [a,b,c,k]=[await login('payer'),await login('friend'),await login('other'),await login('owner')];
     await t.sql.begin(tx=>diningFixture(tx,k.user.id));
+    assert.deepEqual((await a.get('/api/stores')).body.stores,[]);
+    t.deps.config.openingSoon.delete('ama');
     const [s]=(await a.get('/api/stores')).body.stores;
     const p=s.products.find((x:{name:string})=>x.name==='Waakye Silver Pack');
     const z=s.delivery.zones.find((x:{fee:number})=>x.fee===700);
     const cart={vendorId:s.vendorId,items:[{productId:p.id,qty:1}]};
     const base='/api/orders/treats/';
+    t.deps.config.openingSoon.add('ama');
+    assert.equal((await a.post(base+'new',cart)).status,409);
+    t.deps.config.openingSoon.delete('ama');
     const r=await a.post(base+'new',cart);
     assert.equal(r.status,201,JSON.stringify([r.body,t.logs]));
     const {token,id}=r.body.treat;
