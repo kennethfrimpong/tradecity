@@ -212,9 +212,10 @@ function resetLane(model){
 function deliveryPose(person,lane,ball,t,dt,rolling){
   // Four travelling steps, plant the left foot and clear the right leg
   // behind it. Use the hand transform for the held ball before release.
+  const relax=smooth(t,delivery+.62,delivery+1.69);
   const step=smooth(t,0,delivery),follow=smooth(t,delivery,delivery+.58);
-  const bend=smooth(t,1.68,2.48)*(1-.72*follow);
-  const distance=3.93*(1-step)+.39;
+  const bend=smooth(t,1.68,2.48)*(1-.72*follow)*(1-relax);
+  const distance=3.93*(1-step)+.39+1.1*relax;
   const swing=t<1.62?lerp(.47,-.58,smooth(t,.52,1.62)):lerp(-.58,.72,smooth(t,1.62,2.97));
   const height=1.14-.09*smooth(t,0,.4)-.37*smooth(t,.5,1.4)+.39*smooth(t,1.2,1.8)-.73*smooth(t,1.8,2.5)+1.13*follow;
   const desired=vec(0,height,distance-swing);
@@ -222,16 +223,17 @@ function deliveryPose(person,lane,ball,t,dt,rolling){
   if(!person)return;
   const g=person.group;g.visible=true;
   g.position.copy(lane.localToWorld(vec(-.31,.001,distance)));
-  g.rotation.y=Math.PI-.12+step*.12;person.animate(dt,t>0&&t<2.2?1.73:0);
+  g.rotation.y=Math.PI-.12+step*.12;person.animate(dt,t>0&&t<2.2?1.73:relax>0&&relax<1?1:0);
+  if(relax===1)return;
   const r=rig(person);if(!r)return;
   r.hips.position.y-=.25*bend/(person.unit??1);
   r.spine.rotateX(.09+.34*bend);
   const target=v=>lane.localToWorld(v);
-  const plant=smooth(t,1.96,2.43);
+  const plant=smooth(t,1.96,2.43)*(1-relax);
   r.plant(target(vec(-.45,.082,.24)),plant);
   r.foot(target(vec(-.71,.22+.22*bend,1.07)),plant);
-  r.left(target(desired.clone().add(vec(-.105,-.012,0)).lerp(vec(-1.03,1.02,distance+.02),smooth(t,.2,.98))),.97);
-  r.right(target(desired.clone().add(vec(0,.045,.073))));
+  r.left(target(desired.clone().add(vec(-.105,-.012,0)).lerp(vec(-1.03,1.02,distance+.02),smooth(t,.2,.98))),.97*(1-relax));
+  r.right(target(desired.clone().add(vec(0,.045,.073))),1-relax);
   if(!rolling){
     const hand=lane.worldToLocal(r.hand.getWorldPosition(vec()));
     ball.position.copy(hand).add(vec(0,-.06,-.086)).lerp(vec(0,.108,0),smooth(t,2.36,delivery));

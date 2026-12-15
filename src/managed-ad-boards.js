@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { measuredBoards, terraceAdBoard, terraceBoard } from './ad-board-layout.js';
 import { artworkUrl, drawArtwork, hasCreative } from './ad-artwork.js';
-import { creativeFor, onCreativeChange, refreshCreatives } from './game-advertising.js';
+import { houseImage, creativeFor, onCreativeChange, refreshCreatives } from './game-advertising.js';
 
 export function mountManagedAdBoards(scene) {
   const surfaces=new Map();
@@ -19,7 +19,8 @@ export function mountManagedAdBoards(scene) {
         surfaces.delete(board.id);
       }
       const terrace=board===terraceAdBoard||board===terraceBoard;
-      if(!custom&&!terrace)continue;
+      const house=!custom&&!terrace&&['copper','weft'].includes(board.design);
+      if(!custom&&!terrace&&!house)continue;
       const canvas=document.createElement('canvas');
       drawArtwork(canvas,board,creative);
       const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;
@@ -28,15 +29,21 @@ export function mountManagedAdBoards(scene) {
       const angle=board.angle??(board.face>0?0:Math.PI);
       plane.rotation.y=angle;
       plane.position.set(board.x+.033*Math.sin(angle),board.y,board.z+.033*Math.cos(angle));
-      if(creative?.enabled && creative.hasImage){
+      if(house||creative?.enabled && creative.hasImage){
         const image=new Image();
         image.onload=()=>{
           if(surfaces.get(board.id)?.plane!==plane)return;
-          drawArtwork(canvas,board,creative,image);
+          if(house){
+            const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
+            const skin=board.design==='weft';
+            ctx.fillStyle=skin?'#172d23':'#511515';ctx.fillRect(0,0,w,h);ctx.drawImage(image,w-h,0,h,h);
+            ctx.fillStyle='#fff4d6';ctx.font='bold '+h*.121+'px system-ui';ctx.fillText(skin?'Nkuto Haven':'Waakye Wura',w*.03,h*.45,w-h-w*.06);
+            ctx.font=h*.064+'px system-ui';ctx.fillText(skin?'Ghanaian shea care':'Rice, beans & shito',w*.03,h*.62,w-h-w*.06);
+          }else drawArtwork(canvas,board,creative,image);
           map.needsUpdate=true;
-          creative.imageShown=true;
+          if(!house)creative.imageShown=true;
         };
-        image.src=artworkUrl(creative);
+        image.src=house?houseImage(board.design==='weft'?'ludo-yard-green':'ludo-yard-blue'):artworkUrl(creative);
       }
       scene.add(plane);
       surfaces.set(board.id,{revision:creative?.revision,plane});

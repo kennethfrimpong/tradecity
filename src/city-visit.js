@@ -1,3 +1,4 @@
+import {optionalMetrics} from './privacy-choice.js';
 import {visitId,activityProof} from './visit-path.js';
 
 // Shop screens publish fixed action names only while a visit is being measured.
@@ -7,7 +8,7 @@ export function shopAction(action){recordShop?.(action);}
 // Count one rendered visit, independently of reconnects, profile changes or tabs.
 // Only send fixed activity labels, never a position, room code or invite URL.
 export function cityVisit(sample){
-  if(navigator.globalPrivacyControl||navigator.doNotTrack==='1'||!globalThis.crypto?.randomUUID)return;
+  if(!optionalMetrics()||!globalThis.crypto?.randomUUID)return;
   let visitor=crypto.randomUUID(),ephemeral=true;
   try{
     const stored=localStorage.getItem('tradecity.visitor');
@@ -28,6 +29,7 @@ export function cityVisit(sample){
     for(const activity of sample())if(activity)seen.add(activity);
   }
   async function report(final=false){
+    if(!optionalMetrics())return;
     if(!ready){
       if(busy)return;
       busy=true;ready=await post('arrival',entry);busy=false;

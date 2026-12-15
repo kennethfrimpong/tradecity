@@ -1,10 +1,11 @@
+import {optionalMetrics} from './privacy-choice.js';
 // Sample only rendered play. Send no URLs, exception text, account IDs or device IDs.
 export function clientHealth(canvas,mobile,locationGroup){
   let scene='entry',last=0,elapsed=0,frames=0,slow=0,entered=false,next=0;
   const started=performance.now(),seen=new Set();
   const device=mobile()?'mobile':'desktop';
   function send(kind,values={}){
-    if(navigator.globalPrivacyControl||navigator.doNotTrack==='1')return;
+    if(!optionalMetrics())return;
     const body=JSON.stringify({kind,scene,device,...values});
     void fetch('/api/player/client-health',{method:'POST',headers:{'Content-Type':'application/json'},
       body,credentials:'omit',referrerPolicy:'no-referrer',keepalive:true}).catch(()=>{});

@@ -271,7 +271,7 @@ export function setupProximityVoice({ dialog, button, talkButton, speaker, playe
     const status=!enabled.enabled ? enabled.message || 'Nearby voice is paused.' :
       note || (active
         ? playbackBlocked ? 'Resume audio to hear other players.' : connectionFailed ? 'Reconnecting to nearby players…' : ''
-        : !capable ? myId ? 'Voice is unavailable in this room or browser.' : 'Waiting for the street connection…' : '');
+        : !capable ? myId ? !window.isSecureContext?'Open TradeCity over HTTPS for voice.':!window.RTCPeerConnection||!AudioOutput?'Open in Safari or Chrome to use voice.':'Voice is off for this room. Check room settings or rejoin.' : 'Waiting for the street connection…' : '');
     if(message.textContent!==status)message.textContent=status;
     const micMode=selection(modeOptions);
     const help=micMode==='off'?'Mic off. You can still hear others.':

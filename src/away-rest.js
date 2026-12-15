@@ -50,8 +50,8 @@ export function createAwayRest(avatar, {clearance, sound, unrollSound}) {
   const joints=[body,hips,spine,head,...sides.flatMap(side=>['Arm','ForeArm','UpLeg','Leg'].map(name=>body.getObjectByName(side+name)))];
   const saved=joints.filter(Boolean).map(bone=>({bone,position:new THREE.Vector3(),rotation:new THREE.Quaternion(),scale:new THREE.Vector3()}));
   const arms=pet?[]:sides.map(side=>arm(avatar,side)), legs=pet?[]:sides.map(side=>leg(avatar,side));
-  const sideArms=pet?[]:sides.map((side,index)=>arm(avatar,side,new THREE.Vector3(-.88,index?.32:.06,.20)));
-  const sideLegs=pet?[]:sides.map((side,index)=>leg(avatar,side,new THREE.Vector3(-1,index?.24:.06,.22)));
+  const sideArms=sides.map((side,index)=>arm(avatar,side,new THREE.Vector3(-.88,index?.32:.06,.20)));
+  const sideLegs=sides.map((side,index)=>leg(avatar,side,new THREE.Vector3(-1,index?.24:.06,.22)));
   const target=new THREE.Vector3(), hipPivot=new THREE.Vector3(), headPoint=new THREE.Vector3(), tilt=new THREE.Quaternion();
   const axis=new THREE.Vector3(1,0,0), up=new THREE.Vector3(0,1,0), roll=new THREE.Quaternion();
   const sideTilt=new THREE.Quaternion().setFromAxisAngle(axis,Math.PI/2)
@@ -103,8 +103,7 @@ export function createAwayRest(avatar, {clearance, sound, unrollSound}) {
       }
       if(lie>0){
         group.worldToLocal(hips.getWorldPosition(hipPivot));
-        if(pet)tilt.setFromAxisAngle(axis,lie * Math.PI/2);
-        else tilt.identity().slerp(sideTilt,lie);
+        tilt.identity().slerp(sideTilt,lie);
         body.quaternion.premultiply(tilt);
         body.position.sub(hipPivot).applyQuaternion(tilt).add(hipPivot);
         const now=performance.now();
@@ -113,7 +112,22 @@ export function createAwayRest(avatar, {clearance, sound, unrollSound}) {
         body.position.y+=lie*((pet?.165:.215)-hipPivot.y);
         head.rotation.x-=lie*(.06+.014*shift);
         spine.rotation.z+=lie*(.016*breath+.033*shift);
-        if(!pet){
+        if(pet){
+          const cat=['Luna','Daisy','Milo'].includes(pet);
+          const curl=cat?1:.72;
+          spine.rotation.x+=lie*curl*.57;
+          head.rotation.x+=lie*(.34+.04*breath);
+          head.rotation.y+=lie*(cat?.22:.12);
+          group.worldToLocal(head.getWorldPosition(headPoint));
+          body.position.x-=lie*clamp(headPoint.x+.13,-.22,.22);
+          body.position.y+=lie*clamp(.185-headPoint.y,-.09,.13);
+          group.worldToLocal(head.getWorldPosition(headPoint));
+          for(const i of [0,1]){
+            const paw=cat?.09:.20;
+            sideLegs[i](group.localToWorld(target.set(-.18-i*.08,.115+i*.106,-paw-i*.11)),lie);
+            sideArms[i](group.localToWorld(target.set(headPoint.x-.09-i*.078,.082+i*.078,headPoint.z+.03-i*.11)),lie);
+          }
+        }else{
           group.worldToLocal(head.getWorldPosition(headPoint));
           body.position.z+=lie*clamp(.72-headPoint.z,-.18,.18);
           sideLegs[0](group.localToWorld(target.set(-.13,.10,-.66)),lie);

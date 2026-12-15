@@ -1,3 +1,5 @@
+import {h} from './business/kit.js';
+import {afterMatch} from './match-offers.js';
 import {flourish} from './finish-flourish.js';
 import {venueSound} from './venue-audio.js';
 import './sports.css';
@@ -106,6 +108,8 @@ export function createSportsVenue({dialog,game,drive,move,leave,again,bus,result
     if(roll.disabled||finished||state.turn!==seat||performance.now()<awaiting)return;
     awaiting=performance.now()+1200;
     move({kind:'bowl',...aim});
+    // A fresh approach needs a fresh line. Keep identical deliveries repeatable.
+    aim.aim=aim.hook=0;aim.power=80;line();
   }
   if(kart){
     const toggle=find('.auto');
@@ -221,21 +225,38 @@ export function createSportsVenue({dialog,game,drive,move,leave,again,bus,result
     flourish(scene,dnf?'loss':state.winner===-1?'draw':win?'win':'loss');
     resultMusic?.(dnf?'loss':state.winner===-1?'draw':win?'win':'loss');
     const panel=document.createElement('div');panel.className='sport-results';
-    const title=dnf?'Time’s up':state.winner===-1?'Draw':names.length===1?kart?'Finish!':'Game complete':win?'You won!':kart?'Race results':'Final scores';
-    panel.innerHTML='<h2>'+title+'</h2><ol></ol><button class="go">Play again</button>';
-    for(const {name,value,car} of standings()){
-      const row=document.createElement('li');
-      row.textContent=name+' · '+(kart?car.finish===null?'Did not finish':seconds(car.finish):value+' points');
-      panel.querySelector('ol').append(row);
+    const order=standings(), place=order.findIndex(row=>row.i===seat)+1;
+    const title=dnf?'Time’s up':state.winner===-1?'Draw':kart?
+      (state.cars[seat].finish==null?'Did not finish':names.length===1?'Finish':win?'Race winner':'P'+place):
+      state.score[seat]===300?'Perfect game':names.length>1&&win?'Lane champion':'Final pinfall';
+    const card=state.cards?.[seat]??[];
+    const stats=kart?((state.cars[seat].finish==null?'DNF':seconds(state.cars[seat].finish))+' · '+state.laps+' laps'):
+      state.score[seat]+' pins · '+card.filter(f=>f[0]===10).length+' strike frames · '+card.filter(f=>frameText(f).includes('/')).length+' spares';
+    panel.dataset.discipline=game;
+    panel.append(h('div.sport-ribbon',kart?'Palm Circuit  /  Classification':'Sunset Lanes  /  Game card'),
+      h('h2',title),h('strong',stats));
+    if(!kart)panel.append(h('div.frame-card',card.map((frame,i)=>h('div',h('small',i+1),h('b',frameText(frame)||'–')))));
+    const list=h('ol');
+    for(const [pos,{name,value,car,i}] of order.entries()){
+      const gap=kart&&pos&&car.finish!=null?'+'+seconds(car.finish-order[0].car.finish):'';
+      list.append(h('li',{dataset:{me:i===seat}},h('b',String(pos+1).padStart(2,'0')),h('span',name),
+        h('small',gap),h('strong',kart?car.finish==null?'DNF':seconds(car.finish):value+' pins')));
     }
-    panel.querySelector('button').onclick=again;
+    panel.append(list,h('button.go',{type:'button',onclick:again},kart?'Race again':'Bowl again'));
+    const offer=afterMatch(game,names.length>1&&state.mode==='multiplayer');
+    if(offer)panel.append(offer);
+    if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      panel.animate([{opacity:0,translate:'0 20px'},{opacity:1,translate:'0 0'}],{duration:350});
+      for(const [i,row] of [...list.children].entries())row.animate([{opacity:0,translate:kart?'-60px 0':'0 -14px'},{opacity:1,translate:'0 0'}],{duration:330,delay:150+i*85,fill:'backwards'});
+    }
+    for(const item of scene.querySelectorAll('.race-tools,.sport-score,.sport-rack'))item.hidden=true;
     find('.sport-bottom').hidden=true;call.hidden=true;scene.append(panel);
   }
   let padAim=0,padHook=0,padGlyph=false;
   return {
     clearPad(){axis=0;held.delete('pad');armed=false;padGlyph=false;if(!kart)roll.onpointercancel();},
     gamepad(p){
-      if(finished)return false;
+      if(finished){if(p.press)again();else if(p.back)leave();return true;}
       if(p.back){leave();return true;}
       padGlyph=p.glyph;
       if(kart){
@@ -267,6 +288,7 @@ export function createSportsVenue({dialog,game,drive,move,leave,again,bus,result
     },
     render(renderer,dt){
       const now=performance.now(),age=Math.min(.14,(now-updated)/1000),elapsed=(now-release)/1000;
+      if(!kart&&charging!==null&&(state.turn!==seat||finished))roll.onpointercancel();
       const busy=!kart&&state.last&&elapsed*1000<state.last.duration;
       if(kart&&state.cars[seat]?.finish!=null)flagAt??=now;
       const rollout=flagAt===undefined?0:Math.max(0,1-(now-flagAt)/3200);

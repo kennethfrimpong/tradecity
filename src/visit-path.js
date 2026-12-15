@@ -1,3 +1,4 @@
+import {optionalMetrics} from './privacy-choice.js';
 // A random tab-local handoff lets the same homepage and city load share one
 // journey. Direct links and reloads get their own entries. No URL is sent.
 const key='tradecity.pending-visit';
@@ -7,7 +8,7 @@ export const activityProof=()=>proof;
 export function receivedProof(value){proof=value;}
 
 export function trackStep(step){
-  if(navigator.globalPrivacyControl||navigator.doNotTrack==='1'||!globalThis.crypto?.randomUUID)return;
+  if(!optionalMetrics()||!globalThis.crypto?.randomUUID)return;
   if(step!=='loading'||!visit)visit=crypto.randomUUID();
   try{
     if(step==='home')sessionStorage.setItem(key,JSON.stringify({id:visit,at:Date.now()}));

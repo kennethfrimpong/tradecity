@@ -1,4 +1,7 @@
 import './languages.js';
+import {mountPreferences} from './privacy-choice.js';
+import './privacy-choice.css';
+mountPreferences();
 import {trackStep} from './visit-path.js';
 import { findCity,homeUrl,selectedCity } from './cities.js';
 

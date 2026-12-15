@@ -1,3 +1,5 @@
+import {advertise} from './match-offers.js';
+import {measuredBoards} from './ad-board-layout.js';
 import { nkutoPrice } from './merchant-prices.js';
 import {trackStep} from './visit-path.js';
 import {cityVisit} from './city-visit.js';
@@ -335,13 +337,23 @@ const roomCodeBadge=roomButton.querySelector('.visit-room-code');
 const roomCodeLabel=roomCodeBadge.querySelector('strong');
 const presenceNotice=document.querySelector('.visit-presence');
 let localAway=false;
-function showPresence(state) {
+function showPresence(state,who) {
+  if(state==='nudge'){
+    presenceNotice.hidden=false;
+    presenceNotice.querySelector('span').textContent=who+' is nearby and wants to say hi.';
+    const action=presenceNotice.querySelector('button');
+    action.textContent='Wake up';
+    action.onclick=()=>social.markActive();
+    presenceNotice.animate([{transform:'translateY(6px)'},{transform:'translateY(0)'}],{duration:320});
+    audio.feedback('invite');
+    return;
+  }
   localAway=state==='away'||state==='warning';
   roomButton.classList.toggle('is-away',localAway);
   presenceNotice.hidden=state!=='warning' && state!=='released';
   const rejoin=state==='released';
   if(presenceNotice.hidden)return;
-  presenceNotice.querySelector('span').textContent=rejoin?'Your seat was freed while you were away.':'This room needs seats. Yours will be released in about a minute.';
+  presenceNotice.querySelector('span').textContent=rejoin?'Your seat was freed while you were away.':'Still playing? Your seat will be released in one minute.';
   const action=presenceNotice.querySelector('button');
   action.textContent=rejoin?'Rejoin street':'Stay in room';
   action.onclick=rejoin?()=>social.joinPublic():()=>social.markActive();
@@ -372,7 +384,7 @@ peopleDialog.addEventListener('close', resumeWalk);
 roomInviteDialog.addEventListener('close', resumeWalk);
 friendsDialog.addEventListener('close', resumeWalk);
 document.querySelector('#friends-button').onclick = () => {
-  if (modalOpen() || liftControl?.busy()) return;
+  if (friendsDialog.open || (modalOpen() && !boardPanel()) || liftControl?.busy()) return;
   setHudMenu(false);
   atlas?.manual();
   resetInputs();
@@ -695,6 +707,7 @@ let convo = null, talkTarget = null, convoTimer = 0;
 function nearestTalker() {
   let best = null, reach = 3.3;
   for (const t of world?.talkers?.people() ?? []) {
+    if(!['clerk','trader','starter','attendant'].includes(t.who))continue;
     const d = Math.hypot(t.p.x - player.x, t.p.z - player.z);
     // Clerks stand behind counters and traders behind their mats, so they're heard from further.
     if (d < (t.who === 'trader' ? 3.3 : t.who === 'clerk' || t.who === 'busker' ? 2.4 : 1.9) && d < reach && sameRoom(t.p.x, t.p.z, t.p.y)) { reach = d; best = t; }
@@ -775,6 +788,18 @@ function endConvo(dismissed = false) {
   canvas.focus({ preventScroll: true });
 }
 chatButton.addEventListener('click', () => startConvo());
+const advertiseButton=h('button.street-ad-invite',{type:'button',hidden:true},'Advertise here');
+document.body.append(advertiseButton);
+let nextBoardCheck=0;
+function updateBoardInvite(now){
+  if(now<nextBoardCheck)return;
+  nextBoardCheck=now+500;
+  const board=!modalOpen()&&!seated&&!hideSeek.active()&&!inRoom()&&measuredBoards.find(b=>
+    Math.hypot(player.x-b.x,player.z-b.z)<8&&
+    ((player.x-b.x)*Math.sin(b.angle??0)+(player.z-b.z)*Math.cos(b.angle??(b.face>0?0:Math.PI)))>0);
+  advertiseButton.hidden=!board;
+  if(board)advertiseButton.onclick=()=>advertise(board);
+}
 function updateTalkers() {
   // Walking away ends the conversation.
   if (convo && Math.hypot(convo.who.p.x - player.x, convo.who.p.z - player.z) > 3.4) endConvo();
@@ -1045,9 +1070,9 @@ function chairMessage(message, me) {
   }
 }
 const practice={
-  online(table,game,difficulty){
+  online(table,game,difficulty,minutes){
     if(!social.chairs?.())return false;
-    pendingPractice={table,start:()=>social.sendActivity?.({t:'table-practice',table,game,difficulty})};
+    pendingPractice={table,start:()=>social.sendActivity?.({t:'table-practice',table,game,difficulty,minutes})};
     if(!social.chairAction({t:'chair-practice',table,index:0})){
       pendingPractice=null;return false;
     }
@@ -1710,17 +1735,20 @@ function updateCamera(dt, first = false) {
   const watch=activeTable&&parkGameTables.find(table=>table.tableId===activeTable);
   if(watch){
     const portrait=width<=720&&height>width;
-    const landscape=height<=540&&width>height;
+    const panel=watching?watchDialog:terraceDialog.open?terraceDialog:parkEventDialog;
     const layout='watch:'+watch.tableId+':'+watching+':'+width+':'+height;
     if(layout!==cameraLayout){
       cameraLayout=layout;
-      const pane=watching?Math.min(480,width*.48):Math.min(510,width*.46);
-      const inset=watching?.346:watch.id==='ludo'?.378:.365;
-      camera.setViewOffset(width,height,portrait||landscape?0:pane/2,portrait?height*inset:0,width,height);
+      const activePanel=panel;
+      const pane=Math.min(width*.76,activePanel.offsetWidth);
+      const inset=Math.min(.40,Math.max(.18,activePanel.offsetHeight/height*.50));
+      camera.setViewOffset(width,height,portrait?0:pane/2,portrait?height*inset:0,width,height);
     }
     const wide=watch.seats>2;
     const offset=watch.id==='eight-ball'?3.9:wide?3.05:2.64;
-    const distance=portrait?Math.max(offset,(wide?1.74:1.34)*height/width):offset;
+    const distance=portrait?Math.max(offset,(wide?1.92:1.35)*height/width,(wide?1.84:1.4)*height/Math.max(180,height-panel.offsetHeight)):
+      Math.max(offset,(wide?2.48:1.92)*height/Math.max(width*.24,width-panel.offsetWidth));
+
     // Look diagonally across a four-seat table so the nearest player doesn't hide the die.
     camera.position.set(watch.x-distance*(wide?.81:1),wide?3.25:2.2,watch.z+(wide?distance*.57:.42));
     camera.lookAt(watch.x,.99,watch.z);
@@ -2543,6 +2571,7 @@ async function run(profile, openVoice, health) {
     updateCamera(dt);
     world.cameraAt?.(camera.position,world.player?.group);
     if(!modalOpen()){
+      updateBoardInvite(timestamp);
       if(!hunting){updateHint();updateTalkers();minimap.update(timestamp);}
     }
     positionAction();

@@ -5,7 +5,7 @@ import { activityChart, section, table } from './operations.js';
 const fmt = new Intl.NumberFormat('en-GB');
 
 export async function engagement(target, days) {
-  const [{ entities, series, players, traffic, campaigns:breakdown=[],merchants=[] }, { places }, { vendors }, inventory, health] = await Promise.all([
+  const [{ entities, offers=[], series, players, traffic, campaigns:breakdown=[],merchants=[] }, { places }, { vendors }, inventory, health] = await Promise.all([
     api('/admin/engagement?days=' + days), import('../district.js'), api('/admin/vendors'), api('/admin/ad-placements').catch(()=>null),
     api('/admin/client-health?days='+days).catch(()=>null),
   ]);
@@ -73,6 +73,7 @@ export async function engagement(target, days) {
       card('Counters opened', allStores.reduce((sum, shop) => sum + shop.counters, 0), 'Per store and browser session'),
       card('Ad impressions', allAds.reduce((sum, board) => sum + board.impressions, 0), 'On screen for at least one second')),
     activityChart(series,'Daily activity',[['store_visit','Visits'],['counter_open','Counters'],['ad_impression','Ad views']]),
+    table('Game offers · consenting interactions',['Placement','Action','Count'],offers.map(row=>[row.placement,row.action,fmt.format(row.count)])),
     section('Performance by location', tabs,
       h('p.ops-engagement-note', 'Ad views count once per placement and version per session. Totals include previous artwork.'), report));
 }

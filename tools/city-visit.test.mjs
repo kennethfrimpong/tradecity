@@ -8,7 +8,7 @@ test('shop activity respects privacy, deduplicates and flushes before the next t
   const sent=[];
   let tick;
   for(const [key,value] of Object.entries({
-    document:page,window:page,localStorage:new Map(),
+    document:page,window:page,localStorage:{getItem:key=>key==='tradecity.preferences.v1'?'yes':null,setItem(){}},
     navigator:{globalPrivacyControl:true},
     setInterval:fn=>{tick=fn;return 0;},
     fetch:async(path,{body})=>{sent.push([path,JSON.parse(body)]);return {ok:true};}

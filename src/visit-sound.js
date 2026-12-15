@@ -250,24 +250,34 @@ export function createVisitSound() {
   const lastMurmur=new Map();
   const voiceDistance = p => Math.hypot(p.x - ear.x, p.y - ear.y, p.z - ear.z);
   function sleepAt(position, blocked) {
-    if(!enabled || context?.state!=='running' || voiceDistance(position)>=6 || blocked(ear,position))return;
-    const where=placement(position.x,position.z,6), now=context.currentTime;
+    if(!enabled || context?.state!=='running' || voiceDistance(position)>=8 || blocked(ear,position))return;
+    const where=placement(position.x,position.z,8), now=context.currentTime;
     const breath=context.createBufferSource(), filter=context.createBiquadFilter(), tone=context.createOscillator();
     const level=context.createGain(), panner=context.createStereoPanner();
     breath.buffer=whiteNoise();
     filter.type='bandpass';filter.frequency.value=290;filter.Q.value=.8;
-    tone.type='triangle';tone.frequency.setValueAtTime(69,now);tone.frequency.linearRampToValueAtTime(49,now+.75);
-    const gain=where.gain*.039;
+    // A nasal inhale with a soft palate flutter, then a quiet breath out.
+    const pitch=112+Math.random()*26;
+    tone.type='triangle';tone.frequency.setValueAtTime(pitch,now);tone.frequency.linearRampToValueAtTime(pitch*1.35,now+.46);
+    tone.frequency.linearRampToValueAtTime(pitch*.82,now+.92);
+    const flutter=context.createOscillator(),depth=context.createGain();
+    flutter.frequency.value=19+Math.random()*6;depth.gain.value=24;
+    flutter.connect(depth).connect(tone.frequency);flutter.start(now);flutter.stop(now+.96);
+    filter.frequency.setValueAtTime(390,now);filter.frequency.linearRampToValueAtTime(720,now+.6);
+    filter.frequency.linearRampToValueAtTime(245,now+1.6);
+    const gain=where.gain*.105;
     level.gain.setValueAtTime(0,now);
     level.gain.linearRampToValueAtTime(gain,now+.21);
     level.gain.linearRampToValueAtTime(gain*.27,now+.48);
     level.gain.linearRampToValueAtTime(gain*.5,now+.58);
-    level.gain.linearRampToValueAtTime(0,now+.88);
+    level.gain.linearRampToValueAtTime(0,now+.90);
+    level.gain.linearRampToValueAtTime(gain*.37,now+1.21);
+    level.gain.linearRampToValueAtTime(0,now+1.75);
     panner.pan.value=where.pan;
     tone.connect(level);breath.connect(filter).connect(level);level.connect(panner).connect(world);
-    breath.start(now,Math.random());breath.stop(now+.90);tone.start(now);tone.stop(now+.90);
+    breath.start(now,Math.random());breath.stop(now+1.78);tone.start(now);tone.stop(now+.90);
     let live=true;
-    tone.onended=()=>{live=false;breath.disconnect();filter.disconnect();tone.disconnect();level.disconnect();panner.disconnect();};
+    breath.onended=()=>{live=false;flutter.disconnect();depth.disconnect();breath.disconnect();filter.disconnect();tone.disconnect();level.disconnect();panner.disconnect();};
     return ()=>{
       if(!live)return;
       const time=context.currentTime;

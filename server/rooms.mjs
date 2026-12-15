@@ -473,6 +473,7 @@ async function worker() {
     }
     if ('extras' in message) player.extras=Number.isInteger(message.extras)&&message.extras>=0&&message.extras<12?message.extras:null;
     if (Number.isInteger(message.look)) player.look=Math.abs(message.look)%LOOKS;
+    if(player.returnTicket){terrace.reconnect(player,player.returnTicket);player.returnTicket=null;}
     return true;
   }
   function roomFor() {
@@ -520,7 +521,7 @@ async function worker() {
   }
   function roster(room) {
     room.dirty = true;   // a newcomer needs everyone's position, even people standing still
-    const message = JSON.stringify({ t: 'roster', players: [...room.players.values()].filter(p => p.name).map(p => [p.id, p.name, p.look, p.outfit ?? null, p.away, p.plate,p.extras??null]) });
+    const message = JSON.stringify({ t: 'roster', players: [...room.players.values(),...(room.paused?.values()??[])].filter(p => p.name).map(p => [p.id, p.name, p.look, p.outfit ?? null, p.away, p.plate,p.extras??null]) });
     for (const p of room.players.values()) {
       if(!p.hunt?.practice||!huntActive(p)){send(p.socket,message);continue;}
       const players=[...p.hunt.players.keys()].map(a=>[a.id,a.name,a.look,a.outfit??null,false,a.plate,a.extras??null]);
@@ -640,6 +641,7 @@ async function worker() {
   function releaseSeat(room, ticket) {
     clearTimeout(room.held.get(ticket));
     room.held.delete(ticket);
+    if(room.paused?.delete(ticket))roster(room);
     removeEmptyRoom(room);
     load(true);
   }
@@ -707,14 +709,12 @@ async function worker() {
     roster(player.room);
   }
   function measurePresence(room, now) {
-    const threshold=room.city?capacityOf(room):AUTO_CAPACITY;
-    const needsSeat=!room.host && room.players.size + room.held.size >= threshold;
+    const needsSeat=!room.host;
     let changed=false;
     for(const player of room.players.values()){
       const state=presence(player,now,needsSeat);
       if(state==='unchanged')continue;
       if(state==='release'){
-        if(room.players.size + room.held.size < threshold)break;
         player.socket.close(4005,'Seat released after inactivity');
         leave(player);
         continue;
@@ -774,6 +774,13 @@ async function worker() {
       if (player.outfit !== outfit) { player.outfit = outfit; roster(player.room); }
     } else if (message?.t === 'room-invite' && player.name) { markActive(player); shareRoom(player); }
     else if (message?.t === 'room-activity' && player.name) markActive(player);
+    else if(message.t==='room-nudge'&&player.name&&player.at&&!player.away&&!huntActive(player)){
+      const peer=player.room.players.get(message.id),time=Date.now();
+      if(!peer?.away||!peer.at||huntActive(peer)||time<(player.nextNudge??0)||time<(peer.receiveNudge??0))return;
+      if(Math.hypot(...peer.at.slice(0,3).map((v,i)=>v-player.at[i]))>3)return;
+      player.nextNudge=time+30000;peer.receiveNudge=time+60000;
+      send(peer.socket,{t:'room-nudge',name:player.name});
+    }
     else if (message?.t === 'emote' && player.name && !huntActive(player)) emote(player, message.e);
     else if(message?.t==='fame-board' && player.name && !huntActive(player)){
       const time=Date.now();
@@ -825,7 +832,7 @@ async function worker() {
         continue;
       }
       room.dirty = false;
-      const placed=[...room.players.values()].filter(player=>player.at);
+      const placed=[...room.players.values(),...(room.paused?.values()??[])].filter(player=>player.at);
       if(placed.some(huntActive)){
         for(const viewer of room.players.values()){
           const candidates=viewer.hunt?.practice&&huntActive(viewer)?[...viewer.hunt.players.keys()]:placed;
@@ -918,6 +925,13 @@ async function worker() {
     socket.on('close', code => {
       const {room, resume} = player;
       if(code===1006 && resume && !player.transfer && room.players.has(player.id)){
+        // A suspended device can keep a visible, inert stand-in only for the
+        // lifetime of its reserved seat. Never disclose a hidden hunt position.
+        if(player.name&&player.at&&!huntActive(player)&&!player.inTaxi&&!player.parkEvent){
+          const [x,y,z,yaw]=player.at;
+          (room.paused??=new Map()).set(resume,{id:player.id,name:player.name,look:player.look,
+            outfit:player.outfit,extras:player.extras,plate:player.plate,away:true,at:[x,y,z,yaw,0,0]});
+        }
         room.held.set(resume,setTimeout(()=>closeInvitation(room,resume),RECONNECT_WINDOW));
         process.send({t:'room-invitation',ticket:resume,expires:Date.now()+RECONNECT_WINDOW});
       }
@@ -942,6 +956,7 @@ async function worker() {
       Object.assign(request, { method: 'GET', url: '/rooms', headers: message.headers });
       wss.handleUpgrade(request, socket, Buffer.from(message.head, 'base64'), webSocket => {
         const player = join(webSocket, request.headers['x-tradecity-country'], target, message.moved);
+        player.returnTicket=message.invite;
         attach(webSocket, player);
         if (reserved) releaseSeat(target, reserved);
         if (message.ticket) process.send({ t: 'arrived', ticket: message.ticket });

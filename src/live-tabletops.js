@@ -2,7 +2,7 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { parkGameTables, parkGamePlace } from './accra-park-layout.js';
 import { chessManModels } from './chess-men.js';
-import { ludoCell, ludoDuration, newTableGame, tableSnapshot, owareTiming, owareMoveDuration } from './terrace-rules.js';
+import { ludoRoute, ludoCell, ludoDuration, newTableGame, tableSnapshot, owareTiming, owareMoveDuration } from './terrace-rules.js';
 import { initDame } from './park-table-rules.js';
 import { dotsEdges } from './dots-rules.js';
 import { diceToss } from './ludo-dice-physics.js';
@@ -159,9 +159,8 @@ export function createTabletops(scene,player){
         let [x,z]=token(s,v,i),lift=0;
         if(moving&&last.seat===s&&last.index===i){
           const step=last.from===-1?530:245;
-          const dir=Math.sign(v-last.from),n=Math.min(Math.abs(v-last.from)-1,Math.floor(elapsed/step));
-          const start=last.from+dir*n;
-          [x,z,lift]=jump(token(s,start,i),token(s,start+dir,i),elapsed/step-n,.047);
+          const path=ludoRoute(last),n=Math.min(path.length-2,Math.floor(elapsed/step));
+          [x,z,lift]=jump(token(s,path[n],i),token(s,path[n+1],i),elapsed/step-n,.047);
         }
         const back=moving&&last.returns?.find(r=>r.index===i&&r.seat===s);
         if(back){

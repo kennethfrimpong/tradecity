@@ -1,3 +1,4 @@
+import {afterMatch} from './match-offers.js';
 import {flourish} from './finish-flourish.js';
 import { characterPortrait } from './character-portraits.js';
 import { uiIcon } from './ui-icons.js';
@@ -25,7 +26,7 @@ export function matchLineup({players,looks=[],seat,round,values,animate,practice
       const look=looks[index]??(index===seat?playerLook():(practice||looks.length>0&&index>=looks.length)?castLooks[name]:undefined);
       const photo=characterPortrait(look);
       const initials=name.trim().split(/\s+/).slice(0,2).map(word=>[...word][0]).join('').toUpperCase();
-      return h('article.match-player',{dataset:{current,reaction:Boolean(animate&&(reaction||missed)),mood:Boolean(reaction||missed),side:index}},
+      return h('article.match-player',{dataset:{current,emotion:missed?'loss':acted&&(last.home||last.captured)?'win':'',reaction:Boolean(animate&&(reaction||missed)),mood:Boolean(reaction||missed),side:index}},
         h('div.match-face',photo?h('img',{src:photo,alt:'',draggable:false}):h('span',{'aria-hidden':'true'},initials)),
         h('div.match-player-info',h('strong',index===seat?'You':name),h('small',mood)),
         h('span.match-player-value',values[index]));
@@ -60,7 +61,7 @@ function guestWinPrompt(){
 }
 
 export function resultPresenter(playMusic) {
-  let shown, hero, round, prompt;
+  let shown, hero, round, prompt,offer;
   return (key,{tone,title,detail,stats=[],rank,ranked,board,rankLabel='Accra weekly rank',actions=[],note,game})=>{
     const reveal=shown!==key;
     if(reveal){
@@ -71,6 +72,10 @@ export function resultPresenter(playMusic) {
     }
     if(reveal){
       hero=matchReveal(tone,title,detail);
+      hero.dataset.game=game;
+      const label={ludo:'Ludo · Home stretch',chess:'Chess · Final position',oware:'Mancala · Seed count',golf:'Lakeside · Clubhouse',seek:'City Hunter · Hunt report','eight-ball':'8-Ball · Rack complete',dame:'Checkers · Final board',maze:'Maze · Finish line',pilolo:'Pilolo · Search report'}[game];
+      if(label)hero.prepend(h('strong.result-sport',label));
+      offer=afterMatch(game,ranked&&game!=='pilolo'&&game!=='maze');
       prompt=tone==='win'?guestWinPrompt():null;
       const current=hero;
       requestAnimationFrame(()=>flourish(current.closest('dialog'),tone));
@@ -83,7 +88,7 @@ export function resultPresenter(playMusic) {
       h('div.match-result-body',
         h('dl.match-result-stats',[...stats,standing].map(([value,label])=>h('div',h('dt',label),h('dd',value)))),
         note?h('aside.match-result-note',uiIcon('spark'),h('div',h('strong',note.title),h('span',note.detail))):null,
-        h('div.match-result-actions',actions),prompt,gameSponsor('park-game-results'))),round,game);
+        h('div.match-result-actions',actions),offer,prompt,gameSponsor('park-game-results'))),round,game);
   };
 }
 

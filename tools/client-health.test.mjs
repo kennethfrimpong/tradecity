@@ -4,7 +4,7 @@ import {clientHealth} from '../src/client-health.js';
 
 test('diagnostics sample visible play only and never transmit exception text, paths or credentials',t=>{
   const sent=[];
-  const fixture={window:new EventTarget(),document:new EventTarget(),navigator:{},
+  const fixture={localStorage:{getItem:()=>'yes'},window:new EventTarget(),document:new EventTarget(),navigator:{},
     fetch:async(path,options)=>{sent.push({path,...options,body:JSON.parse(options.body)});}};
   for(const [key,value] of Object.entries(fixture)){
     const previous=Object.getOwnPropertyDescriptor(globalThis,key);

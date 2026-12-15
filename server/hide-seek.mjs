@@ -173,7 +173,7 @@ const isPlaying=round=>round?.phase==='hiding'||round?.phase==='seeking';
 const activeHiders=round=>[...round.players].filter(([p,s])=>!seekerOf(round,p)&&!s.tagged);
 export const huntActive=player=>isPlaying(player?.hunt);
 
-export function canSeeHuntPlayer(viewer,subject,reach=23) {
+export function canSeeHuntPlayer(viewer,subject,reach=42) {
   if(!viewer||!subject||distance(viewer,subject)>reach||Math.abs(viewer[1]-subject[1])>1.14)return false;
   const origin=[viewer[0],eye(viewer),viewer[2]], height=eye(subject);
   return [height,height-.38].some(y=>!blockedPath(origin,[subject[0],Math.max(subject[1]+.14,y),subject[2]]));
@@ -487,7 +487,12 @@ export function createHideSeek({send,record,requestBoard,onIsolation,now=Date.no
     if(m.t!=='seek-tag'||round.phase!=='seeking'||!seekerOf(round,p)||time>=round.until||time-(p.seekTagAt??-Infinity)<220)return;
     p.seekTagAt=time;
     const target=nearest(round,p);
-    if(!target)return setTag(round,p,false);
+    if(!target){
+      setTag(round,p,false);
+      const hunter=round.players.get(p);
+      push(p,{t:'seek-miss',reason:hunter.run?'Land before capturing':hunter.cast||time<hunter.recover?'Recovering · try again shortly':'Move closer with a clear view'});
+      return;
+    }
     cast(round,p,target,time);
   }
   function noise(p,state,time,speed,old,next){

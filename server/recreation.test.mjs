@@ -73,7 +73,16 @@ test('shared Ludo fills slots with NPCs and accepts only the current revised mov
   time+=700;
   games.tick(room,time);
   games.leave(b);
-  assert.equal(last(a,'table-state').phase,'idle');
+  assert.equal(last(a,'table-state').phase,'playing');
+  assert.deepEqual(last(a,'table-state').assisted,[1]);
+  time+=61*60000;
+  games.tick(room,time);
+  assert.equal(last(a,'table-state').phase,'playing');
+  assert.ok(last(a,'table-state').assisted.includes(0));
+  games.receive(a,{t:'table-resume'});
+  assert.deepEqual(last(a,'table-state').assisted,[1]);
+  games.leave(a);
+  assert.equal(room.terraceTables.size,0);
 });
 
 test('two Chess tables in one room start independent clocks and rank a checkmate', () => {

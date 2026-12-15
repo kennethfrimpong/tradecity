@@ -25,6 +25,8 @@ const huntSounds = {
   'all-sticks':[[0,67,.15,.16,'triangle'],[.08,74,.17,.14,'triangle'],[.15,79,.21,.13],[.22,86,.35,.11],[.22,74,.32,.08]],
 };
 const feedbackSounds = {
+  step:[[0,77,.066,.086,'triangle',63],[.009,89,.043,.032]],
+  setback:[[0,63,.18,.10,'triangle',54],[.11,55,.25,.08,'triangle',44]],
   turn:[[0,72,.14,.065,'triangle'],[.09,79,.24,.045]],
   foul:[[0,59,.18,.068,'triangle',54],[.1,52,.20,.052,'triangle']],
   countdown:[[0,76,.12,.045,'triangle']],
@@ -141,7 +143,7 @@ export function matchFeedback(cue = () => {}) {
       const special=step?.seat===seat&&(step.promotes||step.promotion||step.home?'promotion':
         step.captured||step.captures||step.taken?.length?'capture':null);
       if(fault!==null&&fault!==foul&&state.turn===seat)cue('foul');
-      else if(special)cue(special);
+      else if(special&&state.game!=='ludo')cue(special);
       else if(state.turn===seat&&turn!==seat)cue('turn');
       if(state.turn!==turn)seconds=undefined;
       turn=state.turn;foul=fault;revision=state.revision;

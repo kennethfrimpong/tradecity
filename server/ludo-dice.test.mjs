@@ -66,3 +66,20 @@ test('the room moves a forced piece once, after the die settles',()=>{
   assert.equal(round.revision,2);
   assert.deepEqual(round.tokens[0],[0,-1,-1,-1]);
 });
+
+test('practice is untimed by default and selected limits produce an explicit score',()=>{
+  for(const minutes of [0,15]){
+    const layout=parkGameTables.find(t=>t.tableId==='ludo-c');
+    const room={players:new Map()},events=[];
+    const p={id:1,name:'Player',at:[layout.x,0,layout.z],room,chair:{practice:true,table:layout.tableId}};
+    room.players.set(p.id,p);
+    const games=createTerraceGames((_,packet)=>events.push(structuredClone(packet)),{now:()=>5});
+    games.receive(p,{t:'table-practice',game:'ludo',table:layout.tableId,minutes});
+    p.terraceTable.round.tokens[1][0]=56;
+    games.tick(room,61*60000);
+    const last=events.findLast(m=>m.t==='table-state');
+    assert.equal(last.phase,minutes?'finished':'playing');
+    if(minutes)assert.equal(last.round.winner,1);
+    else assert.ok(p.terraceTable);
+  }
+});

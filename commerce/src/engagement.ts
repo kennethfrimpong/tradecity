@@ -99,6 +99,20 @@ export const engagementRoutes: Route = (app, deps) => {
     return c.json({traffic,orders,products,days,preview:deps.config.preview});
   });
 
+  // Store only aggregate daily counts, with bounded dimensions.
+  app.post('/offer-events',bodyLimit({maxSize:256}),async c=>{
+    const {placement,action}=z.object({
+      placement:z.enum(['ludo-results','game-results','ludo-yard-yellow','ludo-yard-blue','ludo-yard-green','ludo-yard-red','street-board','ludo-board']),
+      action:z.enum(['view','plans','details','enquire']),
+    }).parse(await c.req.json().catch(()=>null));
+    const day=now().toISOString().slice(0,10);
+    const key=createHmac('sha256',deps.config.keyEncryptionKey).update(day+clientIp(c)).digest('hex');
+    await limit(sql,deps,'offers:'+key,45,60_000);
+    await sql`insert into offer_counts(day,placement,action,total) values (${day},${placement},${action},1)
+      on conflict(day,placement,action) do update set total=offer_counts.total+1`;
+    return c.body(null,204);
+  });
+
   app.get('/admin/engagement', async c => {
     requireAdmin(c);
     const days = Number(period.parse(c.req.query('days')));
@@ -140,6 +154,8 @@ export const engagementRoutes: Route = (app, deps) => {
       if (point && (row.kind === 'store_visit' || row.kind === 'counter_open' || row.kind === 'ad_impression')) point[row.kind] = row.count;
     }
     const traffic=series.map(({day})=>activity.find(a=>a.day===day)??{day,accounts:0,guests:0,claims:0});
-    return c.json({ entities, series, players, traffic, campaigns, merchants });
+    const offers=await sql`select placement,action,sum(total)::int as count from offer_counts
+      where day>=${start} and day<${end} group by placement,action order by placement,action`;
+    return c.json({ entities, series, players, traffic, campaigns, merchants, offers });
   });
 };

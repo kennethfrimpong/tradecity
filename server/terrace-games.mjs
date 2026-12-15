@@ -1,16 +1,20 @@
 import { npcLevel } from '../src/npc-difficulty.js';
 import { randomInt } from 'node:crypto';
 import { nearestParkTable } from '../src/accra-park-layout.js';
-import { forcedLudoMove, ludoDuration, owareMoveDuration, expireChessClock, gameNames, newTableGame, npcTableMove, tableMove, tableSeats, tableSnapshot } from '../src/terrace-rules.js';
+import { endTimedLudo, forcedLudoMove, ludoDuration, owareMoveDuration, expireChessClock, gameNames, newTableGame, npcTableMove, tableMove, tableSeats, tableSnapshot } from '../src/terrace-rules.js';
 import { rankingKey } from './park-events.mjs';
 
 const npcNames = {chess:['Nana Kofi'],oware:['Auntie Esi'],ludo:['Kojo','Abena','Kofi']};
 const gameIds = Object.keys(gameNames);
 const waitingFor = 10 * 60_000;
-const matchLimit = 45 * 60_000;
+function startClock(table,minutes){
+  table.expires=table.game==='ludo'&&[15,30,60].includes(minutes)?table.started+minutes*60000:Infinity;
+  table.assisted=new Set();
+  table.deadline=table.started+30000;
+}
 
 export function createTerraceGames(send, { now = Date.now, roll = () => randomInt(1, 7), record, requestBoard, boardAudio, audience, physicalDice } = {}) {
-  const push = (player, message) => send(player.socket, message);
+  const push = (player, message) => !player.offline && send(player.socket, message);
   const note = (player, reason) => push(player, { t: 'table-note', reason });
   let nextAdvancedChessMove=-Infinity;
   const tables = room => room.terraceTables ??= new Map();
@@ -24,7 +28,9 @@ export function createTerraceGames(send, { now = Date.now, roll = () => randomIn
     const round = table.round && tableSnapshot(table.round);
     for (const [seat, player] of table.people.entries()) push(player, {
       t: 'table-state', game: table.game, table:table.id, time:now(), phase: !round ? 'lobby' : round.winner === null ? 'playing' : 'finished',
-      seat, roundKey:table.started, looks:table.people.map(p=>p.look), practice:Boolean(table.practice), challenge:Boolean(table.physicalSeats), host: seat === 0, players: table.names ?? table.people.map(p => p.name), round,
+      seat, expires:Number.isFinite(table.expires)?table.expires:null,
+      unranked:Boolean(table.unranked), assisted:[...(table.assisted??[])], deadline:!table.practice&&table.game==='ludo'?table.deadline:null,
+      roundKey:table.started, looks:table.people.map(p=>p.look), practice:Boolean(table.practice), challenge:Boolean(table.physicalSeats), host: seat === 0, players: table.names ?? table.people.map(p => p.name), round,
     });
     if(round)audience?.changed(table);
   };
@@ -44,6 +50,15 @@ export function createTerraceGames(send, { now = Date.now, roll = () => randomIn
     const table = player.terraceTable;
     if (!table) return;
     const round = table.round, seat = table.people.indexOf(player);
+    if(round?.winner===null&&!resign&&table.game==='ludo'&&table.people.some(p=>p!==player&&!p.offline)){
+      player.terraceTable=null;
+      table.people[seat]={offline:true,name:player.name,look:player.look,id:player.id,
+        resume:table.room.held?.has(player.resume)?player.resume:null,account:player.account};
+      table.assisted.add(seat);
+      table.unranked=true;
+      broadcast(table);
+      return;
+    }
     // Choosing to leave a ranked two-player match concedes it; a dropped connection does not.
     if (resign && round && round.winner === null && !table.practice && table.people.length === 2 && table.names?.length === 2) {
       round.winner = 1 - seat;
@@ -68,13 +83,14 @@ export function createTerraceGames(send, { now = Date.now, roll = () => randomIn
     availability(table.room);
   }
   function finish(table){
-    if(!table.practice)record?.(table.people,table.game,table.round.winner,now()-table.started);
+    if(!table.practice&&!table.unranked)record?.(table.people,table.game,table.round.winner,now()-table.started);
     release(table);
   }
   function pace(table,time){
     const {round}=table;
     const duration=round.game==='ludo'?ludoDuration(round.last):round.game==='oware'?owareMoveDuration(round.last):0;
     table.busyUntil=time+duration;
+    table.deadline=table.busyUntil+30000;
     const think=round.game==='ludo'?(round.die===null?720:560):round.game==='chess'?1120:700;
     table.forced=round.turn<table.people.length?forcedLudoMove(round):null;
     table.nextMove=table.busyUntil+(table.forced?320:think);
@@ -99,7 +115,8 @@ export function createTerraceGames(send, { now = Date.now, roll = () => randomIn
         player.chair?.table!==id || !player.chair.practice)return note(player,'This practice table is unavailable.');
       const started=now();
       const table={id,game,room,practice:true,people:[player],names:[player.name,...npcNames[game]],
-        started,expires:started+matchLimit,round:newTableGame(game,tableSeats(game),undefined,npcLevel(message.difficulty))};
+        started,round:newTableGame(game,tableSeats(game),undefined,npcLevel(message.difficulty))};
+      startClock(table,message.minutes);
       player.terraceTable=table;
       player.chair=null;
       tables(room).set(id,table);
@@ -133,9 +150,14 @@ export function createTerraceGames(send, { now = Date.now, roll = () => randomIn
       current.started=now();
       current.round = newTableGame(current.game,current.names.length,current.started);
       boardAudio?.(room,current.id,current.game);
-      current.expires = now() + matchLimit;
+      startClock(current,message.minutes);
       broadcast(current);
       availability(room);
+      return;
+    }
+    if(t==='table-resume'&&current.assisted?.delete(current.people.indexOf(player))){
+      current.deadline=now()+30000;
+      broadcast(current);
       return;
     }
     if (t !== 'table-move' || !current.round || message.revision !== current.round.revision) return;
@@ -143,6 +165,7 @@ export function createTerraceGames(send, { now = Date.now, roll = () => randomIn
     if (!available(player,current)) return note(player, 'Return to your table to take your turn.');
     if(expireChessClock(current.round,now())){boardAudio?.(room,current.id,current.game,current.round);broadcast(current);finish(current);return;}
     if (tableMove(current.round,current.people.indexOf(player),message,toss(message),now())) {
+      current.assisted?.delete(current.people.indexOf(player));
       pace(current,now());
       boardAudio?.(room,current.id,current.game,current.round);
       broadcast(current);
@@ -151,13 +174,27 @@ export function createTerraceGames(send, { now = Date.now, roll = () => randomIn
   }
   function tick(room, time) {
     for (const table of (room.terraceTables?.values() ?? [])) {
-      if (time >= table.expires) {
+      if(table.round?.game==='ludo'&&time>=table.expires&&time>=(table.busyUntil??0)){
+        endTimedLudo(table.round);
+        broadcast(table);
+        finish(table);
+        continue;
+      }
+      if (!table.round && time >= table.expires) {
         release(table, 'This table has closed. Start a new match when you’re ready.');
         continue;
       }
       const round = table.round;
       if(round&&expireChessClock(round,time)){boardAudio?.(room,table.id,table.game,round);broadcast(table);finish(table);continue;}
-      if (!round || time < table.nextMove || round.winner !== null || (!table.forced && round.turn < table.people.length)) continue;
+      if (!round || time < table.nextMove || round.winner !== null) continue;
+      if(!table.forced&&round.turn<table.people.length){
+        if(round.game!=='ludo'||table.practice)continue;
+        if(!table.assisted.has(round.turn)){
+          if(time<table.deadline)continue;
+          table.assisted.add(round.turn);
+          table.unranked=true;
+        }
+      }
       if (round.game==='chess' && round.difficulty==='advanced') {
         // Stagger lookahead across rooms sharing this worker.
         if (time<nextAdvancedChessMove)continue;
@@ -171,5 +208,18 @@ export function createTerraceGames(send, { now = Date.now, roll = () => randomIn
       if (round.winner !== null) finish(table);
     }
   }
-  return { receive, tick, leave };
+  function reconnect(player,ticket){
+    if(!ticket)return;
+    for(const table of tables(player.room).values()){
+      const i=table.people.findIndex(p=>p.offline&&p.resume===ticket&&(!p.account||p.account===player.account));
+      if(i<0)continue;
+      table.people[i]=player;
+      player.terraceTable=table;
+      table.assisted.delete(i);
+      if(table.round.turn===i)table.deadline=now()+30000;
+      broadcast(table);
+      return;
+    }
+  }
+  return { receive, tick, leave, reconnect };
 }

@@ -1,0 +1,65 @@
+/* Allow both starting rails to stay visible without resizing on a throw. */
+:is(#terrace-dialog,#table-watch-dialog)[data-board-game=ludo] .rec-play-area{overflow:visible;align-self:center}
+:is(#terrace-dialog,#table-watch-dialog)[data-board-game=ludo] .ludo-board {
+  --board:min(100%,470px,max(180px,calc(69dvh - 218px)));
+  width:var(--board);margin:clamp(21px,4.5dvh,43px) auto;overflow:visible;
+}
+.ludo-board::before,.ludo-board::after{content:"";position:absolute;left:-2%;width:104%;height:8.5%;border-radius:8px;background:#5c3827;box-shadow:inset 0 2px 5px #261514,0 0 0 2px #d5a657;z-index:-1}
+.ludo-board::before{top:-9.9%}.ludo-board::after{bottom:-9.9%}
+#terrace-dialog[data-board-game=ludo] .rec-turn{min-height:42px;position:relative;align-items:center}
+#terrace-dialog .ludo-controls{display:flex;min-height:58px;align-items:center;flex-wrap:nowrap;gap:6px}
+#terrace-dialog .ludo-controls .ludo-tray{display:grid;min-height:56px;height:56px;flex:1;overflow:visible}
+#terrace-dialog .ludo-controls .ludo-moves{display:flex;gap:6px;flex:0 1 auto;flex-wrap:nowrap;align-items:center}
+#terrace-dialog .ludo-moves button.ludo-token{width:38px;height:40px;font-size:15px}
+#terrace-dialog .ludo-moves button.rec-control{font-size:12px;min-height:42px;padding:3px 6px}
+#terrace-dialog .ludo-moves .rec-color-1{color:#170d05}
+#terrace-dialog .ludo-controls:has(.ludo-moves) .ludo-roll{font-size:12px;padding:0}
+.ludo-limit{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:600}
+.ludo-limit select{font:inherit;color:inherit;background:transparent;border:1px solid;border-radius:6px;padding:8px}
+.ludo-board span.ludo-end{background:#114132;color:white;border:2px solid #77ff9c;border-radius:50%;box-shadow:0 0 0 1px #0d3024,0 2px 6px #0006;z-index:4}
+.ludo-board span.ludo-end[data-take=true]{background:#871d23;border-color:#ffb8ac}
+.ludo-burst{position:absolute;left:clamp(14%,calc((var(--x) + .5)*100%/15),86%);top:calc(var(--y)*100%/15);z-index:10;pointer-events:none;padding:4px 9px;color:white;background:#162531;border-radius:8px;opacity:0;font:bold 14px system-ui;animation:piece-burst .82s ease-out}
+@keyframes piece-burst{0%{transform:translate(-50%,0) scale(.75)}25%,65%{transform:translate(-50%,-100%);opacity:1;box-shadow:0 0 0 3px #ffc939}100%{transform:translate(-50%,-150%);box-shadow:0 0 0 14px transparent}}
+@media(prefers-reduced-motion:no-preference){
+.match-player[data-emotion=win] .match-face{animation:face-lift .42s ease-in-out 2 alternate}
+.match-player[data-emotion=loss] .match-face{animation:face-shake .15s 5 alternate}
+@keyframes face-lift{to{transform:translateY(-5px) rotate(9deg);box-shadow:0 0 0 3px #fed653}}
+@keyframes face-shake{to{transform:translateX(-4px) rotate(-10deg);filter:grayscale(.65)}}
+}
+@media(orientation:landscape) and (max-height:550px){
+  #terrace-dialog[data-board-game=ludo] .ludo-board{width:min(100%,calc(76dvh - 68px));margin:22px auto}
+  #terrace-dialog[data-board-game=ludo] .ludo-controls{flex-direction:column}
+  #terrace-dialog .ludo-controls .ludo-tray{width:100%}
+}
+@media(min-width:720px){
+ #terrace-dialog[data-table-view=true][data-board-game=oware]{width:66vw;max-width:990px;margin:auto 1.5vw auto auto}
+ #terrace-dialog[data-board-game=oware] .oware-board{width:100%;max-width:none}
+}
+@media(max-width:719px) and (orientation:portrait){
+ #terrace-dialog[data-table-view=true][data-board-game=oware]{margin:auto auto 2dvh;max-height:68dvh}
+}
+.seek-capture[data-ready=true]{box-shadow:0 0 0 3px white,0 0 22px #ff3954}
+@media (orientation:landscape) and (max-height:540px){
+ :is(#terrace-dialog,#park-event-dialog,#table-watch-dialog)[open][data-table-view=true]{margin:auto 1vw auto auto;width:73vw}
+ #terrace-dialog[open][data-table-view=true][data-board-game=ludo] .ludo-board{width:min(100%,calc(80dvh - 80px));margin:20px auto}
+}
+@media(max-width:720px) and (orientation:portrait){
+ #terrace-dialog[open][data-board-game=ludo] .rec-head{min-height:45px;padding:2px 9px}
+ #terrace-dialog[open][data-board-game=ludo] .rec-head .rec-kicker{display:none}
+ #terrace-dialog[open][data-table-view=true][data-board-game=ludo] .ludo-board{width:min(100%,max(192px,calc(68dvh - 232px)));margin:clamp(18px,3.95dvh,36px) auto}
+ #terrace-dialog[open][data-board-game=ludo] .rec-turn{min-height:29px}
+ #terrace-dialog[open][data-board-game=ludo] .rec-match{padding:6px;gap:4px}
+}
+.street-ad-invite{position:fixed;z-index:9;left:50%;transform:translateX(-50%);top:21%;background:#181d2aeb;border:1px solid #ffffff6b;padding:10px 15px;border-radius:22px;color:white;font-weight:700;cursor:pointer}
+.ludo-board .ludo-yard [role=button]{pointer-events:auto;cursor:pointer}
+.offer-sheet[open]{width:min(90vw,440px);padding:20px;max-height:80dvh;overflow:auto}
+.offer-sheet>img{width:100%;max-height:36vh;display:block;object-fit:contain}
+.offer-sheet>a,.offer-sheet>button{display:block;margin-block:10px;color:inherit}
+.match-pitch{display:flex;flex-wrap:wrap;gap:6px}
+.match-pitch button{background:transparent;color:inherit;border:1px solid #80808077;font:600 13px system-ui;padding:10px;cursor:pointer;border-radius:7px}
+.match-pitch:empty{display:none}
+.result-sport{text-transform:uppercase;font-size:.72rem;letter-spacing:.12em}
+.match-result-hero[data-game=ludo]{border-top:6px solid;border-image:linear-gradient(90deg,#dc1d2d 25%,#ffd000 25% 50%,#1673ea 50% 75%,#169450 75%) 1}
+.match-result-hero[data-game=chess]{border-bottom:8px solid;border-image:repeating-linear-gradient(90deg,#fff 0 12px,#241d32 12px 24px) 1}
+.match-result-hero[data-game=oware]{background:repeating-linear-gradient(4deg,#0001 0 2px,transparent 2px 6px),#71401d;color:white}
+.match-result-hero[data-game=golf]{background:repeating-linear-gradient(115deg,#165238 0 34px,#1e6044 34px 68px);color:white}

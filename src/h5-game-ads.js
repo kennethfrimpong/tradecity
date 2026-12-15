@@ -1,3 +1,4 @@
+import {optionalMetrics} from './privacy-choice.js';
 import { api } from './business/kit.js';
 
 const cooldown = 4 * 60_000;
@@ -44,6 +45,8 @@ export function mountGameAds({ eligibleRoom, mayPause, pause, sound }) {
   const coolingDown = () => Date.now() - Math.max(lastShown,lastShownAt()) < cooldown;
 
   async function checkEligibility(timeout) {
+    // No third-party ads before a dedicated advertising consent flow.
+    if(!optionalMetrics()||!window.tradecityAdConsent)return null;
     const response = await api('/h5-ads', { signal:AbortSignal.timeout(timeout) }).catch(() => null);
     return /^ca-pub-\d{16}$/.test(response?.publisher ?? '') ? response.publisher : null;
   }

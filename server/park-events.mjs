@@ -233,6 +233,7 @@ export function createParkEvents({send,record,requestBoard,boardAudio,audience,n
       if(!nearby(player,current.game,current.table)&&!onCourse)return;
     }
     if(playEvent(state,seat,message,random,current.room.golfCarts)){
+      if(current.game!=='pilolo')current.expires=time+roundLife;
       if(current.game==='bowling')state.last.at=time;
       current.shotAt=time+shotPace(current.game,state);
       current.botAt=time+Math.max(530,thinkingTime(current.game,state.revision),shotPace(current.game,state))+(current.game==='eight-ball'?2600:0);

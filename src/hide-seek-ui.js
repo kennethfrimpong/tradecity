@@ -143,7 +143,7 @@ export function createHideSeekUI({avatar,button,dialog,hud,blind,player,send,roo
   const watching=()=>active()&&state.role==='watching';
   const locked=()=>!!replay||!!run||watching()||state?.phase==='hiding'&&state.role==='seeker';
   const near=()=>nearHideGate(player.x,player.z,player.y);
-  function tag(){if(state?.phase==='seeking'&&state.role==='seeker'&&tagReady)request('tag');}
+  function tag(){if(state?.phase==='seeking'&&state.role==='seeker')request('tag');}
   function rank(){
     board=null;clearTimeout(boardTimer);
     if(connected)boardTimer=setTimeout(()=>request('board',{role:rankRole}),160);
@@ -253,7 +253,7 @@ export function createHideSeekUI({avatar,button,dialog,hud,blind,player,send,roo
     if(state)roleLabel.textContent=label[state.role];
     hud.dataset.role=state?.role??'';
     tagButton.hidden=scaleTray.hidden=!(state?.role==='seeker'&&state.phase==='seeking');
-    tagButton.disabled=!tagReady;
+    tagButton.dataset.ready=String(tagReady);
     sit.hidden=lie.hidden=crouchButton.hidden=!active()||locked()||state.role!=='hider';
     power.hidden=!active()||state.phase!=='seeking'||state.role!=='seeker';
     if(!previous||!active()||watching()){fx?.clear();edge.hidden=true;nextPulse=urgentUntil=0;trail=null;trailAt=0;warning.textContent='';}
@@ -385,10 +385,11 @@ export function createHideSeekUI({avatar,button,dialog,hud,blind,player,send,roo
         urgentUntil=Date.now()+offset+event.duration;
         return;
       }
+      if(event.t==='seek-miss'){urgent=event.reason;urgentUntil=Date.now()+offset+1250;return;}
       if(event.t==='seek-evaded'){urgent='Missed · Keep moving';urgentUntil=Date.now()+offset+1050;return;}
       if(event.t==='seek-place')return place(event.x,event.z,event.spawn,event.y??0);
       if(event.t==='seek-sound'){if(active())noise(event);return;}
-      if(event.t==='seek-tag-ready'){tagReady=event.enabled;tagButton.disabled=!tagReady;return;}
+      if(event.t==='seek-tag-ready'){tagReady=event.enabled;tagButton.dataset.ready=String(tagReady);return;}
       if(event.t==='seek-lobby')lobby=event.info;
       if(event.t==='seek-note')message=event.reason;
       if(event.t==='seek-board'){

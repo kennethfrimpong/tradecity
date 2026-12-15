@@ -1,3 +1,4 @@
+import {optionalMetrics} from './privacy-choice.js';
 import {onMerchantActivity} from './merchant-activity.js';
 import { Ray, Vector3 } from 'three';
 import { hasCreative } from './ad-artwork.js';
@@ -13,7 +14,7 @@ export function createEngagement() {
   let session = globalThis.crypto?.randomUUID?.();
   try {
     session = sessionStorage.getItem(key) || session;
-    if (session) sessionStorage.setItem(key, session);
+    if (session&&optionalMetrics()) sessionStorage.setItem(key, session);
   } catch {}
   const seen = new Set(), queue = [];
   const activities=new Set();
@@ -29,12 +30,13 @@ export function createEngagement() {
     if(kind==='store_visit')activities.add('shopping');
     if(kind==='counter_open')activities.add('counter');
     seen.add(id);
-    if(navigator.globalPrivacyControl||navigator.doNotTrack==='1'||navigator.webdriver)return;
+    if(!optionalMetrics()||navigator.webdriver)return;
     queue.push({kind,entity,vendorId,productId,revision:kind==='ad_impression'?revisionFor(entity):undefined});
   }
 
   onMerchantActivity(record);
   function send(now) {
+    if(!optionalMetrics()){queue.length=0;return;}
     if (!queue.length || sending || now < nextSend) return;
     const batch = queue.slice(0, 16);
     sending = true;

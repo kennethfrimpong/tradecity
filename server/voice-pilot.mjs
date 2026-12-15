@@ -42,7 +42,8 @@ export function voiceWorker(send, report, accountFor, allowsPublic = () => false
   const knows=(list,voice)=>list.has(voice.id) || (voice.legacyId && list.has(voice.legacyId));
   const blocked=(id,legacyId)=>Math.max(restricted.get(id)??0,restricted.get(legacyId)??0)>Date.now();
   const eligible=p=>p.voice?.expires>Date.now() && !blocked(p.voice.id,p.voice.legacyId) && !restrictedAccount(p.voice.account);
-  const inReach = (a, b) => a && b && a !== b && eligible(a) && eligible(b) && a.voice.id !== b.voice.id && huntVoicePair(a,b) &&
+  const group=p=>p.terraceTable?.id??p.parkEvent?.table??p.watchingTable?.id??p.watchingTable?.table??p.chair?.table??null;
+  const inReach = (a, b) => a && b && a !== b && eligible(a) && eligible(b) && a.voice.id !== b.voice.id && group(a)===group(b) && huntVoicePair(a,b) &&
     a.at && b.at && Math.abs(a.at[1] - b.at[1]) < 1.6 && Math.hypot(a.at[0] - b.at[0], a.at[2] - b.at[2]) < 16 &&
     area(a.at) === area(b.at) && !knows(a.voice.blocks,b.voice) && !knows(b.voice.blocks,a.voice);
   const pair = (a,b) => {

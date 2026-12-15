@@ -105,7 +105,10 @@ export function setupOnlineStreet({ scene, world, physics, player, tablePose, wa
     const present = new Set(list.map(([id]) => id));
     for (const id of others.keys()) if (!present.has(id)) forget(id);
     for (const [id, who, look, premium, away, plate, accessories] of list) {
-      if (id === me) {name=who;continue;}
+      if (id === me) {
+        if(profileToken&&plate==='guest'){void renewProfile();continue;}
+        name=who;continue;
+      }
       const known = others.get(id);
       if (known && known.look === look && known.premium === premium && known.accessories===accessories) {
         known.away=away;
@@ -143,6 +146,15 @@ export function setupOnlineStreet({ scene, world, physics, player, tablePose, wa
       if (other.frames.length > 12) other.frames.shift();
     }
   }
+  const nudge=document.createElement('button');
+  nudge.type='button';nudge.hidden=true;nudge.className='street-ad-invite';
+  document.body.append(nudge);
+  let mutedUntil=0;
+  nudge.onclick=()=>{
+    if(socket?.readyState!==WebSocket.OPEN)return;
+    socket.send(JSON.stringify({t:'room-nudge',id:Number(nudge.dataset.id)}));
+    mutedUntil=Date.now()+30000;nudge.hidden=true;
+  };
   function setPresence(state, deadline) {
     presenceState=state;
     if(state!=='active')voice.talk(false);
@@ -177,7 +189,31 @@ export function setupOnlineStreet({ scene, world, physics, player, tablePose, wa
       reconnect=setTimeout(()=>connect(null,null,null,resumeTicket),retry.next());
     }
   }
+  // Room identity proofs expire independently of the browser session. Never
+  // replace a signed-in name with the guest fallback after a suspended tab.
+  let proofRefresh, proofDue=0;
+  function renewProfile(){
+    if(!profileToken||Date.now()<proofDue)return;
+    if(proofRefresh)return proofRefresh;
+    const old=profileToken;
+    proofRefresh=api('/player/profile',{signal:AbortSignal.timeout(4500)}).then(({profile})=>{
+      if(profileToken!==old)return;
+      if(!profile?.token){
+        onRoomJoin?.('Sign in again from My player to restore your username.');
+        proofDue=Date.now()+60000;
+        return;
+      }
+      name=profile.name;
+      profileToken=profile.token;
+      proofDue=Date.now()+40*60000;
+      if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({t:'player-profile',look,extras,profile:profileToken}));
+    }).catch(()=>{proofDue=Date.now()+10000;}).finally(()=>{proofRefresh=null;});
+    return proofRefresh;
+  }
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void renewProfile();});
+  setInterval(()=>{if(!document.hidden&&profileToken&&Date.now()>=proofDue)void renewProfile();},30000);
   async function connect(ticket, requestedCode, onResult, recovering, pass) {
+    if(!ticket&&profileToken&&socket)await renewProfile();
     const roomEntry=studioRoom&&!requestedCode;
     if(roomEntry&&studioSocket===undefined){
       const roomCode=studioRoom;
@@ -288,6 +324,7 @@ export function setupOnlineStreet({ scene, world, physics, player, tablePose, wa
       else if (candidate === socket && message.t?.startsWith('park-')) parkEvents?.receive(message);
       else if (candidate === socket && message.t?.startsWith('maze-')) maze?.receive(message);
       else if (candidate === socket && message.t === 'room-invite-ready') onInvitation?.({ ...message, roomName: message.roomName ?? roomName });
+      else if(candidate===socket&&message.t==='room-nudge'&&presenceState!=='active')onPresence?.('nudge',message.name);
       else if (candidate === socket && message.t === 'roster') roster(message.players);
       else if (candidate === socket && message.t === 'emote') {
         const other = others.get(message.id);
@@ -418,6 +455,7 @@ export function setupOnlineStreet({ scene, world, physics, player, tablePose, wa
     },
     tick(dt, speed) {
       if(hideSeek?.blocksVoice())voice.talk(false);
+      let sleeping=null,closestSleep=3;
       voice.tick();
       if (status === 'connected' && (sendIn -= dt) <= 0) {
         sendIn = SEND_EVERY;
@@ -466,7 +504,11 @@ export function setupOnlineStreet({ scene, world, physics, player, tablePose, wa
         skinHunter(avatar,hideSeek?.hunter?.(id),gait);
         if((other.away||isRestPose(pose)) && !other.rest)other.rest=createAwayRest(avatar,awayRest);
         other.rest?.update(dt,other.away||isRestPose(pose),gait<.2&&(isRestPose(pose)||pose===0&&!talking&&!hideSeek?.active()),isRestPose(pose)?pose:0);
-        const nearby=Math.hypot(x-player.x,z-player.z,y-player.y)<8;
+        const distance=Math.hypot(x-player.x,z-player.z,y-player.y);
+        if(other.away&&other.rest?.sleeping&&distance<closestSleep){
+          sleeping={id,name:other.name};closestSleep=distance;
+        }
+        const nearby=distance<8;
         if(nearby && !cart && !hideSeek?.watching()){
           other.contact ??= physics.remoteCharacter(x,y,z);
           const height=other.rest?.sleeping ? .46:pose===crouchPose?crouchHeight:pose===1||pose===2?1.22:1.68;
@@ -481,6 +523,11 @@ export function setupOnlineStreet({ scene, world, physics, player, tablePose, wa
         const near = teammate && (talking || Math.hypot(x - player.x, z - player.z, y - (player.y ?? 0)) < TAG_NEAR);
         other.tag.material.opacity += ((near ? 1 : 0) - other.tag.material.opacity) * Math.min(1, dt * 6);
         other.tag.visible = !watchingTable?.() && teammate && other.tag.material.opacity > .01;
+      }
+      nudge.hidden=!sleeping||Date.now()<mutedUntil||presenceState!=='active';
+      if(!nudge.hidden&&nudge.dataset.id!==String(sleeping.id)){
+        nudge.dataset.id=sleeping.id;
+        nudge.textContent='Ping '+sleeping.name;
       }
     },
     caption: () => status==='queued'?'City busy · Queue position '+waiting:

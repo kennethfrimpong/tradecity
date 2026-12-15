@@ -153,3 +153,14 @@
 @media(max-width:350px){
   #park-event-dialog .sport-scene[data-activity=boat] .sport-keys button.go{min-width:56px}
 }
+.sport-scene .sport-results{--signal:#bfff49;--base:#122512;background:linear-gradient(140deg,var(--base),#0a0f1cf7 58%);border:1px solid #ffffff42;border-top:5px solid var(--signal);padding:18px;width:min(92vw,485px);border-radius:12px;box-shadow:0 10px 60px #0008;color:#fff;font-variant-numeric:tabular-nums;text-align:left}
+.sport-results[data-discipline=bowling]{--signal:#ffbd66;--base:#581947}
+.sport-results[data-discipline=kart]::before{content:'';position:absolute;right:12px;top:14px;width:64px;height:24px;transform:skew(-20deg);background:repeating-conic-gradient(#fff 0 25%,transparent 0 50%) 0/16px 16px}
+.sport-ribbon{color:var(--signal);text-transform:uppercase;font-size:11px;letter-spacing:.13em;font-weight:800}
+.sport-results[data-discipline] h2{color:white;font:900 italic clamp(26px,6vw,44px)/1.1 system-ui;text-transform:uppercase;margin:12px 0 5px}
+.sport-results ol{margin:12px 0;padding:0}
+.sport-results ol li{display:grid;grid-template-columns:auto 1fr auto auto;align-items:center;gap:9px;border-bottom:1px solid #ffffff29;padding:10px 6px}
+.sport-results li b,.sport-results li[data-me=true]{color:var(--signal)}
+.sport-results li small{opacity:.75}.sport-results .go{width:100%;background:var(--signal);color:#111427}
+.frame-card{display:grid;grid-template-columns:repeat(9,1fr) 1.4fr;text-align:center;margin:12px 0;gap:1px;font:700 clamp(9px,2.7vw,14px) system-ui}
+.frame-card div{background:#fff2}.frame-card small{display:block;padding:3px;color:var(--signal);background:#140e28}.frame-card b{display:block;padding:6px 0}

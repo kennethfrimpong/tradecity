@@ -9,6 +9,7 @@ function preferences(game) {
   let stored;
   try { stored = JSON.parse(localStorage.getItem(keyFor(game))); } catch {}
   const entry = {
+    completed:Math.min(4,Math.max(0,Number(stored?.completed)||0)),
     choice: npcLevels.includes(stored?.choice) ? stored.choice : 'adaptive',
     recommendation: npcLevels.includes(stored?.recommendation) ? stored.recommendation : null,
   };
@@ -23,18 +24,21 @@ function save(game, entry) {
 export function npcMatchSettings(game) {
   const {choice, recommendation} = preferences(game);
   return {level: choice === 'adaptive' ? recommendation ?? defaultNpcLevel : choice,
-    calibrate: choice === 'adaptive' && !recommendation};
+    calibrate: choice === 'adaptive'};
 }
 
 export function calibrateNpcMatch(game, round, settings) {
   if (!settings?.calibrate) return null;
   const entry = preferences(game);
-  if (entry.recommendation) return null;
+  if ((entry.completed??0)>=4) return null;
   const level = recommendNpcLevel(round);
   if (!level) return null;
-  entry.recommendation = level;
+  entry.completed=(entry.completed??0)+1;
+  const levels=['easy','medium','advanced'];
+  const current=levels.indexOf(entry.recommendation??defaultNpcLevel);
+  entry.recommendation=levels[Math.max(current-1,Math.min(current+1,levels.indexOf(level)))];
   save(game, entry);
-  return level;
+  return entry.recommendation;
 }
 
 export function npcDifficultyPicker(game) {
@@ -50,7 +54,7 @@ export function npcDifficultyPicker(game) {
   }}, options);
   const refresh = () => {
     hint.textContent = entry.choice === 'adaptive' && !entry.recommendation
-      ? 'Adjusts after your first match.'
+      ? 'Adjusts over your first four matches.'
       : '';
     hint.hidden = !hint.textContent;
   };

@@ -40,7 +40,13 @@ def idle():
     for i in range(2):
         state = health()
         a = state.get('admission', {})
-        require(not state['players'] and not any(a.get(k) for k in ('occupied','waiting','held')),
+        # Operator opt-in applies only to this exact deployment. Never
+        # interrupt a queue, another room, a held seat or a later release.
+        testing = (os.getenv('TRADECITY_TEST_RELEASE') == Path.cwd().name
+                   and state.get('rooms') == 1 and state['players'] in (1, 2)
+                   and a.get('occupied') == state['players'])
+        require((testing or (not state['players'] and not a.get('occupied')))
+                and not a.get('waiting') and not a.get('held'),
                 'Players present. Postpone this release.')
         if not i:
             time.sleep(1.2)

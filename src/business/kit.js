@@ -129,7 +129,8 @@ export function signInCard(root, { title, intro, onSignedIn, emailOnly = false, 
       note.textContent = `We sent a code to ${r.sentTo}.`;
       step1.hidden = true; step2.hidden = false; code.focus();
     });
-  } }, field(emailOnly?'Email address':'Phone number or email',address,emailOnly?null:'Use email if you don’t have a Ghana phone number.'),send);
+  } }, field(emailOnly?'Email address':'Phone number or email',address,emailOnly?null:'Use email if you don’t have a Ghana phone number.'),
+    h('label.terms-choice',h('input',{type:'checkbox',required:true}),'I agree to the ',h('a',{href:'/legal/terms/',target:'_blank',rel:'noopener'},'Terms of Use'),'. See the ',h('a',{href:'/legal/privacy/',target:'_blank',rel:'noopener'},'Privacy Policy'),'.'),send);
   clear(root, h(compact?'section.world-vote-auth':'section.signin.board', compact?null:signInBrand(),
     h(compact?'h3':'h1', title), h('p', intro), step1, note, step2));
   address.focus();

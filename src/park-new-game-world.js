@@ -20,6 +20,7 @@ export function buildNewParkGames(b,m,paintedSign){
     plaque.emissive.set('#879678');plaque.emissiveIntensity=.22;
     box(x,y,z,width+.12,.64,.13,timber);
     for(const side of [-1,1]){
+      if(y>2.5)continue;
       box(x+side*width*.38,y*.42,z,.09,y*.93,.12,black);
       block(x+side*width*.38,z,.12,.17,0,y+.3);
     }
@@ -52,7 +53,9 @@ export function buildNewParkGames(b,m,paintedSign){
     box(6.57+i*.59,3.12,104.25,.56,.13,4.4,i%3===1?black:felt,{rotation:[.10,0,0]});
   }
   for(const x of [8.4,14.65])box(x,2.92,104.95,1.55,.045,.08,ivory,flat);
-  board('Parkside Billiards','8-BALL  ·  TABLES A & B',11.53,102.39,3.65,0,1.91);
+  // Suspend signs from the canopy to clear the through route between the tables.
+  board('Parkside Billiards','←  TABLE A      •      TABLE B  →',11.53,102.39,4.1,0,2.73);
+  board('Parkside Billiards','←  TABLE B      •      TABLE A  →',11.53,102.39,4.1,Math.PI,2.73);
   board('Dots and Boxes','PROMENADE  ·  TABLES A & B',43.9,106.02,2.38);
   for(const table of parkGameTables.filter(game=>game.annex)){
     const {x,z,id,station}=table;
