@@ -6,7 +6,7 @@ it('only grants a paid catalog item to its owner and protects private-room passe
   const oldKey = process.env.BOUTIQUE_ROOM_KEY;
   process.env.BOUTIQUE_ROOM_KEY = 'boutique-test-signing-key'.repeat(2);
   const t = await testApp({
-    TRADECITY_PREVIEW: 'on', PAYSTACK_BASE_URL: 'http://standin:8788', PAYSTACK_SECRET_KEY: 'sk_test_tradecity_preview',
+    LEGACY_STUDIO_DEMO:'on',TRADECITY_PREVIEW: 'on', PAYSTACK_BASE_URL: 'http://standin:8788', PAYSTACK_SECRET_KEY: 'sk_test_tradecity_preview',
   });
   try {
     const buyer = t.person(), bystander = t.person();
@@ -53,7 +53,7 @@ it('only grants a paid catalog item to its owner and protects private-room passe
 
 it('a preview bundle grants one companion, vehicle and profile perk only after verification',async()=>{
   const t=await testApp({
-    TRADECITY_PREVIEW:'on',TRADECITY_PREVIEW_EMAIL_ACCOUNTS:'on',PUBLIC_ORIGIN:'https://tradecity.app',
+    LEGACY_STUDIO_DEMO:'on',TRADECITY_PREVIEW:'on',TRADECITY_PREVIEW_EMAIL_ACCOUNTS:'on',PUBLIC_ORIGIN:'https://tradecity.app',
     PAYSTACK_BASE_URL:'http://standin:8788',PAYSTACK_SECRET_KEY:'sk_test_tradecity_preview',
     EMAIL_DRIVER:'smtp',SMTP_URL:'smtp://example.test',
   });
@@ -109,7 +109,7 @@ it('a preview bundle grants one companion, vehicle and profile perk only after v
 
 it('keeps legacy receipts in their original currency and rejects a mismatched settlement', async () => {
   const t = await testApp({
-    TRADECITY_PREVIEW:'on', PAYSTACK_BASE_URL:'http://standin:8788', PAYSTACK_SECRET_KEY:'sk_test_tradecity_preview'
+    LEGACY_STUDIO_DEMO:'on',TRADECITY_PREVIEW:'on', PAYSTACK_BASE_URL:'http://standin:8788', PAYSTACK_SECRET_KEY:'sk_test_tradecity_preview'
   });
   try {
     const buyer = t.person();

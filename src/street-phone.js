@@ -6,7 +6,7 @@ import './street-phone.css';
 
 const vehicleItems=catalog.filter(item=>item.kind==='vehicle');
 
-export function createStreetPhone({dialog,player,garage,track,openVehicles,handsetOptions}) {
+export function createStreetPhone({dialog,player,garage,summon,track,openVehicles,handsetOptions}) {
   const screen=h('div.phone-screen');
   const status=h('p.phone-status',{role:'status'});
   const handset=createHandset({dialog,player,rides:screen,status,renderRides:showGarage,...handsetOptions});
@@ -14,6 +14,7 @@ export function createStreetPhone({dialog,player,garage,track,openVehicles,hands
   function showGarage() {
     const vehicles=garage();
     if(selected&&!vehicles.some(spot=>spot.item===selected))selected=null;
+    selected??=vehicles[0]?.item;
     const spot=vehicles.find(spot=>spot.item===selected);
     const map=spot?h('canvas.garage-map',{width:300,height:246,'aria-label':'Map with your parked vehicle and current location'}):null;
     clear(screen,h('h2','Garage'),
@@ -23,7 +24,11 @@ export function createStreetPhone({dialog,player,garage,track,openVehicles,hands
           onclick:()=>{selected=vehicle.item;showGarage();}},item?.name??'Vehicle',
         h('small',` · ${Math.round(Math.hypot(player.x-vehicle.x,player.z-vehicle.z))} m`));
       }):h('p','Your parked vehicles will appear here. Visit a vehicle stand to find a ride.'),
-      map,spot?h('button.handset-action.handset-primary',{type:'button',onclick:()=>{
+      spot?h('button.handset-action.handset-primary',{type:'button',onclick:()=>{
+        const issue=summon(spot.item);
+        if(issue)status.textContent=issue;else dialog.close();
+      }},'Summon here'):null,
+      map,spot?h('button.handset-action',{type:'button',onclick:()=>{
         if(track(spot))dialog.close();
         else status.textContent='Walk closer to a road or path to start directions.';
       }},'Get directions'):null,

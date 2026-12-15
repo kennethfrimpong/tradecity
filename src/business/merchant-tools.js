@@ -35,10 +35,10 @@ export async function merchantReport(target,vendorId,canBook){
     if(promote.getAttribute('aria-expanded')==='true'){
       clear(bookings);promote.textContent='Advertise in the city';promote.setAttribute('aria-expanded','false');return;
     }
-    await (await import('./campaigns.js')).campaigns(bookings,vendorId);
+    await (await import('./launch.js')).adContact(bookings);
     promote.setAttribute('aria-expanded','true');promote.textContent='Close advertising';
   }).catch(()=>{})},'Advertise in the city');
-  clear(target,h('h2','Store activity'),canBook?promote:null,bookings,controls,report);
+  clear(target,h('h2','Store activity'),promote,bookings,controls,report);
   let version=0;
   async function show(days){
     const id=++version;

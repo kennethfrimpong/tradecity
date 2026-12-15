@@ -1,4 +1,5 @@
 // What shoppers and vendors are told as an order moves along. Short enough for one SMS.
+import {orderSms} from '../launch.ts';
 import type { Deps } from '../app.ts';
 import { shopPrice } from '../lib/merchant-money.ts';
 import type { Status } from './state.ts';
@@ -25,18 +26,18 @@ export async function announce(deps: Deps, order: OrderSummary, status: Status) 
   const shopperText = toShopper[status]?.(order), vendorText = toVendor[status]?.(order, deps.config.publicOrigin);
   const jobs: Promise<void>[] = [];
   if (shopperText) {
-    if (order.shopper.phone) jobs.push(deps.sms.send(order.shopper.phone, shopperText));
+    if (order.shopper.phone) jobs.push(orderSms(deps,order.shopper.phone, shopperText));
     else if (order.shopper.email) jobs.push(deps.mail.send(order.shopper.email, `Your TradeCity order ${order.code}`, shopperText));
   }
-  if (vendorText && order.vendorPhone) jobs.push(deps.sms.send(order.vendorPhone, vendorText));
+  if (vendorText && order.vendorPhone) jobs.push(orderSms(deps,order.vendorPhone, vendorText));
   for (const result of await Promise.allSettled(jobs))
-    if (result.status === 'rejected') deps.log('notification failed', { order: order.code, status, error: String(result.reason) });
+    if (result.status === 'rejected') deps.log('notification failed', { order: order.code, status, error: 'delivery unavailable' });
 }
 
 export async function summary(deps: Deps, orderId: number): Promise<OrderSummary> {
   const [o] = await deps.sql`
     select o.code, o.status, o.fulfilment, o.total_pesewas, v.display_name, s.pickup_address,
-      coalesce(s.notify_phone, v.contact_phone) as vendor_phone, u.phone, u.email,
+      coalesce(s.notify_phone, v.contact_phone) as vendor_phone, case when o.sms_updates then o.contact_phone when u.email is null then u.phone end as phone, u.email,
       (select coalesce(sum(qty), 0)::int from order_items where order_id = o.id) as items
     from orders o join vendors v on v.id = o.vendor_id join store_settings s on s.vendor_id = v.id join users u on u.id = o.user_id
     where o.id = ${orderId}`;

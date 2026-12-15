@@ -71,7 +71,7 @@ export const boutiqueRoutes: Route = (app, deps) => {
     const id = key.parse((await c.req.json()).item);
     const item = itemFor(id);
     if(item?.kind==='vehicle'&&!user.email&&!user.phone)throw new HttpError(403,'account_required','Sign in to keep your vehicle.');
-    if (!item || item.retired) throw notFound('This item is unavailable.');
+    if (!item || item.retired || (!deps.config.legacyPreview && !['pet','vehicle'].includes(item.kind))) throw notFound('This item is unavailable.');
     if(item.kind==='bundle'&&!accountEmail(deps.config,user))throw new HttpError(403,'account_required','Verify an email to keep all three rewards.');
     const included=item.includes??[];
     await limit(sql, deps, `boutique-checkout:${user.id}`, 30, 3_600_000);
@@ -153,8 +153,8 @@ export const boutiqueRoutes: Route = (app, deps) => {
     const user = requireUser(c), item = key.parse(c.req.param('item'));
     if (itemFor(item)?.kind !== 'vehicle') throw notFound('Vehicle is unavailable.');
     const point = z.object({
-      x:z.number().min(-75).max(85), y:z.number().min(-2).max(1),
-      z:z.number().min(-65).max(180), facing:z.number().min(-Math.PI).max(Math.PI),
+      x:z.number().min(-164).max(238), y:z.number().min(-2).max(1),
+      z:z.number().min(-65).max(415), facing:z.number().min(-Math.PI).max(Math.PI),
     }).parse(await c.req.json());
     await limit(sql,deps,`park-vehicle:${user.id}`,50,60_000);
     const [parked] = await sql`insert into vehicle_parking (user_id,item,x,y,z,facing,parked_at)

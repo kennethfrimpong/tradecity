@@ -54,6 +54,8 @@ export function showShopPicker(dialog, spawnHref) {
   }
 
   function row(shop) {
+    if(shop.shop.id==='sips-munchies')return h('li',h('div.home-shop-row',badge(shop),
+      h('span.home-shop-name',h('strong',shop.name),h('small','Coming soon'))));
     return h('li',
       h('a.home-shop-row', { href:shop.href ?? spawnHref(shop.id) },
         badge(shop),
@@ -79,7 +81,8 @@ export function showShopPicker(dialog, spawnHref) {
   search.addEventListener('keydown', event => {
     if (event.key !== 'Enter' || event.isComposing || !matches.length) return;
     event.preventDefault();
-    location.href = matches[0].href ?? spawnHref(matches[0].id);
+    const first=matches.find(m=>m.shop.id!=='sips-munchies');
+    if(first)location.href = first.href ?? spawnHref(first.id);
   });
 
   dialog.className = 'home-shop-picker';

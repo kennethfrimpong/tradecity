@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import sharp from 'sharp';
 import {testApp} from './helpers.ts';
 
-const preview={TRADECITY_PREVIEW:'on',TRADECITY_PREVIEW_EMAIL_ACCOUNTS:'on',
+const preview={LEGACY_STUDIO_DEMO:'on',TRADECITY_PREVIEW:'on',TRADECITY_PREVIEW_EMAIL_ACCOUNTS:'on',
   PUBLIC_ORIGIN:'https://tradecity.app', PAYSTACK_BASE_URL:'http://standin:8788',
   PAYSTACK_SECRET_KEY:'sk_test_tradecity_preview',EMAIL_DRIVER:'smtp',SMTP_URL:'smtp://example.test'};
 const placement='ludo-yard-red',day=86400000;

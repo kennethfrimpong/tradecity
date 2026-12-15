@@ -24,7 +24,7 @@
     <div>
       <p class="category">Advertise in TradeCity</p>
       <h1>Be seen on <span>Junction Road.</span></h1>
-      <p>Reach visitors through street signs and game sponsorships.</p>
+      <p>Choose a placement and contact us for availability and pricing.</p><div id="ad-enquiry"></div>
       <a class="enter" href="/?city=tradecity&amp;arrival=arcade&amp;enter=1&amp;online=1">Explore the street <span aria-hidden="true">↗</span></a>
     </div>
     <figure>
@@ -48,5 +48,9 @@
     <a href="/games/">Games</a>
   </nav>
 </footer>
+<script type="module">
+  import {adContact} from '/src/business/launch.js';
+  adContact(document.querySelector('#ad-enquiry'));
+</script>
 </body>
 </html>

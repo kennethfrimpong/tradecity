@@ -239,7 +239,7 @@ export function buildArcade(b,m,scene,paintedSign) {
   ],'#142f2d',1650,244);
   lights.sign(lettering);
   mesh(new THREE.PlaneGeometry(9.99,1.488),lettering,0,5.61,20.19,{rotation:[0,Math.PI,0],shadow:false});
-  for (const [x, brand, note] of [[-5.8,sipsAndMunchies,'DRINKS BAR  ·  GROUND FLOOR'],[5.8,nkutoHaven,'SHEA SKINCARE  ·  GROUND FLOOR']]) {
+  for (const [x, brand, note] of [[-5.8,sipsAndMunchies,'COMING SOON  ·  GROUND FLOOR'],[5.8,nkutoHaven,'SHEA SKINCARE  ·  GROUND FLOOR']]) {
     const frame=finish(brand.accent);
     box(x,2.47,21.82,4.86,.96,.17,frame,flat);
     plaque([brand.name,note],x,2.47,21.724,4.70,.81,brand.color,Math.PI,'Fraunces,serif');

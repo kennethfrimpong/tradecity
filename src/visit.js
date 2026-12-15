@@ -2336,7 +2336,9 @@ async function run(profile, openVoice, health) {
   const wardrobeButton=document.querySelector('#wardrobe-button');
   wardrobeButton.disabled=false;
   wardrobeButton.onclick=()=>openWardrobe();
-  phone=createStreetPhone({dialog:phoneDialog,player,garage:bikes.owned,openVehicles:()=>openWardrobe('street-bicycle'),
+  phone=createStreetPhone({dialog:phoneDialog,player,garage:bikes.owned,
+    summon:item=>hideSeek.active()||seated||transitionSeat||!player.grounded||player.crouched
+      ?'Stand outdoors between games to call a ride.':bikes.summon(item),openVehicles:()=>openWardrobe('street-bicycle'),
     track:spot=>atlas.routeToPoint({id:spot.item,name:vehicleOffer(spot.type).name,point:[spot.x,spot.z],y:spot.y}),
     handsetOptions:{shortcuts:document.querySelector('#handset-shortcuts'),openApp:openPhone,clock:()=>localTime.textContent,currentRoom:()=>social.room?.(),
       joinRoom:(code,done)=>social.joinRoom?social.joinRoom(code,done):done('Join the shared street first.'),

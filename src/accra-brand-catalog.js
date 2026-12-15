@@ -53,6 +53,7 @@ export const waakyeWura = {
 };
 
 export const sipsAndMunchies = {
+  comingSoon:true,
   name: 'Sips & Munchies', currency: 'GHS', category: 'Fresh drinks & yogurt', color: '#1b6153',
   accent: '#dbed79',
   catalog: [

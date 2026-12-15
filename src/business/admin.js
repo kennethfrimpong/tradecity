@@ -46,7 +46,8 @@ async function start() {
   if (!me.user) return signInCard(app, { title: 'TradeCity admin', intro: 'Sign in with your admin phone number or email.', onSignedIn: start });
   if (!me.user.isAdmin) return clear(app, h('section.signin.board', signInBrand(), h('h1', 'Admin access required'), h('p', 'Sign in with an administrator account.'),
     h('button.secondary', { onclick: signOut }, 'Sign out')));
-  if(me.preview)pages.bookings=['Ad bookings','▦','Set test rates and review merchant campaigns.'];
+  pages.bookings=['Enquiries','▦','Follow up on store and ad enquiries.'];
+  pages.sms=['Order SMS','✉','Manage Ghana order updates.'];
   if(me.preview)pages.kitchen=['Test kitchen','◷','Simulated orders only. Accept, prepare and hand off each ticket.'];
   const nav = key => h('a.ops-nav-link', { href: `#${key}`, dataset: { tab: key }, onclick: event => {
     event.preventDefault(); go(key);
@@ -62,7 +63,7 @@ async function start() {
       } }, 'Sections')),
   h('nav.ops-nav', { id: 'ops-navigation', 'aria-label': 'Studio navigation' }, nav('overview'),
     h('div.ops-nav-group', h('span', 'Platform'), nav('audience'), nav('people'), nav('rooms'), nav('voice'), nav('features'), nav('system')),
-    h('div.ops-nav-group', h('span', 'Commerce'), nav('stores'), nav('analytics'), nav('homepage'), nav('ads'), me.preview?nav('bookings'):null, nav('orders'), me.preview?nav('kitchen'):null, nav('money'), nav('applications'))),
+    h('div.ops-nav-group', h('span', 'Commerce'), nav('stores'), nav('analytics'), nav('homepage'), nav('ads'), nav('bookings'), nav('sms'), nav('orders'), me.preview?nav('kitchen'):null, nav('money'), nav('applications'))),
   h('footer.ops-account', h('span.ops-avatar', { 'aria-hidden': 'true' }, (me.user.name ?? signedIn).slice(0, 2).toUpperCase()),
     h('div', h('strong', 'Administrator'), h('small', { title: signedIn }, signedIn))));
   const topbar = h('header.ops-topbar',
@@ -118,7 +119,8 @@ function show(next, moveFocus = false) {
     stores: () => vendorsTab(target),
     analytics: () => engagement(target, days),
     ads: () => adPlacements(target),
-    bookings: async () => (await import('./campaigns.js')).campaigns(target),
+    bookings: async () => (await import('./launch.js')).inbox(target),
+    sms: async () => (await import('./launch.js')).smsSettings(target),
     orders: () => ordersTab(target),
     kitchen: () => kitchen(target,openOrder),
     money: () => moneyTab(target),

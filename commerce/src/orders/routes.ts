@@ -26,6 +26,7 @@ const checkoutInput = z.object({
   fulfilment: z.enum(['pickup', 'delivery']),
   zoneId: z.number().int().positive().optional(),
   address: z.string().trim().max(300).optional(),
+  smsUpdates:z.boolean().optional(),
   contactPhone: z.string().trim().min(5).max(30),
   note: z.string().trim().max(500).optional(),
 });
@@ -63,7 +64,7 @@ async function orderView(deps: Deps, where: { code: string; userId?: number; ven
     items, subtotal: o.subtotal_pesewas, deliveryFee: o.delivery_fee_pesewas, total: o.total_pesewas,
     commission: o.commission_pesewas, fees: o.fees_pesewas, vendorShare: o.vendor_share_pesewas, payoutMode: o.payout_mode,
     refund: refundRow?.status ?? null,
-    shopper: { name: o.shopper_name, phone: o.shopper_phone, email: o.shopper_email },
+    shopper: { name: o.shopper_name, phone: where.vendorId?null:o.shopper_phone, email: where.vendorId?null:o.shopper_email },
     createdAt: o.created_at, paidAt: o.paid_at, expiresAt: o.status === 'pending_payment' ? o.expires_at : null,
     events: privateGift ? events.map(e=>({...e,note:null})) : events,
   };
@@ -95,7 +96,7 @@ export const orderRoutes: Route = (app, deps: Deps) => {
     await limit(sql, deps, `order-ip:${clientIp(c)}`, 30, 3_600_000);
     const now = deps.now();
     const [store] = await storeViews(sql, now, { vendorId: input.vendorId, live: true });
-    if (!store) throw notFound('That store isn’t taking orders on TradeCity right now.');
+    if (!store||store.slot==='sips-munchies') throw notFound('That store isn’t taking orders on TradeCity right now.');
     if (raw.expectedCurrency !== undefined && raw.expectedCurrency !== store.currency)
       throw conflict('currency_changed','The store currency changed. Reopen the store before checking out.');
     if (!store.acceptingOrders) throw conflict('not_accepting', `${store.name} isn’t taking orders right now.`);
@@ -156,6 +157,7 @@ export const orderRoutes: Route = (app, deps: Deps) => {
         [created] = await tx<OrderRow[]>`insert into orders ${tx({
           code: 'TC-' + readableCode(), is_treat: Boolean(gift), user_id: user.id, vendor_id: store.vendorId, status: 'pending_payment', fulfilment: input.fulfilment,
           zone_id: zone?.id ?? null, zone_name: zone?.name ?? null, address: input.fulfilment === 'delivery' ? input.address : null,
+          sms_updates: !deps.config.preview && !gift && input.smsUpdates===true && /^\+233\d{9}$/.test(phone),
           contact_phone: phone, note: input.note || null, subtotal_pesewas: subtotal, delivery_fee_pesewas: deliveryFee, total_pesewas: total,
           payout_mode: vendor.payout_mode, commission_bps: vendor.commission_bps, commission_pesewas: commission, fee_bearer: vendor.fee_bearer,
           expires_at: new Date(now.getTime() + deps.config.orderExpiryMinutes * 60_000), created_at: now, updated_at: now,

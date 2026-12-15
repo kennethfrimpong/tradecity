@@ -1,8 +1,9 @@
-import catalog from '../commerce/src/boutique-catalog.json';
+import inventory from '../commerce/src/boutique-catalog.json';
 import {api,usd,clear,h,signInCard} from './business/kit.js';
 
 const thumbnails=import.meta.glob('./assets/boutique-thumbs/*.webp',{eager:true,query:'?url',import:'default'});
-const labels={outfit:'Outfits',pet:'Companions',escort:'Escorts',vehicle:'Vehicles',room:'Rooms',bundle:'Bundles'};
+const labels={pet:'Pets',vehicle:'Transport'};
+const catalog=inventory.filter(i=>Object.hasOwn(labels,i.kind)&&!i.retired);
 const find=id=>catalog.find(item=>item.id===id);
 const choice=(label,pressed,onclick)=>h('button.wardrobe-chip',{type:'button',onclick,'aria-pressed':String(pressed)},label);
 

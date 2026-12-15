@@ -191,6 +191,7 @@ export function createRealCounter(dialog, viewOrder, shopHelp, cue = () => {}) {
     const zone = h('select', zones.map(z => h('option', { value: z.id }, `${z.name} · ${shopPrice(z.fee)}${z.eta ? ' · ' + z.eta : ''}`)));
     const address = h('textarea', { rows: 2, maxLength: 300, value: preview ? '12 Sample Street' : '', placeholder: 'House number, street, landmark', required: true, readOnly: preview });
     const phone = h('input', { type: 'tel', value: preview ? '020 000 0000' : localPhone(user.phone), placeholder: '024 123 4567', required: true, readOnly: preview, autocomplete: preview ? 'off' : 'tel' });
+    const sms=h('input',{type:'checkbox'});
     const service = lines().some(l => l.kind === 'service');
     const note = h('textarea', { rows: 2, maxLength: 300, placeholder: service ? 'Preferred day and time' : 'Anything the store should know' });
     const where = h('div.real-fulfilment'), summary = h('div.real-order-summary'), problem = h('p.real-error', { role: 'alert' });
@@ -217,9 +218,10 @@ export function createRealCounter(dialog, viewOrder, shopHelp, cue = () => {}) {
       await placeOrder({
         vendorId: store.vendorId, items, expectedCurrency: store.currency, expectedTotal: subtotal()+fee(), fulfilment: way,
         zoneId: way === 'delivery' ? Number(zone.value) : undefined, address: way === 'delivery' ? address.value : undefined,
-        contactPhone: phone.value, note: note.value || undefined,
+        contactPhone: phone.value, smsUpdates:!preview&&sms.checked, note: note.value || undefined,
       });
     } }, h('h2', 'Pickup or delivery'), choice, where, h('label', preview ? 'Sample contact phone' : 'Contact phone', phone),
+      preview?null:h('label',sms,' Text order updates to this Ghana number'),
       service ? h('label', 'When would you like it?', note)
         : h('details.real-note-field', h('summary', 'Add a note'), h('label', 'Note for the store', note)),
       summary, returnToMenu ? h('p.real-hint', mealNotice) : null, problem,

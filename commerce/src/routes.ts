@@ -1,3 +1,4 @@
+import {launchRoutes} from './launch.ts';
 import {shopifyRoutes} from './shopify.ts';
 import {audienceRoutes} from './audience.ts';
 import { diagnosticRoutes } from './diagnostics.ts';
@@ -27,4 +28,4 @@ import { vendorVoiceRoutes } from './vendor-voice.ts';
 import { voiceModerationRoutes } from './voice-moderation.ts';
 import { voiceAgeRoutes } from './voice-age.ts';
 
-export const routes: Route[] = [authRoutes, audienceRoutes, diagnosticRoutes, homepageRoutes, playerProfileRoutes, worldVoteRoutes, voiceModerationRoutes, friendRoutes, voiceAgeRoutes, vendorVoiceRoutes, boutiqueRoutes, featureRoutes, adPlacementRoutes, h5AdRoutes, storeRoutes, shopifyRoutes, adminRoutes, orderRoutes, operationsRoutes, engagementRoutes, webhookRoutes, xsollaRoutes, paidCityRoutes, studioRoomRoutes];
+export const routes: Route[] = [authRoutes, launchRoutes, audienceRoutes, diagnosticRoutes, homepageRoutes, playerProfileRoutes, worldVoteRoutes, voiceModerationRoutes, friendRoutes, voiceAgeRoutes, vendorVoiceRoutes, boutiqueRoutes, featureRoutes, adPlacementRoutes, h5AdRoutes, storeRoutes, shopifyRoutes, adminRoutes, orderRoutes, operationsRoutes, engagementRoutes, webhookRoutes, xsollaRoutes, paidCityRoutes, studioRoomRoutes];

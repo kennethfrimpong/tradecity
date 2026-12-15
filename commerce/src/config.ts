@@ -9,6 +9,7 @@ export interface Config {
   port: number;
   production: boolean;
   preview: boolean;
+  legacyPreview?:boolean;
   previewEmailAccounts: boolean;
   publicOrigin: string;          // where the game and the dashboards are served from
   adminAccess?: { host: string; issuer: string; audience: string };
@@ -80,6 +81,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     port: Number(env.PORT) || 8787,
     production,
     preview,
+    legacyPreview:preview&&!production&&env.LEGACY_STUDIO_DEMO==='on',
     previewEmailAccounts,
     adminAccess,
     publicOrigin: (env.PUBLIC_ORIGIN || 'http://localhost:5173').replace(/\/$/, ''),

@@ -188,3 +188,7 @@
 }
 
 #shop-counter .nh-enter { margin:12px var(--kiosk-inset) 0; cursor:pointer; }
+.store-interest{margin:12px 18px;padding:14px;border:1px solid currentColor;border-radius:12px}
+.store-interest summary{cursor:pointer;font-weight:750}
+.store-interest form{display:grid;gap:12px;margin-top:14px}
+.store-interest select,.store-interest input{display:block;width:100%;min-height:44px}

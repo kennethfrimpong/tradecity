@@ -216,3 +216,7 @@
   .handset-photos { grid-template-columns:1fr; }
 }
 @media(prefers-reduced-motion:reduce) { #street-phone[open] { animation:none; } }
+#street-phone .handset-display{box-sizing:border-box}
+.handset-rides .garage-map{width:min(100%,220px);justify-self:center}
+.handset-rides .handset-action[aria-pressed=true]{box-shadow:inset 0 0 0 2px #197458;background:#d8f5db}
+@media(max-height:470px){#street-phone{width:min(320px,94vw)}}

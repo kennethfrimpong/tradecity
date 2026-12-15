@@ -281,6 +281,26 @@ export function createStreetBikes(scene,{player,capsule,physics=null,bump=()=>{}
     mount,dismount,
     mountedItem:()=>mountedItem,
     owned:()=>parked.filter(spot=>spot.item),
+    summon(item){
+      const ride=parked.find(spot=>spot.item&&spot.item===item);
+      if(!ride||rider)return 'Park your ride first.';
+      const {x,y,z,facing}=player;
+      if(!physics||Math.abs(y)>.28||indoors(x,z,y))return 'Step outside onto level ground first.';
+      if(Math.hypot(ride.x-x,ride.z-z)<1.35)return 'Your ride is already here.';
+      for(const angle of [0,.67,-.67,1.38,-1.38,2.3,-2.3,Math.PI]){
+        const point=physics.followerSpawn({x:x+1.25*Math.sin(facing+angle),y,z:z-1.25*Math.cos(facing+angle)},.88,1.85);
+        if(!point||Math.abs(point.y-y)>.14||indoors(point.x,point.z,point.y)||
+          !physics.clearFollowerPath(player,point,.41,1.5)||
+          parked.some(p=>p!==ride&&Math.hypot(point.x-p.x,point.z-p.z)<1.6))continue;
+        Object.assign(ride,point,{facing});
+        ride.group.position.set(point.x,point.y,point.z);
+        ride.group.rotation.y=Math.PI-facing;
+        ride.block?.(point.x,point.z,true);
+        onPark(ride);bump();
+        return null;
+      }
+      return 'Move into a clear space and try again.';
+    },
     addOwned(type,item,spot){
       if(item===mountedItem||parked.some(bike=>bike.item===item))return;
       if(spot?.x!=null){park(type,spot.x,spot.y,spot.z,spot.facing,item);return;}

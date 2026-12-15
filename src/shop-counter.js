@@ -6,6 +6,7 @@ import { playPrice as money } from '../commerce/src/lib/usd.ts';
 import { progress } from './progress.js';
 import { createRealCounter } from './real-shop.js';
 import { accraBrands } from './accra-brand-catalog.js';
+import {contactForm} from './business/launch.js';
 import { clear, h } from './business/kit.js';
 import { catalogImage, catalogThumbnail } from './accra-brand-media.js';
 import { kioskShelf,kioskState,productGroup,warmKiosk } from './store-kiosk.js';
@@ -132,6 +133,12 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp,cue) {
       <ul class="stock-list">${rows}</ul><footer class="atlas-foot"><div><small>Total · wallet ${money(progress.wallet)}</small><strong>${money(total)}</strong></div>
       ${view==='browse'?`<button data-review class="district-primary" ${total?'':'disabled'}>Review basket</button>`:view==='review'?
       `<div class="sale-choices"><button data-edit>Edit basket</button><button data-buy class="district-primary" ${progress.canAfford(total)?'':'disabled'}>${progress.canAfford(total)?'Pay '+money(total):'Insufficient funds'}</button></div>`:`<button data-close class="district-primary">${shop.mall||shop.centre?'Back to the mall':shop.side?'Back to Palm Court':shop.street?'Back to the street':'Back to the market'}</button>`}</footer>`;
+    if(view==='browse'){
+      const lead=h('details.store-interest',h('summary','Interested in this storefront?'));
+      const area=h('div');lead.append(area);
+      lead.ontoggle=()=>{if(lead.open&&!area.childElementCount)contactForm(area,'store',[shop]);};
+      dialog.querySelector('.stock-list').before(lead);
+    }
     if(focus)dialog.querySelector('h1').focus();
   }
   dialog.addEventListener('click',e=>{
@@ -167,6 +174,13 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp,cue) {
     },
     open(store,{add,assistedBasket,practicePlate,productId,inspect,table}={}){
       endVisit();
+      if(store.id==='sips-munchies'){
+        shop=store;view='soon';
+        clear(dialog,h('header.atlas-head',h('h1',store.name),
+          h('button.district-close',{type:'button',onclick:()=>dialog.close(),'aria-label':'Close'},'×')),
+          h('section.store-interest',h('h2','Coming soon'),h('p','This counter isn’t taking orders yet.')));
+        dialog.showModal();return;
+      }
       identity=shopIdentity(store);
       applyShopIdentity(dialog,identity);
       if(store.real&&(store.id!=='ama'||assistedBasket||!store.real.products.length||!/^waakye wura(\b|$)/i.test(store.real.name))){shop=store;view='real';return real.open(store,assistedBasket,identity);}
