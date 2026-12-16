@@ -2,7 +2,7 @@ import { merchantPrice } from '../commerce/src/lib/merchant-money.ts';
 import { clear, h } from './business/kit.js';
 
 export const wooSandboxName = 'WooCommerce Test Store';
-export const wooSandboxEnabled = typeof __WOO_SANDBOX__ !== 'undefined' && __WOO_SANDBOX__;
+export const wooSandboxEnabled = typeof __WOO_SANDBOX__ !== 'undefined' && __WOO_SANDBOX__ && import.meta.env.DEV;
 export const wooSandboxHref = '?city=tradecity&arrival=arcade&woo-sandbox=1';
 
 const destinations = {

@@ -102,7 +102,7 @@ export const engagementRoutes: Route = (app, deps) => {
   // Store only aggregate daily counts, with bounded dimensions.
   app.post('/offer-events',bodyLimit({maxSize:256}),async c=>{
     const {placement,action}=z.object({
-      placement:z.enum(['ludo-results','game-results','ludo-yard-yellow','ludo-yard-blue','ludo-yard-green','ludo-yard-red','street-board','ludo-board']),
+      placement:z.enum(['ludo-results','game-results','street-travel','ludo-yard-yellow','ludo-yard-blue','ludo-yard-green','ludo-yard-red','street-board','ludo-board']),
       action:z.enum(['view','plans','details','enquire']),
     }).parse(await c.req.json().catch(()=>null));
     const day=now().toISOString().slice(0,10);

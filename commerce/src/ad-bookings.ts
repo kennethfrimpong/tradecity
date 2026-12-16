@@ -1,3 +1,4 @@
+import { publicCity } from './config.ts';
 import {randomBytes} from 'node:crypto';
 import {bodyLimit} from 'hono/body-limit';
 import {z} from 'zod';
@@ -34,7 +35,7 @@ async function reserve(tx:Tx,slot:string,start:Date,end:Date,country:string|null
 export function bookingRoutes(transcode:(file:File)=>Promise<Buffer>,invalidate:()=>void):Route{
   return (app,deps)=>{
     const {sql,config,now}=deps;
-    if(!config.preview||config.production||!config.legacyPreview)return;
+    if(!config.preview||config.production||!config.legacyPreview||publicCity(config))return;
     async function list(vendor?:number){
       const at=now();
       const bookings=await sql`select b.id,b.placement,b.country,b.headline,b.byline,b.palette,

@@ -53,7 +53,7 @@ export function createRealCounter(dialog, viewOrder, shopHelp, cue = () => {}) {
   const basket = () => { if (!baskets.has(store.vendorId)) baskets.set(store.vendorId, new Map()); return baskets.get(store.vendorId); };
   const lines = () => store.products.filter(p => basket().get(p.id)).map(p => ({ ...p, qty: basket().get(p.id) }));
   const subtotal = () => lines().reduce((sum, l) => sum + l.price * l.qty, 0);
-  const canOrder = () => feature('ordering').enabled && store.open && store.acceptingOrders;
+  const canOrder = () => !(store.preview && import.meta.env.PROD) && feature('ordering').enabled && store.open && store.acceptingOrders;
 
   const head = (kicker, title, badge = false) => h('header.atlas-head', shopHeading(identity,
     h('div.real-kicker', badge ? h('span.merchant-mark', store.preview ? 'Demo orders' : 'Real shop') : null, h('small', kicker), shopReachBadge(store.serviceArea)),
@@ -102,7 +102,7 @@ export function createRealCounter(dialog, viewOrder, shopHelp, cue = () => {}) {
     const closed = !feature('ordering').enabled ? feature('ordering').message || 'New orders are paused.' : !store.acceptingOrders ? `${store.name} isn’t taking orders right now.` : !store.open ? `${store.name} is closed now. You can look, and order when it opens.` : null;
     return [head(store.category ?? 'TradeCity', store.name, true),
       content(store.tagline ? h('p.real-tagline', store.tagline) : null, closed ? h('p.real-note', closed) : null,
-        store.shopify ? secondary('Shopify collection', { style:'margin-bottom:14px', onclick: async event => {
+        store.shopify && !import.meta.env.PROD ? secondary('Shopify collection', { style:'margin-bottom:14px', onclick: async event => {
           const trigger = event.currentTarget;
           trigger.disabled = true;
           try {
@@ -133,6 +133,7 @@ export function createRealCounter(dialog, viewOrder, shopHelp, cue = () => {}) {
     // A different tab may have switched accounts since the last checkout.
     me=null;
     whoAmI().then(user => {
+      if(preview && import.meta.env.PROD)return clear(body,h('p.real-hint','The store is not taking orders yet.'));
       if (dialog.open && dialog.contains(body)) user ? details(body, footer, user) : signIn(body, footer);
     }).catch(e => clear(body, h('p.real-error', e.message)));
     return [head(store.name, treat?'Treat a friend':'Checkout'), help, body, footer];

@@ -39,7 +39,7 @@ test('Nalo SMS requires Ghana numbers and an accepted response',async t=>{
 });
 test('launch catalog accepts pets and vehicles only and does not sell ad placements',async()=>{
   const app=await testApp({TRADECITY_PREVIEW:'on',TRADECITY_PREVIEW_EMAIL_ACCOUNTS:'on',
-    PUBLIC_ORIGIN:'https://tradecity.app',PAYSTACK_BASE_URL:'http://standin:8788',
+    PUBLIC_ORIGIN:'https://isolated.example.test',PAYSTACK_BASE_URL:'http://standin:8788',
     PAYSTACK_SECRET_KEY:'sk_test_tradecity_preview',EMAIL_DRIVER:'smtp',SMTP_URL:'smtp://example.test'});
   try{
     const buyer=await app.signIn('buyer@example.com');

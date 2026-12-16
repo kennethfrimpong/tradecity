@@ -7,7 +7,17 @@ import {productDetail} from './nkuto-detail.js';
 import {bays} from './nkuto-floor.js';
 
 const pi=Math.PI;
-export function buildHaven(){
+export async function buildHaven(direct=false){
+  // Keep the showroom detached while assembling the shelves. On foot,
+  // split CPU and geometry work across frames before reaching the doors.
+  let deadline=performance.now()+(direct?15:4);
+  function yieldFrame(){
+    return new Promise(done=>{
+      const resume=()=>{deadline=performance.now()+(direct?15:4);done();};
+      if(document.hidden)setTimeout(resume,0);
+      else requestAnimationFrame(()=>setTimeout(resume,0));
+    });
+  }
   const scene=new T.Scene(),room=new T.Group();
   scene.background=new T.Color(0xf7dfc3);
   scene.add(room,new T.HemisphereLight(0xfff6e8,0xe4bc9f,1.68));
@@ -119,6 +129,7 @@ export function buildHaven(){
   });
   const products=new Map();
   for(const b of bays){
+    if(performance.now()>deadline)await yieldFrame();
     template=new T.Group();
     if(b.form==='gift')packaging.gift(0,0,0,!!b.index,false);
     else if(b.form==='lip'){packaging.lip(0,0,.017);packaging.lip(0,0,-.017,1);}
@@ -147,7 +158,8 @@ export function buildHaven(){
       map.needsUpdate=true;label.price=price;
     }
   }
-  bays.forEach((b,i)=>{
+  for(const [i,b] of bays.entries()){
+    if(performance.now()>deadline)await yieldFrame();
     const g=new T.Group();room.add(g);g.rotation.y=-b.side*pi/2;g.position.set(b.side*6.05,0,b.z);
     box(g,wood,0,2,0,2.78,4,.28);
     box(g,walnut,0,2.03,.13,2.52,2.66,.06);
@@ -178,7 +190,7 @@ export function buildHaven(){
     box(g,ivory,0,3.15,.39,2.45,.075,.51);
     box(g,lamp,0,3.10,.54,2.31,.025,.024);
     targets.push({bay:b,area:new T.Box3().setFromCenterAndSize(new T.Vector3(b.side*5.63,2,b.z),new T.Vector3(.58,3.52,2.55))});
-  });
+  }
   {
     const side=-1;
     const g=new T.Group();room.add(g);g.position.z=8.73*side;
@@ -259,15 +271,18 @@ export function buildHaven(){
   // for the moving trolley and single-item closeup.
   room.updateMatrixWorld(true);
   const groups=new Map(),geometry=new Set();
-  room.traverse(node=>{
-    if(!node.isMesh)return;
+  const fixtures=[];
+  room.traverse(node=>{if(node.isMesh)fixtures.push(node);});
+  for(const node of fixtures){
+    if(performance.now()>deadline)await yieldFrame();
     if(!groups.has(node.material))groups.set(node.material,[]);
     const geo=node.geometry.index?node.geometry.toNonIndexed():node.geometry.clone();
     groups.get(node.material).push(geo.applyMatrix4(node.matrixWorld));
     geometry.add(node.geometry);
-  });
+  }
   room.clear();
   for(const [mat,parts] of groups){
+    if(performance.now()>deadline)await yieldFrame();
     const result=mergeGeometries(parts);
     // Bake the original showroom's two soft boxes in local space. The room
     // moves into the public world, where those lights mustn't illuminate the road.

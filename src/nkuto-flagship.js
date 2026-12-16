@@ -10,8 +10,8 @@ import './nkuto-flagship.css';
 
 // Use the city's camera, clock, collision, player, and networked visitors. Only
 // an item close-up or a bag opens a dialog. The aisle stays in the city.
-export function flagshipStore(scene,retail,browse,chime){
-  const art=buildHaven();
+export async function flagshipStore(scene,retail,browse,chime,direct){
+  const art=await buildHaven(direct);
   const root=new T.Group();
   root.userData.staticShop=true;
   root.name='Nkuto Haven • East Gallery';
@@ -73,7 +73,7 @@ export function flagshipStore(scene,retail,browse,chime){
     }
   }
   return {
-    ready:Promise.allSettled(pending),
+    root,ready:Promise.allSettled(pending),
     get inside(){return inside;},
     near:()=>near,
     pad(keys,previous){

@@ -1,0 +1,42 @@
+.city-offer {
+  padding:0; border:none; border-radius:20px; width:min(390px,92vw);
+  max-height:90dvh; overflow:auto; background:var(--ui-surface); color:var(--ui-ink);
+  font:500 16px/1.45 var(--tc-body); box-shadow:0 24px 100px #070a215c;
+}
+.city-offer::backdrop { background:#07081ba8 }
+.city-offer>img {width:100%;height:clamp(100px,24dvh,208px);object-fit:cover;display:block}
+.city-offer[data-kind=ride]>img {object-fit:contain;background:radial-gradient(#ffeec9,#f2bf6b)}
+.city-offer section {display:grid;padding:22px 24px 14px;gap:10px}
+.city-offer h2,.friends-dialog .host-panorama h3 {font:700 clamp(23px,5vw,30px)/1.1 var(--tc-display);margin:0;text-wrap:balance}
+.city-offer p {margin:0 0 8px;color:var(--ui-ink-muted);text-wrap:pretty}
+.city-offer button {background:transparent;color:inherit;font:inherit;min-height:44px;border:none;border-radius:10px;cursor:pointer}
+.city-offer .district-primary {background:var(--ui-action);color:var(--tc-ink-fixed);font-weight:750}
+.city-offer button:focus-visible {outline:3px solid var(--ui-focus);outline-offset:2px}
+.city-offer .later {font-size:14px}
+.friends-dialog:has(.host-plans){width:min(620px,94vw)}
+.host-panorama {
+  color:white;min-height:clamp(108px,20dvh,178px);border-radius:12px;padding:18px;
+  display:grid;align-content:end;gap:7px;
+  background:linear-gradient(10deg,#09152ef0,transparent 95%),url('./assets/cities/home/private-waterfront.webp') 50% 54%/cover;
+}
+.host-panorama small {font-size:11px;letter-spacing:.13em;font-weight:800}
+.host-plans {display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.host-plans .plan-choice {padding:16px;border-radius:12px;background:var(--ui-surface-2);border:var(--tc-quiet-hair)}
+.host-plans .plan-choice[data-plan=event]{background:#ffdf72;color:#201825;border:1px solid #ffc431}
+.host-plans .plan-choice[data-plan=event] p {color:#40371d}
+.host-plans .plan-choice p,.friends-dialog .host-status,.host-extra{font-size:14px}
+.plan-price {display:flex;flex-wrap:wrap;gap:6px;align-items:baseline;margin:7px 0}
+.plan-price strong{font:700 30px/1.15 var(--tc-body);letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+.plan-price span{font-size:13px}
+.host-extra{display:flex;gap:8px;justify-content:space-between;padding:10px 2px 2px;border-top:var(--tc-quiet-hair)}
+.host-extra span{color:var(--ui-ink-muted);text-align:right}
+.friends-dialog .host-status{text-align:center;padding-top:5px}
+@media(max-width:480px){
+ .host-plans{grid-template-columns:1fr}
+ .host-plans .plan-choice{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center;padding:12px}
+ .plan-choice p{grid-column:1/-1}
+ .plan-price{margin:0}
+ .plan-price strong{font-size:23px}
+ .friends-dialog .host-extra{font-size:13px}
+ .host-panorama{min-height:104px;padding:12px}
+}

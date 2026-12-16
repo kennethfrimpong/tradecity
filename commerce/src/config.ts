@@ -113,3 +113,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     orderExpiryMinutes: Number(env.ORDER_EXPIRY_MINUTES) || 30,
   };
 }
+
+// The public city uses the shared preview stack for accounts. Its payment
+// stand-in must remain confined to isolated test sites.
+export function publicCity(config: Pick<Config,'publicOrigin'>) {
+  return ['tradecity.app','www.tradecity.app'].includes(new URL(config.publicOrigin).hostname);
+}

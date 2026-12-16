@@ -143,7 +143,12 @@ export function createHideSeekUI({avatar,button,dialog,hud,blind,player,send,roo
   const watching=()=>active()&&state.role==='watching';
   const locked=()=>!!replay||!!run||watching()||state?.phase==='hiding'&&state.role==='seeker';
   const near=()=>nearHideGate(player.x,player.z,player.y);
-  function tag(){if(state?.phase==='seeking'&&state.role==='seeker')request('tag');}
+  function tag(){
+    if(state?.phase!=='seeking'||state.role!=='seeker')return;
+    const connected=request('tag');
+    urgent=connected===false?'Reconnecting…':tagReady?'Capturing…':'Checking range…';
+    urgentUntil=Date.now()+offset+700;
+  }
   function rank(){
     board=null;clearTimeout(boardTimer);
     if(connected)boardTimer=setTimeout(()=>request('board',{role:rankRole}),160);
@@ -310,7 +315,7 @@ export function createHideSeekUI({avatar,button,dialog,hud,blind,player,send,roo
           });
           sizeButtons[1].textContent=capped?'Auto':'Normal';
         }
-        const name='Capture';
+        const name=tagReady?'Capture now':'Capture';
         if(tagButton.dataset.action!==name){tagButton.dataset.action=name;tagButton.lastElementChild.textContent=name;}
         const spec=monsters[me.creature],cd=Math.ceil(((me.powerAt||0)-spec.delay+spec.cooldown-now)/1000);
         const title=cd>0?cd+'s':'Boost';

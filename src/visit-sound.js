@@ -1041,7 +1041,19 @@ export function createVisitSound() {
       if(!playAt(name,x,z,{reach,gain:quiet?.26:.9,take:type==='shutter'?undefined:Math.floor(Math.random()*6)}))
         playAt('step-pavement',x,z,{reach,gain:quiet?.19:.68});
     },
-    preload(names) { if(enabled)for(const name of names)if(clip(name))void load(name); },
+    preload(names) {
+      if(!enabled)return;
+      // Keep direct cue playback immediate. Limit background decoding to
+      // two clips so opening a table doesn't queue the entire park at once.
+      const queue=names.filter(clip);
+      async function drain(){
+        while(enabled&&queue.length){
+          await load(queue.shift()).catch(()=>{});
+          await new Promise(done=>setTimeout(done,18));
+        }
+      }
+      void drain();void drain();
+    },
     cueAt(name,x,z,options){
       if(!enabled||context?.state!=='running'||!clip(name))return;
       const then=context.currentTime;

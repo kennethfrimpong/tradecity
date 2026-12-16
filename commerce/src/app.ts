@@ -1,3 +1,4 @@
+import { publicCity } from './config.ts';
 // The commerce API. Everything lives under /api and is called from the same origin as the game
 // and the dashboards, so the session cookie never has to cross sites.
 import { Hono } from 'hono';
@@ -56,6 +57,10 @@ export function createApp(deps: Deps, routes: Route[] = []): Hono<AppEnv> {
       try { host = origin ? new URL(origin).host : null; } catch {}
       const allowed = host && (host === c.req.header('host') || origin === deps.config.publicOrigin);
       if (!allowed) throw forbidden('This request has to come from TradeCity itself.');
+    }
+    if (deps.config.preview && publicCity(deps.config) && c.req.method==='POST' &&
+        /^\/api\/(?:orders(?:\/[^/]+\/(?:test-checkout|pay)|\/treats\/(?:new|accept))?|shops\/[^/]+\/shopify\/checkout)$/.test(c.req.path)) {
+      return c.json({error:'checkout_closed',message:'Ordering is unavailable here.'},403);
     }
     await next();
     if (!c.res.headers.has('cache-control')) c.header('cache-control', 'no-store');

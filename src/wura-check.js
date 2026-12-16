@@ -12,6 +12,7 @@ const money=n=>shopPrice(Math.round(n*100));
 // A play plate is priced from the city catalogue. Pickup and delivery use only
 // the merchant's currently published product IDs and integer prices.
 export function personalCheck({table,store,checkout,restore,atTable,changeMode,close}){
+  if(store?.preview && import.meta.env.PROD)store=null;
   let item,drink=false;
   const draft=new Map(restore?.map(({productId,qty})=>[productId,qty]));
   const area=h('div.ww-check'),summary=h('div.ww-bill'),amount=h('p.wura-note',{role:'status'});

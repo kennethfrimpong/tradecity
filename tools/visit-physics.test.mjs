@@ -59,3 +59,20 @@ test('jump against a solid wall preserves vertical motion and returns to ground'
   assert.ok(peak.y>start.y+.35&&peak.x<1.76,JSON.stringify(peak));
   assert.ok(walk(physics,person,5,0,60).grounded);
 });
+
+test('mall seams have a subfloor and leaving the map restores the last safe ground',async()=>{
+  const physics=await createVisitPhysics([]);
+  const walker=physics.character(-67,63);
+  physics.step();
+  const at=walk(physics,walker,4,0,120);
+  assert.ok(at.grounded&&at.y>-.2);
+  walker.place(-62,0,72);physics.step();
+  let caught;
+  for(let i=0;i<180&&!caught;i++){
+    const step=walker.move(-5,0);
+    physics.step();
+    if(step.recovered)caught=step;
+  }
+  assert.ok(caught&&caught.x>-69);
+  assert.ok(walk(physics,walker,0,0,25).grounded);
+});

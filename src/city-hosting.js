@@ -1,3 +1,4 @@
+import './city-offers.css';
 import { api, h, signInCard } from './business/kit.js';
 import { cities } from './cities.js';
 
@@ -35,26 +36,29 @@ export function showCityHosting(dialog, reference) {
   const current=()=>dialog.open&&dialog.contains(main);
 
   function showPlans(access) {
-    status.textContent=access?.sandbox?'Sandbox · test payments only':access?.enabled?'':access?'Paid upgrades are coming soon.':'';
-    const card=(name,price,details)=>h('section',h('h3',name),h('strong',price),h('p',details));
-    main.replaceChildren(h('div.city-plan-grid',
-      card('Free','$0','Play in the public city, join friends, and visit shops.'),
-      card('Private City',privateCityPrice,'An invite-only city for up to 24 players, open for 24 hours.'),
-      card('Clubhouse',clubhousePrice,'A private city for up to 24 players with a reusable invite and saved settings.'),
-      card('Creators & businesses','Custom pricing','Branded venues and sponsored events.')));
-    if (access?.enabled) main.append(h('button.district-primary',{type:'button',onclick:load},'Upgrade or manage rooms'));
+    status.textContent='';
+    const card=(name,price,period,details,kind)=>h('section.plan-choice',{dataset:{plan:kind}},
+      h('h3',name),h('div.plan-price',h('strong',price),h('span',period)),h('p',details));
+    main.replaceChildren(h('div.host-panorama',h('small','TRADECITY  /  PRIVATE ROOMS'),h('h3','Make the city yours.')),
+      h('div.host-plans',
+        card('Private City',privateCityFee,'one event','24 hours from opening. Invite up to 24 players.','event'),
+        card('Clubhouse','$9.99',paystack?'30 days':'per month','Keep your link and settings. Up to 24 players.'+(paystack?' Renew manually.':''),'club')),
+      h('div.host-extra',h('strong','Public city'),h('span','Free to join and explore')),
+      h('div.host-extra',h('strong','Business events'),h('span','Custom pricing')),
+      access?.enabled?h('button.district-primary',{type:'button',onclick:load},'Upgrade or manage rooms'):
+        h('p.host-status',access?'Private room sales open soon.':'Checking availability…'));
   }
 
-  async function quoteHosting(kind,sandbox) {
+  async function quoteHosting(kind) {
     const back=button('Back',()=>load());
     main.replaceChildren(h('h3',titleFor(kind)),h('p','Getting your price in Ghana cedis…'),back);
     const visible=()=>current()&&main.contains(back);
-    const retry=()=>quoteHosting(kind,sandbox);
+    const retry=()=>quoteHosting(kind);
     try {
       const q=await api('/cities/quote',{method:'POST',body:{product:kind}});
       if(!visible())return;
       const amount='GHS '+(q.ghs/100).toFixed(2);
-      const submit=h('button.district-primary',{type:'submit'},(sandbox?'Test checkout · ':'Pay with Paystack · ')+amount);
+      const submit=h('button.district-primary',{type:'submit'},'Pay with Paystack · '+amount);
       main.replaceChildren(h('h3',titleFor(kind)),h('strong',amount+' · USD '+(q.usd/100).toFixed(2)),
         h('p',kind==='clubhouse'?'30 days of access. Renew manually.':'One event, open for 24 hours from activation.'),
         h('p','1 USD = '+q.rate+' GHS. Start checkout by '+new Date(q.expires).toLocaleTimeString()+'.'),
@@ -78,14 +82,13 @@ export function showCityHosting(dialog, reference) {
     }
   }
 
-  function checkout(kind, sandbox) {
-    if(paystack)return quoteHosting(kind,sandbox);
+  function checkout(kind) {
+    if(paystack)return quoteHosting(kind);
     const country=h('input',{required:true,minLength:2,maxLength:2,pattern:'[A-Za-z]{2}',autocapitalize:'characters',placeholder:'GH',
       value:new Intl.Locale(navigator.language).region ?? ''});
     const adult=h('input',{type:'checkbox',required:true});
-    const submit=h('button.district-primary',{type:'submit'},sandbox ? 'Continue to test checkout' : 'Continue to payment');
+    const submit=h('button.district-primary',{type:'submit'},'Continue to payment');
     main.replaceChildren(h('h3',titleFor(kind)),
-      ...(sandbox ? [h('p','Xsolla sandbox checkout uses test payments.')] : []),
       h('form.friends-form',{async onsubmit(event){
         event.preventDefault();submit.disabled=true;status.textContent='Opening Xsolla…';
         try {
@@ -130,12 +133,12 @@ export function showCityHosting(dialog, reference) {
     main.replaceChildren(
       h('section',h('h3','Private City'),h('p',`${privateCityPrice} · 24 hours from opening · up to 24 players`),
         state.passes.length ? button(`Open with a pass (${state.passes.length})`,()=>setup('private-city',state.passes[0].id)) : null,
-        button('Buy a pass',()=>checkout('private-city',state.sandbox)),
+        button('Buy a pass',()=>checkout('private-city')),
         privateRooms.length ? h('ul.friends-list',privateRooms.map(cityRow)) : null),
       h('section',h('h3','Clubhouse'),h('p',`${clubhousePrice} · reusable invite link · up to 24 players`),
         state.clubhouse.active ? h('div',button(club?'Edit setup':'Set up your Clubhouse',()=>setup('clubhouse',undefined,club)),
           (paystack||state.clubhouse.canceled) ? h('p',`Access until ${new Date(state.clubhouse.through).toLocaleDateString()}`) : null,
-          club&&!club.endedAt ? h('ul.friends-list',cityRow(club)) : null) : button('Get Clubhouse',()=>checkout('clubhouse',state.sandbox))),
+          club&&!club.endedAt ? h('ul.friends-list',cityRow(club)) : null) : button('Get Clubhouse',()=>checkout('clubhouse'))),
       state.checkout==='pending' ? button('Check payment again',()=>load()) : null);
   }
 
@@ -145,10 +148,11 @@ export function showCityHosting(dialog, reference) {
     try {
       const state=await api('/cities/me'+(reference?'?checkout='+encodeURIComponent(reference):''));
       if (!current()) return;
-      const payment=state.sandbox?'test payment':'payment';
-      status.textContent=state.checkout==='paid'?(state.sandbox?'Test payment confirmed.':'Payment confirmed.'):
+      if(state.sandbox){showPlans({enabled:false});return;}
+      const payment='payment';
+      status.textContent=state.checkout==='paid'?'Payment confirmed.':
         state.checkout==='refunded'?`This ${payment} was refunded.`:
-        state.checkout==='pending'?`Waiting for the provider to confirm the ${payment}.`:state.sandbox?'Sandbox · test payments only':'';
+        state.checkout==='pending'?`Waiting for the provider to confirm the ${payment}.`:'';
       render(state);
     } catch(error) {
       if (!current()) return;
@@ -159,7 +163,7 @@ export function showCityHosting(dialog, reference) {
   showPlans();
   api('/cities/status').then(access=>{
     if (!current()) return;
-    const enabled=access.enabled ?? access.sandbox;
+    const enabled=Boolean(access.enabled && access.sandbox===false);
     paystack=access.provider==='paystack';
     if(paystack)clubhousePrice='$9.99 for 30 days · Renew manually';
     showPlans({...access,enabled});

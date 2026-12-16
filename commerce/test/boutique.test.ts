@@ -53,7 +53,7 @@ it('only grants a paid catalog item to its owner and protects private-room passe
 
 it('a preview bundle grants one companion, vehicle and profile perk only after verification',async()=>{
   const t=await testApp({
-    LEGACY_STUDIO_DEMO:'on',TRADECITY_PREVIEW:'on',TRADECITY_PREVIEW_EMAIL_ACCOUNTS:'on',PUBLIC_ORIGIN:'https://tradecity.app',
+    LEGACY_STUDIO_DEMO:'on',TRADECITY_PREVIEW:'on',TRADECITY_PREVIEW_EMAIL_ACCOUNTS:'on',PUBLIC_ORIGIN:'https://isolated.example.test',
     PAYSTACK_BASE_URL:'http://standin:8788',PAYSTACK_SECRET_KEY:'sk_test_tradecity_preview',
     EMAIL_DRIVER:'smtp',SMTP_URL:'smtp://example.test',
   });
@@ -128,4 +128,20 @@ it('keeps legacy receipts in their original currency and rejects a mismatched se
     assert.equal((await buyer.post(path,{item})).status,409);
     assert.equal((await buyer.post(verify)).body.paid,true);
   } finally { await t.close(); }
+});
+
+it('public TradeCity keeps the collection visible and blocks preview purchases', async()=>{
+  const t=await testApp({
+    PUBLIC_ORIGIN:'https://tradecity.app',TRADECITY_PREVIEW:'on',
+    PAYSTACK_BASE_URL:'http://standin:8788',PAYSTACK_SECRET_KEY:'sk_test_tradecity_preview',
+  });
+  try {
+    const buyer=t.person();
+    assert.equal((await buyer.get('/api/boutique')).body.preview,false);
+    assert.equal((await buyer.post('/api/boutique/checkout',{item:'street-bicycle'})).status,503);
+    for(const path of ['orders','orders/xyz/pay','orders/xyz/test-checkout','orders/treats/new','shops/1/shopify/checkout']){
+      assert.equal((await buyer.post('/api/'+path,{})).status,403);
+    }
+    assert.equal(t.paystack.transactions.size,0);
+  } finally {await t.close();}
 });

@@ -339,3 +339,17 @@ test('a player can step off an upper deck and land, without floating or going ba
     const next=at(y,t);assert.ok(next,'descent to '+y);a.at=next;
   }
 });
+
+test('a spider can finish a straight running capture while a sideways dodge still escapes',()=>{
+  for(const dodge of [false,true]){
+    const {players:[a,b],join,start,step,game}=fixture();
+    join(a,b);game.receive(a,{t:'seek-creature',kind:'spider'});start();step(hideTime);
+    a.at=pose(94,197.5);b.at=pose(99,197.5);step(310);
+    game.receive(a,{t:'seek-tag'});
+    const shot=last(a,'seek-cast');
+    assert.ok(shot);
+    a.at=pose(97.9,197.5);b.at=dodge?pose(99,200.5):pose(102,197.5);
+    step(shot.duration);
+    assert.ok(last(a,dodge?'seek-evaded':'seek-captured'));
+  }
+});

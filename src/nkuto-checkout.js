@@ -185,7 +185,7 @@ export function havenCheckout(panel,bag,back,complete,store){
   async function start(){
     const [state,session]=await Promise.all([api(path+'/availability'),api('/auth/me')]);
     if(!card.isConnected)return;
-    if(!state.available)return render('Checkout paused',h('p','Your items are still in your bag. Please try again later.'));
+    if(!state.available||(state.sandbox&&import.meta.env.PROD))return render('Checkout paused',h('p','Your items are still in your bag. Please try again later.'));
     if(session.user?.phone&&!session.user.email){
       render('Receipt email required',h('p','Your phone account has no receipt email. Sign in with a verified email to check out. Your bag will stay here.'),
         button('Use email sign-in',()=>signIn(session.user.phone)));

@@ -341,10 +341,18 @@ export function createHideSeek({send,record,requestBoard,onIsolation,now=Date.no
     state.cast=null;
     const {target,spot,origin}=shot;
     const status=round.players.get(target);
-    if(!status||status.tagged||!target.at||state.run||distance(origin,seeker.at)>3.7||
-      distance(spot,target.at)>1.78||Math.abs(spot[1]-target.at[1])>1.1||
+    // Measure a dodge against the moving hunter. A straight 6.1 m/s
+    // chase covers 3.9 m during a spider cast, even without a boost.
+    const following=target.at && !seeker.bot &&
+      distance(seeker.at,target.at)<=distance(origin,spot)+.2 &&
+      (target.at[0]-spot[0])*(seeker.at[0]-origin[0])+
+      (target.at[2]-spot[2])*(seeker.at[2]-origin[2])>0;
+    const dodge=following?Math.hypot((target.at[0]-spot[0])-(seeker.at[0]-origin[0]),
+      (target.at[2]-spot[2])-(seeker.at[2]-origin[2])):Infinity;
+    if(!status||status.tagged||!target.at||state.run||
+      (distance(spot,target.at)>1.78&&dodge>1.78)||Math.abs(spot[1]-target.at[1])>1.1||
       !canCapture(seeker,target,scaleOf(seeker)<1?shortReach(seeker):captures[state.creature].reach+.35)||
-      !canSeeHuntPlayer(origin,target.at,captures[state.creature].reach+.35)){
+      !canSeeHuntPlayer(origin,target.at,captures[state.creature].reach+.35+(following?Math.min(3.4,distance(origin,seeker.at)):0))){
       push(seeker,{t:'seek-evaded'});return;
     }
     caught(round,seeker,target,time);

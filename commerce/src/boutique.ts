@@ -1,3 +1,4 @@
+import { publicCity } from './config.ts';
 import { createHmac, randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import type { Route, Deps } from './app.ts';
@@ -17,7 +18,7 @@ function grant(body: object, expires: number) {
   return encoded + '.' + createHmac('sha256', secret).update(encoded).digest('base64url');
 }
 function testOnly(deps: Deps) {
-  if (!deps.config.preview) throw new HttpError(503, 'boutique_preview', 'Boutique checkout is available in the friends preview.');
+  if (!deps.config.preview || publicCity(deps.config)) throw new HttpError(503, 'boutique_closed', 'Digital item sales are currently unavailable.');
 }
 
 export const boutiqueRoutes: Route = (app, deps) => {
@@ -34,9 +35,9 @@ export const boutiqueRoutes: Route = (app, deps) => {
   }
   app.get('/boutique',async c=>{
     const user=c.get('user');
-    const receipts=deps.config.preview&&user?await sql`select reference,item,amount,currency,paid_at is not null as paid
+    const receipts=deps.config.preview&&!publicCity(deps.config)&&user?await sql`select reference,item,amount,currency,paid_at is not null as paid
       from boutique_receipts where user_id=${user.id} and cancelled_at is null and returned_at is null`:[];
-    return c.json({preview:deps.config.preview,canHost:Boolean(signingKey()),receipts,...await state(user?.id)});
+    return c.json({preview:deps.config.preview&&!publicCity(deps.config),canHost:Boolean(signingKey()),receipts,...await state(user?.id)});
   });
   app.post('/boutique/receipt/:reference/:action',async c=>{
     testOnly(deps);
@@ -141,13 +142,13 @@ export const boutiqueRoutes: Route = (app, deps) => {
   });
   app.get('/boutique/garage', async c => {
     const user = c.get('user');
-    if (!user) return c.json({ vehicles: [], signedIn: false, preview: deps.config.preview });
+    if (!user) return c.json({ vehicles: [], signedIn: false, preview: deps.config.preview&&!publicCity(deps.config) });
     const owned = await sql`select r.item, p.x, p.y, p.z, p.facing, p.parked_at
       from boutique_ownership r left join vehicle_parking p on p.user_id=r.user_id and p.item=r.item
       where r.user_id=${user.id} and r.paid_at is not null
       order by r.paid_at`;
     return c.json({ vehicles: owned.filter(row=>itemFor(row.item)?.kind==='vehicle'),
-      signedIn: Boolean(user.email || user.phone), preview: deps.config.preview });
+      signedIn: Boolean(user.email || user.phone), preview: deps.config.preview&&!publicCity(deps.config) });
   });
   app.put('/boutique/garage/:item', async c => {
     const user = requireUser(c), item = key.parse(c.req.param('item'));

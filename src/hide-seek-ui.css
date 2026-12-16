@@ -68,7 +68,8 @@
 .seek-controls button{position:absolute;right:0;bottom:0;width:68px;aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:50%;color:white;background:radial-gradient(circle at 50% 10%,#354353e8,#101722e8);border:1px solid #ffffff9c;box-shadow:0 3px 10px #050b1555,inset 0 0 0 3px #0b121a88;font-size:11px}
 .seek-controls button svg{width:23px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .seek-controls .seek-capture,.seek-controls .seek-crouch{width:86px;border:2px solid #fff0c6;font-size:12px;outline:1px solid #ffffff66;outline-offset:3px}
-.seek-controls .seek-capture:enabled,.seek-controls button[aria-pressed=true]{color:#260e05;background:var(--ember);box-shadow:0 0 22px #ff773880}
+.seek-controls .seek-capture{padding-inline:2px;font-size:11px;line-height:1.05}
+.seek-controls .seek-capture:enabled[data-ready=true],.seek-controls button[aria-pressed=true]{color:#260e05;background:var(--ember);box-shadow:0 0 22px #ff773880}
 .seek-controls [data-slot=power],.seek-controls [data-slot=lie]{bottom:98px}
 .seek-controls [data-slot=climb],.seek-controls [data-slot=sit]{right:100px}
 .seek-controls [data-slot=call]{bottom:77px;right:78px}

@@ -1,6 +1,6 @@
 import {displayIndex} from './niche-collections.js';
 import {openingSoon} from './accra-brand-catalog.js';
-import {advertise} from './match-offers.js';
+import {advertise,mountCityOffers,offerVehicle,offerPanel} from './match-offers.js';
 import {measuredBoards} from './ad-board-layout.js';
 import { nkutoPrice } from './merchant-prices.js';
 import {trackStep} from './visit-path.js';
@@ -372,9 +372,15 @@ const voiceTalkButton = document.querySelector('#voice-talk');
 const voiceSpeaker = document.querySelector('#voice-speaker');
 const sitButton = document.querySelector('#visit-sit');
 const moveTools = document.querySelector('.visit-move-tools');
-let assistant, gameAds;
+let assistant, gameAds,hostPlans;
+let walked=0,sprintTaught=false;
+document.addEventListener('close',event=>{
+  if(event.target.matches?.('.city-offer')){
+    resumeWalk();
+  }
+},true);
 let liftControl, phone;
-const openPanel = () => [dialog, mapDialog, shopDialog, ordersDialog, setupDialog, peopleDialog, roomInviteDialog, friendsDialog, voiceDialog, shopVoiceDialog, phoneDialog, liftDialog, mazeDialog, terraceDialog, watchDialog, parkEventDialog, seekDialog, fameDialog].find(panel => panel.open);
+const openPanel = () => offerPanel() || (hostPlans?.open?hostPlans:null) || [dialog, mapDialog, shopDialog, ordersDialog, setupDialog, peopleDialog, roomInviteDialog, friendsDialog, voiceDialog, shopVoiceDialog, phoneDialog, liftDialog, mazeDialog, terraceDialog, watchDialog, parkEventDialog, seekDialog, fameDialog].find(panel => panel.open);
 import {guideOpen} from './controller-guide.js';
 const modalOpen = () => Boolean(guideOpen()||openPanel()||gameAds?.transitioning());
 peopleButton.onclick = () => {
@@ -1125,7 +1131,7 @@ function boardAction(){
   const bike=!seated&&!player.crouched&&!hideSeek.active()?bikes?.near():null;
   if(bike){
     const item=vehicleOffer(bike.type);
-    return {point:bike,y:1.05,label:bike.item?'Ride '+item.name:'Buy '+item.name+' · '+item.cost,
+    return {point:bike,y:1.05,label:bike.item?'Ride '+item.name:'View '+item.name+' · '+item.cost,
       run:()=>{
         if(modalOpen()||transitionSeat)return;
         if(!bike.item){openWardrobe?.(item.id);return;}
@@ -1644,12 +1650,22 @@ function move(dt) {
   player.x = motion.x;
   player.z = motion.z;
   player.y = motion.y;
+  if(motion.recovered){resetInputs();player.vx=player.vz=0;atlas?.manual();}
   if (motion.grounded && player.pose === 3) gamepad.bump();
   player.jumpVelocity = motion.verticalSpeed;
   player.grounded = motion.grounded;
   player.pose = player.crouched ? crouchPose : motion.grounded ? 0 : 3;
   const dx=player.x-oldX,dz=player.z-oldZ;
   settleBlockedVelocity(player,dx,dz,dt);
+  if(motion.grounded&&!hideSeek.active()&&!seated&&!player.crouched&&!entryPreview){
+    if(speed===sprintSpeed)sprintTaught=true;
+    walked+=Math.min(.15,Math.hypot(dx,dz));
+    if(!sprintTaught&&walked>=14){
+      sprintTaught=true;
+      showChairNotice(gamepad.glyph('confirm')?'Hold R2 / RT while moving to run':mobile()?
+        'Drag past the joystick ring to run':'Hold Shift while moving to run');
+    }
+  }
   return Math.hypot(dx,dz);
 }
 
@@ -2067,15 +2083,18 @@ async function run(profile, openVoice, health) {
   showQuality();
 
   const scene = new THREE.Scene();
-  const nearHaven=()=>Math.hypot(player.x-10,player.z-29)<38;
+  const nearHaven=()=>Math.hypot(player.x-10,player.z-29)<52;
   const directHaven=spawn.id==='shop-skin-gourmet';
   let storeTask,retryStoreAt=0;
   function prepareHaven(){
     // Start the import alongside the city. Direct arrivals share this same
     // promise with nearby pedestrians, even if a slow device misses the deadline.
     return storeTask??=import('./nkuto-flagship.js').then(async({flagshipStore})=>{
-      flagship=flagshipStore(scene,retail,browse,()=>audio.cue('shop-door'));
+      flagship=await flagshipStore(scene,retail,browse,()=>audio.cue('shop-door'),directHaven);
       await flagship.ready;
+      if(!directHaven&&!flagship.inside){
+        await renderer.compileAsync(flagship.root,camera,scene).catch(()=>{});
+      }
     }).catch(error=>{
       storeTask=null;retryStoreAt=performance.now()+15000;
       console.error('Shop fittings unavailable',error);
@@ -2317,16 +2336,31 @@ async function run(profile, openVoice, health) {
   },480);
   window.addEventListener('pagehide',()=>gamesAudio.cancel(),{once:true});
   hideSeek.mount(scene,world,physics);
-  gameAds=mountGameAds({
-    eligibleRoom:()=>!entryPreview&&!hostedCity&&!roomTheme,
-    mayPause:()=>{
+  const canPauseForOffers=()=>{
       const table=terrace.info();
       const park=parkEvents.info();
       return !modalOpen()&&!bikes.active()&&
         !hideSeek.active()&&maze.info().phase!=='running'&&
         park.active?.phase!=='lobby'&&park.state?.winner!==null&&
         table.online?.phase!=='lobby'&&table.online?.round?.winner!==null&&table.solo?.winner!==null;
-    },
+    };
+  mountCityOffers({
+    canOffer:()=>!entryPreview&&!hostedCity&&!roomTheme&&canPauseForOffers(),
+    showPlans:async()=>{
+      const {showCityHosting}=await import('./city-hosting.js');
+      if(!modalOpen()){
+        resetInputs();
+        const panel=h('dialog.district-dialog');
+        document.body.append(panel);
+        panel.addEventListener('close',()=>{panel.remove();resumeWalk();},{once:true});
+        hostPlans=panel;
+        showCityHosting(panel);
+      }
+    }
+  });
+  gameAds=mountGameAds({
+    eligibleRoom:()=>!entryPreview&&!hostedCity&&!roomTheme,
+    mayPause:canPauseForOffers,
     pause(active){
       app.inert=active;
       audio.setAdMuted(active);
@@ -2524,6 +2558,12 @@ async function run(profile, openVoice, health) {
       return;
     }
     if(!modalOpen()&&!hunting)atlas.update();
+    if(walked>=280&&player.grounded&&Math.hypot(player.vx,player.vz)<.1&&
+       !hunting&&!seated&&!transitionSeat&&!convo&&!flagship?.inside&&!liftControl.busy()&&canPauseForOffers()){
+      walked=0;
+      const owned=bikes.owned().length>0;
+      offerVehicle(owned,()=>owned?openPhone('rides'):openWardrobe('street-bicycle'));
+    }
     if(hunting)hideSeek.update();
     phone.render(dt,gameHour);
     parkEvents.tick();

@@ -42,6 +42,9 @@ export async function createVisitPhysics(obstacles,slabs=[],slopes=[],terrains=[
   floor(-44, 20.53, 44, 3.2, -.0065);
   floor(-43.25, 19.0, 45.5, .14, .0335);
   floor(24,29.8,19.8,22,.003);
+  // Continuous subgrade below the atrium, gallery wing and surrounding
+  // pavements. Keep it beneath the authored pavers, stairs and lift.
+  floor(-24,46,90,58,-.12);
   const {left,right,front,back}=courtyardBounds;
   floor((left+right)/2,(front+back)/2,right-left,back-front,.003);
   const borders = [
@@ -86,6 +89,9 @@ export async function createVisitPhysics(obstacles,slabs=[],slopes=[],terrains=[
     controller.setMinSlopeSlideAngle(Math.PI * .29);
     let verticalSpeed = 0;
     let grounded = false;
+    // Keep a point back from the edge, rather than the last frame of
+    // contact (where only the rim of the capsule can still touch).
+    let safe={x,y:y+center+.017,z},candidate=safe;
 
     return {
       dispose() { world.removeCharacterController(controller); world.removeRigidBody(body); },
@@ -95,6 +101,8 @@ export async function createVisitPhysics(obstacles,slabs=[],slopes=[],terrains=[
         const at=body.translation(),position={x:at.x,y:at.y+nextCenter-center,z:at.z};
         if(!force&&nextCenter>center&&world.intersectionWithShape({...position,y:position.y+.035},upright,
           new RAPIER.Capsule(nextCenter-radius,radius),staticOnly))return false;
+        safe.y+=nextCenter-center;
+        if(candidate!==safe)candidate.y+=nextCenter-center;
         center=nextCenter;
         shape.setHalfHeight(center-radius);
         body.setTranslation(position,true);
@@ -103,6 +111,7 @@ export async function createVisitPhysics(obstacles,slabs=[],slopes=[],terrains=[
       },
       place(x,y,z){
         const next={x,y:y+center+.017,z};
+        if(y> -1)safe=candidate=next;
         body.setTranslation(next,true);
         body.setNextKinematicTranslation(next);
         verticalSpeed=0;
@@ -138,8 +147,17 @@ export async function createVisitPhysics(obstacles,slabs=[],slopes=[],terrains=[
         }
         const old = body.translation();
         const next = { x: old.x + translated.x, y: old.y + translated.y, z: old.z + translated.z };
+        if(next.y-center < -2.5){
+          body.setTranslation(safe,true);
+          body.setNextKinematicTranslation(safe);
+          verticalSpeed=0;grounded=false;
+          return {x:safe.x,y:safe.y-center-.017,z:safe.z,grounded,verticalSpeed,recovered:true};
+        }
         body.setNextKinematicTranslation(next);
         grounded = !rising && onFloor;
+        if(grounded&&next.y-center> -1&&Math.hypot(next.x-candidate.x,next.z-candidate.z)>.7){
+          safe=candidate;candidate=next;
+        }
         if (grounded) verticalSpeed = -.20;
         else if (rising && translated.y < verticalSpeed * fixedStep * .5) verticalSpeed = 0;
         return { x: next.x, y: next.y - center - .017, z: next.z, grounded, verticalSpeed };

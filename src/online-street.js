@@ -546,7 +546,7 @@ export function setupOnlineStreet({ scene, world, physics, player, tablePose, wa
     },
     sendActivity(message) {
       if(status!=='connected' || socket?.readyState!==WebSocket.OPEN)return false;
-      if(message.t==='park-arena'&&message.op==='join')publishPosition(0);
+      if(message.t==='seek-tag'||(message.t==='park-arena'&&message.op==='join'))publishPosition(0);
       socket.send(JSON.stringify(message));return true;
     },
     sendMaze(message) {
