@@ -92,7 +92,7 @@ export const storeRoutes: Route = (app, deps: Deps) => {
         (select jsonb_agg(jsonb_build_object('name',p->>'name','unit',p->>'specs','price',p->'price','id',p->>'sku'))
           from jsonb_array_elements(w.catalog->'products') with ordinality as products(p,n) where n<=10) as products
         from woo_connections w left join vendors v on v.id=w.vendor_id
-        where w.published and not w.bridge and (w.vendor_id is null or
+        where w.published and not w.isolated and not exists(select 1 from woo_retired where version=w.release_version) and not w.bridge and (w.vendor_id is null or
           (v.status<>'paused' and coalesce(v.market_slot,v.slot_id)=w.slot and (v.market_country is null or v.market_country=${country||null})))`]);
     const linked=woo.filter(w=>w.products?.length&&!deps.config.openingSoon.has(w.slot)
       &&!stores.some(s=>s.slot===w.slot&&s.vendorId!==w.vendorId)).map(w=>({...w,slot:w.slot,woo:true}));

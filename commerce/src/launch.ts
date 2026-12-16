@@ -4,6 +4,10 @@ import {limit,requireAdmin,requireUser,accountEmail} from './auth.ts';
 import {badRequest,forbidden,notFound} from './lib/errors.ts';
 import {encrypt,decrypt} from './lib/secrets.ts';
 
+const showrooms=new Map([
+  ['galleria-palm-pantry','Sélune'],['galleria-origin-press','Reed & Loom'],['galleria-baobab-florist','Velor'],
+  ['galleria-circuit-corner','Oréva'],['galleria-aburi-home','Casa Sola'],
+]);
 const request=z.object({kind:z.enum(['ad','store']),slot:z.string().regex(/^[a-z0-9_-]{1,80}$/i),
   label:z.string().trim().min(1).max(120)}).strict();
 const nalo=z.object({sender:z.string().trim().regex(/^[A-Za-z0-9]{1,11}$/),
@@ -11,22 +15,29 @@ const nalo=z.object({sender:z.string().trim().regex(/^[A-Za-z0-9]{1,11}$/),
 
 export const launchRoutes:Route=(app,deps)=>{
   const {config,sql,now}=deps;
-  app.post('/enquiries',async c=>{
+  for(const path of ['/enquiries','/shops/showroom-request'])app.post(path,async c=>{
     const user=requireUser(c);
     if(!accountEmail(config,user))throw forbidden('Verify an email to register interest.');
-    const {kind,slot,label}=request.parse(await c.req.json());
+    const {kind,slot,label:provided,brand}=request.extend({brand:z.string().trim().min(1).max(80).optional()}).parse(await c.req.json());
+    const label=showrooms.get(slot)??provided;
+    if(path==='/shops/showroom-request'){
+      if(kind!=='store'||!showrooms.has(slot)||!brand)throw forbidden();
+      const taken=await sql`select 1 from vendors where status='live' and (slot_id=${slot} or market_slot=${slot}) union all select 1 from woo_connections where slot=${slot} and published limit 1`;
+      if(taken.length)throw badRequest('reserved','This location is reserved.');
+    }
+    if(slot.toLowerCase().startsWith('woo-'))throw forbidden();
     if(kind==='store'&&['ama','skin-gourmet','sips-munchies'].includes(slot.toLowerCase()))
       throw badRequest('reserved','This location is reserved.');
     await limit(sql,deps,'enquiries:'+user.id,12,3600000);
-    await sql`insert into city_enquiries (user_id,kind,slot,label,created_at)
-      values(${user.id},${kind},${slot},${label},${now()})
-      on conflict(user_id,kind,slot) do update set closed_at=null,created_at=excluded.created_at
+    await sql`insert into city_enquiries (user_id,kind,slot,label,created_at,brand)
+      values(${user.id},${kind},${slot},${label},${now()},${brand||null})
+      on conflict(user_id,kind,slot) do update set closed_at=null,created_at=excluded.created_at,brand=excluded.brand
       where city_enquiries.closed_at is not null`;
     return c.json({ok:true});
   });
   app.get('/admin/enquiries',async c=>{
     requireAdmin(c);
-    const items=await sql`select e.id,e.kind,e.slot,e.label,e.created_at as "created",u.email
+    const items=await sql`select e.id,e.kind,e.slot,e.label,e.brand,e.created_at as "created",u.email
       from city_enquiries e join users u on u.id=e.user_id where closed_at is null order by e.created_at limit 100`;
     return c.json({items});
   });

@@ -1,3 +1,4 @@
+import {niches} from './niche-collections.js';
 export const mallWing = { left: -65.2, right: -12, front: 33.2, back: 69.2 };
 export const mallGarden = { left: -47, right: -25, front: 44, back: 58 };
 export const mallConnector = { front: 43.1, back: 48.44 };
@@ -43,12 +44,14 @@ export const wingShops = tenants.flatMap((floor, level) => floor.map(([name, dis
   const x = [-56, -39, -22][index % 3];
   const face = side < 0 ? 41.25 : 61.10;
   const back = face + side * galleryFit.depth;
+  const niche=level===0?niches[index]:null;
   return {
     id: 'galleria-' + name.toLowerCase().replaceAll(/[^a-z]+/g, '-'), name, display, category, color, location: 'Mango Junction Mall · Garden Court',
     level, side, face, x, z: (face + back) / 2, mall: true, gallery: true,
+    ...(niche?{niche,name:niche.name,category:niche.category,color:niche.color,display:niche.display}:{}),
     bounds: { left: x - galleryFit.width/2, right: x + galleryFit.width/2, front: Math.min(face, back), back: Math.max(face, back) },
     point: [x + .32, face + side * 4.27], look: [x + .32, face + side * 6.42],
-    products: [[item, 'One item', price], [additionalItems[level][index], 'One item', Math.round(price * .6)]], food: display === 'food' || display === 'coffee',
+    products: niche?niche.pieces.map(([,title,details])=>[title,details,null]):[[item, 'One item', price], [additionalItems[level][index], 'One item', Math.round(price * .6)]], food: display === 'food' || display === 'coffee',
   };
 }));
 

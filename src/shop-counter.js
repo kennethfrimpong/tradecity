@@ -1,3 +1,4 @@
+import {nicheView} from './niche-view.js';
 import { shelfPrice } from './merchant-prices.js';
 import {shopAction} from './city-visit.js';
 import {collectionFor,refreshCollection} from './woo-collection.js';
@@ -190,13 +191,18 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp,cue) {
     attachHaven(floor){storeFloor=floor;},
     get showroom(){return dialog.open?haven:null;},
     prepare(store) {
-      if(store.real?.woo)return;
+      if(store.real?.woo||(store.niche&&!store.real))return;
       if(store.real)real.prepare(store);
       else if(accraBrands[store.id])warmKiosk(brandShelf(store));
       else warmShopImages([displayPhoto(store.id)]);
     },
-    open(store,{add,assistedBasket,practicePlate,productId,inspect,table}={}){
+    open(store,{add,assistedBasket,practicePlate,productId,inspect,table,sample}={}){
       endVisit();
+      if(store.niche&&!store.real){
+        shop=store;view='niche';
+        haven=nicheView(dialog,shop,cue,sample);
+        dialog.showModal();return;
+      }
       if(store.real?.woo)return openConnected(store);
       if(accraBrands[store.id]?.comingSoon){
         shop=store;view='soon';

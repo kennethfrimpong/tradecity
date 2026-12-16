@@ -23,6 +23,7 @@ git archive "$rev" | tar -xf - -C "$stage/source"
 )
 # Only ship the Docker build inputs. Environment files and local uploads stay out.
 git archive "$rev" ops/release.py ops/web.py server/Dockerfile server/Dockerfile.dockerignore server/package.json server/package-lock.json 'server/*.mjs' server/city-cover.json 'src/*.js' commerce/Dockerfile commerce/.dockerignore commerce/package.json commerce/package-lock.json commerce/src commerce/migrations commerce/scripts | tar -xf - -C "$stage/payload"
+python3 "$stage/source/ops/pack_woo.py" "$stage/payload/commerce/src/tradecity-commerce.zip"
 printf '%s\n' "$rev" > "$stage/payload/revision"
 echo "Preparing $tag"
 ssh onerun "set -eu; umask 077; mkdir '$dest'; cp '/opt/tradecity/releases/$2/required.sha' '$dest/previous.sha'"

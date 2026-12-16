@@ -40,6 +40,7 @@ export async function inbox(target){
     }},'Mark handled');
     return h('article.board.stack',h('small',clock(item.created)+' · '+item.slot),
       h('strong',(item.kind==='ad'?'Advertising · ':'Storefront · ')+item.label),
+      item.brand?h('p','Brand · '+item.brand):null,
       h('a',{href:'mailto:'+encodeURIComponent(item.email).replace('%40','@')},item.email),done);
   }):h('p','No enquiries waiting.')));
 }

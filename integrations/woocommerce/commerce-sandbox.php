@@ -127,9 +127,20 @@ try{
     $receipt=tc_test($purchase);
     ok(isset($receipt['order'])&&$receipt['total']===4000,'test checkout');
     $order=wc_get_order($receipt['order']);
+    $report=tc_test(['action'=>'catalog','check'=>[$purchase['attempt'],str_repeat('b',64)]]);
+    ok($report['version']==='1.2.0'&&count($report['sales'])===1&&$report['sales'][0]['gross']===4000&&
+       $report['sales'][0]['state']==='pending'&&$report['sales'][0]['net']===0,'scoped order report before payment');
     ok(tc_test($purchase)===$receipt,'idempotent replay');
     ok(tc_test(['action'=>'status','attempt'=>$purchase['attempt']])===$receipt,'payment status recovery');
     ok((tc_test(['first'=>'Different']+$purchase)['code']??'')==='changed','changed retry rejected');
+    $order->update_status('completed');
+    $paid=tc_test(['action'=>'catalog','check'=>[$purchase['attempt']]])['sales'][0];
+    ok($paid['state']==='paid'&&$paid['net']===$paid['goods']&&$paid['net']>0,'paid merchandise excludes delivery');
+    $refund=wc_create_refund(['amount'=>1,'order_id'=>$order->get_id(),'refund_payment'=>false,'restock_items'=>false]);
+    ok(!is_wp_error($refund),'sandbox partial refund');
+    $adjusted=tc_test(['action'=>'catalog','check'=>[$purchase['attempt']]])['sales'][0];
+    ok($adjusted['refunded']===100&&$adjusted['net']===$paid['net']-100,'partial refund reduces commission base');
+    $order=wc_get_order($order->get_id());
     $order->update_status('cancelled');
     ok(wc_get_product($id)->get_stock_quantity()===8,'cancel and restore inventory');
     $fixture->delete(true);

@@ -1,3 +1,4 @@
+import {connectorPanel} from './woo-operations.js';
 import {api,busy,clear,field,h,sheet} from './kit.js';
 
 function action(name,fn,style='secondary'){
@@ -75,5 +76,5 @@ export async function wooEditor(target,slots){
   }},h('h3','Add a WooCommerce shop'),h('p','Confirm ownership and the in-game location first. Pairing creates a private draft.'),
     h('div.grid2',field('Store name',name),field('Domain',host,'For example, shop.example.com'),
       field('Applicant or existing owner',vendor,'Verify ownership independently before approving a request.'),field('Map location',slot),field('Pickup details (optional)',pickup)),h('div',submit));
-  clear(target,...rows,form);
+  clear(target,await connectorPanel(),...rows,form);
 }

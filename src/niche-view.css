@@ -1,0 +1,37 @@
+.visit:has(> #shop-counter.nc-open[open]) > :not(#visit-canvas,dialog,.visit-presence){visibility:hidden!important}
+#shop-counter.nc-open[open]{position:fixed;inset:0;margin:0;padding:0;border:none;border-radius:0;width:100vw;height:100dvh;max-width:none;max-height:none;background:transparent;box-shadow:none;outline:none;overflow:hidden}
+#shop-counter.nc-open::backdrop{background:transparent;backdrop-filter:none}
+#shop-counter .nc-room{display:grid;position:absolute;inset:0;grid-template-columns:minmax(0,1fr) min(39%,420px);grid-template-rows:auto minmax(0,1fr);gap:18px;padding:max(20px,env(safe-area-inset-top)) 4vw max(24px,env(safe-area-inset-bottom));color:#fffaf0;background:linear-gradient(180deg,#15110fb5,transparent 20%,transparent 80%,#15110f88);font:500 16px/1.5 Manrope,system-ui}
+.nc-bar{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;text-shadow:0 2px 10px #000}
+.nc-room small{font:700 11px/1.45 Manrope,system-ui;text-transform:uppercase;letter-spacing:.15em}
+.nc-bar strong{display:block;font:34px/1.2 Georgia,serif}
+.nc-object{cursor:grab;touch-action:none;min-height:0;filter:drop-shadow(0 2px 4px #0007)}
+.nc-object:active{cursor:grabbing}
+#shop-counter .nc-room button{border:1px solid #32271540;border-radius:6px;background:transparent;color:inherit;min-height:44px;padding:8px 13px;font:700 14px/1.25 Manrope,system-ui;cursor:pointer}
+#shop-counter .nc-bar button{background:#171616bd;border-color:#fff5}
+#shop-counter .nc-card{box-sizing:border-box;max-height:100%;align-self:center;overflow:auto;padding:clamp(18px,2.2vw,32px);background:#fff9ee;color:#281f18;border-radius:12px;box-shadow:0 10px 48px #241a1338}
+#shop-counter .nc-card h2{font:normal clamp(30px,3.8vw,52px)/1 Georgia,serif;letter-spacing:-.035em;margin:12px 0;color:var(--salon)}
+#shop-counter .nc-card p{font:500 15px/1.45 Manrope,system-ui;color:#564d43;margin:10px 0 20px}
+#shop-counter .nc-card .nc-hint{font-size:13px;margin-top:16px}
+.nc-switch{display:flex;gap:6px;flex-wrap:wrap}
+#shop-counter .nc-switch button{padding:7px 9px;font-size:13px}
+.nc-switch button:before{content:'';background:var(--sample);width:10px;height:10px;display:inline-block;margin-right:6px;border-radius:100%}
+#shop-counter .nc-switch [aria-pressed=true]{border-color:var(--salon);box-shadow:inset 0 0 0 1px var(--salon)}
+#shop-counter .nc-card .nc-primary,#shop-counter .nc-card button[type=submit]{width:100%;background:var(--salon);color:white;min-height:50px}
+#shop-counter .nc-card input:not([type=checkbox]){display:block;padding:10px;box-sizing:border-box;width:100%;background:white;color:#201816;border:1px solid #8c8279;border-radius:6px;font-size:16px;min-height:48px}
+.nc-card label{display:block;margin:14px 0}.nc-card a{color:inherit;text-decoration:underline}
+#shop-counter .nc-applying .nc-card{padding-bottom:24px}
+.nc-card [hidden]{display:none!important}
+@media(max-width:700px) and (orientation:portrait){
+#shop-counter .nc-room{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) auto;gap:4px;padding-inline:12px}
+#shop-counter .nc-card{max-height:48dvh;padding:16px}
+#shop-counter .nc-applying .nc-card{max-height:76dvh}
+#shop-counter .nc-card p{margin:7px 0 14px;font-size:14px}
+#shop-counter .nc-card h2{margin:6px 0}
+#shop-counter .nc-switch button{font-size:12px;padding:5px 7px}
+}
+@media(max-height:520px) and (orientation:landscape){#shop-counter .nc-room{gap:4px;padding-block:8px}.nc-bar strong{font-size:20px}.nc-bar small{display:none}}
+
+.nc-room[data-house=clothing] .nc-bar strong{font-style:italic}
+.nc-room[data-house=shoes] .nc-bar strong{font:italic 900 32px Arial;text-transform:uppercase;letter-spacing:-.04em}
+.nc-room:is([data-house=fashion],[data-house=jewellery]) .nc-bar strong{text-transform:uppercase;letter-spacing:.09em}

@@ -32,6 +32,12 @@
 <div><h1>TradeCity</h1><span><?php echo esc_html($host); ?></span></div>
 <a class="tc-btn" href="<?php echo esc_url($url); ?>" target="_blank" rel="noopener">Open Studio ↗</a>
 </header>
+<?php $notice=get_option('tc_release_notice',[]); ?>
+<div class="tc-msg <?php if(!empty($notice['blocked']))echo 'tc-error'; ?>">
+TradeCity Commerce <?php echo esc_html(self::VERSION); ?>
+<?php if(!empty($notice['blocked'])||version_compare($notice['latest']??self::VERSION,self::VERSION,'>')): ?>
+ · <?php echo !empty($notice['blocked'])?'Release retired. TradeCity checkout is paused.':'Update available.'; ?> Request the replacement ZIP directly from Frimpong Studios and upload it through Plugins → Add Plugin.
+<?php endif; ?></div>
 <?php if($message): ?><div class="tc-msg <?php if($issue)echo 'tc-error'; ?>" role="alert"><?php echo esc_html($message); ?></div><?php endif; ?>
 <?php if(!$connected): ?>
 <section class="tc-card tc-welcome">

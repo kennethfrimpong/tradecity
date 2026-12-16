@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHmac} from 'node:crypto';
+import {syncReceipts} from '../src/woo-operations.ts';
 import {testApp} from './helpers.ts';
 import {publicAddress,refreshDue,refreshShop} from '../src/woo.ts';
 
@@ -134,6 +135,10 @@ test('large collections publish atomically, page consistently and bind foreign o
   assert.equal((await shopper.post(base+'/order',{...order,currency:'GHS'})).status,409);
   assert.equal((await shopper.post(base+'/order',order)).status,200);
   assert.equal(ordered,1);
+  const [entry]=await a.sql`select * from woo_sales where slot=${slot}`;
+  assert.equal(entry.state,'pending');
+  assert.equal(entry.bps,0);
+  assert.ok(!JSON.stringify(entry).includes('Market Street'));
 });
 
 test('a verified Woo-only owner can request a location and pair privately without a second vendor account',async t=>{
@@ -164,4 +169,44 @@ test('a verified Woo-only owner can request a location and pair privately withou
   };
   assert.equal((await admin.post(manage+'/'+slot+'/publish')).status,409);
   assert.equal((await owner.get(base+'/'+slot+'/catalog')).status,404);
+});
+
+test('only the operator can manage commissions, block connectors and review signed Woo receipts',async t=>{
+  const a=await testApp();t.after(a.close);
+  const owner=await a.signIn('owner@example.test',{admin:true}),other=await a.signIn('other@example.test',{admin:true});
+  await a.sql`insert into woo_operator(user_id) values (${owner.user.id})`;
+  const path='/api/admin/connector',slot='test-shop';
+  assert.equal((await other.get(path+'/overview')).status,403);
+  assert.equal((await other.get(path+'/download')).status,403);
+  assert.equal((await other.post(path+'/release',{version:'legacy',retire:true})).status,403);
+  await owner.post('/api/admin/woo',{slot,name:'Store',host:'store.example.org'});
+  await a.sql`update woo_connections set published=true,encrypted_key='placeholder',catalog='{}' where slot=${slot}`;
+  assert.equal((await owner.post(path+'/rate',{slot,bps:750})).status,200);
+  const attempt='e'.repeat(64);
+  await a.sql`insert into woo_sales(slot,attempt,placed,currency,method,gross,bps)
+    select slot,${attempt},${a.deps.now()},'GHS','cod',13000,commission_bps from woo_connections`;
+  await owner.post(path+'/rate',{slot,bps:900});
+  const report=async(refunded:number,valid=true)=>{
+    const sales=[{attempt,order:1,currency:'GHS',method:'cod',gross:13000,goods:10000,net:Math.max(0,10000-refunded),refunded,state:refunded===13000?'refunded':'paid'}];
+    const attestation=createHmac('sha256','key').update('release.nonce.1.2.0.'+JSON.stringify(sales)).digest('hex');
+    await syncReceipts(a.deps,slot,'key','nonce',{version:'1.2.0',sales,attestation:valid?attestation:'bad'},[attempt]);
+  };
+  const fees=async()=>Number((await owner.get(path+'/overview')).body.summary[0].commission);
+  await assert.rejects(report(0,false));
+  await report(0);await report(0);assert.equal(await fees(),750);
+  await report(2000);assert.equal(await fees(),600);
+  await report(13000);assert.equal(await fees(),0);
+  assert.equal((await owner.post(path+'/isolation',{slot,isolate:true})).status,200);
+  assert.equal(await refreshShop(a.deps,slot),false);
+  assert.equal((await owner.post('/api/shops/woo/'+slot+'/order',{})).status,409);
+  assert.equal((await owner.post(path+'/isolation',{slot,isolate:false})).status,200);
+  assert.equal((await owner.post(path+'/release',{version:'legacy',retire:true})).status,200);
+  assert.equal((await owner.get('/api/shops/woo/'+slot+'/catalog')).status,404);
+  assert.equal((await owner.post('/api/shops/woo/'+slot+'/order',{})).status,409);
+  assert.equal((await owner.post(path+'/release',{version:'1.2.0',retire:true})).status,200);
+  assert.equal((await owner.get(path+'/download')).status,403);
+  const lead={kind:'store',slot:'galleria-baobab-florist',label:'Shoe salon',brand:'Studio Seven'};
+  assert.equal((await owner.post('/api/shops/showroom-request',{...lead,slot:'galleria-example'})).status,403);
+  assert.equal((await owner.post('/api/shops/showroom-request',lead)).status,200);
+  assert.equal((await owner.get('/api/admin/enquiries')).body.items[0].brand,lead.brand);
 });

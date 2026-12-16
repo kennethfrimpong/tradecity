@@ -1,0 +1,13 @@
+.connector-desk{display:grid;gap:18px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.connector-desk:empty{display:none}
+.connector-desk .connector-title,.connector-row{display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.connector-desk .connector-title select,.connector-desk .connector-row input{width:auto;max-width:12rem}
+.connector-desk .connector-row input{width:6rem}
+.connector-desk .connector-row{padding:12px 0;border-top:1px solid #9994}
+.connector-row>div{flex:1;min-width:150px}.connector-row small{display:block}
+.connector-stop{color:#cd533c}.connector-sha{overflow-wrap:anywhere;font:12px/1.6 monospace}
+.connector-desk summary{cursor:pointer;font-weight:700;padding-block:10px}
+.connector-scroll{max-width:100%;overflow:auto}.connector-scroll table{width:100%;border-collapse:collapse}
+.connector-scroll th,.connector-scroll td{white-space:nowrap;padding:10px;text-align:right;border-bottom:1px solid #9994;font-variant-numeric:tabular-nums}
+.connector-scroll th:first-child,.connector-scroll td:first-child{text-align:left}
+.connector-desk a.primary{padding:11px 16px;border-radius:9px;background:light-dark(#322763,#f8d96b);color:light-dark(white,#231c39);font-weight:bold;text-decoration:none}

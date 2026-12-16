@@ -30,8 +30,8 @@ trait TC_Settings {
         add_action('admin_menu',static function(){
             $page=add_submenu_page('woocommerce','TradeCity','TradeCity','manage_woocommerce','tc-commerce',['TC_Store','screen']);
             if($page)add_action('load-'.$page,static function(){
-                wp_enqueue_style('tc-store',plugins_url('studio.css',__FILE__),[],'1.1.0');
-                wp_enqueue_script('tc-store',plugins_url('studio.js',__FILE__),[],'1.1.0',true);
+                wp_enqueue_style('tc-store',plugins_url('studio.css',__FILE__),[],'1.2.0');
+                wp_enqueue_script('tc-store',plugins_url('studio.js',__FILE__),[],'1.2.0',true);
             });
         });
         add_filter('plugin_action_links_'.plugin_basename(__DIR__.'/tradecity-commerce.php'),static function($links){
@@ -39,6 +39,8 @@ trait TC_Settings {
             return $links;
         });
         add_action('wp_ajax_tc_store_search',['TC_Store','search']);
+        foreach(['woocommerce_order_refunded','woocommerce_order_status_changed'] as $action)
+            add_action($action,['TC_Store','sale_changed']);
         foreach(['woocommerce_update_product','woocommerce_new_product','woocommerce_update_product_variation',
             'woocommerce_product_set_stock','woocommerce_variation_set_stock','woocommerce_product_set_stock_status',
             'woocommerce_variation_set_stock_status','woocommerce_delete_product','woocommerce_delete_product_variation'] as $hook)

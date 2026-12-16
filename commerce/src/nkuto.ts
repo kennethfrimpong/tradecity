@@ -60,7 +60,10 @@ const failure:Record<string,string>={
 };
 export const nkutoRoutes:Route=(app,deps)=>{
   const {nkuto}=deps.config;
-  app.get('/nkuto/availability',c=>c.json({available:!!nkuto,sandbox:nkuto?.sandbox??false}));
+  app.get('/nkuto/availability',async c=>{
+    const blocked=await deps.sql`select 1 from woo_connections w where w.bridge and (w.isolated or exists(select 1 from woo_retired where version=w.release_version))`;
+    return c.json({available:!!nkuto&&!blocked.length,sandbox:nkuto?.sandbox??false});
+  });
   app.use('/nkuto/*',bodyLimit({maxSize:6000}));
   app.get('/shops/woo/:slot/availability',async c=>c.json({available:!!await connectedShop(deps,c.req.param('slot')),sandbox:false}));
   for(const prefix of ['/nkuto/','/shops/woo/:slot/'])
@@ -93,7 +96,14 @@ export const nkutoRoutes:Route=(app,deps)=>{
     await limit(deps.sql,deps,'nkuto-'+action+':'+user.id,order?10:status?90:40,3600000);
     const sign=(value:string)=>createHmac('sha256',nkuto.secret).update(value).digest('hex');
     const attempt=order?.attempt??status?.attempt;
-    const body=JSON.stringify({action,...input,...(order?{email}:{}),...(attempt?{attempt:sign('order/'+user.id+'/'+attempt)}:{})});
+    const ref=attempt?sign('order/'+user.id+'/'+attempt):null;
+    if(ref&&live&&order){
+      // Snapshot the agreed rate before dispatch. Never retain the address or customer identity.
+      await deps.sql`insert into woo_sales(slot,attempt,placed,currency,method,gross,bps)
+        select slot,${ref},${deps.now()},${currency},${order.method},${order.total},commission_bps from woo_connections
+        where slot=${slot} on conflict(slot,attempt) do nothing`;
+    }
+    const body=JSON.stringify({action,...input,...(order?{email}:{}),...(ref?{attempt:ref}:{})});
     const timestamp=String(Math.floor(Date.now()/1000));
     let response,data;
     try{
@@ -117,6 +127,11 @@ export const nkutoRoutes:Route=(app,deps)=>{
       if(order&&(r.total!==order.total||r.method!==order.method))throw down();
       if((r.method==='cheque')!==nkuto.sandbox || (r.method==='paystack'&&r.state==='on-hold') ||
         (r.state==='pending'&&(r.method!=='paystack'||!r.accessCode)) || (r.state!=='pending'&&r.accessCode))throw down();
+      if(ref&&live){
+        await deps.sql`update woo_sales set merchant_order=${r.order},state='pending',checked=null
+          where slot=${slot} and attempt=${ref} and state='submitted' and currency=${r.currency} and gross=${r.total} and method=${r.method}`;
+        await deps.sql`update woo_connections set due=${deps.now()} where slot=${slot} and due>${deps.now()}`;
+      }
       return c.json(r);
     }
     const result=quote.safeParse(data);

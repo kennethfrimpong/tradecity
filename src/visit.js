@@ -1,3 +1,4 @@
+import {displayIndex} from './niche-collections.js';
 import {openingSoon} from './accra-brand-catalog.js';
 import {advertise} from './match-offers.js';
 import {measuredBoards} from './ad-board-layout.js';
@@ -601,7 +602,7 @@ const engagement = createEngagement();
 let dealItem;
 function browse(productId,inspect=false) {
   const shop=currentShop(player.x,player.z,player.y), add=dealItem?.shop===shop?.id?dealItem.index:undefined; dealItem=undefined;
-  if(shop && !modalOpen()) { resetInputs(); atlas.manual(); if(shop.mall||shop.centre)audio.cue('shop-door'); retail.open(shop,{add,productId,inspect}); if(shop.real)shopHelp.visit(shop.real); engagement.openCounter(shop.id); greetShopper(shop); }
+  if(shop && !modalOpen()) { resetInputs(); atlas.manual(); if(shop.mall||shop.centre)audio.cue('shop-door'); retail.open(shop,{add,productId,inspect,sample:shop.niche?displayIndex(shop,player.x,player.z):0}); if(shop.real&&!shop.real.woo)shopHelp.visit(shop.real); engagement.openCounter(shop.id); greetShopper(shop); }
 }
 let flagship;
 const openShop=()=>{const bay=flagship?.near();browse(bay?.id,!!bay);};
@@ -1444,7 +1445,7 @@ function updateHint() {
   const pick=shop?.flagship&&!shop.real&&flagship?.near();
   // Keep E available when the store toolbar owns the Browse action.
   shopButton.classList.toggle('haven-browse',!!flagship?.inside&&!pick);
-  const shopLabel=pick?['Inspect',pick.title+' · '+(pick.product.unavailable?'Sold out':nkutoPrice(pick.product.price))]:shop?.food?['Order at',shop.name]:['Browse',shop?.name];
+  const shopLabel=shop?.niche&&!shop.real?['Inspect',shop.niche.title+' · '+shop.niche.pieces[displayIndex(shop,player.x,player.z)][1]]:pick?['Inspect',pick.title+' · '+(pick.product.unavailable?'Sold out':nkutoPrice(pick.product.price))]:shop?.food?['Order at',shop.name]:['Browse',shop?.name];
   if (shop) actionLabel(shopButton,...shopLabel);
   const time=performance.now();
   const activity=gardenWalk.update(time);

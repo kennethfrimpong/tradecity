@@ -1,3 +1,4 @@
+import {wooOperations,releaseCheck,syncReceipts} from './woo-operations.ts';
 import {createHmac} from 'node:crypto';
 import {resolve4} from 'node:dns/promises';
 import {BlockList,isIPv4} from 'node:net';
@@ -17,7 +18,7 @@ for(const cidr of ['0.0.0.0/8','10.0.0.0/8','100.64.0.0/10','127.0.0.0/8','169.2
   const [ip,bits]=cidr.split('/');blocked.addSubnet(ip,Number(bits));
 }
 export const publicAddress=(ip:string)=>isIPv4(ip)&&!blocked.check(ip);
-type Connection={international?:boolean;currency?:string;slot:string;host:string;bridge:boolean;encrypted_key:string|null;revision:number;published:boolean};
+type Connection={blocked?:boolean;international?:boolean;currency?:string;slot:string;host:string;bridge:boolean;encrypted_key:string|null;revision:number;published:boolean};
 function key(deps:Deps,row:Connection){
   if(row.bridge)return deps.config.nkuto?.secret;
   if(row.encrypted_key){
@@ -51,9 +52,10 @@ export async function wooRequest(deps:Deps,row:Connection,body:string,headers:Re
   });
 }
 export async function connectedShop(deps:Deps,slot:string){
-  const [row]=await deps.sql<Connection[]>`select slot,host,bridge,encrypted_key,revision,published,shipping_fields is not null as international,catalog->>'currency' as currency from woo_connections
-    where slot=${slot} and published`;
-  if(!row)return null;
+  const [row]=await deps.sql<Connection[]>`select isolated or exists(select 1 from woo_retired where version=release_version) as blocked,slot,host,bridge,encrypted_key,revision,published,shipping_fields is not null as international,catalog->>'currency' as currency from woo_connections
+    where slot=${slot}`;
+  if(row?.blocked)throw conflict('retired','This store is updating its connector. Please try later.');
+  if(!row?.published)return null;
   const secret=key(deps,row);
   if(!secret)throw notFound();
   return {row,secret,sandbox:false};
@@ -79,7 +81,7 @@ export async function refreshShop(deps:Deps,slot:string){
   const {sql,now}=deps,lease=token();
   const leaseEnd=()=>new Date(now().getTime()+90000);
   const [row]=await sql<Connection[]>`update woo_connections set lease=${lease}, lease_until=${leaseEnd()},
-    due=${new Date(now().getTime()+300000)} where slot=${slot} and (lease_until is null or lease_until<${now()})
+    due=${new Date(now().getTime()+300000)} where slot=${slot} and not isolated and (lease_until is null or lease_until<${now()})
     and (bridge or encrypted_key is not null) returning slot,host,bridge,encrypted_key,revision,published`;
   if(!row)return false;
   let problem='Store unreachable or signature rejected';
@@ -87,11 +89,13 @@ export async function refreshShop(deps:Deps,slot:string){
     const secret=key(deps,row);
     if(!secret)throw new Error();
     const deadline=Date.now()+15*60_000;
+    const info=await releaseCheck(deps,slot);
+    let version='legacy';
     let checkoutReady=true,cursor='0:0',total=0,revision:string|undefined,currency='',delivery:z.infer<typeof markets>|undefined;
     do{
       if(Date.now()>deadline)throw new Error('Catalog sync timed out');
       const when=String(Math.floor(now().getTime()/1000)),challenge=token(24);
-      const body=JSON.stringify({action:'catalog',challenge,cursor});
+      const body=JSON.stringify({action:'catalog',challenge,cursor,...(cursor==='0:0'?info:{})});
       const response=await wooRequest(deps,row,body,{'content-type':'application/json','x-tc-time':when,
         'x-tc-signature':createHmac('sha256',secret).update(when+'.'+body).digest('hex')});
       if(!response.ok)throw new Error();
@@ -100,6 +104,7 @@ export async function refreshShop(deps:Deps,slot:string){
       if(!sameText(createHmac('sha256',secret).update('catalog.'+challenge).digest('hex'),raw?.proof??''))throw new Error();
       const data=catalog.parse(raw);
       if(!currency){
+        version=await syncReceipts(deps,slot,secret,challenge,raw,info.check);
         checkoutReady=data.checkoutReady!==false;currency=data.currency;revision=data.revision;delivery=data.markets;
         if(row.bridge&&currency!=='GHS')throw new Error();
       }else if(data.revision!==revision||data.currency!==currency)throw new Error();
@@ -127,7 +132,7 @@ export async function refreshShop(deps:Deps,slot:string){
     const first=await sql`select item from woo_listing where slot=${slot} and generation=${lease}
       order by position,sku limit ${pageSize}`;
     const data={currency,checkoutReady,sandbox:false,total,generation:lease,products:first.map(p=>p.item)};
-    const result=await sql`update woo_connections set catalog=${sql.json(data)},shipping_fields=${delivery?sql.json(delivery):null},
+    const result=await sql`update woo_connections set release_version=${version},catalog=${sql.json(data)},shipping_fields=${delivery?sql.json(delivery):null},
       synced=${now()},lease=null,lease_until=null,problem=null
       where slot=${slot} and lease=${lease} and revision=${row.revision}`;
     if(!result.count)throw new Error();
@@ -144,7 +149,7 @@ export async function refreshShop(deps:Deps,slot:string){
 }
 export async function refreshDue(deps:Deps){
   await deps.sql`delete from woo_events where received<${new Date(deps.now().getTime()-3600000)}`;
-  const rows=await deps.sql`select slot from woo_connections where due<=${deps.now()} and (bridge or encrypted_key is not null)
+  const rows=await deps.sql`select slot from woo_connections where not isolated and due<=${deps.now()} and (bridge or encrypted_key is not null)
     order by due limit 12`;
   for(let i=0;i<rows.length;i+=3)await Promise.all(rows.slice(i,i+3).map(r=>refreshShop(deps,r.slot)));
 }
@@ -152,6 +157,7 @@ export async function refreshDue(deps:Deps){
 const setup=z.object({host:domain,slot:slotId,name:z.string().trim().min(1).max(80),
   requestId:z.number().int().positive().optional(),vendor:z.number().int().positive().nullable().default(null),pickup:z.string().trim().max(180).default('')}).strict();
 export const wooRoutes:Route=(app,deps)=>{
+  wooOperations(app,deps);
   const {sql,now}=deps;
   app.use('/shops/woo/*',bodyLimit({maxSize:6000}));
   app.post('/shops/woo/request',async c=>{
@@ -176,18 +182,18 @@ export const wooRoutes:Route=(app,deps)=>{
     return c.json({shops,pending});
   });
   app.get('/shops/woo',async c=>{
-    const shops=await sql`select slot,name,pickup,vendor_id as vendor from woo_connections where published`;
+    const shops=await sql`select slot,name,pickup,vendor_id as vendor from woo_connections where published and not isolated and not exists(select 1 from woo_retired where version=release_version)`;
     return c.json({shops});
   });
   app.get('/shops/woo/:slot/delivery',async c=>{
-    const [row]=await sql`select shipping_fields from woo_connections where published and slot=${slotId.parse(c.req.param('slot'))}`;
+    const [row]=await sql`select shipping_fields from woo_connections where published and not isolated and not exists(select 1 from woo_retired where version=release_version) and slot=${slotId.parse(c.req.param('slot'))}`;
     if(!row)throw notFound();
     c.header('Cache-Control','private, max-age=60');
     return c.json({markets:row.shipping_fields});
   });
   app.get('/shops/woo/:slot/catalog',async c=>{
     const offset=z.coerce.number().int().min(0).max(2147483647).parse(c.req.query('offset')??0);
-    const [row]=await sql`select catalog,synced,name,pickup from woo_connections where published and slot=${slotId.parse(c.req.param('slot'))}`;
+    const [row]=await sql`select catalog,synced,name,pickup from woo_connections where published and not isolated and not exists(select 1 from woo_retired where version=release_version) and slot=${slotId.parse(c.req.param('slot'))}`;
     if(!row)throw notFound();
     const stale=now().getTime()-row.synced.getTime()>900000;
     c.header('Cache-Control','private, max-age=10');
@@ -254,7 +260,7 @@ export const wooRoutes:Route=(app,deps)=>{
     else if(!row?.owner_user_id||row.owner_user_id!==requireUser(c).id)throw forbidden();
     const code=token();
     const set=await sql`update woo_connections set code_hash=${sha256(code)},expires=${new Date(now().getTime()+600000)}
-      where slot=${slot} and not bridge and encrypted_key is null`;
+      where slot=${slot} and not isolated and not bridge and encrypted_key is null`;
     if(!set.count)throw conflict('connected','Revoke the current connection before pairing again.');
     return c.json({code});
   });
@@ -262,11 +268,11 @@ export const wooRoutes:Route=(app,deps)=>{
     await limit(sql,deps,'woo-pair:'+clientIp(c),30,600000);
     const {host,code,secret}=z.object({host:domain,code:z.string().regex(/^[\w-]{43}$/),secret:z.string().regex(/^[a-f0-9]{64}$/)}).strict().parse(await c.req.json());
     const hash=sha256(code);
-    const [row]=await sql`select slot from woo_connections where host=${host} and code_hash=${hash}`;
+    const [row]=await sql`select slot from woo_connections where not isolated and host=${host} and code_hash=${hash}`;
     if(!row)throw forbidden();
     const cipher=encrypt(deps.config.keyEncryptionKey,row.slot+'@'+host+'/'+secret);
     const result=await sql`update woo_connections set encrypted_key=${cipher},code_hash=null,expires=null,revision=revision+1,
-      due=${new Date(now().getTime()+10000)} where host=${host} and code_hash=${hash} and expires>${now()} and not bridge and encrypted_key is null`;
+      due=${new Date(now().getTime()+10000)} where not isolated and host=${host} and code_hash=${hash} and expires>${now()} and not bridge and encrypted_key is null`;
     if(!result.count)throw forbidden();
     return c.json({slot:row.slot});
   });
@@ -276,7 +282,7 @@ export const wooRoutes:Route=(app,deps)=>{
     let eventData:unknown;
     try{eventData=JSON.parse(body);}catch{throw forbidden();}
     const {slot,event,disconnect}=z.object({slot:slotId,event:z.string().regex(/^[a-f0-9]{32}$/),disconnect:z.literal(true).optional()}).strict().parse(eventData);
-    const [row]=await sql<Connection[]>`select slot,host,revision,bridge,encrypted_key,published from woo_connections where slot=${slot}`;
+    const [row]=await sql<Connection[]>`select slot,host,revision,bridge,encrypted_key,published from woo_connections where not isolated and slot=${slot}`;
     const secret=row&&key(deps,row);
     if(!secret||!sameText(createHmac('sha256',secret).update('event.'+when+'.'+body).digest('hex'),c.req.header('x-tc-signature')??''))throw forbidden();
     const result=await sql`insert into woo_events values(${slot},${event},${now()}) on conflict do nothing`;
@@ -308,7 +314,7 @@ export const wooRoutes:Route=(app,deps)=>{
       if(!(await refreshShop(deps,slot)))throw conflict('refresh','Check the plugin, HTTPS connection and collection settings. Retry after any current refresh.');
       if(action==='publish'){
         const result=await sql`update woo_connections set published=true where slot=${slot} and revision=${row.revision}
-          and catalog->>'checkoutReady'='true' and jsonb_array_length(catalog->'products')>0 and (vendor_id is null or exists (
+          and not isolated and not exists(select 1 from woo_retired where version=release_version) and catalog->>'checkoutReady'='true' and jsonb_array_length(catalog->'products')>0 and (vendor_id is null or exists (
             select 1 from vendors v where v.id=woo_connections.vendor_id and v.status<>'paused' and coalesce(v.market_slot,v.slot_id)=woo_connections.slot))`;
         if(!result.count)throw conflict('incomplete','Check the location, add products and enable a supported payment method before publishing.');
       }

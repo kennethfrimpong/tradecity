@@ -1,3 +1,4 @@
+import {salon} from './niche-gallery.js';
 import * as THREE from 'three';
 import { mallLevels } from './mall-layout.js';
 import { galleryFit, mallApproach, gardenStage, mallConnector, mallForecourt, mallGarden, mallWing, wingShops } from './mall-wing-layout.js';
@@ -192,6 +193,7 @@ export function buildMallWing(b, m, sign) {
   for (const shop of wingShops) {
     const { x, z, side, face, color, category, name, display, level } = shop;
     const y = mallLevels[level].y;
+    if(shop.niche&&!shop.real){salon(b,shop,y,sign,m,glass);continue;}
     const tint = matte(color);
     const rotation = side < 0 ? 0 : Math.PI;
     box(x, y + .014, z, span - .12, .025, aisle - .07, shop.food ? m.tileGreen : m.laminate, flat);

@@ -2,7 +2,8 @@
 /**
  * Plugin Name: TradeCity Commerce
  * Description: Publish a WooCommerce collection and receive reviewed TradeCity orders.
- * Version: 1.1.0
+ * Version: 1.2.0
+ * Update URI: https://tradecity.app/businesses/tradecity-commerce/
  * Requires PHP: 8.1
  * Requires Plugins: woocommerce
  */
@@ -10,8 +11,10 @@ defined('ABSPATH') || exit;
 require_once __DIR__.'/catalog.php';
 require_once __DIR__.'/settings.php';
 require_once __DIR__.'/markets.php';
+require_once __DIR__.'/sales.php';
 final class TC_Store {
-    use TC_Catalog, TC_Settings, TC_Markets;
+    use TC_Catalog, TC_Settings, TC_Markets, TC_Sales;
+    const VERSION='1.2.0';
     static function sandbox() {
         return defined('TRADECITY_CONNECT_SANDBOX') && TRADECITY_CONNECT_SANDBOX === true;
     }
@@ -113,6 +116,16 @@ final class TC_Store {
             if(!preg_match('/^[a-zA-Z0-9_-]{32}$/D',$nonce))return self::fail('invalid');
             $data=self::catalog($req->get_json_params()['cursor']??'0:0');
             if(is_wp_error($data))return $data;
+            if(($req->get_json_params()['cursor']??'0:0')==='0:0'){
+                $data['version']=self::VERSION;
+                $data['sales']=self::sales($req->get_json_params()['check']??[]);
+                $message='release.'.$nonce.'.'.self::VERSION.'.'.wp_json_encode($data['sales'],JSON_UNESCAPED_SLASHES);
+                $data['attestation']=hash_hmac('sha256',$message,self::key());
+                $policy=$req->get_json_params()['policy']??null;
+                if(is_array($policy)&&preg_match('/^\d+\.\d+\.\d+$/D',$policy['latest']??'')){
+                    update_option('tc_release_notice',['latest'=>$policy['latest'],'blocked'=>in_array(self::VERSION,$policy['retired']??[],true)],false);
+                }
+            }
             $data['proof']=hash_hmac('sha256','catalog.'.$nonce,self::key());
             return $data;
         }
