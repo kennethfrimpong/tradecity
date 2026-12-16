@@ -4,7 +4,8 @@
 import { BoxGeometry, MathUtils, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import { arm } from './character-poses.js';
 import { BUMPS, CALLS, CHATS, HELLOS, PARTINGS, QUEUE, orderFor, timeOfDay } from './chatter.js';
-import { nameFor } from './conversations.js';
+import { streetShoppers } from './shopper-cast.js';
+import { fitPortrait } from './junction-portraits.js';
 import { turnToward, walkVelocity } from './pedestrian-motion.js';
 import { businesses } from './high-street.js';
 import { handGrip, shoppingBag } from './street-props.js';
@@ -12,46 +13,6 @@ import { dressStreetPerson } from './street-wardrobe.js';
 import { actor } from './visit-people.js';
 
 const { damp, smoothstep } = MathUtils;
-// Wraps, braids, puffs and earrings read as women's looks; the murmur picks a voice to match.
-const voiceOf = look => ['wrap', 'braids', 'puff'].includes(look.hair) || look.accessories?.includes('earrings') ? 'f' : 'm';
-
-const looks = [
-  { model: 'reader', gait: 'stroll', top: '#b4573f', bottom: '#3f4a3c', hair: 'wrap', hairColor: 0x3b2a20, accessories: ['earrings'], side: 'south', start: [-20, 5.6] },
-  { model: 'browser', gait: 'measured', top: '#3f6c8a', bottom: '#45403b', hair: 'crop', accessories: ['glasses'], side: 'south', start: [-37, 5.9] },
-  { model: 'customer', gait: 'quick', top: '#d9a441', bottom: '#2f3640', print: 1, hair: 'braids', accessories: ['satchel'], side: 'south', start: [-52, 5.4] },
-  { model: 'visitor', gait: 'balanced', top: '#5a7d4f', bottom: '#2f3138', hair: 'cap', hairColor: 0x2d2a28, side: 'south', start: [-29, 6.3] },
-  { model: 'neighbor', gait: 'long', top: '#8a4f7d', bottom: '#3c4250', hair: 'crop', accessories: ['backpack'], side: 'south', start: [-12.5, 5.8] },
-  { model: 'customer', gait: 'stroll', top: '#e0e0d8', bottom: '#5a3d52', print: 2, hair: 'puff', accessories: ['earrings'], side: 'north', start: [-22, 20.6] },
-  { model: 'reader', gait: 'quick', top: '#2f5f6b', bottom: '#4a4038', hair: 'braids', side: 'north', start: [-41, 20.8] },
-  { model: 'browser', gait: 'long', top: '#a6763c', bottom: '#33373e', hair: 'cap', hairColor: 0x2b2b2b, accessories: ['backpack'], side: 'north', start: [-56, 20.5] },
-  { model: 'neighbor', gait: 'measured', top: '#c43d3d', bottom: '#2c2f36', hair: 'wrap', hairColor: 0x2a1d14, side: 'south', start: [-44, 5.7] },
-  { model: 'visitor', gait: 'stroll', top: '#e8c547', bottom: '#3a3f4c', print: 1, hair: 'puff', accessories: ['earrings'], side: 'south', start: [-58, 6.1] },
-  { model: 'reader', gait: 'balanced', top: '#4b6b3a', bottom: '#46403a', hair: 'crop', accessories: ['glasses'], side: 'south', start: [-8, 5.5] },
-  { model: 'customer', gait: 'quick', top: '#2b4a7c', bottom: '#3b3b3b', hair: 'cap', hairColor: 0x1f1f1f, accessories: ['satchel'], side: 'north', start: [-31, 20.4] },
-  { model: 'browser', gait: 'stroll', top: '#d07a9a', bottom: '#40384a', print: 2, hair: 'braids', side: 'north', start: [-48, 20.7] },
-  { model: 'neighbor', gait: 'balanced', top: '#6a5acd', bottom: '#2f3640', hair: 'crop', side: 'north', start: [-16, 20.9] },
-  { model: 'customer', gait: 'stroll', top: '#b26742', bottom: '#3b4037', hair: 'braids', side: 'east', start: [47.25, 20.5] },
-  { model: 'visitor', gait: 'measured', top: '#627873', bottom: '#3d3d44', hair: 'cap', side: 'east', start: [68.5, 20.6] },
-  { model: 'reader', gait: 'stroll', top: '#c39560', bottom: '#4d4854', hair: 'wrap', side: 'square', start: [51.2, 57.4] },
-  { model: 'neighbor', gait: 'balanced', top: '#5e7151', bottom: '#4e4236', hair: 'crop', side: 'square', start: [67.8, 57.3] },
-  { model: 'customer', gait: 'measured', top: '#ae6d55', bottom: '#433c4b', hair: 'puff', side: 'east-south', start: [38.6, 5.7] },
-  { model: 'browser', gait: 'balanced', top: '#576e86', bottom: '#364440', hair: 'crop', side: 'east-south', start: [55, 5.4] },
-  { model: 'reader', gait: 'stroll', top: '#977c49', bottom: '#393d45', hair: 'wrap', side: 'east-south', start: [69.3, 5.6] },
-  { model: 'visitor', gait: 'measured', top: '#5e7064', bottom: '#4b403e', hair: 'cap', side: 'east-south', start: [78.5, 5.5] },
-  { model: 'neighbor', gait: 'balanced', top: '#87715b', bottom: '#454752', hair: 'crop', side: 'east-south', start: [26.1, 5.6] },
-  { model: 'customer', gait: 'quick', top: '#696387', bottom: '#384444', hair: 'braids', side: 'east', start: [54, 36.8] },
-  { model: 'visitor', gait: 'balanced', top: '#926140', bottom: '#49414c', hair: 'cap', side: 'east', start: [79.9, 41.9] },
-  { model: 'browser', gait: 'measured', top: '#5a7164', bottom: '#4e403d', hair: 'crop', side: 'east', start: [58.7, 42.4] },
-  { model: 'reader', gait: 'stroll', top: '#a56850', bottom: '#3d4743', hair: 'wrap', side: 'square', start: [43.5, 52.1] },
-  { model: 'customer', gait: 'balanced', top: '#6d8791', bottom: '#443d45', hair: 'puff', side: 'lantern', start: [58.1, 79.9] },
-  { model: 'neighbor', gait: 'measured', top: '#c07d53', bottom: '#49504c', hair: 'crop', side: 'lantern', start: [78.1, 79.7] },
-  { model: 'visitor', gait: 'stroll', top: '#5f687b', bottom: '#383d45', hair: 'cap', side: 'lantern', start: [67.4, 87.4] },
-  { model: 'reader', gait: 'balanced', top: '#9b7958', bottom: '#43414d', hair: 'braids', side: 'lantern', start: [74.8, 69.3] },
-  { model:'visitor', gait:'stroll', top:'#eab25f', bottom:'#3d4a51', hair:'puff', side:'East Exchange', start:[112,43] },
-  { model:'neighbor', gait:'balanced', top:'#457764', bottom:'#4a3f43', hair:'cap', side:'Park Exchange', start:[110,133] },
-  { model:'reader', gait:'measured', top:'#994a3c', bottom:'#383955', hair:'braids', side:'Gallery Arcade', start:[25,192] },
-];
-
 // Pavement stops (shared ids so the route fields are computed once).
 const pavement = {
   'East Exchange': [[101,42],[119,44],[112,55],[100,79],[120,79]].map((point,i)=>({id:'exchange-'+i,point})),
@@ -86,9 +47,10 @@ const counters = businesses.map(s => {
 export async function highStreetCrowd(scene, speech) {
   let seed = 3307;
   const random = () => { seed = (Math.imul(1664525, seed) + 1013904223) >>> 0; return seed / 4294967296; };
-  const npcs = await Promise.all(looks.map(async (look, i) => {
+  const npcs = await Promise.all(streetShoppers.map(async (look, i) => {
     const person = await actor(scene, look.model, 'Idle', { gait: look.gait, gestures: true });
     dressStreetPerson(person, look);
+    if (look.portrait) await fitPortrait(person.body, look.portrait);
     person.group.position.set(look.start[0], .003, look.start[1]);
     person.group.rotation.y = i % 2 ? Math.PI / 2 : -Math.PI / 2;
     const phone = new Mesh(new BoxGeometry(.067, .017, .102), new MeshStandardMaterial({ color: 0x2c3335, roughness: .6 }));
@@ -96,7 +58,7 @@ export async function highStreetCrowd(scene, speech) {
     phone.position.set(.011, .058, .019); phone.visible = false;
     return { look, person, p: person.group.position, vx: 0, vz: 0, grip: handGrip(person), bags: {}, carry: null, carryLeft: 0,
       path: [], index: 0, wait: .7 + (i % 8) * .42, goal: null, counter: null, place: -1, patience: 0, stuck: 0, visits: 0,
-      pace: .9 + random()*.29, glanceUntil:0, browsing:null, nodAt:-10, voice: voiceOf(look), phone, hand: arm(person, 'Right'),
+      pace: .9 + random()*.29, glanceUntil:0, browsing:null, nodAt:-10, id: 'shopper-' + i, name: look.name, voice: look.voice, phone, hand: arm(person, 'Right'),
       // Everyone speaks a little higher or lower, so two people on one recorded voice still differ.
       pitch: [1, .95, 1.05, .92, 1.08, .97, 1.03][i % 7],
       // On the phone the elbow drops down and forward, as it does holding a handset to the ear.
@@ -104,9 +66,6 @@ export async function highStreetCrowd(scene, speech) {
       chat: null, call: null, engaged: false, pointing: 0, pointAt: [0, 0], social: 8 + i * 3, nextCall: 5 + i * 4, barked: 0, grumbled: false, lift: 0 };
   }));
   const positions = npcs.map(n => n.p);
-  // Names, so you can get to know people.
-  const count = { f: 0, m: 0 };
-  npcs.forEach((npc, i) => { npc.id = 'shopper-' + i; npc.name = nameFor(npc.voice, count[npc.voice]++); });
   let findRoute = null, isOpen = () => true;
 
   function route(npc, goal) {
@@ -297,6 +256,12 @@ export async function highStreetCrowd(scene, speech) {
       lastPlayer = [visitor.x, visitor.z];
       if (speech) startChats();
       for (const npc of npcs) {
+        // Outside the full visibility rectangle plus a buffer, avoid route
+        // searches and Rapier sweeps. Finish conversations and free queues first.
+        if (!near(npc, 55) && !npc.counter && !npc.chat && !npc.call && !npc.engaged && !npc.carry) {
+          npc.person.group.visible = false;
+          continue;
+        }
         let speed = 0;
         npc.social -= dt;
         if (speech && !npc.engaged) react(npc);

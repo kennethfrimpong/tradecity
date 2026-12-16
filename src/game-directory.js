@@ -14,16 +14,16 @@ export const outdoorGames=[
   ['boat','Speedboat Racing',201,306,'Race friends through 11 gates off East Beach. In practice, beat the 84-second rival or choose Free ride. Pass through the numbered gates in order. Steer with the arrows or the screen buttons. Ease off in turns. Watch for fins even on a free ride. Change course to dodge a charge. Hard impacts or losing your grip end your run.'],
 ].map(([kind,name,x,z,rules])=>({kind,name,x,z,rules,arrival:'arena-'+kind,y:0}));
 export const gameGroups=[
+  ['Board games',[
+    ['Oware (Mancala)','terrace-oware-a','oware'],['Chess','terrace-chess-a','chess'],
+    ['Ludo','terrace-ludo-a','ludo'],['Checkers (Dame)','terrace-dame-a','checkers'],
+    ['Dominoes','terrace-dominoes-a','dominoes'],['Dots and Boxes','terrace-dots-a','dots-and-boxes'],
+  ]],
   ['Sports',[
     ['Go-Kart Racing','park-kart','go-kart-racing','Palm Circuit · 1–8 players'],
     ['Bowling','park-bowling','bowling','Sunset Lanes · 1–4 players'],
     ['Lakeside Golf','park-golf','mini-golf','Lakeside Golf Club'],
     ['8-Ball Pool','terrace-eight-ball-a','8-ball-pool','Parkside Billiards'],
-  ]],
-  ['Board games',[
-    ['Oware (Mancala)','terrace-oware-a','oware'],['Chess','terrace-chess-a','chess'],
-    ['Ludo','terrace-ludo-a','ludo'],['Checkers (Dame)','terrace-dame-a','checkers'],
-    ['Dominoes','terrace-dominoes-a','dominoes'],['Dots and Boxes','terrace-dots-a','dots-and-boxes'],
   ]],
   ['Around the city',[
     ['Hedge Maze','hedge-maze','hedge-maze'],['Pilolo','park-pilolo','pilolo'],['City Hunter · Hide & Seek','market-hide-seek','hide-and-seek'],

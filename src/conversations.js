@@ -16,14 +16,6 @@ import {
   CLERK_BYE, TRADER_BYE, TRADER_DELAY, LOCAL_ROUTE, SHOP_COUNTER, SHOP_HOURS, STALL_PAY, STALL_BROWSE,
 } from './npc-dialogue.js';
 
-// Junction Road shopper names, by the voice they speak with. None of the named characters' names,
-// nor Palm Court's or the mall's regulars.
-const NAMES = {
-  f: ['Akua', 'Afia', 'Dede', 'Ekua', 'Araba', 'Selorm', 'Yaa', 'Korkor', 'Akweley'],
-  m: ['Kwesi', 'Nii', 'Mawuli', 'Elikem', 'Kodwo', 'Edem', 'Senyo', 'Atta', 'Kpakpo'],
-};
-export const nameFor = (voice, i) => NAMES[voice][i % NAMES[voice].length];
-// Who works behind each counter, across the city.
 export const CLERKS = {
   'akwaaba-burger': 'Selasi', 'chale-chicken': 'Jojo', 'kasa-mobile': 'Delali', 'nkwa-pharmacy': 'Mrs Owusu',
   'sweet-bread': 'Auntie Grace', 'everyday-supermarket': 'Kafui', 'cedi-trust': 'Mr Asare', 'kente-threads': 'Esinam',

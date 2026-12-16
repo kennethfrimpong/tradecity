@@ -1,3 +1,5 @@
+import { galleryShoppers } from './shopper-cast.js';
+import { fitPortrait } from './junction-portraits.js';
 import {openingSoon} from './accra-brand-catalog.js';
 import * as THREE from 'three';
 import { arm } from './character-poses.js';
@@ -35,16 +37,10 @@ const visits=[
   ['Efua','customer','quick','#aa5c65','#6a565d','braids',['clay-cane','greenroom']],
   ['Naki','reader','measured','#8a6949','#4a5654','wrap',['greenroom','volt-cycle']],
   ['Ebo','neighbor','stroll','#ab8d68','#4f5750','crop',['sankofa-print','clay-cane'],[31.05,80.50]],
-  ...Array.from({length: 12}, (_, index) => {
+  ...galleryShoppers.map(([name,model,gait,top,bottom,hair,voice,portrait], index) => {
     const floor = Math.floor(index / 4) * 6;
-    const people = [
-      ['Abena','reader','measured','#95624e','#514655','puff'],
-      ['Nii','visitor','stroll','#576b84','#494849','cap'],
-      ['Esi','customer','quick','#9e5978','#514b42','braids'],
-      ['Kobina','neighbor','long','#5b735a','#3d4558','crop'],
-    ];
     const starts = [[-43, 45.6], [-30.1, 51.5], [-24.25, 53.4], [-47.9, 46.3], [-48, 42.4], [-31.6, 42.7], [-18.1, 46.5], [-25.8, 59.6], [-42.8, 42.65], [-27.4, 42.65], [-57.1, 52.5], [-18, 55]];
-    return [...people[index % 4], [wingShops[floor + index % 4].id, wingShops[floor + (index + 2) % 6].id], starts[index]];
+    return [name,model,gait,top,bottom,hair, [wingShops[floor + index % 4].id, wingShops[floor + (index + 2) % 6].id], starts[index],voice,portrait];
   }),
 ];
 
@@ -139,10 +135,11 @@ export async function mallPeople(scene,speech){
       if(shop.niche)person.animate(.04,0,0);
       return {person,layout,name:CLERKS[shop.id] ?? galleryClerks[index % galleryClerks.length],hand:arm(person,'Right'),grip:handGrip(person),voice:index%2?'m':'f'};
     })),
-    Promise.all(visits.map(async ([name,model,gait,top,bottom,hair,itinerary,start],index)=>{
+    Promise.all(visits.map(async ([name,model,gait,top,bottom,hair,itinerary,start,voice,portrait],index)=>{
       const person=await actor(scene,model,'Idle',{gait});
-      const accessories=index%3===0?['satchel']:index%3===1?['earrings']:['backpack'];
-      dressStreetPerson(person,{top,bottom,hair,print:index%4===1?1:0,hairColor:0x8d623c,accessories});
+      const accessories=portrait ? [] : index%3===0?['satchel']:index%3===1?['earrings']:['backpack'];
+      dressStreetPerson(person,{top,bottom,hair,print:portrait==='kobby'?3:index%4===1?1:0,hairColor:0x8d623c,accessories});
+      if(portrait)await fitPortrait(person.body,portrait);
       itinerary=itinerary.map(id=>openingSoon(id)?(itinerary.includes('books')?'tech':'books'):id);
       const layout=stops.get(itinerary[0]);
       const mode=index===1||index===9||index===12?'checkout':'browse';
@@ -158,7 +155,7 @@ export async function mallPeople(scene,speech){
       parcel.visible=false;scene.add(parcel);
       const receive=arm(person,'Right');
       return {name,person,itinerary,layout,mode,bag,parcel,ownsBag:false,hadBag:false,received:false,
-        id:'mall-'+index,voice:['puff','wrap','braids'].includes(hair)?'f':'m',pitch:PITCHES[(index+1)%PITCHES.length],talk:talker(person,receive),said:false,
+        id:'mall-'+index,voice:voice??(['puff','wrap','braids'].includes(hair)?'f':'m'),pitch:PITCHES[(index+1)%PITCHES.length],talk:talker(person,receive),said:false,
         receive,stow:arm(person,'Left'),grip:handGrip(person),leftGrip:handGrip(person,'Left'),
         step:0,path:[],index:0,elapsed:start?null:mode==='checkout'?.15:index%3,
         stuck:0,visits:0,purchases:0,strideOffset:index*1.32,pace:.96+(index%5)*.077};

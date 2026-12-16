@@ -31,8 +31,22 @@ shadeContext.fillStyle=gradient;shadeContext.fillRect(0,0,64,64);
 const contactMat=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(shade),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});
 const contactGeo=new THREE.PlaneGeometry(.82,.54).rotateX(-Math.PI/2);
 
+// These two clothing atlases have an emblem baked into the front panel.
+// Sample the unprinted back panel once on the shared geometry, before cloning.
+function plainTee(source, id) {
+  const rotated = ['reader','agent','diner'].includes(id);
+  if (!rotated && id !== 'browser' && id !== 'hawker') return source;
+  const uv = source.scene.getObjectByName('Clothing').geometry.attributes.uv;
+  for (let i = 0; i < uv.count; i++) {
+    const u = uv.getX(i), v = uv.getY(i);
+    if (rotated && u > .51 && v < .406) uv.setXY(i, .224 + (u-.74)*.65, .23 + (v-.23)*.69);
+    if (!rotated && u > .41 && u < .71 && v < .41) uv.setXY(i, .178 + (u-.56)*.71, .223 + (v-.21)*.6);
+  }
+  return source;
+}
+
 function loadModel(id) {
-  if(!loaded.has(id))loaded.set(id,loader.loadAsync(models[id]).catch(error=>{loaded.delete(id);throw error;}));
+  if(!loaded.has(id))loaded.set(id,loader.loadAsync(models[id]).then(source=>plainTee(source,id)).catch(error=>{loaded.delete(id);throw error;}));
   return loaded.get(id);
 }
 

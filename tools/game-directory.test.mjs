@@ -10,6 +10,11 @@ const sitemap=read('public/sitemap.xml');
 const nginx=read('commerce/preview.nginx.conf');
 const build=read('vite.config.js');
 
+test('board games lead both pickers and each label stays paired with its actual destination',()=>{
+  assert.equal(gameGroups[0].title,'Board games');
+  assert.deepEqual(Array.from(directory.matchAll(/&amp;arrival=([^&]+)&amp;enter=1&amp;online=1&amp;play=1/g),m=>m[1]),games.map(g=>g.arrival));
+});
+
 test('every home game has exactly one direct launch and a matching public rules link',()=>{
   assert.equal(new Set(games.map(g=>g.arrival)).size,games.length);
   assert.equal((directory.match(/class="game-rules-link"/g)??[]).length,games.length);

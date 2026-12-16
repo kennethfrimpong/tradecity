@@ -96,7 +96,8 @@ function dye(cloth,{top,bottom,print=0,mark}){
   const material=cloth.material.clone();
   material.roughness=.95;
   const logo=mark && shirtMark(mark.url);
-  material.customProgramCacheKey=()=> logo ? 'street-cloth-v1-mark' : 'street-cloth-v1';
+  const knit=print===3||print===4;
+  material.customProgramCacheKey=()=> logo ? 'street-cloth-v1-mark' : knit ? 'junction-knit' : 'street-cloth-v1';
   material.onBeforeCompile=shader=>{
     shader.uniforms.cTop={value:new THREE.Color(top)};
     shader.uniforms.cBottom={value:new THREE.Color(bottom??top)};
@@ -113,11 +114,25 @@ function dye(cloth,{top,bottom,print=0,mark}){
       float ground = clamp(.34 + dot(diffuseColor.rgb,vec3(.28,.54,.18))*1.24, .36, 1.14);
       float topHalf=smoothstep(.92,.97,fabricPoint.y);
       vec3 fabric=mix(cBottom,cTop,topHalf);
+      ${knit?`
+      float row = (fabricPoint.y-.97)*18.;
+      float edge = min(.25,fwidth(row)*.6);
+      float band = 1.-smoothstep(.13-edge,.13+edge+.001,abs(fract(row)-.5));
+      float ribs = smoothstep(.8,1.,cos(fabricPoint.x*220.))*(1.-smoothstep(.002,.012,fwidth(fabricPoint.x)));
+      vec3 piping = mix(vec3(.82,.67,.49),vec3(.97,.85,.7),step(3.5,printKind));
+      float bandWeight = printKind>3.5 ? band : .08*band;
+      float placket = step(0.,fabricPoint.z)*(1.-smoothstep(.012,.014,abs(fabricPoint.x)))*smoothstep(1.32,1.33,fabricPoint.y);
+      float buttons = 1.-smoothstep(.004,.006,length(vec2(fabricPoint.x,mod(fabricPoint.y-.012,.042)-.021)));
+      fabric = mix(fabric,piping,bandWeight*topHalf);
+      if(printKind<3.5)fabric = mix(fabric,fabric*.63+piping*buttons,placket);
+      fabric *= 1.-.1*ribs*topHalf;
+      `:`
       vec2 p=fract(vec2(fabricPoint.x+fabricPoint.z*.74,fabricPoint.y)*vec2(18.,15.))-.5;
       float diamond=(1.-smoothstep(.27,.35,abs(p.x)+abs(p.y)))*step(.5,printKind);
       float stripe=(1.-smoothstep(.07,.17,abs(p.y)))*step(1.5,printKind);
       float design=(printKind<1.5?diamond:stripe)*topHalf;
       fabric=mix(fabric, mix(fabric*1.55,vec3(.53,.33,.11),.35),design*.74);
+      `}
       ${logo?`
       // Print in the shirt's rest pose so the logo deforms with the cloth and sleeves.
       float back = 1.0 - step(0.0, fabricPoint.z);

@@ -2,8 +2,10 @@ TRADECITY
 
 The 3D business district, fictional restaurants, in-game objects and interactions were made for TradeCity.
 
-Character meshes, skin, hair, eye textures, wardrobes and skinning weights use MakeHuman Community CC0 system assets. The characters were fitted and exported for TradeCity, with original idle, service and seated poses and modified wardrobe colors.
+Base character meshes, skin, hair, eye textures, wardrobes and skinning weights use MakeHuman Community CC0 system assets. The characters were fitted and exported for TradeCity, with original idle, service and seated poses and modified wardrobe colors.
 https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html
+
+The Junction portraits use original procedural head and hair geometry with AI-generated facial textures on the existing animated bodies.
 
 Walking and jogging use retargeted clips from the Carnegie Mellon University Graphics Lab Motion Capture Database. The collection was supported by NSF Grant 0196217.
 https://mocap.cs.cmu.edu/
