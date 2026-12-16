@@ -27,6 +27,7 @@
 !src/east-junction-layout.js
 !src/mall-layout.js
 !src/mall-wing-layout.js
+!src/niche-collections.js
 !src/garden-layout.js
 
 !server/street-rides.mjs
