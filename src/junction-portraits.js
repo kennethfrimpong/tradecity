@@ -14,6 +14,45 @@ const profiles = {
   iris: {cell:3, center:322, eye:286, spacing:83, nose:385, mouth:466, chin:591, depth:20, alar:31,
     width:[0,111,152,172,186,186,179,186,175,161,138,100,57,0], scale:.37, hair:0x73341e, skin:0xeeb398, cut:'waves'},
 };
+// Pixel landmarks on the two 3 x 3 sheets, normalised into the original
+// sculpt space. Each row is centre, eyes, pupil span/2, nose, lips, jaw,
+// bridge depth, nostril spacing, skull width, mandible width, hair and skin.
+const sheets={
+  junction:new URL('./assets/people/junction.webp',import.meta.url).href,
+  district:new URL('./assets/people/district.webp',import.meta.url).href,
+  citizens:new URL('./assets/people/citizens.webp',import.meta.url).href,
+};
+function sheet(name,entries){
+  entries.forEach(([id,x,eye,spacing,nose,mouth,chin,depth,alar,w,j,cut,hair,skin,dark],cell)=>{
+    const width=[0,105,154,180,193,191,184,189,183,w>1?176:165,145,107,61,0]
+      .map((n,i)=>n*(i<8?w:j));
+    profiles[id]={sheet:name,cell,center:x*1.5,eye:eye*1.5,spacing:spacing*1.5,nose:nose*1.5,
+      mouth:mouth*1.5,chin:chin*1.5,depth,alar,width,cut,hair,skin,dark,scale:.373};
+  });
+}
+sheet('district',[
+  ['tola',210,191,63,248,304,402,16,46,1.02,1.08,'crown',0x241718,0x9c5940,true],
+  ['jin',212,181,57,252,309,395,18,32,.99,1.04,'part',0x211f23,0xeab596],
+  ['arthur',210,174,58,238,292,402,23,39,1.03,1.07,'silver',0xb6aea6,0xd59b82],
+  ['nila',211,188,59,258,311,390,20,33,.95,.97,'waves',0x251519,0xc88f6c],
+  ['bento',213,172,60,236,297,397,20,41,.99,1.05,'crop',0x25191a,0xb77653],
+  ['maame',212,185,63,244,308,403,16,51,1.01,1.04,'coils',0xc7c1bc,0x94563e,true],
+  ['cleo',215,193,62,266,322,406,21,35,.96,.96,'knot',0x291a18,0xd5a080],
+  ['benji',211,174,68,234,302,406,19,51,1.04,1.11,'buzz',0x2a1a18,0x693a2e,true],
+  ['moana',214,187,61,261,312,406,17,44,1.03,1.04,'ponytail',0x221d1b,0xc28363],
+]);
+sheet('citizens',[
+  ['iden',211,194,62,252,314,406,18,42,.98,1.01,'crop',0x171419,0x824a34,true],
+  ['keiko',212,197,55,267,325,399,16,35,.97,.97,'knot',0x3c302c,0xd9a480],
+  ['flynn',209,196,57,268,319,407,23,31,.97,1.01,'coils',0x884524,0xe6aa8e],
+  ['zadie',215,196,61,258,314,398,18,42,.95,.99,'crown',0x21181b,0x804432,true],
+  ['rami',214,180,58,246,307,404,24,32,1,1.03,'sweep',0x201b1d,0xc48e73],
+  ['marisol',216,190,59,256,310,393,17,37,1.02,1.06,'waves',0x251917,0xd39472],
+  ['prakash',214,180,59,252,308,392,23,40,1.02,1.04,'silver',0xcac3bd,0xb77d58],
+  ['greta',209,184,60,250,308,389,21,31,.96,.96,'part',0xc3aea1,0xe3b49f],
+  ['dani',213,184,59,256,312,404,17,43,1.04,1.08,'sweep',0x211b1b,0xc18b70],
+]);
+
 const rows=[0,30,65,110,165,220,275,330,390,445,495,543,578,600];
 const front=[-5,45,70,84,91,95,94,96,95,98,94,95,88,74];
 const rear=[-5,-52,-76,-89,-97,-99,-98,-94,-85,-69,-41,-3,37,74];
@@ -76,7 +115,8 @@ function grid(n,m,point){
   geo.setIndex(ix);geo.computeVertexNormals();return geo;
 }
 function atlas(p,x,y){
-  return [((p.cell%2)+(p.center+x)/627)*.5,1-(Math.floor(p.cell/2)+y/627)*.5];
+  const n=p.sheet?3:2;
+  return [((p.cell%n)+(p.center+x)/627)/n,1-(Math.floor(p.cell/n)+y/627)/n];
 }
 function head(p,far){
   const face=grid(far?28:88,far?24:76,(u,v)=>{
@@ -122,20 +162,22 @@ function head(p,far){
 
 function hair(p,far){
   const base=new T.Color(p.hair), parts=[];
-  const curled=p.cut==='coils',long=p.cut==='waves',swept=p.cut==='sweep';
+  const curled=p.cut==='coils'||p.cut==='crown',long=p.cut==='waves'||p.cut==='ponytail';
+  const swept=['sweep','part','silver'].includes(p.cut), cropped=['buzz','crop'].includes(p.cut);
+  const volume=p.cut==='crown'?22:p.cut==='part'?13:0;
   parts.push(grid(far?32:104,far?9:28,(u,v)=>{
     const a=(u-.5)*tau, c=Math.cos(a), s=Math.sin(a);
     const strand=27*a+v*(swept?7:2)+.4*Math.sin(64*a);
     const hairline=lerp(440,curled?65:swept?71:94,smoothstep(c,-.34,.94))
       + 6*Math.sin(7*a)+2*Math.sin(14*a)+9*Math.cos(a*5);
-    const t=v*(hairline+(swept?-4:2)*c);
+    const t=v*(hairline+(swept?-4:cropped?10:2)*c);
     const [x,y,z]=skull(p,a,t);
     const f=1-v**6;
-    const lift=(swept?19+7*s*v:curled?12:10)*f;
-    const r=(curled?7:8)*f+.5+Math.sin(strand)*.77;
+    const lift=(cropped?2:swept?19+(p.cut==='part'?-1:1)*8*s*v:curled?12:10)*f+volume*f;
+    const r=(cropped?1.5:curled?7+volume*.6:8)*f+.5+Math.sin(strand)*.77;
     const l=.83+.22*Math.cos(strand)+.14*Math.sin(5*a)+.24*Math.sin(3*strand+v*6);
     const flow=a+.35*v*(swept?1:.2)+.03*Math.sin(5*a+v*2);
-    const quiff=swept?9*(1-v**2)*Math.sin(a-.3)*v:0;
+    const quiff=swept?(p.cut==='part'?-12:9)*(1-v**2)*Math.sin(a-.3)*v:0;
     return [x*(1+r/72)+quiff,y+lift*(1-t/290)+quiff*.6,z*(1+r/85),flow,v,base.r*l,base.g*l,base.b*l];
   }));
   if(curled&&!far){
@@ -144,7 +186,7 @@ function hair(p,far){
       const t=h*(c>0?237-182*c:237-103*c);
       const [x,y,z]=skull(p,a,t);
       const g=new T.SphereGeometry(.0105+.002*Math.sin(7*i),6,4);
-      g.translate(x*.0011,(y+9-h*8)*.001,z*.0011);
+      g.translate(x*(1.1+volume*.008)*.001,(y+9-h*8+volume*(1-h*.36))*.001,z*(1.1+volume*.007)*.001);
       const colors=[];
       for(let k=0;k<g.attributes.position.count;k++){
         const l=.95+.32*Math.sin(i*3+k);
@@ -156,10 +198,10 @@ function hair(p,far){
   if(p.cut==='knot'||long){
     parts.push(grid(far?16:64,far?10:32,(u,v)=>{
       const a=u*tau,h=(v-.5)*Math.PI,w=Math.cos(h),wave=Math.sin(17*a+v*5);
-      const r=long?79+8*Math.sin(h*3):48;
+      const r=p.cut==='ponytail'?39+8*Math.sin(h*2):long?79+8*Math.sin(h*3):48;
       const l=.9+.26*wave;
       return [(r+2*wave)*Math.sin(a)*w,-(long?130:22)-(long?126:49)*Math.sin(h),
-        -76+(long?53:46)*Math.cos(a)*w+3*wave*w,a+.03*Math.sin(h*3+a*4),v,base.r*l,base.g*l,base.b*l];
+        (p.cut==='ponytail'?-106:-76)+(long?53:46)*Math.cos(a)*w+3*wave*w,a+.03*Math.sin(h*3+a*4),v,base.r*l,base.g*l,base.b*l];
     }));
   }
   const geometry=mergeGeometries(parts);
@@ -173,7 +215,7 @@ export function portraitGeometry(id,far=false){
 }
 
 const faces=new Map(),trimmed=new WeakMap();
-let material, loading;
+const materials=new Map();
 const hairMaterial=new T.MeshStandardMaterial({vertexColors:true,roughness:.72,side:T.DoubleSide});
 // Fine strands catch light up close. Fade the weave before it aliases at a distance.
 hairMaterial.onBeforeCompile=shader=>{
@@ -220,16 +262,16 @@ export async function fitPortrait(body,id){
   const p=profiles[id];
   const skin=body.getObjectByName('Body');
   if(!p||!skin?.isSkinnedMesh)return;
-  if(!material){
-    loading ??= new T.TextureLoader().loadAsync(new URL('./assets/people/junction.webp',import.meta.url).href)
-      .then(map=>{
-        map.colorSpace=T.SRGBColorSpace;
-        map.anisotropy=4;
-        return new T.MeshStandardMaterial({map,vertexColors:true,roughness:.84,side:T.DoubleSide});
-      }).catch(()=>null);
-    material=await loading;
-    if(!material)return; // Keep the original clothed character if offline.
+  const key=p.sheet??'junction';
+  if(!materials.has(key)){
+    materials.set(key,new T.TextureLoader().loadAsync(sheets[key]).then(map=>{
+      map.colorSpace=T.SRGBColorSpace;
+      map.anisotropy=4;
+      return new T.MeshStandardMaterial({map,vertexColors:true,roughness:.84,side:T.DoubleSide});
+    }).catch(()=>{materials.delete(key);return null;}));
   }
+  const material=await materials.get(key);
+  if(!material)return; // Keep the original clothed character if offline.
   if(!faces.has(id))faces.set(id,[portraitGeometry(id),portraitGeometry(id,true)]);
   const portrait=new T.LOD();
   portrait.name='Junction portrait';
@@ -244,7 +286,7 @@ export async function fitPortrait(body,id){
   skin.geometry=neck(source);
   // coverBaseWardrobe gives each rig a separate skin material.
   skin.material.color.set(p.skin);
-  const base=new T.Color(p.cut==='coils'?0x713f30:0xf3cfad);
+  const base=new T.Color((p.sheet?p.dark:p.cut==='coils')?0x713f30:0xf3cfad);
   skin.material.color.r/=base.r;
   skin.material.color.g/=base.g;
   skin.material.color.b/=base.b;

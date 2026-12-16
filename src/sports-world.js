@@ -1,3 +1,6 @@
+import { fitBuild, pedestrianStyle } from './resident-fit.js';
+import { crowdOutfit } from './resident-styles.js';
+import { dressStreetPerson } from './street-wardrobe.js';
 import { Line2 } from 'three/addons/lines/Line2.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
@@ -337,6 +340,10 @@ function clubLife(scene){
     if(!people[key]){
       const slot=people[key]={};
       actor(scene,roles[id%roles.length],'Idle',{rides:true,gait:'stroll',gestures:true}).then(a=>{
+        const index=id+(key.startsWith('walk')?0:key.startsWith('crowd')?17:28);
+        const outfit=pedestrianStyle(crowdOutfit(index),index);
+        dressStreetPerson(a,outfit);
+        if(key.startsWith('walk'))fitBuild(a,outfit.build);
         slot.person=a;a.group.visible=false;
       }).catch(error=>{console.warn('Venue character unavailable',key,error);});
     }

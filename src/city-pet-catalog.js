@@ -1,5 +1,5 @@
-import tabby from './assets/pets/tabby.glb?url';
-import chihuahua from './assets/pets/chihuahua.glb?url';
+const tabby=new URL('./assets/pets/tabby.glb',import.meta.url).href;
+const chihuahua=new URL('./assets/pets/chihuahua.glb',import.meta.url).href;
 
 const basePets=[
   { name:'Milo',breed:'Brown mackerel tabby',color:'#a28668',asset:tabby,scale:2.15,yaw:.66,centerX:.038,lookYaw:-.59,floor:.008,

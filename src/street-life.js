@@ -48,7 +48,7 @@ export async function loadStreetLife(scene,speech){
     });
   }
   const drivers=['customer','visitor','neighbor','browser','reader','visitor'];
-  await Promise.all(traffic.map((car,i)=>car.service?null:seatDriver(car,drivers[i%drivers.length])));
+  await Promise.all(traffic.map((car,i)=>car.service?null:seatDriver(car,drivers[i%drivers.length],i)));
   for(const t of traffic){t.group.userData.vehicle=true;t.speed=t.pace;t.group.rotation.y=t.dir*Math.PI/2;t.group.position.set(t.x,-.067,t.z);scene.add(t.group);}
   const sideLane = new THREE.CatmullRomCurve3([
     [57.15, 31], [57.15, 40], [57.65, 46.1], [59.35, 48.15],
@@ -78,7 +78,7 @@ export async function loadStreetLife(scene,speech){
   parked.group.rotation.y=parkedTaxi.group.rotation.y=Math.PI/2;
   sideCar.group.userData.vehicle=true;
   scene.add(sideCar.group,parked.group,parkedTaxi.group);
-  await seatDriver(sideCar,'visitor');
+  await seatDriver(sideCar,'visitor',traffic.length);
   let sideProgress=.12, sideSpeed=2.4, sideCollider;
   function updateSideLane(dt, player, pedestrians) {
     sideLane.getTangentAt(sideProgress,direction);

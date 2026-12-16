@@ -23,7 +23,7 @@ export async function boulevardTraffic(scene,parked){
         ahead:new T.Vector3(),forward:new T.Vector3()});
     }
   }
-  await Promise.all(cars.map((c,i)=>seatDriver(c,['customer','visitor','browser','reader'][i%4])));
+  await Promise.all(cars.map((c,i)=>seatDriver(c,['customer','visitor','browser','reader'][i%4],i+12)));
   for(const car of cars){
     car.group.position.copy(car.position);car.group.userData.vehicle=true;scene.add(car.group);
   }

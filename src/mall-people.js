@@ -1,3 +1,4 @@
+import {fitBuild,pedestrianStyle} from './resident-fit.js';
 import { galleryShoppers } from './shopper-cast.js';
 import { fitPortrait } from './junction-portraits.js';
 import {openingSoon} from './accra-brand-catalog.js';
@@ -138,7 +139,9 @@ export async function mallPeople(scene,speech){
     Promise.all(visits.map(async ([name,model,gait,top,bottom,hair,itinerary,start,voice,portrait],index)=>{
       const person=await actor(scene,model,'Idle',{gait});
       const accessories=portrait ? [] : index%3===0?['satchel']:index%3===1?['earrings']:['backpack'];
-      dressStreetPerson(person,{top,bottom,hair,print:portrait==='kobby'?3:index%4===1?1:0,hairColor:0x8d623c,accessories});
+      const look=pedestrianStyle({top,bottom,hair,portrait,print:portrait==='kobby'?3:index%4===1?1:undefined,hairColor:0x8d623c,accessories},index+5);
+      dressStreetPerson(person,look);
+      fitBuild(person,look.build);
       if(portrait)await fitPortrait(person.body,portrait);
       itinerary=itinerary.map(id=>openingSoon(id)?(itinerary.includes('books')?'tech':'books'):id);
       const layout=stops.get(itinerary[0]);
@@ -161,9 +164,9 @@ export async function mallPeople(scene,speech){
         stuck:0,visits:0,purchases:0,strideOffset:index*1.32,pace:.96+(index%5)*.077};
     })),
     Promise.all([[8.25,37.73,8.247,0,'#8e594e'],[10.18,39.91,8.247,0,'#467984'],
-      [-44.2,47.12,.016,Math.PI,'#8e594e'],[-27.9,54.29,.016,0,'#467984']].map(async ([x,z,y,yaw,top])=>{
+      [-44.2,47.12,.016,Math.PI,'#8e594e'],[-27.9,54.29,.016,0,'#467984']].map(async ([x,z,y,yaw,top],i)=>{
       const person=await actor(scene,'diner','Seated');
-      dressStreetPerson(person,{top,bottom:'#404144',hair:'puff'});
+      dressStreetPerson(person,{top,bottom:'#404144',hair:['puff','crop','braids','wrap'][i],print:[0,6,9,8][i]});
       person.group.position.set(x,y,z);
       person.group.rotation.y=yaw;
       return person;

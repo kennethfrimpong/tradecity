@@ -110,6 +110,7 @@ export async function actor(scene, id, idle = 'Idle', { rides = false, relaxedSt
   const head=body.getObjectByName('Head'),spine=body.getObjectByName('Spine1')??body.getObjectByName('Spine');
   const hips=body.getObjectByName('Hips');
   const rightArm=body.getObjectByName('RightArm'),rightElbow=body.getObjectByName('RightForeArm');
+  const upperArms=[body.getObjectByName('LeftArm'),rightArm];
   const layeredBones=[head,spine,body.getObjectByName('Spine'),hips];
   for(const side of ['Left','Right']){
     for(const joint of ['Arm','ForeArm','UpLeg','Leg'])layeredBones.push(body.getObjectByName(side+joint));
@@ -181,7 +182,7 @@ export async function actor(scene, id, idle = 'Idle', { rides = false, relaxedSt
     clock+=dt;
     if(walk&&jog){
       const walkDistance=playerStride?.walk ?? (walkingStyle ? walkingStyle.distance*group.scale.x : 1.25*walk.getClip().duration);
-      const stride=THREE.MathUtils.lerp(walkDistance,playerStride?.jog ?? 2.60*jog.getClip().duration,running);
+      const stride=THREE.MathUtils.lerp(walkDistance,playerStride?.jog ?? 2.60*jog.getClip().duration,running)*(body.userData.stature??1);
       // Advance the player's gait by distance covered, including when a wall cuts a step short.
       const next=(phase+dt*(playerPace&&pose===0&&!seatWeight?speed:pace)/stride);
       // The gait cycles place a heel at phases .34 and .84 after jog phase alignment.
@@ -201,6 +202,8 @@ export async function actor(scene, id, idle = 'Idle', { rides = false, relaxedSt
     for(const {bone,position,rotation} of basePose){bone.position.copy(position);bone.quaternion.copy(rotation);}
     mixer.update(dt);
     for(const {bone,position,rotation} of basePose){position.copy(bone.position);rotation.copy(bone.quaternion);}
+    // Anchor seated hips at the same table/vehicle height across statures.
+    if(body.userData.stature&&seatWeight)hips.position.y*=1+seatWeight*(1/body.userData.stature-1);
     const yaw=group.rotation.y,delta=Math.atan2(Math.sin(yaw-oldYaw),Math.cos(yaw-oldYaw));oldYaw=yaw;
     lean=THREE.MathUtils.damp(lean,THREE.MathUtils.clamp((pace-previous)/dt*.029,-.10,.09)+running*.052,7,dt);
     bank=THREE.MathUtils.damp(bank,THREE.MathUtils.clamp(delta/dt*pace*.024,-.085,.085),6,dt);
@@ -258,6 +261,12 @@ export async function actor(scene, id, idle = 'Idle', { rides = false, relaxedSt
       spine.rotation.x+=.11*compression;
     } else if (!seatWeight) applyStanding?.(dt,rest,delta/dt,attention);
     const groundWalk=pose===0&&!seatWeight&&!windup&&!landing&&jumpBlend<.08&&crouchBlend<.02;
+    if(groundWalk && body.userData.armSpace && !carrying){
+      for(let i=0;i<upperArms.length;i++){
+        const {axis,spread}=body.userData.armSpace[i];
+        upperArms[i].rotateOnWorldAxis(axis,spread*(1-.45*moving));
+      }
+    }
     if(playerTurn&&groundWalk){
       playerTurn.look=delta/dt;
       playerTurn.present=Math.abs(delta/dt)>.42;

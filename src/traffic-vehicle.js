@@ -1,3 +1,5 @@
+import { crowdOutfit } from './resident-styles.js';
+import { dressStreetPerson } from './street-wardrobe.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { arm } from './character-poses.js';
@@ -261,10 +263,11 @@ export function roadCar(model, { length, color, number, taxi = false, plateRegio
   return { group: root, wheels, lights:(braking,night)=>lightCar(tails,heads,braking,night), copyCar, setPlate, length, w: size.x * scale, height: size.y * scale, ...doorMotion };
 }
 
-export async function seatDriver(car, look) {
+export async function seatDriver(car, look, slot=0) {
   const wheel = car.group.getObjectByName('Steering_Wheel');
   if (!wheel) return;
   const driver = await actor(car.group, look, 'Idle', { rides: true });
+  dressStreetPerson(driver,crowdOutfit(slot));
   driver.contact.visible = false;
   driver.group.scale.setScalar(.92);
   driver.group.rotation.y = Math.PI;

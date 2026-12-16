@@ -44,6 +44,8 @@ function portrait(canvas,look){
   createDressedPlayer(scene,look).then(next=>{
     if(disposed)return next.dispose();
     actor=next;
+    const eye=1.48*(actor.body.userData.stature??1);
+    camera.position.y=eye+.02;camera.lookAt(0,eye,0);
     renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true});
     renderer.setSize(206,206,false);
     tick();
@@ -56,10 +58,10 @@ function portrait(canvas,look){
 
 export function showArrival(dialog,enter,{returning,account,voice=false}={}){
   let guest={...(returning??guestPlayerProfile())};
-  if(!returning){guest.look=13;guest.extras=defaultExtras(13);} // Max
+  if(!returning)guest.extras=defaultExtras(guest.look);
   let current=account?.profile,chosen='',stage='name',finished=false,preview,delay,pending,epoch=0;
-  const looks=[8,14,13,2,4];
-  if(!looks.includes(guest.look))looks[2]=guest.look;
+  // Keep the saved avatar in focus. Let the strip reach the full wardrobe.
+  const looks=[13,25,14,26,4,...playerLooks.map((_,i)=>i).filter(i=>![13,25,14,26,4].includes(i))];
   const content=h('div.identity-content'),row=h('div.identity-looks');
   const action=(text,fn,style='identity-link')=>h('button.'+style,{type:'button',onclick:fn},text);
   const clearCheck=()=>{clearTimeout(delay);pending?.abort();epoch++;};
@@ -67,7 +69,7 @@ export function showArrival(dialog,enter,{returning,account,voice=false}={}){
     preview?.dispose();
     const mid=looks.indexOf(guest.look);
     row.replaceChildren(...[-2,-1,0,1,2].map(offset=>{
-      const id=looks[(mid+offset+5)%5],active=offset===0;
+      const id=looks[(mid+offset+looks.length)%looks.length],active=offset===0;
       const button=action('',()=>{
         if(active){preview.react();return;}
         guest={...guest,look:id,extras:defaultExtras(id)};

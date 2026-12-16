@@ -433,8 +433,8 @@ export async function addBoutiqueGarment(avatar, id, edition) {
   if (id==='fugu-indigo') {
     const stripes=boutiqueTextile(edition?.key ?? 'indigo');
     const hem=h-.205, weight=(x,y)=>g.legs(y,x);
-    g.rings([[hem,.274,.180],[hem+.024,.271,.179],[h-.11,.258,.173],[h+.008,.233,.158],[h+.091,.207,.148]],stripes,weight,18);
-    g.rings([[hem-.003,.275,.181],[hem+.010,.274,.181]],tone('#978462'),weight,18);
+    g.rings([[hem,.274,.211],[hem+.024,.271,.209],[h-.11,.258,.194],[h+.008,.233,.161],[h+.091,.207,.148]],stripes,weight,18);
+    g.rings([[hem-.003,.275,.212],[hem+.010,.274,.212]],tone('#978462'),weight,18);
     const edge=tone('#bbaa82');
     g.trim([-.031,s-.023],[0,s-.183],.012,edge);
     g.trim([.031,s-.023],[0,s-.183],.012,edge);

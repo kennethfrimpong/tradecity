@@ -1,3 +1,4 @@
+import {arrivals} from './resident-styles.js';
 // Stable identities for the ambient city. IDs are used in local conversation
 // history, so append new shoppers and keep the voice independent of the outfit.
 export const streetShoppers = [
@@ -43,6 +44,7 @@ export const streetShoppers = [
   { name:'Jamal', voice:'m', model:'visitor', gait:'balanced', top:'#ce8346', bottom:'#454950', hair:'crop', accessories:['glasses'], side:'Gallery Arcade', start:[40,191.4] },
   { name:'Luis', voice:'m', model:'browser', gait:'stroll', top:'#9f6532', bottom:'#44445a', hair:'cap', hairColor:0x2f3a49, side:'lantern', start:[51.3,92.25] },
   { name:'Zainab', voice:'f', model:'customer', gait:'measured', top:'#99513c', bottom:'#364759', accessories:['satchel'], side:'square', start:[52,63] },
+  ...arrivals,
 ];
 
 // Each gallery floor has its own visitors. Their routes use the existing

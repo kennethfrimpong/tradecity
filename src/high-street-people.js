@@ -1,3 +1,4 @@
+import {fitBuild,pedestrianStyle} from './resident-fit.js';
 // Shoppers on Junction Road's high street. Each one strolls their own pavement, and now and
 // then walks into one of the businesses that is open, joins the queue at the counter, gets
 // served and comes back out carrying what they bought.
@@ -47,10 +48,12 @@ const counters = businesses.map(s => {
 export async function highStreetCrowd(scene, speech) {
   let seed = 3307;
   const random = () => { seed = (Math.imul(1664525, seed) + 1013904223) >>> 0; return seed / 4294967296; };
-  const npcs = await Promise.all(streetShoppers.map(async (look, i) => {
+  const npcs = await Promise.all(streetShoppers.map(async (base, i) => {
+    const look=pedestrianStyle(base,i);
     const person = await actor(scene, look.model, 'Idle', { gait: look.gait, gestures: true });
     dressStreetPerson(person, look);
     if (look.portrait) await fitPortrait(person.body, look.portrait);
+    fitBuild(person,look.build);
     person.group.position.set(look.start[0], .003, look.start[1]);
     person.group.rotation.y = i % 2 ? Math.PI / 2 : -Math.PI / 2;
     const phone = new Mesh(new BoxGeometry(.067, .017, .102), new MeshStandardMaterial({ color: 0x2c3335, roughness: .6 }));

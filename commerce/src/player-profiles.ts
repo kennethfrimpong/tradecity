@@ -13,7 +13,7 @@ const displayName = z.string().trim().normalize('NFC').min(1).max(16)
   .regex(/^[\p{L}\p{N}][\p{L}\p{M}\p{N} '._-]*$/u,'Use 2–16 letters, numbers, spaces or simple punctuation.')
   .refine(value=>!/^guest(?:\b|[_-])/iu.test(value),'Guest names are reserved.');
 
-const outfit=z.object({look:z.number().int().min(0).max(24),extras:z.number().int().min(0).max(15).optional()});
+const outfit=z.object({look:z.number().int().min(0).max(33),extras:z.number().int().min(0).max(15).optional()});
 type Profile = { preview_nameplate?:string|null; handle?:string; avatar_look?:number|null; accessories?:number|null; display_name: string|null; name_changed_at: Date|null; nameplate: string; premium_nameplate: boolean };
 export const accountSignInAvailable = (config:Config) =>
   (!config.preview || config.previewEmailAccounts) && config.email.driver==='smtp' && Boolean(config.email.smtpUrl);

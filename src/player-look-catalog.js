@@ -1,6 +1,8 @@
 import { petInfo, petOutfits, playablePets } from './pet-avatar-catalog.js';
 
-import {locals} from './city-locals.js';
+import {locals as originalLocals} from './city-locals.js';
+import {citizens} from './resident-styles.js';
+const locals=[...originalLocals,...citizens];
 const localId=look=>'local:'+look.name.toLowerCase();
 
 // The array index is the outfit number sent to the room server.

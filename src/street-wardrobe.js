@@ -1,3 +1,4 @@
+import {streetKnit} from './street-knit.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fitStreetProp, streetAccessories } from './street-props.js';
@@ -97,7 +98,7 @@ function dye(cloth,{top,bottom,print=0,mark}){
   material.roughness=.95;
   const logo=mark && shirtMark(mark.url);
   const knit=print===3||print===4;
-  material.customProgramCacheKey=()=> logo ? 'street-cloth-v1-mark' : knit ? 'junction-knit' : 'street-cloth-v1';
+  material.customProgramCacheKey=()=> logo ? 'street-cloth-v1-mark' : print>=5?'district-knit-v1':knit ? 'junction-knit' : 'street-cloth-v1';
   material.onBeforeCompile=shader=>{
     shader.uniforms.cTop={value:new THREE.Color(top)};
     shader.uniforms.cBottom={value:new THREE.Color(bottom??top)};
@@ -114,7 +115,7 @@ function dye(cloth,{top,bottom,print=0,mark}){
       float ground = clamp(.34 + dot(diffuseColor.rgb,vec3(.28,.54,.18))*1.24, .36, 1.14);
       float topHalf=smoothstep(.92,.97,fabricPoint.y);
       vec3 fabric=mix(cBottom,cTop,topHalf);
-      ${knit?`
+      ${print>=5?streetKnit:knit?`
       float row = (fabricPoint.y-.97)*18.;
       float edge = min(.25,fwidth(row)*.6);
       float band = 1.-smoothstep(.13-edge,.13+edge+.001,abs(fract(row)-.5));

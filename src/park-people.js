@@ -1,3 +1,4 @@
+import {fitBuild,pedestrianStyle} from './resident-fit.js';
 import { commentatorLines } from './recreation-sound.js';
 import { MathUtils, Vector3 } from 'three';
 import { accraPark, parkBenchSeat, parkBenches } from './accra-park-layout.js';
@@ -100,11 +101,11 @@ export function parkPeople(scene,speech){
     preparing=Promise.all([
       Promise.all(walking.map(async ([name,model,gait,top,bottom,hair,origin,first,visits],i)=>{
         const person=await actor(scene,model,'Idle',{gait,relaxedStanding:true});
-        const outfit={top,bottom,hair,print:i%5===0?1:undefined,accessories:i%4===1?['satchel']:[]};
+        const outfit=pedestrianStyle({top,bottom,hair,print:i%5===0?1:undefined,accessories:i%4===1?['satchel']:[]},i+1);
         dressStreetPerson(person,outfit);
         const [x,z]=meetingSpots[origin].point;
         person.group.position.set(x,.02,z);
-        person.group.scale.setScalar([.98,1.03,.95,1.01,1.00,1.04,.97][i%7]);
+        fitBuild(person,outfit.build);
         const [toX,toZ]=origin===first?meetingSpots[first].look:meetingSpots[first].point;
         person.group.rotation.y=Math.atan2(x-toX,z-toZ);
         person.group.visible=false;
