@@ -1,0 +1,25 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TradeCity · Product studies</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:1120px;background:#f2f0eb;color:#29261e;font:15px/1.55 system-ui,sans-serif;padding:18px 24px 36px}
+header,nav,.controls,.pair,.title{display:flex;align-items:center;justify-content:space-between;gap:12px}header,small,figcaption{font-size:11px;letter-spacing:.15em;font-weight:650;text-transform:uppercase}header{padding-bottom:12px;border-bottom:1px solid #beb8ae}
+nav{margin:12px 0 18px;flex-wrap:wrap;justify-content:flex-start;gap:6px}button,a{font:inherit;color:inherit}button{cursor:pointer;border:1px solid #c9c4b8;background:transparent;padding:8px 14px;border-radius:32px}button:hover{border-color:#332}button[aria-pressed=true]{color:white;background:#242922;border-color:#242922}
+h1{font:normal clamp(24px,3.5vw,42px)/1.12 Georgia,serif;margin:0 0 10px}figure{margin:0;min-width:0;flex:1}figcaption{padding:8px 0;display:flex;justify-content:space-between}figcaption a{text-transform:none;letter-spacing:0;font-size:12px;font-weight:500}.stage{aspect-ratio:1;width:100%;background:white;overflow:hidden;position:relative}
+#photo{position:absolute;left:50%;top:50%;pointer-events:none;user-select:none}canvas{width:100%;height:100%;cursor:grab;touch-action:none;display:block;position:relative}canvas:active{cursor:grabbing}
+#shadow{position:absolute;left:50%;height:5%;transform:translateX(-50%);background:radial-gradient(ellipse, #160f0b52, #0000 70%);filter:blur(3px)}
+.controls{justify-content:flex-end;margin:15px 0;flex-wrap:wrap;gap:10px}
+label{display:flex;align-items:center;gap:6px}input{width:105px;accent-color:#854327}#note{max-width:735px}footer{border-top:1px solid #c9c4b8;color:#625e53;padding-top:12px;font-size:13px}#export{margin-right:auto}small{color:#784627}
+@media(max-width:650px){body{padding:12px}header,figcaption{font-size:10px;letter-spacing:.05em}button{padding:6px 10px;font-size:13px}.title{display:block}.pair{gap:6px}.controls{justify-content:space-between}input{width:80px}figcaption a{font-size:10px}#export{order:4}.controls button{font-size:13px}#note{font-size:14px}}
+</style>
+<header><span>TradeCity &nbsp; / &nbsp; Virtual shopping</span><span>Model review &nbsp; 01</span></header>
+<nav aria-label="Choose a store"></nav>
+<div class="title"><h1 id="name"></h1><small id="store"></small></div>
+<div class="pair">
+<figure><figcaption>Photograph <a id="credit" target="_blank" rel="noreferrer">Source ↗</a></figcaption><div class="stage"><img id="photo" alt=""></div></figure>
+<figure><figcaption>3D model <span>Drag to turn</span></figcaption><div class="stage"><div id="shadow"></div><canvas id="render" aria-label="Rotating model"></canvas></div></figure>
+</div>
+<div class="controls"><button id="export">Save model ↓</button><label>Rotate <input id="rotation" type="range" min="-3.142" max="3.142" value="0" step=".01"></label><label>Zoom <input id="magnify" type="range" min=".6" max="2.6" value="1" step=".01"></label><button id="doors" hidden>Open doors</button><button id="reset">Reset view</button></div>
+<p id="note"></p>
+<footer>Private design study. Original photographs belong to their respective sources. The models are visual approximations made for evaluation and have no connection to live inventory.</footer>
+<script>window.products=PRODUCTS</script>
+<script>/*STUDIO*/</script></html>

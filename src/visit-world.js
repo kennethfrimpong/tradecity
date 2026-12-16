@@ -1,3 +1,4 @@
+import {showroomReflection} from './niche-optics.js';
 import {trackAt,lapLength,inArena} from './sports-layout.js';
 import { buildEntertainment } from './entertainment-district.js';
 import { buildStreetDirections } from './street-directions.js';
@@ -521,7 +522,7 @@ export async function buildVisitWorld(scene, anisotropy) {
   buildStreetDirections(builder,paintedSign);
   const setEastNight = buildEastJunction(builder,m,paintedSign,scene);
   buildPavementTraders(builder, m);
-  const adverts = buildStreetAdverts(builder);
+  buildStreetAdverts(builder);
 
   const collision = builder.finish();
   const districtGroup=new THREE.Group();
@@ -531,9 +532,11 @@ export async function buildVisitWorld(scene, anisotropy) {
   for(const south of [districtBuilder.finish(),interiorBuilder.finish()]){
     for(const key of Object.keys(south))collision[key].push(...south[key]);
   }
+  const reflectStore=showroomReflection(scene);
   const beforeCity=scene.onBeforeRender;
   scene.onBeforeRender=function(renderer,view,camera,...rest){
     beforeCity.call(this,renderer,view,camera,...rest);
+    reflectStore(renderer,camera);
     if(districtGroup.visible)packEdges(camera,false);
   };
   scene.add(districtGroup,inside);
@@ -675,7 +678,6 @@ export async function buildVisitWorld(scene, anisotropy) {
   const noonHaze=new THREE.Color(0xdacbb7), goldenHaze=new THREE.Color(0xe8b48a), nightHaze=new THREE.Color(0x354052);
   function trackLight(x,z,y){
     poolLights(x,y,z);
-    adverts.track(x,z);
     skyTint.position.set(x,y,z);
     sun.target.position.set(x,0,z);
     sun.position.copy(sun.target.position).add(lightDirection);
@@ -733,7 +735,6 @@ export async function buildVisitWorld(scene, anisotropy) {
     setEastNight(nightStrength);
     parkFeatures.setLight(nightStrength);
     courseLife.setNight?.(nightStrength);
-    adverts.setNight(nightStrength);
   }
   const streetPositions=[...people.pedestrianPositions,...life.crossing.positions,...busker.positions];
   const crossingNeighbors=[...crowd.positions,...companions.positions,...life.crossing.positions,...busker.positions];

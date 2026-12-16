@@ -123,6 +123,11 @@ export async function mallPeople(scene,speech){
       const person=await actor(scene,model,model==='agent'||model==='hawker'?'Serve':'Idle');
       const palette={top:uniforms[index % uniforms.length],bottom:'#3d4545',hair:index%2?'crop':'wrap',hairColor:0x463b30};
       if(shop.food)palette.apron=shop.color;
+      if(shop.niche&&!shop.real){
+        palette.top=shop.niche.id==='furniture'?'#e9d9b8':shop.color;
+        palette.bottom='#292422';
+        if(shop.niche.id==='clothing')palette.apron='#a97e58';
+      }
       if(shop.id==='skin-gourmet'){
         palette.top='#573425';
         palette.bottom='#342d29';
@@ -131,6 +136,7 @@ export async function mallPeople(scene,speech){
       dressStreetPerson(person,palette);
       person.group.position.set(...layout.clerk);
       person.group.rotation.y=layout.heading;
+      if(shop.niche)person.animate(.04,0,0);
       return {person,layout,name:CLERKS[shop.id] ?? galleryClerks[index % galleryClerks.length],hand:arm(person,'Right'),grip:handGrip(person),voice:index%2?'m':'f'};
     })),
     Promise.all(visits.map(async ([name,model,gait,top,bottom,hair,itinerary,start],index)=>{

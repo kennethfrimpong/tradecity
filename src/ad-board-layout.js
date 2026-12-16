@@ -1,13 +1,19 @@
 import {roadsideBoards} from './city-roads.js';
-export const adBoards = [
-  { id: 'east-junction-roof', name: 'East Junction rooftop', creative: 'Copper Pot', x: 43.7, y: 8.62, z: 22.76, width: 9.15, face: -1, design: 'copper' },
-  { id: 'junction-road-east-roof', name: 'Junction Road east rooftop', creative: 'Weft & Palm', x: 70.4, y: 8.17, z: 3.33, width: 7.75, face: 1, design: 'weft' },
-  { id: 'mall-north-facade', name: 'Mall north façade', creative: 'Weft & Palm', x: -36.6, y: 10.15, z: 32.93, width: 8.4, face: -1, design: 'weft' },
-  { id: 'mall-garden-gallery', name: 'Garden Court upper gallery', creative: 'Copper Pot', x: -36.1, y: 7.07, z: 61.83, width: 4.1, face: -1, design: 'copper', posterOnly: true },
-  ...roadsideBoards,
-  { id: 'palm-straight', name: 'Palm Circuit · grandstand', creative: 'Weft & Palm', x: -26, y: 5.13, z: 236.18, width: 7, face: 1, design: 'weft', posterOnly: true },
-  { id: 'sunset-cafe', name: 'Sunset Arena · café', creative: 'Copper Pot', x: 51, y: 3.1, z: 278.54, width: 6, face: -1, design: 'copper', posterOnly: true },
+const houseCampaigns = [
+  ['wura','Waakye Wura'],['haven','Nkuto Haven'],['drive','DriverGuide'],['pets','SI Pets']
 ];
+export const adBoards = [
+  { id: 'east-junction-roof', name: 'East Junction rooftop', x: 43.7, y: 8.62, z: 22.76, width: 9.15, face: -1, design: 'copper' },
+  { id: 'junction-road-east-roof', name: 'Junction Road east rooftop', x: 70.4, y: 8.17, z: 3.33, width: 7.75, face: 1, design: 'weft' },
+  { id: 'mall-north-facade', name: 'Mall north façade', x: -36.6, y: 10.15, z: 32.93, width: 8.4, face: -1, design: 'weft' },
+  { id: 'mall-garden-gallery', name: 'Garden Court upper gallery', x: -36.1, y: 4.14, z: 57.79, width: 4.1, face: -1, design: 'copper', posterOnly: true },
+  ...roadsideBoards,
+  { id: 'palm-straight', name: 'Palm Circuit · grandstand', x: -26, y: 5.13, z: 236.18, width: 7, face: 1, design: 'weft', posterOnly: true },
+  { id: 'sunset-cafe', name: 'Sunset Arena · café', x: 51, y: 3.1, z: 278.54, width: 6, face: -1, design: 'copper', posterOnly: true },
+].map((board,i)=>{
+  const [house,creative]=houseCampaigns[i%houseCampaigns.length];
+  return {...board,house,creative};
+});
 
 export const junctionRoofBoards = [
   { id: 'west-roof-akwaaba', name: 'Junction Road west · south roof', x: -34, y: 7.6, z: -.6, face: 1, design: 'akwaaba' },

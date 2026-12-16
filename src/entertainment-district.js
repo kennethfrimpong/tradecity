@@ -1,7 +1,7 @@
 import {openingSoon} from './accra-brand-catalog.js';
 import {openingFrontage} from './opening-frontage.js';
 import {marketWalk} from './market-walk.js';
-import {commerceRoads,southRoads} from './city-roads.js';
+import {commerceRoads,southRoads,roadsideBoards} from './city-roads.js';
 import {buildGallery} from './arena-gallery.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {eastBeach} from './east-beach.js';
@@ -199,6 +199,8 @@ function boulevard(b,m){
     const x=-151+i*18;
     if([...gates,81,30,94,128.5,-145,44].some(a=>Math.abs(a-x)<4))continue;
     for(const z of [200.7,211.3]){
+      // Leave a sightline to boards on the same side of the boulevard.
+      if(roadsideBoards.some(board=>Math.abs(board.x-x)<board.width/2+1.2&&Math.abs(board.z-z)<6))continue;
       b.cylinder(x,3.5,z,.065,.11,7,m.iron,flat,8);
       b.block(x,z,.19,.19,0,7);
       b.box(x,6.96,z,.2,.15,2.3,m.iron);b.box(x,6.85,z,.21,.08,1.9,m.lamp,flat);

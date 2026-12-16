@@ -35,3 +35,10 @@
 .nc-room[data-house=clothing] .nc-bar strong{font-style:italic}
 .nc-room[data-house=shoes] .nc-bar strong{font:italic 900 32px Arial;text-transform:uppercase;letter-spacing:-.04em}
 .nc-room:is([data-house=fashion],[data-house=jewellery]) .nc-bar strong{text-transform:uppercase;letter-spacing:.09em}
+
+#shop-counter .nc-card .nc-hint{margin:10px 0;letter-spacing:0}
+#shop-counter .nc-card>button+.nc-primary{margin-top:8px}
+@media(max-width:700px) and (orientation:portrait){
+  #shop-counter .nc-room:not(.nc-applying) .nc-card{max-height:54dvh}
+  #shop-counter .nc-card .nc-hint{font-size:12px}
+}

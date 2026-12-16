@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {commerceRoads,southRoads,driveways,extensions,parkingBays,carParks,roadsideBoards} from '../src/city-roads.js';
 import {eastBuildings} from '../src/east-junction-layout.js';
-import {measuredBoards} from '../src/ad-board-layout.js';
+import {adBoards,measuredBoards} from '../src/ad-board-layout.js';
 import {districtTrees} from '../src/sports-layout.js';
 import {cityLanes} from '../src/traffic-paths.js';
 
@@ -39,4 +39,14 @@ test('opposing traffic on the retail loop keeps separate lanes around corners',(
     const position=inbound.at(s);
     assert.ok(!points.some(p=>p.distanceToSquared(position)<3.7**2),'lane conflict at '+s);
   }
+});
+
+test('Street screens have exactly one managed face and four named wide campaigns',()=>{
+  assert.deepEqual([...new Set(adBoards.map(b=>b.house))].sort(),['drive','haven','pets','wura']);
+  for(const b of adBoards){
+    assert.equal(measuredBoards.filter(m=>m.id===b.id).length,1);
+    assert.ok(b.creative&&!['Copper Pot','Weft & Palm'].includes(b.creative));
+    assert.equal(b.width/(b.height??b.width/2),2);
+  }
+  assert.ok(adBoards.find(b=>b.id==='mall-garden-gallery').z<58);
 });

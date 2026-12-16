@@ -36,7 +36,7 @@ export function refreshCreatives() {
       const previous=rows.get(row.id);
       return [row.id,previous?.revision===row.revision?previous:row];
     }));
-    if([...updated.values()].some(row=>rows.get(row.id)?.revision!==row.revision)){
+    if(rows.size!==updated.size||[...updated.values()].some(row=>rows.get(row.id)?.revision!==row.revision)){
       rows=updated;
       for(const callback of subscribers)callback();
     }
