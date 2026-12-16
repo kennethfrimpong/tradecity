@@ -79,7 +79,7 @@ export function createArenaMatches({send,now=Date.now}){
     if(r.table){
       const s=r.table;
       state.table={ball:s.p,pads:s.pads,rods:kind==='football'?s.rods.map(row=>[row.x,row.angle||0]):undefined,
-        hit:r.hit,delay:s.delay>0,turn:s.turn,strike:[s.strike,s.guest.strike]};
+        hit:r.hit,contact:r.contact,delay:s.delay>0,turn:s.turn,strike:[s.strike,s.guest.strike]};
     }
     if(r.boats)state.boats=r.boats;
     for(const [seat,a] of seats.entries())emit(a.player,{...state,seat,token:a.token,rttMs:a.player?.rttMs});
@@ -116,7 +116,7 @@ export function createArenaMatches({send,now=Date.now}){
     r.phase='playing';r.round=randomUUID();r.ready=r.start=time+3500;
     r.current=r.turn=r.hit=0;r.last=r.results=null;r.settle=r.lastPass=false;
     r.frames=0;r.expiry=r.start+600000;
-    if(tableGames.includes(r.kind))r.table=arcadeMotion(r.kind,()=>{r.hit++;},true);
+    if(tableGames.includes(r.kind))r.table=arcadeMotion(r.kind,kind=>{r.hit++;r.contact=kind;},true);
     if(r.kind==='boat')r.boats=r.seats.map((a,i)=>({...newRun(),z:(i-(r.seats.length-1)/2)*4.4}));
     publish(r,time);
   }

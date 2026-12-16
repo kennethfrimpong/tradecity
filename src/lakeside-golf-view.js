@@ -1,3 +1,4 @@
+import {pulse} from './game-touch.js';
 import * as THREE from 'three';
 import { scoutFrame,golfDrag } from './golf-scout.js';
 import { golfSwing } from './lakeside-course-life.js';
@@ -349,7 +350,7 @@ export function createLakesideGolfView(scene,player,goTo,leave,golfer,services){
       focus=ballPoint(playing.hole,a[0]+(b[0]-a[0])*f,a[2]+(b[2]-a[2])*f,a[1]+(b[1]-a[1])*f);
       balls[shot.seat].visible=true;balls[shot.seat].position.copy(focus);
       if(!playing.launched&&now>=playing.start+playing.pre){
-        services.sound(shot.club,.4+shot.power*.006);playing.launched=true;
+        services.sound(shot.club,.4+shot.power*.006);if(shot.seat===seat)pulse(shot.club==='putter'?'step':'score');playing.launched=true;
         if(shot.club!=='putter')art.burst(golfSurface(playing.hole,...shot.start)==='sand'?'sand':'turf',focus);
       }
       while(playing.event<sim.events.length&&sim.events[playing.event].t<=elapsed)effect(sim.events[playing.event++]);
@@ -406,6 +407,10 @@ export function createLakesideGolfView(scene,player,goTo,leave,golfer,services){
     notice=last.penalty?(last.surface==='water'?'Water · bank drop':'Out · replay from last lie')+' (+1 penalty). ':'';
     if(last.holed||!last.penalty&&Math.hypot(sim.position[0]-hole.cup[0],sim.position[1]-hole.cup[1])<2){
       services.celebrate();services.sound('cheer',.65);
+      if(last.seat===seat){
+        if(last.holed)pulse('home');
+        services.sportBus?.()?.callGame?.(last.holed?'golf-in':'golf-close');
+      }
       if(last.seat===1&&npc)npc.playEmote?.('wave');
     }else if(last.penalty&&last.seat===1)npc?.playEmote?.('call');
   }

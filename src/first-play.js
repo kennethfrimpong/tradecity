@@ -4,7 +4,7 @@ import './first-play.css';
 export const lessons={
   chess:['Chess','Select a piece to see its legal squares.'],
   oware:['Oware','Choose a pit on your side to sow its seeds.'],
-  ludo:['Ludo','Tap Roll dice. Single moves play automatically. Circles preview destinations. Tap a piece to move.'],
+  ludo:['Ludo','Tap Roll dice. Single moves play automatically. Tap a destination. If several pieces can land there, pick one by number.'],
   dame:['Checkers','Pick a piece. Available captures take priority.'],
   dominoes:['Dominoes','Choose a tile that matches either end.'],
   dots:['Dots and Boxes','Connect two dots. Complete a box to go again.'],

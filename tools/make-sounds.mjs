@@ -14,6 +14,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync, unlink
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import {gameImpacts} from './game-impacts.mjs';
 import { gameEffects } from '../src/recreation-sound.js';
 import { LINES } from '../src/voice-lines.js';
 
@@ -39,6 +40,7 @@ const NO_MUSIC = ' No music, no speech in a recognisable language.';
 // Ambience beds loop seamlessly and crossfade by area; one-shots play on game events.
 const SOUNDS = {
   ...gameEffects,
+  ...gameImpacts,
   'sport-kart-engine': ['Close onboard field recording of one petrol rental go kart, small 4 stroke single cylinder motor held at constant medium RPM under load, gritty evenly pulsing exhaust and subtle drivetrain whine. Constant pitch throughout, no acceleration, no wind or voices.', 4, {loop:true}],
   'sport-kart-scrub': ['One short rubber tyre chirp then textured scrub sliding over dry karting tarmac. Dry close microphone, no engine, music or voices.', .85],
   'sport-kart-bump': ['One padded go kart bumper hits a stack of rubber tires, dull heavy rubber thump and very brief chassis rattle. Isolated close up, no voices.', .75],

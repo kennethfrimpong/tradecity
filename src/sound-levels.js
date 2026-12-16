@@ -1,5 +1,13 @@
 import { readVoicePreferences, saveVoicePreferences } from './voice-preferences.js';
 
+const optional={commentary: 'tradecity.commentary',haptics: 'tradecity.haptics'};
+export function gameLevel(key){
+  const initial=key==='haptics'?(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches?0:65):85;
+  try{
+    const n=Number(localStorage.getItem(optional[key])??initial);
+    return Number.isFinite(n)?Math.max(0,Math.min(100,n)):initial;
+  }catch{return initial;}
+}
 const environmentKey = 'tradecity.environment.volume';
 const changed = 'tradecity-sound-levels';
 
@@ -8,6 +16,7 @@ export function soundLevels() {
   try { environment = Number(localStorage.getItem(environmentKey) ?? 100); } catch {}
   return {
     environment: Number.isFinite(environment) ? Math.max(0, Math.min(100, environment)) : 100,
+    commentary:gameLevel('commentary'),haptics:gameLevel('haptics'),
     voice: readVoicePreferences().volume,
   };
 }
@@ -16,18 +25,18 @@ export function setSoundLevel(channel, value) {
   const level = Math.max(0, Math.min(100, Number(value)));
   if (!Number.isFinite(level)) return;
   if (channel === 'voice') saveVoicePreferences({ volume: level });
-  else try { localStorage.setItem(environmentKey, String(level)); } catch {}
+  else try { localStorage.setItem(optional[channel]??environmentKey, String(level)); } catch {}
   window.dispatchEvent(new CustomEvent(changed, { detail: { ...soundLevels(), [channel]: level } }));
 }
 
 export function onSoundLevels(callback) {
-  window.addEventListener(changed, event => callback(event.detail));
+  window.addEventListener(changed, event => {if(event instanceof CustomEvent)callback(event.detail);});
   window.addEventListener('storage', event => {
-    if (event.key === environmentKey || event.key === 'tradecity.voice.volume') callback(soundLevels());
+    if ((event.key&&Object.values(optional).includes(event.key))||event.key === environmentKey || event.key === 'tradecity.voice.volume') callback(soundLevels());
   });
 }
 
-const titles = { voice: 'Voice chat', environment: 'Environment' };
+const titles = { voice: 'Voice chat', environment: 'Environment', commentary:'Game calls', haptics:'Vibration' };
 export function soundSliders() {
   const values = soundLevels();
   return Object.entries(titles).map(([key, title]) => `

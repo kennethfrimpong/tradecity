@@ -1,3 +1,4 @@
+import {pulse} from './game-touch.js';
 import { h } from './business/kit.js';
 import { owareTiming as timing, owareMoveDuration } from './terrace-rules.js';
 
@@ -96,9 +97,19 @@ export function owareBoard(round,seat,playing,move,animate,sound,started=perform
   last.taken.forEach((i,n)=>{
     const when=duration-(last.taken.length-n)*t.bank;
     let count=0;
-    events.push([when,()=>{count=lift(i,true);sound?.('pickup',.45);}],
-      [when+335,()=>{score[last.seat]+=count;stores[last.seat].textContent=score[last.seat];sound?.('bank',.72);}]);
+    events.push([when,()=>{count=lift(i,true);
+        const pit=pits[i].button;
+        pit.dataset.bank='+'+count;
+        pit.animate([{boxShadow:'inset 0 0 0 3px #ffd083'},{boxShadow:'inset 0 0 0 1px transparent'}],{duration:360});
+        sound?.('pickup',.45);}],
+      [when+335,()=>{score[last.seat]+=count;stores[last.seat].textContent=score[last.seat];const step=n+1;
+        const finish=step===last.taken.length&&step>1;
+        if(nowFresh(when+335)){
+          sound?.('bank',.72,{step,finish,pan:(i%6-2.5)*.12*(i<6?1:-1)*(seat===0?1:-1)});
+          if(last.seat===seat&&!board.closest('#table-watch-dialog'))pulse(finish?'score':'step');
+        }}]);
   });
+  const nowFresh=at=>!document.hidden&&performance.now()-started-at<160;
   let cursor=0,then=started,lastSound=-Infinity;
   function frame(now){
     if(!board.isConnected||board.closest('dialog:not([open])'))return;

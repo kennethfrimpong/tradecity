@@ -1,3 +1,4 @@
+import {pulse} from './game-touch.js';
 import {teach} from './first-play.js';
 import { gameLobby,resultAction, resultPresenter } from './match-presentation.js';
 import { h } from './business/kit.js';
@@ -105,6 +106,10 @@ export function createMazeUI({button,dialog,strip,player,send,room,onOpen,onClos
   button.onclick=()=>{notice='';show();if(dialog.open&&!practice&&state.phase!=='running')teach('maze');};
   strip.onclick=()=>{if(!dialog.open&&canOpen())show();};
   dialog.addEventListener('close',onClose);
+  function mark(n){
+    pulse('step');
+    cue?.('streak',{step:n,finish:n===mazeCheckpointCount});
+  }
   function receive(message){
     if(message.t==='maze-board'){
       board=message;
@@ -114,7 +119,8 @@ export function createMazeUI({button,dialog,strip,player,send,room,onOpen,onClos
       notice=message.reason;draw();
     }else if(message.t==='maze-state'){
       const previous=state.phase;
-      if(previous==='running'&&message.collected>state.collected)cue?.('waymark');
+      if(previous==='running'&&message.collected>state.collected)mark(message.collected);
+      if(previous==='running'&&message.phase==='finished')cue?.('game-call',{call:'maze-finish'});
       state={...message,at:performance.now()};
       notice='';
       // The HUD loop pauses while a dialog is open, and the results dialog opens right now,
@@ -133,10 +139,11 @@ export function createMazeUI({button,dialog,strip,player,send,room,onOpen,onClos
         const mark=Math.abs(y)<.55?mazeMarkerAt(x,z,practice.state.marks):-1;
         if(mark>=0&&!(practice.mask&(1<<mark))){
           practice.mask|=1<<mark;
-          cue?.('waymark');
+          mark(practice.state.collected+1);
         }
         practice.state.collected=practice.mask.toString(2).replaceAll('0','').length;
         if(practice.mask===totalMask&&atMazeFinish(x,z)){
+          cue?.('game-call',{call:'maze-finish'});
           practice.state.phase='finished';practice.state.ms=now-practice.start;
           if(canOpen())show();
         }

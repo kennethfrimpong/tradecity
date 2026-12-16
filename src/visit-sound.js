@@ -1,5 +1,6 @@
+import {gameAnnouncer} from './game-calls.js';
 import {createHuntScore} from './hunt-score.js';
-import { onSoundLevels, soundLevels } from './sound-levels.js';
+import { gameLevel, onSoundLevels, soundLevels } from './sound-levels.js';
 import manifest from './sound-manifest.json';
 import { LINES } from './voice-lines.js';
 import { nearbyVoiceGain } from './voice-distance.js';
@@ -51,6 +52,22 @@ const PILOLO_RECORDINGS={lift:'pilolo-camera-lift',reveal:'pilolo-area-reveal',c
 const TONES = { radio: [280, 3000], speaker: [90, 8000], pa: [110, 5200], shop: [140, 4600], performance: [55, 12000] };
 
 export function createVisitSound() {
+  const pickCall=gameAnnouncer();
+  const quiet=()=>document.hidden||document.querySelector('[data-voice-state="speaking"]');
+  function callGame(event){
+    if(!enabled||context?.state!=='running'||!event||quiet()||!gameLevel('commentary'))return;
+    const t=performance.now();
+    const key=pickCall(event,clip,t);
+    if(!key)return;
+    const panel=document.querySelector('dialog[open]:has(.rec-match,.sport-scene)');
+    void load(key).then(list=>{
+      if(!list||performance.now()-t>540||quiet()||panel&&!panel.open||!enabled)return;
+      const gain=gameLevel('commentary')/100;
+      // The stored Ludo take has a pause after “Back to the yard”. Leave
+      // the second sentence out so it doesn't cover the next player's turn.
+      if(gain)play(key,{gain,limit:key==='game-commentator-setback'?1.84:undefined});
+    });
+  }
   let huntScore, context, output, beds, sfx, world, muffle, noise, fallback, musicBus;
   let environment = soundLevels().environment / 100;
   onSoundLevels(levels => { environment = levels.environment / 100; mix(); });
@@ -208,7 +225,7 @@ export function createVisitSound() {
   }
 
   let talking = null;
-  function play(name, { gain = 1, rate = 1, pan = 0, bus = sfx, solo = false, take } = {}) {
+  function play(name, { gain = 1, rate = 1, pan = 0, bus = sfx, solo = false, take, limit } = {}) {
     if (!enabled || context?.state !== 'running') return false;
     const loaded = buffers.get(name);
     if (!loaded) { if (clip(name)) load(name); return false; }
@@ -220,7 +237,8 @@ export function createVisitSound() {
       level.gain.value = gain * (LEVELS[name] ?? (LINES[name] ? LEVELS.voice : .7));
       panner.pan.value = pan;
       source.connect(level).connect(panner).connect(bus);
-      source.start();
+      if(limit)source.start(0,0,limit);
+      else source.start();
       recent.push(name); if (recent.length > 24) recent.shift();
       // A new line of dialogue cuts off the one before it.
       if (solo) { try { talking?.stop(); } catch {} talking = source; }
@@ -314,6 +332,7 @@ export function createVisitSound() {
     source.playbackRate.value = rate;
     filter.type = 'lowpass';
     filter.Q.value = .55;
+    if(name.startsWith('game-commentator-'))strength*=gameLevel('commentary')/100;
     const voice = {name, source, position, blocked, strength, ceiling, checkAt:0, muffled:false, gain:level.gain, pan:panner.pan, cutoff:filter.frequency};
     mixSpeech(voice, context.currentTime, true);
     filter.connect(level).connect(panner).connect(output);
@@ -533,6 +552,11 @@ export function createVisitSound() {
   function golfSound(kind,strength=.6,pan=0) {
     if (!enabled || context?.state !== 'running') return;
     const level=Math.max(.05,Math.min(1,strength));
+    const recorded='impact-golf-'+kind;
+    if(clip(recorded)){
+      if(ready.has(recorded)&&play(recorded,{gain:level,pan,rate:spread(.97,1.03)}))return;
+      void load(recorded);
+    }
     const white=whiteNoise();
     const now=context.currentTime;
     const panner=context.createStereoPanner();panner.pan.value=Math.max(-1,Math.min(1,pan));panner.connect(sfx);
@@ -629,8 +653,12 @@ export function createVisitSound() {
   // takes (game-pool-*) are used once they exist; until then each one is synthesised.
   const poolClips={ball:'game-pool-ball',kiss:'game-pool-kiss',break:'game-pool-break',rail:'game-pool-cushion',
     rattle:'game-pool-rattle',pocket:'game-pool-pocket',cue:'game-pool-cue',rack:'game-pool-rack'};
-  function oware(kind,strength){
+  function oware(kind,strength,chain){
     if(!enabled||context?.state!=='running')return;
+    if(chain){
+      playFeedbackSound(context,sfx,'seeds',chain);
+      if(chain.finish)callGame('oware-chain');
+    }
     const now=context.currentTime,wood=kind==='wood'||kind==='bank',pickup=kind==='pickup';
     const count=pickup?4:kind==='bank'?3:1;
     for(let i=0;i<count;i++){
@@ -735,7 +763,9 @@ export function createVisitSound() {
   }
   function feedback(cue,options) {
     if (!enabled || context?.state !== 'running') return;
-    if(cue!=='countdown')duckAmbience(.36);
+    if(options?.call)callGame(options.call);
+    if(cue==='game-call')return;
+    if(!['counter','countdown','jump-chain'].includes(cue))duckAmbience(.36);
     playFeedbackSound(context,sfx,cue,options);
     rememberCue('feedback-'+cue);
   }
@@ -993,7 +1023,7 @@ export function createVisitSound() {
     wantsSound: () => { try { return localStorage.getItem(PREF) !== 'off'; } catch { return true; } },
     enable: () => setEnabled(true),
     toggle: () => setEnabled(!enabled),
-    sportBus:()=>enabled&&context?.state==='running'?{context,bus:sfx,clip,ready,load,play,playAt}:null,
+    sportBus:()=>enabled&&context?.state==='running'?{context,bus:sfx,clip,ready,load,play,playAt,callGame,feedback}:null,
     get enabled() { return enabled; },
     interruptSpeech,
     setAdMuted(muted) { adMuted=muted; mix(); },

@@ -16,7 +16,10 @@
   #terrace-dialog .ludo-tray[data-ready] .ludo-flight{display:none}
 }
 #terrace-dialog .ludo-controls .ludo-moves{display:flex;gap:6px;flex:0 1 auto;flex-wrap:nowrap;align-items:center}
-#terrace-dialog .ludo-moves button.ludo-token{width:38px;height:40px;font-size:15px}
+#terrace-dialog .ludo-moves button.ludo-token{width:46px;height:46px;font-size:15px}
+#terrace-dialog .ludo-controls:has(.ludo-moves[data-choosing]) .ludo-tray{display:none}
+#terrace-dialog .ludo-controls .ludo-moves[data-choosing]{margin-inline:auto;justify-content:center;flex-wrap:wrap;gap:4px}
+#terrace-dialog .ludo-moves[data-choosing] button.rec-control{min-width:48px;min-height:46px}
 #terrace-dialog .ludo-moves button.rec-control{font-size:12px;min-height:42px;padding:3px 6px}
 #terrace-dialog .ludo-moves .rec-color-1{color:#170d05}
 #terrace-dialog .ludo-controls:has(.ludo-moves) .ludo-roll{font-size:12px;padding:0}
@@ -27,10 +30,20 @@
 .ludo-board .ludo-step::before{content:"";width:31%;aspect-ratio:1;border-radius:50%;background:#57380d;box-shadow:0 0 0 1px #fff7cc}
 .ludo-board .ludo-step[data-reverse=true]::before{background:#9f1946}
 .ludo-board button.ludo-end{touch-action:manipulation;line-height:1;background:#114132;color:white;border:2px solid #77ff9c;border-radius:50%;box-shadow:0 0 0 1px #0d3024,0 2px 6px #0006;z-index:4}
-.ludo-board button.ludo-end[data-count="2"]{font-size:clamp(8px,2.1vw,11px)}
-.ludo-board button.ludo-end:is([data-count="3"],[data-count="4"]){grid-template-columns:repeat(2,1fr);font-size:clamp(7px,1.6vw,10px);line-height:.95}
+.ludo-board button.ludo-end:not([data-count="1"]){
+  container-type:inline-size;grid-template-columns:repeat(2,minmax(0,1fr));align-content:center;
+  border-radius:27%;border-width:1px;letter-spacing:0
+}
+.ludo-mini{display:grid;place-items:center;pointer-events:none;width:96%;aspect-ratio:1;border-radius:50%;
+  background:#fffbec;color:#112b27;font:850 clamp(7px,44cqi,14px)/1 system-ui;font-variant-numeric:tabular-nums}
+.ludo-board button.ludo-end[data-count="2"] .ludo-mini{width:calc(100% + .75px);font-size:clamp(8px,48cqi,15px)}
+.ludo-board button.ludo-end[data-count="2"] .ludo-mini:first-child{justify-self:end;margin-right:3%}
+.ludo-board button.ludo-end[data-count="2"] .ludo-mini:last-child{justify-self:start;margin-left:3%}
+.ludo-board button.ludo-end[data-count="3"] .ludo-mini:last-child{grid-column:span 2;width:48%}
+.ludo-board button.ludo-end[aria-expanded=true]{outline:3px solid #ffdc42;outline-offset:1px;z-index:5}
+.ludo-path:has([aria-expanded=true]) button.ludo-end:not([aria-expanded=true]){opacity:.6}
 .ludo-board button.ludo-end[data-take=true]{background:#871d23;border-color:#ffb8ac}
-.ludo-burst{position:absolute;left:clamp(14%,calc((var(--x) + .5)*100%/15),86%);top:calc(var(--y)*100%/15);z-index:10;pointer-events:none;padding:4px 9px;color:white;background:#162531;border-radius:8px;opacity:0;font:bold 14px system-ui;animation:piece-burst .82s ease-out}
+.ludo-burst{position:absolute;left:clamp(14%,calc((var(--x) + .5)*100%/15),86%);top:calc(var(--y)*100%/15);z-index:10;pointer-events:none;padding:4px 9px;color:white;background:#162531;border-radius:8px;opacity:0;font:bold 14px system-ui;animation:piece-burst .66s ease-out}
 @keyframes piece-burst{0%{transform:translate(-50%,0) scale(.75)}25%,65%{transform:translate(-50%,-100%);opacity:1;box-shadow:0 0 0 3px #ffc939}100%{transform:translate(-50%,-150%);box-shadow:0 0 0 14px transparent}}
 @media(prefers-reduced-motion:no-preference){
 .match-player[data-emotion=win] .match-face{animation:face-lift .42s ease-in-out 2 alternate}
@@ -75,3 +88,19 @@
 .match-result-hero[data-game=chess]{border-bottom:8px solid;border-image:repeating-linear-gradient(90deg,#fff 0 12px,#241d32 12px 24px) 1}
 .match-result-hero[data-game=oware]{background:repeating-linear-gradient(4deg,#0001 0 2px,transparent 2px 6px),#71401d;color:white}
 .match-result-hero[data-game=golf]{background:repeating-linear-gradient(115deg,#165238 0 34px,#1e6044 34px 68px);color:white}
+
+.ludo-board .counter-track,.ludo-board .counter-spark{
+ position:absolute;left:calc(var(--x)*100%/15);top:calc(var(--y)*100%/15);width:calc(100%/15);aspect-ratio:1;
+ pointer-events:none;box-sizing:border-box;border-radius:50%;z-index:0;background:var(--ink);opacity:.2;
+ animation:counter-track .54s ease-out var(--at) forwards}
+.ludo-board .counter-track[data-final=true]{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--ink)}
+@keyframes counter-track{0%{opacity:.72}100%{transform:scale(.5);opacity:0}}
+.ludo-board .counter-spark{border:3px solid #ffd76e;z-index:7;opacity:0;background:none;animation:counter-spark .55s ease-out}
+.ludo-board .counter-spark::after{content:'';position:absolute;inset:44%;border-radius:50%;box-shadow:0 -15px #fff,11px -11px #ffbb33,15px 0 white,11px 11px #ffbb33,0 15px #fff,-11px 11px #ffbb33,-15px 0 #fff,-11px -11px #ffbb33}
+@keyframes counter-spark{0%{opacity:1;transform:scale(.78)}100%{opacity:0;transform:scale(2.3)}}
+.oware-pit[data-bank]::after{content:attr(data-bank);position:absolute;inset:0;display:grid;place-items:center;font:800 1.05rem system-ui;color:#ffda92;animation:pits-bank .45s ease-out both}
+@keyframes pits-bank{from{opacity:1}to{opacity:0;transform:translateY(-28%)}}
+@media(prefers-reduced-motion:reduce){
+ .ludo-board .counter-spark,.ludo-board .counter-track{display:none}
+ .ludo-board .ludo-burst{opacity:1;transform:translate(-50%,-100%);animation:none}
+}

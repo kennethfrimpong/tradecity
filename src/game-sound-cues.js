@@ -1,3 +1,4 @@
+import {impactNotes} from './impact-score.js';
 export const resultSoundSets = {
   courtyard: {label:'Courtyard',description:'Dry wooden notes and a low drum.',wave:'triangle',outcomes:{
     win:[[0,58,.20,.11],[.11,65,.21,.095],[.22,70,.26,.09],[.34,74,.46,.07],[.34,46,.28,.09,'sine']],
@@ -62,7 +63,7 @@ const frequency = note => 440 * 2 ** ((note - 69) / 12);
 export function selectedResultSound() {
   try {
     const key = localStorage.getItem(preference);
-    return Object.hasOwn(resultSoundSets,key) ? key : 'arcade';
+    return key&&Object.hasOwn(resultSoundSets,key) ? key : 'arcade';
   } catch { return 'arcade'; }
 }
 
@@ -120,7 +121,9 @@ export function playPiloloSound(context,bus,cue,count=1) {
   'sine',pickup?.009:cue==='whistle'?.03:.045);
 }
 
-export function playFeedbackSound(context,bus,cue,{pan=0,band=0}={}) {
+export function playFeedbackSound(context,bus,cue,{pan=0,band=0,step=1,finish=false,delay=0}={}) {
+  const melody=impactNotes(cue,step,finish);
+  if(melody)return playNotes(context,bus,delay?melody.map(([t,...rest])=>[t+delay,...rest]):melody,'sine',.004,pan);
   if(cue.startsWith('seek-signal-')||cue==='seek-danger'){
     const level=.03+.017*band;
     const midi=hz=>69+12*Math.log2(hz/440);
@@ -131,6 +134,7 @@ export function playFeedbackSound(context,bus,cue,{pan=0,band=0}={}) {
   return playNotes(context,bus,feedbackSounds[cue],'sine',.025);
 }
 
+/** @param {(name:string, options?:object)=>void} [cue] */
 export function matchFeedback(cue = () => {}) {
   let roundKey, turn, foul, seconds, revision;
   return {
@@ -142,9 +146,12 @@ export function matchFeedback(cue = () => {}) {
       const step=revision!==undefined&&revision!==state.revision?state.last:null;
       const special=step?.seat===seat&&(step.promotes||step.promotion||step.home?'promotion':
         step.captured||step.captures||step.taken?.length?'capture':null);
-      if(fault!==null&&fault!==foul&&state.turn===seat)cue('foul');
-      else if(special&&state.game!=='ludo')cue(special);
-      else if(state.turn===seat&&turn!==seat)cue('turn');
+      const replay=(step?.index!=null&&state.game==='ludo')||(step?.before&&state.game==='oware');
+      if(!replay&&fault!==null&&fault!==foul&&state.turn===seat)cue('foul');
+      else if(!replay&&step?.captures>1&&state.game==='dame'){
+        for(let n=0;n<step.captures;n++)cue('jump-chain',{step:n+1,finish:n+1===step.captures,delay:n*.42,call:n===0?'dame-chain':null});
+      }else if(!replay&&special&&state.game!=='ludo')cue(special);
+      else if(!replay&&state.turn===seat&&turn!==seat)cue('turn');
       if(state.turn!==turn)seconds=undefined;
       turn=state.turn;foul=fault;revision=state.revision;
     },

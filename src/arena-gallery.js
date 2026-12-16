@@ -1,3 +1,5 @@
+import { stationContact } from './arcade-contact.js';
+import { pulse } from './game-touch.js';
 import {arcadeMotion,dartNumbers} from './arcade-motion.js';
 import {flourish} from './finish-flourish.js';
 import {eastField} from './east-field-view.js';
@@ -217,10 +219,42 @@ export function playStation(scene,dialog,station,audio,resultMusic,match){
   const call=document.createElement('div');call.className='sport-call';dialog.firstChild.append(call);
   const meter=document.createElement('progress');meter.max=1;meter.hidden=!(basket);
   meter.style.cssText='width:140px;accent-color:#42f0ac;vertical-align:middle';info.after(meter);
-  const sound=id=>{
-    const type=id==='point'?'game-activity-found':id==='rail'||id==='miss'?'game-pool-cushion':'game-pool-ball';
-    audio()?.play(type,{gain:id==='point'?.55:.29,rate:tennis?1.46:soccer?.84:basket?.68:1});
-  };
+  let streak=0,rally=0,lastBeatScore=-1,contactAt=-Infinity,shooter=-1;
+  const chain=document.createElement('span');
+  chain.className='sport-chain';info.after(chain);
+  function score(good){
+    if(match&&match.mine<0)return;
+    const a=audio();
+    const long=tennis&&rally>=6;
+    streak=good?streak+1:0;
+    if(good){
+      pulse('score');
+      if(basket)stationContact(a,k,'point');
+      a?.feedback('streak',{step:streak,finish:streak===5,
+        call:long?'tennis-rally':!tennis&&streak===3?k+'-streak':null});
+    }else a?.feedback('foul',{call:long?'tennis-rally':null});
+    chain.textContent=long?rally+' returns':streak>1?'× '+streak+' streak':'';
+    if(chain.textContent&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
+      chain.animate([{opacity:.25,transform:'scale(.92)'},{opacity:1,transform:'scale(1.07)',offset:.54},{transform:'scale(1)'}],{duration:310});
+    rally=0;
+  }
+  function sound(id){
+    const a=audio();
+    if(id==='point'||id==='miss'){
+      if(darts)stationContact(a,k,'board');
+      if(match&&(basket||darts)){
+        const e=match.state.last;
+        if(shooter===match.mine)score(basket?e?.made:!e?.bust&&e?.value>0);
+        return;
+      }
+      score(id==='point');return;
+    }
+    if(tennis&&id==='hit')rally++;
+    const now=performance.now();
+    if(id==='rail'&&now-contactAt<65)return;
+    contactAt=now;
+    stationContact(a,k,id,Math.min(.65,Math.max(-.65,s.p.x*.62)));
+  }
   let s=arcadeMotion(k,sound),pressed=null,finger,finished=false,bank=0;
   const rods=soccer?s.rods.map(row=>{
     const group=new T.Group();root.add(group);
@@ -281,7 +315,12 @@ export function playStation(scene,dialog,station,audio,resultMusic,match){
         }
         s.active=s.rods.filter(r=>r.cpu===second).sort((a,b)=>Math.abs(a.z-s.p.z)-Math.abs(b.z-s.p.z))[0];
       }
-      if(view.hit!==lastHit){lastHit=view.hit;sound(view.delay?'point':'hit');}
+      if(view.hit!==lastHit){
+        lastHit=view.hit;
+        if(frame.scores[match.mine]!==s.score||frame.scores[1-match.mine]!==s.cpu)
+          score(frame.scores[match.mine]>s.score);
+        else if(!view.delay)sound(view.contact||'hit');
+      }
       s.score=frame.scores[match.mine];s.cpu=frame.scores[1-match.mine];
       s.strike=view.strike[match.mine];return;
     }
@@ -289,12 +328,17 @@ export function playStation(scene,dialog,station,audio,resultMusic,match){
       s.turn=Math.max(0,Math.min(4,Math.floor(elapsed/pulseInterval)));
       s.p.x=pulsePosition(s.turn,Math.max(0,elapsed)%pulseInterval);
       s.p.y=1.76;s.p.z=-.62;s.remaining-=dt;
-      if(s.score!==frame.scores[match.mine])sound('point');
+      if(s.score!==frame.scores[match.mine]){
+        if(lastBeatScore+1!==lastBeat)streak=0;
+        lastBeatScore=lastBeat;
+        sound('point');
+      }else if(s.turn>lastBeatScore+1&&streak){streak=0;chain.textContent='';}
       s.score=frame.scores[match.mine];return;
     }
     const e=frame.last;
     if(e&&lastEvent!==e.id){
-      lastEvent=e.id;pressed=null;
+      lastEvent=e.id;pressed=null;shooter=e.seat;
+      if(e.miss&&e.seat===match.mine){streak=0;chain.textContent='';}
       s=arcadeMotion(k,sound);s.turn=e.number;
       if(basket&&!e.miss){
         s.clock=e.elapsed;s.p.x=e.x*.65;s.p.y=1.36;s.p.z=-.91;s.fire(e.power,e.flick);
@@ -314,7 +358,7 @@ export function playStation(scene,dialog,station,audio,resultMusic,match){
   }
   function down(){
     if(match&&!match.ready)return;
-    if(s.done){s=arcadeMotion(k,sound);finished=false;return;}
+    if(s.done){streak=rally=0;chain.textContent='';s=arcadeMotion(k,sound);finished=false;return;}
     if(basket||darts){if(!s.shot&&s.delay<=0)pressed=s.clock;return;}
     play();
   }

@@ -1,3 +1,4 @@
+import {pulse} from './game-touch.js';
 import {teach} from './first-play.js';
 import {arenaSession} from './arena-session.js';
 import {stationNear,playStation} from './arena-gallery.js';
@@ -140,6 +141,12 @@ export function createParkEventUI({localPieces,watchMatch,button,dialog,strip,co
   const aim={angle:0,power:56,pocket:null,cue:null};
   const result=resultPresenter(resultMusic);
   const feedback=matchFeedback(cue);
+  function pickedStick(view){
+    piloloSound?.(piloloComplete(view)?'all-sticks':'collect',view.score[0]);
+    if(view.score[0]===view.sticks.length-1)cue?.('game-call',{call:'pilolo-last'});
+    pulse('score');
+  }
+  let potRevision=-1;
   let selectDame=[],selectDomino=null,offset=0,botAt=0,offlineView,drawnRevision=0;
   let worldScene,findRoute,piloloVisuals,rivalActor,rivalLoading=false,rivalRoute=null,rivalStarted=null;
   const target=new THREE.Vector3();
@@ -179,7 +186,7 @@ export function createParkEventUI({localPieces,watchMatch,button,dialog,strip,co
     golfView?.dispose();golfView=null;
     confirmUntil=0;pool.reset();npcPlan=null;
     if(selected==='eight-ball'&&offline)poolStance?.(null,false);
-    Object.assign(aim,{angle:0,power:selected==='mini-golf'?73:selected==='eight-ball'?88:56,pocket:null,cue:null});board=null;active=null;offline=null;offlineView=null;difficulty=null;recommendation=null;notice='';selectDame=[];selectDomino=null;drawnRevision=0;};
+    Object.assign(aim,{angle:0,power:selected==='mini-golf'?73:selected==='eight-ball'?88:56,pocket:null,cue:null});board=null;active=null;offline=null;offlineView=null;difficulty=null;recommendation=null;notice='';selectDame=[];selectDomino=null;potRevision=-1;drawnRevision=0;};
   const missed=()=>{notice='The round is waiting for a room connection.';draw();};
   const names=()=>active?.names??(offline?.mode==='npc'?['You',parkOpponent[selected]]:['You']);
   const start=next=>{
@@ -256,9 +263,22 @@ export function createParkEventUI({localPieces,watchMatch,button,dialog,strip,co
   function match(){
     const view=playState(), seat=active?.seat??0, playing=view.winner===null;
     const animate=drawnRevision!==view.revision;
+    if(animate&&playing&&view.last){
+      if(selected==='dominoes'&&view.last.tile&&view.counts?.[view.last.seat]===1)
+        cue?.('promotion',{call:'dominoes-last'});
+      if(selected==='dots'&&view.last.points>0){
+        cue?.('streak',{step:view.last.points,finish:view.last.points===2,call:view.last.points===2?'dots-chain':null});
+        if(seat===view.last.seat)pulse('score');
+      }
+    }
     if(selected==='eight-ball'&&(playing||pool.busy())&&tab==='play'){
       drawnRevision=view.revision;
       pool.update(view,{seat:active?.seat??0,move,names:names(),settled:()=>draw()});
+      if(!pool.busy()&&view.last&&!view.last.foul&&view.last.potted?.length>0&&potRevision!==view.revision){
+        potRevision=view.revision;
+        cue?.('streak',{step:view.last.potted.length,call:'pool-pot'});
+        if(view.last.seat===seat)pulse('score');
+      }
       if(!pool.busy())feedback.update(offline??active?.roundKey,view,seat);
       return pool.element;
     }
@@ -434,7 +454,7 @@ export function createParkEventUI({localPieces,watchMatch,button,dialog,strip,co
     const index=stickNear(state);
     if(index<0)return;
     if(offline){
-      if(takeStick(offline,index,Date.now()))piloloSound?.(piloloComplete(offline)?'all-sticks':'collect',offline.score[0]);
+      if(takeStick(offline,index,Date.now()))pickedStick(offline);
     }else request('stick',{index});
   }
   const stickNear=state=>Math.abs(player.y)<.55?state.sticks.findIndex(([x,z],i)=>!(state.found&(1<<i))&&
@@ -687,7 +707,7 @@ export function createParkEventUI({localPieces,watchMatch,button,dialog,strip,co
           const previous=active?.phase;
           const previousHunt=active?.roundKey===message.roundKey&&active?.game==='pilolo'?active.state:null;
           if(previousHunt&&message.state?.score?.[0]>previousHunt.score[0]){
-            piloloSound?.(piloloComplete(message.state)?'all-sticks':'collect',message.state.score[0]);
+            pickedStick(message.state);
           }
           if(message.phase==='playing'&&previous!=='playing')board=null;
           active=message;selected=message.game;mode=message.mode;tableId=message.table;

@@ -1,3 +1,4 @@
+import {pulse as feel} from './game-touch.js';
 import {captureReplay} from './hunter-finish.js';
 import {teach} from './first-play.js';
 import * as THREE from 'three';
@@ -64,11 +65,13 @@ export function createHideSeekUI({avatar,button,dialog,hud,blind,player,send,roo
   edge.append(h('i.hunt-bearing'));
   document.body.append(edge);
   const intervals=[1140,880,650,490,350];
-  let replay,fx,nextPulse=0,urgent='',urgentUntil=0;
+  let danger=false,replay,fx,nextPulse=0,urgent='',urgentUntil=0;
   function pulse(now,me){
     const visible=state.phase==='seeking'&&!watching()&&!dialog.open&&!replay&&now<trailAt&&trail?.band!=null;
     edge.hidden=!visible;
-    if(!visible){nextPulse=0;return '';}
+    if(!visible){danger=false;nextPulse=0;return '';}
+    if(!me&&danger&&trail.band<=1){cue?.('escape',{call:'hunter-escape'});danger=false;}
+    if(!me&&trail.band>=3)danger=true;
     const d=trail.bearing*Math.PI/4-player.yaw;
     const dir=(Math.round(d*4/Math.PI)%8+8)%8;
     const {band}=trail;
@@ -85,6 +88,7 @@ export function createHideSeekUI({avatar,button,dialog,hud,blind,player,send,roo
     }
     if(now>=nextPulse&&!dialog.open&&!document.hidden){
       cue?.(me?'seek-signal-'+band:'seek-danger',{pan:.7*Math.sin(dir*Math.PI/4),band});
+      if(band>=3)feel('danger');
       nextPulse=now+intervals[band];
     }
     const level=trail.vertical>0?' · Above':trail.vertical<0?' · Below':'';
@@ -408,7 +412,7 @@ export function createHideSeekUI({avatar,button,dialog,hud,blind,player,send,roo
         if(nextForm&&hunter()&&nextForm.size!==hunter().size)cue?.(nextForm.size==='big'?'seek-grow':'seek-shift');
         if(state?.phase==='hiding'&&event.phase==='seeking')cue?.('seek-start');
         if(state?.phase==='seeking'&&event.phase==='seeking'){
-          if(state.role==='hider'&&event.role==='watching')cue?.('tagged');
+          if(state.role==='hider'&&event.role==='watching'){cue?.('tagged',{call:'hunter-caught'});feel('capture');}
           if(state.role==='seeker'&&event.remaining<state.remaining)cue?.('tag-hit');
         }
         if(event.phase!=='seeking')tagReady=false;

@@ -1,5 +1,5 @@
 import { diceFlick,diceToss,warmLudoDice } from '../src/ludo-dice-physics.js';
-import { boardReaction, boardSound } from '../src/recreation-sound.js';
+import { boardReaction, boardSound, contactDelay } from '../src/recreation-sound.js';
 // TradeCity rooms: a small WebSocket relay for players walking the same copy of Mango Junction.
 //
 // The server knows nothing about the game beyond where people are. Each player sends where they
@@ -422,8 +422,9 @@ async function worker() {
     const effect=state?boardSound(game,state):null;
     const reaction=state?boardReaction(game,state):'start';
     if(!effect&&!reaction)return;
+    const delay=contactDelay(game,state);
     for(const p of room.players.values()){
-      if(p.name&&!huntActive(p))send(p.socket,{t:'chair-audio',table,effect,reaction});
+      if(p.name&&!huntActive(p))send(p.socket,{t:'chair-audio',table,effect,reaction,delay});
     }
   }
   const audience=createTableAudience(send,{isolated:huntActive});

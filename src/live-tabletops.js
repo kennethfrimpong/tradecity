@@ -2,7 +2,7 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { parkGameTables, parkGamePlace } from './accra-park-layout.js';
 import { chessManModels } from './chess-men.js';
-import { ludoRoute, ludoCell, ludoDuration, newTableGame, tableSnapshot, owareTiming, owareMoveDuration } from './terrace-rules.js';
+import { ludoRoute, ludoCell, ludoTravel, ludoDuration, newTableGame, tableSnapshot, owareTiming, owareMoveDuration } from './terrace-rules.js';
 import { initDame } from './park-table-rules.js';
 import { dotsEdges } from './dots-rules.js';
 import { diceToss } from './ludo-dice-physics.js';
@@ -13,6 +13,10 @@ const clamp=t=>Math.max(0,Math.min(1,t));
 const ease=t=>t*t*(3-2*t);
 const square=s=>s.charCodeAt(0)-97+8*(8-Number(s[1]));
 const cell=(index,n,side)=>[(index%n-(n-1)/2)*.647/n*side,(Math.floor(index/n)-(n-1)/2)*.647/n*side];
+// Seven segment enamel numbers share the existing instanced draw calls.
+const digits=['bc','abdeg','abcdg','bcfg'];
+/** @type {Array<[string, number, number]>} */
+const segments=[['a',0,-1],['b',1,-.5],['c',1,.5],['d',0,1],['e',-1,.5],['f',-1,-.5],['g',0,0]];
 const token=(seat,value,i)=>ludoCell(seat,value,i).map(v=>(v-7)*.043);
 
 const pipSets=[[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]];
@@ -154,24 +158,28 @@ export function createTabletops(scene,player){
       const [x,z]=target!=null?pit(target):jump(pit(last.trail[k-1]??last.index),pit(last.trail[k]),(elapsed-timing.pickup-k*timing.between+270)/270);
       reach(x,z,.992);
     }else if(t.id==='ludo'){
-      const stacks=new Map();
+      const stacks=new Map(),travel=ludoTravel(last);
       state.tokens.forEach((tokens,s)=>tokens.forEach((v,i)=>{
+        if(v===56&&!(moving&&last.seat===s&&last.index===i&&elapsed<=travel+200))return;
         let [x,z]=token(s,v,i),lift=0;
         if(moving&&last.seat===s&&last.index===i){
-          const step=last.from===-1?530:245;
-          const path=ludoRoute(last),n=Math.min(path.length-2,Math.floor(elapsed/step));
-          [x,z,lift]=jump(token(s,path[n],i),token(s,path[n+1],i),elapsed/step-n,.047);
+          const path=ludoRoute(last),step=travel/(path.length-1),n=Math.min(path.length-2,Math.floor(elapsed/step));
+          [x,z,lift]=jump(token(s,path[n],i),token(s,path[n+1],i),elapsed/step-n,last.from===-1?.047:.019);
         }
         const back=moving&&last.returns?.find(r=>r.index===i&&r.seat===s);
         if(back){
-          const f=(elapsed-entry.duration+715)/560;
+          const f=(elapsed-travel)/530;
           [x,z,lift]=jump(token(s,back.from,i),[x,z],f,.13);
         }
         const key=x+','+z,level=stacks.get(key)??0;
         stacks.set(key,level+1);
-        const y=.834+lift+level*.018;
-        put('disc',colors[s],x,y,z,.036,.023,.036);
-        put('seed',colors[s],x,y+.02,z,.024,.029,.024);
+        const y=.828+lift+level*.014;
+        put('disc',colors[s],x,y,z,.038,.012,.038);
+        put('disc',ivory,x,y+.006,z,.032,.001,.032);
+        put('disc',colors[s],x,y+.0066,z,.029,.001,.029);
+        for(const [part,dx,dz] of segments)if(digits[i].includes(part)){
+          put('box',s===1?ink:ivory,x+dx*.0046,y+.0073,z+dz*.008,dx?.0026:.011,.0006,dx?.009:.0024);
+        }
       }));
       if(entry?.frames){
         const f=(moving?clamp(elapsed/(last.launch.duration??1150)):1)*(entry.frames.length-1);

@@ -1042,7 +1042,7 @@ function chairMessage(message, me) {
   if(message.t==='chair-pieces'){boardWorld?.pieces.receive(message);return;}
   if(me===null)boardWorld?.pieces.reset();
   if(message.t.startsWith('chair-watch-')){tableWatch.receive(message);return;}
-  if(message.t==='chair-audio'){gamesAudio?.board(message.table,message.effect,message.reaction);return;}
+  if(message.t==='chair-audio'){gamesAudio?.board(message.table,message.effect,message.reaction,message.delay);return;}
   if(message.t==='chair-note'){
     if(pendingPractice)terrace.receive({t:'table-note',reason:message.reason});
     pendingPractice=null;

@@ -79,20 +79,23 @@
 .ludo-yard {width:40%;height:40%}
 .ludo-goal {width:20%;height:20%;pointer-events:none}
 .ludo-goal img {width:55%;height:55%}
-.ludo-position .ludo-token{--piece:var(--ink);filter:drop-shadow(0 1px 1.5px #000b)}
-.ludo-position .rec-color-1 .ludo-pawn{color:#181108;text-shadow:none}
-.ludo-position .ludo-pawn{box-shadow:inset 0 1px 1px #ffedb293,0 0 0 1px #fff9}
-.ludo-position {margin-left:calc(var(--stack)*2px);margin-top:calc(var(--stack)*2px);pointer-events:none}
-.ludo-position:has(button) {z-index:2}
-.ludo-token {width:86%;height:92%;min-width:0;min-height:0;position:relative;isolation:isolate;display:grid;place-items:center;
-  color:#fff;border:0;border-radius:50%;background:transparent;padding:0;font:800 clamp(.52rem,2.15vw,.73rem)/1 system-ui}
-.ludo-token::before,.ludo-pawn::before{content:'';position:absolute;inset:auto 0 4% 0;height:47%;border-radius:50%;border:1px solid #302522;
-  background:linear-gradient(0deg,#241d2399,transparent 62%),var(--piece);box-shadow:0 2px 2px #29201391;z-index:-1}
-.ludo-pawn{width:77%;height:80%;padding-bottom:3%;border-radius:48% 52% 40% 40%;display:grid;place-items:center;
-  background:linear-gradient(147deg,#fff8d050,transparent 51%,#23172473 98%),var(--piece);
-  border:1px solid #302522;box-shadow:inset 0 1px 1px #ffedb293;text-shadow:0 1px 1px #211d20}
-.ludo-pawn::before{inset:auto 10% 23% 10%;height:42%;box-shadow:none}
-button.ludo-token {pointer-events:auto;cursor:pointer;outline:2px solid #49331c;outline-offset:0;touch-action:manipulation;background:#ffebaf9c}
+.ludo-position{margin-left:calc(var(--stack)*1px);margin-top:calc(var(--stack)*-2px);pointer-events:none;container-type:inline-size}
+.ludo-position:has(button){z-index:2}
+.ludo-token{display:grid;place-items:center;position:relative;width:100%;height:100%;min-width:0;min-height:0;padding:0;
+  background:transparent;border:0;border-radius:50%;font:850 53cqi/1 system-ui;color:white;letter-spacing:0}
+.ludo-token.rec-color-0{--face:#cb3529}
+.ludo-token.rec-color-1{--face:#ffc738;color:#211405}
+.ludo-token.rec-color-2{--face:#05764c}
+.ludo-token.rec-color-3{--face:#166bc2}
+.ludo-pawn{display:grid;place-items:center;position:relative;width:93%;aspect-ratio:1;border-radius:50%;
+  background:linear-gradient(170deg,#ffffff20,transparent 48%,#0001),var(--face);
+  box-shadow:0 1.5px 0 color-mix(in srgb,var(--face) 52%,black),0 2px 3px #100a0799,0 0 0 .7px #191d2c99;
+  font-variant-numeric:tabular-nums;pointer-events:none}
+.ludo-pawn::after{content:'';position:absolute;inset:8%;border-radius:50%;border:1px solid #ffffffbf}
+.ludo-moves .ludo-pawn{width:36px;font-size:18px}
+.ludo-moves .ludo-pawn::after{border-width:1.5px}
+button.ludo-token{pointer-events:auto;cursor:pointer;touch-action:manipulation}
+button.ludo-token:focus-visible{outline:3px solid #fff;box-shadow:0 0 0 5px #141744}
 .ludo-controls,.ludo-moves {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .ludo-die{display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);place-items:center;width:43px;height:43px;flex:0 0 43px;padding:6px;border-radius:9px;
   border:1px solid #af966c;background:linear-gradient(145deg,#fff8e1,#d8be8d);box-shadow:inset 0 0 0 2px #ffedd1,0 3px 0 #7c6048}

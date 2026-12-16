@@ -1,3 +1,11 @@
+import { ludoTravel, owareMoveDuration } from './terrace-rules.js';
+
+export function contactDelay(game,state){
+  if(game==='ludo')return ludoTravel(state?.last);
+  if(game==='oware')return Math.max(0,owareMoveDuration(state?.last)-55);
+  return 0;
+}
+
 export const gameEffects = {
   'game-chess-piece':['One close, soft wooden chess piece set on a varnished wooden board, outdoors, short dry tick, no voice or music.',.6,{variants:3}],
   'game-oware-seeds':['A quick scattering of hard dry seeds into the carved wooden cups of a Ghanaian Oware board, light overlapping clacks, close mic, no voices or music.',1.1,{variants:3}],

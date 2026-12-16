@@ -1,5 +1,6 @@
+import {gameLevel} from './sound-levels.js';
 import { parkGameTables } from './accra-park-layout.js';
-import { boardReaction, boardSound, commentatorLines, gameEffects } from './recreation-sound.js';
+import { contactDelay, boardReaction, boardSound, commentatorLines, gameEffects } from './recreation-sound.js';
 
 export function createParkGameAudio(audio, listener, spectators, rivals, localComment) {
   const lastReaction = new Map();
@@ -11,7 +12,7 @@ export function createParkGameAudio(audio, listener, spectators, rivals, localCo
   function warm() {
     if(warmed||!audio.enabled)return;
     warmed=true;
-    audio.preload(Object.keys(gameEffects));
+    audio.preload(['game-commentator-setback',...Object.keys(gameEffects)]);
   }
   const closeTo = (x,z,range) => Math.abs(listener.y)<1.4&&Math.hypot(listener.x-x,listener.z-z)<range;
   function cue(name, x, z, gain, reach) {
@@ -32,15 +33,20 @@ export function createParkGameAudio(audio, listener, spectators, rivals, localCo
       lastReaction.set(key,now);
       cue('game-crowd-'+kind,x,z, Math.min(.85,.18+total*.085), 13);
     }
-    if(!comment||now-lastComment<(final?3500:12000)||
+    if(!gameLevel('commentary')||!comment||now-lastComment<(final?3500:12000)||
       now-(commentTimes.get(comment)??-Infinity)<(comment==='check'?45000:18000))return;
     lastComment=now;
     commentTimes.set(comment,now);
     if(!localComment?.(key,comment)&&commentatorLines['game-commentator-'+comment]){
-      later(total?670:180,()=>cue('game-commentator-'+comment,x,z, .79, 15));
+      later(total?670:180,()=>cue('game-commentator-'+comment,x,z, .79*gameLevel('commentary')/100, 15));
     }
   }
-  function board(tableId, effect, moment) {
+  function board(tableId, effect, moment, delay=0) {
+    if(delay>0){
+      const at=performance.now()+delay;
+      later(delay,()=>{if(!document.hidden&&performance.now()-at<200)board(tableId,effect,moment);});
+      return;
+    }
     const table=parkGameTables.find(entry=>entry.tableId===tableId);
     if(!table||!closeTo(table.x,table.z,17))return;
     warm();
@@ -60,7 +66,7 @@ export function createParkGameAudio(audio, listener, spectators, rivals, localCo
   }
   return {
     board,
-    local(table,game,round){board(table,boardSound(game,round),boardReaction(game,round));},
+    local(table,game,round){board(table,boardSound(game,round),boardReaction(game,round),contactDelay(game,round));},
     activities({maze,seek}){
       if(!audio.enabled)return;
       highlight('maze',maze.phase,[listener.x,listener.z]);

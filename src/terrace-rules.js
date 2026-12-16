@@ -213,11 +213,15 @@ export function forcedLudoMove(state){
   return {kind:'token',index:first.index,reverse:!!first.reverse};
 }
 
+export function ludoTravel(last){
+  if(last?.index==null)return 0;
+  return last.from===-1?530:245*(ludoRoute(last).length-1);
+}
 export function ludoDuration(last){
   if(!last)return 0;
   if(last.index===undefined)return (last.launch?.duration??1150)+230;
-  const travel=last.from===-1?530:245*(ludoRoute(last).length-1);
-  return travel+(last.captured?560:0)+155;
+  const travel=ludoTravel(last);
+  return travel+(last.captured||last.home?560:0)+155;
 }
 function moveLudo(state, move, roll) {
   if (move.kind === 'roll' && state.die === null) {

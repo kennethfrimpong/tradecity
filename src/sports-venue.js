@@ -1,3 +1,4 @@
+import {pulse} from './game-touch.js';
 import {h} from './business/kit.js';
 import {afterMatch} from './match-offers.js';
 import {flourish} from './finish-flourish.js';
@@ -53,7 +54,7 @@ export function createSportsVenue({dialog,game,drive,move,leave,again,bus,result
   const abort=new AbortController(),opts={signal:abort.signal};
   const held=new Map(),aim={aim:0,hook:0,power:80};
   let state,before,seat,names,updated,release=0,revision=0,finished=false,press,beep,hit=false,impact,ids,angle=0;
-  let charging=null,flagAt,sequence=0;
+  let strikeRun=0,announced=false,charging=null,flagAt,sequence=0;
   const control=cmd=>drive({...cmd,round:state.started,seq:++sequence});
   let auto=false,armed=false,axis=0,steeringFinger,released=false,swept=false;
   const touch=matchMedia('(pointer: coarse)').matches;
@@ -282,7 +283,7 @@ export function createSportsVenue({dialog,game,drive,move,leave,again,bus,result
       state=kart?view:structuredClone(view);seat=index;names=players;updated=performance.now();
 
       if(!kart&&view.last&&revision!==view.revision){
-        revision=view.revision;release=updated;hit=false;awaiting=0;
+        revision=view.revision;release=updated;hit=false;announced=false;awaiting=0;
         released=swept=false;
       }
     },
@@ -290,7 +291,9 @@ export function createSportsVenue({dialog,game,drive,move,leave,again,bus,result
       const now=performance.now(),age=Math.min(.14,(now-updated)/1000),elapsed=(now-release)/1000;
       if(!kart&&charging!==null&&(state.turn!==seat||finished))roll.onpointercancel();
       const busy=!kart&&state.last&&elapsed*1000<state.last.duration;
-      if(kart&&state.cars[seat]?.finish!=null)flagAt??=now;
+      if(kart&&state.cars[seat]?.finish!=null&&flagAt==null){
+        flagAt=now;pulse('home');bus?.()?.callGame?.('kart-finish');
+      }
       const rollout=flagAt===undefined?0:Math.max(0,1-(now-flagAt)/3200);
       if(!finished&&state.winner!==null&&!busy&&!rollout)finish();
       if(!kart&&charging!==null){
@@ -341,8 +344,23 @@ export function createSportsVenue({dialog,game,drive,move,leave,again,bus,result
         if(busy&&!hit&&elapsed>=delivery+(18.29-.19)/(5+state.last.power*.055)){
           hit=true;
           fx.hit(state.last);
+          if(mine&&state.last.label!=='Gutter'&&state.last.label!=='No pins')pulse('score');
         }
-        call.textContent=settled?state.last.label:'';
+        if(settled&&!announced){
+          announced=true;
+          strikeRun=0;
+          for(const n of state.cards[who].flat().reverse()){
+            if(n!==10)break;
+            strikeRun++;
+          }
+          if(state.last.label==='Strike!'||state.last.label==='Spare!'){
+            const strike=state.last.label==='Strike!';
+            const line=!strike?'spare':strikeRun===3?'turkey':strikeRun===2?'double':'strike';
+            bus?.()?.feedback?.('strike',{step:strike?strikeRun+1:1,finish:strike,call:'bowling-'+line});
+            if(mine&&strike)pulse('home');
+          }
+        }
+        call.textContent=settled?(strikeRun===3?'Turkey!':strikeRun===2?'Double!':state.last.label):'';
         help.textContent=busy?'':mine?(padGlyph?'Left stick aim / hook · Hold '+padGlyph(7)+' and release':touch?'Slide to aim · Flick up or hold Roll':'← → aim · ↑ ↓ hook · Hold Roll for power · Space to bowl'):names[who]+' is lining up';
         keys.hidden=!!busy||!mine;roll.disabled=keys.hidden||now<awaiting;
       }

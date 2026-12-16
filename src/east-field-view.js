@@ -1,3 +1,4 @@
+import {pulse} from './game-touch.js';
 import * as T from 'three';
 import {fieldX,fieldZ,distances,fieldRound} from './east-field.js';
 import {flourish} from './finish-flourish.js';
@@ -174,7 +175,10 @@ export function eastField(scene,dialog,audio,music,match){
         const hit=round.land(endX,endY)??match?.state.last;
         phase='impact';a=0;
         set(call,hit.score?hit.score===10?'10 · Gold':'+'+hit.score:'Miss');
-        audio()?.play(hit.score?'game-pool-ball':'game-pool-cushion',{rate:.72,gain:.68});
+        if(hit.score){
+          audio()?.feedback?.('streak',{step:Math.ceil(hit.score/2),finish:hit.score===10,call:hit.score===10?'archery-ten':null});
+          if(!match||match.state.last?.seat===match.mine)pulse(hit.score===10?'home':'score');
+        }else audio()?.feedback?.('foul');
         status();
       }
     }else{

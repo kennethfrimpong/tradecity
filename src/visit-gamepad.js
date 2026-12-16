@@ -1,3 +1,4 @@
+import { pulse,registerPad } from './game-touch.js';
 import { activePad, controllerChange, controllerGlyph, controllerMenuInput } from './controller-setup.js';
 import {guideOpen,openGuide} from './controller-guide.js';
 import {axis} from './controller-bindings.js';
@@ -7,7 +8,7 @@ export function createVisitGamepad(actions) {
   const state = { x: 0, z: 0, lookX: 0, lookY: 0, sprint: false };
   function release(){
     if(active){rescan=true;actions.voice(false);actions.disconnect?.();}
-    active=null;previous=[];guided=false;
+    registerPad(null);active=null;previous=[];guided=false;
     Object.assign(state,{x:0,z:0,lookX:0,lookY:0,sprint:false});
   }
   function tick() {
@@ -22,6 +23,7 @@ export function createVisitGamepad(actions) {
     if(!pad)return;
     active = pad;
     const buttons = pad.buttons.map(button => button.pressed);
+    if(buttons.some((down,i)=>down&&!previous[i])||pad.axes.some(v=>Math.abs(v)>.4))registerPad(pad);
     if(buttons[8]&&!previous[8]&&!guideOpen())openGuide(pad);
     if(guideOpen()){
       if(!guided){actions.voice(false);actions.disconnect?.();}
@@ -68,10 +70,7 @@ export function createVisitGamepad(actions) {
     Object.assign(state, { x: axis(pad.axes[0]), z: axis(pad.axes[1]), lookX: axis(pad.axes[2]), lookY: axis(pad.axes[3]), sprint: pad.buttons[7]?.value > .45 });
   }
   function bump() {
-    const motor = active?.vibrationActuator;
-    if (motor?.playEffect && (!motor.effects || motor.effects.includes('dual-rumble'))) {
-      try{Promise.resolve(motor.playEffect('dual-rumble', { duration: 55, strongMagnitude: .12, weakMagnitude: .23 })).catch(()=>{});}catch{}
-    }
+    if(active)pulse('bump',{pad:active});
   }
   return { state, tick, release, bump, glyph:action=>active?controllerGlyph(action,active):null };
 }

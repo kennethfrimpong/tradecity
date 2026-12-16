@@ -164,3 +164,5 @@
 .sport-results li small{opacity:.75}.sport-results .go{width:100%;background:var(--signal);color:#111427}
 .frame-card{display:grid;grid-template-columns:repeat(9,1fr) 1.4fr;text-align:center;margin:12px 0;gap:1px;font:700 clamp(9px,2.7vw,14px) system-ui}
 .frame-card div{background:#fff2}.frame-card small{display:block;padding:3px;color:var(--signal);background:#140e28}.frame-card b{display:block;padding:6px 0}
+
+.sport-chain:not(:empty){display:inline-block;padding:2px 9px;border-radius:12px;color:#10202a;background:#ffd866;font:800 13px/1.4 system-ui;letter-spacing:0}

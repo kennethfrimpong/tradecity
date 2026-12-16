@@ -1,3 +1,4 @@
+import {gameCalls,callKey} from './game-calls.js';
 import { commentatorLines } from './recreation-sound.js';
 import { boardCast, boardLines } from './board-game-cast.js';
 import { DELIVERY, talkScript } from './chatter.js';
@@ -127,6 +128,9 @@ for(const [game,lines] of Object.entries(boardLines)){
 }
 
 for(const [id,say] of Object.entries(commentatorLines))SCRIPT[id]=['fiifi',say];
+
+for(const [event,[speaker,delivery,...lines]] of Object.entries(gameCalls))
+  lines.forEach((text,i)=>{SCRIPT[callKey(event,i)]=[speaker,'['+delivery+'] '+text];});
 
 export const LINES = Object.fromEntries(Object.entries(SCRIPT).map(([id, [speaker, say]]) =>
   [id, { speaker, voice: VOICES[speaker], say, text: say.replace(/\[[^\]]*\]\s*/g, '').trim() }]));

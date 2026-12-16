@@ -1,3 +1,4 @@
+import {pulse} from './game-touch.js';
 import {craft} from './marina-craft.js';
 import * as T from 'three';
 import {seascape} from './sea-world.js';
@@ -5,6 +6,10 @@ import {floatHull,newRun,gates,boatStep,waterY,gateRadius,gateAngle,rivalPath} f
 import {flourish} from './finish-flourish.js';
 const tau=Math.PI*2;
 export function regatta(scene,dialog,audio,resultMusic,match){
+  function passGate(n){
+    pulse('step');
+    audio()?.feedback?.('streak',{step:1+(n-1)%5,finish:n===gates.length,call:n===gates.length?'boat-finish':null});
+  }
   const sea=seascape(),root=new T.Group(),path=rivalPath();sea.scene.add(root);
   const paint=c=>new T.MeshStandardMaterial({color:c,roughness:.36,metalness:.13});
   const pearl=paint(0xfbf4de),ink=paint(0x111a2c),red=paint(0xe94918),blue=paint(0x05b5c2);
@@ -125,7 +130,7 @@ export function regatta(scene,dialog,audio,resultMusic,match){
       const boats=match.state.boats,local=boats[match.mine];
       match.drive(padX||held.has('ArrowRight')-held.has('ArrowLeft'),0,false,!!(padGas||held.has('ArrowUp')),!!(padBrake||held.has('ArrowDown')));
       running=match.now()>=match.state.start;
-      if(s.gate<local.gate)audio()?.play('game-activity-found',{gain:.38});
+      if(s.gate<local.gate)passGate(local.gate);
       const blend=first?1:1-Math.exp(-dt*16),age=Math.min(.1,Math.max(0,(match.now()-match.state.time)/1000));
       const smooth={};
       for(const key of ['x','y','z','heading','pitch','roll','v','turn','rpm']){
@@ -145,7 +150,7 @@ export function regatta(scene,dialog,audio,resultMusic,match){
     while(delay>=1/90){
       delay-=1/90;const n=s.gate;
       boatStep(s,1/90,padX||held.has('ArrowRight')-held.has('ArrowLeft'),padGas||held.has('ArrowUp'),padBrake||held.has('ArrowDown'));
-      if(s.gate>n)audio()?.play('game-activity-found',{gain:.38});
+      if(s.gate>n)passGate(s.gate);
     }
     const fall=s.end==='fall',u=Math.min(1,s.coast);
     if(s.end&&!ending){
