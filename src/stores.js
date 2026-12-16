@@ -1,3 +1,4 @@
+import {unitScale} from './woo-money.js';
 import { pavementTraders } from './pavement-layout.js';
 // Real stores in the street. A vendor TradeCity has onboarded takes over one of the game's
 // shops (its slot): before the world is built, their name, tagline and products replace the
@@ -29,7 +30,7 @@ export async function loadRealStores(timeout = 2500) {
       // Only the server says a store is a demo. A failed /auth/me must never label a real-money
       // shop "Demo orders"; the seeded demo store counts as one only in local development.
       const seededDemo = import.meta.env.DEV && store.slot === 'produce-mat' && store.name === 'Market Lane Demo Store';
-      realStores.set(store.slot, {...store, preview: mode?.preview === true || seededDemo});
+      realStores.set(store.slot, {...store, preview: !store.woo&&(mode?.preview === true || seededDemo)});
     }
     applyRealStores();
   } catch {}
@@ -51,7 +52,7 @@ function applyRealStores() {
     if (store.tagline && shop.tagline) shop.tagline = like(shop.tagline, store.tagline);
     if (store.category) shop.category = store.category;
     // The game's own shape for products: [name, unit, price in cedis].
-    shop.products = store.products.map(p => [p.name, p.unit ?? '', p.price / 100]);
+    shop.products = store.products.map(p => [p.name, p.unit ?? '', p.price / (store.woo?unitScale(store.currency):100)]);
     if (shop.keywords !== undefined) shop.keywords = `${shop.keywords} ${store.name} ${store.products.map(p => p.name).join(' ')}`;
   }
   refreshDestinations();

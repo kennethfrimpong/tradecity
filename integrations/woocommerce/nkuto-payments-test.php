@@ -4,6 +4,8 @@ if(PHP_SAPI!=='cli'||defined('ABSPATH'))exit;
 define('ABSPATH',__DIR__);
 define('MINUTE_IN_SECONDS',60);
 function add_action(...$args){}
+function add_filter(...$args){}
+function plugin_basename($name){return basename($name);}
 function apply_filters($hook,$value,...$args){return $value;}
 function wp_json_encode($x){return json_encode($x);}
 function is_wp_error($x){return false;}

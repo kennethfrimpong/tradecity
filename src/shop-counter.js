@@ -7,7 +7,7 @@ import { progress } from './progress.js';
 import { createRealCounter } from './real-shop.js';
 import { accraBrands } from './accra-brand-catalog.js';
 import {contactForm} from './business/launch.js';
-import { api, clear, h } from './business/kit.js';
+import { clear, h } from './business/kit.js';
 import { catalogImage, catalogThumbnail } from './accra-brand-media.js';
 import { kioskShelf,kioskState,productGroup,warmKiosk } from './store-kiosk.js';
 import { warmShopImages } from './store-photos.js';
@@ -35,9 +35,6 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp,cue) {
   });
   const baskets=new Map();
   const flagship=collectionFor('skin-gourmet'),bag=flagship.bag;
-  let connected=[];
-  const directory=()=>api('/shops/woo').then(data=>{connected=data.shops||[];}).catch(()=>{});
-  directory();
   function openConnected(store){
     const token=++session;
     const collection=collectionFor(store.id);
@@ -193,14 +190,14 @@ export function createShopCounter(dialog,onClose,viewOrder,shopHelp,cue) {
     attachHaven(floor){storeFloor=floor;},
     get showroom(){return dialog.open?haven:null;},
     prepare(store) {
+      if(store.real?.woo)return;
       if(store.real)real.prepare(store);
       else if(accraBrands[store.id])warmKiosk(brandShelf(store));
       else warmShopImages([displayPhoto(store.id)]);
     },
     open(store,{add,assistedBasket,practicePlate,productId,inspect,table}={}){
       endVisit();
-      const linked=connected.find(row=>row.slot===store.id&&(!row.vendor||row.vendor===store.real?.vendorId));
-      if(linked&&store.id!=='skin-gourmet')return openConnected(store);
+      if(store.real?.woo)return openConnected(store);
       if(accraBrands[store.id]?.comingSoon){
         shop=store;view='soon';
         clear(dialog,h('header.atlas-head',h('h1',store.name),

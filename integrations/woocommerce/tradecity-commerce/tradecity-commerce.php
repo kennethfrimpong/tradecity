@@ -2,15 +2,16 @@
 /**
  * Plugin Name: TradeCity Commerce
  * Description: Publish a WooCommerce collection and receive reviewed TradeCity orders.
- * Version: 1.0.0
+ * Version: 1.1.0
  * Requires PHP: 8.1
  * Requires Plugins: woocommerce
  */
 defined('ABSPATH') || exit;
 require_once __DIR__.'/catalog.php';
 require_once __DIR__.'/settings.php';
+require_once __DIR__.'/markets.php';
 final class TC_Store {
-    use TC_Catalog, TC_Settings;
+    use TC_Catalog, TC_Settings, TC_Markets;
     static function sandbox() {
         return defined('TRADECITY_CONNECT_SANDBOX') && TRADECITY_CONNECT_SANDBOX === true;
     }
@@ -23,9 +24,6 @@ final class TC_Store {
     }
     private static function fail($code){
         return new WP_Error($code,'Unable to complete checkout.', ['status'=>409]);
-    }
-    private static function amount($value){
-        return (int)round(100*(float)$value);
     }
     private static function paystack_enabled($gateway){
         return $gateway && $gateway->enabled==='yes' && !$gateway->testmode && !$gateway->split_payment
@@ -51,8 +49,8 @@ final class TC_Store {
         $ref='TC-'.bin2hex(random_bytes(16));
         $order->update_meta_data('_tradecity_reference',$ref);
         $order->save();
-        $params=['reference'=>$ref,'email'=>$order->get_billing_email(),'currency'=>'GHS',
-            'amount'=>self::amount($order->get_total()),'metadata'=>['woo_order_id'=>$id,'source'=>'TradeCity']];
+        $params=['reference'=>$ref,'email'=>$order->get_billing_email(),'currency'=>$order->get_currency(),
+            'amount'=>self::paystack_amount($order),'metadata'=>['woo_order_id'=>$id,'source'=>'TradeCity']];
         $channels=apply_filters('wc_paystack_payment_channels',$gateway->payment_channels??[],'paystack',$order);
         if($channels)$params['channels']=array_values((array)$channels);
         $data=self::payment_api($gateway,$ref,$params);
@@ -75,17 +73,18 @@ final class TC_Store {
         try{
             $order=wc_get_order($id);
             if(!$order||$order->get_created_via()!=='tradecity'||$order->get_payment_method()!=='paystack'
-                ||!$order->has_status('pending')||$order->get_currency()!=='GHS')return;
+                ||!$order->has_status('pending')||!self::supported_paystack($order->get_currency(),$order->get_total()))return;
+            $currency=$order->get_currency();
             $ref=$order->get_meta('_tradecity_reference');
             if(!preg_match('/^TC-[0-9a-f]{32}$/D',$ref))return;
             $gateway=WC()->payment_gateways()->payment_gateways()['paystack']??null;
             $txn=self::payment_api($gateway,$ref);
-            if(($txn['status']??'')!=='success'||($txn['domain']??'')!=='live'||($txn['currency']??'')!=='GHS'
-                ||($txn['amount']??null)!==self::amount($order->get_total())
+            if(($txn['status']??'')!=='success'||($txn['domain']??'')!=='live'||($txn['currency']??'')!==$currency
+                ||($txn['amount']??null)!==self::paystack_amount($order)
                 ||strcasecmp($txn['customer']['email']??'',$order->get_billing_email())!==0)return;
             $order=wc_get_order($id);
             if(!$order->has_status('pending')||$order->get_meta('_tradecity_reference')!==$ref
-                ||self::amount($order->get_total())!==$txn['amount']||$order->get_currency()!=='GHS')return;
+                ||self::paystack_amount($order)!==$txn['amount']||$order->get_currency()!==$currency)return;
             $order->update_meta_data('_paystack_txn_ref',$ref);
             $order->payment_complete($ref);
             delete_transient('tc_pay_'.$id);
@@ -95,7 +94,7 @@ final class TC_Store {
     }
     private static function receipt($order){
         if(!$order || $order->get_created_via()!=='tradecity')return self::fail('pending');
-        $out=['order'=>$order->get_id(),'currency'=>$order->get_currency(),'total'=>self::amount($order->get_total()),
+        $out=['order'=>$order->get_id(),'currency'=>$order->get_currency(),'total'=>self::amount($order->get_total(),$order->get_currency()),
             'method'=>$order->get_payment_method(),'state'=>$order->get_status()];
         if($order->get_payment_method()==='paystack'){
             if($order->has_status('pending')){
@@ -112,12 +111,12 @@ final class TC_Store {
         if (($req->get_json_params()['action']??'')==='catalog'){
             $nonce=$req->get_json_params()['challenge']??'';
             if(!preg_match('/^[a-zA-Z0-9_-]{32}$/D',$nonce))return self::fail('invalid');
-            $data=self::catalog();
+            $data=self::catalog($req->get_json_params()['cursor']??'0:0');
             if(is_wp_error($data))return $data;
             $data['proof']=hash_hmac('sha256','catalog.'.$nonce,self::key());
             return $data;
         }
-        if ( get_woocommerce_currency()!=='GHS')return self::fail('unavailable');
+
         $p=$req->get_json_params();
         // Server calls have no browser session to resume. Discard transient Woo
         // cart data after this request, including delivery fields used for quotes.
@@ -171,10 +170,10 @@ final class TC_Store {
         if (!$cart || !$cart->is_empty())return self::fail('unavailable');
         $dest=$p['destination']??[];
         $pickup=($dest['type']??'')==='pickup';
-        $region=$pickup?(WC()->countries->get_base_state()?:'AA'):($dest['region']??'');
-        if(!isset(WC()->countries->get_states('GH')[$region]))return self::fail('shipping');
-        $address=['country'=>'GH','state'=>$region,'city'=>$pickup?WC()->countries->get_base_city():sanitize_text_field($dest['city']),
-            'address_1'=>$pickup?'Store pickup':sanitize_text_field($dest['address'])];
+        $currency=get_woocommerce_currency();
+        if(!preg_match('/^[A-Z]{3}$/D',$currency)||($p['currency']??$currency)!==$currency)return self::fail('changed');
+        $address=self::destination($dest);
+        if(!$address)return self::fail('shipping');
         foreach ($address as $field=>$value) {
             WC()->customer->{"set_shipping_$field"}($value);
             WC()->customer->{"set_billing_$field"}($value);
@@ -204,7 +203,7 @@ final class TC_Store {
         $packages=WC()->shipping()->get_packages();
         if(count($packages)!==1)return self::fail('shipping');
         $rates=array_filter($packages[0]['rates'],static function($r)use($pickup){
-            return in_array($r->get_method_id(),$pickup?['local_pickup']:['free_shipping','flat_rate'],true);
+            return $pickup?$r->get_method_id()==='local_pickup':self::delivery_method($r->get_method_id());
         });
         if(!$rates)return self::fail('shipping');
         uasort($rates,static fn($a,$b)=>(float)$a->get_cost()<=>(float)$b->get_cost());
@@ -212,13 +211,16 @@ final class TC_Store {
         WC()->session->set('chosen_shipping_methods',[$rate]);
         $cart->calculate_totals();
         $gateways=WC()->payment_gateways()->get_available_payment_gateways();
-        $allowed=self::paystack_enabled($gateways['paystack']??null)?['paystack','cod','bacs']:['cod','bacs'];
+        if(get_woocommerce_currency()!==$currency)return self::fail('changed');
+        $allowed=self::supported_paystack($currency,$cart->get_total('edit'))&&self::paystack_enabled($gateways['paystack']??null)?['paystack','cod','bacs']:['cod','bacs'];
         $methods=array_values(array_intersect(self::sandbox()?['cheque']:$allowed,array_keys($gateways)));
         if(!$methods)return self::fail('shipping');
-        $quote=['currency'=>'GHS','items'=>$items,'rate'=>$rate,'shipping'=>self::amount($cart->get_shipping_total()),
+        $quote=['currency'=>$currency,'items'=>$items,'rate'=>$rate,'shipping'=>self::amount($cart->get_shipping_total()),
             'serviceFee'=>self::amount($cart->get_total_tax()),
             'total'=>self::amount($cart->get_total('edit')),'methods'=>$methods];
         if(array_sum(array_map(static fn($i)=>$i['price']*$i['qty'],$items))+$quote['shipping']+$quote['serviceFee']!==$quote['total'])return self::fail('changed');
+        if(!in_array(reset($rates)->get_method_id(),['flat_rate','local_pickup','free_shipping'],true))
+            $quote['service']=self::plain(reset($rates)->get_label(),100);
         $quote['quote']=hash_hmac('sha256',wp_json_encode([$quote,$address]),self::key());
         if(!$placing)return $quote;
         if(!hash_equals($quote['quote'],$p['quote']) || $rate!==$p['rate'] || $quote['total']!==$p['total'] ||
@@ -230,7 +232,7 @@ final class TC_Store {
         $id=WC()->checkout()->create_order($data);
         if(!$id||is_wp_error($id))return self::fail('pending');
         $order=wc_get_order($id);
-        if(!$order||self::amount($order->get_total())!==$quote['total'])return self::fail('pending');
+        if(!$order||$order->get_currency()!==$currency||self::amount($order->get_total())!==$quote['total'])return self::fail('pending');
         $order->update_meta_data('_tradecity_attempt',$p['attempt']);
         $order->set_created_via('tradecity');
         $order->save();

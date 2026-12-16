@@ -15,6 +15,18 @@ function ok($cond,$name){
     if(!$cond)throw new Exception('Failed '.$name);
     echo 'PASS '.$name.PHP_EOL;
 }
+// Exercise the first save without persisting the sandbox's configuration.
+$initial=$s;$s=[];
+$intercept=static function($next,$old)use(&$s){$s=$next;return $old;};
+add_filter('pre_update_option_tc_commerce',$intercept,10,2);
+$save=new ReflectionMethod('TC_Store','save');
+$draft=['scope'=>'manual','collection'=>json_encode(['ids'=>[10],'items'=>[10=>['form'=>'box','shelf'=>1]]])];
+$save->invoke(null,$draft,[]);
+ok($s['ids']===[10]&&$s['models'][10]==='box'&&$s['shelves'][10]===1&&!TC_Store::key(),'private collection before pairing');
+try{$save->invoke(null,['scope'=>'category']+$draft,$s);ok(false,'empty category rejected');}
+catch(InvalidArgumentException $e){ok(true,'empty category rejected');}
+remove_filter('pre_update_option_tc_commerce',$intercept);
+$s=$initial;
 function tc_test($data,$auth=false){
     if(WC()->cart)WC()->cart->empty_cart();
     $_COOKIE=[];
@@ -56,6 +68,33 @@ try{
     ok((tc_test(tc_quote('wc-10'))['code']??'')==='unavailable','no alias duplicates');
     ok(isset(tc_test(tc_quote('wc-14'))['quote']),'specific variation');
     ok((tc_test(tc_quote('wc-28'))['code']??'')==='unavailable','unavailable variation');
+    // Isolated settings and a stand-in for rates provided outside Woo's shipping zones.
+    $international=static fn()=>WC()->countries->get_countries();
+    add_filter('woocommerce_countries_allowed_countries',$international);
+    add_filter('woocommerce_countries_shipping_countries',$international);
+    $rates=static function($rates,$package){
+        if($package['destination']['country']!=='GB')return $rates;
+        return ['wbs:uk_delivery'=>new WC_Shipping_Rate('wbs:uk_delivery','UK Delivery',204,[],'wbs',0)];
+    };
+    add_filter('woocommerce_package_rates',$rates,100,2);
+    $uk=tc_quote('big-jar-500g');
+    $uk['destination']=['type'=>'delivery','country'=>'GB','city'=>'London','address'=>'1 Market Street','postcode'=>'SW1A 1AA'];
+    $q=tc_test($uk);
+    ok(($q['total']??0)===24900&&$q['rate']==='wbs:uk_delivery'&&$q['service']==='UK Delivery','international carrier rate');
+    $us=$uk;$us['destination']=['type'=>'delivery','country'=>'US','city'=>'New York','address'=>'1 Market Street','region'=>'NY'];
+    ok(tc_test($us)['code']==='shipping','required postal code');
+    $us['destination']['postcode']='10001';$us['destination']['region']='XX';
+    ok(tc_test($us)['code']==='shipping','invalid state');
+    foreach(['JPY'=>249,'KWD'=>249000,'EUR'=>24900,'NGN'=>24900] as $code=>$amount){
+        $change=static fn()=>$code;
+        add_filter('woocommerce_currency',$change);
+        $q=tc_test($uk);
+        ok($q['currency']===$code&&$q['total']===$amount,'order units '.$code);
+        remove_filter('woocommerce_currency',$change);
+    }
+    remove_filter('woocommerce_package_rates',$rates,100);
+    remove_filter('woocommerce_countries_allowed_countries',$international);
+    remove_filter('woocommerce_countries_shipping_countries',$international);
     $fixture=new WC_Product_Simple();
     $fixture->set_name('TradeCity temporary integration check');
     $fixture->set_regular_price('20');

@@ -1,5 +1,5 @@
 // No address, phone or merchant payment credentials are stored in TradeCity.
-import {connectedShop,wooRequest} from './woo.ts';
+import {connectedShop,wooRequest,merchantCurrency} from './woo.ts';
 import {request} from 'node:https';
 import {createHmac} from 'node:crypto';
 import {bodyLimit} from 'hono/body-limit';
@@ -30,23 +30,24 @@ const legacySku=z.enum(['big-jar-500g','nkuto-balance-350g','nkuto-glo-350g','nk
   'nkuto-haven-sweet-almond-vitamin-e','nkuto-haven-oil-blends','nkuto-haven-luxe-shimmer',
   'nkuto-haven-lip-therapy-set','nkuto-haven-mini-box','nkuto-haven-box']);
 const sku=z.union([legacySku,z.string().regex(/^wc-[1-9]\d{0,9}$/)]);
-const region=z.enum(['AA','AH','AF','BO','BE','CP','EP','NE','NP','OT','SV','UE','UW','TV','WP','WN']);
+const region=z.enum(['AA','AH','AF','BA','BO','BE','CP','EP','NE','NP','OT','SV','UE','UW','TV','WP','WN']);
 const field=(max:number)=>z.string().trim().min(1).max(max).regex(/^[^<>\p{Cc}]+$/u);
-const money=z.number().int().nonnegative().max(100000000);
+const money=z.number().int().nonnegative().max(1000000000000);
 const line=z.object({sku,qty:z.number().int().min(1).max(20)}).strict();
 const cart=z.object({lines:z.array(line).min(1).max(10).refine(a=>new Set(a.map(l=>l.sku)).size===a.length),
   destination:z.discriminatedUnion('type',[
     z.object({type:z.literal('pickup')}).strict(),
-    z.object({type:z.literal('delivery'),region,city:field(80),address:field(180)}).strict()
+    z.object({type:z.literal('delivery'),country:z.string().regex(/^[A-Z]{2}$/).optional(),
+      region:field(80).or(z.literal('')).optional(),postcode:field(24).optional(),city:field(80),address:field(180)}).strict()
   ])}).strict();
 const method=z.enum(['paystack','cod','bacs','cheque']);
-const rate=z.string().regex(/^(?:local_pickup|flat_rate|free_shipping):[0-9]+$/);
-const checkout=cart.extend({account:z.number().int().positive(),first:field(50),last:field(50),phone:z.string().regex(/^(?:0|\+233)[235]\d{8}$/),
+const rate=z.string().max(180).regex(/^[a-zA-Z0-9_-][a-zA-Z0-9_:.%-]*$/);
+const checkout=cart.extend({account:z.number().int().positive(),first:field(50),last:field(50),currency:merchantCurrency.optional(),phone:z.string().regex(/^(?:0[235]\d{8}|\+[1-9]\d{6,14})$/),
   attempt:z.string().uuid(),rate,method,total:money,quote:z.string().regex(/^[0-9a-f]{64}$/)}).strict();
-const receipt=z.object({order:z.number().int().positive(),currency:z.literal('GHS'),total:money,method,
+const receipt=z.object({order:z.number().int().positive(),currency:merchantCurrency,total:money,method,
   state:z.enum(['pending','on-hold','processing','completed']),accessCode:z.string().regex(/^[a-zA-Z0-9._=-]{6,160}$/).optional()});
-const quote=z.object({currency:z.literal('GHS'),quote:z.string().regex(/^[0-9a-f]{64}$/),
-  items:z.array(line.extend({price:money,eta:z.string().max(200).optional()})),shipping:money,serviceFee:money,total:money,rate,methods:z.array(method).min(1)});
+const quote=z.object({currency:merchantCurrency,quote:z.string().regex(/^[0-9a-f]{64}$/),
+  items:z.array(line.extend({price:money,eta:z.string().max(200).optional()})),shipping:money,serviceFee:money,total:money,rate,service:field(200).optional(),methods:z.array(method).min(1)});
 const down=()=>new HttpError(503,'checkout_unavailable','We couldn’t reach the store. Your bag is saved for this visit.');
 const failure:Record<string,string>={
   unavailable:'One or more items are unavailable. Check your bag.',
@@ -77,7 +78,17 @@ export const nkutoRoutes:Route=(app,deps)=>{
     if(order&&order.account!==user.id)throw conflict('account_changed','Your account changed. Review the order again.');
     if(order&&(order.method==='cheque')!==nkuto.sandbox)throw badRequest('invalid','Choose an available payment method.');
     const {account:_,...input}=order??{account:user.id,...(status??cart.parse(raw))};
-    if(!live&&'lines' in input)for(const l of input.lines)legacySku.parse(l.sku);
+    const currency=live?.row.currency??'GHS';
+    if(order&&(order.currency??'GHS')!==currency)throw conflict('changed',failure.changed);
+    if('lines' in input){
+      const d=input.destination;
+      if(d.type==='delivery'&&(d.country??'GH')==='GH')region.parse(d.region);
+      if(!live?.row.international){
+        if(!live)for(const l of input.lines)legacySku.parse(l.sku);
+        if(d.type==='delivery'&&(d.country||d.postcode))throw conflict('shipping',failure.shipping);
+      }
+      if(order?.phone.startsWith('0')&&d.type==='delivery'&&(d.country??'GH')!=='GH')throw badRequest('invalid','Include your calling code.');
+    }
     await limit(deps.sql,deps,'nkuto-ip:'+clientIp(c),180,3600000);
     await limit(deps.sql,deps,'nkuto-'+action+':'+user.id,order?10:status?90:40,3600000);
     const sign=(value:string)=>createHmac('sha256',nkuto.secret).update(value).digest('hex');
@@ -102,6 +113,7 @@ export const nkutoRoutes:Route=(app,deps)=>{
       const result=receipt.safeParse(data);
       if(!result.success)throw down();
       const r=result.data;
+      if(r.currency!==currency)throw down();
       if(order&&(r.total!==order.total||r.method!==order.method))throw down();
       if((r.method==='cheque')!==nkuto.sandbox || (r.method==='paystack'&&r.state==='on-hold') ||
         (r.state==='pending'&&(r.method!=='paystack'||!r.accessCode)) || (r.state!=='pending'&&r.accessCode))throw down();
@@ -110,7 +122,7 @@ export const nkutoRoutes:Route=(app,deps)=>{
     const result=quote.safeParse(data);
     if(!result.success||!("lines" in input))throw down();
     const q=result.data;
-    if(q.items.length!==input.lines.length||q.items.some((v,i)=>v.sku!==input.lines[i].sku||v.qty!==input.lines[i].qty)
+    if(q.currency!==currency||q.items.length!==input.lines.length||q.items.some((v,i)=>v.sku!==input.lines[i].sku||v.qty!==input.lines[i].qty)
       ||q.total!==q.shipping+q.serviceFee+q.items.reduce((sum,v)=>sum+v.price*v.qty,0)
       ||q.rate.startsWith('local_pickup:')!==(input.destination.type==='pickup')
       ||q.methods.some(m=>(m==='cheque')!==nkuto.sandbox))throw down();

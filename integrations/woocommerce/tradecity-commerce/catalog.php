@@ -34,26 +34,32 @@ trait TC_Catalog {
     private static function plain($s,$length){
         return mb_substr(trim(preg_replace('/\s+/u',' ',html_entity_decode(wp_strip_all_tags(strip_shortcodes($s)),ENT_QUOTES,'UTF-8'))),0,$length);
     }
-    static function catalog(){
+    static function catalog($cursor='0:0'){
+        if(!is_string($cursor)||!preg_match('/^([0-9]{1,10}):([0-9]{1,10})$/D',$cursor,$m))return self::fail('invalid');
+        $offset=(int)$m[1];$skip=(int)$m[2];
+        $batch=48;
+        $version=(string)get_option('tc_catalog_revision','0');
         $s=self::settings();
         $products=[];
-        $query=['status'=>'publish','type'=>['simple','variable'],'limit'=>201,'orderby'=>'date','order'=>'DESC','return'=>'ids'];
+        $query=['status'=>'publish','type'=>['simple','variable'],'limit'=>$batch+1,'offset'=>$offset,'orderby'=>'ID','order'=>'DESC','return'=>'ids'];
         if(empty($s['auto'])){
-            if(empty($s['ids']))return self::fail('selection');
+            if(empty($s['ids']))$s['ids']=[0];
             $query['include']=array_unique(array_map(static fn($id)=>wp_get_post_parent_id($id)?:$id,$s['ids']));
         }
         if(!empty($s['categories']))$query['product_category_id']=$s['categories'];
-        $ids=wc_get_products($query);
-        if(count($ids)>200)return self::fail('limit');
-        foreach($ids as $id){
+        $ids=empty($s['auto'])&&$s['ids']===[0]?[]:wc_get_products($query);
+        $next=null;
+        $checked=0;
+        foreach($ids as $index=>$id){
+            if($index===$batch){$next=($offset+$index).':0';break;}
             $parent=wc_get_product($id);
             if(!$parent)continue;
             $children=$parent->is_type('variable')?$parent->get_children():[$id];
-            if(count($children)>200)return self::fail('limit');
-            foreach($children as $child){
+            foreach(array_values($children) as $i=>$child){
+                if(!$index&&$i<$skip)continue;
+                if($checked++===$batch){$next=($offset+$index).':'.$i;break 2;}
                 $p=$child===$id?$parent:wc_get_product($child);
                 if(!self::visible($p))continue;
-                if(count($products)>=200)return self::fail('limit');
                 $sku=array_search($child,$s['aliases']??[],true)?:'wc-'.$child;
                 [$state,$eta]=self::stock($p,1);
                 $image=$p->get_image_id()?:$parent->get_image_id();
@@ -70,7 +76,8 @@ trait TC_Catalog {
                     'form'=>$s['models'][$child]??$s['models'][$id]??'photo','shelf'=>$s['shelves'][$child]??0];
             }
         }
-        update_option('tc_commerce_last',time(),false);
-        return ['currency'=>get_woocommerce_currency(),'sandbox'=>self::sandbox(),'products'=>$products];
+        if(!$next)update_option('tc_commerce_last',time(),false);
+        $meta=$cursor==='0:0'?['markets'=>self::markets(),'checkoutReady'=>(bool)self::checkout_methods()]:[];
+        return ['currency'=>get_woocommerce_currency(),'sandbox'=>self::sandbox(),'products'=>$products,'next'=>$next,'revision'=>$version]+$meta;
     }
 }

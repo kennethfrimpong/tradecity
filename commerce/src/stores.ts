@@ -85,11 +85,22 @@ export const storeRoutes: Route = (app, deps: Deps) => {
   // ── Public ──────────────────────────────────────────────────────────────────────────────
   app.get('/stores', async c => {
     c.header('Cache-Control','private, no-store');
-    const stores = await storeViews(sql, deps.now(), { live: true, country:adCountry(c.req.header('x-tradecity-country')) });
+    const country=adCountry(c.req.header('x-tradecity-country'));
+    // WooCommerce owns its own stock and settlement. No shadow native inventory is needed.
+    const [stores,woo]=await Promise.all([storeViews(sql,deps.now(),{live:true,country}),
+      sql`select w.slot,w.name,w.vendor_id as "vendorId",w.catalog->>'currency' as currency,
+        (select jsonb_agg(jsonb_build_object('name',p->>'name','unit',p->>'specs','price',p->'price','id',p->>'sku'))
+          from jsonb_array_elements(w.catalog->'products') with ordinality as products(p,n) where n<=10) as products
+        from woo_connections w left join vendors v on v.id=w.vendor_id
+        where w.published and not w.bridge and (w.vendor_id is null or
+          (v.status<>'paused' and coalesce(v.market_slot,v.slot_id)=w.slot and (v.market_country is null or v.market_country=${country||null})))`]);
+    const linked=woo.filter(w=>w.products?.length&&!deps.config.openingSoon.has(w.slot)
+      &&!stores.some(s=>s.slot===w.slot&&s.vendorId!==w.vendorId)).map(w=>({...w,slot:w.slot,woo:true}));
+    const native=stores.filter(s=>!linked.some(w=>w.slot===s.slot));
     // Own-mode and split details are nobody's business but the vendor's.
-    return c.json({ stores: stores.filter(s=>!deps.config.openingSoon.has(s.slot??'')).map(({ payoutMode, status, ...store }) =>
+    return c.json({ stores: [...linked,...native.filter(s=>!deps.config.openingSoon.has(s.slot??'')).map(({ payoutMode, status, ...store }) =>
       deps.config.shopify?.vendor===store.vendorId&&store.slot&&!['ama','skin-gourmet'].includes(store.slot)
-        ?{...store,shopify:true}:store) });
+        ?{...store,shopify:true}:store)] });
   });
 
   app.get('/media/:id', async c => {

@@ -29,13 +29,13 @@ export function vendorWoo(id){
   }).catch(()=>{});
   return panel;
 }
-export async function wooEditor(target){
-  const {shops}=await api('/admin/woo');
-  const render=()=>wooEditor(target);
+export async function wooEditor(target,slots){
+  const [{shops,requests},{vendors}]=await Promise.all([api('/admin/woo'),api('/admin/vendors')]);
+  const render=()=>wooEditor(target,slots);
   const rows=shops.map(shop=>{
     const change=async action=>{await post('/admin/woo/'+shop.slot+'/'+action);await render();};
     const controls=h('div.actions');
-    if(!shop.paired)controls.append(pairing(shop,true));
+    if(!shop.paired)controls.append(shop.vendor_id||shop.assigned?h('a',{href:'/businesses/#woocommerce',target:'_blank',rel:'noopener'},'Owner setup page ↗'):pairing(shop,true));
     else{
       controls.append(action('Refresh now',()=>change('refresh')),action(shop.published?(shop.bridge?'Restore original checkout':'Unpublish'):'Publish',()=>{
         if(!shop.published&&!confirm('Publish the reviewed collection at '+shop.slot+' and enable real checkout with '+shop.host+'?'))return;
@@ -48,17 +48,32 @@ export async function wooEditor(target){
     return h('section.board.stack',h('h3',shop.name),status(shop),h('small',shop.slot+' · '+(shop.items??0)+' items'),controls);
   });
   const input=(required=true)=>h('input',{required});
-  const host=input(),slot=input(),name=input(),pickup=input(false),vendor=h('input',{type:'number',min:1});
+  const host=input(),name=input(),pickup=input(false);
+  const available=slots.filter(s=>!['ama','skin-gourmet','sips-munchies'].includes(s.id)&&!shops.some(shop=>shop.slot===s.id));
+  const linked=vendors.filter(v=>v.status!=='paused'&&available.some(s=>s.id===v.slot_id));
+  const vendor=h('select',h('option',{value:''},'Managed by admin'),...requests.map(r=>h('option',{value:'request-'+r.id},r.host+' · '+r.email)),...linked.map(v=>h('option',{value:v.id},v.display_name+' · '+(v.market_country||'Global'))));
+  const slot=h('select',{required:true});
+  function assign(){
+    const request=requests.find(r=>'request-'+r.id===vendor.value);
+    host.readOnly=!!request;host.value=request?.host||'';
+    const selected=linked.find(v=>String(v.id)===vendor.value);
+    const options=available.filter(s=>selected?s.id===selected.slot_id:!vendors.some(v=>v.slot_id===s.id));
+    clear(slot,...options.map(s=>h('option',{value:s.id},s.name+' · '+s.id)));
+    name.value=selected?.display_name||'';
+  }
+  vendor.onchange=assign;assign();
   const submit=h('button.primary',{type:'submit'},'Approve shop');
   const form=h('form.board.stack',{onsubmit:e=>{
     e.preventDefault();
     busy(submit,async()=>{
-      await post('/admin/woo',{host:host.value.trim(),slot:slot.value.trim(),name:name.value.trim(),
-        pickup:pickup.value.trim(),vendor:vendor.value?Number(vendor.value):null});
+      const request=requests.find(r=>'request-'+r.id===vendor.value);
+      if(request&&!confirm('Have you verified that '+request.email+' controls '+request.host+'? Approval lets this account pair that domain.'))return;
+      await post('/admin/woo',{requestId:request?.id,host:host.value.trim(),slot:slot.value.trim(),name:name.value.trim(),
+        pickup:pickup.value.trim(),vendor:!request&&vendor.value?Number(vendor.value):null});
       await render();
     }).catch(()=>{});
   }},h('h3','Add a WooCommerce shop'),h('p','Confirm ownership and the in-game location first. Pairing creates a private draft.'),
     h('div.grid2',field('Store name',name),field('Domain',host,'For example, shop.example.com'),
-      field('Map slot',slot),field('Studio vendor ID (optional)',vendor),field('Pickup details (optional)',pickup)),h('div',submit));
+      field('Applicant or existing owner',vendor,'Verify ownership independently before approving a request.'),field('Map location',slot),field('Pickup details (optional)',pickup)),h('div',submit));
   clear(target,...rows,form);
 }

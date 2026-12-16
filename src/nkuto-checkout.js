@@ -1,15 +1,16 @@
 import {paystackPopup} from './real-shop.js';
 import {api,h,signInCard} from './business/kit.js';
-import {nkutoPrice} from './merchant-prices.js';
+import {wooMoney} from './woo-money.js';
 
 const regions={AA:'Greater Accra',AH:'Ashanti',AF:'Ahafo',BO:'Bono',BE:'Bono East',CP:'Central',EP:'Eastern',
   NE:'North East',NP:'Northern',OT:'Oti',SV:'Savannah',UE:'Upper East',UW:'Upper West',TV:'Volta',WP:'Western',WN:'Western North'};
 const methods={paystack:'Paystack · Mobile Money or card',cod:'Cash on delivery or pickup',bacs:'Bank or mobile money transfer',cheque:'Test order · no payment'};
-const money=value=>nkutoPrice(value/100);
+
 const button=(label,onclick)=>h('button',{type:'button',onclick},label);
 const pending=new WeakMap();
 export function havenCheckout(panel,bag,back,complete,store){
-  const {key,path,name}=store;
+  const {key,path,name,currency}=store;
+  const money=value=>wooMoney(value,currency);
   const card=h('section.nh-sheet.nh-checkout');
   panel.replaceChildren(card);
   const notice=h('p',{role:'alert'});
@@ -33,35 +34,69 @@ export function havenCheckout(panel,bag,back,complete,store){
     finally{clearTimeout(progress);if(notice.textContent==='Checking with '+name+'…')notice.textContent='';busy=false;card.removeAttribute('aria-busy');controls.forEach(n=>n.disabled=false);}
   }
   const field=(title,name,autocomplete,opts={})=>h('label',title,h('input',{required:true,name,autocomplete,maxLength:50,...opts}));
-  function details(sandbox,{email,id,phone:savedPhone}){
-    const type=h('select',{name:'type'},h('option',{value:'delivery'},'Delivery in Ghana'),
-      sandbox||!store.pickup?null:h('option',{value:'pickup'},'Store pickup'));
-    const location=h('fieldset',
-      h('label','Region',h('select',{name:'region',autocomplete:'address-level1'},Object.entries(regions).map(([value,text])=>h('option',{value},text)))),
-      field('Town or area','city','address-level2',{maxLength:80}),field('Street address or GhanaPost GPS','address','street-address',{maxLength:180}));
+  async function details(sandbox,{email,id,phone:savedPhone}){
+    const {markets}=store.loaded?await api('/shops/woo/'+store.slot+'/delivery',{signal:AbortSignal.timeout(10000)}):{};
+    if(!card.isConnected)return;
+    const {base,countries}=markets??{base:'GH',countries:{GH:{name:'Ghana',regions,state:'required',postcode:'optional'}}};
+    const entries=Object.entries(countries).sort((a,b)=>a[1].name.localeCompare(b[1].name));
+    const canCollect=!sandbox&&!!store.pickup;
+    if(!entries.length&&!canCollect)return render('Delivery unavailable',button('Return to bag',back));
+    const type=h('select',{name:'type'},entries.length?h('option',{value:'delivery'},'Delivery'):null,
+      canCollect?h('option',{value:'pickup'},'Store pickup'):null);
+    const country=h('select',{name:'country',autocomplete:'country',required:true},
+      entries.map(([value,item])=>h('option',{value,selected:value===base},item.name)));
+    const area=h('div.nh-address-fields');
+    const phoneInput=field('Mobile number','phone','tel',{type:'tel',value:savedPhone||'',maxLength:24});
+    const location=h('fieldset',h('label','Country or region',country),area,
+      field('Town or city','city','address-level2',{maxLength:80}),field('Street address','address','street-address',{maxLength:180}));
     const pickup=h('p',{hidden:true},store.pickup);
-    type.onchange=()=>{location.hidden=location.disabled=type.value==='pickup';pickup.hidden=!location.hidden;};
+    function destinationFields(){
+      const code=country.value,place=countries[code];
+      const gh=(type.value==='pickup'?base:code)==='GH';
+      phoneInput.querySelector('input').placeholder=gh?'024 123 4567':'Include country code, e.g. +44…';
+      if(!place)return;
+      const states=Object.entries(place.regions);
+      const label=code==='GH'?'Region':code==='US'?'State':'State or province';
+      const required=place.state==='required';
+      const control=states.length?h('select',{name:'region',autocomplete:'address-level1',required},
+        code==='GH'?null:h('option',{value:''},required?'Select '+label.toLowerCase():'—'),
+        states.map(([value,text])=>h('option',{value,selected:code==='GH'&&value==='AA'},text))):
+        h('input',{name:'region',autocomplete:'address-level1',required,maxLength:80});
+      area.replaceChildren();
+      if(place.state!=='hidden')area.append(h('label',label+(required?'':' (optional)'),control));
+      if(place.postcode!=='hidden'){
+        const postal=code==='US'?'ZIP code':'Postal code';
+        area.append(field(postal+(place.postcode==='required'?'':' (optional)'),'postcode','postal-code',
+          {required:place.postcode==='required',maxLength:24}));
+      }
+    }
+    country.onchange=destinationFields;
+    type.onchange=()=>{location.hidden=location.disabled=type.value==='pickup';pickup.hidden=!location.hidden;destinationFields();};
+    type.onchange();
     const lines=bag.lines().map(({id,qty})=>({sku:id,qty}));
     const form=h('form',{onsubmit:e=>{
       e.preventDefault();
       const data=Object.fromEntries(new FormData(form));
       const phone=data.phone.replace(/[ ()-]/g,'');
-      if(!/^(?:0|\+233)[235]\d{8}$/.test(phone)){
-        notice.textContent='Enter a Ghana mobile number, for example 024 123 4567.';
+      const local=(data.type==='pickup'?base:data.country)==='GH';
+      if(!/^\+[1-9]\d{6,14}$/.test(phone)&&!(local&&/^0[235]\d{8}$/.test(phone))){
+        notice.textContent=local?'Enter a Ghana mobile number or include your country calling code.':'Include your country calling code, beginning with +.';
         form.elements.namedItem('phone').focus();
         return;
       }
-      const destination=data.type==='pickup'?{type:'pickup'}:{type:data.type,region:data.region,city:data.city,address:data.address};
+      const destination=data.type==='pickup'?{type:'pickup'}:{type:'delivery',region:data.region||undefined,
+        ...(markets?{country:data.country,postcode:data.postcode?.trim()||undefined}:{}),city:data.city,address:data.address};
       run(async()=>{
         const quote=await api(path+'/quote',{method:'POST',body:{lines,destination}});
         if(!card.isConnected)return;
-        const order={lines,destination,account:id,first:data.first,last:data.last,phone,
+        if(quote.currency!==currency)throw new Error('The store currency changed. Reopen the collection.');
+        const order={lines,destination,currency,account:id,first:data.first,last:data.last,phone,
           attempt:crypto.randomUUID(),quote:quote.quote,total:quote.total,rate:quote.rate};
         review(order,quote);
       });
     }},h('label','How would you like your order?',type),location,pickup,
     h('div.nh-names',field('First name','first','given-name'),field('Last name','last','family-name')),
-    field('Mobile number','phone','tel',{type:'tel',value:savedPhone||'',placeholder:'024 123 4567',maxLength:20}),
+    phoneInput,
     h('small','Receipt to '+email+'. '+name+' receives your contact and fulfilment details.'),
     h('button.nh-yes',{type:'submit'},'Review order'));
     function edit(){render(sandbox?'Test checkout':'Checkout',form);}
@@ -83,9 +118,9 @@ export function havenCheckout(panel,bag,back,complete,store){
       }},sandbox?'Submit test order':'Place order · '+money(q.total));
       pay.onchange();
       render('Review order',
-        h('p',order.destination.type==='pickup'?pickup.textContent:[order.destination.address,order.destination.city,regions[order.destination.region]].join(', ')),
+        h('p',order.destination.type==='pickup'?pickup.textContent:[order.destination.address,order.destination.city,countries[country.value].regions[order.destination.region]||order.destination.region,order.destination.postcode,countries[country.value].name].filter(Boolean).join(', ')),
         ...q.items.map((item,i)=>h('div.nh-summary',item.qty+' × '+bag.lines()[i].product.name+(item.eta?' · Backorder · '+item.eta:''),h('b',money(item.price*item.qty)))),
-        h('div.nh-summary',order.destination.type==='pickup'?'Pickup':'Delivery',h('b',money(q.shipping))),
+        h('div.nh-summary',order.destination.type==='pickup'?'Pickup':q.service||'Delivery',h('b',money(q.shipping))),
         q.serviceFee?h('div.nh-summary','Tax and fees',h('b',money(q.serviceFee))):null,
         h('div.nh-spec','Order total',h('strong',money(q.total))),
         h('label','Payment',pay),hint,
@@ -170,7 +205,7 @@ export function havenCheckout(panel,bag,back,complete,store){
     try{attempt=sessionStorage.getItem(key+session.user.id);}catch{}
     if(attempt)return retry({account:session.user.id,attempt});
     if(!bag.count())return render('Your bag is empty',button('Back to store',back));
-    details(state.sandbox,session.user);
+    await details(state.sandbox,session.user);
   }
   async function connect(){
     render('Checking availability…');

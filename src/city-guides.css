@@ -67,3 +67,20 @@ nav a, header > a { display: inline-flex; align-items: center; min-height: 44px;
 #ad-enquiry button {background:#ffda58;color:#15132b;font-weight:800;cursor:pointer}
 #ad-enquiry p {font-size:.92rem;line-height:1.45;margin:12px 0}
 #ad-enquiry p:empty {display:none}
+
+#woocommerce{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:32px;align-items:start;scroll-margin:24px}
+#woocommerce summary{cursor:pointer;font-weight:750}
+#woo-start{border:1px solid var(--rule);padding:clamp(16px,3vw,28px);border-radius:16px;overflow-wrap:anywhere}
+#woo-start section{padding:0;border:0}
+#woo-start h3,#woo-start p:first-child{margin-top:0}
+#woo-start button,#woo-start input:not([type=checkbox]){box-sizing:border-box;min-height:44px;padding:10px 14px;border:1px solid var(--rule);border-radius:8px;font:inherit}
+#woo-start input:not([type=checkbox]){display:block;width:100%;margin:6px 0 16px}
+#woo-start button{background:var(--accent);color:light-dark(white,#18191e);cursor:pointer;font-weight:800}
+#woo-start label{display:block;margin-bottom:16px}
+#woo-start .terms-choice{font-size:.88rem}
+#woo-start button+button{margin-left:6px;background:transparent;color:var(--ink)}
+#woo-start button:disabled{opacity:.6}
+#woo-start .woo-owner,#woo-start details{margin:16px 0}
+#woo-start>p:first-child{margin-bottom:18px;font-size:.9rem;color:var(--muted)}
+#woo-start>button:last-child:not(:only-child){background:transparent;color:var(--ink);border-color:transparent}
+#woo-start form button[type=submit]{width:100%}

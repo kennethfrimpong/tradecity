@@ -1,12 +1,12 @@
 import {havenCheckout} from './nkuto-checkout.js';
-import { nkutoPrice } from './merchant-prices.js';
+import {merchantPrice} from '../commerce/src/lib/merchant-money.ts';
 import {shopAction} from './city-visit.js';
 import * as T from 'three';
 import {h} from './business/kit.js';
 import {controllerMenuInput} from './controller-setup.js';
 import {catalogImage,catalogThumbnail} from './accra-brand-media.js';
 import {packaging} from './woo-packaging.js';
-import {refreshCollection} from './woo-collection.js';
+import {refreshCollection,loadMore} from './woo-collection.js';
 import './nkuto-showroom.css';
 
 const facts={
@@ -31,6 +31,7 @@ const clamp=T.MathUtils.clamp;
 // Inspection uses the shared city camera as its backdrop. Closing it does
 // not create another visit or relocate the player.
 export function showroom(dialog,bag,art,cue,id,store){
+  const price=amount=>merchantPrice(amount,store.currency);
   let bays=store.items,model=false;
   const bespoke=b=>b.bespoke??store.original;
   function url(b,source,thumb=false){
@@ -90,9 +91,22 @@ export function showroom(dialog,bag,art,cue,id,store){
         return h('button.nh-card',{type:'button',dataset:{bay:b.id},onclick:()=>{
           scroll=list.scrollTop;focusId=b.id;inspect(b);
         }},thumbnail(b),
-          h('strong',b.title),h('span',p.unit),h('b',p.unavailable?p.status||'Sold out':nkutoPrice(p.price)+(p.status?' · '+p.status:'')));
+          h('strong',b.title),h('span',p.unit),h('b',p.unavailable?p.status||'Sold out':price(p.price)+(p.status?' · '+p.status:'')));
       });
       list.replaceChildren(...(cards.length?cards:[h('p','No items here yet.')]));
+      if(bays.length<store.total){
+        const more=button('Load more · '+bays.length+' of '+store.total,async()=>{
+          more.disabled=true;
+          try{
+            const first=bays.length;
+            await loadMore(store);
+            if(!list.isConnected)return;
+            scroll=list.scrollTop;bays=store.items;paint();
+            (list.querySelector('[data-bay="'+bays[first]?.id+'"]')??list.lastChild)?.focus();
+          }catch{more.disabled=false;more.textContent='Retry loading items';store.last=0;}
+        },'.nh-more');
+        list.append(more);
+      }
       list.scrollTop=scroll;
       for(const b of nav.children)b.setAttribute('aria-pressed',String(b.dataset.form===filter));
     }
@@ -149,7 +163,7 @@ export function showroom(dialog,bag,art,cue,id,store){
     const itemNav=h('div.nh-item-nav',left,toggle,right);
     const info=h('section.nh-sheet.nh-detail',
       h('div.nh-heading',h('small','SHELF '+String(bays.indexOf(b)+1).padStart(2,'0')+'   /   '+bays.length),button('Back',walk)),
-      h('h2',p.name),h('div.nh-spec',p.unit,h('strong',nkutoPrice(p.price))),
+      h('h2',p.name),h('div.nh-spec',p.unit,h('strong',price(p.price))),
       h('p',p.status||''),h('p',facts[p.id]||p.description||''),h('small',model&&!bespoke(b)?'Packaging illustration. See photos for the actual product.':'Price and availability confirmed at checkout.'),
       h('div.nh-cta',add,button('View bag',showBag)));
     panel.append(image,info,itemNav);
@@ -167,7 +181,7 @@ export function showroom(dialog,bag,art,cue,id,store){
       const remove=button('−',()=>adjust(-1)),add=button('+',()=>adjust(1));
       remove.setAttribute('aria-label','Remove one '+p.name);add.setAttribute('aria-label','Add one '+p.name);add.disabled=p.unavailable||qty>=20;
       return h('div.nh-line',thumbnail({id,product:p,bespoke:store.original&&!id.startsWith('wc-')}),
-        h('div',h('b',p.name),h('small',p.status||''),h('p',nkutoPrice(p.price*qty))),
+        h('div',h('b',p.name),h('small',p.status||''),h('p',price(p.price*qty))),
         h('div.nh-qty',{dataset:{qty:id}},remove,h('span',qty),add));
     });
     let recovering=false;
@@ -179,8 +193,8 @@ export function showroom(dialog,bag,art,cue,id,store){
     },'.nh-yes');
     panel.append(h('section.nh-sheet',h('div.nh-heading',h('h2','Shopping bag'),button('Back',walk)),
       rows.length?rows:h('p','Pick up an item at a shelf to add it here.'),
-      h('div.nh-spec','Estimated subtotal',h('strong',nkutoPrice(bag.total()))),
-      h('p','Ghana delivery or pickup. Review the final price before placing your order.'),done));
+      h('div.nh-spec','Estimated subtotal',h('strong',price(bag.total()))),
+      h('p','Delivery options and final cost are confirmed at checkout.'),done));
     if(!recovering&&bag.lines().some(b=>b.product.unavailable)){done.disabled=true;done.textContent='Remove unavailable items';}
     done.focus({preventScroll:true});
   }
