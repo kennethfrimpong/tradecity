@@ -1,4 +1,4 @@
-import {gameAnnouncer,ludoCaptions} from './game-calls.js';
+import {gameAnnouncer} from './game-calls.js';
 import {createHuntScore} from './hunt-score.js';
 import { commentaryMode,localCommentator } from './commentary.js';
 import { commentaryVolume, onSoundLevels, soundLevels } from './sound-levels.js';
@@ -72,16 +72,17 @@ export function createVisitSound() {
     const busy=()=>synth?.speaking||synth?.pending||announcement||utterance;
     const speak=audible()&&!busy();
     if(!speak&&!caption)return;
-    const voice=speak&&Object.hasOwn(ludoCaptions,event)&&globalThis.SpeechSynthesisUtterance&&
+    const voice=speak&&globalThis.SpeechSynthesisUtterance&&
       synth&&localCommentator(synth.getVoices(),mode);
     const key=pickCall(event,speak?clip:()=>false,t,Math.random,!!voice,mode,!!caption);
     if(!key)return;
-    const text=LINES[key.replace(/^(?:local|text)-/,'')]?.text??ludoCaptions[event];
+    const text=LINES[key.replace(/^(?:local|text)-/,'')]?.text;
     if(text)caption?.(text);
     if(!speak||key.startsWith('text-'))return;
     if(key.startsWith('local-')){
       const phrase=new SpeechSynthesisUtterance(text);
-      phrase.voice=voice;phrase.lang=voice.lang;phrase.rate=1.08;
+      phrase.voice=voice;phrase.lang=voice.lang;phrase.rate=mode==='normal'?1:1.08;
+      phrase.pitch=mode==='normal'?1:0.94;
       phrase.volume=commentaryVolume()/100;
       utterance=phrase;
       phrase.onend=phrase.onerror=()=>{if(utterance===phrase)utterance=null;};
@@ -91,8 +92,7 @@ export function createVisitSound() {
     const panel=document.querySelector('dialog[open]:has(.rec-match,.sport-scene)');
     void load(key).then(list=>{
       if(!list?.length||performance.now()-t>540||!audible()||busy()||panel&&!panel.open)return;
-      const limit=key==='game-commentator-setback'?1.84:undefined;
-      play(key,{gain:commentaryVolume()/100,limit,call:true});
+      play(key,{gain:commentaryVolume()/100,call:true});
     });
   }
   let huntScore, context, output, beds, sfx, world, muffle, noise, fallback, musicBus;
@@ -245,6 +245,7 @@ export function createVisitSound() {
     if(!enabled)stopCall();
     try { localStorage.setItem(PREF, enabled ? 'on' : 'off'); } catch {}
     if (enabled) {
+      globalThis.speechSynthesis?.getVoices?.(); // Let browsers populate the local voice list before the first roll.
       context.resume().catch(() => {}); startBeds();
       for(const name of ['pilolo-camera-lift','pilolo-area-reveal','pilolo-wood-pickup','rest-mat-unroll'])void load(name);
     }

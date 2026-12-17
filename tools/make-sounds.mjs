@@ -122,21 +122,29 @@ const plan = Object.entries(SOUNDS).flatMap(([name, [prompt, seconds, opts = {}]
 // Spoken lines: v4 costs about one credit per character of `say`.
 const uncast = [];
 for (const [name, l] of Object.entries(LINES)) {
-  const entry = { name, take: 0, speaker: l.speaker, voice: l.voice, say: l.say, text: l.text };
-  if (l.voice) plan.push({ ...entry, id: hash('tradecity', VOICE_MODEL, l.voice, l.say) });
+  const entry = { name, take: 0, speaker: l.speaker, language:l.language, voice: l.voice, say: l.say, text: l.text };
+  if (l.voice) plan.push({ ...entry, id: hash('tradecity', VOICE_MODEL, l.voice, l.say, ...(l.language?[l.language]:[])) });
   else uncast.push(entry);
 }
 const file = x => new URL(`${x.id}.mp3`, audioDir);
-const picked = name => only.some(o => o.endsWith('*') ? name.startsWith(o.slice(0, -1)) : o === name);
+const matches = (name,pattern) => pattern.endsWith('*') ? name.startsWith(pattern.slice(0,-1)) : name===pattern;
+const picked = name => only.some(o=>matches(name,o));
 const pendingCast = withVoices ? uncast.filter(x => !only.length || picked(x.name)) : [];
-const missing = plan.filter(x => !existsSync(file(x)) && (x.voice ? withVoices : true) && (!only.length || picked(x.name)));
+// Adding six locales must not silently charge for all of them on a routine run.
+// Inventory exports include every locale. Dry runs mirror the actual selection.
+const inBatch = x => {
+  if (x.language && x.language!=='en')
+    return only.some(pattern=>pattern.startsWith('call-'+x.language+'-') && matches(x.name,pattern));
+  return !only.length || picked(x.name);
+};
+const missing = plan.filter(x => inBatch(x) && !existsSync(file(x)) && (!x.voice || withVoices));
 const todo = [...new Map(missing.map(x => [x.id, x])).values()];
 const cost = x => x.voice ? x.say.length : x.seconds * 40;
 if (process.argv.includes('--inventory')) {
   const rows = [...plan, ...uncast].filter(x => !only.length || picked(x.name)).map(x => ({
     clip: x.name, take: x.take + 1, type: x.speaker ? 'Voice' : 'Effect',
     status: !x.id ? 'Needs casting' : existsSync(file(x)) ? 'Recorded' : 'Missing',
-    script: x.say ?? x.prompt, subtitle: x.text, speaker: x.speaker,
+    script: x.say ?? x.prompt, subtitle: x.text, language:x.language, speaker: x.speaker,
     seconds: x.seconds, loop: x.loop
   }));
   writeFileSync(1,JSON.stringify(rows)+'\n');
@@ -144,12 +152,12 @@ if (process.argv.includes('--inventory')) {
 }
 if (process.argv.includes('--voice-list')) {
   const csv = row => row.map(value => `"${String(value).replaceAll('"', '""')}"`).join(',');
-  console.log(csv(['Status', 'Voice slot', 'Clip', 'Read', 'Subtitle', 'Characters']));
+  console.log(csv(['Status', 'Voice slot', 'Clip', 'Read', 'Subtitle', 'Characters', 'Language']));
   for (const x of plan.filter(x => x.voice && (!only.length || picked(x.name)))) {
-    console.log(csv([existsSync(file(x)) ? 'Recorded' : 'Missing', x.speaker, x.name, x.say, x.text, x.say.length]));
+    console.log(csv([existsSync(file(x)) ? 'Recorded' : 'Missing', x.speaker, x.name, x.say, x.text, x.say.length, x.language??'']));
   }
   for (const x of pendingCast) {
-    console.log(csv(['Needs casting', x.speaker, x.name, x.say, x.text, x.say.length]));
+    console.log(csv(['Needs casting', x.speaker, x.name, x.say, x.text, x.say.length, x.language??'']));
   }
   process.exit(0);
 }
@@ -177,7 +185,7 @@ async function generate(x, loop) {
 }
 async function speak(x) {
   return fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(x.voice)}?output_format=mp3_44100_128`, {
-    method: 'POST', headers: { 'xi-api-key': KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ text: x.say, model_id: VOICE_MODEL }),
+    method: 'POST', headers: { 'xi-api-key': KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ text: x.say, model_id: VOICE_MODEL, language_code:x.language }),
   });
 }
 // A refused take stops the run, but what was already made is still normalised and listed below,

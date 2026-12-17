@@ -470,9 +470,9 @@ function eveningSky(){
   return texture;
 }
 
-export async function buildVisitWorld(scene, anisotropy) {
+export async function buildVisitWorld(scene, anisotropy, feedback) {
   const speech = createSpeech();
-  const park=parkPeople(scene,speech);
+  const park=parkPeople(scene,speech,feedback);
   const [m, people, life, crowd, companions, mallCast, shoppers, busker, , foliage] = await Promise.all([
     materials(anisotropy),loadPeople(scene),loadStreetLife(scene,speech),courtyardPeople(scene,speech),streetCompanions(scene),mallPeople(scene,speech),highStreetCrowd(scene,speech),streetBusker(scene,speech),makeSky(scene),furnishMarket(scene),
   ]);

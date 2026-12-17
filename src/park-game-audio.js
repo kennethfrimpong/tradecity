@@ -1,6 +1,6 @@
 import {commentaryVolume} from './sound-levels.js';
 import { parkGameTables } from './accra-park-layout.js';
-import { contactDelay, boardReaction, boardSound, commentatorLines, gameEffects } from './recreation-sound.js';
+import { contactDelay, boardReaction, boardSound, gameEffects } from './recreation-sound.js';
 
 export function createParkGameAudio(audio, listener, spectators, rivals, localComment) {
   const lastReaction = new Map();
@@ -12,7 +12,7 @@ export function createParkGameAudio(audio, listener, spectators, rivals, localCo
   function warm() {
     if(warmed||!audio.enabled)return;
     warmed=true;
-    audio.preload(['game-commentator-setback',...Object.keys(gameEffects)]);
+    audio.preload(Object.keys(gameEffects));
   }
   const closeTo = (x,z,range) => Math.abs(listener.y)<1.4&&Math.hypot(listener.x-x,listener.z-z)<range;
   function cue(name, x, z, gain, reach) {
@@ -39,8 +39,10 @@ export function createParkGameAudio(audio, listener, spectators, rivals, localCo
       now-(commentTimes.get(comment)??-Infinity)<(comment==='check'?45000:18000))return;
     lastComment=now;
     commentTimes.set(comment,now);
-    if(!localComment?.(key,comment)&&commentatorLines['game-commentator-'+comment]){
-      later(total?670:180,()=>cue('game-commentator-'+comment,x,z, .79*commentaryVolume()/100, 15));
+    if(!localComment?.(key,comment)){
+      later(total?670:180,()=>{
+        if(closeTo(x,z,15))audio.feedback('game-call',{call:'park-'+comment});
+      });
     }
   }
   function board(tableId, effect, moment, delay=0) {

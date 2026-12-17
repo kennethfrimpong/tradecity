@@ -1,7 +1,7 @@
 import {fullBoard} from './competition.js';
-import {commentaryOptions,commentaryMode,setCommentaryMode} from './commentary.js';
+import {commentatorLabel,commentaryOptions,commentaryMode,setCommentaryMode} from './commentary.js';
 import {ludoDestinations} from './ludo-destinations.js';
-import {ludoEvent,ludoCaptions} from './game-calls.js';
+import {ludoEvent,ludoCaption} from './game-calls.js';
 import {pulse} from './game-touch.js';
 import {sponsorDetails} from './match-offers.js';
 import {teach} from './first-play.js';
@@ -275,7 +275,7 @@ export function ludoBoard(round, seat, playing, move, animate) {
       token.style.zIndex=captured?'6':'5';
       token.animate(frames,{duration:captured?530:duration,delay:captured?duration:0,fill:'backwards'});
     }
-    const caption=moving&&ludoCaptions[ludoEvent(round)];
+    const caption=moving&&ludoCaption(ludoEvent(round));
     if(caption){
       const burst=cell('i.ludo-burst',point,{style:'--x:'+point[0]+';--y:'+point[1]+';animation-delay:'+travel+'ms'},caption);
       paths.append(burst);
@@ -298,9 +298,9 @@ export function createTerraceUI({localPieces,watchMatch,button, dialog, player, 
   const result=resultPresenter(resultMusic);
   const feedback=matchFeedback(cue);
   let ludoUntil=0,ludoTimer,minutes=0,playback=0;
-  const voicePicker=()=>selected==='ludo'?h('label.ludo-limit.ludo-voice','Commentary',
+  const voicePicker=()=>selected==='ludo'?h('label.ludo-limit.ludo-voice',commentatorLabel(),
     h('select',{onchange:e=>setCommentaryMode(e.target.value)},
-      commentaryOptions.map(([value,label])=>h('option',{value,selected:commentaryMode()===value},label)))):null;
+      commentaryOptions().map(([value,label])=>h('option',{value,selected:commentaryMode()===value},label)))):null;
   let quip,quipTimer;
   function caption(text){
     // Share the existing status line so a reaction never shifts the board or covers a control.
@@ -438,7 +438,7 @@ export function createTerraceUI({localPieces,watchMatch,button, dialog, player, 
     const status=round.turn===seat?'Your turn':name(round.turn)+' is playing';
     const last=round.last;
     const hint=selected==='ludo'&&round.turn===seat&&round.die?forcedLudoMove(round)?'Moving your piece…':'Red captures · ★ protects':isChess?[round.result??(round.check?'Check':null),last?.san].filter(Boolean).join(' · '):last?.thirdSix?`${name(last.seat)} rolled three sixes. Turn over.`:last?.skipped?`${name(last.seat)} rolled ${last.roll} and passed.`:
-      selected==='ludo'&&ludoCaptions[ludoEvent(round)]?name(last.seat)+' · '+ludoCaptions[ludoEvent(round)]:
+      selected==='ludo'&&ludoCaption(ludoEvent(round))?name(last.seat)+' · '+ludoCaption(ludoEvent(round)):
       last?.captured?`${name(last.seat)} captured ${last.captured}${isOware?' seeds':' pieces'}.`:
       last?.home?`${name(last.seat)} brought a piece home.`:'';
     const values=players.map((_,index)=>isChess?round.clock

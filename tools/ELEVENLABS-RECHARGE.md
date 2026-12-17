@@ -93,34 +93,46 @@ fictional sports lines in `src/radio-programming.js`. Their roles are listed in
 
 Export the radio script with `node tools/make-sounds.mjs --voice-list '--only=radio-*'`.
 
-## Ludo commentary and Games Terrace reactions
+## Game commentary and Games Terrace reactions
 
-Banter is the default voice setting. Ghana and Nigeria have their own Ludo lines.
-The other games share the global Banter script. Normal keeps the original event IDs.
-The preference belongs to each listener and is independent of the table rules.
+Kobby is the default commentator. He watches like a friend at the next table,
+speaks with dry disbelief and saves the punch line for the landing. His English
+script mixes Ghanaian and Nigerian expressions. Keep one performer and one
+accent. Maya is a calm caller who names the play and lets the next turn breathe.
+The old Ghana and Nigeria settings both select Kobby. The host belongs to each
+listener and has no effect on the match rules.
 
-The queue is generated from the script and sound inventory. These commands only
-list pending work or estimate credit use. They do not contact ElevenLabs.
+The app uses the selected interface language for both voices and Ludo captions.
+A matching recording takes priority over a local device voice. Device voices
+are temporary stand-ins. No text goes to a remote voice service during play.
 
-```bash
+### Audition before recording
+
+| Host | Test clip | Listen for |
+|---|---|---|
+| Kobby | `call-banter-ludo-capture-1` | “Oya, comot from there!” in an easy, playful delivery |
+| Kobby | `call-banter-ludo-capture-2` | “Chale, go house!” with the same voice and pace |
+| Maya | `call-ludo-capture-1` | A clean call right on the hit |
+| Kobby | `call-fr-banter-ludo-capture-1` | Natural comic timing on the arrival of the taxi |
+| Maya | `call-fr-ludo-capture-1` | A clear French call |
+| Guard | `call-escort-3` | Polite, calm and unimpressed |
+
+Get native speaker feedback on word choice, accent and duration before batching.
+Check each line with dice sounds and chat on a phone. Leave the next turn clear.
+Nine guard and crowd lines are for future scenes.
+
+These examples make no API requests.
+
+```sh
 node tools/game-audio-queue.mjs
-node tools/make-sounds.mjs --dry '--only=call-banter-ludo-*,call-gh-ludo-*,call-ng-ludo-*,call-ludo-*,call-escort-*'
-node tools/make-sounds.mjs --voice-list '--only=call-gh-*,call-ng-*,call-banter-*,call-escort-*,call-ludo-*'
+node tools/game-audio-queue.mjs --language=fr
+node tools/make-sounds.mjs --voice-list '--only=call-*'
+node tools/make-sounds.mjs --dry '--only=call-banter-ludo-capture-1,call-banter-ludo-capture-2,call-ludo-capture-1'
+node tools/make-sounds.mjs --dry '--only=call-fr-banter-ludo-capture-1,call-fr-ludo-capture-1'
 ```
 
-### First auditions
-
-| Cast slot | Test clip | Listen for |
-| --- | --- | --- |
-| callsMate | call-gh-ludo-double-1 | Dry suspicion that lands on the second six |
-| callsFiifi | call-gh-ludo-capture-1 | A quick, playful Ghanaian delivery |
-| callsAuntie | call-gh-ludo-close-1 | Mock sympathy, with just a little delight |
-| callsNaijaM | call-ng-ludo-capture-1 | Natural Nigerian Pidgin timing on “Oya, comot from there!” |
-| callsNaijaF | call-ng-ludo-close-1 | A small pause before “suffering” |
-| callsGuard | call-escort-3 | Calm, polite and utterly unimpressed |
-
-Listen with Ghanaian and Nigerian speakers before a full run. The provisional
-voice IDs in src/voice-lines.js can be recast independently of the street NPCs.
-Aim for under two seconds for a board reaction. Check captions on a phone,
-listen alongside the dice, and leave a gap for the next turn. The escort lines
-are queued for future optional scenes and have no triggers yet.
+English keeps the original call keys. Spanish, French, Portuguese, German,
+Hindi and Mandarin require a matching explicit call prefix such as
+`--only=call-zh-*` to generate. An unfiltered generation run skips these six
+languages. CSV and inventory reports include every language. The v4 request
+uses language_code, and the clip hash includes the language.

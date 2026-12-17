@@ -48,7 +48,7 @@ test('each call has a cast member, subtitle and alternate take in the production
   }
   assert.ok(Object.values(gameImpacts).every(([prompt,len])=>prompt.length>20&&len>=.5));
 });
-test('commentary respects global spacing, anti-repeat, recorded availability and the old Ludo take',()=>{
+test('commentary respects global spacing, anti-repeat, recorded availability and ignores a different speaker’s old take',()=>{
   const choose=gameAnnouncer(),yes=()=>true,r=()=>0;
   assert.equal(choose('ludo-six',()=>false,100),undefined);
   assert.equal(choose('ludo-six',yes,100,r),'call-ludo-six-1');
@@ -56,9 +56,9 @@ test('commentary respects global spacing, anti-repeat, recorded availability and
   assert.equal(choose('ludo-six',yes,5700),undefined);
   assert.equal(choose('ludo-six',yes,12100,r),'call-ludo-six-2');
   const old=id=>id==='game-commentator-setback';
-  assert.equal(choose('ludo-capture',old,25100),'game-commentator-setback');
+  assert.equal(choose('ludo-capture',old,25100),undefined);
   assert.equal(choose('ludo-capture',old,45100),undefined);
-  assert.equal(choose('ludo-capture',old,56100),'game-commentator-setback');
+  assert.equal(choose('ludo-capture',old,56100,()=>0,true),'local-call-ludo-capture-1');
 });
 test('pitch rises for all six steps, a run resolves once, and a redraw cannot double-play a chain',()=>{
   for(const cue of ['counter','seeds','streak']){
@@ -113,9 +113,9 @@ test('a touch device gets a short pulse after activation and never receives cont
 });
 test('two types of kick use distinct calls even without recordings, and never interrupt another voice',()=>{
   const choose=gameAnnouncer(),none=()=>false;
-  assert.equal(choose('ludo-sidekick',none,0,Math.random,true),'local-ludo-sidekick');
+  assert.equal(choose('ludo-sidekick',none,0,()=>0,true),'local-call-ludo-sidekick-1');
   assert.equal(choose('ludo-reverse',none,300,Math.random,true),undefined);
-  assert.equal(choose('ludo-reverse',none,2300,Math.random,true),'local-ludo-reverse');
+  assert.equal(choose('ludo-reverse',none,2300,()=>0,true),'local-call-ludo-reverse-1');
   assert.equal(choose('ludo-sidekick',none,6000),undefined);
   assert.equal(choose('ludo-sidekick',id=>id==='call-ludo-sidekick-2',6200,Math.random,true),'call-ludo-sidekick-2');
 });

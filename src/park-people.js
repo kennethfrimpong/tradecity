@@ -1,6 +1,6 @@
 import {commentaryVolume} from './sound-levels.js';
 import {fitBuild,pedestrianStyle} from './resident-fit.js';
-import { commentatorLines } from './recreation-sound.js';
+import { commentaryMode } from './commentary.js';
 import { MathUtils, Vector3 } from 'three';
 import { accraPark, parkBenchSeat, parkBenches } from './accra-park-layout.js';
 import { arm } from './character-poses.js';
@@ -81,7 +81,7 @@ const seated=[
 const nearPark=({x,z})=>(z>62&&z<92&&x>-23&&x<13)||z>accraPark.front-19&&z<accraPark.back+7&&x>accraPark.left-4&&x<accraPark.right+6;
 const distance=(p,[x,z])=>Math.hypot(x-p.x,z-p.z);
 
-export function parkPeople(scene,speech){
+export function parkPeople(scene,speech,feedback){
   let physics,findRoute,preparing,people=[],resting=[],positions=[];
   let renderDistance=48,shadowDistance=22,clock=0,nextChat=3.5,nextPath=0;
   let lastPlayer=null, audienceTable, audienceCaption=null, remark=null, nextRemark=0;
@@ -237,7 +237,6 @@ export function parkPeople(scene,speech){
   function releaseAudience() {
     for(const npc of audienceMembers){
       npc.audience=null;
-      npc.commentaryTable=null;
       npc.activity='walking';
       npc.path=[];
       npc.retry=0;
@@ -287,18 +286,12 @@ export function parkPeople(scene,speech){
     const cue=remark?.expires>clock?remark.cue:audienceCaption?.table===audienceTable.tableId?null:'start';
     remark=null;
     if(!cue||!commentaryVolume())return;
-    const recording='game-commentator-'+cue;
-    const script=commentatorLines[recording];
-    if(!script)return;
-    // The commentator voice stays with the first onlooker who speaks at this table.
-    const current=audienceMembers.find(npc=>npc.commentaryTable===audienceTable.tableId);
-    const npc=current?watchers.find(candidate=>candidate===current):watchers[0];
-    if(!npc)return;
-    const text=script.replace(/^\[[^\]]+\] /,'');
-    npc.commentaryTable=audienceTable.tableId;
-    npc.reactionAt=clock+1.1;
-    speech.say(npc.person,text,{voice:npc.voice,rate:npc.pitch,recording});
-    audienceCaption={table:audienceTable.tableId,name:npc.name,line:text,until:clock+4.6};
+    // Onlookers react physically. The listener's chosen host speaks the line.
+    watchers[0].reactionAt=clock+1.1;
+    const table=audienceTable.tableId;
+    feedback?.('game-call',{call:'park-'+cue,caption:line=>{
+      audienceCaption={table,name:commentaryMode()==='normal'?'Maya':'Kobby',line,until:clock+4.6};
+    }});
     nextRemark=clock+10;
   }
   const visitorPosition=new Vector3();

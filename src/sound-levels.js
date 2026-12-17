@@ -1,4 +1,4 @@
-import { commentaryMode, commentaryOptions, commentaryKey, setCommentaryMode } from './commentary.js';
+import { commentaryMode, commentatorLabel,commentaryOptions, commentaryKey, setCommentaryMode } from './commentary.js';
 import { readVoicePreferences, saveVoicePreferences } from './voice-preferences.js';
 
 const optional={commentary: 'tradecity.commentary',haptics: 'tradecity.haptics'};
@@ -44,8 +44,8 @@ export function onSoundLevels(callback) {
 const titles = { voice: 'Voice chat', environment: 'Environment', commentary:'Game calls', haptics:'Vibration' };
 export function soundSliders() {
   const values = soundLevels();
-  const picker=`<label class="sound-level call-pack"><span>Commentary</span>
-      <select data-call-pack>${commentaryOptions.map(([id,label])=>`<option value="${id}"${id===commentaryMode()?' selected':''}>${label}</option>`).join('')}</select>
+  const picker=`<label class="sound-level call-pack"><span>${commentatorLabel()}</span>
+      <select data-call-pack>${commentaryOptions().map(([id,label])=>`<option value="${id}"${id===commentaryMode()?' selected':''}>${label}</option>`).join('')}</select>
     </label>`;
   return picker+Object.entries(titles).map(([key, title]) => `
     <label class="sound-level"><span>${title}</span><output aria-hidden="true">${values[key]}%</output>

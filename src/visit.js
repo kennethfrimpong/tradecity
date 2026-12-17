@@ -2120,7 +2120,7 @@ async function run(profile, openVoice, health) {
   if(directHaven)void prepareHaven();
   await storesReady;
   loader.destination(spawn.name);
-  world = await buildVisitWorld(scene, Math.min(renderer.capabilities.getMaxAnisotropy(), 6));
+  world = await buildVisitWorld(scene, Math.min(renderer.capabilities.getMaxAnisotropy(), 6), audio.feedback);
   mountShopReachSigns(scene);
   assistant=shopAssistant(scene,world,player);
   const boutique = await wardrobeReady??{};

@@ -47,11 +47,8 @@ export const VOICES = {
   traderM: 'm2aLp3TuimlUi7bUPZ1Z', // Efe, using Dela for the first audition
   fiifi: 'rfBxmoWuHgAsuCL8TK4F',    // Fiifi, using Kwabena for the first audition
   // Independent booth auditions. Recasting a commentator must not change the street cast.
-  callsMate: 'NWCYzEZIRjKG9C8z4tSK',
-  callsFiifi: 'rfBxmoWuHgAsuCL8TK4F',
-  callsAuntie: 'QQswKXAu7aQVNxKFmOP8',
-  callsNaijaF: 'b8XX4QShLFkd3yZQlz8T',
-  callsNaijaM: 'zwbf3iHXH6YGoTCPStfx',
+  kobby: 'rfBxmoWuHgAsuCL8TK4F',
+  maya: 'D9xwB6HNBJ9h4YvQFWuE',
   callsGuard: 'dInDfi2rwzYkrgMV18kn',
   // Cast these preview roles with city-specific performers in ElevenLabs before recording.
   'radio-rhythm-0': 'v411uyEKbaj63pTJHHbK', // Adjoa
@@ -136,8 +133,11 @@ for(const [game,lines] of Object.entries(boardLines)){
 
 for(const [id,say] of Object.entries(commentatorLines))SCRIPT[id]=['fiifi',say];
 
-for(const [event,[speaker,delivery,...lines]] of Object.entries(gameCalls))
-  lines.forEach((text,i)=>{SCRIPT[callKey(event,i)]=[speaker,'['+delivery+'] '+text];});
+for(const [event,[speaker,delivery,...lines]] of Object.entries(gameCalls)){
+  const language=event.match(/^([a-z]{2})-/)?.[1]??'en';
+  const direction=speaker==='kobby'?'wry, playful':'calm, concise';
+  lines.forEach((text,i)=>{SCRIPT[callKey(event,i)]=[speaker,'['+direction+', '+delivery+'] '+text,language];});
+}
 
 // Reserved for the optional Games Terrace loss scenes. No automatic playback.
 const escorts=[
@@ -155,6 +155,6 @@ escorts.forEach(([speaker,direction,text],i)=>{
   SCRIPT['call-escort-'+(i+1)]=[speaker,'['+direction+'] '+text];
 });
 
-export const LINES = Object.fromEntries(Object.entries(SCRIPT).map(([id, [speaker, say]]) =>
-  [id, { speaker, voice: VOICES[speaker], say, text: say.replace(/\[[^\]]*\]\s*/g, '').trim() }]));
+export const LINES = Object.fromEntries(Object.entries(SCRIPT).map(([id, [speaker, say, language]]) =>
+  [id, { speaker, language, voice: VOICES[speaker], say, text: say.replace(/\[[^\]]*\]\s*/g, '').trim() }]));
 export const line = id => LINES[id]?.text ?? '';
