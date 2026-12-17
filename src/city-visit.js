@@ -19,6 +19,7 @@ export function cityVisit(sample){
   const seen=new Set(),shops=new Set();
   const post=(path,body)=>fetch('/api/player/'+path,{method:'POST',headers:{'content-type':'application/json'},
     body:JSON.stringify(body),keepalive:true,referrerPolicy:'no-referrer'}).then(r=>r.ok).catch(()=>false);
+  let stopped=false;
   let ready=false,busy=false,sent=0,next=0,proved=false;
   recordShop=action=>{
     if(shops.has(action))return;
@@ -29,7 +30,7 @@ export function cityVisit(sample){
     for(const activity of sample())if(activity)seen.add(activity);
   }
   async function report(final=false){
-    if(!optionalMetrics())return;
+    if(stopped||!optionalMetrics())return;
     if(!ready){
       if(busy)return;
       busy=true;ready=await post('arrival',entry);busy=false;
@@ -54,6 +55,12 @@ export function cityVisit(sample){
   }
   void report();
   const timer=setInterval(tick,1500);
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){sampleNow();void report(true);}});
-  window.addEventListener('pagehide',event=>{if(!event.persisted){clearInterval(timer);recordShop=undefined;}});
+  const visibility=()=>{if(document.hidden&&!stopped&&optionalMetrics()){sampleNow();void report(true);}};
+  function stop(){
+    stopped=true;clearInterval(timer);recordShop=undefined;
+    seen.clear();shops.clear();document.removeEventListener('visibilitychange',visibility);
+  }
+  document.addEventListener('visibilitychange',visibility);
+  window.addEventListener('tradecity-metrics-off',stop,{once:true});
+  window.addEventListener('pagehide',event=>{if(!event.persisted)stop();});
 }

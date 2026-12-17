@@ -24,7 +24,7 @@ function clearSegment(a,b){
 }
 export const rankingKey=player=>player.recreationId??'guest:'+player.name?.toLowerCase();
 
-export function createParkEvents({send,record,requestBoard,boardAudio,audience,now=Date.now,random=()=>randomInt(0,1000000)/1000000}){
+export function createParkEvents({send,countGame,record,requestBoard,boardAudio,audience,now=Date.now,random=()=>randomInt(0,1000000)/1000000}){
   const push=(player,message)=>send(player.socket,message);
   const note=(player,reason)=>push(player,{t:'park-note',reason});
   const sessions=room=>room.parkEvents??=new Set();
@@ -110,6 +110,7 @@ export function createParkEvents({send,record,requestBoard,boardAudio,audience,n
   function begin(session,time){
     const seats=session.mode==='npc'?2:session.mode==='solo'&&!isSport(session.game)&&!isGolf(session.game)?2:session.people.length;
     session.state=startEvent(session.game,session.mode,time,random,seats,session.difficulty,session.searchArea,session);
+    countGame?.(session.game,'started');
     session.shotAt=time;
     session.expires=session.state.started+(session.game==='pilolo'?piloloScopes[session.state.area].minutes*60_000:roundLife);
     session.botAt=time+680;
@@ -141,6 +142,7 @@ export function createParkEvents({send,record,requestBoard,boardAudio,audience,n
         // Preserve the last delivery for the aisle audience before freeing the lane.
         broadcastSports(session.room,time);
       }
+      countGame?.(session.game,'finished');
       recordFinish(session,time);
       remove(session);
     }

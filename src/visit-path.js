@@ -3,9 +3,10 @@ import {optionalMetrics} from './privacy-choice.js';
 // journey. Direct links and reloads get their own entries. No URL is sent.
 const key='tradecity.pending-visit';
 let visit,proof;
-export const visitId=()=>visit;
+globalThis.window?.addEventListener('tradecity-metrics-off',()=>{visit=proof=undefined;});
+export const visitId=()=>optionalMetrics()?visit:undefined;
 export const activityProof=()=>proof;
-export function receivedProof(value){proof=value;}
+export function receivedProof(value){if(optionalMetrics()&&visit)proof=value;}
 
 export function trackStep(step){
   if(!optionalMetrics()||!globalThis.crypto?.randomUUID)return;

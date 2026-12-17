@@ -1,3 +1,4 @@
+import {serviceCounts,knownRobot} from './service-counts.ts';
 import {createHmac,randomUUID} from 'node:crypto';
 import {z} from 'zod';
 import {sameText} from './lib/secrets.ts';
@@ -13,15 +14,14 @@ const activities=z.enum(['shopping','counter','dining','friends','riding','maze'
 // Fixed shop actions only. Never accept product names, order IDs or URLs.
 const shopActions=z.enum(['nkuto-open','nkuto-item','nkuto-bag','nkuto-link',
   'wura-menu','wura-bag','wura-checkout','wura-demo-bag','wura-demo-checkout']);
-const suspected=(ua:string|undefined,automation:boolean)=>automation||
-  /(?:bot\b|crawler|spider|headlesschrome|lighthouse|facebookexternalhit|slurp\b)/i.test(ua??'');
+const suspected=(ua:string|undefined,automation:boolean)=>automation||knownRobot(ua);
 const entry=z.object({automation:z.boolean().default(false),visitor:z.uuid(),visit:z.uuid().optional(),ephemeral:z.boolean().default(false)});
 const query=z.object({
   from:z.iso.date().optional(),to:z.iso.date().optional(),lifetime:z.boolean().default(false),
   country:z.string().regex(/^[A-Z]{2}$/).optional(),region:z.string().max(40).optional(),
   kind:z.enum(['guest','account','unknown']).optional(),unique:z.boolean().default(false),
   before:z.string().regex(/^\d{1,18}$/).optional(),visitor:z.string().regex(/^[a-f0-9]{16}$/).optional(),
-  action:shopActions.optional(),report:z.enum(['overview','insights']).optional(),activeOnly:z.boolean().default(false),details:z.boolean().default(false)
+  action:shopActions.optional(),report:z.enum(['overview','insights','traffic']).optional(),activeOnly:z.boolean().default(false),details:z.boolean().default(false)
 });
 const date=(d:Date)=>d.toISOString().slice(0,10);
 
@@ -130,6 +130,7 @@ export const audienceRoutes:Route=(app,deps)=>{
     if(reading>=2)throw tooMany('Two reports are running. Please retry shortly.');
     reading++;
     try{
+      if(p.report==='traffic')await serviceCounts(deps).flush();
       const data=await sql.begin(async tx=>{
         await tx`set local statement_timeout='2500ms'`;
         await tx`set local max_parallel_workers_per_gather=0`;
@@ -137,6 +138,12 @@ export const audienceRoutes:Route=(app,deps)=>{
         const where=p.country?tx`and country=${p.country}`:geo;
         const kind=p.kind?tx`and kind=${p.kind}`:tx``;
         const times=tx`started>=${new Date(from)} and started<${new Date(Date.parse(to)+dayMs)}`;
+        if(p.report==='traffic'){
+          const rows=await tx`select day::text as day,country,requests::int,allowed::int,essential::int
+              from city_service_counts where day between ${from} and ${to}
+              order by day,country`;
+          return {rows};
+        }
         if(p.details){
           const action=p.action?tx`and cardinality(activities)>0 and activities @> array[${p.action}]::text[]`:tx``;
           const active=p.activeOnly?tx`and confirmed`:tx``;

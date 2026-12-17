@@ -11,9 +11,9 @@ const key = 'tradecity.engagement.session';
 const endpoint = '/api/engagement';
 
 export function createEngagement() {
-  let session = globalThis.crypto?.randomUUID?.();
+  let session = optionalMetrics()&&globalThis.crypto?.randomUUID?.();
   try {
-    session = sessionStorage.getItem(key) || session;
+    if(session)session = sessionStorage.getItem(key) || session;
     if (session&&optionalMetrics()) sessionStorage.setItem(key, session);
   } catch {}
   const seen = new Set(), queue = [];
@@ -25,12 +25,12 @@ export function createEngagement() {
   const revisionFor=id=>creativeFor(id)?.revision??0;
   const eventId=(kind,entity)=>kind+':'+entity+(kind==='ad_impression'?':'+revisionFor(entity):'');
   function record(kind, entity, vendorId, productId) {
+    if(!optionalMetrics()||navigator.webdriver)return;
     const id=eventId(kind,entity)+(productId?':'+productId:'');
     if (!session || seen.has(id)) return;
     if(kind==='store_visit')activities.add('shopping');
     if(kind==='counter_open')activities.add('counter');
     seen.add(id);
-    if(!optionalMetrics()||navigator.webdriver)return;
     queue.push({kind,entity,vendorId,productId,revision:kind==='ad_impression'?revisionFor(entity):undefined});
   }
 
@@ -91,7 +91,7 @@ export function createEngagement() {
   }
 
   function tick(now, player, camera, walls, active) {
-    if (!session || now - sampleAt < 260) return;
+    if (!session || !optionalMetrics() || now - sampleAt < 260) return;
     if (document.hidden || now - sampleAt > 800) dwell.clear();
     sampleAt = now;
     if (!document.hidden) {
@@ -123,8 +123,11 @@ export function createEngagement() {
   }
 
   document.addEventListener('visibilitychange', () => { dwell.clear(); });
+  addEventListener('tradecity-metrics-off',()=>{
+    session=null;queue.length=0;seen.clear();activities.clear();dwell.clear();
+  });
   addEventListener('pagehide', () => {
-    if (!session || !queue.length) return;
+    if (!optionalMetrics() || !session || !queue.length) return;
     navigator.sendBeacon?.(endpoint, new Blob([JSON.stringify({ session, events: queue.slice(0, 16) })], { type: 'application/json' }));
   });
   return { tick, activities:()=>activities, openCounter: id => record('counter_open', id) };

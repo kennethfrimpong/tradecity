@@ -31,6 +31,8 @@ export function roomAnalytics(path) {
       dirty=true;
     }
     const day=days.at(-1);
+    // A missing series means the date predates instrumentation.
+    if(!day.entries){day.entries={};day.games={};dirty=true;}
     if(health.players>day.peakPlayers||health.rooms>day.peakRooms)dirty=true;
     day.peakPlayers=Math.max(day.peakPlayers,health.players);
     day.peakRooms=Math.max(day.peakRooms,health.rooms);
@@ -39,6 +41,14 @@ export function roomAnalytics(path) {
       const opened=Math.max(0,stats.roomStarts-(previous?.roomStarts??0));
       day.roomsOpened+=opened;
       if(opened)dirty=true;
+      for(const series of ['entries','games']){
+        for(const [name,total] of Object.entries(stats[series]??{})){
+          const increase=total-(previous?.[series]?.[name]??0);
+          if(increase<=0)continue;
+          day[series][name]=(day[series][name]??0)+increase;
+          dirty=true;
+        }
+      }
       for(const [country,total] of Object.entries(stats.countryJoins)){
         const increase=total-(previous?.countryJoins[country]??0);
         if(increase<=0)continue;

@@ -33,7 +33,7 @@ test('Ludo announces the actual choice, including the detour, and stays quiet on
   assert.equal(move({index:0,to:4},[4,4,5,6]),'ludo-block');
   assert.equal(move({index:0,home:true},[56,56,56,11]),'ludo-last');
   assert.equal(move({index:0,captured:1,from:11,to:6}),'ludo-reverse');
-  assert.equal(move({index:0,captured:1,from:11,side:12,to:6}),'ludo-capture');
+  assert.equal(move({index:0,captured:1,from:11,side:12,to:6}),'ludo-sidekick');
   assert.equal(move({index:1,captured:1,returns:[{from:46}]}),'ludo-close');
 });
 test('each call has a cast member, subtitle and alternate take in the production inventory',()=>{
@@ -110,4 +110,12 @@ test('a touch device gets a short pulse after activation and never receives cont
   assert.equal(pulse('step'),true);
   assert.equal(calls.length,1);
   assert.ok(calls[0]>0&&calls[0]<20);
+});
+test('two types of kick use distinct calls even without recordings, and never interrupt another voice',()=>{
+  const choose=gameAnnouncer(),none=()=>false;
+  assert.equal(choose('ludo-sidekick',none,0,Math.random,true),'local-ludo-sidekick');
+  assert.equal(choose('ludo-reverse',none,300,Math.random,true),undefined);
+  assert.equal(choose('ludo-reverse',none,2300,Math.random,true),'local-ludo-reverse');
+  assert.equal(choose('ludo-sidekick',none,6000),undefined);
+  assert.equal(choose('ludo-sidekick',id=>id==='call-ludo-sidekick-2',6200,Math.random,true),'call-ludo-sidekick-2');
 });

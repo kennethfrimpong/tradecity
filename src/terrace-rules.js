@@ -223,6 +223,24 @@ export function ludoDuration(last){
   const travel=ludoTravel(last);
   return travel+(last.captured||last.home?560:0)+155;
 }
+// Only call for a legal move. Use the same set of opponents for the
+// destination preview and the actual return to the yard.
+export function ludoCaptures(state,destination) {
+  const owner=state.turn;
+  if(destination<0||destination>=homeAt)return [];
+  const cell=(destination+owner*13)%52;
+  if(safe.has(cell))return [];
+  const returns=[];
+  state.tokens.forEach((pieces,seat)=>{
+    if(seat===owner)return;
+    pieces.forEach((progress,index)=>{
+      if(progress>=0&&progress<homeAt&&(progress+seat*13)%52===cell)
+        returns.push({seat,index,from:progress});
+    });
+  });
+  return returns;
+}
+
 function moveLudo(state, move, roll) {
   if (move.kind === 'roll' && state.die === null) {
     const toss=roll();
@@ -243,18 +261,9 @@ function moveLudo(state, move, roll) {
   const { index, destination } = choice;
   const owner = state.turn;
   const from = state.tokens[owner][index];
-  const cell = destination < homeAt ? (destination + owner * 13) % 52 : -1;
-  let captured = 0;
-  const returns=[];
-  if (cell >= 0 && !safe.has(cell)) state.tokens.forEach((pieces, seat) => {
-    if (seat !== owner) pieces.forEach((progress, number) => {
-      if (progress >= 0 && progress < homeAt && (progress + seat * 13) % 52 === cell) {
-        returns.push({seat,index:number,from:progress});
-        pieces[number] = -1;
-        captured++;
-      }
-    });
-  });
+  const returns=ludoCaptures(state,destination);
+  const captured=returns.length;
+  for(const item of returns)state.tokens[item.seat][item.index]=-1;
   state.tokens[owner][index] = destination;
   state.last = { seat: owner, index, from, to: destination, roll: state.die, captured, returns, capturedSeats:returns.map(r=>r.seat), ...(choice.side!=null?{side:choice.side}:{}), home: destination === goal };
   if (state.tokens[owner].every(progress => progress === goal)) {

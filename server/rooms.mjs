@@ -428,7 +428,13 @@ async function worker() {
     }
   }
   const audience=createTableAudience(send,{isolated:huntActive});
-  const terrace=createTerraceGames(send,{boardAudio,audience,
+  // Cumulative totals leave each worker with its existing health sample.
+  // Only server round transitions increment them, never spectators or polling.
+  function countGame(game,phase){
+    const key=game+'-'+phase;
+    stats.games[key]=(stats.games[key]??0)+1;
+  }
+  const terrace=createTerraceGames(send,{boardAudio,audience,countGame,
     physicalDice(input){
       const seed=randomBytes(4).readUInt32LE(),flick=diceFlick(input??[55,-25]);
       const {face,duration}=diceToss(seed,flick);
@@ -439,21 +445,21 @@ async function worker() {
       rankResults(players,game,'multiplayer',players.map((player,index)=>row([player],winner===index?3:winner===-1?1:0,ms)));
     },
   });
-  const hunt=createHideSeek({send,requestBoard:readRank,record:rankResults,
+  const hunt=createHideSeek({send,countGame,requestBoard:readRank,record:rankResults,
     onIsolation(room){roster(room);if(canUseVoice(room))voice.refresh(room);},
   });
-  const arena=createArenaMatches({send});
-  const recreation=createParkEvents({send,boardAudio,audience,requestBoard:readRank,record:rankResults});
+  const arena=createArenaMatches({send,countGame});
+  const recreation=createParkEvents({send,countGame,boardAudio,audience,requestBoard:readRank,record:rankResults});
   const dining=createDining(send,Date.now,p=>Boolean(huntActive(p)||p.arena||p.chair||p.parkEvent||p.inTaxi));
   const chairs=createTableChairs(send,terrace,recreation,Date.now,audience);
-  const maze=createParkMaze({send,
+  const maze=createParkMaze({send,countGame,
     requestBoard(player){process.send({t:'maze-board-read',recipients:recipients([player])});},
     record(score, players){process.send({t:'maze-board-write',score:{...score,looks:players.map(p=>p.look)},recipients:recipients(players)});},
   });
   let nextPlayer = 1, nextRoom = 1, access = defaultAccess;
   const canUseVoice = room => voiceEnabled && Boolean(boutiqueKey && FEATURES_URL) && access.nearbyVoice.enabled && room?.city?.voice!==false;
   const prefix = `w${cluster.worker.id}r`;
-  const stats = { skippedSnapshots:0, joined: 0, dropped: 0, tickMs: 0, lagMs: 0, roomStarts:0, countryJoins:{} };
+  const stats = { skippedSnapshots:0, joined: 0, dropped: 0, tickMs: 0, lagMs: 0, roomStarts:0, countryJoins:{}, entries:{}, games:{} };
   const voice = voiceWorker(send, (player, target, name, reason, targetAccount, details) => process.send({
     t: 'voice-report', returnTo: { room: player.room.id, player: player.id },
     report: { reporter:player.voice.id, reporterAccount:player.voice.account, reporterName:player.name, target,targetAccount,name,reason,details,room:player.room.id },
@@ -567,7 +573,7 @@ async function worker() {
     const player = { lastActivity: Date.now(), away: false, idleDeadline: 0, resume: randomBytes(24).toString('base64url'), id: nextPlayer++, connection: randomUUID(), socket, room, name: null, look: 0, at: null,
       country: typeof country === 'string' && /^[A-Z]{2}$/.test(country) && country !== 'XX' ? country : null,
       zone: null, joinedAt: Date.now(), pingAt: null, rttMs: null, heard: 0, budget: BUDGET, alive: true };
-    if (moved) Object.assign(player, moved);
+    if (moved) Object.assign(player, moved, {entered:true});
     recordJoin(room, player);
     stats.joined++;
     if(!moved){
@@ -737,6 +743,11 @@ async function worker() {
       if (player.inTaxi) return;
       const position = player.name && decodePosition(data);
       if (!position) return;
+      if(!player.entered){
+        player.entered=true;
+        const key=player.country??'ZZ';
+        stats.entries[key]=(stats.entries[key]??0)+1;
+      }
       if(player.visit)confirmActivity(player,position);
       if(movementCounts(player.activityPose,position)){
         player.activityPose=position;

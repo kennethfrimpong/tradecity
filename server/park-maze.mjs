@@ -21,7 +21,7 @@ function crossesHedge(a,b) {
   return false;
 }
 
-export function createParkMaze({send, requestBoard, record, now=Date.now}) {
+export function createParkMaze({send,countGame, requestBoard, record, now=Date.now}) {
   const notify=(player,message)=>send(player.socket,{t:'maze-state',...message});
   const current=(player)=>player.mazeRun ?? player.mazeLobby;
   function lobbyState(lobby){
@@ -51,6 +51,7 @@ export function createParkMaze({send, requestBoard, record, now=Date.now}) {
       run.players.set(p,{last:p.at,time:started,credit:1.05});
       p.mazeRun=run;
     }
+    countGame?.('maze','started');
     state(run);return run;
   }
   function cancel(run,reason) {
@@ -59,6 +60,7 @@ export function createParkMaze({send, requestBoard, record, now=Date.now}) {
     }
   }
   function finish(run) {
+    countGame?.('maze','finished');
     run.ended=now();
     for(const p of run.players.keys())p.mazeRun=null;
     state(run,'finished');

@@ -68,7 +68,7 @@ function standings(r){
   }
   return rows.sort((a,b)=>a.dnf-b.dnf||b.score-a.score||a.i-b.i);
 }
-export function createArenaMatches({send,now=Date.now}){
+export function createArenaMatches({send,countGame,now=Date.now}){
   const emit=(p,data)=>{if(p)send(p.socket,data);};
   const note=(p,message)=>emit(p,{t:'park-arena',error:message});
   function publish(r,time){
@@ -87,6 +87,7 @@ export function createArenaMatches({send,now=Date.now}){
     r.sent=time;
   }
   function finish(r,time){
+    countGame?.(r.kind,'finished');
     r.phase='finished';r.results=standings(r);r.expiry=time+90000;
     publish(r,time);
   }
@@ -113,6 +114,7 @@ export function createArenaMatches({send,now=Date.now}){
   }
   function start(r,time){
     r.seats=r.seats.filter(a=>a.player).map(a=>entrant(a.player));
+    countGame?.(r.kind,'started');
     r.phase='playing';r.round=randomUUID();r.ready=r.start=time+3500;
     r.current=r.turn=r.hit=0;r.last=r.results=null;r.settle=r.lastPass=false;
     r.frames=0;r.expiry=r.start+600000;

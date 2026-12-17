@@ -73,3 +73,31 @@ test('landing on a lone enemy at their own entry sends them home',()=>{
  assert.ok(tableMove(s,0,{kind:'token',index:0}));
  assert.equal(s.tokens[1][0],-1);
 });
+
+test('the lower left star protects green 3 from a sidekick, a neighbouring square does not',async()=>{
+  const {ludoCell,ludoCaptures}=await import('../src/terrace-rules.js');
+  const s=newTableGame('ludo',4);
+  s.tokens[0][1]=0;
+  s.tokens[2]=[-1,27,21,-1];
+  assert.deepEqual(ludoCell(2,21,2),[2,8]);
+  for(let d=1;d<=6;d++){
+    s.die=d;
+    assert.ok(!ludoMoves(s).some(m=>m.destination===47));
+    assert.deepEqual(ludoCaptures(s,47),[]);
+  }
+  s.tokens[2][2]=20;
+  assert.ok(ludoMoves(s).some(m=>m.index===1&&m.side===2&&m.destination===46));
+  assert.deepEqual(ludoCaptures(s,46),[{seat:2,index:2,from:20}]);
+});
+
+test('preview matches actual captures including forward, yard entry, safe and home cells for each colour',async()=>{
+  const {ludoCaptures}=await import('../src/terrace-rules.js');
+  for(const owner of [0,1,2,3])for(const [from,die,opponent,n] of [[10,3,0,1],[-1,6,39,1],[5,3,47,0],[49,3,39,0],[0,3,41,0]]){
+    const s=newTableGame('ludo',4);
+    s.turn=owner;s.die=die;s.tokens[owner][0]=from;s.tokens[(owner+1)%4][0]=opponent;
+    const preview=ludoCaptures(s,from===-1?0:from+die);
+    assert.equal(preview.length,n);
+    assert.ok(tableMove(s,owner,{kind:'token',index:0}));
+    assert.deepEqual(s.last.returns,preview);
+  }
+});

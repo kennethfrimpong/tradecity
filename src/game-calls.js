@@ -4,7 +4,8 @@ export const gameCalls={
   'ludo-six':['mate','delighted','Six!','Roll again!','Another go!'],
   'ludo-double':['mate','amused','Two sixes!','Twice in a row!'],
   'ludo-capture':['fiifi','playful','Back you go!','Off the board!','That’ll teach you!'],
-  'ludo-reverse':['fiifi','incredulous','In reverse!','Didn’t see that coming!'],
+  'ludo-reverse':['fiifi','incredulous','Backkick!','What a backkick!'],
+  'ludo-sidekick':['fiifi','excited','Sidekick!','What a sidekick!'],
   'ludo-close':['fiifi','sympathetic','Oh, so close!','Right at the doorstep!'],
   'ludo-block':['mate','grinning','Road closed!','Nobody’s getting through.'],
   'ludo-home':['mate','relieved','Safe at home.','That one’s in!','Home sweet home.'],
@@ -36,32 +37,40 @@ export const gameCalls={
   'beat-streak':['esi','rhythmic','In the groove!','Keep that beat!']
 };
 export const callKey=(event,n)=>'call-'+event+'-'+(n+1);
+export const ludoCaptions={
+  'ludo-sidekick':'Sidekick!', 'ludo-reverse':'Backkick!', 'ludo-capture':'Capture!',
+  'ludo-close':'So close!', 'ludo-block':'Blockade!', 'ludo-home':'Home!',
+  'ludo-last':'One to go!', 'ludo-six':'Six!', 'ludo-double':'Double six!'
+};
 export function ludoEvent(round){
   const m=round.last;
   if(!m||m.skipped)return;
   if(m.index==null)return m.roll===6?(round.sixes===2?'ludo-double':'ludo-six'):undefined;
   if(m.home)return round.tokens[m.seat].filter(p=>p===56).length===3?'ludo-last':'ludo-home';
   if(m.captured){
-    if(m.to<m.from&&m.side==null)return 'ludo-reverse';
+    if(m.side!=null)return 'ludo-sidekick';
+    if(m.to<m.from)return 'ludo-reverse';
     if(m.returns?.some(r=>r.from>=45))return 'ludo-close';
     return 'ludo-capture';
   }
   if(round.tokens[m.seat].filter(p=>p===m.to).length>1&&m.to<51)return 'ludo-block';
 }
 
-// One announcer across venues. Use only recordings present on this installation.
+// One announcer across venues. Prefer available recordings and fall back to a local Ludo voice.
 export function gameAnnouncer(){
   const previous=new Map();
   let freeAt=0;
-  return (event,has,now,random=Math.random)=>{
-    if(now<freeAt||!Object.hasOwn(gameCalls,event))return;
+  return (event,has,now,random=Math.random,local=false)=>{
+    const kick=event==='ludo-sidekick'||event==='ludo-reverse';
+    if(now<freeAt-(kick?2850:0)||!Object.hasOwn(gameCalls,event))return;
     const choices=gameCalls[event].slice(2).map((_,i)=>callKey(event,i)).filter(key=>has(key));
-    if(!choices.length&&['ludo-capture','ludo-close','ludo-reverse'].includes(event)&&has('game-commentator-setback')){
+    if(!choices.length&&local&&Object.hasOwn(ludoCaptions,event))choices.push('local-'+event);
+    if(!choices.length&&['ludo-capture','ludo-close','ludo-reverse','ludo-sidekick'].includes(event)&&has('game-commentator-setback')){
       choices.push('game-commentator-setback');
       event='ludo-capture';
     }
     const last=previous.get(event);
-    if(!choices.length||last&&now-last.at<(choices.length>1?10000:30000))return;
+    if(!choices.length||last&&now-last.at<(kick?2200:choices.length>1?10000:30000))return;
     const fresh=choices.filter(k=>k!==last?.key);
     const key=fresh.length?fresh[Math.floor(random()*fresh.length)]:choices[0];
     previous.set(event,{key,at:now});freeAt=now+4600;

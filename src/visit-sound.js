@@ -1,4 +1,4 @@
-import {gameAnnouncer} from './game-calls.js';
+import {gameAnnouncer,ludoCaptions} from './game-calls.js';
 import {createHuntScore} from './hunt-score.js';
 import { gameLevel, onSoundLevels, soundLevels } from './sound-levels.js';
 import manifest from './sound-manifest.json';
@@ -55,10 +55,23 @@ export function createVisitSound() {
   const pickCall=gameAnnouncer();
   const quiet=()=>document.hidden||document.querySelector('[data-voice-state="speaking"]');
   function callGame(event){
-    if(!enabled||context?.state!=='running'||!event||quiet()||!gameLevel('commentary'))return;
+    if(!enabled||context?.state!=='running'||adMuted||!event||quiet()||!gameLevel('commentary'))return;
     const t=performance.now();
-    const key=pickCall(event,clip,t);
+    // Only local, fixed game phrases. Never send player information or text
+    // to a speech provider, or interrupt an existing announcement.
+    const synth=globalThis.speechSynthesis;
+    const voice=Object.hasOwn(ludoCaptions,event)&&globalThis.SpeechSynthesisUtterance&&
+      synth?.getVoices().find(v=>v.localService&&/^en(-|_|$)/i.test(v.lang));
+    if(voice&&(synth.speaking||synth.pending))return;
+    const key=pickCall(event,clip,t,Math.random,!!voice);
     if(!key)return;
+    if(key.startsWith('local-')){
+      const phrase=new SpeechSynthesisUtterance(ludoCaptions[event]);
+      phrase.voice=voice;phrase.lang=voice.lang;phrase.rate=1.08;
+      phrase.volume=gameLevel('commentary')/100;
+      synth.speak(phrase);
+      return;
+    }
     const panel=document.querySelector('dialog[open]:has(.rec-match,.sport-scene)');
     void load(key).then(list=>{
       if(!list||performance.now()-t>540||quiet()||panel&&!panel.open||!enabled)return;

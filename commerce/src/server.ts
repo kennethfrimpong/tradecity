@@ -1,3 +1,4 @@
+import {serviceCounts} from './service-counts.ts';
 import { operationalLog } from './operational-log.ts';
 // Starts the commerce API: config, database (migrated), providers, routes, background jobs.
 import { serve } from '@hono/node-server';
@@ -38,5 +39,6 @@ const server = serve({ fetch: app.fetch, port: config.port, hostname: host }, in
 for (const signal of ['SIGTERM', 'SIGINT'] as const) process.on(signal, () => {
   stopJobs();
   server.close();
-  db.close().finally(() => process.exit(0));
+  serviceCounts(deps).flush().catch(()=>log('Final count flush failed'))
+    .finally(()=>db.close()).finally(() => process.exit(0));
 });

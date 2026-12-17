@@ -24,6 +24,7 @@ else if(findCity(query.get('city'))||query.has('room')||query.has('order')){
 }
 else {
   trackStep('home');
+  window.addEventListener('tradecity-metrics-on',()=>{if(!document.hidden)trackStep('home');});
   await import('./home-prototypes.js');
   window.addEventListener('pageshow',event=>{if(event.persisted)trackStep('home');});
 }

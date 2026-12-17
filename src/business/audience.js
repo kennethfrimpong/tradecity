@@ -1,3 +1,4 @@
+import {trafficTotals} from './traffic-totals.js';
 import {api,clear,h} from './kit.js';
 import {activityChart,pagination,rowLink,section,select,table} from './operations.js';
 import geography from './country-map.json';
@@ -117,17 +118,55 @@ function shopReport(shops,drill,lifetime){
     h('p.aud-note','Each action counts once per city visit. Select a row to see matching visits. These actions show shopping interest only. See Orders for payments.'+(lifetime?' Visit details cover the last 90 days.':''))];
 }
 
+function trafficPanel(data,health,scope,metricKey,setMetric,choose){
+  const {from,to,region,code}=scope;
+  const totals=trafficTotals(data.rows,health?.traffic,{from,to,countries:regions[region],selected:code});
+  const {entries,joins,requests,rate,allowed,essential,peakPlayers,peakRooms,roomsOpened,enteredSince}=totals;
+  const area=code?country(code):region||'Worldwide';
+  const series=[['requests','Homepage requests']];
+  if(joins!=null)series.push(['joins','Connections']);
+  if(entries!=null)series.push(['entries','City entries']);
+  const active=series.some(([key])=>key===metricKey)?metricKey:series[0][0];
+  const world=!region&&!code;
+  const mapRows=totals.geo.map(row=>({country:row.country,visits:row[active]}));
+  const games=totals.games.map(r=>[labels[r.game]??r.game,number(r.started),number(r.finished)]);
+  const results=[
+    h('div.ops-metrics.aud-summary',metric('Homepage requests',requests,'Successful layout requests'),
+      metric('Room connections',joins,'Includes reconnects'),
+      metric('City entries',entries,'First position per connection'),
+      ...(world?[metric('Peak players',joins==null?null:peakPlayers,'Simultaneous connections'),
+        metric('Peak rooms',joins==null?null:peakRooms,joins==null?'Open at the same time':number(roomsOpened)+(roomsOpened===1?' room opened':' rooms opened'))]:[])),
+    !health?.traffic?h('p.aud-note',{role:'status'},'Room statistics are unavailable. Refresh to retry.'):null,
+    section(area,toggle(series,active,setMetric),countryMap(mapRows,'visits',code,choose),
+      h('p.aud-note','Countries are approximate. Direct links can skip the homepage. Reloads, reconnects and some automated traffic can be counted.')),
+    totals.daily.length>1?activityChart(totals.daily,'Daily traffic · '+area,series):null,
+    world?h('div.aud-lower',
+      section('Game rounds',h('small','Worldwide'),
+        table('Online rounds',['Game','Started','Finished'],games,'No rounds reported for this period.'),
+        h('p.aud-note','Each server-run round counts once, including online practice. Starts and finishes count on their own UTC dates. Device-only games are excluded.')),
+      section('Analytics choices',h('small','Worldwide'),
+        h('div.aud-consent',h('strong',rate==null?'—':rate+'%'),h('span','of saved choices allowed analytics')),
+        h('div.aud-facts',h('div','Allow analytics',h('strong',number(allowed))),h('div','Essential only',h('strong',number(essential)))),
+        h('p.aud-note','Counts new and changed choices. Unanswered prompts are excluded. Browser privacy signals can still block measurement.'))):
+        h('p.aud-note','Clear geographic filters to see global peaks, game rounds and analytics choices.'),
+    h('p.aud-note','New counters start with this release.'+(enteredSince&&enteredSince>from?' City entry coverage starts '+stamp(enteredSince)+'.':''))
+  ];
+  return results.filter(Boolean);
+}
+
 export async function audience(target,refreshButton){
-  let page='overview',action='';
+  let page='traffic',action='',trafficMetric='entries';
   let period='7',from=day(6),to=day(0),region='',code='',kind='',mode='visits',visitor='',serial=0,logSerial=0;
   const controls=h('div.aud-controls'),report=h('div.aud-report'),log=h('div.aud-log');
   const read=body=>api('/admin/audience',{method:'POST',body,signal:AbortSignal.timeout(9000)});
   const filters=()=>({from,to,lifetime:period==='all',region:region||undefined,country:code||undefined,kind:kind||undefined});
   const views=h('div.aud-views',{role:'group','aria-label':'Audience reports'});
-  const tabs=[['overview','Overview'],['insights','Entry & returns'],['shops','Shopping'],['log','Visit log']];
+  const scope=h('p.aud-note',{role:'status'});
+  const tabs=[['traffic','All traffic'],['overview','Opt-in audience'],['insights','Entry & returns'],['shops','Shopping'],['log','Visit log']];
   for(const [key,label] of tabs)views.append(h('button',{type:'button',dataset:{page:key},onclick:()=>navigate(key)},label));
-  clear(target,controls,views,report,log);
+  clear(target,views,scope,controls,report,log);
   function navigate(value,key=''){
+    if(value==='traffic'&&period==='all')period='90';
     page=value;action=key;if(key)mode='visits';
     refresh();
     if(key)views.scrollIntoView({block:'nearest'});
@@ -138,15 +177,18 @@ export async function audience(target,refreshButton){
   });
   function choose(value){code=code===value?'':value;refresh();}
   function toolbar(){
+    scope.textContent=page==='traffic'
+      ?'Aggregate counts include people who decline analytics or skip the prompt. One person can account for several visits.'
+      :'Optional analytics only. Individual visits, activities and returning visitors cover people who allowed measurement.';
     const field=(label,value,change)=>h('label',label,h('input',{type:'date',value,min:day(89),max:day(0),
       onchange:e=>{if(e.target.value)change(e.target.value);}}));
     clear(controls,
-      select('Time period',period,[['1','Today'],['7','Last 7 days'],['30','Last 30 days'],['90','Last 90 days'],['all','All time'],['custom','Custom dates']],v=>{
+      select('Time period',period,[['1','Today'],['7','Last 7 days'],['30','Last 30 days'],['90','Last 90 days'],...(page==='traffic'?[]:[['all','All time']]),['custom','Custom dates']],v=>{
         period=v;if(v!=='custom'){from=day(v==='all'?89:Number(v)-1);to=day(0);}refresh();
       }),
       ...(period==='custom'?[field('From',from,v=>{from=v;if(v>to)to=v;refresh();}),field('To',to,v=>{to=v;if(v<from)from=v;refresh();})]:[]),
       select('Region',region,[['','Worldwide'],...Object.keys(regions).map(r=>[r,r])],v=>{region=v;code='';refresh();}),
-      select('Visitor type',kind,[['','All visitors'],['account','Signed in'],['guest','Guest browsers'],['unknown','Unidentified']],v=>{
+      page==='traffic'?null:select('Visitor type',kind,[['','All visitors'],['account','Signed in'],['guest','Guest browsers'],['unknown','Unidentified']],v=>{
         kind=v;if(v==='unknown')mode='visits';refresh();
       }),
       code?h('button.secondary',{onclick:()=>choose(code)},country(code)+' ×'):null,
@@ -198,9 +240,17 @@ export async function audience(target,refreshButton){
         if(id===serial)clear(report,entryReport(data,period==='all'));
         return;
       }
-      const [data,health]=await Promise.all([read({...filters(),report:'overview'}),page==='shops'?null:fetch('/_ops/rooms',{cache:'no-store',signal:AbortSignal.timeout(3000)})
+      const [data,health]=await Promise.all([read(page==='traffic'?{from,to,report:'traffic'}:{...filters(),report:'overview'}),page==='shops'?null:fetch('/_ops/rooms',{cache:'no-store',signal:AbortSignal.timeout(3000)})
         .then(r=>r.ok?r.json():null).catch(()=>null)]);
       if(id!==serial)return;
+      if(page==='traffic'){
+        function show(value){
+          trafficMetric=value;
+          clear(report,trafficPanel(data,health,{from,to,code,region},value,show,choose));
+        }
+        show(trafficMetric);
+        return;
+      }
       if(page==='shops'){
         clear(report,shopReport(data.shops??[],key=>navigate('log',key),period==='all'));
         return;
@@ -228,7 +278,7 @@ export async function audience(target,refreshButton){
 
         h('div.aud-lower',section('What people do',h('small','Visits'),popular.length?bars:h('p.empty','No activities reported yet.'),
           h('p.aud-note','Each activity counts once per visit. A visit can include several activities.')),
-          section('Worldwide',null,h('div.aud-facts',
+          section('Worldwide · all accounts and connections',null,h('div.aud-facts',
             h('div','Connected now',h('strong',number(health?.players))),
             h('div','Registered accounts',h('strong',number(totals.registered))),
             h('div','Visitor records from',h('strong',totals.since?stamp(totals.since):'—')),

@@ -96,3 +96,6 @@
 @media(min-width:370px) and (max-width:580px){
   .aud-views{grid-template-columns:repeat(4,auto);font-size:12px;gap:5px}
 }
+.aud-consent{display:grid;gap:4px;margin:14px 16px 18px}
+.aud-consent strong{font-size:clamp(1.8rem,3vw,2.5rem);line-height:1.1;font-variant-numeric:tabular-nums}
+.aud-consent span{color:var(--ops-muted)}

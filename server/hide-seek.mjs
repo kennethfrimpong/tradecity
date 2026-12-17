@@ -206,7 +206,7 @@ export function huntCanSend(viewer,other) {
   return canSeeHuntPlayer(eyesAt(viewer),eyesAt(other));
 }
 
-export function createHideSeek({send,record,requestBoard,onIsolation,now=Date.now,random=Math.random}){
+export function createHideSeek({send,countGame,record,requestBoard,onIsolation,now=Date.now,random=Math.random}){
   const push=(p,m)=>{if(!p.bot)send(p.socket,m);};
   const note=(p,reason)=>push(p,{t:'seek-note',reason});
   const keys=room=>[...room.players.values()].filter(p=>p.name).map(rankingKey);
@@ -245,6 +245,7 @@ export function createHideSeek({send,record,requestBoard,onIsolation,now=Date.no
     round.seeker=round.practice?ordered[round.practice==='hider'?1:0]:ordered[(last+1)%ordered.length];
     round.seekers=new Set([round.seeker]);
     if(ordered.length>=5)round.seekers.add(ordered[(last+2)%ordered.length]);
+    countGame?.('hunt','started');
     round.phase='hiding';round.lastStep=time;round.until=time+(round.practice?(round.practice==='seeker'?4100:18000):hideTime);round.number++;
     round.started=null;round.hintAt=round.signalAt=0;round.result=null;round.nearTag=false;
     // Explicit favourites take precedence. Fill free animal slots without duplicates.
@@ -276,6 +277,7 @@ export function createHideSeek({send,record,requestBoard,onIsolation,now=Date.no
     const tagged=[...round.players.values()].filter(s=>s.tagged).length;
     const rounds={winner,tagged,hunted,reason};
     round.result=rounds;
+    if(winner)countGame?.('hunt','finished');
     round.phase='finished';round.until=time+lobbyLife;
     if(!round.practice&&save&&round.started!==null){
       const row=(p,points,ms)=>({members:[rankingKey(p)],names:[p.name],points,ms});

@@ -1,5 +1,5 @@
 import {ludoDestinations} from './ludo-destinations.js';
-import {ludoEvent} from './game-calls.js';
+import {ludoEvent,ludoCaptions} from './game-calls.js';
 import {pulse} from './game-touch.js';
 import {sponsorDetails} from './match-offers.js';
 import {teach} from './first-play.js';
@@ -18,7 +18,7 @@ import { h } from './business/kit.js';
 import { uiIcon } from './ui-icons.js';
 import { roomCodeLink } from './room-code.js';
 import { nearestParkTable,parkTableArrivalId } from './accra-park-layout.js';
-import { ludoRoute, endTimedLudo, forcedLudoMove, ludoMoves, ludoTravel, ludoDuration, owareMoveDuration, gameNames, ludoCell, ludoColors, newTableGame, npcTableMove, tableMove, tableSeats, tableSnapshot } from './terrace-rules.js';
+import { ludoRoute, endTimedLudo, forcedLudoMove, ludoMoves, ludoCaptures, ludoTravel, ludoDuration, owareMoveDuration, gameNames, ludoCell, ludoColors, ludoSafeCells, newTableGame, npcTableMove, tableMove, tableSeats, tableSnapshot } from './terrace-rules.js';
 import { chessManImage } from './chess-men.js';
 import './recreation-ui.css';
 import './table-polish.css';
@@ -32,7 +32,7 @@ const summaries={chess:'Play a 10-minute game with a five-second increment, or p
 const rulesCopy={
   chess:'Choose a piece to see its legal moves. Checkmate wins. The board handles special moves, promotion and drawn positions. Each player has 10 minutes, with 5 seconds added after each move in a shared match. Running out of time loses, unless your opponent has too little left to checkmate.',
   oware:'Pick a pit in your row. Sow one seed per pit. If the final seed leaves two or three in an opposing pit, capture those seeds and adjacent qualifying pits behind it. Feed an empty opposing row when you can; if you can’t, the game ends and each side keeps the seeds on its own row. A capture that would empty the opponent’s row is skipped. Win with 25 seeds. A position repeated three times ends the game the same way.',
-  ludo:'Roll a six to leave the yard and roll again on a six. Three sixes in a row end the turn. Land on an opponent to send their piece back, except on starred squares. Stack your pieces to block opponents. Starting squares are open to capture. Reach home with an exact roll. Tap Roll dice. A single move plays automatically. Follow the dots. Tap a destination or choose a piece. If a square shows multiple numbers, choose one of those pieces below. At a fork, go forward or capture across the lane. After ten seconds the computer chooses. Move backwards only to capture an opponent by exact count on the common track.',
+  ludo:'Roll a six to leave the yard and roll again on a six. Three sixes in a row end the turn. Land on an opponent to send their piece back, except on starred squares. Stack your pieces to block opponents. Starting squares are open to capture. Reach home with an exact roll. Tap Roll dice. A single move plays automatically. Follow the dots. Tap a destination or choose a piece. If a square shows multiple numbers, choose one of those pieces below. Sidekick across the lane as you pass a lone rival. Backkick by exact count on the common track. A gold star protects its occupant. After ten seconds the computer chooses at a fork.',
 };
 const pieceName={k:'king',q:'queen',r:'rook',b:'bishop',n:'knight',p:'pawn'};
 const letter=index=>'abcdefgh'[index];
@@ -141,8 +141,9 @@ export function ludoBoard(round, seat, playing, move, animate) {
   const track=ludoPrint();
   const centre=cell('i.ludo-goal',[6,6],{},h('img',{src:tradeCityMark,alt:''}));
   const paths=h('div.ludo-path');
-  const options=playing&&seat===round.turn?ludoMoves(round):[];
-  const describe=m=>m.reverse?'Reverse':m.side!=null?'Capture':'Forward';
+  const options=playing&&seat===round.turn?ludoMoves(round).map(m=>({...m,take:ludoCaptures(round,m.destination).length>0})):[];
+  const isStar=([x,y])=>ludoSafeCells.some(([sx,sy])=>sx===x&&sy===y);
+  const describe=m=>m.reverse?'Backkick':m.side!=null?'Sidekick':m.take?'Capture ahead':'Forward';
   let pending, openEnd;
   function go(m){
     clearTimeout(pending);
@@ -191,10 +192,11 @@ export function ludoBoard(round, seat, playing, move, animate) {
       const moves=[...byPiece.values()];
       const first=moves[0],point=ludoCell(seat,first.destination,first.index);
       const numbers=moves.map(m=>m.index+1);
-      const title=moves.map(m=>describe(m)+' · piece '+(m.index+1)).join(' or ');
+      const safe=isStar(point);
+      const title=moves.map(m=>describe(m)+' · piece '+(m.index+1)).join(' or ')+(safe?' · protected star':'');
       paths.append(cell('button.ludo-end',point,{type:'button',title,'aria-label':title,
         'aria-expanded':moves.length>1?'false':undefined,onclick:event=>chooseEnd(event.currentTarget,moves),
-        dataset:{end:key,take:moves.some(m=>m.reverse||m.side!=null),count:numbers.length}},
+        dataset:{end:key,take:first.take,safe,count:numbers.length}},
         numbers.length===1?numbers[0]:numbers.map(n=>h('span.ludo-mini',{'aria-hidden':'true'},n))));
     }
   }
@@ -221,7 +223,13 @@ export function ludoBoard(round, seat, playing, move, animate) {
       });
       node.animate(frames,{duration:200*(frames.length-1),fill:'forwards'});
     }
-    tray.replaceChildren(...choices.map(m=>control(describe(m)+(choices.length>2&&m.side?' +'+(m.side-from):''),()=>go(m),m===choices[0])));
+    tray.replaceChildren(...choices.map(m=>{
+      const label=describe(m)+(choices.length>2&&m.side!=null?' +'+(m.side-from):'');
+      const button=control(label,()=>go(m),m===choices[0]);
+      button.classList.add('ludo-fork');
+      button.dataset.capture=String(m.take);
+      return button;
+    }));
     const countdown=h('small','10s');
     tray.append(countdown);
     let n=10;
@@ -243,11 +251,14 @@ export function ludoBoard(round, seat, playing, move, animate) {
     const last=round.last;
     const moving=animate&&last?.seat===owner&&last.index===index;
     if(value===56&&!moving)return null;
-    const content=h('span.ludo-pawn',{'aria-hidden':'true'},index+1);
+    const safe=isStar(point);
+    const content=h('span.ludo-pawn',{'aria-hidden':'true'},index+1,
+      safe?h('span.ludo-safe-star',{title:'Safe from capture'},'★'):null);
+    const label=ludoColors[owner]+' token '+(index+1)+(safe?', protected by a star':'');
     const token=cell('span.ludo-position',point,{dataset:{overlap:count},style:`--x:${point[0]};--y:${point[1]};--stack:${count};--ink:${inks[owner]}`},
       active?h('button.ludo-token.'+cellClass(owner),{type:'button',dataset:{move:'token'+index},onclick:()=>select(index),
-        'aria-label':`Move ${ludoColors[owner]} token ${index+1}`},content):
-        h('span.ludo-token.'+cellClass(owner),{'aria-label':`${ludoColors[owner]} token ${index+1}`},content));
+        'aria-label':'Move '+label},content):
+        h('span.ludo-token.'+cellClass(owner),{'aria-label':label},content));
     const captured=animate&&last?.returns?.find(r=>r.seat===owner&&r.index===index);
     const travel=(moving||captured)?ludoTravel(last):0;
     if(moving){
@@ -276,9 +287,11 @@ export function ludoBoard(round, seat, playing, move, animate) {
       token.style.zIndex=captured?'6':'5';
       token.animate(frames,{duration:captured?530:duration,delay:captured?duration:0,fill:'backwards'});
     }
-    if(moving&&(last.captured||last.home)){
-      const burst=cell('i.ludo-burst',point,{style:'--x:'+point[0]+';--y:'+point[1]+';animation-delay:'+travel+'ms'},last.home?'Home!':'Capture!');
-      paths.append(burst,cell('i.counter-spark',point,{style:'--x:'+point[0]+';--y:'+point[1]+';animation-delay:'+travel+'ms','aria-hidden':'true'}));
+    const caption=moving&&ludoCaptions[ludoEvent(round)];
+    if(caption){
+      const burst=cell('i.ludo-burst',point,{style:'--x:'+point[0]+';--y:'+point[1]+';animation-delay:'+travel+'ms'},caption);
+      paths.append(burst);
+      if(last.home||last.captured)paths.append(cell('i.counter-spark',point,{style:'--x:'+point[0]+';--y:'+point[1]+';animation-delay:'+travel+'ms','aria-hidden':'true'}));
     }
     return token;
   }));
@@ -415,7 +428,8 @@ export function createTerraceUI({localPieces,watchMatch,button, dialog, player, 
     const name=i=>i===seat?'You':players[i];
     const status=round.turn===seat?'Your turn':name(round.turn)+' is playing';
     const last=round.last;
-    const hint=selected==='ludo'&&round.turn===seat&&round.die?forcedLudoMove(round)?'Moving your piece…':'Tap a circle or a piece':isChess?[round.result??(round.check?'Check':null),last?.san].filter(Boolean).join(' · '):last?.skipped?`${name(last.seat)} rolled ${last.roll} and passed.`:
+    const hint=selected==='ludo'&&round.turn===seat&&round.die?forcedLudoMove(round)?'Moving your piece…':'Red captures · ★ protects':isChess?[round.result??(round.check?'Check':null),last?.san].filter(Boolean).join(' · '):last?.skipped?`${name(last.seat)} rolled ${last.roll} and passed.`:
+      selected==='ludo'&&ludoCaptions[ludoEvent(round)]?name(last.seat)+' · '+ludoCaptions[ludoEvent(round)]:
       last?.captured?`${name(last.seat)} captured ${last.captured}${isOware?' seeds':' pieces'}.`:
       last?.home?`${name(last.seat)} brought a piece home.`:'';
     const values=players.map((_,index)=>isChess?round.clock

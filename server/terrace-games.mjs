@@ -13,7 +13,7 @@ function startClock(table,minutes){
   table.deadline=table.started+30000;
 }
 
-export function createTerraceGames(send, { now = Date.now, roll = () => randomInt(1, 7), record, requestBoard, boardAudio, audience, physicalDice } = {}) {
+export function createTerraceGames(send, { now = Date.now, roll = () => randomInt(1, 7), record, requestBoard, boardAudio, audience, physicalDice, countGame } = {}) {
   const push = (player, message) => !player.offline && send(player.socket, message);
   const note = (player, reason) => push(player, { t: 'table-note', reason });
   let nextAdvancedChessMove=-Infinity;
@@ -83,6 +83,7 @@ export function createTerraceGames(send, { now = Date.now, roll = () => randomIn
     availability(table.room);
   }
   function finish(table){
+    countGame?.(table.game,'finished');
     if(!table.practice&&!table.unranked)record?.(table.people,table.game,table.round.winner,now()-table.started);
     release(table);
   }
@@ -117,6 +118,7 @@ export function createTerraceGames(send, { now = Date.now, roll = () => randomIn
       const table={id,game,room,practice:true,people:[player],names:[player.name,...npcNames[game]],
         started,round:newTableGame(game,tableSeats(game),undefined,npcLevel(message.difficulty))};
       startClock(table,message.minutes);
+      countGame?.(table.game,'started');
       player.terraceTable=table;
       player.chair=null;
       tables(room).set(id,table);
@@ -151,6 +153,7 @@ export function createTerraceGames(send, { now = Date.now, roll = () => randomIn
       current.round = newTableGame(current.game,current.names.length,current.started);
       boardAudio?.(room,current.id,current.game);
       startClock(current,message.minutes);
+      countGame?.(current.game,'started');
       broadcast(current);
       availability(room);
       return;
