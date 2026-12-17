@@ -65,3 +65,4 @@
 !src/market-walk.js
 !server/city-cover.json
 !server/admission.mjs
+!server/ranked-board.mjs

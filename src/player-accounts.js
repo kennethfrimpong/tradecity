@@ -1,3 +1,4 @@
+import {representationField} from './rank-country.js';
 import { savedPlayerProfile } from './player-profile.js';
 import { api, h, signInCard } from './business/kit.js';
 import { nameplates } from './nameplate-styles.js';
@@ -39,6 +40,7 @@ export function showPlayerAccount(dialog,{look,finish,back,account}) {
     const note=profile?.premium?'You can change your display name anytime.':ready
       ? 'Next free name change on '+new Date(profile.nextNameChangeAt).toLocaleDateString()+'.'
       : 'Free accounts can change their display name once every 30 days.';
+    const representation=representationField(profile);
     const submit=h('button.district-primary',{type:'submit'},'Save profile');
     if(readOnly){
       body.replaceChildren(h('p','Account sign-in is coming soon.'),h('div.player-plate-options',previews));
@@ -47,11 +49,11 @@ export function showPlayerAccount(dialog,{look,finish,back,account}) {
     body.replaceChildren(h('form.player-account-form',{async onsubmit(event){
       event.preventDefault();submit.disabled=true;status.textContent='';
       try {
-        const result=await api('/player/profile',{method:'PUT',body:{name:name.value,plate}});
+        const result=await api('/player/profile',{method:'PUT',body:{name:name.value,plate,flag:representation.value()}});
         if(visible())finish(accountLook(result.profile,look));
       } catch(error){if(visible())status.textContent=error.message;}
       finally{submit.disabled=false;}
-    }},h('label.wardrobe-field','Display name',name),h('p',note),h('div.player-plate-options',previews),
+    }},h('label.wardrobe-field','Display name',name),h('p',note),representation.element,h('div.player-plate-options',previews),
       profile?.premium?null:h('p','Premium nameplates are coming soon.'),status,submit));
   }
 

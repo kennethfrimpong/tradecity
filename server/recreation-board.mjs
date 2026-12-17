@@ -33,7 +33,7 @@ export function createRecreationBoard(path) {
     for(const entry of entries){
       const {members,names,points,ms}=entry;
       if(!members?.length||members.length>4||members.length!==names?.length||
-        !Number.isInteger(points)||points<0||points>1500||!Number.isInteger(ms)||ms<0||ms>2_700_000) return false;
+        !Number.isInteger(points)||points<0||points>1500||!Number.isSafeInteger(ms)||ms<0) return false;
       const key=[...members].sort().join('|');
       const looks=rankLooks(names,entry.looks);
       const current={key,members,names,looks,points,ms,at:time,attempts:1};

@@ -559,7 +559,6 @@
 :is(.rec-dialog, #park-maze-dialog) .game-lobby-choices button {
   min-height:44px;justify-content:center;text-align:center;width:100%;box-shadow:none;
 }
-:is(.rec-dialog, #park-maze-dialog) .game-lobby-choices > button:not(.game-lobby-lead):not(:disabled),
 :is(.rec-dialog, #park-maze-dialog) .game-lobby-choices :is(.rec-share,.maze-share) button:not(:disabled),
 :is(.rec-dialog, #park-maze-dialog) .game-lobby-rank-action button:not(:disabled) {
   border:var(--tc-quiet-hair);

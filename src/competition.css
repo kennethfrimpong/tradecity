@@ -1,0 +1,50 @@
+:is(.rec-dialog,#park-maze-dialog,#park-event-dialog) .competition-list {
+  --line:color-mix(in srgb,currentColor 16%,transparent);
+  min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:9px;font:700 .86rem/1.3 var(--tc-body);text-align:left;
+  & .rank-scopes {display:grid;grid-template-columns:repeat(var(--scopes,4),1fr);padding:4px;border-radius:12px;background:var(--ui-surface-2);color:var(--ui-ink)}
+  & .rank-scopes button {
+    font:800 clamp(12px,3.2vw,14px) var(--tc-body);color:inherit;padding:4px 2px;
+    height:42px;min-height:42px;background:transparent;border:0;border-radius:9px;box-shadow:none;cursor:pointer;
+  }
+  & .rank-scopes button[aria-pressed=true] {background:#ffda44;color:#17132c;box-shadow:0 2px #ce9823}
+  & .rank-tools,.rank-period,.rank-mine,.rank-rest li {display:flex;align-items:center;gap:8px}
+  & .rank-tools {justify-content:space-between;min-width:0}
+  & .rank-period {min-width:0;flex-shrink:0}
+  & .rank-tools select {width:auto;min-width:0;flex:0 1 auto;max-width:56%;font:inherit;color:inherit;background:transparent;padding:4px 2px;border:0;min-height:40px;cursor:pointer;text-overflow:ellipsis}
+  & .rank-tools select[hidden] {display:none}
+  & .rank-tools .rank-period select {max-width:none}
+  & .rank-tools :is(option,optgroup) {color:CanvasText;background:Canvas}
+  & .rank-mine {font-variant-numeric:tabular-nums;border-radius:10px;padding:11px 13px;background:#251e4b;color:#fff}
+  & .rank-mine span {white-space:nowrap}
+  & .rank-mine b {font:800 1rem var(--tc-display);margin-left:auto;text-align:right;color:#ffdc64}
+  & .rank-mine b.rank-invite {font:700 .75rem var(--tc-body)}
+  & ol {padding:0;list-style:none;margin:0}
+  & .rank-podium {display:flex;gap:6px;justify-content:center;align-items:end;margin:20px 0 12px}
+  & .rank-podium li {
+    flex:0 0 calc((100% - 12px)/3);min-width:0;display:grid;justify-items:center;
+    grid-template-columns:100%;gap:3px;padding:0 0 13px;border:0;text-align:center;
+    --metal:#e9e7fa;--medal:#c6c6e7;
+    background:linear-gradient(transparent 31px,var(--metal) 31px);color:#17132c;
+    border-radius:12px;box-shadow:inset 0 -4px var(--medal);
+  }
+  & .rank-podium li[data-place="1"] {--metal:#fff0b6;--medal:#ffcb2b;padding-bottom:24px}
+  & .rank-podium li[data-place="2"] {order:-1}
+  & .rank-podium li[data-place="3"] {--metal:#ffe1d0;--medal:#f9a674}
+  & .rank-picture {position:relative;margin-bottom:10px}
+  & .rank-face {display:grid;place-items:center;object-fit:cover;border-radius:50%;background:#463465;color:white;width:32px;height:32px}
+  & .rank-picture .rank-face {box-sizing:border-box;border:4px solid var(--medal);width:60px;height:60px;outline:2px solid #241b42}
+  & li[data-place="1"] .rank-face {width:76px;height:76px}
+  & .rank-picture b {position:absolute;bottom:-9px;left:50%;transform:translateX(-50%);width:24px;line-height:24px;background:var(--medal);border:2px solid #241b42;font:850 13px/23px var(--tc-display);border-radius:9px;color:#21183b}
+  & .rank-name {min-width:0;box-sizing:border-box;max-width:100%;padding:0 3px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  & .rank-podium .rank-name {font-size:clamp(11px,3.1vw,14px)}
+  & strong {font-weight:850;font-variant-numeric:tabular-nums;white-space:nowrap}
+  & .rank-rest li {border:0;border-bottom:1px solid var(--line);padding:9px 0;margin:0;justify-content:start}
+  & .rank-rest strong {margin-left:auto}
+  & .rank-rest b {width:26px;text-align:center}
+  & .rank-blank {display:grid;justify-items:center;text-align:center;gap:8px;padding:24px 0}
+  & .rank-blank .ui-icon {width:36px;height:36px}
+}
+.rank-division {display:grid;grid-template-columns:repeat(auto-fit,minmax(42%,1fr));gap:10px}
+.rank-picker {display:grid;min-width:0;gap:5px;font:750 12px var(--tc-body);color:var(--ui-ink-muted)}
+.rank-picker select {box-sizing:border-box;width:100%;min-height:44px;color:var(--ui-ink);font:750 14px var(--tc-body);background:var(--ui-surface-2);border:var(--tc-quiet-hair);border-radius:9px;padding:7px}
+:is(.rec-dialog,#park-event-dialog,#park-maze-dialog) .competition-list .rank-podium[data-count="1"] li {flex-basis:min(70%,200px)}

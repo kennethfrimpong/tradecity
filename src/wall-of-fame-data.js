@@ -1,3 +1,4 @@
+import {arcadeGames,outdoorGames} from './game-directory.js';
 import { hideGame, hideRoles } from './hide-seek-layout.js';
 import { npcLevels, npcRankingMode } from './npc-difficulty.js';
 import { eventScoreLabel, eventIds, events, isGolf, supportsSolo } from './recreation-layout.js';
@@ -9,6 +10,7 @@ export const fameGames = [
   ...eventIds.map(id=>({id,name:events[id].name,modes:[
     'multiplayer',...npcLevels.map(level=>npcRankingMode('npc',level)),...(supportsSolo(id)?['solo']:[]),
   ]})),
+  ...[...arcadeGames,...outdoorGames].map(({kind,name})=>({id:kind,name,modes:['multiplayer']})),
   {id:'maze',name:'Hedge Maze',modes:['solo','team']},
   {id:hideGame,name:'City Hunter',modes:hideRoles},
 ];
@@ -17,6 +19,7 @@ export const fameModes = {
   npc:'NPC · Medium', 'npc-easy':'NPC · Easy', 'npc-advanced':'NPC · Advanced',
 };
 export function fameScore(id, row) {
+  if (id==='boat')return (row.ms/1000).toFixed(2)+' s';
   if (id==='kart') return eventScoreLabel(id,row.points);
   if (isGolf(id)) return (100-row.points)+' strokes';
   if (id==='maze'||id==='pilolo') {

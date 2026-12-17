@@ -1,3 +1,4 @@
+import {setFlag,representation} from './rankings.ts';
 import type { Sql, Tx } from './db.ts';
 import { createHmac } from 'node:crypto';
 import { z } from 'zod';
@@ -14,7 +15,7 @@ const displayName = z.string().trim().normalize('NFC').min(1).max(16)
   .refine(value=>!/^guest(?:\b|[_-])/iu.test(value),'Guest names are reserved.');
 
 const outfit=z.object({look:z.number().int().min(0).max(33),extras:z.number().int().min(0).max(15).optional()});
-type Profile = { preview_nameplate?:string|null; handle?:string; avatar_look?:number|null; accessories?:number|null; display_name: string|null; name_changed_at: Date|null; nameplate: string; premium_nameplate: boolean };
+type Profile = { team_country?:string|null; flag_public?:boolean; flag_chosen_at?:Date|null; preview_nameplate?:string|null; handle?:string; avatar_look?:number|null; accessories?:number|null; display_name: string|null; name_changed_at: Date|null; nameplate: string; premium_nameplate: boolean };
 export const accountSignInAvailable = (config:Config) =>
   (!config.preview || config.previewEmailAccounts) && config.email.driver==='smtp' && Boolean(config.email.smtpUrl);
 
@@ -34,7 +35,9 @@ export const playerProfileRoutes: Route = (app,deps) => {
       const payload=Buffer.from(JSON.stringify({kind:'player-profile',account:id,name,plate,expires:now().getTime()+3_600_000})).toString('base64url');
       token=payload+'.'+createHmac('sha256',secret).update(payload).digest('base64url');
     }
-    return {name,plate,premium,nextNameChangeAt,token,handle:row?.handle??null,look:row?.avatar_look??null,extras:row?.accessories??null};
+    return {name,plate,premium,nextNameChangeAt,token,
+      teamCountry:row?.team_country??null,flagPublic:row?.flag_public??false,
+      countryChangeAt:row?.flag_chosen_at?new Date(row.flag_chosen_at.getTime()+90*86400000):null,handle:row?.handle??null,look:row?.avatar_look??null,extras:row?.accessories??null};
   };
 
   // A preview reward must never upgrade the permanent account flag.
@@ -64,7 +67,7 @@ export const playerProfileRoutes: Route = (app,deps) => {
     if(!accountEmail(config,user))throw forbidden('Verify your email address first.');
     const {id}=user;
     await limit(sql,deps,'claim:'+id,15,60_000);
-    const input=outfit.extend({handle:handle.max(16)}).parse(await c.req.json());
+    const input=outfit.extend({handle:handle.max(16),flag:representation.optional()}).parse(await c.req.json());
     try{
       await sql.begin(async tx=>{
         await tx`select id from users where id=${id} for update`;
@@ -82,6 +85,7 @@ export const playerProfileRoutes: Route = (app,deps) => {
           name_changed_at=coalesce(player_profiles.name_changed_at,excluded.name_changed_at),
           avatar_look=coalesce(player_profiles.avatar_look,excluded.avatar_look),
           accessories=case when player_profiles.avatar_look is null then excluded.accessories else player_profiles.accessories end`;
+        if(input.flag)await setFlag(tx,id,input.flag.code,input.flag.visible,now());
       });
     }catch(error){
       if((error as {code?:string}).code==='23505')throw conflict('handle_taken','That username has just been taken. Try another.');
@@ -108,7 +112,7 @@ export const playerProfileRoutes: Route = (app,deps) => {
     const user=requireUser(c);
     if(config.preview&&!accountEmail(config,user))throw forbidden('Sign in with your email address to save a profile.');
     const {id}=user;
-    const input=z.object({name:displayName,plate:nameplate}).parse(await c.req.json());
+    const input=z.object({name:displayName,plate:nameplate,flag:representation.optional()}).parse(await c.req.json());
     const at=now();
     const profile=await sql.begin(async tx=>{
       await tx`select id from users where id=${id} for update`;
@@ -130,6 +134,11 @@ export const playerProfileRoutes: Route = (app,deps) => {
         values(${id},${input.name},${changed?at:prior?.name_changed_at??null},${reward?'regular':input.plate},${prior?.premium_nameplate??false},${reward?input.plate:null})
         on conflict(user_id) do update set display_name=excluded.display_name,name_changed_at=excluded.name_changed_at,nameplate=excluded.nameplate,preview_nameplate=excluded.preview_nameplate
         returning *`;
+      if(input.flag){
+        await setFlag(tx,id,input.flag.code,input.flag.visible,at);
+        const [flag]=await tx`select team_country,flag_public,flag_chosen_at from player_profiles where user_id=${id}`;
+        Object.assign(updated,flag);
+      }
       return reward?{...updated,premium_nameplate:true,nameplate:input.plate}:updated;
     });
     return c.json({profile:describe(id,profile)});

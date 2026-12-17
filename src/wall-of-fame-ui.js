@@ -1,3 +1,4 @@
+import {rankedName} from './competition.js';
 import { characterPortrait } from './character-portraits.js';
 import { h } from './business/kit.js';
 import { wallOfFamePlace } from './accra-park-layout.js';
@@ -16,7 +17,7 @@ function faceGroup(row) {
 
 function plaque(row,game,label,onOpen) {
   const contents=[faceGroup(row),h('span.fame-rank-mark',' #'+row.rank),
-    h('div.fame-nameplate',h('strong',row.names.join(' + ')),h('span',label),h('small',fameScore(game,row)))];
+    h('div.fame-nameplate',h('strong',rankedName(row)),h('span',label),h('small',fameScore(game,row)))];
   return onOpen?h('button.fame-plaque',{type:'button',onclick:onOpen},contents):h('li.fame-plaque',contents);
 }
 
@@ -58,7 +59,7 @@ export function createFameWall({dialog,player,send,canOpen,onOpen,onClose}) {
       return;
     }
     const week=new Intl.DateTimeFormat('en-GH',{month:'short',day:'numeric',timeZone:'UTC'}).format(new Date(board.week+'T00:00:00Z'));
-    const caption=h('p.fame-week',uiIcon('ranks'),h('span','Accra · Week of '+week),
+    const caption=h('p.fame-week',uiIcon('ranks'),h('span','Worldwide · Week of '+week),
       !connected?h('span.fame-stale','Offline'):null);
     if(!game){
       const tiles=fameGames.flatMap(({id,name,modes})=>{
@@ -76,7 +77,7 @@ export function createFameWall({dialog,player,send,canOpen,onOpen,onClose}) {
     }
     const plaques=h('ol.fame-grid.fame-podium',rows.slice(0,3).map(row=>plaque(row,game,definition().name)));
     const remaining=rows.length>3?h('ol.fame-rows',{start:4},rows.slice(3).map(row=>
-      h('li',h('span.fame-position','#'+row.rank),faceGroup(row),h('strong',row.names.join(' + ')),
+      h('li',h('span.fame-position','#'+row.rank),faceGroup(row),h('strong',rankedName(row)),
         h('span',fameScore(game,row))))):undefined;
     content.replaceChildren(caption,plaques,...(remaining?[remaining]:[]));
   }

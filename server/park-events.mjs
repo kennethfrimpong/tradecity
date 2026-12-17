@@ -22,7 +22,7 @@ function clearSegment(a,b){
   }
   return true;
 }
-export const rankingKey=player=>player.recreationId??'guest:'+player.name?.toLowerCase();
+export const rankingKey=player=>player.account?'account:'+player.account:player.recreationId??'guest:'+player.name?.toLowerCase();
 
 export function createParkEvents({send,countGame,record,requestBoard,boardAudio,audience,now=Date.now,random=()=>randomInt(0,1000000)/1000000}){
   const push=(player,message)=>send(player.socket,message);

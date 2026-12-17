@@ -1,3 +1,4 @@
+import {rankedName} from './competition.js';
 import * as THREE from 'three';
 import { wallOfFamePlace } from './accra-park-layout.js';
 import { characterPortrait } from './character-portraits.js';
@@ -72,7 +73,7 @@ export function buildFameWall(builder) {
     context.fillText('#'+row.rank,left+36,top+37);
     context.fillStyle='#c5a06b';context.fillRect(left+12,top+height-81,width-24,67);
     context.fillStyle='#241b16';context.font='bold 28px Georgia';
-    context.fillText(row.names.join(' + '),left+width/2,top+height-50,width-40);
+    context.fillText(rankedName(row),left+width/2,top+height-50,width-40);
     context.font='700 19px system-ui';
     context.fillText(fameScore(game,row),left+width/2,top+height-26,width-40);
   }

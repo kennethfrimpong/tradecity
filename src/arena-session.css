@@ -18,3 +18,15 @@
 .arena-count:not([hidden]){position:absolute;inset:0;pointer-events:none;display:grid;place-items:center;font:900 96px system-ui;background:#08091a55;text-shadow:0 8px 30px #040615;color:white}
 @media(max-width:900px){#park-event-dialog .arena-live{top:auto;bottom:calc(90px + env(safe-area-inset-bottom));width:max-content;max-width:94%;font-size:12px;padding:6px 10px}}
 @media(max-height:500px){#park-event-dialog .arena-live{top:10px;bottom:auto;max-width:36%;font-size:11px;left:56%}}
+.arena-board{margin-top:16px;padding-top:12px;border-top:1px solid #ffffff38;font-size:.85rem}
+.arena-board .competition-list{margin-top:6px}
+.arena-board .competition-list .rec-muted{color:#cad5ef}
+#park-event-dialog .arena-card-title {display:grid;grid-template-columns:minmax(0,1fr) 23%;align-items:center;gap:10px;margin:15px 0}
+#park-event-dialog .arena-card-title :is(h2,p) {margin:4px 0}
+.arena-card-title .event-art {display:block;width:100%}
+#park-event-dialog .arena-board {padding:10px 0 0}
+#park-event-dialog .arena-sheet .arena-board .table-ranking {background:#302855;color:white;text-align:left;padding:10px}
+#park-event-dialog .arena-sheet .arena-board .rank-scopes button {min-width:0;padding:4px 0;background:none;color:var(--ui-ink);font:800 12px var(--tc-body);min-height:42px;border-radius:7px}
+#park-event-dialog .arena-sheet .arena-board .rank-scopes button[aria-pressed=true] {background:#ffda44;color:#191530}
+#park-event-dialog .arena-sheet .rank-podium li {display:grid}
+#park-event-dialog .arena-sheet .arena-board .rank-mine {background:#363553}

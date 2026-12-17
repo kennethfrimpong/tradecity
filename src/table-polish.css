@@ -85,8 +85,8 @@
  #terrace-dialog[open][data-table-view=true][data-board-game=ludo] .ludo-board{width:min(100%,calc(80dvh - 80px));margin:20px auto}
 }
 @media(max-width:720px) and (orientation:portrait){
- #terrace-dialog[open][data-board-game=ludo] .rec-head{min-height:45px;padding:2px 9px}
- #terrace-dialog[open][data-board-game=ludo] .rec-head .rec-kicker{display:none}
+ #terrace-dialog[open][data-table-view=true][data-board-game=ludo] .rec-head{min-height:45px;padding:2px 9px}
+ #terrace-dialog[open][data-table-view=true][data-board-game=ludo] .rec-head .rec-kicker{display:none}
  #terrace-dialog[open][data-table-view=true][data-board-game=ludo] .ludo-board{width:min(100%,max(192px,calc(68dvh - 232px)));margin:clamp(18px,3.95dvh,36px) auto}
  #terrace-dialog[open][data-board-game=ludo] .rec-turn{min-height:29px}
  #terrace-dialog[open][data-board-game=ludo] .rec-match{padding:6px;gap:4px}

@@ -31,6 +31,7 @@ import { voiceEnabled, voiceOperator, voiceWorker } from './voice-pilot.mjs';
 import { createHideSeek, huntActive, huntCanSend } from './hide-seek.mjs';
 import {createArenaMatches} from './arena-matches.mjs';
 import { createParkEvents, rankingKey } from './park-events.mjs';
+import { rankingsClient, personalBoard } from './ranked-board.mjs';
 import { createRecreationBoard } from './recreation-board.mjs';
 import { createFameBoard } from './wall-of-fame.mjs';
 import { createTerraceGames } from './terrace-games.mjs';
@@ -117,6 +118,7 @@ function primary() {
   const mazeBoard=createMazeBoard(process.env.MAZE_SCORES_PATH);
   const recreation=createRecreationBoard(process.env.RECREATION_SCORES_PATH);
   const fameBoard=createFameBoard(recreation,mazeBoard);
+  const rankings=rankingsClient(FEATURES_URL,boutiqueKey);
   const sampleResources = resourceSampler();
   let health, resources;
   let stopping = false, access = defaultAccess, accountRestrictions = [];
@@ -169,18 +171,41 @@ function primary() {
       if (message?.t === 'moderated' && pending.get(message.request)?.worker === proc.id) pending.get(message.request).done(message.result);
       if (message?.t === 'voice-report') void saveVoiceReport(proc,message);
       if(message?.t==='fame-read' && proc.isConnected()){
+        if(rankings){
+          void rankings.wall().then(board=>{
+            if(proc.isConnected())proc.send({t:'fame-result',recipient:message.recipient,
+              board:message.updated===board.updated?null:board,updated:board.updated});
+          });
+          return;
+        }
         const board=fameBoard.read(Date.now());
         proc.send({t:'fame-result',recipient:message.recipient,
           board:message.updated===board.updated?null:board,updated:board.updated});
       }
       if(message?.t==='recreation-board'){
         const time=Date.now(), {game,mode,entries,keys,recipients}=message;
+        if(rankings){
+          void rankings.board(message).then(board=>{
+            if(proc.isConnected())proc.send({t:'recreation-result',recipients,board,saved:board.saved});
+          });
+          return;
+        }
         const saved=entries?recreation.save(time,game,mode,entries):undefined;
         if(saved)fameBoard.invalidate();
         if(proc.isConnected())proc.send({t:'recreation-result',recipients,board:recreation.board(time,game,mode,keys,recipients.map(([, ,key])=>key)),saved});
       }
       if (message?.t === 'maze-board-read' || message?.t === 'maze-board-write') {
         const time=Date.now();
+        if(rankings){
+          const {score,recipients,roomAccounts}=message;
+          void Promise.all(['solo','team'].map(mode=>rankings.board({game:'maze',mode,recipients,roomAccounts,
+            entries:score?.mode===mode?[{members:recipients.map(r=>r[2]),looks:score.looks,points:0,ms:score.ms}]:undefined}))).then(([solo,team])=>{
+            const result=score?.mode==='team'?team:solo;
+            if(proc.isConnected())proc.send({t:'maze-board-result',recipients,board:{solo:solo.city,team:team.city,week:solo.week,
+              rankedBoard:true,divisions:{solo,team},mode:result.mode},saved:score?result.saved:undefined});
+          });
+          return;
+        }
         const saved=message.score ? mazeBoard.save(time,message.score) : undefined;
         if(saved)fameBoard.invalidate();
         if(proc.isConnected())proc.send({t:'maze-board-result',recipients:message.recipients,board:mazeBoard.board(time),placement:saved?mazeBoard.placement(time,message.score):null,saved});
@@ -407,15 +432,18 @@ function primary() {
 async function worker() {
   await warmLudoDice();
   const rooms = new Map();        // room id → { id, players: Map<id, player>, dirty }
-  const recipients=players=>players.map(p=>[p.room.id,p.id,rankingKey(p)]);
+  const recipients=players=>players.map(p=>[p.room.id,p.id,rankingKey(p),p.account??null]);
+  const roomAccounts=room=>[...room.players.values()].map(p=>p.account).filter(Boolean);
   const activeKeys=room=>[...room.players.values()].filter(p=>p.name).map(rankingKey);
   function readRank(player,game,mode,keys=activeKeys(player.room)){
-    process.send({t:'recreation-board',game,mode,keys,recipients:recipients([player])});
+    process.send({t:'recreation-board',game,mode,keys,roomAccounts:roomAccounts(player.room),recipients:recipients([player])});
   }
-  function rankResults(players,game,mode,entries,keys=activeKeys(players[0].room)){
+  function rankResults(players,game,mode,entries,keys){
+    if(!players.length)return;
+    keys??=activeKeys(players[0].room);
     const looks=new Map(players.map(player=>[rankingKey(player),player.look]));
     const results=entries.map(entry=>({...entry,looks:entry.members.map(member=>looks.get(member))}));
-    process.send({t:'recreation-board',game,mode,entries:results,keys,recipients:recipients(players)});
+    process.send({t:'recreation-board',game,mode,entries:results,keys,roomAccounts:roomAccounts(players[0].room),recipients:recipients(players)});
   }
   const row=(players,points,ms)=>({members:players.map(rankingKey),names:players.map(p=>p.name),points,ms});
   function boardAudio(room,table,game,state) {
@@ -448,13 +476,17 @@ async function worker() {
   const hunt=createHideSeek({send,countGame,requestBoard:readRank,record:rankResults,
     onIsolation(room){roster(room);if(canUseVoice(room))voice.refresh(room);},
   });
-  const arena=createArenaMatches({send,countGame});
+  const arena=createArenaMatches({send,countGame,requestBoard:readRank,
+    record(kind,people,rows){
+      if(people.length)rankResults(people,kind,'multiplayer',rows.map(({player,points,ms})=>row([player],points,ms)));
+    }
+  });
   const recreation=createParkEvents({send,countGame,boardAudio,audience,requestBoard:readRank,record:rankResults});
   const dining=createDining(send,Date.now,p=>Boolean(huntActive(p)||p.arena||p.chair||p.parkEvent||p.inTaxi));
   const chairs=createTableChairs(send,terrace,recreation,Date.now,audience);
   const maze=createParkMaze({send,countGame,
-    requestBoard(player){process.send({t:'maze-board-read',recipients:recipients([player])});},
-    record(score, players){process.send({t:'maze-board-write',score:{...score,looks:players.map(p=>p.look)},recipients:recipients(players)});},
+    requestBoard(player){process.send({t:'maze-board-read',roomAccounts:roomAccounts(player.room),recipients:recipients([player])});},
+    record(score, players){process.send({t:'maze-board-write',roomAccounts:roomAccounts(players[0].room),score:{...score,looks:players.map(p=>p.look)},recipients:recipients(players)});},
   });
   let nextPlayer = 1, nextRoom = 1, access = defaultAccess;
   const canUseVoice = room => voiceEnabled && Boolean(boutiqueKey && FEATURES_URL) && access.nearbyVoice.enabled && room?.city?.voice!==false;
@@ -1002,15 +1034,21 @@ async function worker() {
     } else if (message?.t === 'recreation-result') {
       const game=message.board.game;
       const type=game==='hide-seek'?'seek-board':['chess','oware','ludo'].includes(game)?'table-board':'park-board';
-      const {placements,...board}=message.board;
+
       for(const [index,[room,id]] of message.recipients.entries()){
         const player=rooms.get(room)?.players.get(id);
-        if(player)send(player.socket,{t:type,...board,placement:placements[index],saved:message.saved});
+        if(player)send(player.socket,{t:type,...personalBoard(message.board,index),saved:message.saved});
       }
     } else if (message?.t === 'maze-board-result') {
-      for (const [room,id] of message.recipients) {
+      for (const [index,[room,id]] of message.recipients.entries()) {
         const player=rooms.get(room)?.players.get(id);
-        if(player)send(player.socket,{t:'maze-board',...message.board,placement:message.placement,saved:message.saved});
+        const {divisions,...board}=message.board;
+        if(divisions){
+          board.divisions={solo:personalBoard(divisions.solo,index),team:personalBoard(divisions.team,index)};
+          const {placement,unavailable,unranked}=board.divisions[board.mode];
+          Object.assign(board,{placement,unavailable,unranked});
+        }else board.placement=message.placement;
+        if(player)send(player.socket,{t:'maze-board',...board,saved:message.saved});
       }
     } else if (message?.t === 'feature-policy') {
       const oldVoice = canUseVoice(), oldAudience=access.nearbyVoice.audience;

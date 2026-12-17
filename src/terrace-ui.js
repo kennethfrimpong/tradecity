@@ -1,3 +1,4 @@
+import {fullBoard} from './competition.js';
 import {commentaryOptions,commentaryMode,setCommentaryMode} from './commentary.js';
 import {ludoDestinations} from './ludo-destinations.js';
 import {ludoEvent,ludoCaptions} from './game-calls.js';
@@ -13,7 +14,8 @@ import { ludoPlacements } from './ad-board-layout.js';
 import { gameSponsor } from './game-advertising.js';
 import { diceFlick,diceToss } from './ludo-dice-physics.js';
 import { rollTray } from './ludo-dice-ui.js';
-import { gameLobby,matchLineup, matchOutcome, resultAction, resultPresenter } from './match-presentation.js';
+import {tableArtwork,tableLobby} from './terrace-lobby.js';
+import { matchLineup, matchOutcome, resultAction, resultPresenter } from './match-presentation.js';
 import { matchFeedback } from './game-sound-cues.js';
 import { h } from './business/kit.js';
 import { uiIcon } from './ui-icons.js';
@@ -28,8 +30,6 @@ const gameIds = Object.keys(gameNames);
 const control = (text, onclick, primary = false, disabled = false) =>
   h('button',{type:'button', className:primary?'rec-primary':'rec-control',onclick,disabled},text);
 const cellClass = index => 'rec-color-'+index;
-const summaries={chess:'Play a 10-minute game with a five-second increment, or practice with a park regular.',
-  oware:'Sow seeds across the board and capture them in pairs or threes.',ludo:'Bring your four pieces around the board and into home.'};
 const rulesCopy={
   chess:'Choose a piece to see its legal moves. Checkmate wins. The board handles special moves, promotion and drawn positions. Each player has 10 minutes, with 5 seconds added after each move in a shared match. Running out of time loses, unless your opponent has too little left to checkmate.',
   oware:'Pick a pit in your row. Sow one seed per pit. If the final seed leaves two or three in an opposing pit, capture those seeds and adjacent qualifying pits behind it. Feed an empty opposing row when you can; if you can’t, the game ends and each side keeps the seeds on its own row. A capture that would empty the opponent’s row is skipped. Win with 25 seeds. A position repeated three times ends the game the same way.',
@@ -100,7 +100,8 @@ export function drawRecreation(dialog, place, title, id, extras, options, ...con
 
 export function weeklyScoreRows(board,empty='No completed matches this week.'){
   if(!board)return h('p.rec-muted','Loading standings…');
-  return h('div.rec-content',h('p.rec-muted','Accra · Week of '+board.week),
+  if(board.rankedBoard)return h('div.rec-content',fullBoard(board));
+  return h('div.rec-content',h('p.rec-muted','Worldwide · Week of '+board.week),
     board.city.length?h('ol.park-rank-list',board.city.map(row=>
       h('li',h('span','#'+row.rank+' '+row.names.join(' + ')),h('b',row.points+' pts')))):h('p',empty));
 }
@@ -418,13 +419,15 @@ export function createTerraceUI({localPieces,watchMatch,button, dialog, player, 
   }
   function home(){
     const lobby=tables.find(table=>table.table===tableId);
-    return gameLobby({game:selected,detail:summaries[selected],connected,board,
-      primary:lobby?.playing?control('Watch match',()=>watchMatch(dialog,tableId),true):control(lobby?`Join table · ${lobby.occupied} waiting`:'Play with people nearby',()=>action('join',{game:selected,table:tableId}),true,
+    return tableLobby({board,connected,
+      primary:lobby?.playing?control('Watch match',()=>watchMatch(dialog,tableId),true):control(lobby?`Join · ${lobby.occupied} waiting`:'Play nearby',()=>action('join',{game:selected,table:tableId}),true,
         !connected||Boolean(seatTimer)),
-      secondary:lobby?.playing?[h('span.rec-muted','This table is in use. Try another table to play.')]:
-        [limitPicker(),voicePicker(),npcDifficultyPicker(selected),control('Play against NPCs',startSolo,false,Boolean(seatTimer))],
+      practice:lobby?.playing?null:control('Play vs NPCs',startSolo,false,Boolean(seatTimer)),
+      settings:lobby?.playing?[]:[limitPicker(),voicePicker(),npcDifficultyPicker(selected)],
       invite:connected?activityInvite(room(),parkTableArrivalId(tableId),'Table invite link'):null,
-      rankings:control('Full standings',()=>{ranking=true;if(connected)action('board',{game:selected});draw();})});
+      help:()=>{rules=true;draw();},
+      openRanks:()=>{ranking=true;if(connected)action('board',{game:selected});draw();}});
+
   }
   function lobby(){
     return h('div.rec-content',h('p.rec-lede',online.host?'Ask friends in this room to join at the table.':'Your host will start the match.'),
@@ -529,6 +532,8 @@ export function createTerraceUI({localPieces,watchMatch,button, dialog, player, 
     const focused=document.activeElement;
     const focus=focused?.dataset.move;
     const live=dialog.dataset.tableView==='true';
+    const homePage=!ranking&&!rules&&!solo&&!online?.round&&online?.phase!=='lobby';
+    dialog.dataset.terracePanel=ranking?'ranks':homePage?'home':'other';
     const leave=quit;
     const rulesPage=()=>{rules=true;draw();};
     const rankPage=()=>{ranking=true;if(connected)action('board',{game:selected});draw();};
@@ -536,15 +541,19 @@ export function createTerraceUI({localPieces,watchMatch,button, dialog, player, 
       ['How to play','book',rulesPage],['Rankings','ranks',rankPage],
       [quitLabel(),'exit',leave],
     ]:[];
-    drawRecreation(dialog,`Games Terrace · Table ${tableId?.split('-').at(-1).toUpperCase()??'A'}`,gameNames[selected],'terrace-title',controls?.(),matchOptions,
+    const gameTitle=gameNames[selected];
+    drawRecreation(dialog,ranking?gameTitle:`Games Terrace · Table ${tableId?.split('-').at(-1).toUpperCase()??'A'}`,ranking?'Leaderboard':gameTitle,'terrace-title',controls?.(),matchOptions,
       ranking?(connected?weeklyScoreRows(board):h('div.rec-content',h('p','Connect to see the weekly standings.'))):
       rules?h('div.rec-content',voicePicker(),h('p',rulesCopy[selected]),
         control('Back to game',()=>{rules=false;draw();},true)):
         solo||online?.round?play():online?.phase==='lobby'?lobby():home(),
-      h('footer.rec-footer',ranking?control('Back to game',()=>{ranking=false;draw();}):!rules?[
+      h('footer.rec-footer',ranking?control('Back to game',()=>{ranking=false;draw();}):!rules&&!homePage?[
         control('How to play',()=>{rules=true;draw();}),
         (solo||online)?control('Rankings',()=>{ranking=true;if(connected)action('board',{game:selected});draw();}):null]:null,
         h('span',{role:'status'},notice)));
+    const header=dialog.firstElementChild;
+    if((homePage||ranking)&&!header.querySelector('.table-art'))header.append(tableArtwork(selected,ranking));
+    if(!homePage&&!ranking)header.querySelector('.table-art')?.remove();
     if(focus) Array.from(dialog.querySelectorAll('[data-move]')).find(n=>n.dataset.move===focus&&!n.disabled)?.focus({preventScroll:true});
   }
   function open(){
@@ -611,10 +620,16 @@ export function createTerraceUI({localPieces,watchMatch,button, dialog, player, 
     receive(message){
       if(message.t==='table-tables'){
         tables=message.tables;
-        if(online?.phase==='playing')return;
+        if(online?.phase==='playing'||ranking||rules)return;
       }
       if(message.t==='table-note'){clearSeatRequest();notice=message.reason;}
-      if(message.t==='table-board'&&message.game===selected)board=message;
+      if(message.t==='table-board'){
+        if(message.game!==selected||online?.phase==='playing'&&message.saved===undefined)return;
+        const browsing=ranking&&board?.rankedBoard&&!board.unavailable&&message.saved===undefined&&
+          dialog.querySelector('.rank-scopes [aria-pressed=true]')?.dataset.scope!=='world';
+        board=message;
+        if(browsing)return;
+      }
       if(message.t==='table-state'){
         clearSeatRequest();
         if(message.phase==='idle'){const sitting=Boolean(online);online=null;notice=message.reason??'';if(sitting)stand?.();}

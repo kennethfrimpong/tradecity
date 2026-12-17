@@ -6,3 +6,10 @@
 .player-plate-choice { display:grid; gap:6px; justify-items:center; padding:9px; border:var(--tc-quiet-line); border-radius:var(--tc-radius); }
 .player-plate-choice[aria-pressed=true] { outline:2px solid var(--ui-focus); outline-offset:-2px; }
 .player-plate-sample { display:block; max-width:100%; padding:5px 10px; border:2px solid var(--plate-edge); border-radius:20px; background:var(--plate-fill); color:var(--plate-ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.rank-country{display:grid;gap:6px;min-width:0;font-size:.84rem}
+.rank-country label{display:grid;gap:5px;font-weight:650}
+.rank-country select{width:100%;min-width:0;min-height:42px;border:1px solid currentColor;padding:6px 9px;color:inherit;background:transparent;border-radius:7px;font:inherit;text-overflow:ellipsis}
+.rank-country option,.rank-country optgroup{color:CanvasText;background:Canvas}
+.rank-country label.rank-share{display:flex;align-items:center;font-size:.8rem}
+.rank-country .rank-share input{width:18px;height:18px;min-height:0;margin:0;accent-color:var(--tc-magenta)}
+.rank-country .rank-share[hidden]{display:none}

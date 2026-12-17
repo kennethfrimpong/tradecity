@@ -1,3 +1,4 @@
+import {fullBoard} from './competition.js';
 import {pulse} from './game-touch.js';
 import {teach} from './first-play.js';
 import { gameLobby,resultAction, resultPresenter } from './match-presentation.js';
@@ -32,6 +33,7 @@ export function createMazeUI({button,dialog,strip,player,send,room,onOpen,onClos
         h('button',{type:'button','aria-pressed':String(selected===mode),onclick:()=>{selected=mode;draw();dialog.querySelector('.maze-tabs [aria-pressed="true"]')?.focus();}},mode==='solo'?'Solo':'Teams'))));
     if(!connected){section.append(h('p.maze-detail','Connect to the shared street to see ranked times.'));return section;}
     if(!board){section.append(h('p.maze-detail','Loading times…'));return section;}
+    if(board.divisions){section.append(fullBoard(board.divisions[selected]));return section;}
     const rows=board[selected];
     section.append(h('p.maze-detail','Week of '+new Intl.DateTimeFormat('en-GH',{day:'numeric',month:'long',timeZone:'UTC'}).format(new Date(board.week))),
       rows.length?h('ol.maze-times',rows.map(row=>h('li',h('span',row.names.join(' + ')),h('time',format(row.ms))))):h('p.maze-empty','No finishes yet. Set the first time.'));
@@ -67,12 +69,12 @@ export function createMazeUI({button,dialog,strip,player,send,room,onOpen,onClos
     }
     const near=atMazeStart(player.x,player.z);
     return gameLobby({game:'maze',detail:near?'Find all three brass waymarks, then reach the finish gate.':'Return to the maze entrance for another run.',
-      connected,board,mode:'Weekly solo times',
+      connected,board:board?.divisions?.solo??board,mode:'Weekly solo times',
       primary:control(connected?'Start solo':'Start solo practice',()=>{
         if(connected)action('solo');
         else {practice={start:performance.now(),mask:0,state:{phase:'running',mode:'solo',collected:0,marks:mazeWaymarks()}};close();}
       },true,!near),secondary:[control('Play with friends',()=>action('team'),false,!near||!connected)],
-      invite:connected&&near?inviteControls():null,rankings:control('Full standings',()=>switchTab('board'))});
+      invite:connected&&near?inviteControls():null,openRanks:()=>switchTab('board')});
   }
   function inviteControls(){
     if(!room()?.code)return null;

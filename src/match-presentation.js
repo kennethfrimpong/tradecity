@@ -1,3 +1,5 @@
+import {gameArt} from './game-art.js';
+import {gameSettings,rankButton,rankStats} from './competition.js';
 import {afterMatch} from './match-offers.js';
 import {flourish} from './finish-flourish.js';
 import { characterPortrait } from './character-portraits.js';
@@ -62,7 +64,7 @@ function guestWinPrompt(){
 
 export function resultPresenter(playMusic) {
   let shown, hero, round, prompt,offer;
-  return (key,{tone,title,detail,stats=[],rank,ranked,board,rankLabel='Accra weekly rank',actions=[],note,game})=>{
+  return (key,{tone,title,detail,stats=[],rank,ranked,board,rankLabel='Worldwide this week',actions=[],note,game})=>{
     const reveal=shown!==key;
     if(reveal){
       shown=key;
@@ -80,13 +82,11 @@ export function resultPresenter(playMusic) {
       const current=hero;
       requestAnimationFrame(()=>flourish(current.closest('dialog'),tone));
     }
-    const standing= rank?.rank ? [`#${rank.rank}`,rankLabel] : !ranked ? ['Practice','Leaderboard'] :
-      board?.saved===false ? ['Unavailable',rankLabel] : board?.saved===true ? ['Outside ranked places',rankLabel] :
-      board ? ['—',rankLabel] : ['Updating…',rankLabel];
+    const standings=rankStats(board,rank,ranked,rankLabel);
     return markAdBreak(h('section.match-result',{dataset:{tone},'aria-label':title},
       hero,
       h('div.match-result-body',
-        h('dl.match-result-stats',[...stats,standing].map(([value,label])=>h('div',h('dt',label),h('dd',value)))),
+        h('dl.match-result-stats',[...stats,...standings].map(([value,label])=>h('div',h('dt',label),h('dd',value)))),
         note?h('aside.match-result-note',uiIcon('spark'),h('div',h('strong',note.title),h('span',note.detail))):null,
         h('div.match-result-actions',actions),offer,prompt,gameSponsor('park-game-results'))),round,game);
   };
@@ -105,27 +105,25 @@ export function matchReveal(tone,title,detail) {
     {win:'✦',complete:'✦',loss:'↓',draw:'='}[tone]),h('h2',title),detail?h('p',detail):null);
 }
 
-const gameMarks={kart:'⚑',bowling:'●',dots:'▦','eight-ball':'❽','mini-golf':'⚑',chess:'♞',oware:'● ● ●',ludo:'⚄',dame:'●',dominoes:'⚂',pilolo:'✦',maze:'▥',seek:'◒',golf:'⚑'};
-export function gameLobby({game,detail,primary,secondary=[],invite,board,rankings,connected,scoreLabel=points=>points+' pts',mode='Weekly standings'}) {
-  const rows=board?.city??board?.solo;
-  // Every action gets an icon, and the first one you can actually use is the bright one.
-  const buttons=[primary,...[secondary].flat()].filter(el=>el?.tagName==='BUTTON');
-  const lead=buttons.find(button=>!button.disabled)??buttons[0];
-  buttons.forEach((button,index)=>{
+export function gameLobby({game,detail,primary,secondary=[],invite,board,openRanks,connected,mode='Weekly rankings'}) {
+  const options=secondary.filter(Boolean);
+  const buttons=[primary,...options.filter(el=>el.tagName==='BUTTON')];
+  const lead=buttons.find(el=>!el.disabled);
+  buttons.forEach((button,i)=>{
+    button.classList.toggle('table-lead',button===lead);
     button.classList.toggle('game-lobby-lead',button===lead);
-    if(!button.querySelector('.ui-icon'))button.prepend(uiIcon(button===primary?'friends':index<=1?'play':'spark'));
+    button.prepend(uiIcon(i===0?'friends':i===1?'play':'spark'));
   });
-  if(rankings?.tagName==='BUTTON'&&!rankings.querySelector('.ui-icon'))rankings.prepend(uiIcon('ranks'));
-  const share=invite?.querySelector?.('button');
-  if(share&&!share.querySelector('.ui-icon'))share.prepend(uiIcon('link'));
-  return h('div.game-lobby',{dataset:{game}},
+  const settings=gameSettings(options.filter(el=>el.matches('label:has(select)')));
+  const notes=options.filter(el=>!buttons.includes(el)&&!settings.includes(el));
+  const share=invite?.querySelector('button');
+  if(share)share.prepend(uiIcon('link'));
+  return h('div.game-lobby.event-menu',{dataset:{game}},
     h('div.game-lobby-play',
-      h('div.game-lobby-cover',h('span',{'aria-hidden':'true'},gameMarks[game]),h('p',detail),h('i.game-lobby-decoration',{'aria-hidden':'true'})),
-      h('div.game-lobby-choices',primary,secondary,invite)),
-    h('aside.game-lobby-ranks',{dataset:{live:Boolean(connected)}},h('h2',mode),
-      h('p',board?.placement?.rank?`You’re #${board.placement.rank} this week`:
-        !connected?'Connect to see standings.':!board?'View this week’s results':rows?.length?'Global':'No ranked finishes yet.'),
-      rows?.length?h('ol',rows.slice(0,3).map((row,index)=>h('li',{value:row.rank??index+1},
-        h('span',row.names.join(' + ')),row.points!=null?h('b',scoreLabel(row.points)):null))):null,
-      h('div.game-lobby-rank-action',rankings)));
+      h('div.game-lobby-cover',gameArt(game),h('p',detail)),
+      h('div.game-lobby-choices.table-home',
+        h('div.table-choices',buttons),notes,
+        settings.length?h('div.table-settings',settings):null,
+        rankButton(board,connected,openRanks,mode),
+        share?h('div.table-links',invite):null)));
 }

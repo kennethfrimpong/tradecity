@@ -3,7 +3,7 @@
 .park-filter button {font:inherit;font-size:.82rem;min-height:38px;border-radius:7px;padding:5px 10px;border:1px solid #8d815e;background:#fff8e6;color:#2b3425}
 .park-filter [aria-pressed="true"] {color:#fff2d6;background:#365240}
 .park-rank-list {list-style:none;padding:0;margin:0;display:grid;gap:6px}
-.park-rank-list li {display:flex;justify-content:space-between;gap:12px;background:#fff9e9;border:1px solid #d4c4a3;border-radius:8px;padding:8px 10px}
+.park-rank-list li {display:flex;justify-content:space-between;gap:12px;background:var(--ui-surface-2);color:var(--ui-ink);border:var(--tc-quiet-hair);border-radius:8px;padding:8px 10px}
 .park-rank-list b {white-space:nowrap}
 .park-event-actions {display:flex;flex-wrap:wrap;gap:7px}
 .dame-grid {

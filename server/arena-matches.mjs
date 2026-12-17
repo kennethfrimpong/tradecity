@@ -4,7 +4,7 @@ import {arcadeMotion,dartBed,visitResult,hoopPath,hoopStep,basketAt} from '../sr
 import {fieldRound} from '../src/east-field.js';
 import {newRun,boatStep,gates} from '../src/regatta-motion.js';
 
-// Room-local and unranked. The wire protocol carries controls, never totals.
+// Server-authoritative rounds. The wire protocol carries controls, never totals.
 const valid=(n,limit=1)=>Number.isFinite(n)&&Math.abs(n)<=limit;
 const blank=()=>({x:0,y:0,gas:false,brake:false});
 const present=(p,kind)=>{
@@ -68,7 +68,7 @@ function standings(r){
   }
   return rows.sort((a,b)=>a.dnf-b.dnf||b.score-a.score||a.i-b.i);
 }
-export function createArenaMatches({send,countGame,now=Date.now}){
+export function createArenaMatches({send,countGame,requestBoard,record,now=Date.now}){
   const emit=(p,data)=>{if(p)send(p.socket,data);};
   const note=(p,message)=>emit(p,{t:'park-arena',error:message});
   function publish(r,time){
@@ -90,6 +90,16 @@ export function createArenaMatches({send,countGame,now=Date.now}){
     countGame?.(r.kind,'finished');
     r.phase='finished';r.results=standings(r);r.expiry=time+90000;
     publish(r,time);
+    if(record){
+      const complete=r.results.filter(row=>!row.dnf);
+      const rows=complete.map(row=>({
+        player:r.seats[row.i].player,
+        points:r.kind==='boat'?0:tableGames.includes(r.kind)?
+          complete[0].score===complete[1]?.score?1:row===complete[0]?3:0:row.score,
+        ms:Math.max(0,Math.round(r.kind==='boat'?row.time*1000:time-r.start))
+      }));
+      record(r.kind,r.seats.map(a=>a.player).filter(Boolean),rows);
+    }
   }
   function end(r,message){
     for(const p of [...r.seats.map(a=>a.player),...r.spectators]){
@@ -125,6 +135,12 @@ export function createArenaMatches({send,countGame,now=Date.now}){
   function receive(p,m){
     const time=now(),room=p.room;
     if(!room||!p.name)return;
+    if(m.op==='rank'){
+      if(requestBoard&&present(p,m.kind)&&time>=(p.nextArenaRanking??0)){
+        p.nextArenaRanking=time+700;requestBoard(p,m.kind,'multiplayer');
+      }
+      return;
+    }
     const map=room.arenas??=new Map();
     let r=p.arena;
     if(m.op==='leave'){if(r&&r.id===m.id)leave(p);return;}

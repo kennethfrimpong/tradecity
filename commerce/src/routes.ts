@@ -1,3 +1,4 @@
+import {rankingRoutes} from './rankings.ts';
 import {serviceCountRoutes} from './service-counts.ts';
 import {wooRoutes} from "./woo.ts";
 import {nkutoRoutes} from './nkuto.ts';
@@ -32,4 +33,4 @@ import { vendorVoiceRoutes } from './vendor-voice.ts';
 import { voiceModerationRoutes } from './voice-moderation.ts';
 import { voiceAgeRoutes } from './voice-age.ts';
 
-export const routes: Route[] = [serviceCountRoutes, authRoutes, wooRoutes, nkutoRoutes, launchRoutes, audienceRoutes, diagnosticRoutes, homepageRoutes, playerProfileRoutes, worldVoteRoutes, voiceModerationRoutes, usernameRoutes, friendRoutes, voiceAgeRoutes, vendorVoiceRoutes, boutiqueRoutes, featureRoutes, adPlacementRoutes, h5AdRoutes, storeRoutes, shopifyRoutes, adminRoutes, orderRoutes, operationsRoutes, engagementRoutes, webhookRoutes, xsollaRoutes, paidCityRoutes, studioRoomRoutes];
+export const routes: Route[] = [serviceCountRoutes, authRoutes, rankingRoutes, wooRoutes, nkutoRoutes, launchRoutes, audienceRoutes, diagnosticRoutes, homepageRoutes, playerProfileRoutes, worldVoteRoutes, voiceModerationRoutes, usernameRoutes, friendRoutes, voiceAgeRoutes, vendorVoiceRoutes, boutiqueRoutes, featureRoutes, adPlacementRoutes, h5AdRoutes, storeRoutes, shopifyRoutes, adminRoutes, orderRoutes, operationsRoutes, engagementRoutes, webhookRoutes, xsollaRoutes, paidCityRoutes, studioRoomRoutes];

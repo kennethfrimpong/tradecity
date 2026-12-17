@@ -1,3 +1,4 @@
+import {fullBoard} from './competition.js';
 import {pulse as feel} from './game-touch.js';
 import {captureReplay} from './hunter-finish.js';
 import {teach} from './first-play.js';
@@ -162,8 +163,8 @@ export function createHideSeekUI({avatar,button,dialog,hud,blind,player,send,roo
   function rankView(){
     return h('div.rec-content',
       h('div.park-filter', hideRoles.map(role=>h('button',{type:'button','aria-pressed':String(rankRole===role),onclick:()=>{rankRole=role;rank();}},label[role]))),
-      h('p.rec-muted',!connected?'Join the shared street to see rankings.':board?'Week of '+board.week:'Loading standings…'),
-      board?.city.length?h('ol.park-rank-list',board.city.map(row=>
+      board?.rankedBoard?null:h('p.rec-muted',!connected?'Join the shared street to see rankings.':board?'Week of '+board.week:'Loading standings…'),
+      board?.rankedBoard?fullBoard(board):board?.city.length?h('ol.park-rank-list',board.city.map(row=>
         h('li',h('span','#'+row.rank+' '+row.names[0]),h('b',row.points+' pts')))):
         board?h('p','No completed rounds in this role this week.'):null);
   }
@@ -232,7 +233,7 @@ export function createHideSeekUI({avatar,button,dialog,hud,blind,player,send,roo
       secondary:[action('Hunt 3 NPCs',()=>request('practice',{role:'seeker',kind:choice}),false,!connected||!near()),
         action('Hide from an NPC',()=>request('practice',{role:'hider',kind:choice}),false,!connected||!near())],
       invite:connected?activityInvite(room(),hideGate.id,'City Hunter invite link'):null,
-      rankings:action('Full standings',()=>selectTab('rank'))});
+      openRanks:()=>selectTab('rank')});
     view.querySelector('.game-lobby-choices').before(chooseHunter());
     return view;
   }
@@ -404,7 +405,7 @@ export function createHideSeekUI({avatar,button,dialog,hud,blind,player,send,roo
       if(event.t==='seek-board'){
         if(event.mode===rankRole)board=event;
         if(event.saved!==undefined)placements.set(event.mode,event);
-        if(event.saved===false)message='The ranking could not be saved.';
+        if(!event.unranked&&event.saved===false)message='The ranking could not be saved.';
       }
       if(event.t==='seek-state'){
         const previous=active();

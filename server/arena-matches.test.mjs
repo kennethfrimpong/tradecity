@@ -4,10 +4,10 @@ import {createArenaMatches} from './arena-matches.mjs';
 import {arcadeGames,outdoorGames} from '../src/game-directory.js';
 import {maxSeats,pulseInterval} from '../src/arena-stations.js';
 
-function fixture(kind){
+function fixture(kind,hooks={}){
   const station=[...arcadeGames,...outdoorGames].find(g=>g.kind===kind);
   let now=100000;
-  const engine=createArenaMatches({send:(s,m)=>s.push(structuredClone(m)),now:()=>now});
+  const engine=createArenaMatches({...hooks,send:(s,m)=>s.push(structuredClone(m)),now:()=>now});
   const room={};
   const people=Array.from({length:8},(_,id)=>({id,room,name:'Guest '+id,at:[station.x,station.y??5.4,station.z-2.44],socket:[],seq:0}));
   const [a,b,c]=people;
@@ -154,4 +154,20 @@ test('a spectator cannot accidentally consume a saved playing seat',()=>{
   send(b,'join',{invite:id,token});
   assert.equal(last(b).seat,1);
   assert.notEqual(last(b).token,token);
+});
+
+test('arcade standings use completed server totals, omit spectators and throttle requests',()=>{
+  const reads=[],writes=[];
+  const {a,b,c,send,step,start}=fixture('beat',{
+    requestBoard:(...args)=>reads.push(args),record:(...args)=>writes.push(args)
+  });
+  send(a,'rank');send(a,'rank');
+  assert.deepEqual(reads,[[a,'beat','multiplayer']]);
+  start();send(c,'join',{watch:true});
+  for(let i=0;i<5;i++){
+    step(1300);send(a,'tap',{turn:i,score:999});step(pulseInterval-1300);
+  }
+  assert.equal(writes.length,1);
+  assert.deepEqual(writes[0][1],[a,b]);
+  assert.deepEqual(writes[0][2].map(r=>r.points),[50,0]);
 });

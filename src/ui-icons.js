@@ -46,6 +46,7 @@ SOFTWARE.
 import './ui-icons.css';
 
 const shapes = {
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',
   trolley: '<path d="M2 4h3l3 12h11l3-9H6"/><circle cx="10" cy="20" r="1.2"/><circle cx="18" cy="20" r="1.2"/>',
   shoppingBag: '<path d="M4 8h16l1 13H3zM8 10V6a4 4 0 1 1 8 0v4"/>',
   catalogue: '<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/>',

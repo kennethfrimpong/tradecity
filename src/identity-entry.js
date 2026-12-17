@@ -1,3 +1,4 @@
+import {representationField} from './rank-country.js';
 import * as T from 'three';
 import { api, h, signInCard } from './business/kit.js';
 import { accountLook, playerAccount } from './player-accounts.js';
@@ -59,6 +60,7 @@ function portrait(canvas,look){
 export function showArrival(dialog,enter,{returning,account,voice=false}={}){
   let guest={...(returning??guestPlayerProfile())};
   if(!returning)guest.extras=defaultExtras(guest.look);
+  const representation=representationField(account?.profile);
   let current=account?.profile,chosen='',stage='name',finished=false,preview,delay,pending,epoch=0;
   // Keep the saved avatar in focus. Let the strip reach the full wardrobe.
   const looks=[13,25,14,26,4,...playerLooks.map((_,i)=>i).filter(i=>![13,25,14,26,4].includes(i))];
@@ -138,7 +140,7 @@ export function showArrival(dialog,enter,{returning,account,voice=false}={}){
     clearCheck();stage='claim';
     content.replaceChildren(h('p',{role:'status'},'Saving your username…'));
     try{
-      const result=await api('/player/claim',{method:'PUT',body:{handle:chosen,look:guest.look,extras:guest.extras},signal:AbortSignal.timeout(8000)});
+      const result=await api('/player/claim',{method:'PUT',body:{handle:chosen,look:guest.look,extras:guest.extras,flag:representation.value()},signal:AbortSignal.timeout(8000)});
       finish(accountLook(result.profile,guest.look));
     }catch(error){if(!finished)choose(error.message);}
   }
@@ -170,7 +172,7 @@ export function showArrival(dialog,enter,{returning,account,voice=false}={}){
     const form=h('form',{onsubmit:e=>{
       e.preventDefault();
       if(!submit.disabled)(current?claim():authenticate(false));
-    }},h('label',{htmlFor:input.id},'Username'),h('div.identity-field','@',input),status,submit);
+    }},h('label',{htmlFor:input.id},'Username'),h('div.identity-field','@',input),status,representation.element,submit);
     const canClaim=account?.available||current;
     content.replaceChildren(h('h1',{id:'player-setup-title',tabIndex:-1},returning?'Welcome back, '+guest.name:'Pick your username'),
       h('p',!canClaim?'Sign-in is unavailable. You can still play.':returning?'Keep your look and give friends a name to find.':'Keep your name and let friends find you on any device.'),

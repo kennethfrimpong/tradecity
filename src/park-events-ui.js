@@ -1,3 +1,4 @@
+import {fullBoard} from './competition.js';
 import {pulse} from './game-touch.js';
 import {teach} from './first-play.js';
 import {arenaSession} from './arena-session.js';
@@ -134,7 +135,7 @@ export function createParkEventUI({localPieces,watchMatch,button,dialog,strip,co
   const finishPractice=round=>{
     recommendation=calibrateNpcMatch(selected,round,difficulty)??recommendation;
   };
-  let connected=false,selected='dame',active=null,offline=null,board=null,mode='solo',tab='play',scope='city',notice='',lobbies=[];
+  let connected=false,selected='dame',active=null,offline=null,board=null,mode='solo',tab='play',notice='',lobbies=[];
   let searchArea='lawn';
   let tableId, golfBalls=[], cueRevision=0;
   let strokeRevision=0,nextStroke=0,strokeTimer;
@@ -223,17 +224,14 @@ export function createParkEventUI({localPieces,watchMatch,button,dialog,strip,co
     }else if(!request('move',{...fields,revision:view.revision}))missed();
   }
   function leaderboard(){
-    const controls=h('div.park-filter',eventModes.filter(id=>id!=='solo'||supportsSolo(selected)).map(id=>h('button',{type:'button','aria-pressed':id===mode,
-      onclick:()=>{mode=id;boardRequest();draw();}},modeLabel[id])));
-    const scopeButtons=h('div.park-filter', [['city','Accra'],['room','This room']].map(([id,label])=>
-      h('button',{type:'button','aria-pressed':id===scope,onclick:()=>{scope=id;draw();}},label)));
-    const rows=board?.[scope];
-    return h('div.rec-content',controls,
-      mode==='npc'?h('div.park-filter',npcLevels.map(level=>h('button',{type:'button','aria-pressed':level===rankingLevel,
-        onclick:()=>{rankingLevel=level;boardRequest();draw();}},npcLevelLabel(level)))):null,scopeButtons,
-      h('p.rec-muted',!connected?'Connect to the shared street for weekly rankings.':board?'Week of '+board.week:'Loading standings…'),
-      rows?.length?h('ol.park-rank-list',rows.map(r=>h('li',h('span',`#${r.rank} ${r.names.join(' + ')}`),
-        h('b',selected==='pilolo'?formatTime(r.ms):eventScoreLabel(selected,r.points))))):board?h('p','No results in this group yet.'):null);
+    const choices=eventModes.filter(id=>id!=='solo'||supportsSolo(selected));
+    const picker=(title,options,current,label,onchange)=>h('label.rank-picker',h('span',title),
+      h('select',{onchange:e=>{onchange(e.target.value);boardRequest();draw();}},
+        options.map(value=>h('option',{value,selected:value===current},label(value)))));
+    return h('div.rec-content',h('div.rank-division',
+      picker('Game mode',choices,mode,id=>modeLabel[id],value=>mode=value),
+      mode==='npc'?picker('Difficulty',npcLevels,rankingLevel,npcLevelLabel,value=>rankingLevel=value):null),
+      !connected?h('p.rec-muted','Connect to see the standings.'):board?fullBoard(board):h('p.rec-muted','Loading standings…'));
   }
   const formatTime=ms=>`${Math.floor(ms/60000)}:${String(Math.floor(ms/1000)%60).padStart(2,'0')}`;
   const areaOptions=()=>h('label.pilolo-area','Search area',h('select',{onchange:event=>{searchArea=event.currentTarget.value;}},
@@ -243,13 +241,13 @@ export function createParkEventUI({localPieces,watchMatch,button,dialog,strip,co
     const lobby=lobbies.find(l=>l.game===selected&&l.table===tableId&&l.lane===lane());
     const detail=selected==='bowling'?'Lane '+(lane()+1)+' · '+events[selected].summary:events[selected].summary;
     return gameLobby({game:selected,detail,connected,board,
-      primary:tableId&&lobby?.playing?action('Watch match',()=>watchMatch(dialog,tableId),'primary'):action(lobby&&!lobby.playing?`Join ${isSport(selected)||selected==='golf'?'group':'table'} · ${lobby.count} waiting`:isSport(selected)||selected==='golf'?'Play with friends':'Play with someone nearby',()=>start('multiplayer'),'primary',!connected||Boolean(lobby?.playing)),
+      primary:tableId&&lobby?.playing?action('Watch match',()=>watchMatch(dialog,tableId),'primary'):action(lobby&&!lobby.playing?`Join ${isSport(selected)||selected==='golf'?'group':'table'} · ${lobby.count} waiting`:isSport(selected)||selected==='golf'?'Play with friends':'Play nearby',()=>start('multiplayer'),'primary',!connected||Boolean(lobby?.playing)),
       secondary:isSport(selected)&&lobby?.playing?[h('span.rec-muted',selected==='kart'?'Race in progress. Watch from the grandstand.':'Lane in use. Walk over to an open lane.')]:
         tableId&&lobby?.playing?[h('span.rec-muted','This table is in use. Try another table to play.')]:
         [selected==='kart'&&lobby?h('span.rec-muted',lobby.laps+' laps'):selected==='kart'?h('label.pilolo-area','Race distance',h('select',{onchange:e=>{laps=Number(e.target.value);}},
-          [3,5,10].map(n=>h('option',{value:n,selected:n===laps},n+' laps'+(n===3?' · Ranked':''))))):selected==='pilolo'?areaOptions():null,npcDifficultyPicker(selected),action('Play against an NPC',()=>start('npc')),supportsSolo(selected)?action(soloNames[selected],()=>start('solo')):null],
+          [3,5,10].map(n=>h('option',{value:n,selected:n===laps},n+' laps'+(n===3?' · Ranked':''))))):selected==='pilolo'?areaOptions():null,npcDifficultyPicker(selected),action('Play vs NPC',()=>start('npc')),supportsSolo(selected)?action(soloNames[selected],()=>start('solo')):null],
       invite:connected?activityInvite(room(),meetAt(),'Game invite link'):null,
-      scoreLabel:points=>eventScoreLabel(selected,points),rankings:action('Full standings',()=>changeTab('board'))});
+      openRanks:()=>changeTab('board')});
   }
   function lobby(){
     return h('div.rec-content',h('p',active.host?'Share the invite and meet here.':'Waiting for the host to start.'),
@@ -308,7 +306,7 @@ export function createParkEventUI({localPieces,watchMatch,button,dialog,strip,co
       return result(active?.roundKey??offline??`${selected}:${view.started}`,{...outcome,game:selected,detail,
         stats:isHunt?[[`${view.score[0]}/${view.sticks.length}`,'Sticks found'],[formatTime(Math.max(0,(view.ended??view.time)-view.started)),'Time']]:
           names().map((name,index)=>[stats[index],index===seat?'You':name]),
-        ranked:!!active&&(!isHunt||view.area==='lawn'),board,
+        ranked:!!active&&(!isHunt||view.area==='lawn')&&(selected!=='kart'||view.laps===3),board,
         rank:board?.mode===npcRankingMode(view.mode,view.difficulty)?board?.placement:null,
         note:npcMatchNote(view,recommendation),actions:[
           resultAction(view.mode==='multiplayer'?'Back to play':'Play again',view.mode==='multiplayer'?'back':'replay',()=>{
@@ -682,6 +680,7 @@ export function createParkEventUI({localPieces,watchMatch,button,dialog,strip,co
       draw();
     },
     receive(message){
+      if(message.t==='park-board'&&arena){arena.receive(message);return;}
       if(message.t==='park-arena'){
         if(arena)arena.receive(message);
         else if(message.id)send({t:'park-arena',op:'leave',id:message.id});
@@ -690,12 +689,12 @@ export function createParkEventUI({localPieces,watchMatch,button,dialog,strip,co
       if(message.t==='park-grounds'){ground?.observe(message);return;}
       if(message.t==='park-lobbies'){
         lobbies=message.games;
-        if(playState())return;
+        if(playState()||tab!=='play')return;
       }
       else if(message.t==='park-note')notice=message.reason;
       else if(message.t==='park-board'){
         if(message.game===selected&&message.mode===npcRankingMode(mode,rankingLevel))board=message;
-        if(message.saved===false)notice='The ranking could not be saved.';
+        if(!message.unranked&&message.saved===false)notice='The ranking could not be saved.';
         if(Date.now()<nextStroke)return;
       }else if(message.t==='park-state'){
         if(message.phase==='finished'&&leavingRound!=null&&message.roundKey===leavingRound)return;

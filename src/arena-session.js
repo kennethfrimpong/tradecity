@@ -1,3 +1,5 @@
+import {gameArt} from './game-art.js';
+import {rankButton,fullBoard,rankStats} from './competition.js';
 import {matchClock,arenaResult} from './arena-network.js';
 import {h} from './business/kit.js';
 import {roomCodeLink} from './room-code.js';
@@ -12,6 +14,7 @@ const params=new URLSearchParams(location.search);
 export function arenaSession({station,dialog,send,room,connected,release,launch,resultMusic}){
   const {kind,name,arrival}=station;
   const key='tradecity.match.'+kind;
+  let board,showRanks=false;
   let state,active=false,solo=false,watching=false,seq=0,lastDrive=-Infinity,queued=false,notice='',waiting=false;
   let banner,players,clock,curtain,retry,finished,disposed=false;
   let invite=params.get('arrival')===arrival?params.get('match')||'':'';
@@ -61,10 +64,15 @@ export function arenaSession({station,dialog,send,room,connected,release,launch,
     const title=over?top.dnf?'No finishers':result.draw?'Draw':state.names[top.i]+' wins':name;
     dialog.replaceChildren(h('section.arena-sheet',
       h('header',h('small',over?name:state?'Room  '+(room()?.code||''):'1 – '+capacity+' players'),exit),
-      h('h2',{id:'park-event-title'},title),h('p',desc),
+      h('div.arena-card-title',h('div',h('h2',{id:'park-event-title'},title),h('p',desc)),gameArt(kind)),
       list||h('p.arena-rules',station.rules),status?h('p',{role:'status'},status):null,
       h('div.arena-choices',primary,!state?button('Practice',()=>{solo=true;launch(null);},false,waiting):!over?share():null,
-        !state&&connected?button('Watch match',()=>join(true),false,waiting):null)));
+        !state&&connected?button('Watch match',()=>join(true),false,waiting):null),
+      board?.rankedBoard&&(!state||over)?h('div.arena-board',
+        over&&state.seat>=0?h('p',rankStats(board,board.placement,true,'Worldwide this week').map(([n,label])=>label+' '+n).join(' · ')):null,
+        rankButton(board,connected,()=>{showRanks=!showRanks;draw();
+          dialog.querySelector('.arena-board .table-ranking')?.focus();},showRanks?'Hide rankings':'Weekly rankings'),
+        showRanks?fullBoard(board):null):null));
     if(!dialog.contains(document.activeElement)||document.activeElement===dialog)
       (primary&&!primary.disabled?primary:dialog.querySelector('.arena-choices button:enabled')||exit).focus();
     if(over&&finished!==state.round){
@@ -103,6 +111,10 @@ export function arenaSession({station,dialog,send,room,connected,release,launch,
   }
   function receive(msg){
     if(disposed)return;
+    if(msg.t==='park-board'){
+      if(!solo&&msg.game===kind&&(!state||state.phase==='finished'&&msg.saved!==undefined)){board=msg;draw();}
+      return;
+    }
     if(solo){if(msg.id)send({t:'park-arena',op:'leave',id:msg.id});return;}
     if(msg.error){
       waiting=false;notice=msg.error;
@@ -121,7 +133,7 @@ export function arenaSession({station,dialog,send,room,connected,release,launch,
       draw();return;
     }
     if(!active){
-      active=true;seq=0;lastDrive=-Infinity;queued=false;launch(link);
+      board=null;showRanks=false;active=true;seq=0;lastDrive=-Infinity;queued=false;launch(link);
       players=h('span');clock=h('strong');
       banner=h('aside.arena-live',clock,players);
       curtain=h('strong.arena-count');
@@ -131,6 +143,7 @@ export function arenaSession({station,dialog,send,room,connected,release,launch,
     paint();
   }
   draw();
+  if(connected)tx('rank');
   if(invite&&connected)retry=setTimeout(()=>join(),350);
   return {receive,paint,connection(ready){
     connected=ready;
@@ -144,6 +157,7 @@ export function arenaSession({station,dialog,send,room,connected,release,launch,
       }
       notice='Reconnecting…';
     }else notice='';
+    if(ready&&!state)tx('rank');
     if(ready&&invite&&!state){clearTimeout(retry);waiting=false;retry=setTimeout(()=>join(watching),450);}
     draw();
   },dispose(){
