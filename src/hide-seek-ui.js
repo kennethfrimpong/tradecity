@@ -227,7 +227,8 @@ export function createHideSeekUI({avatar,button,dialog,hud,blind,player,send,roo
       state.host?action('Start round',()=>request('start'),true,state.total<2):h('p.rec-muted','Wait for the host to start.'),
       action('Leave lobby',()=>request('leave')));
     const running=lobby?.phase==='hiding'||lobby?.phase==='seeking';
-    const view=gameLobby({game:'seek',detail:running?'Another hunt is live. Gather a separate party.':'You have 55 seconds. Then the walls start crawling.',
+    const view=gameLobby({game:'seek',headline:running?'A hunt is live':'Run for your life',
+      detail:running?'Start a separate party.':`Hide in ${hideTime/1000}s with friends or 18s solo.`,
       connected,board,mode:`${label[rankRole]} standings`,
       primary:action(lobby&&!running?'Join lobby':'Gather players',()=>{request('join');request('creature',{kind:choice});},true,!connected||!near()),
       secondary:[action('Hunt 3 NPCs',()=>request('practice',{role:'seeker',kind:choice}),false,!connected||!near()),

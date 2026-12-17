@@ -68,7 +68,7 @@ export function createMazeUI({button,dialog,strip,player,send,room,onOpen,onClos
         control('Leave team',()=>action('leave')), inviteControls());
     }
     const near=atMazeStart(player.x,player.z);
-    return gameLobby({game:'maze',detail:near?'Find all three brass waymarks, then reach the finish gate.':'Return to the maze entrance for another run.',
+    return gameLobby({game:'maze',headline:near?'Beat the clock':'Another run?',detail:near?'Find three brass waymarks, then reach the finish gate.':'Return to the maze entrance to start.',
       connected,board:board?.divisions?.solo??board,mode:'Weekly solo times',
       primary:control(connected?'Start solo':'Start solo practice',()=>{
         if(connected)action('solo');

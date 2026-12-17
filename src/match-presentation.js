@@ -105,7 +105,7 @@ export function matchReveal(tone,title,detail) {
     {win:'✦',complete:'✦',loss:'↓',draw:'='}[tone]),h('h2',title),detail?h('p',detail):null);
 }
 
-export function gameLobby({game,detail,primary,secondary=[],invite,board,openRanks,connected,mode='Weekly rankings'}) {
+export function gameLobby({game,headline,detail,primary,secondary=[],invite,board,openRanks,connected,mode='Weekly rankings'}) {
   const options=secondary.filter(Boolean);
   const buttons=[primary,...options.filter(el=>el.tagName==='BUTTON')];
   const lead=buttons.find(el=>!el.disabled);
@@ -120,7 +120,7 @@ export function gameLobby({game,detail,primary,secondary=[],invite,board,openRan
   if(share)share.prepend(uiIcon('link'));
   return h('div.game-lobby.event-menu',{dataset:{game}},
     h('div.game-lobby-play',
-      h('div.game-lobby-cover',gameArt(game),h('p',detail)),
+      h('div.game-lobby-cover',h('p',headline?h('strong',headline):null,detail),gameArt(game)),
       h('div.game-lobby-choices.table-home',
         h('div.table-choices',buttons),notes,
         settings.length?h('div.table-settings',settings):null,

@@ -100,8 +100,9 @@
 /* Match the hunter selection to the night scene while preserving the
    shared Friends and ranking dialog controls. */
 #seek-dialog.rec-dialog .game-lobby[data-game="seek"] .game-lobby-play{background:#101620;border:0;border-radius:12px;color:#fff;overflow:hidden}
-#seek-dialog.rec-dialog .game-lobby[data-game="seek"] .game-lobby-cover{background:linear-gradient(110deg,#372721,#101620);min-height:0;padding:14px 16px 12px;border:0}
-#seek-dialog.rec-dialog .game-lobby[data-game="seek"] .game-lobby-cover p{font-size:15px;font-weight:700;color:#ffdfb4;line-height:1.4;margin:0}
+#seek-dialog.rec-dialog .game-lobby[data-game="seek"] .game-lobby-cover{background:linear-gradient(110deg,#372721,#101620);min-height:0;padding:15px 16px;border:0;
+}
+#seek-dialog.rec-dialog .game-lobby[data-game="seek"] .game-lobby-cover p{font-size:13px;font-weight:600;color:#efdbc8;line-height:1.4;margin:0;text-wrap:pretty;text-align:left}
 #seek-dialog.rec-dialog .game-lobby[data-game="seek"] .game-lobby-play .seek-choose{padding:6px 14px 0;gap:10px}
 #seek-dialog.rec-dialog .game-lobby[data-game="seek"] .game-lobby-play .seek-pick-head strong{color:#f6f6fc}
 #seek-dialog.rec-dialog .game-lobby[data-game="seek"] .game-lobby-play .seek-pick-head button{min-height:44px;background:transparent;color:#ffbd63;border-color:transparent;font-weight:750}
@@ -111,7 +112,7 @@
 #seek-dialog.rec-dialog .game-lobby[data-game="seek"] .game-lobby-play .seek-cast img{margin-bottom:5px}
 #seek-dialog.rec-dialog .game-lobby[data-game="seek"] .game-lobby-play .rec-muted{color:#cad3e2;font-size:13px}
 #seek-dialog.rec-dialog .game-lobby[data-game="seek"] .game-lobby-play .game-lobby-choices{background:transparent;gap:8px;padding:14px}
-#seek-dialog.rec-dialog .game-lobby[data-game="seek"] .game-lobby-play .game-lobby-choices button{border:1px solid #ffffff38;background:#242e3d;color:#f9fbff;border-radius:8px;min-height:44px;box-shadow:none}
+#seek-dialog.rec-dialog .game-lobby[data-game="seek"] .game-lobby-play .game-lobby-choices .table-choices button{border:1px solid #ffffff38;background:#242e3d;color:#f9fbff;border-radius:8px;min-height:44px;box-shadow:none}
 #seek-dialog.rec-dialog .game-lobby[data-game="seek"] .game-lobby-choices button.game-lobby-lead{background:#ffbd63;color:#181109;border-color:#ffcf92}
 #seek-dialog.rec-dialog .game-lobby[data-game="seek"] .game-lobby-choices button:enabled:hover{filter:brightness(1.16)}
 button.seek-finish{position:fixed;inset:0;z-index:120;width:100%;height:100%;display:grid;place-items:end center;padding:0 0 8vh;letter-spacing:.19em;text-transform:uppercase;color:#ffe5ad;font:900 clamp(18px,5vmin,40px)/1.05 system-ui;text-shadow:0 4px 14px #000;border:0;border-radius:0;background:linear-gradient(#050815aa,transparent 20% 68%,#060719e0);cursor:pointer}

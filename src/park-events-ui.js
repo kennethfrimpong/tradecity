@@ -237,10 +237,21 @@ export function createParkEventUI({localPieces,watchMatch,button,dialog,strip,co
   const areaOptions=()=>h('label.pilolo-area','Search area',h('select',{onchange:event=>{searchArea=event.currentTarget.value;}},
     Object.entries(piloloScopes).map(([value,scope])=>h('option',{value,selected:value===searchArea},scope.label+' · '+scope.count+' sticks'))));
   const meetAt=()=>tableId?parkTableArrivalId(tableId):selected==='bowling'?'park-bowling-'+((active?.lane??lane())+1):'park-'+selected;
+  const introductions={
+    kart:['Race to the line','Brake before the bend and accelerate out.'],
+    bowling:['Ten frames','Aim for the pocket and chase a perfect 300.'],
+    golf:['Three holes','Up to four players. Fewest strokes wins.'],
+    'mini-golf':['Three holes','Bank your shots and read the slope.'],
+    'eight-ball':['Solids or stripes','Clear your group, then call a pocket for the 8.'],
+    dame:['Set up a jump','Capture or block every opposing piece.'],
+    dominoes:['Clear your hand','Match a tile to either open end.'],
+    dots:['Claim the most boxes','Close a box to take another turn.'],
+    pilolo:['Find the sticks','Collect the glowing sticks and run back to the sign.'],
+  };
   function menu(){
     const lobby=lobbies.find(l=>l.game===selected&&l.table===tableId&&l.lane===lane());
-    const detail=selected==='bowling'?'Lane '+(lane()+1)+' · '+events[selected].summary:events[selected].summary;
-    return gameLobby({game:selected,detail,connected,board,
+    const [headline,detail]=introductions[selected]??[null,events[selected].summary];
+    return gameLobby({game:selected,headline:selected==='bowling'?'Lane '+(lane()+1)+' · '+headline:headline,detail,connected,board,
       primary:tableId&&lobby?.playing?action('Watch match',()=>watchMatch(dialog,tableId),'primary'):action(lobby&&!lobby.playing?`Join ${isSport(selected)||selected==='golf'?'group':'table'} · ${lobby.count} waiting`:isSport(selected)||selected==='golf'?'Play with friends':'Play nearby',()=>start('multiplayer'),'primary',!connected||Boolean(lobby?.playing)),
       secondary:isSport(selected)&&lobby?.playing?[h('span.rec-muted',selected==='kart'?'Race in progress. Watch from the grandstand.':'Lane in use. Walk over to an open lane.')]:
         tableId&&lobby?.playing?[h('span.rec-muted','This table is in use. Try another table to play.')]:

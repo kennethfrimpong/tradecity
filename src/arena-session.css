@@ -4,7 +4,8 @@
 .arena-sheet small{color:#93e4d5;font-weight:700;text-transform:uppercase;letter-spacing:.12em}
 #park-event-dialog .arena-sheet h2{font:850 clamp(23px,5.5vw,30px)/1.14 'Unbounded Variable',system-ui;margin:20px 0 6px;color:white;overflow-wrap:anywhere}
 .arena-sheet p{color:#ccd4e9;margin:6px 0 16px}
-.arena-sheet .arena-rules{font-size:14px;border-top:1px solid #ffffff26;padding-top:16px}
+.arena-sheet .arena-rules{font-size:14px;border-top:1px solid #ffffff26;margin-bottom:12px}
+.arena-sheet .arena-rules summary{cursor:pointer;font-weight:700;line-height:44px;color:#c9d6fa}
 .arena-sheet ol{padding:0;margin:20px 0}
 .arena-sheet li{border-top:1px solid #ffffff26;padding:10px 0;overflow-wrap:anywhere}
 .arena-sheet .arena-self{color:#ffe078}
@@ -21,9 +22,12 @@
 .arena-board{margin-top:16px;padding-top:12px;border-top:1px solid #ffffff38;font-size:.85rem}
 .arena-board .competition-list{margin-top:6px}
 .arena-board .competition-list .rec-muted{color:#cad5ef}
-#park-event-dialog .arena-card-title {display:grid;grid-template-columns:minmax(0,1fr) 23%;align-items:center;gap:10px;margin:15px 0}
+#park-event-dialog .arena-card-title {display:grid;grid-template-columns:minmax(0,1fr) clamp(50px,17vw,88px);align-items:center;gap:10px;margin:15px 0}
 #park-event-dialog .arena-card-title :is(h2,p) {margin:4px 0}
-.arena-card-title .event-art {display:block;width:100%}
+.arena-card-title .event-art {display:block;width:100%;max-height:68px}
+#park-event-dialog .arena-card-title p {font:650 14px/1.4 var(--tc-body);text-wrap:pretty}
+#park-event-dialog .arena-card-title h2 {text-wrap:balance;letter-spacing:-.03em;font-family:var(--tc-display);font-size:clamp(18px,5.2vw,26px)}
+#park-event-dialog .arena-card-title>div {min-width:0;text-align:left}
 #park-event-dialog .arena-board {padding:10px 0 0}
 #park-event-dialog .arena-sheet .arena-board .table-ranking {background:#302855;color:white;text-align:left;padding:10px}
 #park-event-dialog .arena-sheet .arena-board .rank-scopes button {min-width:0;padding:4px 0;background:none;color:var(--ui-ink);font:800 12px var(--tc-body);min-height:42px;border-radius:7px}
