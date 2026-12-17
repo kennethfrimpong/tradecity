@@ -272,7 +272,7 @@ export async function seatDriver(car, look, slot=0) {
   driver.group.scale.setScalar(.92);
   driver.group.rotation.y = Math.PI;
   // Traffic drivers are posed once. Let the seat blend finish before measuring the rig.
-  driver.animate(1, 0, 0, 1, 0, false, 1);
+  driver.animate(1, 0, 0, 1, 0, false, 10);
   const center = wheel.getWorldPosition(new THREE.Vector3());
   const hips = driver.body.getObjectByName('Hips').getWorldPosition(new THREE.Vector3());
   const head = driver.body.getObjectByName('Head').getWorldPosition(new THREE.Vector3());

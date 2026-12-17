@@ -118,7 +118,7 @@ const TRADER = {
 };
 const FIRST = ['Hello! Can I help you?', 'Hi! Are you new around here?', 'Yes? Are you looking for somewhere?', 'Good day! You look lost, eh.'];
 const AGAIN = ['Ei, it’s you again! How is the day treating you?', 'My friend! You’re back.', 'Ah, hello again! Still exploring?'];
-const MOODS = ['I’m fine oo, just doing small shopping.', 'I’m good. The sun is hot, but we move.', 'Tired, chale, but fine. You?', 'Fine, thank God. Just strolling.'];
+const MOODS = ['I’m fine oo, just doing small shopping.', 'I’m good. The sun is hot, but we move.', 'Tired, chale, but fine. You?', 'Doing well. Just out for a stroll.'];
 const MORE = ['Anything else?', 'What else?', 'Yes, anything else?'];
 const BYES = ['Okay, go well!', 'Bye bye! Enjoy yourself.', 'See you around!', 'Safe journey!'];
 const BUSINESS = { morning: 'Slow this morning, it will pick up.', day: 'Busy, busy. Lunchtime is crazy.', evening: 'Calming down now. Long day, eh.' };

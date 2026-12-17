@@ -1,3 +1,4 @@
+import {seatFacing} from './seat-fit.js';
 import {buildRoads} from './road-world.js';
 import * as THREE from 'three';
 import { parkAccess } from './accra-park-layout.js';
@@ -212,7 +213,7 @@ export function buildEastJunction(b, m, sign, scene) {
     }
     for (const y of [.64, .79]) box(x, y, z + .23, 2.17, .087, .052, m.laminate);
     block(x, z, 2.18, .49, 0, .82);
-    for (const offset of [-.53, .53]) b.seat(x + offset, .023, z - .225, Math.PI, 'bench');
+    for (const offset of [-.53, .53]) b.seat(x + offset, .07, z, seatFacing(x, z, x, z - 1), 'bench');
   }
   // A shaded pavilion gives the square a distinct roofline and a place to meet.
   for (const x of [56.9, 63.0]) for (const z of [58.55, 63.35]) {

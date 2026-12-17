@@ -127,7 +127,7 @@ export function buildMallWing(b, m, sign) {
     box(x, .75, z - direction * .25, 2.3, .38, .085, m.oak);
     for (const dx of [-.86, .86]) box(x + dx, .22, z, .14, .44, .47, ink);
     block(x, z, 2.34, .60, 0, .93);
-    for (const dx of [-.59, .59]) seat(x + dx, .016, z - direction * .13, direction > 0 ? Math.PI : 0, 'garden bench');
+    for (const dx of [-.59, .59]) seat(x + dx, .113, z - direction * .025, direction > 0 ? Math.PI : 0, 'garden bench');
   }
   for (const [x, z, dir] of [[-44.2, 47.2, 1], [-40.9, 47.2, 1], [-31.1, 47.2, 1], [-27.9, 47.2, 1], [-43.7, 54.2, -1], [-27.9, 54.2, -1]]) bench(x, z, dir);
   for (const x of [-46.75, -25.25]) box(x, .032, gz, .21, .016, 13.48, brass, flat);

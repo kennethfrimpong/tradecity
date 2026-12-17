@@ -259,7 +259,7 @@ export function buildArcade(b,m,scene,paintedSign) {
     box(x,.46,21.24,1.67,.073,.40,m.oak,flat);
     for(const d of [-.61,.61]){
       box(x+d,.217,21.24,.108,.43,.32,tint,flat);
-      b.seat(x+d*.61,.026,21.22,0,'mall bench');
+      b.seat(x+d*.61,.066,21.22,0,'mall bench');
     }
     box(x,.642,21.417,1.68,.201,.045,tint,flat);
     block(x,21.24,1.70,.44,0,.70);

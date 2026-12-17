@@ -107,7 +107,7 @@ function buildCommons(b,m,paintedSign,foliage,trim,lamp){
     box(x,.755,z+a*.19,1.92,.14,.061,m.laminate);
     for(const edge of [-.73,.73])box(x+edge,.24,z,.076,.42,.44,trim);
     block(x,z,1.92,.53,0,.54);
-    for(const dx of [-.46,.46])seat(x+dx,.086,z,facing,'commons bench');
+    for(const dx of [-.46,.46])seat(x+dx,.048,z,facing,'commons bench');
   }
   for(const x of [-10.7,3.9])for(const [z,facing] of [[72.15,Math.PI],[86.8,0]])bench(x,z,facing);
   // A covered meeting spot across the courtyard keeps the fountain approach open.

@@ -1,3 +1,4 @@
+import {audioRotation} from './audio-rotation.js';
 import {gameAnnouncer} from './game-calls.js';
 import {createHuntScore} from './hunt-score.js';
 import { commentaryMode,localCommentator } from './commentary.js';
@@ -53,7 +54,7 @@ const PILOLO_RECORDINGS={lift:'pilolo-camera-lift',reveal:'pilolo-area-reveal',c
 const TONES = { radio: [280, 3000], speaker: [90, 8000], pa: [110, 5200], shop: [140, 4600], performance: [55, 12000] };
 
 export function createVisitSound() {
-  const pickCall=gameAnnouncer();
+  const pickCall=gameAnnouncer(),takeFor=audioRotation();
   const quiet=()=>document.hidden||document.querySelector('[data-voice-state="speaking"]');
   let announcement,utterance;
   function stopCall(){
@@ -108,7 +109,7 @@ export function createVisitSound() {
   const speech = new Set();
 
   function rememberStreetClip(name) {
-    if (!name.startsWith('talk-')) return;
+    if (!/^(talk|call|scene)-/.test(name)) return;
     streetCache.delete(name);
     streetCache.add(name);
     if (streetCache.size > STREET_CLIP_CACHE) {
@@ -190,7 +191,7 @@ export function createVisitSound() {
     }));
     // One-shots load in the background. Spoken street, preview and radio lines load on demand.
     for (const name of Object.keys(manifest.clips))
-      if (!/^(amb|talk|preview|radio)-/.test(name)) void load(name);
+      if (!/^(amb|talk|call|scene|preview|radio|game-crowd)-/.test(name)) void load(name);
     mix();
   }
 
@@ -261,7 +262,7 @@ export function createVisitSound() {
     loaded.then(list => {
       if (!list?.length) return;
       const source = context.createBufferSource(), level = context.createGain(), panner = context.createStereoPanner();
-      source.buffer = list[take ?? Math.floor(Math.random() * list.length)];
+      source.buffer = list[take!=null&&list[take]?take:takeFor(name,list.length)];
       source.playbackRate.value = rate;
       level.gain.value = gain * (LEVELS[name] ?? (LINES[name] ? LEVELS.voice : .7));
       panner.pan.value = pan;
@@ -395,7 +396,7 @@ export function createVisitSound() {
       if (voiceDistance(position) >= 16) return;
       if (!list?.length) { onMissing(); return; }
       rememberStreetClip(name);
-      const {source,filter} = speechSource(name, list[Math.floor(Math.random() * list.length)], rate, position, blocked);
+      const {source,filter} = speechSource(name, list[takeFor(name,list.length)], rate, position, blocked);
       source.connect(filter);
       source.start();
       recent.push(name); if (recent.length > 24) recent.shift();
@@ -893,6 +894,17 @@ export function createVisitSound() {
     Object.assign(ear, { x: s.x, y: s.y ?? 0, z: s.z, fx: s.fx / facing, fz: s.fz / facing });
     for (const voice of speech) mixSpeech(voice, context.currentTime);
 
+    // Keep the base bed continuous. Layer occasional moving details from
+    // this area only, and never queue a citywide library on first entry.
+    if(!s.hunting&&!document.hidden&&!adMuted)every('detail',dt,17,36,()=>{
+      const key='scene-'+(zone==='street'?(night>.5?'street-night':'street-day'):zone);
+      if(!clip(key)||quiet()||speech.size||announcement||utterance)return;
+      const at=context.currentTime,area=zone;
+      void load(key).then(list=>{
+        if(!list||area!==zone||context.currentTime-at>1.5||quiet()||speech.size||announcement||utterance)return;
+        play(key,{gain:spread(.14,.25),rate:spread(.97,1.03),pan:spread(-.7,.7),bus:beds});
+      });
+    });
     const streetLevel = s.hunting ? .34 : 1;
     for (const t of s.traffic ?? []) {
       const where = placement(t.x, t.z, 38), effort = Math.min(1, t.speed / (t.pace || 4.5));
@@ -913,7 +925,7 @@ export function createVisitSound() {
     for (const a of s.animals ?? [])
       every(a.kind + a.id, dt, night > .5 ? 25 : 9, night > .5 ? 60 : 22, () => playAt(a.kind, a.x, a.z, { reach: 24, rate: spread(.94, 1.06) }));
     const hour = s.hour ?? 12;
-    const pick = (...names) => names[Math.floor(Math.random() * names.length)];
+    const pick = (...names) => names[takeFor(names[0],names.length)];
     if (hour > 9 && hour < 18.5) {
       every('frozy', dt, 22, 45, () => {
         playAt('frozy-bell', FROZY_CART[0], FROZY_CART[1], { reach: 28 });
@@ -1117,6 +1129,7 @@ export function createVisitSound() {
       }
       void drain();void drain();
     },
+    hasCue:name=>Boolean(clip(name)),
     cueAt(name,x,z,options){
       if(!enabled||context?.state!=='running'||!clip(name))return;
       const then=context.currentTime;

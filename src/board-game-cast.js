@@ -37,3 +37,47 @@ export const boardLines = {
     finish: 'That was close. I was saving a tile for the other end.',
   },
 };
+
+// Table opponents have their own voices, separate from the two hosts.
+const replies={
+  dots:[
+    ['Shall we start at the edge?', 'Pick a side. I’ll take the next line.'],
+    ['That’s a box.', 'All four sides.'],
+    ['Count the boxes with me.', 'One more grid?'],
+  ],
+  'eight-ball':[
+    ['The rack is ready.', 'I’ll give you room for the break.'],
+    ['That cushion changes everything.', 'Watch the rebound.'],
+    ['Good game. I’ll rack the next one.', 'One more frame?'],
+  ],
+  chess:[
+    ['Ready when you are.', 'Let’s see that opening.'],
+    ['Check. What’s your reply?', 'Check. Take your time.'],
+    ['I’ll be studying that one.', 'Good game. Swap colours?'],
+  ],
+  oware:[
+    ['Count those seeds carefully.', 'Which pit takes your fancy?'],
+    ['That row just got interesting.', 'Let’s count that again.'],
+    ['Let’s compare our seeds.', 'Another round of Oware?'],
+  ],
+  ludo:[
+    ['Who’s getting out first?', 'Let’s get these pieces moving.'],
+    ['That one’s going back.', 'See you at the starting line!'],
+    ['What a race. Go again?', 'That board saw some traffic.'],
+  ],
+  dame:[
+    ['Keep an eye on the corners.', 'Let’s see your first move.'],
+    ['That opens a lane.', 'Watch that diagonal.'],
+    ['That was quite a match.', 'Swap sides for the next one?'],
+  ],
+  dominoes:[
+    ['Let’s put the first tile down.', 'Got your tiles?'],
+    ['How about this end?', 'Let’s see what fits.'],
+    ['Time to shuffle again?', 'Good game. Show me what you had.'],
+  ],
+};
+for(const [game,groups] of Object.entries(replies)){
+  ['start','move','finish'].forEach((cue,i)=>{
+    boardLines[game][cue]=[boardLines[game][cue],...groups[i]];
+  });
+}

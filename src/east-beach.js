@@ -64,7 +64,7 @@ export function eastBeach(b,m,scene){
       for(const dz of [-.23,.23])b.box(x+.52,.413,u+dz,1.7,.019,.06,canvas);
       for(const dx of [-.28,1.24])b.box(x+dx,.18,u,.071,.32,.6,m.oak);
       b.block(x+.23,u,2.29,.76,0,.89);
-      b.seat(x+.18,.41,u,Math.PI/2,'Beach lounger');
+      b.seat(x+.04,-.016,u,Math.PI/2,'Beach lounger');
     }
   }
   const group=new T.Group();group.userData.eastVenue=true;scene.add(group);

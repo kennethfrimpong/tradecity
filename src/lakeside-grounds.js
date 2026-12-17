@@ -293,7 +293,7 @@ export function buildCourseWings(b,m,paintedSign){
     for(const dx of [-1.14,1.14])b.box(x+dx,.21,z,.13,.42,.63,m.darkGreen);
     for(let i=-1;i<=1;i++)b.box(x,.48,z+i*.17,3,.08,.15,m.oak);
     b.box(x,.81,z+.29,3,.25,.09,m.oak);b.block(x,z,3,.61,0,.93,true);
-    for(const dx of [-.85,0,.85])b.seat(x+dx,.018,z-.09,0,'Gallery bench');
+    for(const dx of [-.85,0,.85])b.seat(x+dx,.09,z,0,'Gallery bench');
   }
 }
 

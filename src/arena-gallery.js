@@ -1,3 +1,4 @@
+import {seatFacing} from './seat-fit.js';
 import { stationContact } from './arcade-contact.js';
 import { pulse } from './game-touch.js';
 import {arcadeMotion,dartNumbers} from './arcade-motion.js';
@@ -160,7 +161,7 @@ export function buildGallery(b,m,sign){
       for(const dx of [-2,2]){
         b.mesh(new RoundedBoxGeometry(1,.45,3.5,3,.16),teal,x+dx,5.64,z);
         b.mesh(new RoundedBoxGeometry(.34,.96,3.6,3,.16),dark,x+dx*1.2,5.91,z);
-        b.block(x+dx,z,1.06,3.52,deck,6.41);b.seat(x+dx,deck,z,Math.sign(dx)*Math.PI/2,'Upper lounge');
+        b.block(x+dx,z,1.06,3.52,deck,6.41);b.seat(x+dx,deck,z,seatFacing(x+dx,z,x,z),'Upper lounge');
       }
     }
   }

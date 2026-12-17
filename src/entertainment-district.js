@@ -1,3 +1,4 @@
+import {seatFacing} from './seat-fit.js';
 import {openingSoon} from './accra-brand-catalog.js';
 import {openingFrontage} from './opening-frontage.js';
 import {marketWalk} from './market-walk.js';
@@ -538,8 +539,8 @@ function arenaInterior(b,m){
     b.block(x,z,2.12,2.12,0,.94);
     for(let j=0;j<4;j++){
       const a=j*Math.PI*.5,tx=x+1.83*Math.sin(a),tz=z+1.83*Math.cos(a);
-      b.cylinder(tx,.35,tz,.36,.35,.55,teal);
-      b.seat(tx,.08,tz,a,'Arena café');
+      b.cylinder(tx,.295,tz,.36,.35,.43,teal);
+      b.seat(tx,.08,tz,seatFacing(tx,tz,x,z),'Arena café');
     }
   }
 }

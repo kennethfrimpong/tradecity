@@ -12,11 +12,17 @@ export function createParkGameAudio(audio, listener, spectators, rivals, localCo
   function warm() {
     if(warmed||!audio.enabled)return;
     warmed=true;
-    audio.preload(Object.keys(gameEffects));
+    audio.preload(Object.keys(gameEffects).filter(name=>!name.startsWith('game-crowd-')));
   }
   const closeTo = (x,z,range) => Math.abs(listener.y)<1.4&&Math.hypot(listener.x-x,listener.z-z)<range;
   function cue(name, x, z, gain, reach) {
-    if(closeTo(x,z,reach))audio.cueAt(name,x,z,{gain,reach});
+    if(!closeTo(x,z,reach))return;
+    const crowd=name.startsWith('game-crowd-');
+    if(crowd&&!audio.hasCue?.(name)){
+      if(name==='game-crowd-gasp')name='game-crowd-boo';
+      if(name==='game-crowd-clap')name='emote-clap';
+    }
+    audio.cueAt(name,x,z,{gain,reach,rate:crowd?.955+Math.random()*.09:1});
   }
   function later(delay,callback) {
     const id=setTimeout(()=>{timers.delete(id);callback();},delay);
@@ -55,7 +61,7 @@ export function createParkGameAudio(audio, listener, spectators, rivals, localCo
     if(!table||!closeTo(table.x,table.z,17))return;
     warm();
     if(effect&&!(effect==='game-oware-seeds'&&document.querySelector('dialog[open] .oware-board'))&&Object.hasOwn(gameEffects,effect))cue(effect,table.x,table.z,.72,6.2);
-    if(Array.isArray(moment)&&['cheer','boo','laugh'].includes(moment[0]))reaction(tableId,table.x,table.z,...moment);
+    if(Array.isArray(moment)&&['cheer','boo','laugh','clap','gasp'].includes(moment[0]))reaction(tableId,table.x,table.z,...moment);
     if(moment==='start'&&spectators(table.x,table.z)+rivals(table.x,table.z)>=2){
       reaction(tableId,table.x,table.z,'watch','start');
     }

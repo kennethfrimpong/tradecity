@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {chairHipShift} from './seat-fit.js';
 import { arm, fitBasin, leg, pivotSteps, standingPose, walkingContacts } from './character-poses.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -156,7 +157,14 @@ export async function actor(scene, id, idle = 'Idle', { rides = false, relaxedSt
       if(o.userData.modestLayers)o.material.dispose();
     });
   }
-  let crouchBlend=0, sitBlend=0, cueBlend=0;
+  let crouchBlend=0, sitBlend=0, cueBlend=0, chairPose=false;
+  const soleHeight={visitor:.088,neighbor:.080,browser:.097,customer:.084,reader:.079,ama:.065}[id]??.09;
+  const chairScale=new THREE.Vector3();
+  const ankles = seatSource ? ['Left','Right'].map((side,i)=>({
+    bone:body.getObjectByName(side+'Foot'),
+    original:new THREE.Quaternion(),
+    plant:feetOnGround[i]??leg({group,body},side),
+  })) : [];
   // Publish only complete rigs. A rejected setup must not leave an orphan
   // group in the scene for every subsequent attempt.
   scene.add(group);
@@ -204,6 +212,28 @@ export async function actor(scene, id, idle = 'Idle', { rides = false, relaxedSt
     for(const {bone,position,rotation} of basePose){position.copy(bone.position);rotation.copy(bone.quaternion);}
     // Anchor seated hips at the same table/vehicle height across statures.
     if(body.userData.stature&&seatWeight)hips.position.y*=1+seatWeight*(1/body.userData.stature-1);
+    // Only adjust furniture. Vehicle IK has its own saddle and pedal offsets.
+    if(seatWeight===0||pose!==0)chairPose=pose===1;
+    if(chairPose&&seatWeight&&seatSource){
+      const height=body.userData.stature??1;
+      hips.position.y+=chairHipShift(id,height)*seatWeight/height;
+      // Keep the original foot spacing while letting longer legs bend.
+      const weight=THREE.MathUtils.smoothstep(seatWeight,.45,1);
+      // Solve in the same unscaled metres as the leg lengths. Non-uniform
+      // outfit scales otherwise tilt the feet as the knee rotates.
+      if(weight){
+        chairScale.copy(body.scale);
+        body.scale.setScalar(1);
+        for(const {bone,original,plant} of ankles){
+          bone.getWorldPosition(footPoint);
+          bone.getWorldQuaternion(original);
+          footPoint.y=group.position.y+soleHeight;
+          plant(footPoint,weight);
+          bone.parent.getWorldQuaternion(bone.quaternion).invert().multiply(original);
+        }
+        body.scale.copy(chairScale);
+      }
+    }
     const yaw=group.rotation.y,delta=Math.atan2(Math.sin(yaw-oldYaw),Math.cos(yaw-oldYaw));oldYaw=yaw;
     lean=THREE.MathUtils.damp(lean,THREE.MathUtils.clamp((pace-previous)/dt*.029,-.10,.09)+running*.052,7,dt);
     bank=THREE.MathUtils.damp(bank,THREE.MathUtils.clamp(delta/dt*pace*.024,-.085,.085),6,dt);

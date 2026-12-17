@@ -90,7 +90,7 @@ const SCRIPT = {
   // Errand clients, when you deliver
   'kofi-thanks': ['kofi', '[relieved] Ah, my waakye! Thank you, you’ve saved me.'],
   'naa-thanks': ['naa', '[pleased] Garden eggs and tomatoes! My stew will be sweet today. Thank you.'],
-  'guard-thanks': ['guard', '[laughing] Ei, iced coffee! God bless you, my friend.'],
+  'guard-thanks': ['guard', '[laughing] Ei, iced coffee! You made my day, my friend.'],
   'maame-thanks': ['maame', '[surprised and happy] For me? Ah, thank you! You’ve made my birthday.'],
 
   // Street calls, heard from where the caller stands
@@ -127,7 +127,7 @@ for(const [id,{speaker,say}] of radioVoiceLines())SCRIPT[id]=[speaker,say];
 
 for(const [game,lines] of Object.entries(boardLines)){
   for(const [, , speaker] of boardCast[game]){
-    for(const text of Object.values(lines))SCRIPT['talk-'+speaker+'-'+hash(text)] = [speaker,'[conversational] '+text];
+    for(const text of Object.values(lines).flat())SCRIPT['talk-'+speaker+'-'+hash(text)] = [speaker,'[conversational] '+text];
   }
 }
 

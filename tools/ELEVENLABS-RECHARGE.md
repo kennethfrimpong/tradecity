@@ -136,3 +136,22 @@ Hindi and Mandarin require a matching explicit call prefix such as
 `--only=call-zh-*` to generate. An unfiltered generation run skips these six
 languages. CSV and inventory reports include every language. The v4 request
 uses language_code, and the clip hash includes the language.
+
+### Variety and review
+
+Each host has at least four distinct Ludo reads and three reads per other cue
+in each language. Preserve the first two recording IDs per host and event.
+The cast rotates lines independently of rules, table, device and player name.
+Keep the writing focused on the move, free of religious, supernatural, holiday
+or superstition references. Check localized idioms before approval.
+
+The queue now includes NPC dialogue, crowd reactions and location details.
+The crowd batches include murmurs, cheers, laughter, groans, gasps and applause.
+Scene details are short isolated sounds over the continuous neighbourhood beds.
+Review them at normal mix levels alongside a call and live voice.
+
+Preview costs without generating audio with the following command.
+
+```sh
+node tools/make-sounds.mjs --dry '--only=game-crowd-*,scene-*'
+```

@@ -322,7 +322,7 @@ export function createCourseLife(scene, fleet, initialAudio={}){
         const seated=a===caddie&&cartState.driving&&withCaddie;
         const glance=a.role==='seller'&&Math.abs(p.x-a.x)<6
           ? THREE.MathUtils.clamp(Math.atan2(p.z-a.z,Math.max(.1,a.x-p.x)),-.68,.68):0;
-        a.person.animate(dt,0,glance,seated?1:0,0,false,seated?1:0);
+        a.person.animate(dt,0,glance,seated?1:0,0,false,seated?10:0);
         if(a.role==='range'&&a.swing){
           const pos=a.person.group.position;
           pos.z=THREE.MathUtils.damp(pos.z,rangeBusy?77.35:a.z,5,dt);

@@ -1,3 +1,4 @@
+import {seatFacing} from './seat-fit.js';
 // The same geometry drives visuals, collision, wayfinding and validation on the room worker.
 export const accraPark = { left:4, right:81, front:100.2, back:177 };
 export const parkGate = { x:25.8, width:9 };
@@ -152,8 +153,9 @@ export const parkGameTables=[...parkGameSections.flatMap(section=>[64.6,60.65,56
 
 export function parkGameSeat(table,side) {
   const across=Math.abs(side)===2;
-  return {x:table.x+(across?Math.sign(side)*1.02:0),y:.04,z:table.z+(across?0:side*(table.id==='eight-ball'?1.4:.77)),
-    facing:across?-Math.sign(side)*Math.PI/2:side<0?Math.PI:0,label:table.name+' seat'};
+  const x=table.x+(across?Math.sign(side)*1.02:0);
+  const z=table.z+(across?0:side*(table.id==='eight-ball'?1.4:.77));
+  return {x,y:.04,z,facing:seatFacing(x,z,table.x,table.z),label:table.name+' seat'};
 }
 
 export function parkGamePlace(tableId, index) {

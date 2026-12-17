@@ -16,7 +16,7 @@ export const gameEffects = {
   'game-crowd-watch':['Quiet outdoor group of fifteen adult bystanders watching a close board game in an Accra park, low conversational murmurs, a few amused sighs, intimate and unhurried, no clearly intelligible speech, no music.',7,{variants:2}],
   'game-crowd-cheer':['Small lively group of adult onlookers in an outdoor Ghanaian park reacting to the winning move, two surprised shouts and scattered hand claps spreading through the group, settles naturally, no stadium echo, no music.',3.3,{variants:2}],
   'game-crowd-laugh':['A natural wave of warm, friendly laughter from a mix of adults watching a board game close by outside, different pitches and timings, not a canned sitcom audience, no mocking, no music.',2.5,{variants:2}],
-  'game-crowd-boo':['A brief, playful collective groan and one soft theatrical boo from a handful of adults at a friendly outdoor board game after an unlucky roll, trails off into a chuckle, no aggression, no stadium acoustics, no music.',2.4,{variants:2}],
+  'game-crowd-boo':['A brief, playful collective groan and one soft theatrical boo from a handful of adults at a friendly outdoor board game after a third six, trails off into a chuckle, no aggression, no stadium acoustics, no music.',2.4,{variants:2}],
   // Pool (8-ball at Parkside Billiards): each event picks its take, louder or softer with the hit.
   'game-pool-ball':['Two phenolic resin billiard balls colliding once at medium speed on a felt pool table, a single sharp bright clack with a short ring, close, dry, no voice or music.',.5,{variants:4}],
   'game-pool-kiss':['Two billiard balls barely touching on a felt table, one very soft quiet click, close, dry, no voice or music.',.5,{variants:2}],
@@ -59,7 +59,12 @@ export function boardReaction(game,state){
     return state.difficulty?[reaction]:[reaction,won?'finish':'draw'];
   }
   if(game==='chess'&&state?.last?.san?.endsWith('+'))return ['cheer','check'];
-  if(game==='ludo'&&state?.last?.captured)return ['boo'];
+  if(game==='ludo'&&state?.last){
+    const m=state.last;
+    if(m.thirdSix)return ['laugh'];
+    if(m.captured)return [m.side!=null||m.to<m.from||m.returns?.some(r=>r.from>=45)?'gasp':'boo'];
+    if(m.home)return ['clap'];
+  }
   if((game==='dame'&&state?.last?.promotes)||(game==='oware'&&state?.last?.taken?.length>1))return ['cheer'];
   return null;
 }

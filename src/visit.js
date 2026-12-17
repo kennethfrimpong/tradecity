@@ -2585,7 +2585,7 @@ async function run(profile, openVoice, health) {
       const onBike=bikes.active();
       if(onBike)bikes.place(world.player);
       const seatedRide=onBike&&!standingTransport(bikes.type());
-      const foot=world.player.animate(fixedStep,onBike?0:speed,onBike?0:glance,Number(seatedRide||player.pose===1||player.pose===2||world.courseLife.cartLocation().driving),0,false,onBike?Number(seatedRide):player.pose,player.jumpVelocity,player.windup);
+      const foot=world.player.animate(fixedStep,onBike?0:speed,onBike?0:glance,Number(seatedRide||player.pose===1||player.pose===2||world.courseLife.cartLocation().driving),0,false,onBike&&!seatedRide?0:player.pose,player.jumpVelocity,player.windup);
       if(seated?.spot.tableId)boardWorld.pieces.pose(world.player);
       world.courseLife.pose(world.player);
       parkEvents.golfPose?.();

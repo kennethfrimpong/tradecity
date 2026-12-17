@@ -1,3 +1,4 @@
+import {audioRotation} from './audio-rotation.js';
 import { createTabletops } from './live-tabletops.js';
 import { parkGamePlace, parkGameTables } from './accra-park-layout.js';
 import { boardCast, boardLines } from './board-game-cast.js';
@@ -9,7 +10,7 @@ export function createBoardGameWorld(scene, speech, player) {
   let localTable;
   let shared = [], practice = null, challenges = [];
   const performers = new Map(), flags = new Map(), cues = new Map();
-  const lastLine=new Map();
+  const lastLine=new Map(),nextTake=audioRotation();
   let time = 0, caption;
   function update() {
     const wanted = new Map();
@@ -41,9 +42,11 @@ export function createBoardGameWorld(scene, speech, player) {
   }
   function say(table, cue, index) {
     const layout=parkGameTables.find(item=>item.tableId===table);
-    const line=layout&&boardLines[layout.id]?.[cue];
-    if(!line||time-(lastLine.get(line)??-Infinity)<60)return;
-    lastLine.set(line,time);
+    const takes=layout&&boardLines[layout.id]?.[cue];
+    const key=layout?.id+'-'+cue;
+    if(!takes||time-(lastLine.get(key)??-Infinity)<60)return;
+    const line=takes[nextTake(key,takes.length)];
+    lastLine.set(key,time);
     cues.set(table,{cue,index,line,until:time+5});
   }
   // Pool is played standing: the NPC walks round the table to its shot and waits off a corner.

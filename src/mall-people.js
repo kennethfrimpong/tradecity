@@ -164,7 +164,7 @@ export async function mallPeople(scene,speech){
         stuck:0,visits:0,purchases:0,strideOffset:index*1.32,pace:.96+(index%5)*.077};
     })),
     Promise.all([[8.25,37.73,8.247,0,'#8e594e'],[10.18,39.91,8.247,0,'#467984'],
-      [-44.2,47.12,.016,Math.PI,'#8e594e'],[-27.9,54.29,.016,0,'#467984']].map(async ([x,z,y,yaw,top],i)=>{
+      [-44.2,47.175,.113,Math.PI,'#8e594e'],[-27.9,54.225,.113,0,'#467984']].map(async ([x,z,y,yaw,top],i)=>{
       const person=await actor(scene,'diner','Seated');
       dressStreetPerson(person,{top,bottom:'#404144',hair:['puff','crop','braids','wrap'][i],print:[0,6,9,8][i]});
       person.group.position.set(x,y,z);

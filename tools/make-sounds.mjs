@@ -14,6 +14,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync, unlink
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import {audienceTakes} from './audience-takes.mjs';
 import {gameImpacts} from './game-impacts.mjs';
 import { gameEffects } from '../src/recreation-sound.js';
 import { LINES } from '../src/voice-lines.js';
@@ -113,12 +114,16 @@ const SOUNDS = {
   'map': ['A folded paper map being opened and smoothed flat.', 1],
 };
 
+audienceTakes(SOUNDS);
 const hash = (...parts) => createHash('sha256').update(parts.join('\n')).digest('hex').slice(0, 12);
 const plan = Object.entries(SOUNDS).flatMap(([name, [prompt, seconds, opts = {}]]) =>
-  Array.from({ length: opts.variants ?? 1 }, (_, take) => ({
-    name, take, prompt, seconds, loop: Boolean(opts.loop), influence: opts.influence ?? .55,
-    id: hash('tradecity', MODEL, prompt.trim(), `seconds=${seconds}`, `loop=${Boolean(opts.loop)}`, `take=${take}`),
-  })));
+  Array.from({ length: opts.variants ?? 1 }, (_, take) => {
+    const script=opts.scripts?.[take]??prompt;
+    // Retain the two released, wordless groans after rewording the brief.
+    const original=name==='game-crowd-boo'?['be46b53eaaa5','3fbe0c59d6f4'][take]:undefined;
+    return {name, take, prompt:script, seconds, loop: Boolean(opts.loop), influence: opts.influence ?? .55,
+    id: original??hash('tradecity', MODEL, script.trim(), `seconds=${seconds}`, `loop=${Boolean(opts.loop)}`, `take=${take}`),
+  };}));
 // Spoken lines: v4 costs about one credit per character of `say`.
 const uncast = [];
 for (const [name, l] of Object.entries(LINES)) {

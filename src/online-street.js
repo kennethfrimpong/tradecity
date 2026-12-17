@@ -496,7 +496,7 @@ export function setupOnlineStreet({ scene, world, physics, player, tablePose, wa
           other.ridden = { x, z, facing };
           other.bike.place({ x, y, z, facing, speed, steer, lean, distance, pedalling: speed > .1, mount: 1 });
           const riderPose=Number(!standingTransport(type));
-          avatar.animate(dt, 0, 0, riderPose, 0, false, riderPose);
+          avatar.animate(dt, 0, 0, riderPose, 0, false, riderPose?pose:0);
           other.bike.pose();
         } else avatar.animate(dt, gait, 0, Number(cart || pose === 1 || pose === 2), 0, false, pose);
         if(!type&&(pose===1||pose===2))tablePose?.(avatar);

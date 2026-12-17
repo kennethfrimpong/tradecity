@@ -244,8 +244,8 @@ export function createTabletops(scene,player){
       // including between turns, and ease the playing hand out toward the piece.
       for(let i=0;i<2;i++){
         const {solve,wrist,finger}=rig.hands[i];
-        const side=(i?1:-1)*.206,forward=seat.index<2?.335:.415;
-        handPoint.set(seat.x+dx*forward-dz*side,(finger?.89:.947)+(i?gesture:0),
+        const side=(i?1:-1)*(seat.index<2?.255:.195),forward=seat.index<2?.326:.39;
+        handPoint.set(seat.x+dx*forward-dz*side,(finger?.861:.923)+(i?gesture:0),
           seat.z+dz*forward+dx*side);
         if(i&&reach){
           const w=ease(reach.weight);
@@ -258,7 +258,8 @@ export function createTabletops(scene,player){
         if(!finger)continue;
         wrist.getWorldPosition(handPoint);
         finger.getWorldPosition(tip).sub(handPoint).normalize();
-        direction.set(dx+dz*side,-.1,dz-dx*side).normalize();
+        const splay=seat.index<2?-.56:.18;
+        direction.set(dx+dz*side*splay,-.065,dz-dx*side*splay).normalize();
         turn.setFromUnitVectors(tip,direction);
         wrist.parent.getWorldQuaternion(parent);
         wrist.quaternion.premultiply(turn.multiply(parent).premultiply(parent.invert()));

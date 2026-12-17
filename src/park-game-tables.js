@@ -125,7 +125,13 @@ export function buildParkGameTables(b,m) {
       box(x,.802,z+side*.404,1.22,.027,.016,wood,flat);
       box(x+side*.638,.802,z,.014,.027,.78,wood,flat);
     }
-    for(const dx of [-.53,.53]){
+    // End seats need knee and shoe clearance. A central pedestal keeps
+    // the side players clear of the wide supports on two-seat tables.
+    if(seats>2){
+      cylinder(x,.35,z,.111,.131,.62,frame,flat,16);
+      cylinder(x,.064,z,.195,.21,.05,frame,flat,16);
+      cylinder(x,.636,z,.22,.132,.048,frame,flat,16);
+    }else for(const dx of [-.53,.53]){
       box(x+dx,.34,z,.075,.68,.55,frame);
       box(x+dx,.055,z,.26,.10,.66,frame);
     }

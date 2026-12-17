@@ -35,6 +35,7 @@
 !server/park-maze.mjs
 !server/park-maze-board.mjs
 !src/accra-park-layout.js
+!src/seat-fit.js
 !src/recreation-sound.js
 !src/accra-brand-catalog.js
 !server/terrace-games.mjs

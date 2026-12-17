@@ -4,59 +4,58 @@ import {commentaryLanguage} from './commentary.js';
 // Event, voice slot, performance direction, alternate reads. Keep calls short enough
 // to leave the next decision clear. Tools and the browser share these stable IDs.
 const normal={
-  'ludo-six':['maya','delighted','Six!','Roll again!','Another go!'],
-  'ludo-double':['maya','amused','Two sixes!','Twice in a row!'],
-  'ludo-bust':['maya','matter of fact','Three sixes. Turn over.','Third six. Next player.'],
-  'ludo-win':['maya','celebrating','All four home!','That’s a win!'],
-  'ludo-capture':['maya','playful','Capture!','Back to the yard.','That’s a capture.'],
-  'ludo-reverse':['maya','incredulous','Backkick!','What a backkick!'],
-  'ludo-sidekick':['maya','excited','Sidekick!','What a sidekick!'],
-  'ludo-close':['maya','sympathetic','Oh, so close!','Right at the doorstep!'],
-  'ludo-block':['maya','grinning','Blockade!','The lane is blocked.'],
-  'ludo-home':['maya','relieved','Safe at home.','That one’s in!','Home sweet home.'],
-  'ludo-last':['maya','excited','One to go!','Last one out!'],
-  'oware-chain':['maya','delighted','What a harvest!','Look at that sweep!'],
-  'chess-promotion':['maya','quietly impressed','Promotion.','Through to the last rank.'],
-  'dame-chain':['maya','surprised','Another jump!','What a run!'],
-  'dominoes-last':['maya','anticipating','One tile left.','Down to one.'],
-  'dots-chain':['maya','amused','Box after box!','The chain keeps going!'],
-  'pool-pot':['maya','approving','Nicely potted.','Clean finish.'],
-  'bowling-strike':['maya','bright','Strike!','All ten!','Down they go!'],
-  'bowling-double':['maya','excited','Double!','Two in a row!'],
-  'bowling-turkey':['maya','triumphant','That’s a turkey!','Three straight strikes!'],
-  'bowling-spare':['maya','pleased','Spare!','Cleaned it up!'],
-  'golf-close':['maya','hushed','Beautiful touch.','Right by the cup.'],
-  'golf-in':['maya','satisfied','It drops.','In the cup.'],
-  'kart-finish':['maya','excited','Over the line!','Chequered flag!'],
-  'maze-finish':['maya','proud','You made it out!','Through the gate!'],
-  'pilolo-last':['maya','encouraging','One stick left!','Find the last one!'],
-  'hunter-escape':['maya','whispering','You lost them.','Keep moving.'],
-  'hunter-caught':['maya','ominous','Caught.','Nowhere to hide.'],
-  'archery-ten':['maya','impressed','A perfect ten!','Ten points!'],
-  'boat-finish':['maya','exhilarated','Across the finish!','Race complete!'],
-  'hockey-streak':['maya','quick and lively','Can’t stop scoring!','On a roll!'],
-  'tennis-rally':['maya','breathless','What a rally!','Nobody gave an inch!'],
-  'football-streak':['maya','excited','Goal after goal!','What a run!'],
-  'hoops-streak':['maya','confident','Heating up!','Nothing’s stopping you!'],
-  'darts-streak':['maya','impressed','So consistent!','Found your rhythm!'],
-  'beat-streak':['maya','rhythmic','In the groove!','Keep that beat!']
+  'ludo-six':['maya','delighted','Six!','Roll again!','Another go!','Six on the die!','You get another roll.','That’s six.'],
+  'ludo-double':['maya','amused','Two sixes!','Twice in a row!','Back-to-back sixes.','Two in a row. One more roll.'],
+  'ludo-bust':['maya','matter of fact','Three sixes. Turn over.','Third six. Next player.','That’s the third. Next turn.','Three in a row costs the turn.'],
+  'ludo-win':['maya','celebrating','All four home!','That’s a win!','That’s the fourth one in!','All home. Game over.'],
+  'ludo-capture':['maya','playful','Capture!','Back to the yard.','That’s a capture.','That piece goes back.','Sent to the start.','A clean take.','Off the track.'],
+  'ludo-reverse':['maya','incredulous','Backkick!','What a backkick!','Caught from behind.','Backwards for the capture.','Reverse take.'],
+  'ludo-sidekick':['maya','excited','Sidekick!','What a sidekick!','Caught from the side.','Across for the take.','Sideways capture!'],
+  'ludo-close':['maya','sympathetic','Oh, so close!','Right at the doorstep!','One more stretch and it was home.','Caught on the final stretch!'],
+  'ludo-block':['maya','grinning','Blockade!','The lane is blocked.','Two together. No way through.','That shuts the lane.'],
+  'ludo-home':['maya','relieved','Safe at home.','That one’s in!','Home sweet home.','One more safely in.','That piece is home.'],
+  'ludo-last':['maya','excited','One to go!','Last one out!','Three in. One left.','Just the last piece now.'],
+  'oware-chain':['maya','delighted','What a harvest!','Look at that sweep!','Several pits in one move.','A whole run of seeds!'],
+  'chess-promotion':['maya','quietly impressed','Promotion.','Through to the last rank.','A new piece on the board.','The pawn breaks through.'],
+  'dame-chain':['maya','surprised','Another jump!','What a run!','Multiple captures!','Straight into another jump.'],
+  'dominoes-last':['maya','anticipating','One tile left.','Down to one.','Just one domino now.','One more to play.'],
+  'dots-chain':['maya','amused','Box after box!','The chain keeps going!','The boxes keep coming.','Several in one turn.'],
+  'pool-pot':['maya','approving','Nicely potted.','Clean finish.','Straight in.','That finds the pocket.'],
+  'bowling-strike':['maya','bright','Strike!','All ten!','Down they go!','Not a pin left!','Ten in one.'],
+  'bowling-double':['maya','excited','Double!','Two in a row!','Back-to-back strikes.','That’s strike number two.'],
+  'bowling-turkey':['maya','triumphant','That’s a turkey!','Three straight strikes!','Three in a row!','A third straight strike.'],
+  'bowling-spare':['maya','pleased','Spare!','Cleaned it up!','Got the rest.','Cleared on the second ball.'],
+  'golf-close':['maya','hushed','Beautiful touch.','Right by the cup.','Just short of dropping.','That leaves a short one.'],
+  'golf-in':['maya','satisfied','It drops.','In the cup.','Down it goes.','That finishes the hole.'],
+  'kart-finish':['maya','excited','Over the line!','Chequered flag!','And across!','That’s the finish.'],
+  'maze-finish':['maya','proud','You made it out!','Through the gate!','There’s the exit!','Clear of the maze.'],
+  'pilolo-last':['maya','encouraging','One stick left!','Find the last one!','Just one to find.','One still hidden.'],
+  'hunter-escape':['maya','whispering','You lost them.','Keep moving.','Clear for now.','You got away.'],
+  'hunter-caught':['maya','ominous','Caught.','Nowhere to hide.','The hunter got there.','That’s a catch.'],
+  'archery-ten':['maya','impressed','A perfect ten!','Ten points!','Centre ring!','Full marks.'],
+  'boat-finish':['maya','exhilarated','Across the finish!','Race complete!','Past the last marker!','That’s the line.'],
+  'hockey-streak':['maya','quick and lively','Can’t stop scoring!','On a roll!','Another one slips through.','The goals keep coming.'],
+  'tennis-rally':['maya','breathless','What a rally!','Nobody gave an inch!','Back and forth!','What an exchange.'],
+  'football-streak':['maya','excited','Goal after goal!','What a run!','Another one in!','That run keeps going.'],
+  'hoops-streak':['maya','confident','Heating up!','Nothing’s stopping you!','Another basket!','Scoring at will.'],
+  'darts-streak':['maya','impressed','So consistent!','Found your rhythm!','On target again!','That aim is holding steady.'],
+  'beat-streak':['maya','rhythmic','In the groove!','Keep that beat!','Right on time.','Every beat in place.']
 };
 // Maya gives the result and leaves space for the next move.
 export const gameCalls={...normal};
 for(const [event,takes] of Object.entries(banter))gameCalls['banter-'+event]=takes;
+function addCalls(language,event,takes,calm,tone){
+  const prefix=language==='en'?'':language+'-';
+  const split=takes.length/2;
+  gameCalls[prefix+event]=['maya',calm,...takes.slice(0,split)];
+  gameCalls[prefix+'banter-'+event]=['kobby',tone,...takes.slice(split)];
+}
 for(const [language,events] of Object.entries(localizedCalls)){
-  for(const [event,[plain,alternate,...jokes]] of Object.entries(events)){
-    gameCalls[language+'-'+event]=['maya',normal[event][1],plain,alternate];
-    gameCalls[language+'-banter-'+event]=['kobby',banter[event][1],...jokes];
-  }
+  for(const [event,takes] of Object.entries(events))addCalls(language,event,takes,normal[event][1],banter[event][1]);
 }
 const parkEvents=new Set(Object.keys(parkCalls.en).map(k=>'park-'+k));
 for(const [language,events] of Object.entries(parkCalls)){
-  const prefix=language==='en'?'':language+'-';
-  for(const [cue,[plain,alternate,...jokes]] of Object.entries(events)){
-    gameCalls[prefix+'park-'+cue]=['maya','warm',plain,alternate];
-    gameCalls[prefix+'banter-park-'+cue]=['kobby','deadpan',...jokes];
-  }
+  for(const [cue,takes] of Object.entries(events))addCalls(language,'park-'+cue,takes,'warm','deadpan');
 }
 export const callKey=(event,n)=>'call-'+event+'-'+(n+1);
 export const ludoCaptions={

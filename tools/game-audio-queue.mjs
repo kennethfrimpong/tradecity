@@ -4,11 +4,14 @@ import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 const all=JSON.parse(execFileSync(process.execPath,[
   fileURLToPath(new URL('./make-sounds.mjs',import.meta.url)),
-  '--inventory','--only=call-*,impact-*,sport-*'
-],{encoding:'utf8'}));
+  '--inventory'
+],{encoding:'utf8',maxBuffer:16*1024*1024}));
 const language=process.argv.find(arg=>arg.startsWith('--language='))?.slice(11);
 if(language&&!Object.hasOwn(languages,language))throw Error('Unknown audio language');
 const batches=[
+  ['Terrace spectators',/^game-crowd-/],
+  ['Neighbourhood background details',/^scene-/],
+  ['City conversations and table opponents',/^(talk-|guard-|abena-)/],
   ...Object.entries(languages).filter(([code])=>code!=='en').map(([code,label])=>[label,new RegExp('^call-'+code+'-')]),
   ['Ludo · Kobby',/^call-banter-ludo-/],
   ['Ludo · Maya',/^call-ludo-/],
@@ -18,9 +21,10 @@ const batches=[
   ['Bowling and karting',/^(sport-|call-(bowling|kart)-)/],
   ['Golf and City Hunter',/^(impact-golf|call-(golf|hunter)-)/],
   ['Arcade and outdoor racing',/^(impact-|call-(boat|archery|beat|darts|football|hockey|hoops|tennis)-)/],
-  ['Other table and park games',/.*/]
+  ['Other table and park games',/^call-/],
+  ['Remaining audio',/.*/]
 ];
-const batch=language?all.filter(a=>a.language===language):all;
+const batch=language?all.filter(a=>a.type==='Voice'&&(a.language??'en')===language):all;
 const pending=batch.filter(a=>a.status!=='Recorded');
 const voices=pending.filter(x=>x.type==='Voice').length;
 console.log('# TradeCity game audio recording queue\n');
@@ -35,7 +39,7 @@ for(const [name,pattern] of batches){
   console.log('| Event ID | Cast or length | Direction and script |');
   console.log('| --- | --- | --- |');
   for(const row of rows){
-    console.log('| `'+row.clip+'` | '+(row.speaker||row.seconds+' s')+' | '+row.script.replaceAll('|','\\|')+' |');
+    console.log('| `'+row.clip+'`'+(row.type==='Effect'?' #'+row.take:'')+' | '+(row.speaker||row.seconds+' s')+' | '+row.script.replaceAll('|','\\|')+' |');
     remaining.delete(row);
   }
   console.log();
