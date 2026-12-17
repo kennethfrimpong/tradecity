@@ -1,4 +1,4 @@
-import {gameLevel} from './sound-levels.js';
+import {commentaryVolume} from './sound-levels.js';
 import { parkGameTables } from './accra-park-layout.js';
 import { contactDelay, boardReaction, boardSound, commentatorLines, gameEffects } from './recreation-sound.js';
 
@@ -33,12 +33,14 @@ export function createParkGameAudio(audio, listener, spectators, rivals, localCo
       lastReaction.set(key,now);
       cue('game-crowd-'+kind,x,z, Math.min(.85,.18+total*.085), 13);
     }
-    if(!gameLevel('commentary')||!comment||now-lastComment<(final?3500:12000)||
+    // The seated player's call already lands on the final piece.
+    if(comment==='finish'&&document.querySelector('#terrace-dialog[open][data-board-game="ludo"] .rec-match'))return;
+    if(!commentaryVolume()||!comment||now-lastComment<(final?3500:12000)||
       now-(commentTimes.get(comment)??-Infinity)<(comment==='check'?45000:18000))return;
     lastComment=now;
     commentTimes.set(comment,now);
     if(!localComment?.(key,comment)&&commentatorLines['game-commentator-'+comment]){
-      later(total?670:180,()=>cue('game-commentator-'+comment,x,z, .79*gameLevel('commentary')/100, 15));
+      later(total?670:180,()=>cue('game-commentator-'+comment,x,z, .79*commentaryVolume()/100, 15));
     }
   }
   function board(tableId, effect, moment, delay=0) {

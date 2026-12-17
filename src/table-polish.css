@@ -131,3 +131,9 @@
 #terrace-dialog .ludo-controls .ludo-moves:has(.ludo-fork){flex:1;flex-wrap:wrap;justify-content:center;min-width:0}
 #terrace-dialog .ludo-moves .ludo-fork{padding:5px 8px;min-height:44px;white-space:nowrap;font-size:13px}
 #terrace-dialog .ludo-moves .ludo-fork[data-capture=true]{color:white;background:#ad1025;border-color:#7a0c1e}
+
+.ludo-limit.ludo-voice{flex-wrap:wrap}
+.ludo-voice select{max-width:100%;min-height:42px}
+#terrace-dialog[data-board-game=ludo] .rec-turn .call-caption{
+  min-width:0;font-weight:750;font-style:italic;line-height:1.15;text-wrap:balance
+}

@@ -1,6 +1,7 @@
 import {gameAnnouncer,ludoCaptions} from './game-calls.js';
 import {createHuntScore} from './hunt-score.js';
-import { gameLevel, onSoundLevels, soundLevels } from './sound-levels.js';
+import { commentaryMode,localCommentator } from './commentary.js';
+import { commentaryVolume, onSoundLevels, soundLevels } from './sound-levels.js';
 import manifest from './sound-manifest.json';
 import { LINES } from './voice-lines.js';
 import { nearbyVoiceGain } from './voice-distance.js';
@@ -54,36 +55,49 @@ const TONES = { radio: [280, 3000], speaker: [90, 8000], pa: [110, 5200], shop: 
 export function createVisitSound() {
   const pickCall=gameAnnouncer();
   const quiet=()=>document.hidden||document.querySelector('[data-voice-state="speaking"]');
-  function callGame(event){
-    if(!enabled||context?.state!=='running'||adMuted||!event||quiet()||!gameLevel('commentary'))return;
-    const t=performance.now();
-    // Only local, fixed game phrases. Never send player information or text
-    // to a speech provider, or interrupt an existing announcement.
+  let announcement,utterance;
+  function stopCall(){
+    if(announcement){announcement.stop();announcement=null;}
+    // Avoid cancelling another feature's queued speech.
+    if(utterance&&!globalThis.speechSynthesis?.pending)globalThis.speechSynthesis?.cancel();
+    utterance=null;
+  }
+  window.addEventListener('tradecity-commentary',stopCall);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopCall();});
+  function callGame(event,caption){
+    if(!event||document.hidden)return;
+    const mode=commentaryMode(), t=performance.now();
+    const audible=()=>enabled&&context?.state==='running'&&!adMuted&&!quiet()&&commentaryVolume()>0&&mode===commentaryMode();
     const synth=globalThis.speechSynthesis;
-    const voice=Object.hasOwn(ludoCaptions,event)&&globalThis.SpeechSynthesisUtterance&&
-      synth?.getVoices().find(v=>v.localService&&/^en(-|_|$)/i.test(v.lang));
-    if(voice&&(synth.speaking||synth.pending))return;
-    const key=pickCall(event,clip,t,Math.random,!!voice);
+    const busy=()=>synth?.speaking||synth?.pending||announcement||utterance;
+    const speak=audible()&&!busy();
+    if(!speak&&!caption)return;
+    const voice=speak&&Object.hasOwn(ludoCaptions,event)&&globalThis.SpeechSynthesisUtterance&&
+      synth&&localCommentator(synth.getVoices(),mode);
+    const key=pickCall(event,speak?clip:()=>false,t,Math.random,!!voice,mode,!!caption);
     if(!key)return;
+    const text=LINES[key.replace(/^(?:local|text)-/,'')]?.text??ludoCaptions[event];
+    if(text)caption?.(text);
+    if(!speak||key.startsWith('text-'))return;
     if(key.startsWith('local-')){
-      const phrase=new SpeechSynthesisUtterance(ludoCaptions[event]);
+      const phrase=new SpeechSynthesisUtterance(text);
       phrase.voice=voice;phrase.lang=voice.lang;phrase.rate=1.08;
-      phrase.volume=gameLevel('commentary')/100;
-      synth.speak(phrase);
+      phrase.volume=commentaryVolume()/100;
+      utterance=phrase;
+      phrase.onend=phrase.onerror=()=>{if(utterance===phrase)utterance=null;};
+      try{synth.speak(phrase);}catch{utterance=null;}
       return;
     }
     const panel=document.querySelector('dialog[open]:has(.rec-match,.sport-scene)');
     void load(key).then(list=>{
-      if(!list||performance.now()-t>540||quiet()||panel&&!panel.open||!enabled)return;
-      const gain=gameLevel('commentary')/100;
-      // The stored Ludo take has a pause after “Back to the yard”. Leave
-      // the second sentence out so it doesn't cover the next player's turn.
-      if(gain)play(key,{gain,limit:key==='game-commentator-setback'?1.84:undefined});
+      if(!list?.length||performance.now()-t>540||!audible()||busy()||panel&&!panel.open)return;
+      const limit=key==='game-commentator-setback'?1.84:undefined;
+      play(key,{gain:commentaryVolume()/100,limit,call:true});
     });
   }
   let huntScore, context, output, beds, sfx, world, muffle, noise, fallback, musicBus;
   let environment = soundLevels().environment / 100;
-  onSoundLevels(levels => { environment = levels.environment / 100; mix(); });
+  onSoundLevels(levels => { environment = levels.environment / 100; if(!levels.commentary)stopCall(); mix(); });
   let enabled = false, indoor = false, zone = 'street', night = 0, started = false, adMuted = false;
   const buffers = new Map(), ready = new Map();
   const streetCache = new Set(), recentFootstep=new Map();
@@ -228,6 +242,7 @@ export function createVisitSound() {
   function setEnabled(value) {
     if (!prepare()) return false;
     enabled = value;
+    if(!enabled)stopCall();
     try { localStorage.setItem(PREF, enabled ? 'on' : 'off'); } catch {}
     if (enabled) {
       context.resume().catch(() => {}); startBeds();
@@ -238,7 +253,7 @@ export function createVisitSound() {
   }
 
   let talking = null;
-  function play(name, { gain = 1, rate = 1, pan = 0, bus = sfx, solo = false, take, limit } = {}) {
+  function play(name, { gain = 1, rate = 1, pan = 0, bus = sfx, solo = false, take, limit, call = false } = {}) {
     if (!enabled || context?.state !== 'running') return false;
     const loaded = buffers.get(name);
     if (!loaded) { if (clip(name)) load(name); return false; }
@@ -250,6 +265,10 @@ export function createVisitSound() {
       level.gain.value = gain * (LEVELS[name] ?? (LINES[name] ? LEVELS.voice : .7));
       panner.pan.value = pan;
       source.connect(level).connect(panner).connect(bus);
+      if(call){
+        announcement=source;
+        source.onended=()=>{if(announcement===source)announcement=null;};
+      }
       if(limit)source.start(0,0,limit);
       else source.start();
       recent.push(name); if (recent.length > 24) recent.shift();
@@ -345,7 +364,7 @@ export function createVisitSound() {
     source.playbackRate.value = rate;
     filter.type = 'lowpass';
     filter.Q.value = .55;
-    if(name.startsWith('game-commentator-'))strength*=gameLevel('commentary')/100;
+    if(name.startsWith('game-commentator-'))strength*=commentaryVolume()/100;
     const voice = {name, source, position, blocked, strength, ceiling, checkAt:0, muffled:false, gain:level.gain, pan:panner.pan, cutoff:filter.frequency};
     mixSpeech(voice, context.currentTime, true);
     filter.connect(level).connect(panner).connect(output);
@@ -775,8 +794,8 @@ export function createVisitSound() {
     rememberCue('result-'+tone);
   }
   function feedback(cue,options) {
+    if(options?.call)callGame(options.call,options.caption);
     if (!enabled || context?.state !== 'running') return;
-    if(options?.call)callGame(options.call);
     if(cue==='game-call')return;
     if(!['counter','countdown','jump-chain'].includes(cue))duckAmbience(.36);
     playFeedbackSound(context,sfx,cue,options);
@@ -1039,7 +1058,7 @@ export function createVisitSound() {
     sportBus:()=>enabled&&context?.state==='running'?{context,bus:sfx,clip,ready,load,play,playAt,callGame,feedback}:null,
     get enabled() { return enabled; },
     interruptSpeech,
-    setAdMuted(muted) { adMuted=muted; mix(); },
+    setAdMuted(muted) { adMuted=muted;if(muted)stopCall();mix(); },
     resultMusic,feedback,
     gameCue,
     oware,

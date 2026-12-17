@@ -1,3 +1,4 @@
+import {commentaryVolume} from './sound-levels.js';
 import {fitBuild,pedestrianStyle} from './resident-fit.js';
 import { commentatorLines } from './recreation-sound.js';
 import { MathUtils, Vector3 } from 'three';
@@ -285,7 +286,7 @@ export function parkPeople(scene,speech){
     if(!watchers.length)return;
     const cue=remark?.expires>clock?remark.cue:audienceCaption?.table===audienceTable.tableId?null:'start';
     remark=null;
-    if(!cue)return;
+    if(!cue||!commentaryVolume())return;
     const recording='game-commentator-'+cue;
     const script=commentatorLines[recording];
     if(!script)return;

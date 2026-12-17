@@ -1,13 +1,16 @@
+import {banter,ghanaBanter,nigeriaBanter} from './game-banter.js';
 // Event, voice slot, performance direction, alternate reads. Keep calls short enough
 // to leave the next decision clear. Tools and the browser share these stable IDs.
-export const gameCalls={
+const normal={
   'ludo-six':['mate','delighted','Six!','Roll again!','Another go!'],
   'ludo-double':['mate','amused','Two sixes!','Twice in a row!'],
-  'ludo-capture':['fiifi','playful','Back you go!','Off the board!','That’ll teach you!'],
+  'ludo-bust':['mate','matter of fact','Three sixes. Turn over.','Third six. Next player.'],
+  'ludo-win':['mate','celebrating','All four home!','That’s a win!'],
+  'ludo-capture':['fiifi','playful','Capture!','Back to the yard.','That’s a capture.'],
   'ludo-reverse':['fiifi','incredulous','Backkick!','What a backkick!'],
   'ludo-sidekick':['fiifi','excited','Sidekick!','What a sidekick!'],
   'ludo-close':['fiifi','sympathetic','Oh, so close!','Right at the doorstep!'],
-  'ludo-block':['mate','grinning','Road closed!','Nobody’s getting through.'],
+  'ludo-block':['mate','grinning','Blockade!','The lane is blocked.'],
   'ludo-home':['mate','relieved','Safe at home.','That one’s in!','Home sweet home.'],
   'ludo-last':['mate','excited','One to go!','Last one out!'],
   'oware-chain':['akosua','delighted','What a harvest!','Look at that sweep!'],
@@ -36,15 +39,24 @@ export const gameCalls={
   'darts-streak':['adwoa','impressed','So consistent!','Found your rhythm!'],
   'beat-streak':['esi','rhythmic','In the groove!','Keep that beat!']
 };
+// Normal keeps the original recording IDs. A recording in another pack must
+// never silently change the player's chosen tone or the spoken language.
+const packs={banter,gh:ghanaBanter,ng:nigeriaBanter};
+export const gameCalls={...normal};
+for(const [pack,events] of Object.entries(packs)){
+  for(const [event,takes] of Object.entries(events))gameCalls[pack+'-'+event]=takes;
+}
 export const callKey=(event,n)=>'call-'+event+'-'+(n+1);
 export const ludoCaptions={
-  'ludo-sidekick':'Sidekick!', 'ludo-reverse':'Backkick!', 'ludo-capture':'Capture!',
+  'ludo-bust':'Three sixes!', 'ludo-win':'All four home!', 'ludo-sidekick':'Sidekick!', 'ludo-reverse':'Backkick!', 'ludo-capture':'Capture!',
   'ludo-close':'So close!', 'ludo-block':'Blockade!', 'ludo-home':'Home!',
   'ludo-last':'One to go!', 'ludo-six':'Six!', 'ludo-double':'Double six!'
 };
 export function ludoEvent(round){
   const m=round.last;
+  if(m?.thirdSix)return 'ludo-bust';
   if(!m||m.skipped)return;
+  if(m.home&&round.winner===m.seat)return 'ludo-win';
   if(m.index==null)return m.roll===6?(round.sixes===2?'ludo-double':'ludo-six'):undefined;
   if(m.home)return round.tokens[m.seat].filter(p=>p===56).length===3?'ludo-last':'ludo-home';
   if(m.captured){
@@ -60,20 +72,28 @@ export function ludoEvent(round){
 export function gameAnnouncer(){
   const previous=new Map();
   let freeAt=0;
-  return (event,has,now,random=Math.random,local=false)=>{
+  return (event,has,now,random=Math.random,local=false,mode='normal',captions=false)=>{
+    if(mode==='off'||!Object.hasOwn(normal,event))return;
     const kick=event==='ludo-sidekick'||event==='ludo-reverse';
-    if(now<freeAt-(kick?2850:0)||!Object.hasOwn(gameCalls,event))return;
-    const choices=gameCalls[event].slice(2).map((_,i)=>callKey(event,i)).filter(key=>has(key));
-    if(!choices.length&&local&&Object.hasOwn(ludoCaptions,event))choices.push('local-'+event);
-    if(!choices.length&&['ludo-capture','ludo-close','ludo-reverse','ludo-sidekick'].includes(event)&&has('game-commentator-setback')){
-      choices.push('game-commentator-setback');
-      event='ludo-capture';
+    const major=kick||event==='ludo-close'||event==='ludo-win'||event==='ludo-capture'||event==='ludo-bust';
+    if(now<freeAt-(major?2850:0))return;
+    const pack=mode==='normal'?'':Object.hasOwn(packs,mode)&&Object.hasOwn(packs[mode],event)?mode+'-':'banter-';
+    const id=pack+event;
+    const keys=gameCalls[id].slice(2).map((_,i)=>callKey(id,i));
+    let choices=keys.filter(key=>has(key));
+    const ludo=Object.hasOwn(ludoCaptions,event);
+    if(!choices.length&&local&&ludo){
+      choices=pack?keys.map(k=>'local-'+k):['local-'+event];
     }
-    const last=previous.get(event);
+    if(!choices.length&&!pack&&['ludo-capture','ludo-close','ludo-reverse','ludo-sidekick'].includes(event)&&has('game-commentator-setback')){
+      choices=['game-commentator-setback'];
+    }
+    if(!choices.length&&ludo&&captions)choices=keys.map(k=>'text-'+k);
+    const last=previous.get(id);
     if(!choices.length||last&&now-last.at<(kick?2200:choices.length>1?10000:30000))return;
     const fresh=choices.filter(k=>k!==last?.key);
     const key=fresh.length?fresh[Math.floor(random()*fresh.length)]:choices[0];
-    previous.set(event,{key,at:now});freeAt=now+4600;
+    previous.set(id,{key,at:now});freeAt=now+4600;
     return key;
   };
 }

@@ -250,6 +250,7 @@ function moveLudo(state, move, roll) {
     else state.sixes = 0;
     state.last = { seat: state.turn, roll: state.die };
     if(typeof toss==='object')state.last.launch=toss.launch;
+    if (state.sixes === 3) state.last.thirdSix=true;
     if (state.sixes === 3 || !ludoMoves(state).length) {
       state.last.skipped = true;
       nextLudo(state);

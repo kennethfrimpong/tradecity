@@ -875,3 +875,11 @@
 #park-event-dialog .park-filter.park-event-tabs button{flex:1 1 0;min-width:0;min-height:42px;padding-inline:4px}
 /* Component grids must never override the browser's closed-dialog state. */
 html body dialog:not([open]) { display:none !important; }
+
+.sound-level.call-pack select {
+  grid-column:1/-1; min-width:0; width:100%; min-height:40px; font:inherit;
+  padding:6px 9px; color:inherit; border:1px solid currentColor; border-radius:7px;
+  background:transparent; cursor:pointer;
+}
+.sound-level.call-pack select option,.ludo-voice select option{color:CanvasText;background:Canvas}
+.home-audio-settings .home-popover-panel{max-height:calc(100dvh - 100px);overflow:auto}

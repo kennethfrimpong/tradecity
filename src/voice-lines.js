@@ -46,6 +46,13 @@ export const VOICES = {
   traderF: 'eOHsvebhdtt0XFeHVMQY', // Afia, using Olabisi for the first audition
   traderM: 'm2aLp3TuimlUi7bUPZ1Z', // Efe, using Dela for the first audition
   fiifi: 'rfBxmoWuHgAsuCL8TK4F',    // Fiifi, using Kwabena for the first audition
+  // Independent booth auditions. Recasting a commentator must not change the street cast.
+  callsMate: 'NWCYzEZIRjKG9C8z4tSK',
+  callsFiifi: 'rfBxmoWuHgAsuCL8TK4F',
+  callsAuntie: 'QQswKXAu7aQVNxKFmOP8',
+  callsNaijaF: 'b8XX4QShLFkd3yZQlz8T',
+  callsNaijaM: 'zwbf3iHXH6YGoTCPStfx',
+  callsGuard: 'dInDfi2rwzYkrgMV18kn',
   // Cast these preview roles with city-specific performers in ElevenLabs before recording.
   'radio-rhythm-0': 'v411uyEKbaj63pTJHHbK', // Adjoa
   'radio-rhythm-1': 'rfBxmoWuHgAsuCL8TK4F', // Fiifi
@@ -131,6 +138,22 @@ for(const [id,say] of Object.entries(commentatorLines))SCRIPT[id]=['fiifi',say];
 
 for(const [event,[speaker,delivery,...lines]] of Object.entries(gameCalls))
   lines.forEach((text,i)=>{SCRIPT[callKey(event,i)]=[speaker,'['+delivery+'] '+text];});
+
+// Reserved for the optional Games Terrace loss scenes. No automatic playback.
+const escorts=[
+  ['callsGuard','quietly, to a colleague','Same table again?'],
+  ['callsGuard','deadpan','Boss, you’re still here?'],
+  ['callsGuard','politely firm','My friend, your time is up.'],
+  ['callsGuard','patiently','We agreed. Last game.'],
+  ['callsGuard','dryly','We saved you a seat. Outside.'],
+  ['callsGuard','businesslike','The car is here, sir.'],
+  ['callsGuard','calm over the radio','Send the van. Yes, again.'],
+  ['crowdF2','laughing softly','At least let them finish the drink!'],
+  ['crowdM1','calling out','See you tomorrow, champion!'],
+];
+escorts.forEach(([speaker,direction,text],i)=>{
+  SCRIPT['call-escort-'+(i+1)]=[speaker,'['+direction+'] '+text];
+});
 
 export const LINES = Object.fromEntries(Object.entries(SCRIPT).map(([id, [speaker, say]]) =>
   [id, { speaker, voice: VOICES[speaker], say, text: say.replace(/\[[^\]]*\]\s*/g, '').trim() }]));

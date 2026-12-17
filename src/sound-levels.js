@@ -1,3 +1,4 @@
+import { commentaryMode, commentaryOptions, commentaryKey, setCommentaryMode } from './commentary.js';
 import { readVoicePreferences, saveVoicePreferences } from './voice-preferences.js';
 
 const optional={commentary: 'tradecity.commentary',haptics: 'tradecity.haptics'};
@@ -10,6 +11,10 @@ export function gameLevel(key){
 }
 const environmentKey = 'tradecity.environment.volume';
 const changed = 'tradecity-sound-levels';
+
+export function commentaryVolume(){
+  return commentaryMode()==='off'?0:gameLevel('commentary');
+}
 
 export function soundLevels() {
   let environment = 100;
@@ -39,13 +44,24 @@ export function onSoundLevels(callback) {
 const titles = { voice: 'Voice chat', environment: 'Environment', commentary:'Game calls', haptics:'Vibration' };
 export function soundSliders() {
   const values = soundLevels();
-  return Object.entries(titles).map(([key, title]) => `
+  const picker=`<label class="sound-level call-pack"><span>Commentary</span>
+      <select data-call-pack>${commentaryOptions.map(([id,label])=>`<option value="${id}"${id===commentaryMode()?' selected':''}>${label}</option>`).join('')}</select>
+    </label>`;
+  return picker+Object.entries(titles).map(([key, title]) => `
     <label class="sound-level"><span>${title}</span><output aria-hidden="true">${values[key]}%</output>
       <input type="range" min="0" max="100" value="${values[key]}" data-sound-level="${key}">
     </label>`).join('');
 }
 
 export function connectSoundSliders(root) {
+  const sync=()=>{
+    for(const pick of root.querySelectorAll('[data-call-pack]'))pick.value=commentaryMode();
+  };
+  window.addEventListener('tradecity-commentary',sync);
+  window.addEventListener('storage',e=>{if(!e.key||e.key===commentaryKey)sync();});
+  root.addEventListener('change',e=>{
+    if(e.target.matches('select[data-call-pack]'))setCommentaryMode(e.target.value);
+  });
   root.addEventListener('input', ({ target }) => {
     const channel = target.dataset.soundLevel;
     if (channel) setSoundLevel(channel, target.value);
