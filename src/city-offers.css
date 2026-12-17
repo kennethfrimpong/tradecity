@@ -7,36 +7,68 @@
 .city-offer>img {width:100%;height:clamp(100px,24dvh,208px);object-fit:cover;display:block}
 .city-offer[data-kind=ride]>img {object-fit:contain;background:radial-gradient(#ffeec9,#f2bf6b)}
 .city-offer section {display:grid;padding:22px 24px 14px;gap:10px}
-.city-offer h2,.friends-dialog .host-panorama h3 {font:700 clamp(23px,5vw,30px)/1.1 var(--tc-display);margin:0;text-wrap:balance}
+.city-offer h2 {font:700 clamp(23px,5vw,30px)/1.1 var(--tc-display);margin:0;text-wrap:balance}
 .city-offer p {margin:0 0 8px;color:var(--ui-ink-muted);text-wrap:pretty}
 .city-offer button {background:transparent;color:inherit;font:inherit;min-height:44px;border:none;border-radius:10px;cursor:pointer}
 .city-offer .district-primary {background:var(--ui-action);color:var(--tc-ink-fixed);font-weight:750}
 .city-offer button:focus-visible {outline:3px solid var(--ui-focus);outline-offset:2px}
 .city-offer .later {font-size:14px}
-.friends-dialog:has(.host-plans){width:min(620px,94vw)}
-.host-panorama {
-  color:white;min-height:clamp(108px,20dvh,178px);border-radius:12px;padding:18px;
-  display:grid;align-content:end;gap:7px;
-  background:linear-gradient(10deg,#09152ef0,transparent 95%),url('./assets/cities/home/private-waterfront.webp') 50% 54%/cover;
+
+/* Home and in-city offers share a dialog, even when the street theme loads last. */
+dialog.friends-dialog[aria-labelledby="hosting-title"] {
+  box-sizing:border-box;width:min(650px,calc(100vw - 24px));max-width:none;
+  padding:0;overflow:auto;max-height:calc(100dvh - 24px);
+  color-scheme:var(--ui-scheme);background:var(--ui-surface);color:var(--ui-ink);
+  border:1px solid var(--ui-keyline);border-radius:20px;box-shadow:0 16px 60px #06071a70;
+  --inset:clamp(13px,3.5vw,23px);
+  & > header.player-panel-header {
+    position:sticky;top:0;z-index:2;box-sizing:border-box;padding:10px var(--inset);box-shadow:none;
+    color:var(--ui-ink);background:var(--ui-surface);border:0;
+  }
+  & h2#hosting-title {font:750 clamp(16px,4.8vw,22px)/1.2 var(--tc-display);letter-spacing:-.035em}
+  & .player-panel-header button {
+    display:grid;place-items:center;flex-shrink:0;width:42px;height:42px;padding:0;
+    color:var(--ui-ink);background:var(--ui-surface-2);border:var(--tc-quiet-hair);border-radius:50%;box-shadow:none;
+  }
+  & .friends-content {padding:0 var(--inset) var(--inset);gap:14px}
+  & .host-panorama {
+    isolation:isolate;position:relative;display:grid;align-content:end;gap:8px;
+    min-height:clamp(110px,21dvh,175px);box-sizing:border-box;border-radius:14px;padding:clamp(14px,3.7vw,22px);
+    background:#152543 url('./assets/cities/home/private-waterfront.webp') center 55%/cover;color:white;
+  }
+  & .host-panorama::before {position:absolute;inset:0;z-index:-1;content:'';border-radius:inherit;background:linear-gradient(20deg,#0c1128 2%,#08142ab8 43%,#111c3414 88%)}
+  & .host-panorama h3 {font:800 clamp(20px,5.3vw,30px)/1.15 var(--tc-display);letter-spacing:-.04em;color:white}
+  & .host-panorama span, & .plan-choice h3 {display:flex;align-items:center;gap:7px}
+  & .host-panorama span {font:700 14px var(--tc-body)}
+  & .host-plans {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  & .plan-choice {
+    box-sizing:border-box;padding:17px;border:1px solid var(--ui-keyline);border-radius:14px;
+    display:grid;align-content:start;gap:10px;background:var(--ui-surface-2);color:var(--ui-ink);
+  }
+  & .plan-choice h3 {font:800 16px/1.3 var(--tc-body);color:inherit}
+  & .plan-choice .ui-icon {width:18px}
+  & .plan-price {display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;font-size:13px;font-weight:700;color:inherit}
+  & .plan-price strong {font:800 clamp(24px,6vw,33px)/1.12 var(--tc-body);letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+  & .plan-choice p {font:600 14px/1.5 var(--tc-body);color:var(--ui-ink-muted)}
+  & .plan-choice[data-plan=event] {color:#211835;background:#ffdc63;border-color:#f4b330}
+  & .plan-choice[data-plan=event] p {color:#3c3022}
+  & .host-extra {display:flex;gap:8px;justify-content:space-between;padding:10px 3px;font-size:14px;color:var(--ui-ink)}
+  & .host-extra+.host-extra {border-top:var(--tc-quiet-hair)}
+  & .host-extra span {color:var(--ui-ink-muted);text-align:right}
+  & .host-status {border-radius:10px;text-align:center;padding:11px 7px;font-size:14px;color:var(--ui-ink);background:var(--ui-surface-2)}
+  & .friends-content>.district-primary {min-height:48px;border-radius:11px;font-weight:800}
 }
-.host-panorama small {font-size:11px;letter-spacing:.13em;font-weight:800}
-.host-plans {display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.host-plans .plan-choice {padding:16px;border-radius:12px;background:var(--ui-surface-2);border:var(--tc-quiet-hair)}
-.host-plans .plan-choice[data-plan=event]{background:#ffdf72;color:#201825;border:1px solid #ffc431}
-.host-plans .plan-choice[data-plan=event] p {color:#40371d}
-.host-plans .plan-choice p,.friends-dialog .host-status,.host-extra{font-size:14px}
-.plan-price {display:flex;flex-wrap:wrap;gap:6px;align-items:baseline;margin:7px 0}
-.plan-price strong{font:700 30px/1.15 var(--tc-body);letter-spacing:-.05em;font-variant-numeric:tabular-nums}
-.plan-price span{font-size:13px}
-.host-extra{display:flex;gap:8px;justify-content:space-between;padding:10px 2px 2px;border-top:var(--tc-quiet-hair)}
-.host-extra span{color:var(--ui-ink-muted);text-align:right}
-.friends-dialog .host-status{text-align:center;padding-top:5px}
-@media(max-width:480px){
- .host-plans{grid-template-columns:1fr}
- .host-plans .plan-choice{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center;padding:12px}
- .plan-choice p{grid-column:1/-1}
- .plan-price{margin:0}
- .plan-price strong{font-size:23px}
- .friends-dialog .host-extra{font-size:13px}
- .host-panorama{min-height:104px;padding:12px}
+@media(max-width:545px) {
+  dialog.friends-dialog[aria-labelledby="hosting-title"] {
+    & .host-plans {grid-template-columns:minmax(0,1fr);gap:10px}
+    & .plan-choice {padding:14px;grid-template-columns:1fr auto;align-items:center;gap:7px}
+    & .plan-choice p {grid-column:1/-1;font-size:13px}
+    & .plan-choice h3 {font-size:15px}
+    & .plan-price {font-size:12px}
+    & .host-extra {font-size:13px}
+    & .friends-content {gap:10px}
+  }
+}
+@media(max-width:365px) {
+  dialog.friends-dialog[aria-labelledby="hosting-title"] .plan-price {display:grid;gap:1px;text-align:right}
 }

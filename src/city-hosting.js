@@ -1,3 +1,5 @@
+import {uiIcon} from './ui-icons.js';
+import './friends.css';
 import './city-offers.css';
 import { api, h, signInCard } from './business/kit.js';
 import { cities } from './cities.js';
@@ -28,8 +30,10 @@ export function showCityHosting(dialog, reference) {
   let paystack=false,clubhousePrice='$9.99 per month';
   const status=h('p.friends-status',{role:'status'});
   const main=h('div.friends-content');
-  dialog.replaceChildren(h('header.player-panel-header',h('h2',{id:'hosting-title'},'Pricing & upgrades'),
-    button('Close',()=>dialog.close())),status,main);
+  const close=button('Close',()=>dialog.close());
+  close.setAttribute('aria-label','Close pricing');
+  close.replaceChildren(uiIcon('close'));
+  dialog.replaceChildren(h('header.player-panel-header',h('h2',{id:'hosting-title'},'Pricing & upgrades'),close),status,main);
   dialog.setAttribute('aria-labelledby','hosting-title');
   dialog.classList.add('friends-dialog');
   if (!dialog.open) dialog.showModal();
@@ -38,15 +42,18 @@ export function showCityHosting(dialog, reference) {
   function showPlans(access) {
     status.textContent='';
     const card=(name,price,period,details,kind)=>h('section.plan-choice',{dataset:{plan:kind}},
-      h('h3',name),h('div.plan-price',h('strong',price),h('span',period)),h('p',details));
-    main.replaceChildren(h('div.host-panorama',h('small','TRADECITY  /  PRIVATE ROOMS'),h('h3','Make the city yours.')),
+      h('h3',uiIcon(kind==='event'?'clock':'link'),name),
+      h('div.plan-price',h('strong',price),h('span',period)),h('p',details));
+    main.replaceChildren(
+      h('div.host-panorama',h('h3','Host your own city'),h('span',uiIcon('friends'),'Invite up to 24 players')),
       h('div.host-plans',
-        card('Private City',privateCityFee,'one event','24 hours from opening. Invite up to 24 players.','event'),
-        card('Clubhouse','$9.99',paystack?'30 days':'per month','Keep your link and settings. Up to 24 players.'+(paystack?' Renew manually.':''),'club')),
-      h('div.host-extra',h('strong','Public city'),h('span','Free to join and explore')),
-      h('div.host-extra',h('strong','Business events'),h('span','Custom pricing')),
-      access?.enabled?h('button.district-primary',{type:'button',onclick:load},'Upgrade or manage rooms'):
-        h('p.host-status',access?'Private room sales open soon.':'Checking availability…'));
+        card('Private City',privateCityFee,'one time','Host one event. Your 24 hours start when you open the room.','event'),
+        card('Clubhouse','$9.99',paystack?'for 30 days':'per month','Keep your invite link and settings.'+(paystack?' Renew manually.':''),'club')),
+      h('div.host-more',
+        h('div.host-extra',h('strong','Public city'),h('span','Free to join')),
+        h('div.host-extra',h('strong','Business events'),h('span','Custom pricing'))),
+      access?.enabled?h('button.district-primary',{type:'button',onclick:load},'Choose a plan or manage rooms'):
+        h('p.host-status',{role:'status'},!access?'Checking availability…':access.failed?'Checkout is temporarily unavailable.':'Private rooms are coming soon.'));
   }
 
   async function quoteHosting(kind) {
@@ -169,6 +176,6 @@ export function showCityHosting(dialog, reference) {
     showPlans({...access,enabled});
     if (enabled && reference !== undefined) void load();
   }).catch(()=>{
-    if (current()) status.textContent='Checkout is temporarily unavailable.';
+    if (current()) showPlans({enabled:false,failed:true});
   });
 }
