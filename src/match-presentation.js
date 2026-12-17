@@ -105,25 +105,26 @@ export function matchReveal(tone,title,detail) {
     {win:'✦',complete:'✦',loss:'↓',draw:'='}[tone]),h('h2',title),detail?h('p',detail):null);
 }
 
-export function gameLobby({game,headline,detail,primary,secondary=[],invite,board,openRanks,connected,mode='Weekly rankings'}) {
+export function gameLobby({game,headline,detail,primary,secondary=[],invite,teamIndex=0,board,openRanks,connected,mode='Weekly rankings'}) {
   const options=secondary.filter(Boolean);
   const buttons=[primary,...options.filter(el=>el.tagName==='BUTTON')];
   const lead=buttons.find(el=>!el.disabled);
   buttons.forEach((button,i)=>{
     button.classList.toggle('table-lead',button===lead);
     button.classList.toggle('game-lobby-lead',button===lead);
-    button.prepend(uiIcon(i===0?'friends':i===1?'play':'spark'));
+    button.prepend(uiIcon(i===teamIndex?'friends':i<2?'play':'spark'));
   });
   const settings=gameSettings(options.filter(el=>el.matches('label:has(select)')));
   const notes=options.filter(el=>!buttons.includes(el)&&!settings.includes(el));
-  const share=invite?.querySelector('button');
-  if(share)share.prepend(uiIcon('link'));
+  // Keep sharing attached to the team action, including in solo-first games.
+  if(invite?.matches('.rec-share')){
+    buttons[teamIndex]=h('div.team-actions',buttons[teamIndex],invite);
+  }
   return h('div.game-lobby.event-menu',{dataset:{game}},
     h('div.game-lobby-play',
       h('div.game-lobby-cover',h('p',headline?h('strong',headline):null,detail),gameArt(game)),
       h('div.game-lobby-choices.table-home',
         h('div.table-choices',buttons),notes,
         settings.length?h('div.table-settings',settings):null,
-        rankButton(board,connected,openRanks,mode),
-        share?h('div.table-links',invite):null)));
+        rankButton(board,connected,openRanks,mode))));
 }

@@ -54,7 +54,6 @@
 .game-lobby-cover p,.game-lobby-ranks p{margin:5px 0 0;font-size:.78rem;line-height:1.35}
 .game-lobby-choices{display:grid;gap:6px;padding:8px}
 .game-lobby-choices button,.game-lobby-ranks button{min-height:38px;text-align:left;padding:7px 10px;font-size:.78rem;font-weight:800}
-.game-lobby-choices .rec-share,.game-lobby-choices .maze-share{justify-content:flex-start;margin:0}
 .game-lobby-ranks{padding:12px 10px;align-self:start}
 .game-lobby-ranks h2{font-size:.92rem;margin:0}
 .game-lobby-ranks ol{padding-left:22px;margin:8px 0;font-size:.74rem}

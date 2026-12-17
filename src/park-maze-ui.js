@@ -3,7 +3,7 @@ import {pulse} from './game-touch.js';
 import {teach} from './first-play.js';
 import { gameLobby,resultAction, resultPresenter } from './match-presentation.js';
 import { h } from './business/kit.js';
-import { roomCodeLink } from './room-code.js';
+import { activityInvite } from './activity-invite.js';
 import { atMazeFinish, atMazeStart, inMazeCourse, mazeCheckpointCount, mazeMarkerAt, mazeWaymarks } from './accra-park-layout.js';
 import './park-maze-ui.css';
 
@@ -40,16 +40,6 @@ export function createMazeUI({button,dialog,strip,player,send,room,onOpen,onClos
     return section;
   }
 
-  function copyInvite(){
-    const code=room()?.code;
-    if(!code)return;
-    const url=new URL(location.pathname,location.origin);
-    for(const [key,value] of Object.entries({city:'tradecity',arrival:'accra-park',enter:'1'}))url.searchParams.set(key,value);
-    const link=roomCodeLink(url,code);
-    const field=dialog.querySelector('input');
-    if(field){field.value=link;field.hidden=false;field.focus();field.select();}
-    navigator.clipboard?.writeText(link).then(()=>{const message=dialog.querySelector('.maze-notice');if(message)message.textContent='Invite link copied.';}).catch(()=>{});
-  }
   function playView() {
     const run=currentState();
     if(run.phase==='finished'){
@@ -74,11 +64,10 @@ export function createMazeUI({button,dialog,strip,player,send,room,onOpen,onClos
         if(connected)action('solo');
         else {practice={start:performance.now(),mask:0,state:{phase:'running',mode:'solo',collected:0,marks:mazeWaymarks()}};close();}
       },true,!near),secondary:[control('Play with friends',()=>action('team'),false,!near||!connected)],
-      invite:connected&&near?inviteControls():null,openRanks:()=>switchTab('board')});
+      invite:connected&&near?inviteControls(true):null,teamIndex:1,openRanks:()=>switchTab('board')});
   }
-  function inviteControls(){
-    if(!room()?.code)return null;
-    return h('div.maze-share',control('Copy friend invite',copyInvite),h('input',{readOnly:true,hidden:true,'aria-label':'Maze invite link'}));
+  function inviteControls(compact=false){
+    return activityInvite(room(),'accra-park','Maze invite link',compact);
   }
   function switchTab(next){
     tab=next;

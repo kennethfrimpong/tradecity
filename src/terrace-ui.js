@@ -19,7 +19,7 @@ import { matchLineup, matchOutcome, resultAction, resultPresenter } from './matc
 import { matchFeedback } from './game-sound-cues.js';
 import { h } from './business/kit.js';
 import { uiIcon } from './ui-icons.js';
-import { roomCodeLink } from './room-code.js';
+import { activityInvite } from './activity-invite.js';
 import { nearestParkTable,parkTableArrivalId } from './accra-park-layout.js';
 import { ludoRoute, endTimedLudo, forcedLudoMove, ludoMoves, ludoCaptures, ludoTravel, ludoDuration, owareMoveDuration, gameNames, ludoCell, ludoColors, ludoSafeCells, newTableGame, npcTableMove, tableMove, tableSeats, tableSnapshot } from './terrace-rules.js';
 import { chessManImage } from './chess-men.js';
@@ -104,20 +104,6 @@ export function weeklyScoreRows(board,empty='No completed matches this week.'){
   return h('div.rec-content',h('p.rec-muted','Worldwide · Week of '+board.week),
     board.city.length?h('ol.park-rank-list',board.city.map(row=>
       h('li',h('span','#'+row.rank+' '+row.names.join(' + ')),h('b',row.points+' pts')))):h('p',empty));
-}
-
-export function activityInvite(room, arrival, label) {
-  if(!room?.code)return h('p.rec-muted','Share the street invite from Room options.');
-  const url=new URL(location.origin+location.pathname);
-  for(const [key,value] of Object.entries({city:'tradecity',arrival,enter:'1'}))url.searchParams.set(key,value);
-  if(arrival==='park-kart'||arrival.startsWith('park-bowling'))url.searchParams.set('play','1');
-  const link=roomCodeLink(url,room.code);
-  const field=h('input',{readOnly:true,hidden:true,value:link,'aria-label':label});
-  const status=h('span',{role:'status'});
-  return h('div.rec-share',control('Copy room invite',async () => {
-    try { await navigator.clipboard.writeText(link); status.textContent='Invite copied.'; }
-    catch { field.hidden=false;field.focus();field.select(); }
-  }),status,field);
 }
 
 let trackImage;
@@ -424,7 +410,7 @@ export function createTerraceUI({localPieces,watchMatch,button, dialog, player, 
         !connected||Boolean(seatTimer)),
       practice:lobby?.playing?null:control('Play vs NPCs',startSolo,false,Boolean(seatTimer)),
       settings:lobby?.playing?[]:[limitPicker(),voicePicker(),npcDifficultyPicker(selected)],
-      invite:connected?activityInvite(room(),parkTableArrivalId(tableId),'Table invite link'):null,
+      invite:connected?activityInvite(room(),parkTableArrivalId(tableId),'Table invite link',true):null,
       help:()=>{rules=true;draw();},
       openRanks:()=>{ranking=true;if(connected)action('board',{game:selected});draw();}});
 

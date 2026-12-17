@@ -1,3 +1,4 @@
+@import './dropdowns.css';
 @import '@fontsource-variable/dm-sans';
 *{box-sizing:border-box}
 body{margin:0;padding:clamp(12px,5vw,60px) 12px;background:#103d33;color:#431523;font:500 15px/1.45 'DM Sans Variable',sans-serif}

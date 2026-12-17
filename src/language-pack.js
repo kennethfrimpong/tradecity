@@ -59,6 +59,8 @@ Field & water|Campo y agua|Terre et mer|Campo e água|Feld & Wasser|मैदा
 Hunt 3 NPCs|Busca a 3 NPC|Traque 3 PNJ|Cace 3 NPCs|3 NPCs jagen|3 NPC खोजें|追捕 3 名 NPC
 Hide from an NPC|Escóndete de un NPC|Échappe à un PNJ|Fuja de um NPC|Vor NPC verstecken|NPC से छिपें|躲避 NPC
 Gather players|Reunir jugadores|Réunir les joueurs|Reunir jogadores|Spieler sammeln|खिलाड़ी बुलाएँ|召集玩家
+Copy link|Copiar enlace|Copier le lien|Copiar link|Link kopieren|लिंक कॉपी करें|复制链接
+Copied|Copiado|Copié|Copiado|Kopiert|कॉपी हुआ|已复制
 Copy room invite|Copiar invitación|Copier l’invitation|Copiar convite|Einladung kopieren|निमंत्रण कॉपी करें|复制邀请
 Full standings|Ver clasificación|Voir le classement|Ver classificação|Rangliste ansehen|पूरी रैंकिंग|完整排名
 Surprise me|Sorpréndeme|Au hasard|Surpreenda-me|Zufällig|कोई भी|随机选择

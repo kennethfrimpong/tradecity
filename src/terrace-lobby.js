@@ -14,16 +14,18 @@ export function tableArtwork(game,standings){
 }
 
 export function tableLobby({board,connected,primary,practice,settings,invite,help,openRanks}){
-  const play=h('div.table-choices',primary,practice);
   primary.prepend(uiIcon('friends'));
   practice?.prepend(uiIcon('play'));
   if(!primary.disabled||!practice)primary.classList.add('table-lead');
   else practice.classList.add('table-lead');
-  const tip=h('button',{type:'button',onclick:help},uiIcon('book'),'How to play');
-  invite?.querySelector('button')?.prepend(uiIcon('link'));
+  const tip=h('button.table-help',{type:'button',onclick:help},uiIcon('book'),'How to play');
+  const share=invite?.matches('.rec-share')?invite:null;
+  const play=h('div.table-choices',
+    share?h('div.team-actions',primary,share):primary,
+    practice?h('div.team-actions',practice,tip):tip);
   const lines=gameSettings(settings);
   const rankings=rankButton(board,connected,openRanks);
   return h('div.table-home',play,
     lines.length?h('div.table-settings',lines):h('p','This table is in use. Visit another table to play.'),
-    rankings,h('div.table-links',invite?.matches('.rec-share')?invite:null,tip));
+    rankings);
 }

@@ -5,7 +5,8 @@ import {teach} from './first-play.js';
 import * as THREE from 'three';
 import { gameLobby,resultAction, resultPresenter } from './match-presentation.js';
 import { h } from './business/kit.js';
-import { activityInvite,recreationHeader } from './terrace-ui.js';
+import { activityInvite } from './activity-invite.js';
+import { recreationHeader } from './terrace-ui.js';
 import {contactEffect} from './hunter-contact.js';
 import { captures,hunterScale,hunterSizes,wallRun,wallFrame,monsters,hideGate,hideRoles,hideTime,huntBounds,huntProps,nearHideGate,seekCapacity,seekTime } from './hide-seek-layout.js';
 import './hide-seek-ui.css';
@@ -233,7 +234,7 @@ export function createHideSeekUI({avatar,button,dialog,hud,blind,player,send,roo
       primary:action(lobby&&!running?'Join lobby':'Gather players',()=>{request('join');request('creature',{kind:choice});},true,!connected||!near()),
       secondary:[action('Hunt 3 NPCs',()=>request('practice',{role:'seeker',kind:choice}),false,!connected||!near()),
         action('Hide from an NPC',()=>request('practice',{role:'hider',kind:choice}),false,!connected||!near())],
-      invite:connected?activityInvite(room(),hideGate.id,'City Hunter invite link'):null,
+      invite:connected?activityInvite(room(),hideGate.id,'City Hunter invite link',true):null,
       openRanks:()=>selectTab('rank')});
     view.querySelector('.game-lobby-choices').before(chooseHunter());
     return view;

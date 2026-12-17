@@ -40,7 +40,7 @@ export function gameSettings(settings){
     label.prepend(text);
     const value=h('span.table-value');
     select.replaceWith(value);
-    value.append(select,uiIcon('chevron'));
+    value.append(select);
     return label;
   });
 }

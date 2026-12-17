@@ -1,3 +1,4 @@
+@import './dropdowns.css';
 @font-face {
   font-family: 'DM Sans Variable';
   src: url('@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2?inline') format('woff2');

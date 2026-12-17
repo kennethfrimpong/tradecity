@@ -1,3 +1,4 @@
+@import './dropdowns.css';
 /* TradeCity UI system: one set of Festival paint and type, at two volumes.
    Loud (theme.css): homepage, HUD signs, wins. 3px keylines, 5–10px hard shadows, tilt, caps.
    Quiet (this file): every panel that opens over the street. 2px keylines, small hard
@@ -559,16 +560,12 @@
 :is(.rec-dialog, #park-maze-dialog) .game-lobby-choices button {
   min-height:44px;justify-content:center;text-align:center;width:100%;box-shadow:none;
 }
-:is(.rec-dialog, #park-maze-dialog) .game-lobby-choices :is(.rec-share,.maze-share) button:not(:disabled),
 :is(.rec-dialog, #park-maze-dialog) .game-lobby-rank-action button:not(:disabled) {
   border:var(--tc-quiet-hair);
   background:var(--ui-surface-2);
   color:var(--ui-ink);
   box-shadow:none;
   font-weight:700;
-}
-:is(.rec-dialog, #park-maze-dialog) .game-lobby-choices :is(.rec-share,.maze-share) button:not(:disabled) {
-  background:transparent;border-color:transparent;color:var(--ui-link);
 }
 :is(.rec-dialog, #park-maze-dialog) .game-lobby .game-lobby-ranks { background:var(--ui-surface);padding:12px; }
 :is(.rec-dialog, #park-maze-dialog) .game-lobby .game-lobby-ranks h2 { font-size:14px; }

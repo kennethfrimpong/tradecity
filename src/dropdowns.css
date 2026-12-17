@@ -1,0 +1,16 @@
+/* Keep native pickers. Replace only the closed arrow, using the field's own
+   text colour. Component background and padding shorthands load in any order. */
+@media (forced-colors: none) {
+  select:not([multiple]):is(:not([size]),[size="0"],[size="1"]) {
+    appearance:none !important;
+    padding-inline-end:34px !important;
+    background-image:linear-gradient(45deg,transparent 39%,currentColor 40% 60%,transparent 61%),
+      linear-gradient(-45deg,transparent 39%,currentColor 40% 60%,transparent 61%) !important;
+    background-size:6px 6px !important;
+    background-repeat:no-repeat !important;
+    background-position:right 17px center,right 12px center !important;
+  }
+  select:dir(rtl):not([multiple]):is(:not([size]),[size="0"],[size="1"]) {
+    background-position:left 12px center,left 17px center !important;
+  }
+}

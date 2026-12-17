@@ -1,4 +1,4 @@
-.home-brand-row select.tc-language{appearance:auto;margin-inline-start:8px;min-height:36px;width:clamp(76px,9vw,118px);font:600 13px system-ui;background:#111523bd;border:1px solid #ffffff54;border-radius:10px;padding:0 6px;color:white;color-scheme:dark;cursor:pointer}
+.home-brand-row select.tc-language{appearance:auto;margin-inline-start:8px;min-height:36px;width:clamp(104px,9vw,118px);font:600 13px system-ui;background:#111523bd;border:1px solid #ffffff54;border-radius:10px;padding:0 6px;color:white;color-scheme:dark;cursor:pointer}
 html:not(:lang(en)) .is-discover .lobby-intro h1{font-size:clamp(1.55rem,3.05vw,3.7rem);text-wrap:balance;line-height:1.14}
 html:not(:lang(en)) .is-discover .discover-card strong{overflow-wrap:anywhere}
 @media(max-width:720px){

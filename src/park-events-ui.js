@@ -27,7 +27,8 @@ import { parkTableArrivalId } from './accra-park-layout.js';
 import { eventSnapshot,thinkingTime,finishHunt,modernEventGames,npcAction,parkOpponent,piloloPace,playEvent,piloloComplete,rivalSticks,startEvent,takeStick } from './park-event-rules.js';
 import { damePuzzleCount, dots } from './park-table-rules.js';
 import { actor } from './visit-people.js';
-import { activityInvite,drawRecreation } from './terrace-ui.js';
+import { activityInvite } from './activity-invite.js';
+import { drawRecreation } from './terrace-ui.js';
 import './park-events-ui.css';
 
 const action=(text,onclick,style='',disabled=false,key)=>h('button',{className:style==='primary'?'rec-primary':'rec-control',
@@ -257,7 +258,7 @@ export function createParkEventUI({localPieces,watchMatch,button,dialog,strip,co
         tableId&&lobby?.playing?[h('span.rec-muted','This table is in use. Try another table to play.')]:
         [selected==='kart'&&lobby?h('span.rec-muted',lobby.laps+' laps'):selected==='kart'?h('label.pilolo-area','Race distance',h('select',{onchange:e=>{laps=Number(e.target.value);}},
           [3,5,10].map(n=>h('option',{value:n,selected:n===laps},n+' laps'+(n===3?' · Ranked':''))))):selected==='pilolo'?areaOptions():null,npcDifficultyPicker(selected),action('Play vs NPC',()=>start('npc')),supportsSolo(selected)?action(soloNames[selected],()=>start('solo')):null],
-      invite:connected?activityInvite(room(),meetAt(),'Game invite link'):null,
+      invite:connected?activityInvite(room(),meetAt(),'Game invite link',true):null,
       openRanks:()=>changeTab('board')});
   }
   function lobby(){
