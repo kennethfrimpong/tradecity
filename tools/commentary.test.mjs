@@ -29,7 +29,8 @@ test('personal preference starts in Banter, survives reload, and Off preserves t
 });
 test('one cast covers every game and spectator event in every UI language',()=>{
   const events=Object.keys(gameCalls).filter(k=>!(/^(banter|[a-z]{2})-/.test(k)));
-  assert.equal(events.length,45);
+  assert.equal(events.length,46);
+  assert.ok(events.includes('chess-mate'));
   const cast=new Map();
   for(const lang of Object.keys(languages)){
     for(const [mode,speaker] of [['normal','maya'],['banter','kobby']]){

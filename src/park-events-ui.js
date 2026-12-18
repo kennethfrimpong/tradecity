@@ -1,3 +1,4 @@
+import {ruleStrip} from './board-rules-ui.js';
 import {finishGame} from './daily-games.js';
 import {fullBoard} from './competition.js';
 import {pulse} from './game-touch.js';
@@ -144,9 +145,9 @@ export function createParkEventUI({localPieces,watchMatch,button,dialog,strip,co
   let strokeRevision=0,nextStroke=0,strokeTimer;
   const aim={angle:0,power:56,pocket:null,cue:null};
   const result=resultPresenter(resultMusic);
-  function sportResult(game,tone){
+  function sportResult(game,tone,story){
     resultMusic?.(tone);
-    return venueResult(game,tone);
+    return venueResult(game,tone,story);
   }
   const feedback=matchFeedback(cue);
   function pickedStick(view){
@@ -350,7 +351,7 @@ export function createParkEventUI({localPieces,watchMatch,button,dialog,strip,co
         !inMotion&&view.last?.foul?h('span','Foul · ball in hand'):
         view.last?.effect?h('span',view.last.effect):
         view.last?.penalty?h('span',view.last.surface==='water'?'Water · one penalty stroke':'Out of bounds · one penalty stroke'):
-        view.last?.capped?h('span','Stroke limit reached'):null)),h('div.rec-play-area',surface),
+        view.last?.capped?h('span','Stroke limit reached'):null)),h('div.rec-play-area',surface),ruleStrip(selected,view),
       playing&&isHunt?action('Back to the park',()=>dialog.close(),'primary'):null,
       action(quitLabel(),quit));
   }
@@ -396,7 +397,7 @@ export function createParkEventUI({localPieces,watchMatch,button,dialog,strip,co
     if(!dialog.open)return;
     dialog.dataset.boardGame=selected;
     if(isSport(selected)&&playState()){
-      sport??=createSportsVenue({dialog,ground,game:selected,bus:golfServices.sportBus,resultMusic:tone=>sportResult(selected,tone),move,leave:quit,
+      sport??=createSportsVenue({dialog,ground,game:selected,bus:golfServices.sportBus,resultMusic:(tone,story)=>sportResult(selected,tone,story),move,leave:quit,
         again:()=>{fresh();tab='play';draw();},
         drive:cmd=>offline?drive(offline,0,cmd,Date.now()):request('drive',cmd)});
       sport.update(playState(),active?.seat??0,names(),active?.ids);
@@ -404,7 +405,7 @@ export function createParkEventUI({localPieces,watchMatch,button,dialog,strip,co
     }
     dialog.dataset.poolView=String(poolOn());
     dialog.setAttribute('closedby',poolMatch()?'none':'closerequest');
-    dialog.dataset.tableView=String(!poolOn()&&tab==='play'&&(Boolean(tableId)||isGolf(selected))&&(playState()?.winner===null||Date.now()<nextStroke));
+    dialog.dataset.tableView=String(!poolOn()&&tab==='play'&&(Boolean(tableId)||isGolf(selected)||selected==='dots')&&(playState()?.winner===null||Date.now()<nextStroke));
     const focused=document.activeElement;
     const focus=focused?.dataset.eventKey;
     const hand=dialog.querySelector('.domino-hand');
@@ -417,7 +418,7 @@ export function createParkEventUI({localPieces,watchMatch,button,dialog,strip,co
     drawRecreation(dialog,venue,events[selected].name,'park-event-title',(tableId||isGolf(selected))&&controls?.(),matchOptions,
       h('nav.park-filter.park-event-tabs', [['play','Play'],['board','Rankings'],['rules','Rules']].map(([id,label])=>
         h('button',{type:'button','aria-pressed':tab===id,onclick:()=>changeTab(id)},label))),
-      tab==='board'?leaderboard():tab==='rules'?h('div.rec-content',[].concat(instructions[selected]).map(text=>h('p',text))):
+      tab==='board'?leaderboard():tab==='rules'?h('div.rec-content',ruleStrip(selected,{}),[].concat(instructions[selected]).map(text=>h('p',text))):
         active?.phase==='lobby'?lobby():playState()?match():menu(),
       h('footer.rec-footer',h('span',{role:'status'},notice)));
     const close=dialog.querySelector('.rec-close');
@@ -446,13 +447,13 @@ export function createParkEventUI({localPieces,watchMatch,button,dialog,strip,co
     const station=stationNear(player);
     if(station&&!active&&!offline){
       onOpen();dialog.showModal();
-      arena=arenaSession({station,dialog,send,room,connected,release:releaseGallery,resultMusic:tone=>sportResult(station.kind,tone),
+      arena=arenaSession({station,dialog,send,room,connected,release:releaseGallery,resultMusic:(tone,story)=>sportResult(station.kind,tone,story),
         launch(link){galleryGame=link?.state.seat<0?null:station.kind;gallery=playStation(worldScene,dialog,station,golfServices.sportBus,tone=>{
           if(!link&&(station.kind!=='boat'||tone==='win'))finishGame(station.kind);
           const reel=sportResult(station.kind,tone);
           if(!reel)return;
-          const dismiss=h('button',{type:'button','aria-label':'Dismiss replay',onclick:()=>wrap.remove()},'×');
-          const wrap=h('section.venue-solo',reel,dismiss);
+
+          const wrap=h('section.venue-solo',reel);
           dialog.append(wrap);
           setTimeout(()=>wrap.remove(),7800);
         },link);if(!link)teach(station.kind);}});

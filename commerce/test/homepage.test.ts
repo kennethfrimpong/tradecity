@@ -10,7 +10,7 @@ it('only admins can publish, drafts stay private and a country can fall back to 
     const get=(code='')=>g.call('GET','/api/homepage?country=GH',undefined,{'x-tradecity-country':code});
     const path='/api/admin/homepage/GH';
     const world={...library.defaultLayout,background:'ink'};
-    const gh={...world,lead:['wura','haven'],seconds:15};
+    const gh={...world,lead:['wura','haven'],tiles:['host','hunt','next','games'],seconds:15};
     assert.equal((await g.get('/api/admin/homepage')).status,401);
     assert.equal((await g.put(path,{})).status,401);
     assert.deepEqual((await get()).body.layout,library.defaultLayout);

@@ -65,6 +65,7 @@ export function mountGameAds({ eligibleRoom, mayPause, pause, sound }) {
 
   document.addEventListener('close', async event => {
     const panel = event.target;
+    if (panel.dataset?.escortLanded) return;
     const result = panel.querySelector?.('.match-result');
     const placement = resultRounds.get(result);
     if (!placement || exited.has(placement.round)) return;

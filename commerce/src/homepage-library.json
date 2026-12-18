@@ -1,7 +1,8 @@
 {
-  "defaultLayout":{"lead":["haven","wura"],"tiles":["host","hunt","next","games"],"seconds":9,"background":"milky"},
+  "defaultLayout":{"lead":["ludo","hunt"],"tiles":["host","haven","games","shops"],"seconds":9,"background":"milky"},
   "backgrounds":{"milky":"Milky Way","velvet":"Velvet","lagoon":"Lagoon","marigold":"Marigold","junction":"Junction","ink":"City grid"},
   "cards":{
+    "ludo":{"name":"Ludo","photo":"hero-games-terrace","arrival":"terrace-ludo-a","title":"Ludo","place":"Play Ghana or Nigeria rules. Create your own with Clubhouse.","cta":"Play Ludo"},
     "haven":{"name":"Nkuto Haven","photo":"store-haven","arrival":"shop-skin-gourmet","title":"Step inside Nkuto Haven.","place":"Shea butter, oils & balms · Ships worldwide","cta":"Visit showroom","shipping":"Ships worldwide"},
     "wura":{"name":"Waakye Wura","photo":"store-wura","arrival":"shop-ama","title":"Share a table for jollof.","place":"Waakye & grilled chicken · Demo orders","cta":"Visit kitchen","shipping":"Dine together"},
     "market":{"name":"Market Lane","photo":"hero-market-lane","arrival":"market","title":"Haggle at the stalls","place":"Produce, textiles and local traders","cta":"Visit the market"},

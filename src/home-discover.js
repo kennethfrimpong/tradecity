@@ -1,3 +1,4 @@
+import diceCover from './assets/terrace-dice.svg';
 import {openingSoon} from './accra-brand-catalog.js';
 import './home-discover.css';
 import {watchLobbyPad} from './controller-setup.js';
@@ -38,6 +39,16 @@ export function discoverTiles({image,spawnHref,arrow},layout=defaultLayout){
   const count=layout.lead.length;
   function tile(key,i,hero=false){
     const s=cards[key];
+    if(key==='ludo'){
+      const url=new URL(spawnHref(s.arrival));
+      url.searchParams.set('play','1');
+      return `<a class="discover-card ludo-cover ${hero?'feature':i!=null?'spotlight':''}" href="${url.href}"
+        ${i!=null?'data-slide="'+i+'"':''} ${i?'inert aria-hidden="true"':''}>
+        <img src="${diceCover}" alt="" fetchpriority="${hero&&!i?'high':'auto'}">
+        <span class="discover-category">Games Terrace</span>
+        <strong>${s.title}</strong>${hero?'<span class="discover-detail">'+s.place+'</span>':''}
+        <span class="discover-cta">${s.cta}${arrow}</span></a>`;
+    }
     if(key==='hunt'){
       const kind=featuredHunter(),base='./assets/hunters/stalk-'+kind,url=new URL(spawnHref(s.arrival));
       url.searchParams.set('play','1');url.searchParams.set('hunter',kind);

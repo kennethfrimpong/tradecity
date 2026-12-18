@@ -18,7 +18,7 @@ const reservation = z.discriminatedUnion('kind',[
   z.object({kind:z.literal('clubhouse'),settings}),
 ]);
 
-async function clubhouseThrough(sql:Sql|Tx, userId:number, mode:boolean|null) {
+export async function clubhouseThrough(sql:Sql|Tx, userId:number, mode:boolean|null) {
   const [row]=await sql<{paid_through:Date|null}[]>`select max(paid_through) as paid_through from xsolla_payments
     where paystack_test is not distinct from ${mode} and user_id=${userId} and product='clubhouse' and paid_at is not null and refunded_at is null`;
   return row?.paid_through ?? null;

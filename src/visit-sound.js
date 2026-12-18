@@ -844,16 +844,25 @@ export function createVisitSound() {
       const start=performance.now();
       void load(key).then(()=>{
         if(performance.now()-start<500&&!document.hidden&&enabled&&!quiet()&&!adMuted&&
-           commentaryMode()==='banter'&&document.querySelector('dialog[open] .ludo-reel,.venue-caption,.venue-toast'))
+           commentaryMode()==='banter'&&document.querySelector('dialog[open] .win-screen:not([hidden]),.venue-caption'))
           play(key,{gain:commentaryVolume()/100,call:true});
       });
       return;
     }
+    if(cue==='victory-ludo-ready'){
+      for(const key of ['victory-ludo-stack','victory-ludo-crowd'])if(clip(key))void load(key);
+      return;
+    }
+    if(cue==='victory-ludo-stack'&&clip(cue)){
+      if(ready.get(cue)?.length){play(cue,{gain:.68});return;}
+      void load(cue);
+    }
     if(cue==='terrace-cheer'||cue==='terrace-toss'){
-      const key=cue==='terrace-cheer'?'game-crowd-cheer':'game-crowd-laugh';
+      const key=cue==='terrace-toss'?'game-crowd-laugh':
+        options?.ludo&&clip('victory-ludo-crowd')?'victory-ludo-crowd':'game-crowd-cheer';
       const start=performance.now();
       void load(key).then(()=>{
-        if(enabled&&!document.hidden&&performance.now()-start<650&&document.querySelector('dialog[open] .ludo-reel,.venue-caption,.venue-toast'))
+        if(enabled&&!document.hidden&&performance.now()-start<650&&document.querySelector('dialog[open] .win-screen:not([hidden]),.venue-caption'))
           play(key,{gain:.45,rate:.96+Math.random()*.08});
       });
     }

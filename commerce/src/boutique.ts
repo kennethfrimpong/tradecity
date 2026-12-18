@@ -12,7 +12,7 @@ const key = z.string().max(32);
 const receipt = z.string().regex(/^TCB-[0-9A-F]{24}$/);
 const itemFor = (id: string) => catalog.find(item => item.id === id);
 const signingKey = () => process.env.BOUTIQUE_ROOM_KEY;
-function grant(body: object, expires: number) {
+export function grant(body: object, expires: number) {
   const secret = signingKey();
   if (!secret || secret.length < 32) return null;
   const encoded = Buffer.from(JSON.stringify({ ...body, expires })).toString('base64url');

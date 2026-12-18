@@ -14,6 +14,7 @@ export const banter={
   'ludo-last':['kobby', 'teasing', 'One more. No go sleep!', 'One more, chale!', 'One left. No pressure.', 'Oya, finish am!', 'Chairman, finish it.', 'Surely you can’t lose now.'],
   'ludo-win':['kobby', 'triumphant', 'Oga at the top!', 'Chairman! Show us the way!', 'Security, come and see!', 'Abeg, show us the way!', 'Chale, respect!', 'Well, that got personal.'],
   'oware-chain':['kobby','wry','Left a few for later?','Just take the whole board.','Do you need a bigger bowl?','Chale, save some seeds.'],
+  'chess-mate':['kobby','with a wry smile','Checkmate. Who saw that coming?','Chale, even the king needs a ride.','No more squares, boss.'],
   'chess-promotion':['kobby','dry','Ei, big promotion!','That pawn had plans.','From intern to management.','Someone got a corner office.'],
   'dame-chain':['kobby','amused','Leave them one!','Is this a clearance sale?','Any more stops on this route?','Chale, slow down small!'],
   'dominoes-last':['kobby','mock serious','Time to start sweating.','That hand looks light.','Who’s going to block it?','One tile. Big smile.'],

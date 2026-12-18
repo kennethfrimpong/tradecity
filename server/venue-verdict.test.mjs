@@ -6,7 +6,7 @@ import {parkGameTables} from '../src/accra-park-layout.js';
 import {escortPath,exitPose,venueRoute} from '../src/escort-path.js';
 import {casting,guards,venues} from '../src/venue-cast.js';
 import {LINES} from '../src/voice-lines.js';
-import {storyPlan} from '../src/ludo-story.js';
+import {storyPlan,ludoFinish,ludoStandings} from '../src/ludo-story.js';
 
 const send=(s,data)=>s.push(structuredClone(data));
 function setup(){
@@ -56,8 +56,8 @@ test('guards, localized quips and crowd slots resolve for each venue',()=>{
     assert.ok(LINES[plan.line]?.voice,plan.line);
     assert.equal(LINES[plan.line].language??'en',language);
   }
-  for(const mode of ['off','normal'])assert.equal(storyPlan('loss',1,mode),null);
-  assert.equal(storyPlan('draw',0,'banter'),null);
+  assert.equal(storyPlan('loss',1,3).guard,3);
+  assert.equal(storyPlan('draw',0),null);
 });
 test('each tier travels farther, finishes grounded, and avoids gaps and obstacles',()=>{
   const player={x:0,y:0,z:0,facing:0};
@@ -155,4 +155,23 @@ test('the heave builds speed before release and the guards finish their reach be
     assert.equal(stamp(impact+1.5).drop,0);
     assert.equal(stamp(impact+1.5).fold,0);
   }
+});
+
+test('celebration uses the winner’s actual last counter and never invents a finish on time',()=>{
+  const round={region:'NG',tokens:[[-1,0,23,8],[56,56,56,56]],last:{seat:1,index:1}};
+  assert.deepEqual(ludoFinish(round,1),{seat:1,pair:true,home:[1,3,4,2]});
+  round.region='GH';round.last=null;round.tokens[1]=[56,1,56,30];
+  assert.deepEqual(ludoFinish(round,1),{seat:1,pair:false,home:[1,3]});
+  assert.deepEqual(ludoFinish(round,0).home,[]);
+});
+
+test('final board ranks home counts before spaces, keeping tied games level',()=>{
+  const round={tokens:[[12,24,-1,-1],[14,25,-1,-1],[24,-1,-1,-1],[42,33,4,-1]],winner:3,timedOut:true};
+  const report=ludoStandings(round);
+  assert.deepEqual(report.rows.map(row=>row.seat),[3,1,0,2]);
+  assert.equal(report.margin,'41 spaces');
+  round.tokens[0]=[56,-1,-1,-1];round.winner=0;
+  assert.equal(ludoStandings(round).margin,'1 piece');
+  round.tokens[2]=[56,-1,-1,-1];round.winner=-1;
+  assert.equal(ludoStandings(round).margin,undefined);
 });

@@ -130,6 +130,8 @@ export const ludoSafeCells = [...safe].map(index => ludoTrack[index]);
 
 // Opposite running lanes are separated by the coloured home strip. The
 // three end cells of each arm have no parallel lane.
+export const ludoFlags=state=>state.preset??(state.region==='NG'?
+  {stars:false,side:false,back:false,bank:true}:{stars:true,side:true,back:true,bank:false});
 const opposite=ludoTrack.map(([x,y])=>{
   if((y===6||y===8)&&(x<6||x>8))return ludoTrack.findIndex(([u,v])=>u===x&&v===14-y);
   if((x===6||x===8)&&(y<6||y>8))return ludoTrack.findIndex(([u,v])=>u===14-x&&v===y);
@@ -148,7 +150,7 @@ function pairOptions(state){
       const tokens=state.tokens.map(row=>row.slice());
       const returns=ludoCaptures(state,move.destination);
       for(const r of returns)tokens[r.seat][r.index]=-1;
-      tokens[state.turn][move.index]=returns.length?goal:move.destination;
+      tokens[state.turn][move.index]=returns.length&&ludoFlags(state).bank?goal:move.destination;
       const complete=tokens[state.turn].every(p=>p===goal);
       const both=complete||!remaining.length||singleMoves({...state,tokens,die:remaining[0]}).length>0;
       plans.push({die,move,both});
@@ -178,7 +180,7 @@ function singleMoves(state) {
     }
   }
   const shared=p=>(p+me*13)%52;
-  const solitary=cell=>!safe.has(cell)&&enemies.get(cell)===1;
+  const solitary=cell=>(!ludoFlags(state).stars||!safe.has(cell))&&enemies.get(cell)===1;
   return state.tokens[me].flatMap((progress,index,pieces)=>{
     if(progress===goal)return [];
     if(progress<0)return state.die===6&&!walls.has(shared(0))?[{index,destination:0}]:[];
@@ -189,14 +191,14 @@ function singleMoves(state) {
       const cell=shared(p);
       if(walls.has(cell)){clear=false;break;}
       const target=opposite[cell],across=(target-me*13+52)%52;
-      if(state.region!=='NG'&&target>=0&&across<homeAt&&solitary(target)&&!pieces.includes(across)){
+      if(ludoFlags(state).side&&target>=0&&across<homeAt&&solitary(target)&&!pieces.includes(across)){
         moves.push({index,destination:across,side:p});
       }
     }
     // Only offer a detour if there really is a forward destination to choose.
     if(clear)moves.unshift({index,destination});else moves.length=0;
     const back=progress-state.die;
-    if(state.region!=='NG'&&progress<homeAt&&back>=0&&solitary(shared(back))&&!pieces.includes(back)){
+    if(ludoFlags(state).back&&progress<homeAt&&back>=0&&solitary(shared(back))&&!pieces.includes(back)){
       let open=true;
       for(let p=progress-1;p>=back;p--)if(walls.has(shared(p)))open=false;
       if(open)moves.push({index,destination:back,reverse:true});
@@ -214,12 +216,26 @@ export function ludoRoute(last){
   return path;
 }
 
+// Count entry as space one. Only pieces still on the board break a tie on home count.
+export function ludoProgress(pieces){
+  let home=0,spaces=0;
+  for(const pos of pieces){
+    if(pos===goal)home++;
+    else spaces+=pos+1;
+  }
+  return {home,spaces};
+}
+export function ludoScore(round,seat){
+  const {home,spaces}=ludoProgress(round.tokens[seat]);
+  return round.timedOut?`${home}/4 · ${spaces} ${spaces===1?'space':'spaces'}`:`${home}/4`;
+}
 export function endTimedLudo(round){
   if(round.game!=='ludo'||round.winner!==null)return;
-  const scores=round.tokens.map(row=>row.reduce((total,p)=>total+(p===56?1000:p+1),0));
+  const scores=round.tokens.map(ludoProgress).map(({home,spaces})=>1000*home+spaces);
   const best=Math.max(...scores);
   round.winner=scores.indexOf(best)===scores.lastIndexOf(best)?scores.indexOf(best):-1;
-  round.result='Time up · pieces home, then total progress';
+  round.timedOut=true;
+  round.result='Time up · most pieces home, then spaces on the board';
   round.revision++;
   round.last=null;
 }
@@ -267,7 +283,7 @@ export function ludoCaptures(state,destination) {
   const owner=state.turn;
   if(destination<0||destination>=homeAt)return [];
   const cell=(destination+owner*13)%52;
-  if(state.region!=='NG'&&safe.has(cell))return [];
+  if(ludoFlags(state).stars&&safe.has(cell))return [];
   const returns=[];
   state.tokens.forEach((pieces,seat)=>{
     if(seat===owner)return;
@@ -313,7 +329,7 @@ function moveLudo(state, move, roll) {
   const returns=ludoCaptures(state,destination);
   const captured=returns.length;
   for(const item of returns)state.tokens[item.seat][item.index]=-1;
-  const banked=state.region==='NG'&&captured>0;
+  const banked=ludoFlags(state).bank&&captured>0;
   if(state.region==='NG'){
     state.dice.splice(state.dice.indexOf(die),1);
   }
@@ -430,13 +446,13 @@ export function npcTableMove(state, random = Math.random) {
   const token=choice=>({kind:'token',...(choice?.die?{die:choice.die}:{}),index:choice?.index,...(choice?.reverse?{reverse:true}:{}),...(choice?.side!=null?{side:choice.side}:{})});
   if (level === 'easy') return token(choices[Math.floor(random()*choices.length)]);
   const ranked = rankBotMoves(choices, ({destination}) => {
-    if(state.region==='NG'&&ludoCaptures(state,destination).length)return 12;
+    if(ludoFlags(state).bank&&ludoCaptures(state,destination).length)return 12;
     if (destination === goal) return 10;
     if (destination === 0) return 5;
     if (level === 'medium') return 0;
     if (destination >= homeAt) return 4;
     const cell = (destination + state.turn * 13) % 52;
-    if (state.region!=='NG'&&safe.has(cell)) return 3 + destination / 52;
+    if (ludoFlags(state).stars&&safe.has(cell)) return 3 + destination / 52;
     let rank = destination / 52;
     state.tokens.forEach((pieces,seat) => {
       if (seat === state.turn) return;

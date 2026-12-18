@@ -8,18 +8,20 @@ const npcNames = {chess:['Nana Kofi'],oware:['Auntie Esi'],ludo:['Kojo','Abena',
 const gameIds = Object.keys(gameNames);
 const waitingFor = 10 * 60_000;
 function startClock(table,minutes){
-  table.expires=table.game==='ludo'&&[15,30,60].includes(minutes)?table.started+minutes*60000:Infinity;
+  const timed=table.game==='ludo'&&[15,30,60].includes(minutes);
+  if(timed)table.round.minutes=minutes;
+  table.expires=timed?table.started+minutes*60000:Infinity;
   table.assisted=new Set();
   table.deadline=table.started+30000;
 }
 
-export function createTerraceGames(send, { now = Date.now, roll = () => randomInt(1, 7), record, requestBoard, boardAudio, audience, physicalDice, countGame, verdict } = {}) {
+export function createTerraceGames(send, { now = Date.now, roll = () => randomInt(1, 7), record, requestBoard, boardAudio, audience, physicalDice, countGame, verdict, verifyPreset } = {}) {
   const push = (player, message) => !player.offline && send(player.socket, message);
   const note = (player, reason) => push(player, { t: 'table-note', reason });
   let nextAdvancedChessMove=-Infinity;
   const tables = room => room.terraceTables ??= new Map();
   const list = room => [...tables(room).values()].map(table =>
-    ({ game: table.game, table:table.id, region:table.region, occupied: table.people.length, playing: Boolean(table.round), practice:Boolean(table.practice) }));
+    ({ game: table.game, table:table.id, region:table.region, preset:table.preset, occupied: table.people.length, playing: Boolean(table.round), practice:Boolean(table.practice) }));
   const availability = room => {
     const message = { t: 'table-tables', tables: list(room) };
     for (const player of room.players.values()) push(player, message);
@@ -31,7 +33,7 @@ export function createTerraceGames(send, { now = Date.now, roll = () => randomIn
       verdict?.(table.game,table.people,(_,i)=>round.winner===-1?'draw':round.winner===i?'win':'loss');
     }
     for (const [seat, player] of table.people.entries()) push(player, {
-      t: 'table-state', game: table.game, region:table.region, table:table.id, time:now(), phase: !round ? 'lobby' : round.winner === null ? 'playing' : 'finished',
+      t: 'table-state', game: table.game, region:table.region, preset:table.preset, table:table.id, time:now(), phase: !round ? 'lobby' : round.winner === null ? 'playing' : 'finished',
       seat, expires:Number.isFinite(table.expires)?table.expires:null,
       unranked:Boolean(table.unranked), assisted:[...(table.assisted??[])], deadline:!table.practice&&table.game==='ludo'?table.deadline:null,
       roundKey:table.started, looks:table.people.map(p=>p.look), practice:Boolean(table.practice), challenge:Boolean(table.physicalSeats), host: seat === 0, players: table.names ?? table.people.map(p => p.name), round,
@@ -81,6 +83,7 @@ export function createTerraceGames(send, { now = Date.now, roll = () => randomIn
       } else release(table, 'A player left the table. Open a new match to play again.');
       return;
     }
+    if(table.preset&&seat===0)apply(table,{region:table.region});
     table.people = table.people.filter(p => p !== player);
     if (table.people.length) broadcast(table);
     else tables(table.room).delete(table.id);
@@ -101,6 +104,20 @@ export function createTerraceGames(send, { now = Date.now, roll = () => randomIn
     table.nextMove=table.busyUntil+(table.forced?320:think);
   }
   const toss=message=>()=>physicalDice?.(message?.flick)??roll();
+  function settings(player,value){
+    if(value==null||value==='GH'||value==='NG')return {region:ludoRegion(value)};
+    const proof=verifyPreset?.(value);
+    if(!player.account||proof?.account!==player.account||!(proof.expires>now())||!proof.preset)return null;
+    return {region:proof.preset.region,preset:proof.preset,expires:proof.expires};
+  }
+  function apply(table,choice){
+    table.region=choice.region;
+    table.preset=choice.preset;
+    table.presetUntil=choice.expires;
+    table.unranked=!!choice.preset;
+    if(table.round&&choice.preset)table.round.preset=choice.preset;
+  }
+  const expired='Choose a saved setup again or select a standard rule.';
   function receive(player, message) {
     const { t, game } = message;
     const room = player.room;
@@ -118,9 +135,12 @@ export function createTerraceGames(send, { now = Date.now, roll = () => randomIn
       const id=message.table, spot=nearby(player,game);
       if(current || !spot || spot.tableId!==id || tables(room).has(id) ||
         player.chair?.table!==id || !player.chair.practice)return note(player,'This practice table is unavailable.');
+      const choice=game==='ludo'?settings(player,message.region):{};
+      if(!choice)return note(player,expired);
       const started=now();
       const table={id,game,room,practice:true,people:[player],names:[player.name,...npcNames[game]],
-        started,round:newTableGame(game,tableSeats(game),undefined,npcLevel(message.difficulty),message.region)};
+        started,round:newTableGame(game,tableSeats(game),undefined,npcLevel(message.difficulty),choice.region)};
+      if(game==='ludo')apply(table,choice);
       startClock(table,message.minutes);
       countGame?.(table.game,'started');
       player.terraceTable=table;
@@ -136,8 +156,13 @@ export function createTerraceGames(send, { now = Date.now, roll = () => randomIn
       if(!spot||message.table&&message.table!==spot.tableId)return note(player,'Walk up to the table to join.');
       const id=spot.tableId;
       if([...room.players.values()].some(p=>p.chair?.table===id && (p!==player || p.chair.practice)))return note(player,'This table is in use.');
+      const table = tables(room).get(id) ?? {id,game,room,people:[],expires:now()+waitingFor};
+      if(!table.people.length&&game==='ludo'){
+        const choice=settings(player,message.region);
+        if(!choice)return note(player,expired);
+        apply(table,choice);
+      }
       player.chair=null;
-      const table = tables(room).get(id) ?? { id,game,room,region:game==='ludo'?ludoRegion(message.region):undefined,people:[],expires:now()+waitingFor };
       if (table.round || table.people.length >= tableSeats(game)) return note(player, 'This table is in use.');
       if(table.people.some(other=>rankingKey(other)===rankingKey(player)))return note(player,'Use a separate player profile for each seat.');
       tables(room).set(id,table);
@@ -149,17 +174,21 @@ export function createTerraceGames(send, { now = Date.now, roll = () => randomIn
     }
     if (!current) return;
     if(t==='table-region'&&current.game==='ludo'&&!current.round&&current.people[0]===player){
-      const region=ludoRegion(message.region);
-      if(region!==current.region){current.region=region;broadcast(current);availability(room);}
+      const choice=settings(player,message.region);
+      if(!choice)return note(player,expired);
+      apply(current,choice);
+      broadcast(current);availability(room);
       return;
     }
     if (t === 'table-start' && current.people[0] === player && !current.round) {
       if (current.people.length < 2) return note(player, 'Wait for at least one friend to join.');
       if (current.people.some(p => !available(p,current))) return note(player, 'Everyone needs to be by the same table.');
+      if(current.preset&&current.presetUntil<=now())return note(player,expired);
       current.names = [...current.people.map(p => p.name), ...npcNames[current.game]]
         .slice(0, message.fill === true ? tableSeats(current.game) : current.people.length);
       current.started=now();
       current.round = newTableGame(current.game,current.names.length,current.started,undefined,current.region);
+      if(current.preset)current.round.preset=current.preset;
       boardAudio?.(room,current.id,current.game);
       startClock(current,message.minutes);
       countGame?.(current.game,'started');

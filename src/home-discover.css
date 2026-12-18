@@ -112,3 +112,13 @@
     to{transform:scale(1.14) translate(3%,-2%)}
   }
 }
+.discover .ludo-cover{background:radial-gradient(ellipse at 67% 30%,#6f46cd,#35277f 49%,#1a1445)}
+.discover .ludo-cover::before{background:linear-gradient(35deg,#110e2b 4%,#211259b3 32%,transparent 59%),repeating-conic-gradient(from 10deg at 64% 40%,#cec6ff10 0 10deg,transparent 10deg 21deg)}
+.discover .ludo-cover.feature strong{font-size:clamp(44px,5.4vw,108px);letter-spacing:-.06em;text-shadow:0 .075em #160f3f}
+.discover .ludo-cover .discover-detail{max-width:30ch;line-height:1.4;text-wrap:balance;text-shadow:0 1px 3px #15092b}
+.discover .ludo-cover img{inset:8% 2% auto auto;object-fit:contain;width:65%;height:61%;filter:drop-shadow(0 12px 0 #150d4060)}
+.discover .ludo-cover:not(.feature) img{height:64%;top:0}
+@media(max-width:640px){
+ .discover .ludo-cover.feature img{height:53%;width:60%;top:12%}
+ .discover .ludo-cover .discover-detail{display:block;font-size:13px}
+}

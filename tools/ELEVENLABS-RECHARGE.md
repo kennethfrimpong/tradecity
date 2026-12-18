@@ -155,3 +155,31 @@ Preview costs without generating audio with the following command.
 ```sh
 node tools/make-sounds.mjs --dry '--only=game-crowd-*,scene-*'
 ```
+
+### Ludo and chess victory review
+
+The first section of `node tools/game-audio-queue.mjs` groups pending win calls
+and one-shot effects. The English review batch includes both Kobby and Maya,
+the existing Ludo takes and the new chess calls. Check the dry run first.
+
+```sh
+node tools/make-sounds.mjs --dry '--only=call-ludo-win-*,call-banter-ludo-win-*,call-chess-mate-*,call-banter-chess-mate-*,victory-*'
+```
+
+Audition one language at a time. For example, the French batch uses
+`--only=call-fr-ludo-win-*,call-fr-banter-ludo-win-*,call-fr-chess-mate-*,call-fr-banter-chess-mate-*`.
+The other language codes are es, pt, de, hi and zh. Generate effects once across languages.
+
+The selected Ludo sequence combines A and C. Prioritize the stack and crowd takes plus the existing win calls. Skip the stack when a timed winner has no pieces home. Keep the slide and chess tip in reserve for the other prototypes.
+
+| Prototype | Recording | Synchronization |
+|---|---|---|
+| A · Stack | victory-ludo-stack | Land the first click at 0.72 s when the fourth piece touches the stack. |
+| B · Last move | victory-ludo-slide | Start with motion. Align the stop with the last piece at 0.65 s. |
+| C · Banter | victory-ludo-crowd | Wait for the winner's pose at 2.43 s. Keep the crowd below the host. |
+| D · Checkmate | victory-chess-tip | Align the first wood knock at 0.91 s. Leave room for the wobble. |
+
+Use one call per win. The Ludo board already announces the last move.
+For chess, reserve the mate lines for a checkmate result. A clock win or
+resignation should never use them. The preview page uses temporary synthesized
+cues to compare timing before a treatment is selected.

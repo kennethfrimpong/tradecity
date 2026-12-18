@@ -160,7 +160,7 @@ export function createTabletops(scene,player){
       const [x,z]=target!=null?pit(target):jump(pit(last.trail[k-1]??last.index),pit(last.trail[k]),(elapsed-timing.pickup-k*timing.between+270)/270);
       reach(x,z,.992);
     }else if(t.id==='ludo'){
-      if(state.region==='NG')for(const [x,y] of ludoSafeCells)put('box','#fffefa',(x-7)*.043,.822,(y-7)*.043,.037,.001,.037);
+      if(state.preset?!state.preset.stars:state.region==='NG')for(const [x,y] of ludoSafeCells)put('box','#fffefa',(x-7)*.043,.822,(y-7)*.043,.037,.001,.037);
       const stacks=new Map(),travel=ludoTravel(last);
       state.tokens.forEach((tokens,s)=>tokens.forEach((v,i)=>{
         if(v===56&&!(moving&&last.seat===s&&last.index===i&&elapsed<=travel+(last.banked?500:200)))return;

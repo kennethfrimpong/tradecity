@@ -1,3 +1,4 @@
+import {terraceShops} from './terrace-shops.js';
 import {pullAt,angle,smooth,beats,pickupRoute,pickupPose} from './escort-motion.js';
 import {resist,grasp,landingBurst} from './escort-performance.js';
 import {Vector3} from 'three';
@@ -22,13 +23,13 @@ const reduced=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z,a.y-(b.y??0));
 const focus=new Vector3(),eye=new Vector3();
 const floor=(physics,point)=>physics.followerSpawn(point,.32,2.09);
-const wait=()=>new Promise(resolve=>setTimeout(resolve,1400));
+const preventCancel=event=>event.preventDefault();
 
 // There is one pair of regulars near the camera. Only a nearby departure
 // loads additional actors, even in a large public room.
 export function venueSecurity({scene,physics,player,avatar,capsule,social,blocked,chair,unseat,feedback}){
   const parties=new Map();
-  let active,watching,request,scan=0,post,regulars=[],nextReact=0;
+  let active,watching,scan=0,post,regulars=[],nextReact=0;
   function dismiss(pair){
     for(const slot of pair){slot.gone=true;slot.actor?.dispose();}
   }
@@ -85,12 +86,15 @@ export function venueSecurity({scene,physics,player,avatar,capsule,social,blocke
     const party=parties.get(id);
     if(!party)return;
     parties.delete(id);
+    clearTimeout(party.loading);
     party.burst?.dispose();
     dismiss(party.pair);
     if(party===active||party===watching){
-      party.dialog.classList.remove('venue-observing');
+      party.dialog?.classList.remove('venue-observing');
+      party.dialog?.removeEventListener('cancel',preventCancel);
+      party.score?.remove();
       document.body.classList.remove('escort-in-progress');
-      party.caption.remove();
+      party.caption?.remove();
       if(party===watching){watching=null;return;}
       active=null;
       player.vx=player.vz=0;
@@ -99,30 +103,53 @@ export function venueSecurity({scene,physics,player,avatar,capsule,social,blocke
     }
   }
   function reset(){
-    request=null;
     for(const id of parties.keys())end(id);
   }
   function show(party,dialog){
+    document.body.classList.add('escort-in-progress');
+    if(!dialog)return;
     party.dialog=dialog;
+    dialog.addEventListener('cancel',preventCancel);
+    if(party===active){
+      const heading=document.createElement('div');
+      heading.className='venue-outcome';
+      heading.textContent='Defeat';
+      const stats=party.stats.slice(0,4).map(([value,label])=>[label,...[value].flat()].map(v=>v?.textContent??v).join(' ').trim());
+      if(stats.length){
+        const detail=document.createElement('span');
+        detail.textContent=stats.join('  ·  ');
+        heading.append(detail);
+      }
+      party.score=heading;
+      dialog.append(heading);
+    }
     party.caption=document.createElement('div');
     party.caption.className='venue-caption';
     party.caption.textContent=party.cast.name+' · '+line(party.cast.line);
     dialog.classList.add('venue-observing');
     dialog.append(party.caption);
-    document.body.classList.add('escort-in-progress');
+    party.caption.hidden=true;
   }
-  async function escort(game,plan,reel){
-    const ticket=request={};
-    reel.inert=true;
+  function escort(game,plan,stats=[]){
+    if(active||watching||blocked())return;
     const party=prepare(game,plan);
-    await Promise.all([Promise.race([Promise.all(party.pair.map(s=>s.ready)),wait()]),new Promise(r=>setTimeout(r,620))]);
-    reel.inert=false;
-    const dialog=reel.closest('dialog');
-    if(request!==ticket||active||watching||document.hidden||!dialog?.open||!reel.isConnected||blocked()||party.pair.some(s=>!s.actor)){
-      dismiss(party.pair);return;
-    }
-    active=party;parties.set('me',party);
-    show(party,dialog);
+    party.stats=stats;
+    active=party;
+    parties.set('me',party);
+    // Results are constructed before the game inserts them. Keep the camera
+    // in this scene, even on a cold cache or with commentary disabled.
+    queueMicrotask(()=>{
+      if(active!==party)return;
+      show(party,document.querySelector(':is(#park-event-dialog,#terrace-dialog,#seek-dialog,#park-maze-dialog)[open]'));
+    });
+    // A stalled network request must never lock the player in a modal.
+    party.loading=setTimeout(()=>{if(active===party)end('me');},15000);
+    Promise.all(party.pair.map(slot=>slot.ready)).then(()=>{
+      clearTimeout(party.loading);
+      if(active!==party)return;
+      if(party.pair.some(slot=>!slot.actor))end('me');
+      else party.ready=true;
+    });
   }
 
   function planPickup(a){
@@ -159,10 +186,29 @@ export function venueSecurity({scene,physics,player,avatar,capsule,social,blocke
     }
     return false;
   }
+  function returnView({end,yaw}){
+    for(const offset of [0,.55,-.55,1.04,-1.04,1.42,-1.42,1.8,-1.8,2.2,-2.2]){
+      const turn=yaw+Math.PI+offset,dx=Math.sin(turn),dz=-Math.cos(turn);
+      const front={x:end.x+dx*1.2,y:end.y,z:end.z+dz*1.2};
+      const rear={x:end.x-dx*4.25,y:end.y,z:end.z-dz*4.25};
+      // Open counters have walkable floor underneath their canopies.
+      // Check the overhead boom as well as the body capsule.
+      if(end.y<1&&terraceShops.some(shop=>{
+        const along=Math.max(0,Math.min(4.25,(end.x-shop.x)*dx+(end.z-shop.z)*dz));
+        return Math.hypot(shop.x-end.x+along*dx,shop.z-end.z+along*dz)<2.25;
+      }))continue;
+      if(physics.clearFollowerPath(end,front,.26,1.74)&&physics.clearFollowerPath(end,rear,.34,2.22))return turn;
+    }
+    return yaw+Math.PI/2;
+  }
   function step(dt){
     if(!active)return null;
     const a=active;
-    if(!a.path&&!planPickup(a)){end('me');return null;}
+    if(!a.ready)return 0;
+    if(!a.path&&!planPickup(a)){
+      end('me');
+      return null;
+    }
     a.t+=dt;
     if(a.t<pullAt)return 0;
     if(!a.freed){a.freed=true;unseat();}
@@ -177,12 +223,34 @@ export function venueSecurity({scene,physics,player,avatar,capsule,social,blocke
       const last=pickupPose(a.pickup,a.path,a.arrival);
       pose.facing=angle(last.facing,pose.facing,smooth(a.arrival,a.arrival+.69,a.t));
     }
+    // Turn back along the collision-tested flight path while getting up.
+    // This gives the player a clear first step, even on a short landing.
+    const recovery=a.t-a.arrival-(2.4+.72+.115*a.plan.level);
+    if(recovery>.78){
+      pose.facing=a.path.yaw+Math.PI*smooth(.78,1.5,recovery);
+      // A stall behind the landing can swallow the walking camera. Pick
+      // a clear sightline and first walking step once, on recovery.
+      a.returnYaw??=returnView(a.path);
+      player.yaw=a.returnYaw;
+    }
     Object.assign(player,pose);
-    if(done){end('me');return 0;}
+    if(done){
+      end('me');
+      if(a.dialog?.open){
+        // Auto-close isn't a voluntary break. Never interrupt the first
+        // step out of the landing with an offer or an interstitial.
+        const panel=a.dialog;
+        panel.dataset.escortLanded='true';
+        panel.addEventListener('close',()=>{delete panel.dataset.escortLanded;},{once:true});
+        panel.dispatchEvent(new Event('venue-landed'));
+        a.dialog.close();
+      }
+      return 0;
+    }
     return gait*dt;
   }
   function witness(m){
-    if(parties.has(m.id)||parties.size>=4||commentaryMode()!=='banter')return;
+    if(parties.has(m.id)||parties.size>=4)return;
     const [x,y,z]=m.origin;
     if(distance(player,{x,y,z})>32)return;
     const party=prepare(m.game,m);
@@ -209,7 +277,7 @@ export function venueSecurity({scene,physics,player,avatar,capsule,social,blocke
       if(near)feedback(key,options);
     };
     cue('escort-boots',a.t>=0);
-    cue('terrace-line',local&&a.t>.32,{key:a.cast.line});
+    cue('terrace-line',local&&a.t>.32&&commentaryMode()==='banter',{key:a.cast.line});
     cue('escort-grip',a.t>.87);
     cue('escort-tug',a.t>1.25);
     cue('escort-chair',a.origin.seated&&a.t>1.56);
@@ -231,11 +299,15 @@ export function venueSecurity({scene,physics,player,avatar,capsule,social,blocke
         a.t+=dt;
         if(a.t>a.arrival+4.72+.115*a.plan.level||a.t>.5&&!subject?.group.visible){end(id);continue;}
       }
-      if(a.caption&&a.dialog.open&&!a.caption.isConnected)a.dialog.append(a.caption);
+      // A late ranking response can re-render the underlying dialog.
+      if(a.dialog?.open){
+        if(!a.caption.isConnected)a.dialog.append(a.caption);
+        if(a.score&&!a.score.isConnected)a.dialog.append(a.score);
+      }
       if(!a.origin||!subject)continue;
       const t=a.t,path=a.path;
       const b=beats(t,a.arrival,a.plan.level,a.plan.guard);
-      if(a.caption)a.caption.hidden=t<.25||b.thrown>-.28;
+      if(a.caption)a.caption.hidden=commentaryMode()!=='banter'||t<.25||b.thrown>-.28;
       if(t<0)continue;
       effects(a,b,subject);
       resist(subject,t,b,a.plan.guard);

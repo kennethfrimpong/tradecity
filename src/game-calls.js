@@ -16,6 +16,7 @@ const normal={
   'ludo-home':['maya','relieved','Safe at home.','That one’s in!','Home sweet home.','One more safely in.','That piece is home.'],
   'ludo-last':['maya','excited','One to go!','Last one out!','Three in. One left.','Just the last piece now.'],
   'oware-chain':['maya','delighted','What a harvest!','Look at that sweep!','Several pits in one move.','A whole run of seeds!'],
+  'chess-mate':['maya','quietly decisive','Checkmate.','That’s mate.','The king has no escape.'],
   'chess-promotion':['maya','quietly impressed','Promotion.','Through to the last rank.','A new piece on the board.','The pawn breaks through.'],
   'dame-chain':['maya','surprised','Another jump!','What a run!','Multiple captures!','Straight into another jump.'],
   'dominoes-last':['maya','anticipating','One tile left.','Down to one.','Just one domino now.','One more to play.'],
@@ -91,7 +92,7 @@ export function gameAnnouncer(){
   return (event,has,now,random=Math.random,local=false,mode='normal',captions=false,language=commentaryLanguage())=>{
     if(mode==='off'||(!Object.hasOwn(normal,event)&&!parkEvents.has(event)))return;
     const kick=event==='ludo-sidekick'||event==='ludo-reverse';
-    const major=kick||event==='ludo-close'||event==='ludo-win'||event==='ludo-capture'||event==='ludo-bust';
+    const major=kick||event==='chess-mate'||event==='ludo-close'||event==='ludo-win'||event==='ludo-capture'||event==='ludo-bust';
     if(now<freeAt-(major?2850:0))return;
     const pack=(language==='en'?'':language+'-')+(mode==='normal'?'':'banter-');
     const id=pack+event;

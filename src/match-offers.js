@@ -62,6 +62,7 @@ export function afterMatch(game,multiplayer){
 export function mountCityOffers({canOffer,showPlans}){
   let ended=0;
   document.addEventListener('close',event=>{
+    if(event.target.dataset?.escortLanded)return;
     const marker=event.target.querySelector?.('.match-pitch[data-offer]');
     if(!marker||event.target.open)return;
     ended++;

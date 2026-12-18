@@ -1,3 +1,5 @@
+import {ludoScore} from './terrace-rules.js';
+import {boardView,ruleStrip} from './board-rules-ui.js';
 import { rollTray } from './ludo-dice-ui.js';
 import { ballPanel, dotsPanel, newGameStats } from './park-new-game-ui.js';
 import { h } from './business/kit.js';
@@ -27,14 +29,14 @@ export function createTableWatchUI({dialog,send,controls,onOpen,onClose,seedSoun
         game==='dots'?dotsPanel(state,null,noop):
         ballPanel(state,null,noop,{angle:0,power:50},animate,false);
       const score=index=>game==='oware'?state.score[index]+' banked':
-        game==='ludo'?state.tokens[index].filter(value=>value===56).length+'/4 home':
+        game==='ludo'?ludoScore(state,index)+(state.timedOut?'':' home'):
         game==='dominoes'?state.counts[index]+' tiles':
         game==='chess'?(index===0?'White':'Black'):game==='dame'?(index===0?'Ivory':'Green'):newGameStats(state)[index];
       content=h('div.rec-watch-board.rec-match',
         h('div.rec-match-lead',h('div.rec-score',names.map((name,index)=>h('div',{dataset:{turn:view.phase==='playing'&&index===state.turn}},
           h('small',name),h('strong',score(index)),state.clock?h('time.chess-clock',{dataset:{watchClock:index}}):null))),
         h('div.rec-turn',{'aria-live':'polite'},h('strong',status),state.last?.san&&h('span',state.last.san))),
-        h('div.rec-play-area',board),game==='ludo'&&h('div.ludo-controls',(!animate||!state.last?.launch)&&(state.dice?.length?state.dice:[state.die??state.last?.roll]).map(die=>ludoDie(die,false)),rollTray({pair:state.region==='NG',enabled:false,last:state.last,animate})));
+        h('div.rec-play-area',board),ruleStrip(game,state),game==='ludo'&&h('div.ludo-controls',(!animate||!state.last?.launch)&&(state.dice?.length?state.dice:[state.die??state.last?.roll]).map(die=>ludoDie(die,false)),rollTray({pair:state.region==='NG',enabled:false,last:state.last,animate})));
     }else content=h('p',{role:'status'},view?.reason??status);
     dialog.dataset.boardGame=game;
     dialog.dataset.tableView=String(Boolean(state));
@@ -44,6 +46,11 @@ export function createTableWatchUI({dialog,send,controls,onOpen,onClose,seedSoun
     else dialog.replaceChildren(
       recreationHeader(dialog,'Watching · Table '+table.station,table.name,'watch-title',controls?.()),
       section,h('footer.rec-footer',stop));
+    const actions=dialog.querySelector('.rec-head-actions');
+    const toggle=boardView(dialog,game);
+    const current=actions.querySelector('.board-toggle');
+    if(!toggle)current?.remove();
+    else if(!current)actions.prepend(toggle);
     tick();
   }
   function tick(){

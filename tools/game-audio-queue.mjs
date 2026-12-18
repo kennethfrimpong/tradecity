@@ -9,6 +9,7 @@ const all=JSON.parse(execFileSync(process.execPath,[
 const language=process.argv.find(arg=>arg.startsWith('--language='))?.slice(11);
 if(language&&!Object.hasOwn(languages,language))throw Error('Unknown audio language');
 const batches=[
+  ['Victory screens · Ludo and chess',/^(victory-|call-(?:[a-z]{2}-)?(?:banter-)?(?:chess-mate|ludo-win)-)/],
   ['Bouncer action effects',/^escort-/],
   ['Terrace spectators',/^game-crowd-/],
   ['Neighbourhood background details',/^scene-/],

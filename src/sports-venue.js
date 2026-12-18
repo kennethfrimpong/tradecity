@@ -224,8 +224,8 @@ export function createSportsVenue({dialog,game,drive,move,leave,again,bus,result
     finished=true;fx.stop();
     const win=state.winner===seat;
     const dnf=kart&&state.cars.every(c=>c.finish===null);
-    flourish(scene,dnf?'loss':state.winner===-1?'draw':win?'win':'loss');
-    const reel=resultMusic?.(dnf?'loss':state.winner===-1?'draw':win?'win':'loss');
+    const tone=dnf?'loss':state.winner===-1?'draw':win?'win':'loss';
+    if(tone!=='win')flourish(scene,tone);
     const panel=document.createElement('div');panel.className='sport-results';
     const order=standings(), place=order.findIndex(row=>row.i===seat)+1;
     const title=dnf?'Time’s up':state.winner===-1?'Draw':kart?
@@ -239,6 +239,8 @@ export function createSportsVenue({dialog,game,drive,move,leave,again,bus,result
       h('h2',title),h('strong',stats));
     const stamp=(!kart||state.cars[seat].finish!=null)?resultStamp(game):null;
     if(stamp)panel.append(stamp);
+    const reel=resultMusic?.(tone,{stats:order.map(({name,value,car})=>
+      [kart?(car.finish==null?'DNF':seconds(car.finish)):value+' pins',name])});
     if(reel)panel.append(reel);
     if(!kart)panel.append(h('div.frame-card',card.map((frame,i)=>h('div',h('small',i+1),h('b',frameText(frame)||'–')))));
     const list=h('ol');

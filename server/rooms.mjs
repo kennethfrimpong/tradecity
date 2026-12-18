@@ -465,7 +465,7 @@ async function worker() {
     stats.games[key]=(stats.games[key]??0)+1;
   }
   const verdict=venueVerdicts(send,huntCanSend);
-  const terrace=createTerraceGames(send,{verdict,boardAudio,audience,countGame,
+  const terrace=createTerraceGames(send,{verifyPreset:token=>checkBoutique(token,'house'),verdict,boardAudio,audience,countGame,
     physicalDice(input){
       const seed=randomBytes(4).readUInt32LE(),flick=diceFlick(input??[55,-25]);
       const {face,duration}=diceToss(seed,flick);

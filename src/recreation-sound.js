@@ -7,6 +7,10 @@ export function contactDelay(game,state){
 }
 
 export const gameEffects = {
+  'victory-ludo-stack':['One glossy resin Ludo counter dropping onto three stacked counters, a satisfying solid double clack with a little hollow table resonance. One impact right at the start, no crowd or music.',.65,{variants:2}],
+  'victory-ludo-slide':['Close foley of a small hard plastic playing counter skimming a varnished wooden board, a rising scrape then a sharp stop at half a second. No voices or music.',.7,{variants:2}],
+  'victory-ludo-crowd':['Four friends around an outdoor Ludo table burst into delighted laughter, a quick high five and two cheers, fading out. Natural phone-distance perspective. No words or music.',2.25,{variants:2}],
+  'victory-chess-tip':['A weighted ebony chess king tips on a thick walnut chessboard, a deep wooden knock followed by a short rolling wobble and stillness. Quiet room, no music or voices.',1.25,{variants:2}],
   'escort-boots':['Two security staff approach in heavy rubber-soled boots. Four quick offset footfalls on outdoor tiles, dry and close. No speech, no music.',.92,{variants:3}],
   'escort-grip':['Two hands grab sturdy jacket sleeves in quick succession, close tactile cotton bunching and a sharp cloth snap. No voices.',.54,{variants:3}],
   'escort-tug':['Brief burst of struggling fabric, a tight sleeve tugged twice with a buckle rattle, dry close foley. No voices.',.7,{variants:3}],

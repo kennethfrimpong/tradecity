@@ -63,7 +63,7 @@ export function arenaSession({station,dialog,send,room,connected,release,launch,
     const top=over?state.results[0]:null;
     const result=over&&arenaResult(kind,state.results,state.seat);
     const title=over?top.dnf?'No finishers':result.draw?'Draw':state.names[top.i]+' wins':name;
-    dialog.replaceChildren(h('section.arena-sheet',
+    dialog.replaceChildren(h('section.arena-sheet',{dataset:{finished:String(!!over)}},
       h('header',h('small',over?name:state?'Room  '+(room()?.code||''):'1 – '+capacity+' players'),exit),
       h('div.arena-card-title',h('div',h('h2',{id:'park-event-title'},title),h('p',desc)),gameArt(kind)),
       list||h('details.arena-rules',h('summary','How to play'),h('p',station.rules)),status?h('p',{role:'status'},status):null,
@@ -80,9 +80,10 @@ export function arenaSession({station,dialog,send,room,connected,release,launch,
       finished=state.round;
       if(state.seat>=0){
         const {outcome}=result;
-        flourish(dialog,outcome);
+        if(outcome!=='win')flourish(dialog,outcome);
         stamp=state.results.some(row=>row.i===state.seat&&!row.dnf)?resultStamp(kind):null;
-        reel=resultMusic?.(outcome);
+        reel=resultMusic?.(outcome,{stats:rows.map(({i,score,dnf,time})=>
+          [dnf?'DNF':kind==='boat'?time.toFixed(2)+' s':score+' pts',i===state.seat?'You':state.names[i]])});
       }
     }
     // A standings response can redraw the card during the walk to the aisle.

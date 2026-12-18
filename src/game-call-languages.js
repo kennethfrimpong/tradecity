@@ -21,6 +21,7 @@ ludo-block|¡Bloqueo!|Paso cerrado.|No hay paso.|Camino cerrado.|Vuelve mañana.
 ludo-home|¡En casa!|Ficha a salvo.|¡Llegó la ficha!|Una más a salvo.|¡Encontraste la dirección!|¿Qué tal el paseo?|¡Por fin en casa!|¿Tomaste el camino largo?
 ludo-last|¡Queda una!|¡La última ficha!|Falta una ficha.|Tres dentro.|Sin presión, ¿eh?|No te duermas.|¿Ya ves la meta?|No celebres aún.
 oware-chain|¡Varias capturas!|¡Gran cosecha!|¡Capturas en cadena!|Deja algo para mañana.|¿Te llevas el tablero?|¿Necesitas otro cuenco?
+chess-mate|Jaque mate.|Es mate.|El rey no tiene salida.|¿Quién lo vio venir?|¡Un taxi para el rey!|Se acabaron las casillas, jefe.
 chess-promotion|¡Promoción!|¡Peón coronado!|Peón al final.|Ese peón tenía planes.|¡Qué rápido ascienden!|¡De peón a jefe!
 dame-chain|¡Salto múltiple!|¡Otra captura!|¡Saltos seguidos!|¡Déjale alguna!|¿Liquidación total?|¡Qué prisa!
 dominoes-last|¡Una ficha!|¡Solo queda una!|Última ficha en mano.|¿Ya sudan las manos?|Qué poco pesa eso.|¿La escondemos?
@@ -59,6 +60,7 @@ ludo-block|Barrage !|Passage fermé.|Route barrée !|Impossible de passer.|Revie
 ludo-home|À l’abri !|Le pion est rentré.|Pion sauvé !|Un pion de plus à la maison.|Tu as retrouvé l’adresse !|Belle balade ?|Tu as trouvé l’adresse !|Tu as fait un détour ?
 ludo-last|Encore un !|Dernier pion !|Encore un pion !|Trois à la maison.|Pas de pression.|Ne t’endors pas.|Tu vois le bout ?|Pas si vite !
 oware-chain|Prises en série !|Belle récolte !|Plusieurs prises !|Laisse-nous une graine.|Tu prends aussi le plateau ?|Il te faut un autre bol ?
+chess-mate|Échec et mat.|C’est mat.|Le roi est coincé.|Tu l’as vu venir ?|Un taxi pour le roi !|Plus de cases, chef.
 chess-promotion|Promotion !|Le pion est promu.|Le pion se transforme.|Il avait de l’ambition.|Quelle carrière !|Déjà chef ?
 dame-chain|Prises multiples !|Encore une prise !|Sauts en série !|Laisse-lui un pion !|Tout doit disparaître ?|Tu es pressé ?
 dominoes-last|Un domino !|Il n’en reste qu’un !|Dernier domino.|Ça transpire déjà ?|La main est légère.|On te le garde ?
@@ -97,6 +99,7 @@ ludo-block|Bloqueio!|Passagem fechada.|Caminho fechado.|Ninguém passa.|Volte am
 ludo-home|Em casa!|Peça a salvo.|Chegou em casa!|Mais uma a salvo.|Achou o endereço!|Gostou do passeio?|Até que chegou!|Foi pelo caminho mais longo?
 ludo-last|Falta uma!|Última peça!|Só mais uma.|Três em casa.|Sem pressão, viu?|Não dorme agora!|Tá vendo a chegada?|Nada de comemorar ainda.
 oware-chain|Várias capturas!|Bela colheita!|Capturas em série!|Deixa uma semente!|Vai levar o tabuleiro?|Quer outra tigela?
+chess-mate|Xeque-mate.|É mate.|O rei não tem saída.|Quem viu essa chegando?|Um táxi pro rei!|Acabaram as casas, chefe.
 chess-promotion|Promoção!|Peão promovido!|Peão na última fileira.|Esse peão tinha planos.|Subiu na vida!|Já virou chefe?
 dame-chain|Captura em série!|Mais um salto!|Saltos em sequência!|Deixa uma peça!|É liquidação?|Que pressa!
 dominoes-last|Uma peça!|Só falta uma!|Último dominó.|Tá suando já?|Que mão leve!|Mão leve, hein?
@@ -135,6 +138,7 @@ ludo-block|Blockade!|Weg gesperrt.|Kein Durchkommen.|Hier ist zu.|Versuch’s mo
 ludo-home|Im Ziel!|Sicher angekommen.|Eine mehr im Ziel.|Angekommen!|Adresse gefunden!|Schöner Ausflug?|Endlich da!|Den Umweg genommen?
 ludo-last|Noch eine!|Die letzte Figur!|Drei sind drin.|Eine fehlt noch.|Bloß kein Druck.|Nicht einschlafen!|Ziel schon in Sicht?|Noch nicht feiern!
 oware-chain|Mehrfachfang!|Reiche Ernte!|Mehrere Mulden geleert!|Lass uns ein Korn übrig.|Nimm doch gleich das Brett!|Noch eine Schüssel?
+chess-mate|Schachmatt.|Das ist matt.|Der König sitzt fest.|Wer hat das kommen sehen?|Ein Taxi für den König!|Keine Felder mehr, Chef.
 chess-promotion|Umwandlung!|Bauer umgewandelt.|Der Bauer ist durch.|Der hatte große Pläne.|Steile Karriere!|Schon befördert?
 dame-chain|Mehrfachsprung!|Noch ein Sprung!|Sprungserie!|Lass einen Stein übrig!|Alles muss raus?|Ganz schön eilig!
 dominoes-last|Ein Stein!|Noch ein Stein!|Letzter Dominostein.|Schon nervös?|Leichtes Gepäck.|Noch was im Ärmel?
@@ -173,6 +177,7 @@ ludo-block|रास्ता बंद!|नाकाबंदी!|कोई न
 ludo-home|घर पहुँची!|गोटी सुरक्षित है।|एक और घर पर!|गोटी पहुँच गई।|पता मिल गया!|कैसी रही सैर?|आखिर पहुँच ही गए!|लंबा रास्ता लिया था?
 ludo-last|एक बाकी!|आखिरी गोटी!|तीन घर पर।|बस एक गोटी बची है।|कोई दबाव नहीं है।|अब सो मत जाना!|मंज़िल दिख रही है?|अभी जश्न मत मनाओ।
 oware-chain|कई खाने जीते!|बढ़िया फसल!|कई बीज एक साथ!|एक बीज छोड़ दो!|बोर्ड भी ले जाओ।|एक और कटोरी चाहिए?
+chess-mate|शह और मात।|मात हो गई।|राजा के पास कोई रास्ता नहीं है।|किसने सोचा था ऐसा होगा?|राजा के लिए टैक्सी बुलाओ!|खाने खत्म, बॉस।
 chess-promotion|पदोन्नति!|प्यादा आगे बढ़ा!|प्यादा आखिरी कतार में।|इरादे तो बड़े थे।|क्या तरक्की है!|सीधे अफ़सर बन गए?
 dame-chain|कई गोटियाँ कटीं!|एक और छलांग!|लगातार छलाँगें!|एक तो छोड़ दो!|सब बेच रहे हो क्या?|इतनी जल्दी?
 dominoes-last|एक टाइल!|बस एक बची!|हाथ में एक टाइल।|पसीना आ रहा है?|हाथ हल्का लग रहा है।|हाथ अब हल्का है?
@@ -211,6 +216,7 @@ ludo-block|封路！|前方封锁！|此路不通！|谁也过不去。|明天�
 ludo-home|到家了！|安全抵达。|又到了一枚！|这枚安全了。|总算认路了！|风景不错吧？|可算到了！|绕远路了吧？
 ludo-last|还剩一枚！|最后一枚！|三枚到家！|还差最后一个。|别紧张啊。|可别睡着了！|看见终点了吧？|先别急着庆祝。
 oware-chain|连续收获！|大丰收！|连收好几格！|留一颗吧！|棋盘也带走吧。|再给你拿个碗？
+chess-mate|将死！|绝杀！|国王无路可走了。|谁能想到这一步？|给国王叫辆车吧！|没格子了，老板。
 chess-promotion|升变！|小兵升变！|兵到底线了。|这小兵有想法。|升职真快！|这就当上领导了？
 dame-chain|连续跳吃！|又吃一枚！|连跳得手！|给人留一枚吧！|清仓大甩卖？|这么赶时间？
 dominoes-last|还剩一张！|最后一张！|手里只剩一张。|手心出汗了吧？|手里挺轻啊。|还有藏起来的吗？

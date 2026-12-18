@@ -26,6 +26,7 @@ const huntSounds = {
   'all-sticks':[[0,67,.15,.16,'triangle'],[.08,74,.17,.14,'triangle'],[.15,79,.21,.13],[.22,86,.35,.11],[.22,74,.32,.08]],
 };
 const feedbackSounds = {
+  'victory-ludo-stack':[[0,79,.08,.16,'triangle',51],[.032,89,.068,.08,'triangle',65],[.008,46,.24,.16,'sine',30]],
   'escort-grip':[[0,48,.068,.046,'triangle',42],[.093,44,.09,.05,'triangle',35]],
   'escort-tug':[[0,46,.15,.038,'triangle',39],[.19,55,.1,.029,'triangle',42]],
   'escort-chair':[[0,55,.185,.024,'triangle',61],[.09,55,.22,.018,'triangle',44]],

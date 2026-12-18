@@ -1,3 +1,4 @@
+import {ludoReport} from './ludo-report.js';
 import {resultStamp} from './daily-games-ui.js';
 import {venueResult} from './venue-show.js';
 import {gameArt} from './game-art.js';
@@ -75,19 +76,26 @@ export function resultPresenter(playMusic) {
       playMusic?.(tone);
     }
     if(reveal){
+      if(game==='chess'&&detail==='Checkmate'&&tone==='win')story?.cue?.('game-call',{call:'chess-mate'});
       stamp=game?resultStamp(game):null;
-      hero=matchReveal(tone,title,detail);
-      hero.dataset.game=game;
-      reel=game?venueResult(game,tone,{...story,look:story?.look??playerLook()??0}):null;
-      const label={ludo:'Ludo · Home stretch',chess:'Chess · Final position',oware:'Mancala · Seed count',golf:'Lakeside · Clubhouse',hide_and_seek:'City Hunter · Hunt report','eight-ball':'8-Ball · Rack complete',dame:'Checkers · Final board',hedge_maze:'Maze · Finish line',pilolo:'Pilolo · Search report'}[game];
-      if(label)hero.prepend(h('strong.result-sport',label));
+      reel=game?venueResult(game,tone,{...story,stats,detail,title,look:story?.look??playerLook()??0}):null;
+      if(!story?.results){
+        hero=matchReveal(tone,reel?'Match report':title,detail,!reel);
+        hero.dataset.game=game;
+        const label={ludo:'Ludo · Home stretch',chess:'Chess · Final position',oware:'Mancala · Seed count',golf:'Lakeside · Clubhouse',hide_and_seek:'City Hunter · Hunt report','eight-ball':'8-Ball · Rack complete',dame:'Checkers · Final board',hedge_maze:'Maze · Finish line',pilolo:'Pilolo · Search report'}[game];
+        if(label)hero.prepend(h('strong.result-sport',label));
+      }
       offer=afterMatch(game,ranked&&game!=='pilolo'&&game!=='maze');
       prompt=tone==='win'?guestWinPrompt():null;
       const current=hero;
-      requestAnimationFrame(()=>flourish(current.closest('dialog'),tone));
+      if(!reel&&!story?.results)requestAnimationFrame(()=>flourish(current.closest('dialog'),tone));
     }
-    const standings=rankStats(board,rank,ranked,rankLabel);
-    return markAdBreak(h('section.match-result',{dataset:{tone},'aria-label':title},
+    const standings=story?.preset?[[story.preset.name,'Custom · Unranked']]:rankStats(board,rank,ranked,rankLabel);
+    if(game==='ludo'&&story?.results){
+      const report=ludoReport({story,stats,standings,actions,offer,stamp,prompt,note,detail,castLooks});
+      return markAdBreak(h('section.match-result.ludo-final',{dataset:{tone,reveal},'aria-label':'Ludo results'},reel,report),round,game);
+    }
+    return markAdBreak(h('section.match-result',{dataset:{tone,reveal},'aria-label':title},
       hero,reel,
       h('div.match-result-body',
         h('dl.match-result-stats',[...stats,...standings].map(([value,label])=>h('div',h('dt',label),h('dd',value)))),
@@ -96,11 +104,11 @@ export function resultPresenter(playMusic) {
   };
 }
 
-export function matchReveal(tone,title,detail) {
+export function matchReveal(tone,title,detail,animate=true) {
   const motion=!matchMedia('(prefers-reduced-motion: reduce)').matches;
   const win=tone==='win'||tone==='complete';
   const colors=['#FF62A1','#FFD65E','#6FF0EB','#A3F19D','#B9A4FF'];
-  const effect=motion?h('div.match-finale',{'aria-hidden':'true',dataset:{effect:win?'confetti':tone}},
+  const effect=motion&&animate?h('div.match-finale',{'aria-hidden':'true',dataset:{effect:win?'confetti':tone}},
     win?Array.from({length:38},(_,i)=>h('i',{style:
       `--x:${(i*37)%100}%;--lag:${(i%8)*45}ms;--spin:${i*47}deg;--drift:${(i%9-4)*17}px;--paper:${colors[i%colors.length]}`})):
       [h('i'),h('i')]):null;

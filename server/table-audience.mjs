@@ -75,7 +75,7 @@ export function createTableAudience(send, {isolated=()=>false, now=Date.now}={})
     const seats=match.people.map((p,i)=>match.physicalSeats?.get(p)??i);
     for(let i=0;i<layouts.get(matchId(match)).seats;i++)if(!seats.includes(i))seats.push(i);
     const packet={t:'chair-pieces',table:matchId(match),seat:seats[last?.seat],first:seats[0],
-      state:{game,region:state.region,revision,last,winner:state.winner,tokens,board,pits,chain,edges,owners,top,market}};
+      state:{game,region:state.region,...(state.preset?{preset:{stars:state.preset.stars}}:{}),revision,last,winner:state.winner,tokens,board,pits,chain,edges,owners,top,market}};
     packets.set(match,{state,revision,packet});
     return packet;
   }

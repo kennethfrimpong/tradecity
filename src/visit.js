@@ -1765,7 +1765,7 @@ function updateCamera(dt, first = false) {
   if(watch){
     const portrait=width<=720&&height>width;
     const panel=watching?watchDialog:terraceDialog.open?terraceDialog:parkEventDialog;
-    const layout='watch:'+watch.tableId+':'+watching+':'+width+':'+height;
+    const layout='watch:'+watch.tableId+':'+watching+':'+panel.dataset.boardMode+':'+width+':'+height;
     if(layout!==cameraLayout){
       cameraLayout=layout;
       const activePanel=panel;
@@ -2333,7 +2333,7 @@ async function run(profile, openVoice, health) {
       resetInputs();atlas?.manual();
       if(seated?.spot.tableId){social.chairAction?.({t:'chair-leave'});seated=null;player.pose=0;}
     }});
-  initVenue({feedback:audio.feedback,escort:securityCrew.escort,reactTo:securityCrew.react,look:()=>profile?.look});
+  initVenue({feedback:audio.feedback,escort:securityCrew.escort,reactTo:securityCrew.react,appearance:()=>({look:profile?.look,extras:profile?.extras,outfit:boutique?.equipped?.outfit})});
   const humanAudience=(x,z)=>social.info()?.others.filter(o=>{
     if(!o.at||Math.abs(o.at[1])>=1.4)return false;
     const distance=Math.hypot(o.at[0]-x,o.at[2]-z);
