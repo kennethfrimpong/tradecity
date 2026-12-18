@@ -1,0 +1,36 @@
+:is(.rec-dialog,dialog,.venue-toast) .ludo-reel{display:grid;background:#15122e;color:white;gap:0}
+:is(.rec-dialog,dialog,.venue-toast) .ludo-reel canvas{display:block;width:100%;aspect-ratio:16/9}
+:is(dialog,.venue-toast) .reel-tools{display:flex;padding:7px 9px;gap:6px;flex-wrap:wrap}
+:is(dialog,.venue-toast) .reel-tools button{border-radius:9px;min-height:44px;border:1px solid #70648d;background:#282448;color:#fff;flex:1 1 auto;font:750 13px/1.12 var(--tc-body);padding:7px}
+:is(dialog,.venue-toast) .reel-tools button:nth-child(2){background:#ffda53;color:#171129;border-color:#ffda53}
+:is(dialog,.venue-toast) .reel-tools button:disabled{opacity:.52}
+:is(.rec-dialog,dialog,.venue-toast) .ludo-reel [role=status]{font:650 13px/1.45 var(--tc-body);text-align:center;min-height:1.6em;padding:0 6px 4px}
+dialog .match-result:has(.ludo-reel) .match-result-hero{padding:10px 8px;gap:3px}
+dialog .match-result:has(.ludo-reel) .match-result-hero :is(.match-result-icon,.result-sport){display:none}
+dialog .match-result:has(.ludo-reel) h2{font-size:25px}
+#terrace-dialog[data-board-game=ludo] .match-result-stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+#terrace-dialog[data-board-game=ludo] .match-result-stats>div{padding:7px;display:grid;align-content:center}
+#terrace-dialog[data-board-game=ludo] .match-result-stats dt{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#terrace-dialog[data-board-game=ludo] .match-result-stats>div:nth-child(n+5){grid-column:span 2}
+#terrace-dialog[data-board-game=ludo] .match-result-stats>div:nth-child(5):last-child{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center}
+#terrace-dialog[data-board-game=ludo] .match-result-stats>div:nth-child(n+5) dd{font-size:13px}
+#terrace-dialog[data-board-game=ludo] .match-result-actions button{font-size:13px;white-space:nowrap}
+.venue-toast {position:fixed;z-index:110;inset:calc(68px + env(safe-area-inset-top)) 14px auto auto;width:min(310px,75vw);border-radius:13px;color:#fff;background:#15122e;border:1px solid #ffcf5290;box-shadow:0 8px 25px #09041a60;overflow:hidden;font:700 13px/1.25 system-ui,sans-serif}
+.venue-toast>header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 0 0 12px;color:#ffe19a;background:#221f37}
+.venue-toast button{background:transparent;color:#fff;border:none;min-height:40px;padding:7px 10px;font:inherit;cursor:pointer}
+.venue-toast header button{width:42px;font-size:21px}
+.venue-toast .reel-tools[hidden]{display:none}
+.venue-toast .venue-replays{display:flex;overflow-x:auto}
+.venue-toast .venue-replays button{white-space:nowrap}
+dialog .venue-toast {position:static;margin:6px auto 10px;width:min(100%,390px);box-shadow:none}
+dialog .venue-solo{position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);z-index:80;width:min(86vw,460px,110vh);border-radius:16px;overflow:hidden;box-shadow:0 12px 75px #000a;pointer-events:auto}
+dialog .venue-solo>button{position:absolute;top:6px;right:6px;width:42px;height:42px;background:#100f26ed;color:white;border:1px solid #ffffff55;border-radius:50%;font:24px/1 system-ui}
+dialog :is(.sport-results,.arena-sheet) .ludo-reel{width:min(100%,410px);margin:5px auto}
+dialog .ludo-reel canvas[hidden]{display:none}
+dialog.venue-observing[open]{opacity:1!important;position:fixed!important;inset:0!important;transform:none!important;width:100vw!important;height:100dvh!important;max-width:none!important;max-height:none!important;margin:0!important;background:transparent!important;padding:0!important;border:none!important;outline:none!important;box-shadow:none!important;backdrop-filter:none!important}
+dialog.venue-observing::backdrop{background:transparent!important;backdrop-filter:none!important}
+dialog.venue-observing>:not(.venue-caption){visibility:hidden!important;pointer-events:none!important}
+dialog.venue-observing>.venue-caption{position:fixed;inset:auto 12px max(9vh,40px);width:fit-content;max-width:min(85vw,580px);margin:auto;background:#100f26e8;color:#fff6dd;text-align:center;border-left:4px solid #ffcc55;border-radius:5px;padding:10px 16px;font:750 clamp(14px,2.3vw,20px)/1.4 system-ui}
+body.escort-in-progress :is(.visit-hud,#say-layer,.minimap,.venue-toast,.say-bubble){visibility:hidden!important}
+
+dialog.venue-observing>.venue-caption[hidden]{display:none!important}

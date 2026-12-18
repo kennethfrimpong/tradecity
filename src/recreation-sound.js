@@ -7,6 +7,15 @@ export function contactDelay(game,state){
 }
 
 export const gameEffects = {
+  'escort-boots':['Two security staff approach in heavy rubber-soled boots. Four quick offset footfalls on outdoor tiles, dry and close. No speech, no music.',.92,{variants:3}],
+  'escort-grip':['Two hands grab sturdy jacket sleeves in quick succession, close tactile cotton bunching and a sharp cloth snap. No voices.',.54,{variants:3}],
+  'escort-tug':['Brief burst of struggling fabric, a tight sleeve tugged twice with a buckle rattle, dry close foley. No voices.',.7,{variants:3}],
+  'escort-chair':['Wooden outdoor dining chair creaks as the weight comes off it, feet scrape briefly on stone and settle. No voices.',.74,{variants:3}],
+  'escort-scuff':['Rubber sneakers slipping and dragging over gritty pavement in short resisting steps. Dry outdoor foley.',.68,{variants:3}],
+  'escort-heave':['Two adults exerting effort together on one short lift, nonverbal breathy exertion, playful, no speech or music.',.48,{variants:3}],
+  'escort-throw':['Fast rush of clothing through air, light flapping jacket, a quick rising then falling swoosh without impact.',.78,{variants:3}],
+  'escort-land':['Single slapstick seated landing on hard ground, low padded thump, then a short shoe skid and loose dust scattering. No voices.',.84,{variants:4}],
+  'escort-crowd':['Several adults gasp then break into spontaneous amused laughter and a few claps outdoors. No speech or music.',2.1,{variants:4}],
   'game-chess-piece':['One close, soft wooden chess piece set on a varnished wooden board, outdoors, short dry tick, no voice or music.',.6,{variants:3}],
   'game-oware-seeds':['A quick scattering of hard dry seeds into the carved wooden cups of a Ghanaian Oware board, light overlapping clacks, close mic, no voices or music.',1.1,{variants:3}],
   'game-ludo-dice':['A small single dice rattles in a hand and bounces twice on a flat hard table, close, dry, no voice or music.',1.2,{variants:2}],

@@ -135,7 +135,36 @@ const opposite=ludoTrack.map(([x,y])=>{
   if((x===6||x===8)&&(y<6||y>8))return ludoTrack.findIndex(([u,v])=>u===14-x&&v===y);
   return -1;
 });
-export function ludoMoves(state) {
+export const ludoRegion=value=>value==='NG'?'NG':'GH';
+
+// A quick simulation filters out first moves that strand a usable second die.
+// The published dice never come from a client. Players only select the order.
+function pairOptions(state){
+  const plans=[];
+  for(const die of new Set(state.dice)){
+    const remaining=state.dice.slice();
+    remaining.splice(remaining.indexOf(die),1);
+    for(const move of singleMoves({...state,die})){
+      const tokens=state.tokens.map(row=>row.slice());
+      const returns=ludoCaptures(state,move.destination);
+      for(const r of returns)tokens[r.seat][r.index]=-1;
+      tokens[state.turn][move.index]=returns.length?goal:move.destination;
+      const complete=tokens[state.turn].every(p=>p===goal);
+      const both=complete||!remaining.length||singleMoves({...state,tokens,die:remaining[0]}).length>0;
+      plans.push({die,move,both});
+    }
+  }
+  return plans.some(p=>p.both)?plans.filter(p=>p.both):plans;
+}
+export function playableDice(state){
+  return state.region==='NG'&&state.dice?.length?[...new Set(pairOptions(state).map(p=>p.die))]:[];
+}
+export function ludoMoves(state){
+  if(state.region!=='NG')return singleMoves(state);
+  if(!state.dice?.length)return [];
+  return pairOptions(state).filter(p=>p.die===state.die).map(p=>p.move);
+}
+function singleMoves(state) {
   if (!state.die) return [];
   const me=state.turn, enemies=new Map(),walls=new Set();
   for(const [seat,row] of state.tokens.entries()){
@@ -160,14 +189,14 @@ export function ludoMoves(state) {
       const cell=shared(p);
       if(walls.has(cell)){clear=false;break;}
       const target=opposite[cell],across=(target-me*13+52)%52;
-      if(target>=0&&across<homeAt&&solitary(target)&&!pieces.includes(across)){
+      if(state.region!=='NG'&&target>=0&&across<homeAt&&solitary(target)&&!pieces.includes(across)){
         moves.push({index,destination:across,side:p});
       }
     }
     // Only offer a detour if there really is a forward destination to choose.
     if(clear)moves.unshift({index,destination});else moves.length=0;
     const back=progress-state.die;
-    if(progress<homeAt&&back>=0&&solitary(shared(back))&&!pieces.includes(back)){
+    if(state.region!=='NG'&&progress<homeAt&&back>=0&&solitary(shared(back))&&!pieces.includes(back)){
       let open=true;
       for(let p=progress-1;p>=back;p--)if(walls.has(shared(p)))open=false;
       if(open)moves.push({index,destination:back,reverse:true});
@@ -196,6 +225,14 @@ export function endTimedLudo(round){
 }
 
 function nextLudo(state) {
+  if(state.region==='NG'){
+    state.die=playableDice(state)[0]??null;
+    if(state.die!==null)return;
+    state.dice=[];
+    if(!state.doubleSix)state.turn=(state.turn+1)%state.tokens.length;
+    state.doubleSix=false;
+    return;
+  }
   if (state.die !== 6 || state.sixes >= 3) {
     state.turn = (state.turn + 1) % state.tokens.length;
     state.sixes = 0;
@@ -208,6 +245,7 @@ function nextLudo(state) {
 // capture is a separate decision, even when just one piece can move.
 export function forcedLudoMove(state){
   if(state.game!=='ludo'||!state.die||state.winner!==null)return null;
+  if(playableDice(state).length>1)return null;
   const choices=ludoMoves(state), first=choices[0];
   if(!first||choices.some(m=>m.destination!==first.destination||m.reverse!==first.reverse||m.side!==first.side||state.tokens[state.turn][m.index]!==state.tokens[state.turn][first.index]))return null;
   return {kind:'token',index:first.index,reverse:!!first.reverse};
@@ -219,7 +257,7 @@ export function ludoTravel(last){
 }
 export function ludoDuration(last){
   if(!last)return 0;
-  if(last.index===undefined)return (last.launch?.duration??1150)+230;
+  if(last.index===undefined)return Math.max(last.launch?.duration??1150,last.secondLaunch?.duration??0)+230;
   const travel=ludoTravel(last);
   return travel+(last.captured||last.home?560:0)+155;
 }
@@ -229,7 +267,7 @@ export function ludoCaptures(state,destination) {
   const owner=state.turn;
   if(destination<0||destination>=homeAt)return [];
   const cell=(destination+owner*13)%52;
-  if(safe.has(cell))return [];
+  if(state.region!=='NG'&&safe.has(cell))return [];
   const returns=[];
   state.tokens.forEach((pieces,seat)=>{
     if(seat===owner)return;
@@ -245,6 +283,15 @@ function moveLudo(state, move, roll) {
   if (move.kind === 'roll' && state.die === null) {
     const toss=roll();
     state.die=typeof toss==='number'?toss:toss.face;
+    if(state.region==='NG'){
+      const other=roll();
+      state.dice=[state.die,typeof other==='number'?other:other.face];
+      state.doubleSix=state.dice.every(d=>d===6);
+      state.last={seat:state.turn,roll:state.die,pair:state.dice.slice(),launch:toss.launch,secondLaunch:other.launch};
+      nextLudo(state);
+      if(!state.die)state.last.skipped=true;
+      return true;
+    }
     const six = state.die === 6;
     if (six) state.sixes++;
     else state.sixes = 0;
@@ -257,7 +304,8 @@ function moveLudo(state, move, roll) {
     }
     return true;
   }
-  const choice = move.kind === 'token' && ludoMoves(state).find(option => option.index === move.index && Boolean(option.reverse)===(move.reverse===true)&&option.side===move.side);
+  const die=state.region==='NG'&&move.die!==undefined?move.die:state.die;
+  const choice = move.kind === 'token' && ludoMoves({...state,die}).find(option => option.index === move.index && Boolean(option.reverse)===(move.reverse===true)&&option.side===move.side);
   if (!choice) return false;
   const { index, destination } = choice;
   const owner = state.turn;
@@ -265,16 +313,21 @@ function moveLudo(state, move, roll) {
   const returns=ludoCaptures(state,destination);
   const captured=returns.length;
   for(const item of returns)state.tokens[item.seat][item.index]=-1;
-  state.tokens[owner][index] = destination;
-  state.last = { seat: owner, index, from, to: destination, roll: state.die, captured, returns, capturedSeats:returns.map(r=>r.seat), ...(choice.side!=null?{side:choice.side}:{}), home: destination === goal };
+  const banked=state.region==='NG'&&captured>0;
+  if(state.region==='NG'){
+    state.dice.splice(state.dice.indexOf(die),1);
+  }
+  state.tokens[owner][index] = banked?goal:destination;
+  state.last = { seat: owner, index, from, to: destination, roll: die, ...(banked?{banked:true}:{}), captured, returns, capturedSeats:returns.map(r=>r.seat), ...(choice.side!=null?{side:choice.side}:{}), home: banked||destination === goal };
   if (state.tokens[owner].every(progress => progress === goal)) {
     state.die = null;
+    if(state.region==='NG')state.dice=[];
     state.winner = owner;
   } else nextLudo(state);
   return true;
 }
 
-export function newTableGame(game, seats, startTime, difficulty) {
+export function newTableGame(game, seats, startTime, difficulty, region) {
   const round = { game, turn: 0, winner: null, last: null, revision: 0 };
   if (difficulty !== undefined) round.difficulty = npcLevel(difficulty);
   if(game==='chess')return {...round,chess:new Chess(),clock:startTime===undefined?null:{since:startTime,remaining:[chessClockMs,chessClockMs]}};
@@ -282,7 +335,7 @@ export function newTableGame(game, seats, startTime, difficulty) {
     const pits = Array(12).fill(4);
     return { ...round, pits, score: [0, 0], positions: new Map([[[0, ...pits].join(','), 1]]) };
   }
-  return { ...round, tokens: Array.from({ length: seats }, () => Array(4).fill(-1)), die: null, sixes: 0 };
+  return { ...round, region:ludoRegion(region), ...(region==='NG'?{dice:[]}:{}), tokens: Array.from({ length: seats }, () => Array(4).fill(-1)), die: null, sixes: 0 };
 }
 
 export function tableMove(state, seat, move, roll, time=Date.now()) {
@@ -373,16 +426,17 @@ export function npcTableMove(state, random = Math.random) {
   if (state.chess) return chessBot(state.chess,level,random);
   if (state.game === 'oware') return owareBot(state,level,random);
   if (state.die === null) return {kind:'roll'};
-  const choices = ludoMoves(state);
-  const token=choice=>({kind:'token',index:choice?.index,...(choice?.reverse?{reverse:true}:{}),...(choice?.side!=null?{side:choice.side}:{})});
+  const choices = state.region==='NG'?pairOptions(state).map(({move,die})=>({...move,die})):ludoMoves(state);
+  const token=choice=>({kind:'token',...(choice?.die?{die:choice.die}:{}),index:choice?.index,...(choice?.reverse?{reverse:true}:{}),...(choice?.side!=null?{side:choice.side}:{})});
   if (level === 'easy') return token(choices[Math.floor(random()*choices.length)]);
   const ranked = rankBotMoves(choices, ({destination}) => {
+    if(state.region==='NG'&&ludoCaptures(state,destination).length)return 12;
     if (destination === goal) return 10;
     if (destination === 0) return 5;
     if (level === 'medium') return 0;
     if (destination >= homeAt) return 4;
     const cell = (destination + state.turn * 13) % 52;
-    if (safe.has(cell)) return 3 + destination / 52;
+    if (state.region!=='NG'&&safe.has(cell)) return 3 + destination / 52;
     let rank = destination / 52;
     state.tokens.forEach((pieces,seat) => {
       if (seat === state.turn) return;

@@ -1,3 +1,4 @@
+import {venueResult} from './venue-show.js';
 import {gameArt} from './game-art.js';
 import {gameSettings,rankButton,rankStats} from './competition.js';
 import {afterMatch} from './match-offers.js';
@@ -63,8 +64,8 @@ function guestWinPrompt(){
 }
 
 export function resultPresenter(playMusic) {
-  let shown, hero, round, prompt,offer;
-  return (key,{tone,title,detail,stats=[],rank,ranked,board,rankLabel='Worldwide this week',actions=[],note,game})=>{
+  let shown, hero, round, prompt,offer,reel;
+  return (key,{tone,title,detail,stats=[],rank,ranked,board,rankLabel='Worldwide this week',actions=[],note,game,story})=>{
     const reveal=shown!==key;
     if(reveal){
       shown=key;
@@ -75,6 +76,7 @@ export function resultPresenter(playMusic) {
     if(reveal){
       hero=matchReveal(tone,title,detail);
       hero.dataset.game=game;
+      reel=game?venueResult(game,tone,{...story,look:story?.look??playerLook()??0}):null;
       const label={ludo:'Ludo · Home stretch',chess:'Chess · Final position',oware:'Mancala · Seed count',golf:'Lakeside · Clubhouse',seek:'City Hunter · Hunt report','eight-ball':'8-Ball · Rack complete',dame:'Checkers · Final board',maze:'Maze · Finish line',pilolo:'Pilolo · Search report'}[game];
       if(label)hero.prepend(h('strong.result-sport',label));
       offer=afterMatch(game,ranked&&game!=='pilolo'&&game!=='maze');
@@ -84,7 +86,7 @@ export function resultPresenter(playMusic) {
     }
     const standings=rankStats(board,rank,ranked,rankLabel);
     return markAdBreak(h('section.match-result',{dataset:{tone},'aria-label':title},
-      hero,
+      hero,reel,
       h('div.match-result-body',
         h('dl.match-result-stats',[...stats,...standings].map(([value,label])=>h('div',h('dt',label),h('dd',value)))),
         note?h('aside.match-result-note',uiIcon('spark'),h('div',h('strong',note.title),h('span',note.detail))):null,

@@ -68,7 +68,9 @@ function standings(r){
   }
   return rows.sort((a,b)=>a.dnf-b.dnf||b.score-a.score||a.i-b.i);
 }
-export function createArenaMatches({send,countGame,requestBoard,record,now=Date.now}){
+import {arenaResult} from '../src/arena-network.js';
+
+export function createArenaMatches({send,verdict,countGame,requestBoard,record,now=Date.now}){
   const emit=(p,data)=>{if(p)send(p.socket,data);};
   const note=(p,message)=>emit(p,{t:'park-arena',error:message});
   function publish(r,time){
@@ -89,6 +91,7 @@ export function createArenaMatches({send,countGame,requestBoard,record,now=Date.
   function finish(r,time){
     countGame?.(r.kind,'finished');
     r.phase='finished';r.results=standings(r);r.expiry=time+90000;
+    verdict?.(r.kind,r.seats.map(s=>s.player),(_,i)=>arenaResult(r.kind,r.results,i).outcome);
     publish(r,time);
     if(record){
       const complete=r.results.filter(row=>!row.dnf);

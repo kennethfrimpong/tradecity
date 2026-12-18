@@ -24,7 +24,7 @@ function clearSegment(a,b){
 }
 export const rankingKey=player=>player.account?'account:'+player.account:player.recreationId??'guest:'+player.name?.toLowerCase();
 
-export function createParkEvents({send,countGame,record,requestBoard,boardAudio,audience,now=Date.now,random=()=>randomInt(0,1000000)/1000000}){
+export function createParkEvents({send,verdict,countGame,record,requestBoard,boardAudio,audience,now=Date.now,random=()=>randomInt(0,1000000)/1000000}){
   const push=(player,message)=>send(player.socket,message);
   const note=(player,reason)=>push(player,{t:'park-note',reason});
   const sessions=room=>room.parkEvents??=new Set();
@@ -135,6 +135,12 @@ export function createParkEvents({send,countGame,record,requestBoard,boardAudio,
     record(people,game,npcRankingMode(mode,state.difficulty),results,rankKeys(session.room));
   }
   function change(session,time){
+    const {game,state,people}=session;
+    if(state.winner!=null){
+      const dnf=game==='kart'&&state.cars.every(c=>c.finish===null);
+      verdict?.(game,people,(_,i)=>dnf?'loss':state.winner===-1?'draw':
+        state.winner===(game==='pilolo'?0:i)?'win':'loss');
+    }
     if(session.table)boardAudio?.(session.room,session.table,session.game,session.state);
     publish(session,time);
     if(session.state.winner!==null){

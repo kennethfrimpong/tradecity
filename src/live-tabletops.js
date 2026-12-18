@@ -2,10 +2,10 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { parkGameTables, parkGamePlace } from './accra-park-layout.js';
 import { chessManModels } from './chess-men.js';
-import { ludoRoute, ludoCell, ludoTravel, ludoDuration, newTableGame, tableSnapshot, owareTiming, owareMoveDuration } from './terrace-rules.js';
+import { ludoSafeCells, ludoRoute, ludoCell, ludoTravel, ludoDuration, newTableGame, tableSnapshot, owareTiming, owareMoveDuration } from './terrace-rules.js';
 import { initDame } from './park-table-rules.js';
 import { dotsEdges } from './dots-rules.js';
-import { diceToss } from './ludo-dice-physics.js';
+import { replayToss } from './ludo-dice-physics.js';
 import { arm } from './character-poses.js';
 
 const colors=['#d54236','#f1b53c','#248756','#376aaa'],ivory='#fff0d0',ink='#272034';
@@ -87,9 +87,11 @@ export function createTabletops(scene,player){
     const old=live.get(table),last=state.last;
     // Don't replay an old throw just because someone walked up to the table.
     const fresh=last&&old?.state.revision===state.revision-1&&!reduce.matches;
-    const frames=last?.launch?diceToss(last.launch.seed,last.launch.flick,true).frames:null;
+    const frames=last?.launch?replayToss(last.launch.seed,last.launch.flick).frames:null;
     const duration=state.game==='oware'?owareMoveDuration(last):state.game==='ludo'?ludoDuration(last):Math.max(820,(last?.path?.length??0)*420);
-    live.set(table,{state,seat,first,frames,prior:old?.state,start:performance.now(),duration:fresh?duration:0});
+    const other=last?.secondLaunch;
+    const second=other?replayToss(other.seed,other.flick).frames:null;
+    live.set(table,{state,seat,first,frames,second,prior:old?.state,start:performance.now(),duration:fresh?duration:0});
     dirty=true;
   }
   function draw(t,entry){
@@ -158,14 +160,17 @@ export function createTabletops(scene,player){
       const [x,z]=target!=null?pit(target):jump(pit(last.trail[k-1]??last.index),pit(last.trail[k]),(elapsed-timing.pickup-k*timing.between+270)/270);
       reach(x,z,.992);
     }else if(t.id==='ludo'){
+      if(state.region==='NG')for(const [x,y] of ludoSafeCells)put('box','#fffefa',(x-7)*.043,.822,(y-7)*.043,.037,.001,.037);
       const stacks=new Map(),travel=ludoTravel(last);
       state.tokens.forEach((tokens,s)=>tokens.forEach((v,i)=>{
-        if(v===56&&!(moving&&last.seat===s&&last.index===i&&elapsed<=travel+200))return;
+        if(v===56&&!(moving&&last.seat===s&&last.index===i&&elapsed<=travel+(last.banked?500:200)))return;
         let [x,z]=token(s,v,i),lift=0;
         if(moving&&last.seat===s&&last.index===i){
           const path=ludoRoute(last),step=travel/(path.length-1),n=Math.min(path.length-2,Math.floor(elapsed/step));
           [x,z,lift]=jump(token(s,path[n],i),token(s,path[n+1],i),elapsed/step-n,last.from===-1?.047:.019);
         }
+        if(moving&&last.banked&&last.seat===s&&last.index===i&&elapsed>=travel)
+          [x,z,lift]=jump(token(s,last.to,i),[0,0],(elapsed-travel)/500,.13);
         const back=moving&&last.returns?.find(r=>r.index===i&&r.seat===s);
         if(back){
           const f=(elapsed-travel)/530;
@@ -181,16 +186,18 @@ export function createTabletops(scene,player){
           put('box',s===1?ink:ivory,x+dx*.0046,y+.0073,z+dz*.008,dx?.0026:.011,.0006,dx?.009:.0024);
         }
       }));
-      if(entry?.frames){
-        const f=(moving?clamp(elapsed/(last.launch.duration??1150)):1)*(entry.frames.length-1);
-        const a=entry.frames[Math.floor(f)],b=entry.frames[Math.ceil(f)],fraction=f%1;
+      if(entry?.frames)for(const [idx,poses] of [entry.frames,entry.second].entries()){
+        if(!poses)continue;
+        const offset=entry.second?(idx?.071:-.071):0;
+        const f=(moving?clamp(elapsed/((idx?last.secondLaunch:last.launch).duration??1150)):1)*(poses.length-1);
+        const a=poses[Math.floor(f)],b=poses[Math.ceil(f)],fraction=f%1;
         const q=new T.Quaternion().fromArray(a,3).slerp(new T.Quaternion().fromArray(b,3),fraction);
         const [x,y,z]=a.slice(0,3).map((v,i)=>T.MathUtils.lerp(v,b[i],fraction)*.095);
-        put('box',ivory,.49+z,.817+y,-x,.051,.051,.051,q.clone().premultiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),Math.PI/2)));
+        put('box',ivory,.49+z,.817+y,offset-x,.051,.051,.051,q.clone().premultiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),Math.PI/2)));
         pipSets.forEach((pips,face)=>pips.forEach(i=>{
           const u=(i%3-1)*.013,v=(Math.floor(i/3)-1)*.013,h=.0256;
           const p=new T.Vector3(...[[u,h,v],[h,u,v],[u,v,h],[u,v,-h],[-h,u,v],[u,-h,v]][face]).applyQuaternion(q);
-          put('seed',ink,.49+z+p.z,.817+y+p.y,-x-p.x,.007,.007,.007);
+          put('seed',ink,.49+z+p.z,.817+y+p.y,offset-x-p.x,.007,.007,.007);
         }));
         if(u<.48)reach(.4,0,.97);
       }

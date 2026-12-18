@@ -157,6 +157,7 @@ export async function actor(scene, id, idle = 'Idle', { rides = false, relaxedSt
       if(o.userData.modestLayers)o.material.dispose();
     });
   }
+  let tossed=false;
   let crouchBlend=0, sitBlend=0, cueBlend=0, chairPose=false;
   const soleHeight={visitor:.088,neighbor:.080,browser:.097,customer:.084,reader:.079,ama:.065}[id]??.09;
   const chairScale=new THREE.Vector3();
@@ -169,10 +170,13 @@ export async function actor(scene, id, idle = 'Idle', { rides = false, relaxedSt
   // group in the scene for every subsequent attempt.
   scene.add(group);
   return {model:id,group,body,contact,dispose,turn,playEmote:emotes?.play,
+    // Render frames can outnumber mixer steps. Apply each reaction once.
+    beginReaction(){if(tossed)return false;tossed=true;return true;},
     alignPreview(){ phase=0; clock=0; stance.time=0; },
     gaitState: walkingStyle ? () => ({ style:gait, metres:+walkingStyle.distance.toFixed(2), phase:+phase.toFixed(3), speed:+pace.toFixed(2), hold:+hold.toFixed(2),
       facing:+group.rotation.y.toFixed(3),turnSteps:pivot.count() }) : undefined,
     animate(dt,speed=0,attention=0,seatWeight=0,pitch=0,carrying=false,pose=0,verticalSpeed,windup=0){
+    tossed=false;
     sitBlend = THREE.MathUtils.damp(sitBlend, seatWeight, seatWeight ? 7 : 10, dt);
     seatWeight = sitBlend < .008 ? 0 : sitBlend > .992 ? 1 : sitBlend;
     const seatingLean = pose!==2 ? Math.sin(seatWeight*Math.PI)**2*.24 : 0;

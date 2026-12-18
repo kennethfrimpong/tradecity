@@ -71,6 +71,8 @@ export function ludoEvent(round){
   if(m?.thirdSix)return 'ludo-bust';
   if(!m||m.skipped)return;
   if(m.home&&round.winner===m.seat)return 'ludo-win';
+  if(m.pair)return m.pair.every(d=>d===6)?'ludo-double':m.pair.includes(6)?'ludo-six':undefined;
+  if(m.banked)return 'ludo-capture';
   if(m.index==null)return m.roll===6?(round.sixes===2?'ludo-double':'ludo-six'):undefined;
   if(m.home)return round.tokens[m.seat].filter(p=>p===56).length===3?'ludo-last':'ludo-home';
   if(m.captured){

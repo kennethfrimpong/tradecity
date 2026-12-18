@@ -16,7 +16,7 @@ export function arenaSession({station,dialog,send,room,connected,release,launch,
   const key='tradecity.match.'+kind;
   let board,showRanks=false;
   let state,active=false,solo=false,watching=false,seq=0,lastDrive=-Infinity,queued=false,notice='',waiting=false;
-  let banner,players,clock,curtain,retry,finished,disposed=false;
+  let banner,players,clock,curtain,retry,finished,reel,disposed=false;
   let invite=params.get('arrival')===arrival?params.get('match')||'':'';
   const timeline=matchClock(),now=timeline.now;
   const tx=(op,data={})=>send({t:'park-arena',op,kind,id:state?.id,round:state?.round,seq:++seq,...data});
@@ -79,9 +79,12 @@ export function arenaSession({station,dialog,send,room,connected,release,launch,
       finished=state.round;
       if(state.seat>=0){
         const {outcome}=result;
-        flourish(dialog,outcome);resultMusic?.(outcome);
+        flourish(dialog,outcome);
+        reel=resultMusic?.(outcome);
       }
     }
+    // A standings response can redraw the card during the walk to the aisle.
+    if(over&&state.seat>=0&&reel)dialog.querySelector('.arena-card-title')?.after(reel);
   }
   const link={
     get state(){return state;},now,
@@ -133,7 +136,7 @@ export function arenaSession({station,dialog,send,room,connected,release,launch,
       draw();return;
     }
     if(!active){
-      board=null;showRanks=false;active=true;seq=0;lastDrive=-Infinity;queued=false;launch(link);
+      board=null;reel=null;showRanks=false;active=true;seq=0;lastDrive=-Infinity;queued=false;launch(link);
       players=h('span');clock=h('strong');
       banner=h('aside.arena-live',clock,players);
       curtain=h('strong.arena-count');

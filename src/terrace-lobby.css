@@ -135,3 +135,9 @@
   #terrace-dialog[data-terrace-panel=home][data-board-game=ludo] .table-art {height:69%;bottom:-3px}
   :is(#terrace-dialog,#park-event-dialog,#park-maze-dialog,#seek-dialog) .table-home .table-metric+.table-metric {margin:0;padding:0}
 }
+#terrace-dialog .ludo-region small{grid-column:1/-1;font:600 12px/1.45 var(--tc-body);opacity:.83;margin-top:5px}
+#terrace-dialog .ludo-region{display:grid;grid-template-columns:1fr 1fr;align-items:center}
+#terrace-dialog .ludo-pair{display:flex;justify-content:center;gap:7px;flex:1}
+#terrace-dialog .ludo-pair button{border:2px solid #655580;border-radius:10px;color:#282041;background:#fff;min-width:44px;height:46px;font:37px/1 system-ui;padding:0}
+#terrace-dialog .ludo-pair [aria-pressed=true]{border-color:#432756;box-shadow:0 3px #432756;background:#ffda44}
+#terrace-dialog .ludo-pair button:disabled[aria-pressed=false]{opacity:.62}

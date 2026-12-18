@@ -224,7 +224,7 @@ export function createSportsVenue({dialog,game,drive,move,leave,again,bus,result
     const win=state.winner===seat;
     const dnf=kart&&state.cars.every(c=>c.finish===null);
     flourish(scene,dnf?'loss':state.winner===-1?'draw':win?'win':'loss');
-    resultMusic?.(dnf?'loss':state.winner===-1?'draw':win?'win':'loss');
+    const reel=resultMusic?.(dnf?'loss':state.winner===-1?'draw':win?'win':'loss');
     const panel=document.createElement('div');panel.className='sport-results';
     const order=standings(), place=order.findIndex(row=>row.i===seat)+1;
     const title=dnf?'Time’s up':state.winner===-1?'Draw':kart?
@@ -236,6 +236,7 @@ export function createSportsVenue({dialog,game,drive,move,leave,again,bus,result
     panel.dataset.discipline=game;
     panel.append(h('div.sport-ribbon',kart?'Palm Circuit  /  Classification':'Sunset Lanes  /  Game card'),
       h('h2',title),h('strong',stats));
+    if(reel)panel.append(reel);
     if(!kart)panel.append(h('div.frame-card',card.map((frame,i)=>h('div',h('small',i+1),h('b',frameText(frame)||'–')))));
     const list=h('ol');
     for(const [pos,{name,value,car,i}] of order.entries()){

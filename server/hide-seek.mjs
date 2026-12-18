@@ -206,7 +206,7 @@ export function huntCanSend(viewer,other) {
   return canSeeHuntPlayer(eyesAt(viewer),eyesAt(other));
 }
 
-export function createHideSeek({send,countGame,record,requestBoard,onIsolation,now=Date.now,random=Math.random}){
+export function createHideSeek({send,verdict,countGame,record,requestBoard,onIsolation,now=Date.now,random=Math.random}){
   const push=(p,m)=>{if(!p.bot)send(p.socket,m);};
   const note=(p,reason)=>push(p,{t:'seek-note',reason});
   const keys=room=>[...room.players.values()].filter(p=>p.name).map(rankingKey);
@@ -279,6 +279,8 @@ export function createHideSeek({send,countGame,record,requestBoard,onIsolation,n
     round.result=rounds;
     if(winner)countGame?.('hunt','finished');
     round.phase='finished';round.until=time+lobbyLife;
+    if(winner)verdict?.('hide_and_seek',[...round.players.keys()],p=>
+      (seekerOf(round,p)?'seeker':'hiders')===winner?'win':'loss');
     if(!round.practice&&save&&round.started!==null){
       const row=(p,points,ms)=>({members:[rankingKey(p)],names:[p.name],points,ms});
       const ms=Math.max(0,Math.min(seekTime,time-round.started));

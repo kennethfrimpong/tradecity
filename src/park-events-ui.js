@@ -16,6 +16,7 @@ import { golfHoles } from './park-golf-rules.js';
 import { playInput } from './play-input.js';
 import { createLakesideGolfView } from './lakeside-golf-view.js';
 import { nearestParkTable } from './accra-park-layout.js';
+import {venueResult} from './venue-show.js';
 import { gameLobby,matchLineup, matchOutcome, resultAction, resultPresenter } from './match-presentation.js';
 import { uiIcon } from './ui-icons.js';
 import * as THREE from 'three';
@@ -142,6 +143,10 @@ export function createParkEventUI({localPieces,watchMatch,button,dialog,strip,co
   let strokeRevision=0,nextStroke=0,strokeTimer;
   const aim={angle:0,power:56,pocket:null,cue:null};
   const result=resultPresenter(resultMusic);
+  function sportResult(game,tone){
+    resultMusic?.(tone);
+    return venueResult(game,tone);
+  }
   const feedback=matchFeedback(cue);
   function pickedStick(view){
     piloloSound?.(piloloComplete(view)?'all-sticks':'collect',view.score[0]);
@@ -390,7 +395,7 @@ export function createParkEventUI({localPieces,watchMatch,button,dialog,strip,co
     if(!dialog.open)return;
     dialog.dataset.boardGame=selected;
     if(isSport(selected)&&playState()){
-      sport??=createSportsVenue({dialog,ground,game:selected,bus:golfServices.sportBus,resultMusic,move,leave:quit,
+      sport??=createSportsVenue({dialog,ground,game:selected,bus:golfServices.sportBus,resultMusic:tone=>sportResult(selected,tone),move,leave:quit,
         again:()=>{fresh();tab='play';draw();},
         drive:cmd=>offline?drive(offline,0,cmd,Date.now()):request('drive',cmd)});
       sport.update(playState(),active?.seat??0,names(),active?.ids);
@@ -440,8 +445,15 @@ export function createParkEventUI({localPieces,watchMatch,button,dialog,strip,co
     const station=stationNear(player);
     if(station&&!active&&!offline){
       onOpen();dialog.showModal();
-      arena=arenaSession({station,dialog,send,room,connected,release:releaseGallery,resultMusic,
-        launch(link){galleryGame=link?.state.seat<0?null:station.kind;gallery=playStation(worldScene,dialog,station,golfServices.sportBus,resultMusic,link);if(!link)teach(station.kind);}});
+      arena=arenaSession({station,dialog,send,room,connected,release:releaseGallery,resultMusic:tone=>sportResult(station.kind,tone),
+        launch(link){galleryGame=link?.state.seat<0?null:station.kind;gallery=playStation(worldScene,dialog,station,golfServices.sportBus,tone=>{
+          const reel=sportResult(station.kind,tone);
+          if(!reel)return;
+          const dismiss=h('button',{type:'button','aria-label':'Dismiss replay',onclick:()=>wrap.remove()},'×');
+          const wrap=h('section.venue-solo',reel,dismiss);
+          dialog.append(wrap);
+          setTimeout(()=>wrap.remove(),7800);
+        },link);if(!link)teach(station.kind);}});
       return;
     }
     const closeGame=nearby();

@@ -139,7 +139,8 @@ for(const [event,[speaker,delivery,...lines]] of Object.entries(gameCalls)){
   lines.forEach((text,i)=>{SCRIPT[callKey(event,i)]=[speaker,'['+direction+', '+delivery+'] '+text,language];});
 }
 
-// Reserved for the optional Games Terrace loss scenes. No automatic playback.
+import {guardScript} from './venue-cast.js';
+Object.assign(SCRIPT,guardScript());
 const escorts=[
   ['callsGuard','quietly, to a colleague','Same table again?'],
   ['callsGuard','deadpan','Boss, you’re still here?'],

@@ -1,5 +1,7 @@
 import {BufferGeometry, MathUtils, Quaternion, Vector3} from 'three';
-import {builds} from './resident-styles.js';
+import {builds as residentBuilds} from './resident-styles.js';
+// Staff-only fits are not selectable in the resident outfit catalogue.
+const builds={...residentBuilds,security:[1.30,1.12,1.19,-.06,.055,.24]};
 
 const fitted=new WeakMap();
 const {smoothstep}=MathUtils;

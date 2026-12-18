@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="320" viewBox="0 0 512 320">
+ <path fill="#ffce57" d="M210 40h92v45l-46 28-46-28z"/>
+ <path fill="#102339" d="M222 52h68v10h-28v36l-12-7V62h-28z"/>
+ <g fill="#fff" text-anchor="middle" font-family="Arial,sans-serif" font-weight="900">
+ <text x="256" y="198" font-size="89" textLength="492" lengthAdjust="spacingAndGlyphs">SECURITY</text>
+ <text x="256" y="254" font-size="34" letter-spacing="8">GAMES TERRACE</text></g>
+</svg>

@@ -33,7 +33,7 @@ export function rankButton(board,connected,openRanks,title='Weekly rankings'){
 }
 export function gameSettings(settings){
   return settings.filter(Boolean).map(label=>{
-    const icon=label.matches('.ludo-voice')?'volume':label.matches('.npc-difficulty')?'ranks':'clock';
+    const icon=label.matches('.ludo-region')?'book':label.matches('.ludo-voice')?'volume':label.matches('.npc-difficulty')?'ranks':'clock';
     const select=label.querySelector('select');
     const title=label.firstChild;
     const text=h('span.table-setting',uiIcon(icon),title);

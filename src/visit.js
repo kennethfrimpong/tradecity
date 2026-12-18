@@ -1,3 +1,5 @@
+import {initVenue,receiveVerdict,resetVenue} from './venue-show.js';
+import {venueSecurity} from './venue-security.js';
 import {displayIndex} from './niche-collections.js';
 import {openingSoon} from './accra-brand-catalog.js';
 import {advertise,mountCityOffers,offerVehicle,offerPanel} from './match-offers.js';
@@ -850,7 +852,7 @@ const keys = new Set();
 const moveKeys = new Set(['w', 's', 'a', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift']);
 const stick = { x: 0, y: 0, id: null, sprint: false };
 const player = { x: spawn.x, y: spawn.y ?? 0, z: spawn.z, yaw: spawn.yaw, pitch: spawn.pitch, facing: spawn.yaw, vx: 0, vz: 0 };
-let physics;
+let physics,securityCrew;
 let capsule, seated, transitionSeat, jumpRequested = false, bikes;
 const bikePrompt=document.createElement('span');
 let boardWorld, gamesAudio, chairOffers = [], chairSitters = [], localId, pendingPractice, chairTimer, watchTarget, liveTables = [];
@@ -1039,6 +1041,9 @@ function refreshBoardVoice() {
 }
 function chairMessage(message, me) {
   localId=me;
+  if(message.t==='chair-verdict'){receiveVerdict(message,me);return;}
+  if(message.t==='chair-escort'){securityCrew?.witness(message);return;}
+  if(me===null){securityCrew?.reset();resetVenue();}
   if(message.t==='chair-pieces'){boardWorld?.pieces.receive(message);return;}
   if(me===null)boardWorld?.pieces.reset();
   if(message.t.startsWith('chair-watch-')){tableWatch.receive(message);return;}
@@ -1071,7 +1076,7 @@ function chairMessage(message, me) {
       const position=game.positions.find(([id])=>id===me);
       // Pool has no chairs: the 8-ball view walks each player to the cue ball instead.
       if(parkGameTables.find(table=>table.tableId===game.table)?.id==='eight-ball')continue;
-      if(position && seated?.kind!=='practice' && transitionSeat?.kind!=='practice'){
+      if(position && !securityCrew?.active() && seated?.kind!=='practice' && transitionSeat?.kind!=='practice'){
         startSeating(parkGamePlace(game.table,position[1]),game.practice?'practice':'match');
         break;
       }
@@ -1079,9 +1084,9 @@ function chairMessage(message, me) {
   }
 }
 const practice={
-  online(table,game,difficulty,minutes){
+  online(table,game,difficulty,minutes,region){
     if(!social.chairs?.())return false;
-    pendingPractice={table,start:()=>social.sendActivity?.({t:'table-practice',table,game,difficulty,minutes})};
+    pendingPractice={table,start:()=>social.sendActivity?.({t:'table-practice',table,game,difficulty,minutes,region})};
     if(!social.chairAction({t:'chair-practice',table,index:0})){
       pendingPractice=null;return false;
     }
@@ -1539,6 +1544,11 @@ function tickPoolStance(dt){
   return step;
 }
 function move(dt) {
+  if(securityCrew?.active()){
+    if(transitionSeat)return tickSeat(dt);
+    const travel=securityCrew.step(dt);
+    if(travel!==null)return travel;
+  }
   if(world?.courseLife.rider(player,!modalOpen()&&!bikes?.active()&&!seated&&!transitionSeat&&!hideSeek.active(),(x,y,z)=>{
     atlas?.manual();Object.assign(player,{x,y,z,vx:0,vz:0});capsule.place(x,y,z);
   },dt,{
@@ -2315,6 +2325,14 @@ async function run(profile, openVoice, health) {
   parkEvents.mount(scene,world.findRoute,camera);
   fameWall.mount(world.fameWall);
   boardWorld=createBoardGameWorld(scene,world.speech,player);
+  securityCrew=venueSecurity({scene,physics,player,avatar:()=>world.player,capsule,social:()=>social,feedback:audio.feedback,
+    blocked:()=>bikes.active()||liftControl.busy()||hideSeek.active()||dining.seated||world.courseLife.cartLocation().driving,
+    chair:()=>seated?.spot.tableId?seated:null,
+    unseat:()=>{
+      resetInputs();atlas?.manual();
+      if(seated?.spot.tableId){social.chairAction?.({t:'chair-leave'});seated=null;player.pose=0;}
+    }});
+  initVenue({feedback:audio.feedback,escort:securityCrew.escort,reactTo:securityCrew.react,look:()=>profile?.look});
   const humanAudience=(x,z)=>social.info()?.others.filter(o=>{
     if(!o.at||Math.abs(o.at[1])>=1.4)return false;
     const distance=Math.hypot(o.at[0]-x,o.at[2]-z);
@@ -2426,7 +2444,7 @@ async function run(profile, openVoice, health) {
       updateCamera(1/60,true);
     }
     import('./online-street.js').then(({setupOnlineStreet})=>{
-      social=setupOnlineStreet({scene,world,physics,player,onInitialSeat,tablePose:boardWorld.pieces.pose,watchingTable:()=>watchDialog.open||dining.seated,profile,onEmote(avatar,id,look){
+      social=setupOnlineStreet({scene,world,physics,player,onInitialSeat,tablePose:boardWorld.pieces.pose,watchingTable:()=>watchDialog.open||dining.seated||securityCrew.framing(),profile,onEmote(avatar,id,look){
         const sound=showEmote(avatar,id,look),at=avatar.group.position;
         if(sound)audio.cueAt(sound,at.x,at.z,{reach:EMOTE_REACH});
       },boutique,awayRest,maze,terrace,parkEvents,hideSeek,fameWall,chairMessage,dining,onTheme:setRoomTheme,onCity:setHostedCity,onInvitation(message){
@@ -2524,7 +2542,7 @@ async function run(profile, openVoice, health) {
     if(document.hidden||gameAds?.transitioning()){previous=accumulated=0;health.reset();return;}
     // Battery saver draws at most 30 frames a second.
     const ocean=parkEvents.oceanView();
-    const racing=parkEvents.racing()||!!ocean;
+    const racing=!securityCrew.framing()&&(parkEvents.racing()||!!ocean);
     const cap=racing&&quality.mode==='auto'?0:quality.settings.fps;
     if(cap&&previous&&timestamp-previous<1000/cap-3)return;
     const dt = previous ? Math.min(.12, (timestamp - previous) / 1000) : fixedStep;
@@ -2539,7 +2557,7 @@ async function run(profile, openVoice, health) {
       fit();
     }
     if(!racing)quality.sample(timestamp,dt);
-    gamepad.tick();
+    if(!securityCrew.framing())gamepad.tick();
     if(!flagship&&!storeTask&&performance.now()>retryStoreAt&&nearHaven())void prepareHaven();
     flagship?.update(dt,player,!modalOpen()&&!hideSeek.active()&&!bikes?.active()&&!convo);
     const hunting=hideSeek.active();
@@ -2597,8 +2615,9 @@ async function run(profile, openVoice, health) {
       accumulated -= fixedStep;
     }
     social.tick(dt,gaitSpeed);
+    securityCrew.tick(dt,hunting);
     tickEmotes(dt);
-    world.player.group.visible=!watchDialog.open&&!hideSeek.watching()&&!parkEvents.hidePlayer?.();
+    world.player.group.visible=!watchDialog.open&&!hideSeek.watching()&&(securityCrew.framing()||!parkEvents.hidePlayer?.());
     if(restingPlayer && restingPlayer.avatar!==world.player){restingPlayer.dispose();restingPlayer=null;}
     skinHunter(world.player,hideSeek.hunter(),gaitSpeed);
     if((localAway||player.manualPose) && !restingPlayer)restingPlayer=createAwayRest(world.player,{clearance:awayRest.clearance});
@@ -2611,7 +2630,11 @@ async function run(profile, openVoice, health) {
       }).catch(err=>console.error('Restaurant service unavailable',err));
     }
     service?.update(dt,player,dining.frame());
-    updateCamera(dt);
+    if(securityCrew.framing()){
+      if(cameraLayout!=='activity'){camera.clearViewOffset();cameraLayout='activity';}
+      if(camera.fov!==61){camera.fov=61;camera.updateProjectionMatrix();}
+      securityCrew.camera(camera);
+    }else updateCamera(dt);
     world.cameraAt?.(camera.position,world.player?.group);
     if(!modalOpen()){
       updateBoardInvite(timestamp);
@@ -2635,7 +2658,7 @@ async function run(profile, openVoice, health) {
     music:hunting||phone.radioPlaying()?[]:[...musicAround({x:player.x,z:player.z,y:player.y,kitchen:inRoom()},gameHour),...world.music()]});
     if(!sayLayer.hidden)drawBubbles(camera);
     entry.tick(timestamp);
-    parkEvents.renderSport(camera,dt);
+    if(!securityCrew.framing())parkEvents.renderSport(camera,dt);
     if(camera.position.z>237&&camera.position.x<20)world.trackLight(camera.position.x,camera.position.z,camera.position.y);
     if(!hideSeek.renderCapture(renderer,camera.aspect))renderer.render(scene, camera);
     retail.showroom?.render(renderer,dt);

@@ -4,7 +4,7 @@ import { ludoTrack, ludoSafeCells, ludoHomes } from './terrace-rules.js';
 export const corners=[[0,0],[9,0],[9,9],[0,9]];
 export const inks=['#ed1532','#ffda00','#009654','#0081d4'];
 export const cornerInset=.28;
-export function printTrack(ctx,offset,unit){
+export function printTrack(ctx,offset,unit,region){
   ctx.save();
   ctx.translate(offset,offset);
   ctx.scale(unit,unit);
@@ -29,7 +29,7 @@ export function printTrack(ctx,offset,unit){
     const [nx,ny]=ludoTrack[(i+1)%52];
     ctx.save();
     ctx.translate(x+.5,y+.5);
-    if(ludoSafeCells.some(([a,b])=>x===a&&y===b)){
+    if(region!=='NG'&&ludoSafeCells.some(([a,b])=>x===a&&y===b)){
       ctx.beginPath();
       for(let j=0;j<10;j++){
         const a=j*Math.PI/5,r=j%2?.125:.30;

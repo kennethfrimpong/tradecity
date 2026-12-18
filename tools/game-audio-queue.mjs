@@ -9,13 +9,14 @@ const all=JSON.parse(execFileSync(process.execPath,[
 const language=process.argv.find(arg=>arg.startsWith('--language='))?.slice(11);
 if(language&&!Object.hasOwn(languages,language))throw Error('Unknown audio language');
 const batches=[
+  ['Bouncer action effects',/^escort-/],
   ['Terrace spectators',/^game-crowd-/],
   ['Neighbourhood background details',/^scene-/],
   ['City conversations and table opponents',/^(talk-|guard-|abena-)/],
   ...Object.entries(languages).filter(([code])=>code!=='en').map(([code,label])=>[label,new RegExp('^call-'+code+'-')]),
   ['Ludo · Kobby',/^call-banter-ludo-/],
   ['Ludo · Maya',/^call-ludo-/],
-  ['Games Terrace · Bouncers and bystanders (future scenes)',/^call-escort-/],
+  ['Games Terrace · Bouncers and bystanders',/^call-escort-/],
   ['Other games · Kobby',/^call-banter-/],
   ['Other table reactions',/^call-oware-/],
   ['Bowling and karting',/^(sport-|call-(bowling|kart)-)/],

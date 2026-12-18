@@ -177,6 +177,10 @@ export async function createVisitPhysics(obstacles,slabs=[],slopes=[],terrains=[
     return !world.castShape(start, upright, delta, shape, .005, 1, false, staticOnly);
   }
 
+  function clearSight(from,to){
+    const ray=new RAPIER.Ray(from,{x:to.x-from.x,y:to.y-from.y,z:to.z-from.z});
+    return !world.castRay(ray,1,true,staticOnly);
+  }
   function followerSpawn(point, radius, height) {
     const ray = new RAPIER.Ray({ x: point.x, y: point.y + .32, z: point.z }, { x: 0, y: -1, z: 0 });
     const floor = world.castRay(ray, .82, false, staticOnly);
@@ -236,5 +240,5 @@ export async function createVisitPhysics(obstacles,slabs=[],slopes=[],terrains=[
     });
     return enabled=>{for(const collider of colliders)collider.setEnabled(enabled);};
   }
-  return { character, remoteCharacter, switchableObstacles, clearFollowerPath, followerSpawn, movingObstacle, collidersAt, step: () => world.step() };
+  return { character, clearSight, remoteCharacter, switchableObstacles, clearFollowerPath, followerSpawn, movingObstacle, collidersAt, step: () => world.step() };
 }

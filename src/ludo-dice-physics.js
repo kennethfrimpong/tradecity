@@ -53,3 +53,15 @@ export function diceToss(seed,flick,record=false) {
     return {face:order[0].face,frames,duration:Math.max(1000,Math.round(steps*1000/90))};
   }finally{world.free();}
 }
+
+// The HUD and physical tabletop replay the same launch. Share its sampled
+// frames without retaining a match history or caching authoritative rolls.
+const replays=new Map();
+export function replayToss(seed,flick){
+  const key=[seed,...diceFlick(flick)].join('/');
+  if(!replays.has(key)){
+    if(replays.size>=12)replays.delete(replays.keys().next().value);
+    replays.set(key,diceToss(seed,flick,true));
+  }
+  return replays.get(key);
+}

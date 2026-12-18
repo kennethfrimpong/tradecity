@@ -799,6 +799,41 @@ export function createVisitSound() {
     if(options?.call)callGame(options.call,options.caption);
     if (!enabled || context?.state !== 'running') return;
     if(cue==='game-call')return;
+    if(cue.startsWith('escort-')){
+      const sample=clip(cue)?cue:cue==='escort-crowd'?'game-crowd-laugh':null;
+      if(cue==='escort-boots'){
+        for(const key of ['grip','chair','scuff','heave','tug','throw','land','crowd'])void load('escort-'+key);
+        void load('game-crowd-laugh');
+        if(!sample)play('footstep-stone',{gain:.36});
+      }
+      if(sample){
+        const at=performance.now();
+        void load(sample).then(clips=>{
+          if(!clips||performance.now()-at>340||document.hidden||adMuted||quiet())return;
+          play(sample,{gain:cue==='escort-crowd'?.45:.65,rate:spread(.96,1.04)});
+        });
+        return;
+      }
+    }
+    if(cue==='terrace-line'){
+      const key=options?.key;
+      if(!clip(key)||!commentaryVolume()||commentaryMode()!=='banter')return;
+      const start=performance.now();
+      void load(key).then(()=>{
+        if(performance.now()-start<500&&!document.hidden&&enabled&&!quiet()&&!adMuted&&
+           commentaryMode()==='banter'&&document.querySelector('dialog[open] .ludo-reel,.venue-caption,.venue-toast'))
+          play(key,{gain:commentaryVolume()/100,call:true});
+      });
+      return;
+    }
+    if(cue==='terrace-cheer'||cue==='terrace-toss'){
+      const key=cue==='terrace-cheer'?'game-crowd-cheer':'game-crowd-laugh';
+      const start=performance.now();
+      void load(key).then(()=>{
+        if(enabled&&!document.hidden&&performance.now()-start<650&&document.querySelector('dialog[open] .ludo-reel,.venue-caption,.venue-toast'))
+          play(key,{gain:.45,rate:.96+Math.random()*.08});
+      });
+    }
     if(!['counter','countdown','jump-chain'].includes(cue))duckAmbience(.36);
     playFeedbackSound(context,sfx,cue,options);
     rememberCue('feedback-'+cue);

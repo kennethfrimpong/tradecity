@@ -28,6 +28,7 @@ import { normalizeRoomCode, roomCodeAlphabet, roomName } from './room-names.mjs'
 import { decodePosition, encodeSnapshot, EMOTES, EMOTE_GAP_MS, EMOTE_REACH } from './protocol.mjs';
 import { resourceSampler, startRoomOperations } from './room-ops.mjs';
 import { voiceEnabled, voiceOperator, voiceWorker } from './voice-pilot.mjs';
+import { venueVerdicts } from './venue-verdict.mjs';
 import { createHideSeek, huntActive, huntCanSend } from './hide-seek.mjs';
 import {createArenaMatches} from './arena-matches.mjs';
 import { createParkEvents, rankingKey } from './park-events.mjs';
@@ -462,7 +463,8 @@ async function worker() {
     const key=game+'-'+phase;
     stats.games[key]=(stats.games[key]??0)+1;
   }
-  const terrace=createTerraceGames(send,{boardAudio,audience,countGame,
+  const verdict=venueVerdicts(send,huntCanSend);
+  const terrace=createTerraceGames(send,{verdict,boardAudio,audience,countGame,
     physicalDice(input){
       const seed=randomBytes(4).readUInt32LE(),flick=diceFlick(input??[55,-25]);
       const {face,duration}=diceToss(seed,flick);
@@ -473,15 +475,15 @@ async function worker() {
       rankResults(players,game,'multiplayer',players.map((player,index)=>row([player],winner===index?3:winner===-1?1:0,ms)));
     },
   });
-  const hunt=createHideSeek({send,countGame,requestBoard:readRank,record:rankResults,
+  const hunt=createHideSeek({send,verdict,countGame,requestBoard:readRank,record:rankResults,
     onIsolation(room){roster(room);if(canUseVoice(room))voice.refresh(room);},
   });
-  const arena=createArenaMatches({send,countGame,requestBoard:readRank,
+  const arena=createArenaMatches({send,verdict,countGame,requestBoard:readRank,
     record(kind,people,rows){
       if(people.length)rankResults(people,kind,'multiplayer',rows.map(({player,points,ms})=>row([player],points,ms)));
     }
   });
-  const recreation=createParkEvents({send,countGame,boardAudio,audience,requestBoard:readRank,record:rankResults});
+  const recreation=createParkEvents({send,verdict,countGame,boardAudio,audience,requestBoard:readRank,record:rankResults});
   const dining=createDining(send,Date.now,p=>Boolean(huntActive(p)||p.arena||p.chair||p.parkEvent||p.inTaxi));
   const chairs=createTableChairs(send,terrace,recreation,Date.now,audience);
   const maze=createParkMaze({send,countGame,
@@ -837,6 +839,7 @@ async function worker() {
       }
     }
     else if(typeof message?.t==='string'&&message.t.startsWith('dine-')&&player.name){if(openingSoon('ama'))return send(player.socket,{t:'dine-error',error:'Waakye Wura is opening soon.'});markActive(player);dining.receive(player,message);}
+    else if(message.t==='chair-escort'&&player.name&&!huntActive(player))verdict.begin(player,message);
     else if(message?.t==='park-arena'&&player.name&&!huntActive(player)){markActive(player);arena.receive(player,message);}
     else if(player.arena&&typeof message?.t==='string'&&/^(?:chair-|seek-|maze-|table-|park-)/.test(message?.t)&&!['park-sync','park-board'].includes(message.t))return;
     else if(typeof message?.t==='string'&&message.t.startsWith('seek-')&&player.name){markActive(player);hunt.receive(player,message);}
