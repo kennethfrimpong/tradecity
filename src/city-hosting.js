@@ -1,3 +1,4 @@
+import {paymentCheck} from './payment-check.js';
 import {uiIcon} from './ui-icons.js';
 import './friends.css';
 import './city-offers.css';
@@ -39,6 +40,9 @@ export function showCityHosting(dialog, reference) {
   if (!dialog.open) dialog.showModal();
   const current=()=>dialog.open&&dialog.contains(main);
 
+  let revision=0;
+  const verification=paymentCheck(current,()=>load(true));
+  dialog.addEventListener('close',()=>verification.stop(),{once:true});
   function showPlans(access) {
     status.textContent='';
     const card=(name,price,period,details,kind)=>h('section.plan-choice',{dataset:{plan:kind}},
@@ -145,29 +149,41 @@ export function showCityHosting(dialog, reference) {
       h('section',h('h3','Clubhouse'),h('p',`${clubhousePrice} · reusable invite link · up to 24 players`),
         state.clubhouse.active ? h('div',button(club?'Edit setup':'Set up your Clubhouse',()=>setup('clubhouse',undefined,club)),
           (paystack||state.clubhouse.canceled) ? h('p',`Access until ${new Date(state.clubhouse.through).toLocaleDateString()}`) : null,
-          club&&!club.endedAt ? h('ul.friends-list',cityRow(club)) : null) : button('Get Clubhouse',()=>checkout('clubhouse'))),
-      state.checkout==='pending' ? button('Check payment again',()=>load()) : null);
+          club&&!club.endedAt ? h('ul.friends-list',cityRow(club)) : null) : button('Get Clubhouse',()=>checkout('clubhouse'))));
   }
 
-  async function load() {
+  async function load(background=false) {
     if (!current()) return;
-    status.textContent='Loading…';
+    const request=++revision;
+    verification.stop();
+    if(background!==true)status.textContent='Checking your rooms…';
+    if(reference)main.replaceChildren();
+    const retry=()=>button('Check payment again',()=>load());
     try {
-      const state=await api('/cities/me'+(reference?'?checkout='+encodeURIComponent(reference):''));
-      if (!current()) return;
+      const state=await api('/cities/me'+(reference?'?checkout='+encodeURIComponent(reference):''),{signal:AbortSignal.timeout(12000)});
+      if (!current()||request!==revision) return;
       if(state.sandbox){showPlans({enabled:false});return;}
-      const payment='payment';
-      status.textContent=state.checkout==='paid'?'Payment confirmed.':
-        state.checkout==='refunded'?`This ${payment} was refunded.`:
-        state.checkout==='pending'?`Waiting for the provider to confirm the ${payment}.`:'';
+      if(state.checkout==='pending'){
+        const checking=verification.next();
+        status.textContent=checking?'Waiting for payment confirmation…':'Your payment is still pending.';
+        main.replaceChildren(h('p','If you’ve already paid, please don’t pay again. You can close this window and check your rooms later.'),retry());
+        return;
+      }
+      status.textContent=({
+        paid:'Payment confirmed.',refunded:'This payment was refunded.',failed:'Payment failed. No room was added.',
+        abandoned:'Checkout was cancelled.',reversed:'This payment was reversed.',
+        unknown:'We couldn’t find this checkout on your account. Check that you signed in with the email you used to pay.'
+      })[state.checkout]??'';
+      reference=undefined;
       render(state);
     } catch(error) {
-      if (!current()) return;
+      if (!current()||request!==revision) return;
       status.textContent=error.status===401?'':error.message;
       if (error.status===401) signInCard(main,{title:'Sign in to host',intro:'Use your TradeCity email to buy a pass or manage your room.',onSignedIn:load});
+      else if(reference)main.replaceChildren(h('p','We couldn’t confirm your payment. Check its status before paying again.'),retry());
+      else main.replaceChildren(button('Try again',()=>load()));
     }
   }
-  showPlans();
   api('/cities/status').then(access=>{
     if (!current()) return;
     const enabled=Boolean(access.enabled && access.sandbox===false);

@@ -1,0 +1,30 @@
+.daily-card,.daily-award{
+  --mint:#83f3bd;
+  color:#fff;background:#202039;border-radius:14px;
+  font:600 14px/1.4 var(--tc-body,system-ui);text-align:left;
+}
+.daily-card{margin:2px 0 8px}
+.daily-card[hidden]{display:none}
+.daily-card summary,.daily-award{display:flex;gap:12px;align-items:center;padding:13px 16px}
+.daily-card summary{cursor:pointer;list-style:none;min-height:44px}
+.daily-card summary::-webkit-details-marker{display:none}
+.daily-card summary::after{content:"";height:7px;width:7px;flex:none;border:solid #e6e5fb;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 3px 4px auto}
+.daily-card[open] summary::after{transform:rotate(225deg);margin-block:4px 0}
+.daily-card summary:focus-visible{outline:3px solid #739aec;outline-offset:2px;border-radius:14px}
+.daily-marks{display:flex;gap:3px;flex:none}
+.daily-marks i{display:grid;place-items:center;background:#393950;border:1px solid #7e7f98;border-radius:50%;width:24px;height:24px;font:800 13px/1 system-ui;color:#f3f2ff}
+.daily-marks i.earned{color:#0b332d;background:var(--mint);border-color:var(--mint)}
+.daily-card strong,.daily-award strong{display:flex;flex-wrap:wrap;gap:4px 10px;color:#fff;font:800 15px/1.4 var(--tc-body,system-ui)}
+.daily-card b,.daily-award b{color:var(--mint);font-variant-numeric:tabular-nums;white-space:nowrap}
+.daily-card small,.daily-award small{display:block;font-size:13px;color:#d7d8ef}
+.daily-record{border-top:1px solid #ffffff25;display:grid;grid-template-columns:1fr 1fr;padding:12px 16px;gap:9px}
+.daily-record b{display:block;font-size:20px}
+.daily-record small{grid-column:1/-1}
+.daily-checked{display:inline-block;border-radius:50%;background:#a9f2ce;color:#035038;margin-inline-start:6px;font:800 12px/17px system-ui;width:17px;text-align:center}
+.daily-award{padding:9px 12px;margin:8px 0}
+.daily-award .daily-marks i{width:19px;height:19px;font-size:11px}
+.daily-award strong{font-size:13px}
+@media(max-width:460px){
+  .daily-card summary{padding:12px;gap:10px}
+  .daily-card .daily-marks{display:none}
+}

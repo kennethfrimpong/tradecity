@@ -35,9 +35,11 @@ export const paidCityRoutes:Route=(app,deps)=>{
   app.get('/cities/me',async c=>{
     requireHosting();
     const user=requireUser(c), checkout=z.uuid().optional().parse(c.req.query('checkout'));
+    c.header('Cache-Control','private, no-store');
+    let verification;
     if(checkout&&paystack){
       await limit(sql,deps,'city-verify:'+user.id,45,60000);
-      await verifyCityPayment(deps,'ps-'+checkout,user.id);
+      verification=await verifyCityPayment(deps,'ps-'+checkout,user.id);
     }
     const at=now();
     const [passes,cities,through,cancellations,payments]=await Promise.all([
@@ -56,7 +58,7 @@ export const paidCityRoutes:Route=(app,deps)=>{
     ]);
     const paid=payments[0];
     return c.json({passes,cities,sandbox:provider?.sandbox ?? false,clubhouse:{through,active:Boolean(through && through>at),canceled:cancellations.length>0},
-      checkout:checkout ? paid?.refunded_at ? 'refunded' : paid?.paid_at ? 'paid' : 'pending' : null});
+      checkout:checkout ? paid?.refunded_at ? 'refunded' : paid?.paid_at ? 'paid' : verification??'pending' : null});
   });
 
   app.post('/cities',async c=>{

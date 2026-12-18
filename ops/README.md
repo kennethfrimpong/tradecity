@@ -12,6 +12,16 @@ From the new release directory on onerun, run `python3 -B ops/release.py check`.
 
 ## Backups and monitoring
 
+The room health check fails at 500 queued results or any recorded delivery loss or storage errors. Inspect Studio → System, the room service log, writable space and the private commerce route. A restart resets the error counters. Keep queued files intact during recovery.
+
+### Optional remote mirror
+
+Install restic and provision an encrypted off-host repository separately. Store the recovery password independently. Install `mirror.py` next to `web.py` and install `tradecity-mirror.service` alongside the updated backup unit. Only after checking the destination, create root-only `/etc/tradecity/mirror.env` with `RESTIC_REPOSITORY`, `RESTIC_PASSWORD_FILE` and the chosen backend credentials. Point the password setting at an absolute, root-only file. Reload systemd. The successful backup triggers the mirror. Without the environment file the mirror is skipped.
+
+Only the latest completed UTC archive under 30 hours old is eligible. The mirror checks both file hashes and sends only the dump, uploads archive and manifest. It never initializes or prunes a repository. Monitor both services independently. Verify a remote restore in an isolated environment before relying on the copy.
+
+### Local schedule
+
 Run `python3 -B ops/release.py backup` on the host. Private archives appear under /opt/tradecity/backups. A directory starting with .pending is incomplete. The remote service user needs access to Docker. To schedule, install release.py and web.py under /opt/tradecity/ops, copy the four unit files to /etc/systemd/system and run `systemctl daemon-reload` followed by `systemctl enable --now tradecity-backup.timer tradecity-health.timer` after reviewing available space. These units are opt-in. Watch failures in journald and connect them to your alert provider. Deployments, rollbacks and backups share an exclusive lock. There is no outbound paging configured.
 
 Backups contain private data. Transfer verified copies to encrypted storage outside onerun, set a retention policy and check disk usage. No backup is automatically deleted. Database and uploads are captured in sequence. Room logs, host settings, secrets and active games are outside this backup. Keep independent host backups. Never restore over a running database.

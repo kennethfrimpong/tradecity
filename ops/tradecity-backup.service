@@ -1,5 +1,6 @@
 [Unit]
 Description=Back up TradeCity commerce database and media
+OnSuccess=tradecity-mirror.service
 After=docker.service
 
 [Service]

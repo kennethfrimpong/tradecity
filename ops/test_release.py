@@ -6,6 +6,18 @@ import release
 import web
 
 
+class RoomBuild(unittest.TestCase):
+    def test_room_docker_sources_are_in_build_context(self):
+        repo = Path(__file__).resolve().parents[1]
+        dockerfile = repo/'server/Dockerfile'
+        rules = set((repo/'server/Dockerfile.dockerignore').read_text().splitlines())
+        for line in dockerfile.read_text().splitlines():
+            if line.startswith('COPY '):
+                for source in line.split()[1:-1]:
+                    self.assertTrue((repo/source).is_file(), source)
+                    self.assertIn('!'+source, rules, source)
+
+
 class Recovery(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()

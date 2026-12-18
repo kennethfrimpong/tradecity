@@ -1,4 +1,5 @@
-import {paystackPopup} from './real-shop.js';
+import {paymentCheck} from './payment-check.js';
+import {checkoutLayer} from './checkout-layer.js';
 import {api,h,signInCard} from './business/kit.js';
 import {wooMoney} from './woo-money.js';
 
@@ -23,6 +24,10 @@ export function havenCheckout(panel,bag,back,complete,store){
     heading.focus({preventScroll:true});
   };
   let busy=false,prefillPhone;
+  const verification=paymentCheck(()=>card.isConnected&&panel.contains(card),()=>{
+    const request=pending.get(bag);
+    if(request&&!busy)run(()=>place(request,true,true));
+  });
   async function run(task){
     if(busy)return;
     busy=true;card.setAttribute('aria-busy','true');notice.textContent='';
@@ -136,7 +141,8 @@ export function havenCheckout(panel,bag,back,complete,store){
     pending.delete(bag);
     try{sessionStorage.removeItem(key+request.account);}catch{}
   }
-  async function place(request,check=false){
+  async function place(request,check=false,confirming=false){
+    verification.stop();
     let receipt;
     try{
       receipt=await api(check?path+'/status':path+'/order',{method:'POST',
@@ -154,16 +160,31 @@ export function havenCheckout(panel,bag,back,complete,store){
       throw error;
     }
     if(receipt.state==='pending'){
-      const verify=()=>{if(card.isConnected)run(()=>place(request,true));};
+      const verify=(approved=false)=>{
+        if(!card.isConnected||!card.contains(open))return;
+        if(approved===true){
+          pending.set(bag,request);
+          open.disabled=true;
+          notice.textContent='Checking your payment with '+name+'…';
+          if(busy){verification.next();return;}
+        }
+        run(()=>place(request,true,approved===true));
+      };
+      const open=h('button.nh-yes',{type:'button',onclick:()=>run(pay)},'Open Paystack');
       const pay=async()=>{
-        const popup=await paystackPopup();
         if(!card.isConnected)return;
-        popup.resumeTransaction(receipt.accessCode,{onSuccess:verify,onCancel:verify,onError:verify});
+        const result=await checkoutLayer(receipt.accessCode,card.closest('dialog'));
+        if(!card.isConnected)return;
+        if(result==='error')notice.textContent='Couldn’t open Paystack. Check your connection and try again.';
+        else setTimeout(()=>verify(result==='approved'),0);
       };
       render('Payment pending',h('div.nh-spec','Order #'+receipt.order,h('strong',money(receipt.total))),
         h('p','Already approved a payment? Check the status before trying again.'),
-        h('button.nh-yes',{type:'button',onclick:()=>run(pay)},'Open Paystack'),
-        button('Check payment status',verify));
+        open,button('Check payment status',()=>verify(confirming)));
+      if(confirming){
+        open.hidden=true;
+        notice.textContent=verification.next()?'Waiting for confirmation from '+name+'…':'Still pending. Check again later. Please don’t pay twice.';
+      }
       if(!check)await pay();
       return;
     }
@@ -174,7 +195,7 @@ export function havenCheckout(panel,bag,back,complete,store){
       h('div.nh-spec','Order #'+receipt.order,h('strong',money(receipt.total))),
       h('p',receipt.method==='cheque'?'Test order only. No payment or shipment.':receipt.method==='bacs'?
         'Awaiting payment. Check your email for transfer instructions from '+name+'.':
-        receipt.method==='paystack'?name+' has received your payment. Check your email for order updates.':
+        receipt.method==='paystack'?'Payment confirmed for '+name+'. Check your email for order updates.':
         request.destination?.type==='pickup'?'Pay when you collect your order.':'Pay '+name+' on delivery or collection.'),
       button('Done',back));
   }
@@ -203,7 +224,7 @@ export function havenCheckout(panel,bag,back,complete,store){
     if(previous)pending.delete(bag);
     let attempt;
     try{attempt=sessionStorage.getItem(key+session.user.id);}catch{}
-    if(attempt)return retry({account:session.user.id,attempt});
+    if(attempt){const request={account:session.user.id,attempt};pending.set(bag,request);return retry(request);}
     if(!bag.count())return render('Your bag is empty',button('Back to store',back));
     await details(state.sandbox,session.user);
   }

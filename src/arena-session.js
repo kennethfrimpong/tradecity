@@ -1,3 +1,4 @@
+import {resultStamp} from './daily-games-ui.js';
 import {gameArt} from './game-art.js';
 import {rankButton,fullBoard,rankStats} from './competition.js';
 import {matchClock,arenaResult} from './arena-network.js';
@@ -16,7 +17,7 @@ export function arenaSession({station,dialog,send,room,connected,release,launch,
   const key='tradecity.match.'+kind;
   let board,showRanks=false;
   let state,active=false,solo=false,watching=false,seq=0,lastDrive=-Infinity,queued=false,notice='',waiting=false;
-  let banner,players,clock,curtain,retry,finished,reel,disposed=false;
+  let banner,players,clock,curtain,retry,finished,reel,stamp,disposed=false;
   let invite=params.get('arrival')===arrival?params.get('match')||'':'';
   const timeline=matchClock(),now=timeline.now;
   const tx=(op,data={})=>send({t:'park-arena',op,kind,id:state?.id,round:state?.round,seq:++seq,...data});
@@ -80,10 +81,12 @@ export function arenaSession({station,dialog,send,room,connected,release,launch,
       if(state.seat>=0){
         const {outcome}=result;
         flourish(dialog,outcome);
+        stamp=state.results.some(row=>row.i===state.seat&&!row.dnf)?resultStamp(kind):null;
         reel=resultMusic?.(outcome);
       }
     }
     // A standings response can redraw the card during the walk to the aisle.
+    if(over&&state.seat>=0&&stamp)dialog.querySelector('.arena-card-title')?.after(stamp);
     if(over&&state.seat>=0&&reel)dialog.querySelector('.arena-card-title')?.after(reel);
   }
   const link={
@@ -136,7 +139,7 @@ export function arenaSession({station,dialog,send,room,connected,release,launch,
       draw();return;
     }
     if(!active){
-      board=null;reel=null;showRanks=false;active=true;seq=0;lastDrive=-Infinity;queued=false;launch(link);
+      board=null;reel=stamp=null;showRanks=false;active=true;seq=0;lastDrive=-Infinity;queued=false;launch(link);
       players=h('span');clock=h('strong');
       banner=h('aside.arena-live',clock,players);
       curtain=h('strong.arena-count');

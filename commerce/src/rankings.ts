@@ -20,7 +20,7 @@ const score=z.object({account,points:z.number().int().min(0).max(1500),ms:z.numb
 const request=boardKey.extend({
   viewers:z.array(account.nullable()).max(1000),
   room:z.array(account).max(1000),
-  match:z.object({id:z.string().uuid(),scores:z.array(score).min(1).max(1000)}).strict().optional()
+  match:z.object({id:z.string().uuid(),finishedAt:z.number().int().nonnegative().optional(),scores:z.array(score).min(1).max(1000)}).strict().optional()
 }).strict();
 type Key=z.infer<typeof boardKey>;
 type Score=z.infer<typeof score>;
@@ -63,8 +63,8 @@ async function save(tx:Tx,k:Key,scores:Score[],at:Date){
     on conflict (division,account) do update set
     points=${best?tx`greatest(s.points,excluded.points)`:tx`s.points+excluded.points`},
     elapsed_ms=${best?tx`case when ${beats} then excluded.elapsed_ms else s.elapsed_ms end`:tx`least(s.elapsed_ms,excluded.elapsed_ms)`},
-    achieved_at=case when ${best?beats:tx`excluded.points>0 or excluded.elapsed_ms<s.elapsed_ms`} then excluded.achieved_at else s.achieved_at end,
-    attempts=s.attempts+1, avatar=excluded.avatar, country=excluded.country`;
+    achieved_at=case when ${best?beats:tx`excluded.points>0 or excluded.elapsed_ms<s.elapsed_ms`} then ${best?tx`excluded.achieved_at`:tx`greatest(s.achieved_at,excluded.achieved_at)`} else s.achieved_at end,
+    attempts=s.attempts+1, avatar=case when excluded.achieved_at>=s.achieved_at then excluded.avatar else s.avatar end, country=excluded.country`;
 }
 function scopeFilter(sql:Sql|Tx,group:Scope|number[],code:string|null,id:number|null){
   if(Array.isArray(group))return sql`and s.account=any(${group}::int[])`;
@@ -122,14 +122,18 @@ export const rankingRoutes:Route=(app,{sql,now})=>{
       return c.json(groups);
     }
     const input=request.parse(payload);
-    const {match,viewers,room}=input,at=now(),d=division(input,at,'week');
+    const {match,viewers,room}=input,received=now();
+    const finished=match?.finishedAt??received.getTime();
+    if(finished<received.getTime()-day||finished>received.getTime()+60000)
+      throw conflict('invalid_finish','Result outside the replay window.');
+    const at=new Date(Math.min(finished,received.getTime())),d=division(input,at,'week');
     const ids=viewers.filter((n):n is number=>!!n);
     const result=await sql.begin(async tx=>{
       let saved:boolean|undefined,previous:Awaited<ReturnType<typeof positions>>|undefined;
       if(match){
         if(new Set(match.scores.map(s=>s.account)).size!==match.scores.length||
           match.scores.some(s=>!ids.includes(s.account)))throw conflict('duplicate_player','Invalid lineup.');
-        const inserted=await tx`insert into ranked_rounds(id,recorded_at) values(${match.id},${at}) on conflict do nothing returning id`;
+        const inserted=await tx`insert into ranked_rounds(id,recorded_at) values(${match.id},${received}) on conflict do nothing returning id`;
         saved=true;
         if(inserted.length){
           previous=await positions(tx,d,ids);

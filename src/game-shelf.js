@@ -1,3 +1,5 @@
+import {gameId} from './daily-games.js';
+import {addDailyCard} from './daily-games-ui.js';
 import './game-shelf.css';
 import {maxSeats} from './arena-stations.js';
 import {gameGroups} from './game-directory.js';
@@ -43,19 +45,21 @@ export function gameShelf(root){
     for(const [j,li] of Array.from(section.querySelectorAll('li')).entries()){
       const {arrival,name,venue}=gameGroups[i].games[j];
       const arcade=arrival.startsWith('arena-'),seek=arrival==='market-hide-seek';
-      const id=arrival.replace(/^(park-|terrace-|arena-)/,'').replace(/-a$/,'').replace('market-hide-seek','seek').replace('hedge-maze','maze');
+      const id=gameId(arrival);
       const [play,guide]=li.querySelectorAll('a');
       const meta=arcade?'1–'+maxSeats(id)+' players':seek?'2–8 players':venue?.split(' · ')[1]||({golf:'1–4 players',maze:'Solo or teams',chess:'2 players',oware:'2 players',dots:'2 players',dame:'2 players','eight-ball':'1–2 players'}[id]||'With friends');
       play.setAttribute('aria-label','Play '+name+', '+meta);
       play.innerHTML=stamp(id)+'<span>'+name+'<small>'+meta+'</small></span>';
       guide.className='shelf-rules';guide.title='Rules for '+name;
-      rows.push({li,arcade,text:[name,id,venue,section.firstChild?.textContent,gameGroups[i].title,arrival].join(' ').toLowerCase()});
+      rows.push({id,li,arcade,text:[name,id,venue,section.firstChild?.textContent,gameGroups[i].title,arrival].join(' ').toLowerCase()});
     }
   }
+  const daily=addDailyCard(root,rows);
   let mode=0;
   const normalized=text=>text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
   function filter(){
     const q=normalized(input.value.trim());
+    daily.hidden=!!(mode||q);
     for(const [i,b] of buttons.entries())b.setAttribute('aria-pressed',String(i===mode));
     for(const item of rows)item.li.hidden=!!((mode===1&&item.arcade)||(mode===2&&!item.arcade)||!normalized(item.text+' '+item.li.firstElementChild?.textContent).includes(q));
     for(const section of sections)section.hidden=!section.querySelector('li:not([hidden])');

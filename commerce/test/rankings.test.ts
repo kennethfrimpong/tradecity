@@ -78,3 +78,26 @@ test('positions persist beyond 80 and individual country and wall queries are bo
   assert.equal(wall.body['ludo/multiplayer'][0].points,6);
   assert.equal(wall.body['ludo/multiplayer'][0].account,undefined);
 });
+
+test('a delayed result belongs to the original UTC week and month, exactly once',async t=>{
+  const db=await testApp();t.after(()=>db.close());
+  const before=process.env.BOUTIQUE_ROOM_KEY,secret='test'.repeat(10);
+  process.env.BOUTIQUE_ROOM_KEY=secret;
+  t.after(()=>{if(before===undefined)delete process.env.BOUTIQUE_ROOM_KEY;else process.env.BOUTIQUE_ROOM_KEY=before;});
+  const user=await db.signIn('score@example.test');
+  await user.put('/api/player/claim',{look:1,handle:'midnightplayer'});
+  const account=user.user.id;
+  const finishedAt=Date.parse('2026-05-31T23:59:30Z');
+  db.advance(finishedAt+120000-Date.now());
+  const match={id:randomUUID(),finishedAt,scores:[{account,points:3,ms:9800,look:1}]};
+  const post=()=>db.person().post('/api/internal/rankings',{game:'chess',mode:'npc',viewers:[account],room:[],match},{'x-tradecity-room-key':secret});
+  assert.equal((await post()).status,200);
+  assert.equal((await post()).status,200);
+  const rows=await db.sql`select division,points,attempts from game_standings order by division`;
+  assert.deepEqual(rows.map(r=>r.division),['chess/npc/standard/2026-05','chess/npc/standard/2026-05-25','chess/npc/standard/all']);
+  assert.ok(rows.every(r=>Number(r.points)===3&&r.attempts===1));
+  match.finishedAt-=86400000;
+  assert.equal((await post()).status,409);
+  match.finishedAt=finishedAt+3600000;
+  assert.equal((await post()).status,409);
+});

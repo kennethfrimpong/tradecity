@@ -119,7 +119,7 @@ function primary() {
   const mazeBoard=createMazeBoard(process.env.MAZE_SCORES_PATH);
   const recreation=createRecreationBoard(process.env.RECREATION_SCORES_PATH);
   const fameBoard=createFameBoard(recreation,mazeBoard);
-  const rankings=rankingsClient(FEATURES_URL,boutiqueKey);
+  const rankings=rankingsClient(FEATURES_URL,boutiqueKey,fetch,{directory:process.env.RANKED_OUTBOX_PATH??(process.env.NODE_ENV==='production'?'/ops/ranked-outbox':undefined)});
   const sampleResources = resourceSampler();
   let health, resources;
   let stopping = false, access = defaultAccess, accountRestrictions = [];
@@ -409,6 +409,7 @@ function primary() {
     const all = [...workers.values()].filter(ready);
     const sum = key => all.reduce((n, w) => n + w.stats[key], 0);
     health = {
+      rankedOutbox:rankings?.stats(),
       admission:gate.stats(), skippedSnapshots:sum('skippedSnapshots'), region:REGION, customCapacity:MAX_CUSTOM_CAPACITY, at: Date.now(), ok: all.length === WORKERS, workers: all.length, rooms: sum('rooms'), players: sum('players'),
       capacity: CAPACITY, autoCapacity: AUTO_CAPACITY, automaticOpenSeats: all.reduce((total, worker) => total + worker.seats, 0),
       joined: sum('joined'), dropped: sum('dropped'),

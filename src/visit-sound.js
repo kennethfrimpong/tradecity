@@ -1,3 +1,4 @@
+import {audioJobs} from './audio-jobs.js';
 import {audioRotation} from './audio-rotation.js';
 import {gameAnnouncer} from './game-calls.js';
 import {createHuntScore} from './hunt-score.js';
@@ -102,14 +103,14 @@ export function createVisitSound() {
   let enabled = false, indoor = false, zone = 'street', night = 0, started = false, adMuted = false;
   const buffers = new Map(), ready = new Map();
   const streetCache = new Set(), recentFootstep=new Map();
-  const bedGains = new Map();
+  const activeBeds = new Map(), decoding=audioJobs();
   const loops = new Map(), vehicles = new Map(), timers = {}, recent = [];
   // The listener: the player's position and the camera's facing, flattened onto the ground.
   const ear = { x: 0, y: 0, z: 0, fx: 0, fz: -1 };
   const speech = new Set();
 
   function rememberStreetClip(name) {
-    if (!/^(talk|call|scene)-/.test(name)) return;
+    if (!LINES[name]&&!/^(talk|call|scene)-/.test(name)) return;
     streetCache.delete(name);
     streetCache.add(name);
     if (streetCache.size > STREET_CLIP_CACHE) {
@@ -127,11 +128,11 @@ export function createVisitSound() {
     }
     const c = clip(name);
     if (!c) return null;
-    const pending = Promise.all(c.files.map(async file => {
-      const result = await fetch(urlOf(file));
+    const pending = Promise.all(c.files.map(file => decoding(async()=>{
+      const result = await fetch(urlOf(file),{signal:AbortSignal.timeout(10000)});
       if (!result.ok) throw new Error('Sound could not load');
       return context.decodeAudioData(await result.arrayBuffer());
-    })).then(list => {
+    }))).then(list => {
       ready.set(name, list);
       rememberStreetClip(name);
       return list;
@@ -160,7 +161,21 @@ export function createVisitSound() {
     const now = context.currentTime;
     output.gain.setTargetAtTime(enabled && !adMuted ? .9 * environment : 0, now, .05);
     const levels = targetLevels();
-    for (const [name, gain] of bedGains) gain.gain.setTargetAtTime((levels[name] ?? 0) * LEVELS.bed, now, .8);
+    if(started&&enabled&&!fallback){
+      for(const [name,weight] of Object.entries(levels)){
+        if(weight>0&&!activeBeds.has(name)&&clip(name))void startBed(name);
+      }
+    }
+    for(const [name,bed] of activeBeds){
+      const weight=enabled?levels[name]??0:0;
+      bed.gain?.gain.setTargetAtTime(weight*LEVELS.bed,now,.8);
+      if(weight>0){clearTimeout(bed.retire);bed.retire=null;}
+      else if(!bed.retire)bed.retire=setTimeout(()=>{
+        bed.source?.stop();bed.source?.disconnect();bed.gain?.disconnect();
+        activeBeds.delete(name);
+        ready.delete(name);buffers.delete(name);
+      },5000);
+    }
     // Walls take the top off traffic and the town outside.
     muffle.frequency.setTargetAtTime(indoor ? 650 : 16000, now, .3);
     world.gain.setTargetAtTime(indoor ? .55 : 1, now, .3);
@@ -170,29 +185,30 @@ export function createVisitSound() {
     }
   }
 
-  async function startBeds() {
-    if (started) return;
-    started = true;
-    for(const name of Object.keys(footstepClips))void load(name);
-    const names = Object.keys(manifest.clips ?? {}).filter(n => n.startsWith('amb-') && clip(n));
-    if (!names.length) return startFallback();
-    await Promise.all(names.map(async name => {
-      const [buffer] = (await load(name)) ?? [];
-      if (!buffer) return;
-      const source = context.createBufferSource();
-      const gain = context.createGain();
-      source.buffer = buffer;
-      source.loop = true;
-      gain.gain.value = 0;
-      source.connect(gain).connect(beds);
-      // Start each bed at a random point so two visits never sound identical.
-      source.start(0, Math.random() * buffer.duration);
-      bedGains.set(name, gain);
-    }));
-    // One-shots load in the background. Spoken street, preview and radio lines load on demand.
-    for (const name of Object.keys(manifest.clips))
-      if (!/^(amb|talk|call|scene|preview|radio|game-crowd)-/.test(name)) void load(name);
-    mix();
+  async function startBed(name){
+    const bed={};
+    activeBeds.set(name,bed);
+    const [buffer]=(await load(name))??[];
+    if(activeBeds.get(name)!==bed)return;
+    if(!buffer){clearTimeout(bed.retire);activeBeds.delete(name);return;}
+    const source=context.createBufferSource(),gain=context.createGain();
+    Object.assign(bed,{source,gain});
+    source.buffer=buffer;
+    source.loop=true;
+    gain.gain.value=0;
+    source.connect(gain).connect(beds);
+    source.start(0,Math.random()*buffer.duration);
+    gain.gain.setTargetAtTime(enabled?(targetLevels()[name]??0)*LEVELS.bed:0,context.currentTime,.8);
+  }
+
+  function startBeds(){
+    if(started)return;
+    started=true;
+    if(!Object.keys(manifest.clips??{}).some(n=>n.startsWith('amb-')&&clip(n)))startFallback();
+    else mix();
+    // Start with cues that need immediate feedback. Tables warm their own
+    // sounds on approach, and other zones stream in at the crossfade.
+    for(const name of ['tick','map','footstep-stone','step-pavement','step-tile','bike-stand','bike-brake','moto-brake','scoop','shop-door'])void load(name);
   }
 
   // The original synthesized bed, used only when no clips have been generated.
@@ -243,24 +259,31 @@ export function createVisitSound() {
   function setEnabled(value) {
     if (!prepare()) return false;
     enabled = value;
-    if(!enabled)stopCall();
+    if(!enabled){spoken++;stopCall();}
     try { localStorage.setItem(PREF, enabled ? 'on' : 'off'); } catch {}
     if (enabled) {
       globalThis.speechSynthesis?.getVoices?.(); // Let browsers populate the local voice list before the first roll.
       context.resume().catch(() => {}); startBeds();
-      for(const name of ['pilolo-camera-lift','pilolo-area-reveal','pilolo-wood-pickup','rest-mat-unroll'])void load(name);
+
     }
     mix();
     return enabled;
   }
 
-  let talking = null;
+  let talking = null,spoken=0;
   function play(name, { gain = 1, rate = 1, pan = 0, bus = sfx, solo = false, take, limit, call = false } = {}) {
     if (!enabled || context?.state !== 'running') return false;
-    const loaded = buffers.get(name);
-    if (!loaded) { if (clip(name)) load(name); return false; }
-    loaded.then(list => {
-      if (!list?.length) return;
+    if(!buffers.has(name)&&!clip(name))return false;
+    const stamp=performance.now();
+    const cold=!ready.has(name);
+    // Never layer a late sample over a synthesised fallback.
+    if(cold&&/^(footstep-|paw-|step-|game-pool-|bike-brake|moto-brake|pilolo-)/.test(name)){
+      void load(name);return false;
+    }
+    const speechTurn=solo?++spoken:spoken;
+    load(name).then(list => {
+      if(!list?.length||!enabled||adMuted||document.hidden||context.state!=='running'||
+        (solo&&speechTurn!==spoken)||(cold&&performance.now()-stamp>(solo?1600:450)))return;
       const source = context.createBufferSource(), level = context.createGain(), panner = context.createStereoPanner();
       source.buffer = list[take!=null&&list[take]?take:takeFor(name,list.length)];
       source.playbackRate.value = rate;
@@ -900,7 +923,8 @@ export function createVisitSound() {
     let loop = loops.get(key);
     if (!loop) {
       const list = ready.get(name);
-      if (level < .002 || !list?.length) { if (!buffers.has(name) && clip(name)) load(name); return; }
+      if(level<.002)return;
+      if(!list?.length){if(!buffers.has(name)&&clip(name))void load(name);return;}
       const source = context.createBufferSource(), gain = context.createGain(), panner = context.createStereoPanner();
       source.buffer = list[0];
       source.loop = true;
@@ -1179,6 +1203,7 @@ export function createVisitSound() {
     pilolo(cue,count) {
       if (!enabled || context?.state !== 'running') return;
       duckAmbience(cue==='lift'||cue==='reveal'?.95:.42);
+      if(cue==='lift')for(const name of Object.values(PILOLO_RECORDINGS))void load(name);
       const recording=PILOLO_RECORDINGS[cue];
       const recorded=recording&&play(recording,{gain:cue==='collect'||cue==='all-sticks'?.60:.62});
       if(!recorded||cue==='collect'||cue==='all-sticks')playPiloloSound(context,sfx,cue,count);

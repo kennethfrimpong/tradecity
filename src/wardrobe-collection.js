@@ -7,7 +7,7 @@ const catalog=inventory.filter(i=>Object.hasOwn(labels,i.kind)&&!i.retired);
 const find=id=>catalog.find(item=>item.id===id);
 const choice=(label,pressed,onclick)=>h('button.wardrobe-chip',{type:'button',onclick,'aria-pressed':String(pressed)},label);
 
-export function createCollection({initial,stage,preview,showAvatar,isPet,onEquip,update}){
+export function createCollection({initial,stage,preview,showAvatar,isPet,onEquip,openGarage,update}){
   const panel=h('section.wardrobe-collection');
   const tabs=h('div.wardrobe-categories'),list=h('div.wardrobe-items'),info=h('div.wardrobe-info');
   const message=h('p',{role:'status'});
@@ -39,8 +39,17 @@ export function createCollection({initial,stage,preview,showAvatar,isPet,onEquip
     let control;
     if(kind==='bundle'&&owned(item))control=h('small','Select your companion in Wardrobe, bike in Garage and nameplate in Profile.');
     else if(kind==='bundle'&&item.includes.some(id=>account.owned.includes(id)))control=h('small','You already own part of this bundle.');
-    else if(!owned(item))control=h('small','Available to preview · Sales opening soon');
-    else if(kind==='vehicle')control=h('a.player-secondary',{href:'?city=tradecity&garage=1'},'Open garage');
+    else if(!owned(item)){
+      const pending=account.pending?.find(row=>row.item===item.id);
+      if(!account.sales&&!pending)control=h('small','Available to preview · Sales opening soon');
+      else if(!account.canPay)control=h('small','Sign in with your email to buy this item.');
+      else control=action(pending?'Check payment':'Review price',async()=>{
+        const {wardrobePayment}=await import('./wardrobe-payment.js');
+        if(active&&!closed&&selected===item)await wardrobePayment(item,pending?.id,panel.closest('dialog'),load);
+      });
+    }
+    else if(kind==='vehicle')control=openGarage?action('Open garage',openGarage):
+      h('a.player-secondary',{href:'?city=tradecity&garage=1'},'Open garage');
     else if(kind==='room')control=action('Host room',async()=>{
       const {token}=await api('/boutique/host',{method:'POST',body:{item:item.id}});
       location.assign('?city=tradecity&arrival='+encodeURIComponent(item.arrival)+'#'+new URLSearchParams({host:token}));
@@ -101,8 +110,10 @@ export function createCollection({initial,stage,preview,showAvatar,isPet,onEquip
     try{
       const state=await api('/boutique');
       if(!state?.owned)throw new Error();
+      const changed=account.owned.join('|')!==state.owned.join('|');
       Object.assign(account,state);
       if(closed)return;
+      if(changed&&active)onEquip?.(account,kind);
       if(active){draw();display();}else update();
     }catch{message.textContent='Collection unavailable. You can still preview items.';}
   }

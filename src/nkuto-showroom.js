@@ -195,7 +195,14 @@ export function showroom(dialog,bag,art,cue,id,store){
       rows.length?rows:h('p','Pick up an item at a shelf to add it here.'),
       h('div.nh-spec','Estimated subtotal',h('strong',price(bag.total()))),
       h('p','Delivery options and final cost are confirmed at checkout.'),done));
-    if(!recovering&&bag.lines().some(b=>b.product.unavailable)){done.disabled=true;done.textContent='Remove unavailable items';}
+    if(!recovering&&rows.length){
+      if(store.checkoutReady===false||bag.lines().some(b=>b.product.status==='Checking stock')){
+        done.disabled=true;
+        done.textContent=store.loaded&&store.checkoutReady===false&&!store.stamp.endsWith('|true')?'Checkout paused · Bag saved':'Checking stock…';
+      }else if(bag.lines().some(b=>b.product.unavailable)){
+        done.disabled=true;done.textContent='Remove unavailable items';
+      }
+    }
     done.focus({preventScroll:true});
   }
   on(surface,'pointerdown',e=>{

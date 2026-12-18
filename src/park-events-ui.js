@@ -1,3 +1,4 @@
+import {finishGame} from './daily-games.js';
 import {fullBoard} from './competition.js';
 import {pulse} from './game-touch.js';
 import {teach} from './first-play.js';
@@ -447,6 +448,7 @@ export function createParkEventUI({localPieces,watchMatch,button,dialog,strip,co
       onOpen();dialog.showModal();
       arena=arenaSession({station,dialog,send,room,connected,release:releaseGallery,resultMusic:tone=>sportResult(station.kind,tone),
         launch(link){galleryGame=link?.state.seat<0?null:station.kind;gallery=playStation(worldScene,dialog,station,golfServices.sportBus,tone=>{
+          if(!link&&(station.kind!=='boat'||tone==='win'))finishGame(station.kind);
           const reel=sportResult(station.kind,tone);
           if(!reel)return;
           const dismiss=h('button',{type:'button','aria-label':'Dismiss replay',onclick:()=>wrap.remove()},'×');

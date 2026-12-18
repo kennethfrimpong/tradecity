@@ -14,7 +14,7 @@ test('Paystack city quotes lock GHS, verify the owner and grant each payment onc
     const quote=(product:string)=>host.post('/api/cities/quote',{product});
     const start=(id:string)=>host.post('/api/cities/paystack',{id,adult:true});
     const event=async (reference:string,event:string)=>{
-      const body=JSON.stringify({event,data:{reference}});
+      const body=JSON.stringify({event,data:{reference,currency:'GHS',amount:app.paystack.transactions.get(reference)?.amount}});
       return app.app.request('/api/webhooks/paystack',{method:'POST',body,headers:{
         'x-paystack-signature':createHmac('sha512','sk_test_tradecity').update(body).digest('hex')}});
     };
@@ -31,6 +31,13 @@ test('Paystack city quotes lock GHS, verify the owner and grant each payment onc
       assert.equal((await start(id)).status,409);
       const payment=app.paystack.transactions.get(ref)!;
       assert.equal(payment.amount,ghs);assert.equal(payment.currency,'GHS');
+      const check='/api/cities/me?checkout='+id;
+      assert.equal((await other.get(check)).body.checkout,'unknown');
+      assert.equal((await host.get(check)).body.checkout,'pending');
+      for(const terminal of ['abandoned','failed','reversed'] as const){
+        payment.status=terminal;
+        assert.equal((await host.get(check)).body.checkout,terminal);
+      }
       app.paystack.pay(ref);
       payment.amount++;
       const read=()=>host.get('/api/cities/me?checkout='+id);

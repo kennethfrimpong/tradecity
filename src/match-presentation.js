@@ -1,3 +1,4 @@
+import {resultStamp} from './daily-games-ui.js';
 import {venueResult} from './venue-show.js';
 import {gameArt} from './game-art.js';
 import {gameSettings,rankButton,rankStats} from './competition.js';
@@ -64,7 +65,7 @@ function guestWinPrompt(){
 }
 
 export function resultPresenter(playMusic) {
-  let shown, hero, round, prompt,offer,reel;
+  let shown, hero, round, prompt,offer,reel,stamp;
   return (key,{tone,title,detail,stats=[],rank,ranked,board,rankLabel='Worldwide this week',actions=[],note,game,story})=>{
     const reveal=shown!==key;
     if(reveal){
@@ -74,10 +75,11 @@ export function resultPresenter(playMusic) {
       playMusic?.(tone);
     }
     if(reveal){
+      stamp=game?resultStamp(game):null;
       hero=matchReveal(tone,title,detail);
       hero.dataset.game=game;
       reel=game?venueResult(game,tone,{...story,look:story?.look??playerLook()??0}):null;
-      const label={ludo:'Ludo · Home stretch',chess:'Chess · Final position',oware:'Mancala · Seed count',golf:'Lakeside · Clubhouse',seek:'City Hunter · Hunt report','eight-ball':'8-Ball · Rack complete',dame:'Checkers · Final board',maze:'Maze · Finish line',pilolo:'Pilolo · Search report'}[game];
+      const label={ludo:'Ludo · Home stretch',chess:'Chess · Final position',oware:'Mancala · Seed count',golf:'Lakeside · Clubhouse',hide_and_seek:'City Hunter · Hunt report','eight-ball':'8-Ball · Rack complete',dame:'Checkers · Final board',hedge_maze:'Maze · Finish line',pilolo:'Pilolo · Search report'}[game];
       if(label)hero.prepend(h('strong.result-sport',label));
       offer=afterMatch(game,ranked&&game!=='pilolo'&&game!=='maze');
       prompt=tone==='win'?guestWinPrompt():null;
@@ -90,7 +92,7 @@ export function resultPresenter(playMusic) {
       h('div.match-result-body',
         h('dl.match-result-stats',[...stats,...standings].map(([value,label])=>h('div',h('dt',label),h('dd',value)))),
         note?h('aside.match-result-note',uiIcon('spark'),h('div',h('strong',note.title),h('span',note.detail))):null,
-        h('div.match-result-actions',actions),offer,prompt,gameSponsor('park-game-results'))),round,game);
+        h('div.match-result-actions',actions),stamp,offer,prompt,gameSponsor('park-game-results'))),round,game);
   };
 }
 

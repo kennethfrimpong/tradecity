@@ -1,0 +1,13 @@
+[Unit]
+Description=Mirror verified TradeCity backup to encrypted remote storage
+After=tradecity-backup.service network-online.target
+ConditionPathExists=/etc/tradecity/mirror.env
+
+[Service]
+Type=oneshot
+UMask=0077
+EnvironmentFile=/etc/tradecity/mirror.env
+ExecStart=/usr/bin/python3 -B /opt/tradecity/ops/mirror.py
+TimeoutStartSec=50min
+NoNewPrivileges=true
+PrivateTmp=true

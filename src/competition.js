@@ -13,6 +13,7 @@ const movement=(rank,previous)=>!rank?'—':!previous||previous===rank?'#'+rank:
 export function rankStats(board,rank,ranked,label){
   if(!ranked)return [['Practice','Leaderboard']];
   if(board?.unranked)return [['Unranked',board.placement?'Needs two signed-in players':'Sign in to rank']];
+  if(board?.queued)return [['Sync pending',label]];
   if(board?.unavailable||board?.saved===false)return [['Unavailable',label]];
   if(!rank?.rank)return [[board?.saved===undefined?'Updating…':'—',label]];
   return [[movement(rank.rank,rank.before),label],...(rank.country&&rank.countryRank?

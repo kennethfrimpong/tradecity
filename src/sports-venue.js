@@ -1,3 +1,4 @@
+import {resultStamp} from './daily-games-ui.js';
 import {pulse} from './game-touch.js';
 import {h} from './business/kit.js';
 import {afterMatch} from './match-offers.js';
@@ -236,6 +237,8 @@ export function createSportsVenue({dialog,game,drive,move,leave,again,bus,result
     panel.dataset.discipline=game;
     panel.append(h('div.sport-ribbon',kart?'Palm Circuit  /  Classification':'Sunset Lanes  /  Game card'),
       h('h2',title),h('strong',stats));
+    const stamp=(!kart||state.cars[seat].finish!=null)?resultStamp(game):null;
+    if(stamp)panel.append(stamp);
     if(reel)panel.append(reel);
     if(!kart)panel.append(h('div.frame-card',card.map((frame,i)=>h('div',h('small',i+1),h('b',frameText(frame)||'–')))));
     const list=h('ol');

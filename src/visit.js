@@ -2175,7 +2175,6 @@ async function run(profile, openVoice, health) {
     unrollSound:position=>audio.cueAt('rest-mat-unroll',position.x,position.z,{gain:.42,reach:5}),
   };
   let restingPlayer;
-  const garageState=api('/boutique/garage').catch(()=>null);
   function parkVehicle({item,x,y,z,facing}){
     const heading=Math.atan2(Math.sin(facing),Math.cos(facing));
     void fetch('/api/boutique/garage/'+item,{method:'PUT',keepalive:true,headers:{'content-type':'application/json'},
@@ -2184,12 +2183,14 @@ async function run(profile, openVoice, health) {
   bikes = createStreetBikes(scene,{player,capsule,physics,onPark:parkVehicle,bump:()=>gamepad.bump(),
     indoors:(x,z,y)=>insideMall(x,z)||Boolean(businessAt(x,z))||Boolean(currentShop(x,z,y))||inExchange(x,z)||
       z<doorway.z-.09&&x>-5.14&&x<5.61});
-  void garageState.then(state=>{
+  async function refreshGarage(){
+    const state=await api('/boutique/garage');
     for(const vehicle of state?.vehicles??[]){
       const item=boutiqueCatalog.find(item=>item.id===vehicle.item);
       if(item)bikes.addOwned(item.type,item.id,vehicle);
     }
-  });
+  }
+  void refreshGarage().catch(()=>{});
   addEventListener('pagehide',()=>{const item=bikes.mountedItem();if(item)parkVehicle({...player,item});});
   world.courseLife.setAudio({sfx:audio.golf,cart:audio.golfCart});
   await world.start(physics,player);
@@ -2392,8 +2393,17 @@ async function run(profile, openVoice, health) {
     atlas.manual();
     resetInputs();
     showWardrobe(setupDialog,{profile:profile??guestPlayerProfile(),collection:item?{item}:null,
+      async openGarage(){
+        if(hideSeek.active()||liftControl?.busy())throw new Error('Return to the street to open your garage.');
+        const panel=setupDialog.querySelector('.wardrobe-collection');
+        await refreshGarage();
+        if(!panel?.isConnected||!setupDialog.open)return;
+        setupDialog.close();
+        requestAnimationFrame(()=>openPhone('rides'));
+      },
       onEquip(next,kind){
         Object.assign(boutique,next);
+        if(kind==='vehicle')return void refreshGarage().catch(()=>{});
         if(kind!=='outfit')refreshParty();
         else if(social.changeCollection)social.changeCollection(next);
         else replaceLocalPlayer();

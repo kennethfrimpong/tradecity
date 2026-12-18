@@ -1,0 +1,25 @@
+dialog.tc-payment[open]{
+  box-sizing:border-box;position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;
+  background:#101a2b;color:white;display:grid;grid-template-rows:auto 1fr;overflow:hidden;
+  margin:0;padding:0;border:none;border-radius:0;font:600 15px/1.4 system-ui;
+}
+dialog.tc-payment>div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:max(8px,env(safe-area-inset-top)) 16px 8px}
+dialog.tc-payment button{border:1px solid #ffffff70;border-radius:10px;background:#243148;color:white;min-height:44px;padding:8px 14px;font:inherit;cursor:pointer}
+dialog.tc-payment iframe{width:100%;height:100%;border:0;min-height:0;background:white}
+dialog.tc-item-review[open]{
+  box-sizing:border-box;position:fixed;inset:0;margin:auto;width:min(390px,94vw);max-height:90dvh;
+  padding:22px;overflow:auto;border:1px solid #ffffff40;background:#181c27;color:white;
+  border-radius:18px;font:600 15px/1.5 system-ui;box-shadow:0 14px 40px #0005;
+}
+.tc-item-review::backdrop{background:#060616aa}
+.tc-item-review h2{font:800 22px/1.3 system-ui;color:white;margin:0 0 14px}
+.tc-item-review p,.tc-item-review small,.tc-item-review a{color:#cad4df}
+.tc-item-review strong{font-size:24px;color:#ffdc79}
+.tc-item-review form{display:grid;gap:12px}
+.tc-item-review label{display:flex;gap:10px;align-items:center;min-height:44px}
+.tc-item-review input[type=checkbox]{width:20px;height:20px}
+.tc-item-review button{min-height:44px;border:1px solid #ffffff40;border-radius:10px;background:#272e41;color:white;cursor:pointer;font:inherit}
+.tc-item-review button[type=submit]{background:#ffda64;color:#171a28}
+
+.tc-item-review a{white-space:nowrap}
+.tc-item-review>button{width:100%;margin-top:14px}

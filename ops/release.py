@@ -234,7 +234,11 @@ if __name__=='__main__':
     if action=='check':
         state=health()
         require(inspect(API)['State']['Health']['Status']=='healthy','API unhealthy')
-        print(json.dumps({k:state.get(k) for k in ['players','rooms','admission','lagMs','tickMs','skippedSnapshots']}))
+        print(json.dumps({k:state.get(k) for k in ['players','rooms','admission','lagMs','tickMs','skippedSnapshots','rankedOutbox']}))
+        queue=state.get('rankedOutbox',{})
+        require(queue.get('pending',0)<500,'Ranked result backlog requires attention')
+        require(not queue.get('ioErrors',0),'Check the room volume for ranking storage errors')
+        require(not queue.get('dropped',0),'Some ranked results were not saved')
         raise SystemExit(0)
     with (ROOT/'.delivery.lock').open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)

@@ -4,7 +4,7 @@ COPY server/package.json server/package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY server/venue-verdict.mjs server/admission.mjs server/rooms.mjs server/room-names.mjs server/room-presence.mjs server/room-ops.mjs server/room-analytics.mjs server/room-history.mjs server/voice-pilot.mjs server/protocol.mjs server/loadtest.mjs server/walker.mjs ./
 COPY server/street-rides.mjs server/ride-stops.mjs ./
-COPY server/park-maze.mjs server/park-maze-board.mjs server/terrace-games.mjs server/table-chairs.mjs server/table-audience.mjs server/park-events.mjs server/recreation-board.mjs server/ranked-board.mjs server/wall-of-fame.mjs server/hide-seek.mjs ./
+COPY server/park-maze.mjs server/park-maze-board.mjs server/terrace-games.mjs server/table-chairs.mjs server/table-audience.mjs server/park-events.mjs server/recreation-board.mjs server/ranked-board.mjs server/ranked-outbox.mjs server/wall-of-fame.mjs server/hide-seek.mjs ./
 COPY src/wura-tables.js /src/
 COPY server/wura-service.mjs server/city-cover.json server/arena-matches.mjs ./
 COPY src/arena-network.js src/arena-stations.js src/game-directory.js src/arcade-motion.js src/east-field.js src/regatta-motion.js /src/

@@ -139,6 +139,11 @@ export async function system(target) {
   const roomStats = room ? h('div.ops-system-grid', [
     ['Players online', number(room.players)], ['Active rooms', number(room.rooms)], ['Workers reporting', number(room.workers)],
     ['Connections since restart', number(room.joined)], ['Latest peak worker tick', `${number(room.tickMs)} ms`], ['Latest peak worker lag', `${number(room.lagMs)} ms`],
+    ...(room.rankedOutbox?[
+      ['Ranked results awaiting sync',number(room.rankedOutbox.pending)],
+      ['Results dropped since restart',number(room.rankedOutbox.dropped)],
+      ['Ranking storage errors since restart',number(room.rankedOutbox.ioErrors)]
+    ]:[]),
     ...(room.admission?[
       ['Connections used',number(room.admission.occupied)+' / '+number(room.admission.limit)],
       ['Waiting for a seat',number(room.admission.waiting)+' / '+number(room.admission.queueLimit)],

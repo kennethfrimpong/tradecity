@@ -20,7 +20,7 @@ export function cityPaystack(config:Deps['config']){
 
 const feed=z.object({result:z.literal('success'),base_code:z.literal('USD'),time_last_update_unix:z.number().int(),
   rates:z.object({GHS:z.number().min(.1).max(1000)})});
-function currencyFeed(){
+export function currencyFeed(){
   let cached:{micros:number;updated:number}|undefined,pending:Promise<void>|undefined;
   return async (now:number)=>{
     if(!cached||now-cached.updated>=86400000){
@@ -46,9 +46,14 @@ export async function verifyCityPayment(deps:Deps,reference:string,owner?:number
   const {sql,now}=deps;
   const [q]=await sql`select q.*,p.paid_at from city_quotes q left join xsolla_payments p on p.transaction_id=${reference}
     where q.id=${id.data} and q.sandbox=${provider.sandbox} and q.initialized_at is not null`;
-  if(!q||(owner!==undefined&&q.user_id!==owner)||q.paid_at||q.refunded_at)return;
+  if(!q||(owner!==undefined&&q.user_id!==owner))return 'unknown';
+  if(q.refunded_at)return 'refunded';
+  if(q.paid_at)return 'paid';
   const paid=await deps.paystack(provider.key).verify(reference);
-  if(paid?.status!=='success')return;
+  if(paid?.status!=='success'){
+    if(paid?.status==='failed'||paid?.status==='abandoned'||paid?.status==='reversed')return paid.status;
+    return 'pending';
+  }
   if(paid.reference!==reference||paid.currency!=='GHS'||paid.amount!==q.ghs_pesewas)
     throw conflict('invalid_payment','Payment did not match the quote.');
   await sql.begin(async tx=>{

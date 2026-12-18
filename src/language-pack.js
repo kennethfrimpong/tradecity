@@ -46,6 +46,13 @@ From|Desde|Dès|A partir de|Ab|न्यूनतम|起价
 Run for your life.|¡Huye!|Sauve ta peau.|Corra pela vida.|Lauf um dein Leben.|जान बचाकर भागें।|快逃！
 Games|Juegos|Jeux|Jogos|Spiele|खेल|游戏
 Meet at the tables|A la mesa|À la table|À mesa|An die Tische|मेज़ पर मिलें|来玩桌游
+Daily challenge|Reto diario|Défi du jour|Desafio diário|Tagesaufgabe|रोज़ की चुनौती|每日挑战
+Daily challenge complete|Reto diario completado|Défi du jour réussi|Desafio diário concluído|Tagesaufgabe geschafft|आज की चुनौती पूरी|每日挑战已完成
+Finish three different games today.|Termina tres juegos distintos hoy.|Termine trois jeux différents aujourd’hui.|Termine três jogos diferentes hoje.|Schließe heute drei verschiedene Spiele ab.|आज तीन अलग-अलग खेल पूरे करें।|今天完成三种不同的游戏。
+Come back tomorrow to keep your streak.|Vuelve mañana para mantener tu racha.|Reviens demain pour continuer ta série.|Volte amanhã para manter a sequência.|Spiel morgen weiter, um deine Serie zu halten.|अपना सिलसिला जारी रखने के लिए कल फिर आएँ।|明天再来，继续保持连续天数。
+Day streak|Días seguidos|Jours de suite|Dias seguidos|Tage in Folge|लगातार दिन|连续天数
+Games explored|Juegos probados|Jeux découverts|Jogos explorados|Entdeckte Spiele|खेले गए खेल|已体验游戏
+Saved on this device. Resets at local midnight.|En este dispositivo. Se reinicia a medianoche local.|Sur cet appareil. Réinitialisation à minuit heure locale.|Neste dispositivo. Reinicia à meia-noite local.|Auf diesem Gerät. Neustart um Mitternacht Ortszeit.|इस डिवाइस पर सहेजा गया। स्थानीय मध्यरात्रि में रीसेट होगा।|保存在此设备上。当地午夜重置。
 Choose a game|Elige un juego|Choisis un jeu|Escolha um jogo|Spiel wählen|खेल चुनें|选择游戏
 All|Todos|Tous|Todos|Alle|सभी|全部
 Find a game|Buscar juego|Trouver un jeu|Buscar jogo|Spiel finden|खेल खोजें|查找游戏

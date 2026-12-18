@@ -1,3 +1,4 @@
+import {itemRoutes,itemSales} from './item-paystack.ts';
 import { publicCity } from './config.ts';
 import { createHmac, randomBytes } from 'node:crypto';
 import { z } from 'zod';
@@ -22,6 +23,7 @@ function testOnly(deps: Deps) {
 }
 
 export const boutiqueRoutes: Route = (app, deps) => {
+  itemRoutes(app,deps);
   const { sql, now } = deps;
   async function state(userId: number | undefined) {
     if (userId === undefined) return { owned: [], equipped: {}, roomToken: null };
@@ -37,7 +39,9 @@ export const boutiqueRoutes: Route = (app, deps) => {
     const user=c.get('user');
     const receipts=deps.config.preview&&!publicCity(deps.config)&&user?await sql`select reference,item,amount,currency,paid_at is not null as paid
       from boutique_receipts where user_id=${user.id} and cancelled_at is null and returned_at is null`:[];
-    return c.json({preview:deps.config.preview&&!publicCity(deps.config),canHost:Boolean(signingKey()),receipts,...await state(user?.id)});
+    const pending=user?await sql`select id,item from item_quotes where user_id=${user.id} and initialized_at is not null and closed_at is null`:[];
+    c.header('Cache-Control','private, no-store');
+    return c.json({sales:itemSales(deps),canPay:!!user?.email,pending,preview:deps.config.preview&&!publicCity(deps.config),canHost:Boolean(signingKey()),receipts,...await state(user?.id)});
   });
   app.post('/boutique/receipt/:reference/:action',async c=>{
     testOnly(deps);

@@ -391,11 +391,18 @@ async function openOrder(code) {
 
 // ── Money ──────────────────────────────────────────────────────────────────────────────────
 async function moneyTab(target) {
-  const { balances } = await api('/admin/balances');
+  const [{balances},digital]=await Promise.all([api('/admin/balances'),api('/admin/digital-sales').catch(()=>null)]);
   const owed = balances.filter(b => b.payoutMode === 'managed'), due = balances.filter(b => b.payoutMode === 'own');
   const stat = (label, value) => h('div.stat', h('small', label), h('b', value));
   clear(target,
     h('div.stats', stat('Owed to managed vendors', shopPrice(owed.reduce((s, b) => s + b.owed, 0))), stat('Commission due from own-Paystack vendors', shopPrice(due.reduce((s, b) => s + b.commissionDue, 0)))),
+    section('TradeCity digital sales · Paystack',null,digital?[
+      h('div.stats',stat('Pets and transport',digital.items?'Enabled':'Off'),stat('Private rooms',digital.hosting?'Enabled':'Off'),
+        stat('Sales before fees',shopPrice(digital.rows.reduce((sum,row)=>sum+row.gross,0)))),
+      h('p.muted','Checkouts started in the last 30 days. Paid sales exclude refunds. Provider settlement is tracked separately.'),
+      ...digital.rows.filter(r=>r.review).map(r=>h('p',r.product+' · '+r.review+' refund(s) need review in Paystack. Sales may be overstated.')),
+      table('Digital sales',['Product','Started','Paid','Refunds','Sales'],digital.rows.map(r=>[r.product,String(r.started),String(r.paid),String(r.refunded),shopPrice(r.gross)]),'No digital checkouts started in the last 30 days.')
+    ]:h('p.muted','Digital sales data is temporarily unavailable.')),
     section('Managed vendor balances', null, table('Managed vendor balances', ['Vendor', 'Payout method', 'Owed'], owed.map(b => [
       rowLink(b.name, () => vendorMoney(b)), b.payoutDetails?.provider ?? 'Setup needed', shopPrice(b.owed),
     ]), 'No managed vendors.')),

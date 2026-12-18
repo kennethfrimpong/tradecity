@@ -119,7 +119,7 @@ function avatarPreview(canvas, status) {
   };
 }
 
-export function showWardrobe(dialog, { profile, finish, back, first = false, collection, onEquip }) {
+export function showWardrobe(dialog, { profile, finish, back, first = false, collection, onEquip, openGarage }) {
   const options = playerCharacters.flatMap(([character, label, kind]) => {
     const looks = playerLooks.flatMap(([model, outfit], id) => model === character ? [{ id, outfit }] : []);
     return [{ character, label, kind, looks }];
@@ -162,7 +162,7 @@ export function showWardrobe(dialog, { profile, finish, back, first = false, col
     preview.show(look,garment,extras);
   }
   const accessories=h('div.wardrobe-choices');
-  const library=createCollection({initial:collection,stage,preview,showAvatar,isPet,onEquip,update:drawChoices});
+  const library=createCollection({initial:collection,stage,preview,showAvatar,isPet,onEquip,openGarage,update:drawChoices});
   const nav=h('nav.wardrobe-nav',{'aria-label':'Wardrobe sections'});
   const fields=h('div.wardrobe-fields');
   const save=h('button.district-primary',{type:'submit'},first?'Enter the street':'Save character');
